@@ -65,7 +65,7 @@
     "api:check": "node ../../scripts/api-extractor.mjs --package @xlsx-editor.dev/core"
   },
   "dependencies": {
-    "@docx-editor.dev/fonts": "^2.38.0",
+    "@docx-editor.dev/fonts": "^2.39.0",
     "@xlsx-editor.dev/i18n": "^0.1.0-beta.2",
     "fast-xml-parser": "^5.12.1",
     "fflate": "^0.8.2"

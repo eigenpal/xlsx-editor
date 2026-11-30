@@ -41,7 +41,7 @@
   "devDependencies": {
     "@xlsx-editor.dev/core": "workspace:*",
     "typescript7": "npm:typescript@^7.0.2",
-    "vue": "3.5.45"
+    "vue": "3.5.46"
   },
   "license": "Apache-2.0",
   "keywords": [

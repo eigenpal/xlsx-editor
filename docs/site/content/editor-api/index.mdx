@@ -51,7 +51,7 @@ Calls queue until `context.sync()`. Load the properties that you read, and read 
 
 One sync sends at most 10,000 operations. Each queued call is one operation, such as a `getItem`, a set of `values`, or a `load`. Get a worksheet once, outside a loop. One range reaches at most 100,000 cells. The range reads and writes of one sync reach at most 1,000,000 cells in all, and its value writes reach at most 10,000 cells. A cell that holds more than 1,000 elements in the file refuses its value read and write with `ResourceLimitExceeded`. So does a value write to a worksheet with more than 100,000 merged ranges. Each value write checks each merged range of its worksheet, and the value writes of one sync check at most 50,000,000 merged ranges in all. To write a larger range, split it into parts, and sync after each part.
 
-A sync reads the workbook as it was before the sync. A load of `values` or `numberFormat` that follows a write in the same sync is refused with `NotSupported`. Call `context.sync()` after the writes, then load.
+A sync reads the workbook as it was before the sync. The operations of a sync reach the workbook in the order of the calls. A load of `values` or `numberFormat` that follows a write in the same sync is refused with `NotSupported` before the sync reaches the workbook. Call `context.sync()` after the writes, then load. A write in which each item is `null` leaves each cell as it is, so a load can follow it in the same sync. The workbook still checks the range and the shape of such a write.
 
 ## Values
 
@@ -90,9 +90,9 @@ A read of `numberFormat` gives the code that the file stores (`x:numFmt/@formatC
 
 ## Errors
 
-Each refusal is an `XlsxEditorError`. Test for one with `isXlsxEditorError(error)`, then branch on its `code`, never on its message. A refused sync applies nothing of its batch.
+Each refusal is an `XlsxEditorError`. Test for one with `isXlsxEditorError(error)`, then branch on its `code`, never on its message. A refused sync applies nothing of its batch. The exception is a refusal with `sync.response-mismatch`: the writes of that sync can have applied.
 
-Proxies end with their run. Use each proxy only in the run that made it.
+Proxies end with their run. Use each proxy only in the run that made it. A proxy that outlives its run still gives its loaded values, `toJSON()`, `context`, and `isNullObject`. A call that needs the workbook, such as `load`, a set of `values`, or `getRange`, refuses with `InvalidObjectPath`. The context of an ended run refuses `workbook` and `sync` with `InvalidRequestContext`. After `dispose()`, a sync of a run in progress refuses with `RuntimeDisposed`. The subset has no events, so a run or a runtime leaves no listener to remove.
 
 | Code | Cause |
 | --- | --- |
@@ -105,9 +105,15 @@ Proxies end with their run. Use each proxy only in the run that made it.
 | `StaleDocument` | The workbook changed after this context read it. Read again, then decide again. |
 | `InvalidRequestContext` | The context was used after its run. |
 | `RuntimeDisposed` | The runtime was disposed. |
-| `GeneralException` | The workbook refused the change for a reason that has no other code. |
+| `GeneralException` | The workbook refused the change for a reason that has no other code, or its answer did not fit the queued operations (`sync.response-mismatch`). After `sync.response-mismatch`, start another run and read again. |
 
 For most refusals, `debugInfo.innerError.code` gives a finer diagnostic, such as `write.text-reads-as-value` or `range.formula-cell`. `debugInfo.innerError.message` gives the hint: the cause, then the action. If the refusal is about the content of a cell, such as a formula cell, a value that the API cannot read or write, or a locked cell, the hint ends with the reference of the first such cell, for example `First refused cell: B3.` An error never contains a cell value or a worksheet name, from the workbook or from your call. The `target` can name a property name that you gave to `load`, and a range address that you gave to `getRange`, when it has only letters, digits, `$`, and `:`.
+
+The runtime checks the results before it fills any object. Missing results, wrong types, ranges or worksheet IDs, and a decreasing revision cause `sync.response-mismatch`. The runtime also rejects a read that reports a change. A refusal must indicate no change and contain no successful results.
+
+The runtime can request the worksheet list once to check a name or ID. For example, a lookup can return no match for a known name when two names differ only by case. The runtime also requests the list when its count of unresolved names reaches 256. It adds the distinct names from this sync to the previous count. The same name can count once in each sync. The list resolves subsequent lookups.
+
+These checks cannot detect a result from another batch that fits every operation and revision. They cannot detect a refusal that hides a successful write. The runtime cannot distinguish worksheets with identical names in a workbook that violates the unique name rule.
 
 A refused `createServer` gives an open diagnostic, such as `open.zip-corrupt` or `open.xml-depth-limit`. For `ResourceLimitExceeded`, the `limit` property names the reader limit that the file passed, such as `zip.maxEntries`. These limits are fixed.
 

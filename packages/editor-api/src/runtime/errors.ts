@@ -202,6 +202,14 @@ const DIAGNOSTICS: ReadonlyMap<string, XlsxEditorDiagnostic> = new Map(
           'context.sync() after the writes, then load.',
       ],
       [
+        'response-mismatch',
+        'sync.response-mismatch',
+        'The workbook host answered with results that do not fit the queued operations, such ' +
+          'as a result for another worksheet, so the sync used none of them. The host ' +
+          'may have applied the writes of the sync. Start another run, and read again before ' +
+          'you write.',
+      ],
+      [
         'unreadable-value',
         'read.unreadable-value',
         'A cell in the range stores a value that this API cannot read, such as a value in ' +

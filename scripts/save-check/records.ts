@@ -12,7 +12,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readXlsx, saveXlsx, WorkbookDocumentStore } from '../../packages/core/src/store/index.ts';
-import { FIXTURES, fixtureEditOps, fixtureFile, type Fixture } from '../fixtures/catalog.ts';
+import { fixtureEditOps, fixtureFile, type Fixture } from '../fixtures/catalog.ts';
+import { SAVE_FIXTURES, fixtureSource } from '../fixtures/save-catalog.ts';
 
 // The zip writer stores entry times as local-time fields, so the copy bytes depend on the time
 // zone. The fixture build runs in UTC for the same reason (scripts/fixtures/build.ts).
@@ -51,9 +52,7 @@ export function writeRecords(records: Record<string, SaveRecord>): void {
 
 /** The saved and the edited copy of a fixture, as the editor writes them. */
 export function fixtureCopies(fixture: Fixture): { saved: Uint8Array; edited: Uint8Array } {
-  const read = readXlsx(
-    new Uint8Array(readFileSync(join(ROOT, 'fixtures', fixtureFile(fixture.name))))
-  );
+  const read = readXlsx(new Uint8Array(readFileSync(join(ROOT, fixtureSource(fixture.name)))));
   if (!read.ok) throw new Error(`${fixture.name}: does not open (${read.error.reason})`);
   const store = new WorkbookDocumentStore(read.pkg);
   const r = store.transact(fixtureEditOps(fixture, read.pkg));
@@ -65,7 +64,7 @@ export function fixtureCopies(fixture: Fixture): { saved: Uint8Array; edited: Ui
 export function recordProblems(name: string, records = readRecords()): string[] {
   const record = Object.hasOwn(records, name) ? records[name] : undefined;
   if (!record) return [`${name}: no save-check record`];
-  const fixture = FIXTURES.find((f) => f.name === name);
+  const fixture = SAVE_FIXTURES.find((f) => f.name === name);
   if (!fixture) return [`${name}: no fixture`];
   const copies = fixtureCopies(fixture);
   const problems: string[] = [];
@@ -84,10 +83,10 @@ export function recordProblems(name: string, records = readRecords()): string[] 
  */
 export function writeCopies(dir: string): string[] {
   mkdirSync(dir, { recursive: true });
-  for (const fixture of FIXTURES) {
+  for (const fixture of SAVE_FIXTURES) {
     const copies = fixtureCopies(fixture);
     writeFileSync(join(dir, fixtureFile(fixture.name, '.saved')), copies.saved);
     writeFileSync(join(dir, fixtureFile(fixture.name, '.edited')), copies.edited);
   }
-  return FIXTURES.map((f) => f.name);
+  return SAVE_FIXTURES.map((f) => f.name);
 }

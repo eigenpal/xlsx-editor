@@ -358,7 +358,7 @@ A record holds the hash of the fixture that was measured. A test that reads a st
 
 ## Save check
 
-A saved workbook must open with no repair prompt, and schema validation cannot show a repair prompt. The save check opens the saved copy and the edited copy of each fixture, and records whether each copy opens with no repair prompt. The edited copy applies the `edit` that `scripts/fixtures/catalog.ts` defines for the fixture. The check also opens the copy of each feature edit (see [Feature edits](#feature-edits)).
+A saved workbook must open with no repair prompt, and schema validation cannot show a repair prompt. The save check opens the saved copy and the edited copy of each fixture, and records whether each copy opens with no repair prompt. The edited copy applies the edits in the [save catalog](scripts/fixtures/save-catalog.ts). This catalog includes the rendered fixtures and the calculation workbook. The check also opens the copy of each feature edit (see [Feature edits](#feature-edits)).
 
 `fixtures/save-check.json` holds one record per fixture: the SHA-256 of each copy that the check opened, and the result. The writer is deterministic, so the test in `scripts/save-check/records.test.ts` writes the copies again and fails when a hash differs, a result is not `verified`, or a record is missing. A change that alters the saved bytes therefore needs a new check. If you cannot run the check, say so in your pull request, and a maintainer runs it.
 

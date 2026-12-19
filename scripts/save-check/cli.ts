@@ -5,7 +5,8 @@
 
 import { join } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
-import { FIXTURES, fixtureFile } from '../fixtures/catalog.ts';
+import { fixtureFile } from '../fixtures/catalog.ts';
+import { SAVE_FIXTURES } from '../fixtures/save-catalog.ts';
 import { FEATURE_EDITS } from '../fidelity/feature-edits.ts';
 import { featureCopyName, runFeatureEdit } from '../fidelity/feature-edit-kit.ts';
 import { readFeatureRecords, writeFeatureRecords } from './feature-records.ts';
@@ -65,7 +66,7 @@ if (command === 'copies' && args.length === 1) {
   console.log(`recorded ${row}: ${result}`);
 } else if (command === 'record' && args.length === 4) {
   const [dir, name, saved, edited] = args as [string, string, string, string];
-  const fixture = FIXTURES.find((f) => f.name === name);
+  const fixture = SAVE_FIXTURES.find((f) => f.name === name);
   if (!fixture) fail(`no fixture named ${name}`);
   if (!isResult(saved) || !isResult(edited)) fail('unknown result');
   // The record names the bytes that were opened, and those must be the bytes the writer emits now.

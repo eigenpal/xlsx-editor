@@ -37,7 +37,7 @@ test('fail-fast stops dispatch after the first failure; normal mode reports both
     }
     const run = (...args) =>
       spawnSync(
-        process.execPath.includes('bun') ? 'node' : process.execPath,
+        process.execPath,
         [join(root, 'scripts/test/run-parallel.mjs'), '--jobs', '1', ...args],
         { encoding: 'utf8', timeout: 15000 }
       );
@@ -127,7 +127,7 @@ test('fail-fast stops dispatch after the first failure; normal mode reports both
     const floodOut = join(root, 'flood-out.txt');
     const floodFd = openSync(floodOut, 'w');
     const flooded = spawnSync(
-      process.execPath.includes('bun') ? 'node' : process.execPath,
+      process.execPath,
       [join(root, 'scripts/test/run-parallel.mjs'), '--jobs', '1', '--exclude', 'packages/first'],
       { stdio: ['ignore', floodFd, floodFd], timeout: 15000 }
     );
@@ -201,7 +201,7 @@ test.skipIf(process.platform === 'win32')(
         );
       }
       const result = spawnSync(
-        'node',
+        process.execPath,
         [join(root, 'scripts/test/run-parallel.mjs'), '--jobs', '2', '--fail-fast'],
         { encoding: 'utf8', timeout: 10000 }
       );

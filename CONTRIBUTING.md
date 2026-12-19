@@ -4,7 +4,7 @@ This guide covers setup, checks, and pull requests for the monorepo.
 
 ## Prerequisites
 
-- [Bun](https://bun.sh/), the version in `.bun-version`, which CI uses.
+- [Bun](https://bun.sh/) at the version in `.bun-version`. CI uses the same version.
 - [Node.js](https://nodejs.org/) 24, the CI version.
 - `xmllint` from libxml2, for `bun run test` and `bun run validate:xsd`.
 
@@ -91,7 +91,7 @@ Base features come first. Collaboration starts in its own change after core edit
    bun run test:e2e
    bun run test:hang:browser
    ```
-   `bun run fidelity` needs Chromium and Poppler (see [Fidelity harness](#fidelity-harness)). `bun run test:e2e` runs the demo smoke check in Chromium, and needs Playwright's Chromium (`bunx playwright install chromium`). CI runs it in the `e2e` check. To run another engine, add `--browser firefox` or `--browser webkit`; these runs are not part of the gate. Run `bun run test:e2e` when you change the demo, the editor chrome, input, focus, the clipboard, paint, or the sample workbook (see [Demo sample and icons](#demo-sample-and-icons)). If a step fails, fix the first failed step first, and look at its screenshot in `screenshots/`. To watch the run in a browser window, set `DEMO_HEADED=1`. `bun run test:hang:browser` needs Chromium, and CI runs it in the `hang` job on each push to `main`. Run it when you change parsing, layout, paint, font loading, saving, or the open and save flows of the demo. A SLOW case does not fail the run. The run prints it, and the CI job summary lists it. Its report and the screenshot of each case that is not `ok` are in `test-results/hang/`. To run some cases, set `HANG_ONLY=id,id`. To run every case, set `HANG_ALL=1`. To watch the run in a browser window, set `HANG_HEADED=1`. `bun run build:packages` builds the publishable packages into `dist/`, and the package checks after it read that build. `bun run notices:generate` writes the `THIRD_PARTY_NOTICES.md` of each package from that build, and `bun run notices:check` fails when one is not current. `bun run check:shipped-advisories` needs network access to the npm registry. `bun run check:consumer-install` needs Chromium and network access to the npm registry. `bun run check:consumer-floors` needs the same, and its `--node` mode runs only on a floor Node.js version. If you change a public export, run `bun run build:packages`, then `bun run api:extract`, and commit the changed reports in `docs/api/`. If a public signature reaches a type that its entry does not export, export the type from that entry, or review it and run `node scripts/api-extractor.mjs --local --record-forgotten-exports`, and commit `scripts/api-forgotten-exports.baseline.json`. If you changed `openspec/`, also run `openspec validate typed-ooxml-workbook-editor --strict`. Install the OpenSpec CLI on your machine first (`@fission-ai/openspec`).
+   `bun run fidelity` needs Chromium and Poppler (see [Fidelity harness](#fidelity-harness)). `bun run test:e2e` runs the demo smoke check in Chromium, and needs Playwright's Chromium (`bunx playwright install chromium`). CI runs it in the `e2e` check. To run another engine, add `--browser firefox` or `--browser webkit`; these runs are not part of the gate. Run `bun run test:e2e` when you change the demo, the editor chrome, input, focus, the clipboard, paint, or the sample workbook (see [Demo sample and icons](#demo-sample-and-icons)). If a step fails, fix the first failed step first, and look at its screenshot in `screenshots/`. To watch the run in a browser window, set `DEMO_HEADED=1`. `bun run test:hang:browser` needs Chromium, and CI runs it in the `hang` job on each push to `main`. Run it when you change parsing, layout, paint, font loading, saving, or the open and save flows of the demo. A SLOW case does not fail the run. The run prints it, and the CI job summary lists it. Its report and the screenshot of each case that is not `ok` are in `test-results/hang/`. To run some cases, set `HANG_ONLY=id,id`. To run every case, set `HANG_ALL=1`. To watch the run in a browser window, set `HANG_HEADED=1`. `bun run build:packages` builds the publishable packages into `dist/`, and the package checks after it read that build. `bun run notices:generate` writes the `THIRD_PARTY_NOTICES.md` of each package from that build, and `bun run notices:check` fails when one is not current. `bun run check:shipped-advisories` needs network access to the npm registry. `bun run check:consumer-install` needs Chromium and network access to the npm registry. `bun run check:consumer-floors` needs the same, and its `--node` mode runs only on a floor Node.js version. If you change a public export, run `bun run build:packages`, then `bun run api:extract`, and commit the changed reports in `docs/api/`. If a public signature reaches a type that its entry does not export, export the type from that entry, or review it and run `bun scripts/api-extractor.mjs --local --record-forgotten-exports`, and commit `scripts/api-forgotten-exports.baseline.json`. If you changed `openspec/`, also run `openspec validate typed-ooxml-workbook-editor --strict`. Install the OpenSpec CLI on your machine first (`@fission-ai/openspec`).
 6. Add a changeset for each code change to a published package with `bun changeset`. Name the exact package, use `patch` by default, `minor` for additive public API, and `major` for breaks. Documentation, test, and CI-only changes do not need one. See [Releases](#releases).
 7. Submit a pull request against `main` with a conventional-commit title. Fill in the sections of the pull request template.
 
@@ -388,14 +388,18 @@ The demo opens `examples/vite/public/sample.xlsx` at start. `scripts/sample-work
 
 ## Code style
 
-The project uses [oxlint](https://oxc.rs/docs/guide/usage/linter.html) and Prettier. The lint configuration is `.oxlintrc.json`, and repository-specific rules live in `scripts/oxlint/xlsx-rules.mjs`.
+Dependabot groups Bun packages separately. It does not update `.bun-version`. When you review a Bun package update, compare `bun info bun version` with `.bun-version`. Update the runtime pin and `@types/bun` together. Run `bun install` and the checks below with that Bun version. CI and preview builds read the runtime pin.
+
+Use `bun run lint` and `bun run format:check`. These scripts use `bun lint` and `bun fmt`. The lint configuration is `.oxlintrc.json`, and repository-specific rules live in `scripts/oxlint/xlsx-rules.mjs`.
 
 ```bash
 bun run lint:fix
 bun run format
 ```
 
-The pre-commit hook formats and lints staged files. Then it runs the type check, lint, i18n, security, terminology, docs, lane boundary, fixture, schema, formatting, and lib floor gates. Last, it builds the packages and checks the API reports.
+The pre-commit hook runs `bun fmt --staged` and `bun lint --no-script --staged --fix` with the repository file patterns. If a partially staged file needs a fix, Bun stops. Format or fix the file, then stage the intended changes again.
+
+The hook then runs the type check, lint, i18n, security, terminology, docs, lane boundary, fixture, schema, formatting, and lib floor gates. Last, it builds the packages and checks the API reports.
 
 ## Public terminology
 

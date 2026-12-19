@@ -23,14 +23,14 @@
     "node": "^20.16.0 || >=22.3.0"
   },
   "scripts": {
-    "build": "node ../../scripts/check-built-siblings.mjs && tsup",
+    "build": "bun ../../scripts/check-built-siblings.mjs && tsup",
     "typecheck": "bun check",
     "license:check": "license-check-and-add check -f license-check.json",
     "license:add": "license-check-and-add add -f license-check.json",
-    "api:extract": "node ../../scripts/api-extractor.mjs --package @xlsx-editor.dev/editor-api --local",
-    "api:check": "node ../../scripts/api-extractor.mjs --package @xlsx-editor.dev/editor-api",
-    "compat:generate": "node scripts/generate-conformance.mjs",
-    "compat:fetch-inventory": "node scripts/fetch-signature-inventory.mjs"
+    "api:extract": "bun ../../scripts/api-extractor.mjs --package @xlsx-editor.dev/editor-api --local",
+    "api:check": "bun ../../scripts/api-extractor.mjs --package @xlsx-editor.dev/editor-api",
+    "compat:generate": "bun scripts/generate-conformance.mjs",
+    "compat:fetch-inventory": "bun scripts/fetch-signature-inventory.mjs"
   },
   "keywords": [
     "xlsx",

@@ -13,7 +13,7 @@ export function newLocaleSteps(lang) {
     'Replace null values with translations (null keys fall back to English)',
     `Add '${lang}' to the entries of @xlsx-editor.dev/i18n in scripts/lib-packages.mjs`,
     'Run: bun run build:packages',
-    'Run: node scripts/api-extractor.mjs --local --record-forgotten-exports',
+    'Run: bun scripts/api-extractor.mjs --local --record-forgotten-exports',
     'Run: bun run i18n:status',
     'Commit the locale files, scripts/lib-packages.mjs, scripts/api-forgotten-exports.baseline.json, and docs/api/i18n/, and open a pull request',
   ];

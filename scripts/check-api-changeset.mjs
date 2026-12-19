@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Copied from pptx-editor/scripts/check-api-changeset.mjs at e22f3f3b (EigenPal). Difference:
  * while every published package is at version 0.0.0, nothing has been released, and AGENTS.md
@@ -17,7 +17,7 @@
  * ship it as an unversioned change. AGENTS.md's rule is "every code PR gets a changeset";
  * an API-surface change is never a test/docs/CI-only PR, so here the rule is enforceable.
  *
- * Usage: node scripts/check-api-changeset.mjs --base origin/main
+ * Usage: bun scripts/check-api-changeset.mjs --base origin/main
  * Runs on pull_request only (the workflow guards merge commits and the
  * changeset-release/* branches, where consumed changesets legitimately disappear).
  */

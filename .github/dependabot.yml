@@ -2,12 +2,13 @@
 # cooldown before Dependabot opens an update PR. Compromised packages are almost always
 # yanked within hours, well before this window elapses.
 #
-# One grouped PR per week for minor and patch updates of the workspace. Majors stay ungrouped: they are real upgrade work.
+# Group minor and patch updates of the workspace. Keep major updates separate.
 # Dependabot v2 rejects YAML aliases, so the cooldown is spelled out per entry.
 #
 # The workspace is managed by Bun (`bun.lock`). The `npm` ecosystem cannot update `bun.lock`
-# and fails every security update, so this file uses the `bun` ecosystem. DOCX Editor still
-# uses `npm` with a lockfile-refresh workflow; this is a deliberate difference.
+# and fails every security update, so this file uses the `bun` ecosystem.
+#
+# Dependabot updates packages and actions. Update the Bun runtime separately in .bun-version.
 version: 2
 updates:
   - package-ecosystem: 'bun'
@@ -17,9 +18,14 @@ updates:
       day: 'monday'
     cooldown:
       default-days: 7
+      # Remove these Bun exceptions after 2026-12-26 00:07 UTC.
+      exclude: ['bun', '@types/bun', 'bun-types']
     commit-message:
       prefix: 'chore(deps)'
     groups:
+      bun-tooling:
+        patterns: ['bun', '@types/bun', 'bun-types']
+        update-types: ['minor', 'patch']
       library:
         patterns: ['*']
         update-types: ['minor', 'patch']

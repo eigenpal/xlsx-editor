@@ -90,7 +90,7 @@ test('workflow pins baseline lookup to the triggering PR base', () => {
     readFileSync(join(import.meta.dir, '../.github/workflows/ci.yml'), 'utf8')
   ) as any;
   const step = workflow.jobs['package-size'].steps.find(
-    (step: any) => step.run === 'node scripts/package-size-baseline.mjs'
+    (step: any) => step.run === 'bun scripts/package-size-baseline.mjs'
   );
   expect(step.env.BASE_SHA).toBe('${{ github.event.pull_request.base.sha }}');
   expect(step.env.BASE_BRANCH).toBe('${{ github.event.pull_request.base.ref }}');

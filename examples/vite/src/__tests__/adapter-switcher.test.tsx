@@ -23,8 +23,9 @@ describe('the React | Vue switcher', () => {
     expect(current?.textContent).toBe('React');
     expect(current?.tagName).toBe('SPAN');
     const link = view.getByRole('link', { name: 'Vue' });
-    // Bun sets no `import.meta.env.DEV`, so the switcher takes the hosted bases.
-    expect(link.getAttribute('href')).toBe('/vue/?theme=dark');
+    expect(link.getAttribute('href')).toBe(
+      import.meta.env.DEV ? 'http://localhost:5181/?theme=dark' : '/vue/?theme=dark'
+    );
     expect(tabStops(nav)).toEqual([link]);
   });
 
@@ -33,7 +34,9 @@ describe('the React | Vue switcher', () => {
     const nav = view.getByRole('navigation', { name: 'Framework' });
     expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe('Vue');
     const link = view.getByRole('link', { name: 'React' });
-    expect(link.getAttribute('href')).toBe('/react/?theme=light');
+    expect(link.getAttribute('href')).toBe(
+      import.meta.env.DEV ? 'http://localhost:5180/?theme=light' : '/react/?theme=light'
+    );
     expect(tabStops(nav)).toEqual([link]);
   });
 });

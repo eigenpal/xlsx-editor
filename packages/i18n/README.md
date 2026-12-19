@@ -79,7 +79,7 @@ To add a locale, follow these steps:
 2. Open `packages/i18n/<lang>.json`, and replace the `null` values with translations. A key that stays `null` falls back to English.
 3. Add the locale code to the `entries` of `@xlsx-editor.dev/i18n` in `scripts/lib-packages.mjs`. Then the API report and the consumer install check cover the new entry.
 4. Run `bun run build:packages`.
-5. Run `node scripts/api-extractor.mjs --local --record-forgotten-exports`.
+5. Run `bun scripts/api-extractor.mjs --local --record-forgotten-exports`.
 6. Run `bun run i18n:status` to see the coverage of each locale.
 7. Commit the locale files, `scripts/lib-packages.mjs`, `scripts/api-forgotten-exports.baseline.json`, and the reports in `docs/api/i18n/`, and open a pull request.
 

@@ -158,6 +158,19 @@ describe('the one-pass reader', () => {
     expect(fastReadXml('<r><a/><a/></r>', 4)).not.toBeNull();
   });
 
+  test('bare tags share one frozen record only after a complete terminator', () => {
+    const root = fastReadXml('<a><b/><c></c><d v="1"/></a>', 10)![0] as Element;
+    const [empty, pair, named] = root.children as Element[];
+    expect(empty!.attributes).toBe(root.attributes);
+    expect(pair!.attributes).toBe(root.attributes);
+    expect(named!.attributes).not.toBe(root.attributes);
+    expect(Object.isFrozen(root.attributes)).toBe(true);
+    expect(Object.getPrototypeOf(root.attributes)).toBeNull();
+    for (const xml of ['<a/', '<a/ >', '<a><b//></a>', '<a><b /</a>']) {
+      expect(fastReadXml(xml, 10)).toBeNull();
+    }
+  });
+
   test('shared attribute records are frozen, so one element cannot change another', () => {
     const fast = fastReadXml('<r><x c="3"/><x c="3"/></r>', 10)!;
     const [first, second] = (fast[0] as Element).children as Element[];

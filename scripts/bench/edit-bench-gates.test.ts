@@ -98,6 +98,7 @@ function bench(...flags: string[]): { exitCode: number; stdout: string; stderr: 
     stdout: 'pipe',
     stderr: 'pipe',
   });
+  if (out.exitCode === null) throw new Error(`Benchmark stopped by ${out.signalCode}`);
   return { exitCode: out.exitCode, stdout: out.stdout.toString(), stderr: out.stderr.toString() };
 }
 

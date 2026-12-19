@@ -939,7 +939,7 @@ export const supportFeatures: readonly SupportFeature[] = [
     category: 'save',
     status: 'supported',
     notes:
-      'A save keeps each hyperlink (`x:hyperlink`) and its relationship. An inserted or deleted row or column moves the hyperlink with its cell, or removes it with the cell. A location, or a target such as `#Data!A5`, moves with the cell that it names. An external target passes the URL allowlist (`http`, `https`, `mailto`, `tel`, `ftp`) before any link can use it. The grid does not open a hyperlink.',
+      'A save keeps each hyperlink (`x:hyperlink`) and its relationship. An inserted or deleted row or column moves the hyperlink with its cell, or removes it with the cell. A location, or a target such as `#Data!A5`, moves with the cell that it names. An external target passes the URL allowlist (`http`, `https`, `mailto`, `tel`, `ftp`) before any link can use it. HTTP, HTTPS, and FTP links require a host. The grid does not open a hyperlink.',
     evidence: {
       saveVerified: ['structure'],
       tests: [

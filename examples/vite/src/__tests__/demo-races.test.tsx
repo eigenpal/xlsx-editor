@@ -5,8 +5,9 @@
 // (`scripts/verify-demo.ts`) slowed the CPU of Chromium for these steps, so they ran in Chromium
 // only; here the load yields to the test between its steps, in every run.
 
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { act, cleanup, waitFor } from '@testing-library/react';
+import * as loadSteps from '../../../../packages/core/src/editor/load-steps.ts';
 import { mountDemo, sheetsOf, WAIT_MS } from './demo-harness.tsx';
 import {
   holdsText,
@@ -27,22 +28,28 @@ describe('an open during a load', () => {
     // The workbook before shows its headings, and the loaded workbook hides them.
     await openFile(demo, 'Before', smallWorkbook('Before', { headings: true }));
     const large = largeWorkbook('Loaded', { headings: false });
-    demo.pickFile('loaded.xlsx', large);
-    await demo.loadStarts();
-    demo.pickFile('broken.xlsx', 'not a workbook');
-    // Whether the load still ran when the refusal first showed.
-    let loadingAtRefusal: boolean | undefined;
-    await waitFor(
-      () => {
-        demo.alertNow('Could not open broken.xlsx');
-        loadingAtRefusal ??= demo.loading();
-      },
-      { timeout: WAIT_MS, interval: 1 }
-    );
-    if (!loadingAtRefusal)
-      throw new Error(
-        'the load ended before the picked file was refused, so the test proves nothing'
-      );
+    // Hold the real load result until the refusal appears, even on a fast machine.
+    let resume!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    const read = loadSteps.readWorkbookForLoad;
+    const load = spyOn(loadSteps, 'readWorkbookForLoad').mockImplementationOnce(async (...args) => {
+      const result = await read(...args);
+      await pending;
+      return result;
+    });
+    try {
+      demo.pickFile('loaded.xlsx', large);
+      await demo.loadStarts();
+      demo.pickFile('broken.xlsx', 'not a workbook');
+      await demo.alertSays('Could not open broken.xlsx');
+      stillLoading(demo, 'the picked file was refused');
+      expect(load).toHaveBeenCalledTimes(1);
+    } finally {
+      resume();
+      load.mockRestore();
+    }
     await demo.showsSheet('Loaded');
     expect(demo.workbookName()).toBe('loaded.xlsx');
     const saved = await demo.save();

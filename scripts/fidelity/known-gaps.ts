@@ -654,9 +654,9 @@ export function recordedList(results: readonly FixtureResult[], tools: GapTools)
 
 const START = 'export const KNOWN_GAPS';
 
-/** Format `file` with Prettier: its exit code and the first line of its error. */
-function prettierWrite(file: string): { readonly status: number | null; readonly error: string } {
-  const run = spawnSync('bunx', ['prettier', '--write', file], { encoding: 'utf8' });
+/** Format `file` with `bun fmt`: its exit code and the first line of its error. */
+function formatFile(file: string): { readonly status: number | null; readonly error: string } {
+  const run = spawnSync(process.execPath, ['fmt', file], { encoding: 'utf8' });
   return { status: run.status, error: run.error?.message ?? run.stderr.split('\n')[0] ?? '' };
 }
 
@@ -673,7 +673,7 @@ export function writeGaps(
   format: (file: string) => {
     readonly status: number | null;
     readonly error: string;
-  } = prettierWrite
+  } = formatFile
 ): void {
   const all = { ...KNOWN_GAPS, [env]: withList(KNOWN_GAPS[env] ?? [], list) };
   const text = readFileSync(file, 'utf8');
@@ -683,5 +683,5 @@ export function writeGaps(
   writeFileSync(file, text.slice(0, at) + body);
   const formatted = format(file);
   if (formatted.status !== 0)
-    throw new Error(`prettier did not format ${file}: ${formatted.error}; run bun run format`);
+    throw new Error(`bun fmt did not format ${file}: ${formatted.error}; run bun run format`);
 }

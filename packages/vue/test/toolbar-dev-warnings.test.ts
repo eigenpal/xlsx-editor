@@ -9,6 +9,8 @@ import { warnToolbarProblems } from '../src/toolbar/host-parts.tsx';
 
 const savedProcess = globalThis.process;
 const savedEnv = process.env.NODE_ENV;
+// Bun 1.5 supplies import.meta.env.DEV in tests. An empty DEV sets it to false.
+const savedDev = process.env.DEV;
 const savedWarn = console.warn;
 
 function restoreProcess(): void {
@@ -22,6 +24,8 @@ function restoreProcess(): void {
 afterEach(() => {
   restoreProcess();
   process.env.NODE_ENV = savedEnv;
+  if (savedDev === undefined) delete process.env.DEV;
+  else process.env.DEV = savedDev;
   console.warn = savedWarn;
 });
 
@@ -34,7 +38,8 @@ function withoutProcess<T>(run: () => T): T {
   }
 }
 
-test('a page without a process global counts as production and prints nothing', () => {
+test('a production page without a process global prints nothing', () => {
+  process.env.DEV = '';
   const warn = mock(() => {});
   console.warn = warn;
   expect(withoutProcess(() => isDevelopment())).toBe(false);
@@ -45,10 +50,12 @@ test('a page without a process global counts as production and prints nothing', 
 test('a production build prints nothing and a development build prints once', () => {
   const warn = mock((_message: string) => {});
   console.warn = warn;
+  process.env.DEV = '';
   process.env.NODE_ENV = 'production';
   expect(isDevelopment()).toBe(false);
   warnToolbarProblems(['production build']);
   expect(warn).not.toHaveBeenCalled();
+  process.env.DEV = '1';
   process.env.NODE_ENV = 'development';
   expect(isDevelopment()).toBe(true);
   warnToolbarProblems(['development build']);

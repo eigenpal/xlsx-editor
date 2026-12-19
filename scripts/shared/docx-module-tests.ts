@@ -6,7 +6,7 @@
 // copies them into `.cache/docx-module-tests/`, in the same folder layout, next to one-line shims
 // that re-export the `ooxml-core` module of the same name. Then it runs them with `bun test`, so
 // every import of a shared module, and every `Bun.build` of one, reaches `ooxml-core`. The drift
-// report formats both sides with this repository's Prettier first, because the two repositories
+// report formats both sides with `bun fmt` first, because the two repositories
 // wrap a few lines differently.
 //
 // Usage (local only; it needs a DOCX Editor checkout):
@@ -23,7 +23,6 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, cpSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { format, resolveConfig } from 'prettier';
 
 const ROOT = resolve(import.meta.dir, '../..');
 const CORE = join(ROOT, 'packages/ooxml-core/src');
@@ -196,9 +195,13 @@ function write(path: string, text: string): void {
   writeFileSync(path, text);
 }
 
-/** `text` as this repository's Prettier prints it, so line wrapping is never drift. */
-async function formatted(text: string, file: string): Promise<string> {
-  return format(text, { ...(await resolveConfig(file)), filepath: file });
+/** `text` as `bun fmt` prints it, so line wrapping is never drift. */
+function formatted(text: string, file: string): string {
+  return execFileSync(process.execPath, ['fmt', '--stdin-filepath', file], {
+    cwd: ROOT,
+    input: text,
+    encoding: 'utf8',
+  });
 }
 
 // The drift report: each module without its header, against its DOCX Editor source.
@@ -218,8 +221,8 @@ for (const [name, source] of MODULES) {
   }
   const file = join(CORE, name);
   const known = KNOWN.reduce((text, [docx, here]) => text.replace(docx, here), theirs);
-  const expected = await formatted(known.replace(DOCX_ONLY, ''), file);
-  const actual = await formatted(ours, file);
+  const expected = formatted(known.replace(DOCX_ONLY, ''), file);
+  const actual = formatted(ours, file);
   if (expected === actual) console.log(`  ${name.padEnd(18)} same`);
   else {
     const a = new Set(expected.split('\n'));

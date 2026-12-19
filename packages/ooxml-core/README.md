@@ -20,7 +20,7 @@ This package is private. The XLSX Editor engine inlines its code and its types a
 | --- | --- |
 | `zip.ts` | Bounded zip read (entry count, total size, and ratio caps; refuses overlapping entries and bad limits) and deterministic write. `writeZip` writes in one call; `writeZipSteps` yields between slices of a long entry. Stores already-compressed media, and keeps a saved archive within the ratio cap |
 | `zip-write.ts` | The archive layout and the deflate, slice by slice (`writeZipEntriesSteps`, `deflateInSlices`) |
-| `opc-names.ts` | OPC part name and relationship target normalization; rejects traversal and encoded separators |
+| `opc-names.ts` | OPC part names and relationship targets. Rejects traversal, encoded separators, and network URLs without a host |
 | `xml-reader.ts` | The bounded XML reader: rejects DTDs and entity declarations, caps depth and element counts |
 | `xml-fast-read.ts` | A one-pass reader for the plain XML subset. It builds the bounded reader's tree, or gives the part to the bounded reader |
 | `xml-text.ts` | Character data for both readers: entity decoding, attribute-value normalization, validity checks |

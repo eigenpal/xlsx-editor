@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Copied from pptx-editor/scripts/check-package-size.mjs at e22f3f3b (EigenPal), unchanged after
 // this header. PPTX Editor copied it from docx-editor/scripts/check-package-size.mjs at adf0e178.
 //
@@ -10,7 +10,7 @@
 // package's `files` array. Run after `bun run build:packages`; a missing
 // `dist/` fails loudly instead of reporting a near-empty tarball.
 //
-//   node scripts/check-package-size.mjs [--out package-sizes.json]
+//   bun scripts/check-package-size.mjs [--out package-sizes.json]
 //
 // Compare mode: diffs a current report against a baseline report (the same
 // JSON produced on main) and writes a Markdown table for a PR comment. Exits
@@ -18,7 +18,7 @@
 // accidental multi-hundred-KB regression (a bundled dependency, an asset, a
 // broken tree-shake) blocks the PR instead of shipping.
 //
-//   node scripts/check-package-size.mjs --compare current.json \
+//   bun scripts/check-package-size.mjs --compare current.json \
 //     --baseline baseline.json [--comment comment.md]
 //
 // A deliberate size increase passes with PACKAGE_SIZE_ALLOW_GROWTH=1, which

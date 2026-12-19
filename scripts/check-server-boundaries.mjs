@@ -323,20 +323,27 @@ export function writeLazyServerFixture() {
       'console.log(a, b);\n'
   );
   // A symlink outside node_modules. With `preserveSymlinks`, module ids keep the link path.
-  symlinkSync(SERVER, join(dir, 'linked'), 'dir');
-  const linked = existsSync(join(SERVER, 'dist/index.js'))
-    ? './linked/dist/index.js'
-    : './linked/src/index.ts';
+  // Keep the relative path of the server tsconfig to the workspace base. The
+  // worker resolves that path through the link, even when the real file exists.
+  mkdirSync(join(dir, 'packages'));
+  writeFileSync(join(dir, 'tsconfig.base.json'), read(join(ROOT, 'tsconfig.base.json')));
+  symlinkSync(SERVER, join(dir, 'packages/linked'), 'dir');
   const worker = (file) =>
     `new Worker(new URL('./${file}', import.meta.url), { type: 'module' });\n`;
-  writeFileSync(
-    join(dir, 'link-entry.js'),
-    `${worker('link-worker.js')}globalThis.addEventListener?.('click', () => import('${linked}'));\n`
-  );
-  writeFileSync(
-    join(dir, 'link-worker.js'),
-    `import * as s from '${linked}';\nself.postMessage(Object.keys(s));\n`
-  );
+  const linkedEntry = (name, entry) => {
+    const linked = './packages/linked/' + entry;
+    writeFileSync(
+      join(dir, name + '-entry.js'),
+      `${worker(name + '-worker.js')}globalThis.addEventListener?.('click', () => import('${linked}'));\n`
+    );
+    writeFileSync(
+      join(dir, name + '-worker.js'),
+      `import * as s from '${linked}';\nself.postMessage(Object.keys(s));\n`
+    );
+  };
+  // Exercise the source path on every run, including runs after a package build.
+  linkedEntry('link', 'src/index.ts');
+  if (existsSync(join(SERVER, 'dist/index.js'))) linkedEntry('built-link', 'dist/index.js');
   // A separate copy of the server package, in a folder with another name.
   mkdirSync(join(dir, 'copy'));
   writeFileSync(join(dir, 'copy/package.json'), read(join(SERVER, 'package.json')));
@@ -392,7 +399,7 @@ export async function negativeControlProblems() {
     const counted = doubled.map((b) => analyzeBrowserBuild(b, serverRules()));
     if (!counted.some((r) => (r.instances.get(CORE) ?? []).length === 2))
       problems.push('The graph missed a second copy of core.');
-    problems.push(...(await moreControlProblems(fixture)));
+    problems.push(...(await moreControlProblems(fixture, dir)));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -400,7 +407,7 @@ export async function negativeControlProblems() {
 }
 
 /** The controls for links, renamed copies, query ids, byte assets, and worker settings. */
-async function moreControlProblems(fixture) {
+async function moreControlProblems(fixture, dir) {
   const problems = [];
   const reportsOf = async (entry, extra) =>
     (await recordBrowserBuild(fixture(entry, extra))).map((b) =>
@@ -409,10 +416,16 @@ async function moreControlProblems(fixture) {
   const ids = await reportsOf('two-ids.js');
   if (!ids.some((r) => bundleProblems('control', r).some((p) => p.includes('?force'))))
     problems.push('The graph missed one core file loaded under two module ids.');
-  const links = await reportsOf('link-entry.js', { resolve: { preserveSymlinks: true } });
-  for (const kind of ['main', 'worker'])
-    if (!links.some((r) => r.kind === kind && r.modules.length > 0))
-      problems.push(`The graph missed a linked server module with preserveSymlinks in a ${kind}.`);
+  const entries = ['link-entry.js'];
+  if (existsSync(join(dir, 'built-link-entry.js'))) entries.push('built-link-entry.js');
+  for (const entry of entries) {
+    const links = await reportsOf(entry, { resolve: { preserveSymlinks: true } });
+    for (const kind of ['main', 'worker'])
+      if (!links.some((r) => r.kind === kind && r.modules.length > 0))
+        problems.push(
+          `The graph missed a linked server module with preserveSymlinks in a ${kind} of ${entry}.`
+        );
+  }
   const copies = await reportsOf('copy-entry.js', {
     resolve: { alias: [{ find: '$optional-copy', replacement: './copy/metadata.js' }] },
   });

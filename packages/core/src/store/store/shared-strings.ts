@@ -16,6 +16,7 @@ import {
 } from '../package/package.ts';
 import { CONTENT_TYPE, NS, REL } from '../package/namespaces.ts';
 import { workbookIndex, type WorkbookIndex } from '../workbook/workbook-index.ts';
+import { sharedStringOrder, type SharedStringOrder } from '../workbook/shared-string-order.ts';
 import { encodeXstring } from '../workbook/xstring.ts';
 import { IdSource, makeElement, plainAttr, smlElement, textNode, withChild } from './tree-edit.ts';
 import { withPart } from './cells.ts';
@@ -36,7 +37,11 @@ export function plainText(si: Element): string | undefined {
   return out;
 }
 
-const plainIndex = new WeakMap<XmlPart, Map<string, number>>();
+interface PlainIndex extends SharedStringOrder {
+  readonly map: ReadonlyMap<string, number>;
+}
+
+const plainIndex = new WeakMap<XmlPart, PlainIndex>();
 
 /**
  * The index of a shared string with this text, appending one when none exists. A shared
@@ -77,23 +82,27 @@ export function sharedStringIndices(
     partName = created.partName;
     part = xmlPartOf(next, partName)!;
   }
-  let map = plainIndex.get(part);
-  if (!map) {
-    map = new Map();
-    let i = 0;
-    for (const item of part.root.children) {
-      if (item.type !== 'element' || item.kind !== 'stringItem') continue;
+  let known = plainIndex.get(part);
+  if (!known) {
+    const map = new Map<string, number>();
+    const order = sharedStringOrder(part.root, (item, i) => {
       const plain = plainText(item);
       if (plain !== undefined && !map.has(plain)) map.set(plain, i);
-      i += 1;
-    }
-    plainIndex.set(part, map);
+    });
+    if (!order)
+      return {
+        code: 'unsupported-package',
+        detail: `${part.partName} has an ambiguous shared string order`,
+      };
+    known = { ...order, map };
+    plainIndex.set(part, known);
   }
+  const { map, insertAt: at } = known;
   const indices = new Map<string, number>();
   const ids = new IdSource(part);
   const added: Element[] = [];
   let newMap: Map<string, number> | undefined;
-  let count = -1;
+  let count = known.count;
   for (const text of texts) {
     if (indices.has(text)) continue;
     const encoded = encodeXstring(text);
@@ -102,10 +111,7 @@ export function sharedStringIndices(
       indices.set(text, hit);
       continue;
     }
-    if (!newMap) {
-      newMap = new Map(map);
-      count = countItems(part.root);
-    }
+    newMap ??= new Map(map);
     const preserve = encoded !== encoded.trim();
     const t = smlElement(
       ids,
@@ -122,24 +128,16 @@ export function sharedStringIndices(
   if (!newMap) return { pkg: next, indices };
   // `x:extLst` is the last child of `x:sst`; new items go before it.
   const kids = part.root.children;
-  const extAt = kids.findIndex((n) => n.type === 'element' && n.local === 'extLst');
-  const at = extAt < 0 ? kids.length : extAt;
   const root: Element = {
     ...part.root,
     children: [...kids.slice(0, at), ...added, ...kids.slice(at)],
   };
   const newPart: XmlPart = { partName: part.partName, root, nextId: ids.next };
-  plainIndex.set(newPart, newMap);
+  plainIndex.set(newPart, { map: newMap, count, insertAt: at + added.length });
   return {
     pkg: withPart(next, { kind: 'xml', partName: newPart.partName, xml: newPart }),
     indices,
   };
-}
-
-export function countItems(root: Element): number {
-  let n = 0;
-  for (const c of root.children) if (c.type === 'element' && c.kind === 'stringItem') n += 1;
-  return n;
 }
 
 /** Add an empty shared string table, its workbook relationship, and its content type. */

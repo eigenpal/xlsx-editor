@@ -12,7 +12,7 @@ Each task lands as one pull request of about 300 changed lines, with its tests. 
 
 ## 3. Values
 
-- [ ] 3.1 Add `packages/server/src/formula/formula-values.ts` with `CalculatedValue` as its own union, `FormulaError`, `numberText`, the conversions, and the comparisons, by design D3.
+- [x] 3.1 Add `packages/server/src/formula/formula-values.ts` with `CalculatedValue` as its own union, `FormulaError`, `numberText`, the conversions, and the comparisons, by design D3.
 - [ ] 3.2 Add `packages/server/src/formula-engine/source.ts` with `CellSource` and `SourceCell`, by design D1. Add the test `CellSource` over a fixture, with the stored `x:v` of each formula cell and each cell of an array or data-table `@ref` as `unknown`.
 - [ ] 3.3 Add `packages/server/src/formula-engine/engine-limits.ts` with the starting caps, by design D6. Add `packages/server/src/formula-engine/evaluate.ts` with the operators, an explicit stack, and the step count against the step cap, by designs D1 and D3. Until task 6.1, each function call gives `function-not-calculated`.
 

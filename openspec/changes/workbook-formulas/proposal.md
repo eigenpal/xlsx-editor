@@ -1,6 +1,6 @@
 ## Why
 
-The editor shows only the values that a file stores. A typed formula shows no result. To calculate after an edit, the editor needs a formula engine first. This change adds that engine alone, with its tests, so that a later integration change can build on a tested engine.
+The editor displays stored values. A new formula has no stored result. This change tests a read-only engine inside the planned server package. [Server workbook calculation](../server-workbook-calculation/proposal.md) defines package setup, integration and further coverage.
 
 ## What Changes
 
@@ -41,21 +41,8 @@ The engine returns "unsupported" for the kinds in this list. Each item is its ow
 - Function groups after the first set.
 - A measurement of results near the 15-digit limit on fixtures with cached `x:v`, for the approximation `double-arithmetic`.
 
-## Next change: workbook-formula-integration
+## Integration and impact
 
-Goal: a typed formula shows its result after an edit, and the save stays safe. That change writes its own design. Its scope:
+Complete package setup in [server workbook calculation](../server-workbook-calculation/tasks.md) before engine work. Keep the parser, evaluator, functions and graph private to `packages/server/src/` under the EigenPal Pro License. Use the existing bounded tokenizer through `@xlsx-editor.dev/core/store`. The engine returns results without changing the store. Only the server integration can submit typed cache updates. The first function set and stored-input rules apply only to this isolated milestone.
 
-- Calculation after an edit, inside `WorkbookDocumentStore.transact`.
-- The dirty set of each edit, and when a stored `x:v` counts as current.
-- The cell states: current, can be out of date, and cannot calculate.
-- The approximation entry `double-arithmetic` and the support matrix row `values.calculated-formulas` that cites it.
-- The `fullCalcOnLoad` flag rule, and the save of calculated values.
-- Manual calculation mode and `x:calcPr/@fullPrecision`.
-- The calculation notice, the cell marks, and the undo record.
-
-## Impact
-
-- The `store` lane gets the parser and the value semantics in `packages/core/src/store/formula/`, and the evaluator, the functions, and the graph in a new directory, `packages/core/src/store/formula-engine/`. The lane graph does not change.
-- The fixtures get one calculation fixture, its builder, and the measured record `fixtures/calculated.json`.
-- `scripts/bench/calc-graph-bench.ts` is a new benchmark script that a developer runs by hand with `bun run bench:calc-graph`.
-- No public API, no editor file, no string of `packages/i18n`, and no support matrix row changes.
+Add the calculation fixture, its builder, `fixtures/calculated.json` and `scripts/bench/calc-graph-bench.ts`. Keep the public API, editor, strings and support matrix unchanged in this milestone.

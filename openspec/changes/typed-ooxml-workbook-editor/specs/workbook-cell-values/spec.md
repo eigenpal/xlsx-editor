@@ -1,3 +1,7 @@
+## Purpose
+
+Display stored cell values safely. Identify stale formula results and preserve their state through edits, saves and reopening.
+
 ## ADDED Requirements
 
 ### Requirement: Stored values only

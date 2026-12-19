@@ -11,7 +11,22 @@ Read these in order before you change anything:
 3. The OpenSpec changes, each with its proposal, design, tasks, and requirements:
    - [`openspec/changes/typed-ooxml-workbook-editor/`](../openspec/changes/typed-ooxml-workbook-editor/): the production authority. It also holds row and column insert and delete.
    - [`openspec/changes/workbook-structure-editing/`](../openspec/changes/workbook-structure-editing/): sheet, clipboard, and resize edits.
-   - [`openspec/changes/workbook-formulas/`](../openspec/changes/workbook-formulas/): the formula engine, planned.
+   - [`openspec/changes/workbook-pro-modules/`](../openspec/changes/workbook-pro-modules/): package boundaries, [feature inventory](../openspec/changes/workbook-pro-modules/features.md) and [implementation guide](../openspec/changes/workbook-pro-modules/execution.md), planned.
+   - [`openspec/changes/workbook-everyday-editing/`](../openspec/changes/workbook-everyday-editing/): standalone file handling, navigation, bulk edits, protection and page preview, planned.
+   - [`openspec/changes/workbook-host-integration/`](../openspec/changes/workbook-host-integration/): authorized sources, automation, controlled exports and delivery, planned.
+   - [`openspec/changes/workbook-action-performance/`](../openspec/changes/workbook-action-performance/): [action diagnostics](../openspec/changes/workbook-action-performance/diagnostics.md), cache costs and [work checks by step](../openspec/changes/workbook-pro-modules/work-checks.md), planned.
+   - [`openspec/changes/workbook-table-editing/`](../openspec/changes/workbook-table-editing/): basic tables, sorting, filters and validation in core, planned.
+   - [`openspec/changes/workbook-diagrams/`](../openspec/changes/workbook-diagrams/): chart and diagram previews and the optional `./diagrams` editor, planned.
+   - [`openspec/changes/workbook-pivot-tables/`](../openspec/changes/workbook-pivot-tables/): advanced reports in `./pivots` and server refresh, planned.
+   - [`openspec/changes/workbook-data-preparation/`](../openspec/changes/workbook-data-preparation/): repeatable transformations and authorized imports, planned.
+   - [`openspec/changes/workbook-reconciliation/`](../openspec/changes/workbook-reconciliation/): period controls, transaction matching and exception review, planned.
+   - [`openspec/changes/workbook-construction-costs/`](../openspec/changes/workbook-construction-costs/): quantities, rates, change approvals and cost forecasts, planned.
+   - [`openspec/changes/workbook-analysis/`](../openspec/changes/workbook-analysis/): what-if analysis and formula auditing, planned.
+   - [`openspec/changes/workbook-dashboards/`](../openspec/changes/workbook-dashboards/): linked views, filters and indicators, planned.
+   - [`openspec/changes/workbook-review/`](../openspec/changes/workbook-review/): notes, discussion and revision comparison, planned.
+   - [`openspec/changes/workbook-collaboration/`](../openspec/changes/workbook-collaboration/): concurrent editing after the hands-on checkpoint, planned.
+   - [`openspec/changes/workbook-formulas/`](../openspec/changes/workbook-formulas/): the first read-only server formula engine, planned.
+   - [`openspec/changes/server-workbook-calculation/`](../openspec/changes/server-workbook-calculation/): server editing, recalculation, function coverage, resource limits and [server diagnostics](../openspec/changes/server-workbook-calculation/diagnostics.md), planned.
    - [`openspec/specs/`](../openspec/specs/): the requirements of finished changes, such as conditional formatting and fills and styles. Their changes are in `openspec/changes/archive/`.
 4. For parsing, cascade, or layout work: [`reference/quick-ref/`](../reference/quick-ref/) and the schemas in [`reference/ecma-376/`](../reference/ecma-376/).
 

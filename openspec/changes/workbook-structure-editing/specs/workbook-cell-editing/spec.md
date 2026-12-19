@@ -2,7 +2,7 @@
 
 ### Requirement: Ops carry intent
 
-Editing ops SHALL name cells by sheet and reference and SHALL carry values, formula text, and format properties, never shared string or cell format indexes. The store SHALL resolve or append shared entries when it applies an op. One op is the exception: `setCellFormatIndex` SHALL carry a cell format index, because a paste gives each target cell the cell format that the copy snapshot holds. A format edit appends a new cell format record or reuses a record that holds the same format, and it never changes the record at an index. So the record at a copied index keeps the copied format, and a paste applies the format from the time of the copy. The editor SHALL refuse the paste with `copy-expired` when the record at a copied index, its font, fill, or border, or its number format code no longer holds the copied format. That happens when an undo removes the record and a later edit puts another format at its index.
+Editing ops SHALL identify cells by sheet and reference. They SHALL carry values, formula text and format properties. The store SHALL resolve or append shared records without changing existing formats. Only `setCellFormatIndex` SHALL carry an index from the copy snapshot. No op SHALL carry shared string indexes. The editor SHALL refuse paste with `copy-expired` if the indexed format, font, fill, border or number format code changed.
 
 #### Scenario: Bold on a cell
 

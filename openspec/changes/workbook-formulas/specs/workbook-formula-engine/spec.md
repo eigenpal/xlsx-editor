@@ -1,4 +1,18 @@
+## Purpose
+
+Define the initial read-only formula evaluator for the server. Test values, references and dependencies before connecting it to editing.
+
 ## ADDED Requirements
+
+### Requirement: Isolated evaluation scope
+
+The requirements below SHALL apply to the isolated test entry point only. Connected sessions SHALL NOT publish its stored-input shortcuts, limited function set or cycle comparison exceptions. They SHALL use the server calculation contract for input validity, graph reuse, limits and result publication.
+
+#### Scenario: An imported formula has a cache
+
+- **WHEN** an isolated test supplies an unreached formula with a stored result
+- **THEN** its input rule can exercise that stored result
+- **AND** a connected session cannot use the test result as proof of freshness
 
 ### Requirement: A read-only engine
 
@@ -152,7 +166,7 @@ The engine SHALL calculate `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `R
 
 ### Requirement: Dependency graph and caps
 
-A run SHALL calculate the cells that its dirty set reaches: each dirty formula cell, and each formula that depends on a dirty cell, directly or through other formulas. A full run SHALL start from every formula cell. The engine SHALL order formulas by their dependencies with explicit stacks, never by `/xl/calcChain.xml`. The graph build and each run SHALL have fixed caps in counts. A run that reaches a cap SHALL return no results.
+An isolated run SHALL calculate the cells that its dirty set reaches: each dirty formula cell, and each formula that depends on a dirty cell, directly or through other formulas. A full run SHALL start from every formula cell. The engine SHALL order formulas by their dependencies with explicit stacks, never by `/xl/calcChain.xml`. The graph build and each run SHALL have fixed caps in counts. A run that reaches a cap SHALL return no results.
 
 #### Scenario: A run from one changed cell
 
@@ -173,7 +187,7 @@ A run SHALL calculate the cells that its dirty set reaches: each dirty formula c
 
 ### Requirement: Cycles
 
-Each cycle cell that the run reaches SHALL give `circular-reference`. A reached formula that refers to such a cell, directly or through other reached formulas, SHALL give `input-not-calculated`, also when its evaluation skips that reference. A formula SHALL read a cycle cell outside the run by its stored `x:v`, as each other cell outside the run. A cell that refers to itself is a cycle of one cell. `reachFormulas` gives the first set as `circular` and the second as `blocked`.
+Each cycle cell that the isolated run reaches SHALL give `circular-reference`. A reached formula that refers to such a cell, directly or through other reached formulas, SHALL give `input-not-calculated`, also when its evaluation skips that reference. A formula SHALL read a cycle cell outside the run by its stored `x:v`, as each other cell outside the run. A cell that refers to itself is a cycle of one cell. `reachFormulas` gives the first set as `circular` and the second as `blocked`.
 
 #### Scenario: A circular reference
 
@@ -192,7 +206,7 @@ Each cycle cell that the run reaches SHALL give `circular-reference`. A reached 
 
 ### Requirement: Formula inputs
 
-A formula SHALL read a reached cell by the result of the run. It SHALL read every other cell by its stored value, and a formula cell, supported or not, by its stored `x:v`. A formula cell with no stored `x:v` SHALL read as unsupported with `unknown-input`. A formula whose evaluation reads a reached cell that is unsupported SHALL be unsupported with `input-not-calculated`. The source SHALL give each cell of an array or data-table `@ref` as `unknown`.
+In isolated tests, a formula SHALL read a reached cell by the result of the run. It SHALL read every other cell by its stored value, and a formula cell, supported or not, by its stored `x:v`. A formula cell with no stored `x:v` SHALL read as unsupported with `unknown-input`. A formula whose evaluation reads a reached cell that is unsupported SHALL be unsupported with `input-not-calculated`. The source SHALL give each cell of an array or data-table `@ref` as `unknown`.
 
 #### Scenario: Inputs that the run does not reach
 

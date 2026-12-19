@@ -1,3 +1,7 @@
+## Purpose
+
+Apply typed edits safely. Preserve protected content and refuse changes that the editor cannot verify or undo.
+
 ## ADDED Requirements
 
 ### Requirement: Cell value edits through ops
@@ -111,8 +115,9 @@ The editor SHALL turn every cell edit into typed store ops, with one undo step f
 - **WHEN** `A1` holds the number `1.5`, the user presses F2, the host changes the number locale to a decimal comma, and the user presses Enter
 - **THEN** the edit reads its text in the locale that it opened with: `A1` stays the number `1.5`, and the revision does not change; the new locale applies to the next edit
 
-#### Scenario: A typed call to a function outside the predefined functions
+#### Scenario: A typed call outside the default input grammar
 
+- **GIVEN** core uses its default grammar without verified extension syntax
 - **WHEN** a user types `=LET(x,1,x)` or `=_xlfn.CONCAT(A1,B1)` into a cell and confirms
 - **THEN** the editor refuses the edit with `unsupported-function`, because the function is not a predefined function of ECMA-376 Part 1, 18.17.7, and the message names the refused function
 - **AND** `=sum(A1:A3)` and a defined name used without `(` are accepted

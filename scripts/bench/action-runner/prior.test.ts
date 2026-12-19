@@ -78,10 +78,14 @@ describe('priorEvidence', () => {
     expect(priorEvidence(root, rev, false)).toBeUndefined();
   });
 
-  test('a valid file yields core records, and every adapter for a browser run', () => {
-    const rev = commit({ [RUNNER_ENTRY]: 'export {};', [VERIFIED_PATH]: file([CORE, REACT]) });
-    expect(priorEvidence(root, rev, false)).toEqual([CORE]);
-    expect(priorEvidence(root, rev, true)).toEqual([CORE, REACT]);
+  test('a fast run checks core and server and a browser run checks all adapters', () => {
+    const server = { ...CORE, adapter: 'server' as const };
+    const rev = commit({
+      [RUNNER_ENTRY]: 'export {};',
+      [VERIFIED_PATH]: file([CORE, server, REACT]),
+    });
+    expect(priorEvidence(root, rev, false)).toEqual([CORE, server]);
+    expect(priorEvidence(root, rev, true)).toEqual([CORE, server, REACT]);
   });
 
   test('an evidence file without the runner entry still counts', () => {

@@ -93,9 +93,14 @@ function entries(root: string, commit: string): Map<string, Entry> | undefined {
   return map;
 }
 
+// The server harness has no browser dependency. Run its checks on every source change.
+export function needsPage(adapter: OutcomeEvidence['adapter']): boolean {
+  return adapter !== 'core' && adapter !== 'server';
+}
+
 /**
  * The verified outcome evidence that `revision` committed at `VERIFIED_PATH`. Without `browser`,
- * only the `core` records count. See the header for the three forms of the answer.
+ * the core and server records count. See the header for the three forms of the answer.
  */
 export function priorEvidence(
   root: string,
@@ -125,5 +130,5 @@ export function priorEvidence(
   }
   const parsed = parseEvidence(value);
   if (!parsed.ok) return undefined;
-  return browser ? parsed.records : parsed.records.filter((r) => r.adapter === 'core');
+  return browser ? parsed.records : parsed.records.filter((r) => !needsPage(r.adapter));
 }

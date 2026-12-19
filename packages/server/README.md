@@ -22,6 +22,28 @@ The host registers documents and sources. A grant names a tenant, a principal, a
 
 The server checks the grant again before it publishes or delivers a result. A job keeps the source versions it used. If a source changes, the server refuses publication from the old version. A separate delivery check can still authorize a previous output. It reports whether the inputs remain current.
 
+## Worker checks
+
+The supervisor checks the session owner, queue capacity and resource limits before it accepts a command body. Each active workbook has a separate worker. The supervisor checks limits outside that worker and stops it if cancellation fails. Without verified isolation, the supervisor refuses work.
+
+The following checks use synthetic jobs. Run them from the repository root.
+
+```sh
+bun test ./packages/server/src ./scripts/server-isolation
+```
+
+The live checks require a Linux host with delegated cgroup v2 controllers and a rootless container runtime. Supply an approved system call profile and its expected SHA-256 digest. The repository does not supply that profile. Run one check at a time.
+
+```sh
+for payload in test echo synthetic
+do
+  bun scripts/server-isolation/live-probe.ts \
+    --seccomp "$PROFILE" --seccomp-sha256 "$PROFILE_SHA256" --payload "$payload" || exit 1
+done
+```
+
+The checks cover the worker limits, message delivery, cancellation and cleanup. A deferred run gives no evidence. See [the resource profile](../../openspec/changes/server-workbook-calculation/design.md#6-resource-limits-and-failure-containment) for the limits.
+
 ## Install
 
 The package is private: it is not published to npm. Import it from a workspace of this repository, after you build the packages with `bun run build:packages`.

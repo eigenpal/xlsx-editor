@@ -10,18 +10,24 @@ export interface WatchResult {
 }
 
 interface Listener {
+  /**
+   * Run one revision. The signal aborts only on a forced stop. Resolve only after the
+   * run and every process and file that it owns are gone, because the next run starts then.
+   */
   run(generation: number, signal: AbortSignal): Promise<WatchResult>;
   publish(generation: number, result: WatchResult): void;
   superseded(generation: number): void;
 }
 
 /**
- * One active run, one pending run and no polling when idle. A change aborts the
- * active run, because its verdict is stale. A listener error never stops the queue.
+ * One active run, one pending revision and no polling when idle. A change marks the
+ * active run stale but lets it finish: an interrupted check can leave processes and
+ * temporary copies. Its result is discarded, and one run then checks the latest
+ * revision, so runs never overlap. A listener error never stops the queue.
  */
 export function watchQueue(listener: Listener, quietMs = 80) {
   let generation = 0;
-  let active: AbortController | undefined;
+  let active: { readonly controller: AbortController; readonly done: Promise<void> } | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
 
@@ -30,7 +36,7 @@ export function watchQueue(listener: Listener, quietMs = 80) {
     if (timer !== undefined) clearTimeout(timer);
     timer = setTimeout(() => {
       timer = undefined;
-      void run();
+      start();
     }, quietMs);
   }
 
@@ -42,11 +48,16 @@ export function watchQueue(listener: Listener, quietMs = 80) {
     }
   }
 
-  async function run() {
-    if (closed) return;
-    const current = generation;
+  function start() {
+    if (closed || active) return;
     const controller = new AbortController();
-    active = controller;
+    let finish!: () => void;
+    // Mark the run active before it starts: a listener can fail synchronously.
+    active = { controller, done: new Promise<void>((done) => (finish = done)) };
+    void run(generation, controller).finally(finish);
+  }
+
+  async function run(current: number, controller: AbortController) {
     let result: WatchResult;
     try {
       result = await listener.run(current, controller.signal);
@@ -63,18 +74,30 @@ export function watchQueue(listener: Listener, quietMs = 80) {
     }
   }
 
+  function close(): Promise<void> {
+    closed = true;
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+    return active?.done ?? Promise.resolve();
+  }
+
   return {
     change() {
       if (closed) return;
       generation += 1;
-      active?.abort();
       schedule();
     },
-    close() {
-      closed = true;
-      if (timer !== undefined) clearTimeout(timer);
-      timer = undefined;
-      active?.abort();
+    /** True while a run, or the cleanup of its processes and files, continues. */
+    busy() {
+      return active !== undefined;
+    },
+    /** Start no new run and publish nothing. Resolves after the active run ends. */
+    close,
+    /** Close, and abort the active run. Resolves after its cleanup ends. */
+    stop(): Promise<void> {
+      const done = close();
+      active?.controller.abort();
+      return done;
     },
   };
 }

@@ -51,20 +51,62 @@ test('a change during a run discards its success and coalesces further changes',
   }
 });
 
-test('closing a watch cancels outstanding work and publishes nothing', async () => {
+test('closing a watch waits for the active run, starts nothing and publishes nothing', async () => {
   const started = deferred<void>();
-  const stopped = deferred<void>();
+  const release = deferred<WatchResult>();
+  const events: string[] = [];
+  let aborted = false;
+  const queue = watchQueue(
+    {
+      run(n, signal) {
+        events.push('start ' + n);
+        signal.addEventListener('abort', () => (aborted = true), { once: true });
+        started.resolve();
+        return release.promise;
+      },
+      superseded() {
+        events.push('discard');
+      },
+      publish() {
+        events.push('publish');
+      },
+    },
+    0
+  );
+  queue.change();
+  await started.promise;
+  queue.change();
+  let closed = false;
+  const done = queue.close().then(() => (closed = true));
+  queue.change();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(closed).toBe(false);
+  expect(queue.busy()).toBe(true);
+  release.resolve(result);
+  await done;
+  expect(queue.busy()).toBe(false);
+  expect(aborted).toBe(false);
+  expect(events).toEqual(['start 1']);
+});
+
+test('a forced stop aborts the active run and resolves after its cleanup', async () => {
+  const started = deferred<void>();
   const events: string[] = [];
   const queue = watchQueue(
     {
-      run(_, signal) {
+      run(n, signal) {
+        events.push('start ' + n);
         started.resolve();
-        return new Promise<WatchResult>((_, reject) => {
+        return new Promise<WatchResult>((accept) => {
           signal.addEventListener(
             'abort',
             () => {
-              stopped.resolve();
-              reject(Error());
+              events.push('abort ' + n);
+              // The cleanup of the run ends later than the abort.
+              setTimeout(() => {
+                events.push('clean ' + n);
+                accept({ ...result, code: 137 });
+              }, 5);
             },
             { once: true }
           );
@@ -81,11 +123,8 @@ test('closing a watch cancels outstanding work and publishes nothing', async () 
   );
   queue.change();
   await started.promise;
-  queue.change();
-  queue.close();
-  queue.change();
-  await stopped.promise;
-  expect(events).toEqual([]);
+  await queue.stop();
+  expect(events).toEqual(['start 1', 'abort 1', 'clean 1']);
 });
 
 test('watches include new callers and binding files but ignore build output', () => {
@@ -102,22 +141,23 @@ test('watches include new callers and binding files but ignore build output', ()
     expect(affectsReads(path)).toBe(false);
 });
 
-test('a change aborts the stale run and the next run starts after it ends', async () => {
+test('a change lets the stale run finish and the next run starts after it ends', async () => {
   const log: string[] = [];
   const started = deferred<void>();
+  const release = deferred<WatchResult>();
   const finished = deferred<void>();
+  let running = 0;
   const queue = watchQueue(
     {
-      run(n, signal) {
-        log.push('start ' + n);
-        if (n > 1) return Promise.resolve(result);
-        started.resolve();
-        return new Promise<WatchResult>((accept) => {
-          signal.addEventListener('abort', () => {
-            log.push('abort ' + n);
-            accept({ ...result, code: 143 });
-          });
-        });
+      async run(n, signal) {
+        running += 1;
+        log.push('start ' + n + ' with ' + running);
+        signal.addEventListener('abort', () => log.push('abort ' + n));
+        if (n === 1) started.resolve();
+        const value = n === 1 ? await release.promise : result;
+        log.push('end ' + n);
+        running -= 1;
+        return value;
       },
       superseded(n) {
         log.push('discard ' + n);
@@ -133,10 +173,20 @@ test('a change aborts the stale run and the next run starts after it ends', asyn
     queue.change();
     await started.promise;
     queue.change();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(log).toEqual(['start 1 with 1']);
+    release.resolve({ ...result, code: 0 });
     await finished.promise;
-    expect(log).toEqual(['start 1', 'abort 1', 'discard 1', 'start 2', 'publish 2 0']);
+    expect(log).toEqual([
+      'start 1 with 1',
+      'end 1',
+      'discard 1',
+      'start 2 with 1',
+      'end 2',
+      'publish 2 0',
+    ]);
   } finally {
-    queue.close();
+    await queue.close();
   }
 });
 

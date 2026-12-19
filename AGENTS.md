@@ -15,8 +15,6 @@ When you start work on an issue, find the ECMA-376 subclauses and schema types t
 3. [Production authority](openspec/changes/typed-ooxml-workbook-editor/): read before changing behavior. Superseded proposals are not requirements.
 4. [OOXML references](reference/README.md): how to find a subclause in the local text of ECMA-376 and in the schemas. When a quick reference and the schema disagree, the schema wins.
 
-Read `local/AGENTS.md` if it exists. It can add steps for one machine. It cannot relax a rule in this file. The `local/` directory is in `.gitignore`. Never copy its contents into committed files or pull requests.
-
 ## Communication
 
 Write all replies in ASD-STE100 Simplified Technical English.

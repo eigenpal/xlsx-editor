@@ -123,6 +123,18 @@ test('the staged gate dispatches browser outcomes only when a binding needs them
   expect(needsBrowser(head, head, browser)).toBe(true);
 });
 
+test('a change to a page reader needs a browser and a server reader runs locally', () => {
+  const staged = options(['--reads', '--staged']);
+  for (const adapter of ['core', 'server', 'browser', 'react', 'vue'] as const) {
+    const consumer = { ...head.consumers[0]!, adapters: [adapter] };
+    const base = { ...head, consumers: [consumer] };
+    const current = { ...head, consumers: [] };
+    const page = !['core', 'server'].includes(adapter);
+    expect(needsBrowser(base, current, staged)).toBe(page);
+    expect(needsBrowser(current, base, staged)).toBe(page);
+  }
+});
+
 test('a fast run checks the prior adapter records even when it cannot dispatch the cases', () => {
   const core = currentEvidence(head, report).records[0]!;
   const adapter = { ...core, adapter: 'react' as const };

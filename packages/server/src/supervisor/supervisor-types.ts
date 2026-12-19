@@ -1,0 +1,297 @@
+/*
+Copyright (c) 2026 Eigenpal, Inc. All rights reserved.
+Licensed under the EigenPal Pro Evaluation License 1.0. See LICENSE.md in this package.
+Production use requires a commercial agreement: licensing@eigenpal.com
+*/
+/**
+ * The shapes of the production supervisor: caller-facing commands, sinks and results, and the
+ * internal records of one resident worker and one admitted job (design section 6). Records hold
+ * run-local ordinals and fixed codes. A sink is held only until its job ends.
+ */
+import type { EndCause, JobPhase, LimitEvent, RefusalReason } from '../admission/codes';
+import type { HandoffContext, HandoffOutcome } from '../residency/hooks';
+import type { AdmissionController } from '../admission/controller';
+import type { Lease, ResidencyManager } from '../residency/manager';
+import type { InFlightBudget } from '../transport/budget';
+import type { ResidencyEvent } from '../residency/manager-types';
+import type { RegionStore } from '../residency/region-store';
+import type { ResidencyReason } from '../residency/types';
+import type { TransportClock } from '../transport/clock';
+import type { IncomingBody } from '../transport/incoming';
+import type { OutgoingBody } from '../transport/outgoing';
+import {
+  type ClientCommandKind,
+  type CommandKind,
+  type ReplyReason,
+  type ReplyStatus,
+  type RetireCause,
+  type SupervisorRefusal,
+} from './codes';
+import type {
+  OperationRecord,
+  ResidentExecutorPort,
+  ResidentOutcome,
+  ResidentRecord,
+  ResidentWorkerPort,
+} from './executor-port';
+import type { SupervisorLimitsInput } from './limits';
+import type { HeldReply, OperationRunner, OperationTicket } from './runner';
+import type { SupervisorCounterSnapshot, SupervisorEvent } from './telemetry';
+
+/**
+ * Receives the outcome of one request. The supervisor never retains a sink after its end.
+ *
+ * Order and meaning, for every command:
+ * - `reply` comes at most once, and only for an operation that the executor decided as completed
+ *   (`status` `ok`) or refused by the worker (`status` `refused`). It always comes before `ended`.
+ * - A cancelled, expired, preempted, lost or failed operation gets no `reply`, only `ended`. A
+ *   cancel that the runner sent in the same turn as the result wins: the sink then sees no reply.
+ * - `ended` comes exactly once and is final. Its `cause` is the outcome. A sink acts on a reply's
+ *   result only when `ended` reports `completed`.
+ */
+export interface CommandSink {
+  /**
+   * The reply of the run. Only the first request of a coalesced run receives the body.
+   *
+   * The body is a replay from memory, bounded by the request's reply limit: the supervisor read
+   * every page before the executor decision and returned the page credit. A slow consumer holds
+   * no worker, exchange or credit, and can read the body after `ended`. It should still drain or
+   * discard it. An echo reply carries the echoed bytes; a compute reply has no body. The returned
+   * promise is not awaited: the operation does not wait for the consumer.
+   */
+  reply?(reply: {
+    readonly status: ReplyStatus;
+    readonly reason: ReplyReason;
+    readonly revision: number;
+    readonly body: IncomingBody;
+  }): void | Promise<void>;
+  ended(end: {
+    readonly cause: EndCause;
+    readonly invalidationsRetained: boolean;
+    /** The supervisor was closing. The job did not fail by itself. */
+    readonly shutdown: boolean;
+  }): void;
+}
+
+/**
+ * One client request. Budgets and charges, as admission applies them:
+ *
+ * - Admission counts budgets per input: the queue kind (edit or calculation) and the revision.
+ *   Every job at the same input shares the charges (and the quarantine) until one completes.
+ * - Elapsed time: an input is charged for each interval in which at least one of its jobs is
+ *   live, queued or running. Overlapping jobs share an interval once, and an idle gap costs
+ *   nothing. A job gets `jobElapsedMs` minus its input's charge at its begin, so its own queue
+ *   wait counts. A job that waits past `queueExpiryMs`, or past the rest of the input budget,
+ *   ends as `expired` without a begin.
+ * - CPU: the executor gets `jobCpuMicros` minus the CPU already charged to the input. A missing
+ *   final CPU reading charges the whole operation budget, and a CPU limit kill the whole job budget.
+ * - Retry: a job that did not complete (cancelled, expired, preempted, lost, failed) leaves its
+ *   queue wait, run time and CPU charged to the input. A retry at the same input gets only what
+ *   is left. A completion clears the charges. A preempted calculation runs again without a retry
+ *   token.
+ */
+export interface SupervisorCommand {
+  readonly kind: ClientCommandKind;
+  readonly tenant: number;
+  readonly workbook: number;
+  readonly session: number;
+  readonly request: number;
+  /** A compute: the edit revision. An echo: its base revision. */
+  readonly revision: number;
+  /** Echo only. The transport pulls it only after the job starts. */
+  readonly body?: OutgoingBody;
+  readonly sink: CommandSink;
+}
+
+export type SubmitResult =
+  | {
+      readonly ok: true;
+      readonly outcome: 'queued' | 'coalesced' | 'duplicate';
+      readonly intake: 'open' | 'paused';
+    }
+  | {
+      readonly ok: false;
+      readonly reason: SupervisorRefusal;
+      readonly admission: RefusalReason | 'none';
+      readonly residency: ResidencyReason | 'none';
+    };
+
+export type SessionResult<T> =
+  | { readonly ok: true; readonly value: T }
+  | {
+      readonly ok: false;
+      readonly reason: SupervisorRefusal;
+      readonly residency: ResidencyReason | 'none';
+    };
+
+export interface SessionKeyInput {
+  readonly tenant: number;
+  readonly workbook: number;
+  readonly session: number;
+}
+
+export interface SupervisorOptions {
+  readonly executor: ResidentExecutorPort;
+  /** The backing store of the scoped storage regions. Its layout must match the profile. */
+  readonly store: RegionStore;
+  readonly clock: TransportClock;
+  /** Trusted lower limits. */
+  readonly limits?: SupervisorLimitsInput;
+  /**
+   * Confirms that releasing a session's durable state loses no acknowledged edit. Without it,
+   * every handoff is refused, so close and expiry keep the storage.
+   */
+  readonly handoff?: (context: HandoffContext) => Promise<HandoffOutcome>;
+  /** The host resumes reading edits for a session whose intake admission reopened. */
+  readonly onIntakeOpen?: (session: number) => void;
+  readonly onEvent?: (event: SupervisorEvent) => void;
+  /**
+   * Residency diagnostics, with deferred delivery: each event reaches this callback after the
+   * residency call that made it returned, in order, so the callback can call back into the
+   * supervisor (for example to cancel work). At most 4096 events wait. A callback that throws or
+   * rejects, and an event dropped at that bound, count in `supervisor.events.observerFailures`.
+   */
+  readonly onResidencyEvent?: (event: ResidencyEvent) => void;
+}
+
+export interface SupervisorCounters {
+  readonly supervisor: SupervisorCounterSnapshot;
+  readonly admission: ReturnType<AdmissionController['counters']>;
+  readonly residency: ReturnType<ResidencyManager['counters']>;
+  readonly transport: ReturnType<InFlightBudget['counters']>;
+}
+
+/**
+ * The result of `close()`. Every caller gets the same report. Shutdown waits for activations in
+ * flight: a launch that started before the seal finishes, a later one fails, and its session then
+ * closes like the others.
+ */
+export interface SupervisorCloseReport {
+  /** Resident workers when the session closes began. */
+  readonly residents: number;
+  readonly jobsCancelled: number;
+  /** Workers whose cleanup was not verified. Their slots stay held until a clean reap. */
+  readonly unverifiedCleanups: number;
+  /**
+   * Sessions that residency keeps: the handoff was refused or failed, or residency refused the
+   * close. Their durable state (idle checkpoint or active journal) stays in storage, so no
+   * acknowledged edit is lost. The host must hand them off later or keep the store.
+   */
+  readonly sessionsRetained: number;
+  /** Storage that residency still charges after the close, in bytes: the retained sessions. */
+  readonly retainedStorageBytes: number;
+  /** Worker slots that residency still holds after the close: unverified cleanups. */
+  readonly heldSlots: number;
+}
+
+export interface Resident {
+  /** The run-local worker ordinal. Never a session identity. */
+  readonly worker: number;
+  readonly session: number;
+  /** The tenant and workbook that residency activated this worker for. Every request matches. */
+  readonly tenant: number;
+  readonly workbook: number;
+  /** The residency launch number of this worker. Late reports of another launch are stale. */
+  readonly launch: number;
+  readonly handle: ResidentWorkerPort;
+  runner: OperationRunner | null;
+  closeConnection: () => void;
+  state: 'launching' | 'live' | 'retiring' | 'gone';
+  /** The launch hook owns this worker: its outcome reports to residency through the hook. */
+  inLaunch: boolean;
+  /** The `memorySampleOrdinal` of the last reading passed to admission, or null before one. */
+  sampleMark: number | null;
+  registered: boolean;
+  exitRequested: boolean;
+  cause: RetireCause | null;
+  lastRevision: number;
+  evicting: boolean;
+  outcome: Promise<ResidentOutcome> | null;
+}
+
+export interface JobEntry {
+  readonly job: number;
+  readonly kind: ClientCommandKind;
+  readonly session: number;
+  readonly resident: Resident;
+  readonly body: OutgoingBody | undefined;
+  readonly replyMaxBytes: number;
+  readonly sinks: Map<number, CommandSink>;
+  readonly firstRequest: number;
+  lease: Lease | null;
+  ticket: OperationTicket | null;
+  /** The held reply between the operation end and the admission end. Released once. */
+  held: HeldReply | null;
+  op: number;
+  opSettled: boolean;
+  ended: boolean;
+  forgotten: boolean;
+  shutdown: boolean;
+  readonly done: Promise<void>;
+  resolveDone(): void;
+}
+
+/** Scopes from a fixed catalog: only requests with the same scope join one run. */
+export const SCOPE: Readonly<Record<ClientCommandKind, number>> = { echo: 1, compute: 2 };
+
+/**
+ * The limit that admission may charge. Only the outside evidence of the executor counts: an
+ * `oom_kill` event for memory, and the per-operation CPU watchdog for CPU. A resident ceiling, an
+ * idle expiry or a pids event charges no job limit.
+ */
+/** The admission phase of a running operation, from the executor record. */
+export function progressPhase(record: ResidentRecord, command: CommandKind): JobPhase {
+  if (record.operationPhase === 'none') return 'staging';
+  if (record.operationPhase === 'finishing') return 'serializing';
+  return command === 'compute' ? 'calculating' : 'validating';
+}
+
+/**
+ * One new outside memory reading for admission, or null when there is none. The executor keeps
+ * its last reading when a sample fails, so the value alone does not show a new measurement: only
+ * a reading whose `memorySampleOrdinal` advanced past `lastMark` is new. A missing or invalid
+ * ordinal fails closed: no reading, so the admission sample ages out. The worker heap is a
+ * diagnostic: it is passed only when the worker reported one, never as zero.
+ */
+export function memoryReading(
+  record: ResidentRecord,
+  lastMark: number | null
+): { readonly measuredBytes: number; readonly heapBytes?: number } | null {
+  const measuredBytes = record.sampledMemoryBytes;
+  const ordinal = sampleMark(record);
+  if (measuredBytes === null || ordinal === null || ordinal <= (lastMark ?? 0)) return null;
+  const heap = record.heapReportedBytes;
+  return heap === null ? { measuredBytes } : { measuredBytes, heapBytes: heap };
+}
+
+/** The reading count of a record, or null when it is missing or invalid. */
+export function sampleMark(record: ResidentRecord): number | null {
+  const ordinal: unknown = record.memorySampleOrdinal;
+  return typeof ordinal === 'number' && Number.isSafeInteger(ordinal) && ordinal >= 0
+    ? ordinal
+    : null;
+}
+
+/** The CPU to charge for an operation. A missing final reading charges the whole budget. */
+export function chargedCpuMicros(record: OperationRecord | null): number {
+  if (record === null) return 0;
+  return record.cpuMicros ?? record.cpuBudgetMicros;
+}
+
+/** True for a worker that is live and registered with admission: it can take work. */
+export function servesWork(resident: Resident | undefined): boolean {
+  return resident !== undefined && resident.state === 'live' && resident.registered;
+}
+
+export function limitOf(outcome: ResidentOutcome): Exclude<LimitEvent, 'pids'> {
+  const attribution = outcome.record.attribution;
+  if (attribution === 'memory-limit') return 'memory';
+  if (attribution === 'cpu-budget') return 'cpu';
+  return 'none';
+}
+
+export function declaredBytes(body: OutgoingBody | undefined): number | undefined {
+  if (body === undefined) return undefined;
+  if (body instanceof Uint8Array) return body.length;
+  return typeof body === 'object' && body !== null ? body.maxBytes : undefined;
+}

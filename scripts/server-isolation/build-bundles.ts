@@ -1,0 +1,168 @@
+#!/usr/bin/env bun
+// Build the trusted worker bundles of the Linux executor (server-workbook-calculation, task 1.3):
+// `gate.mjs` (the worker entry), `payload.mjs` (one trusted payload) and, with `--probe`, the
+// live probe supervisor of that payload: `probe-supervisor.mjs` for `test`, `probe-resident.mjs`
+// for `echo` and `synthetic`. Each is one Node.js ESM file that imports only Node.js built-ins.
+// The script prints the SHA-256 of each file; pin those in the executor configuration.
+//
+//   bun scripts/server-isolation/build-bundles.ts <out-dir> [--payload test|echo|synthetic] [--probe]
+//
+// `--payload` names one entry of a fixed table of trusted sources in this repository. It takes
+// no path: a name outside the table is refused. The default is `test`. The output directory must
+// not exist. Put it under the ignored `local/` directory.
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const iso = join(root, 'packages/server/src/isolation');
+const banner = `/*!\n${readFileSync(join(root, 'packages/server/license-header.txt'), 'utf8').trim()}\n*/`;
+
+/** The trusted payload sources, by fixed name. Paths are relative to the repository root. */
+export const TRUSTED_PAYLOADS = Object.freeze({
+  test: 'packages/server/src/isolation/test-payload.ts',
+  echo: 'packages/server/src/supervisor/payload-echo.ts',
+  synthetic: 'scripts/server-isolation/payload-synthetic.ts',
+} as const);
+export type TrustedPayload = keyof typeof TRUSTED_PAYLOADS;
+export const DEFAULT_PAYLOAD: TrustedPayload = 'test';
+
+/** The live probe supervisor of each payload: its bundle name and its source. */
+export const PROBE_ENTRIES = Object.freeze({
+  test: Object.freeze({
+    name: 'probe-supervisor',
+    source: 'scripts/server-isolation/probe-supervisor.ts',
+  }),
+  echo: Object.freeze({
+    name: 'probe-resident',
+    source: 'scripts/server-isolation/probe-resident.ts',
+  }),
+  synthetic: Object.freeze({
+    name: 'probe-resident',
+    source: 'scripts/server-isolation/probe-resident.ts',
+  }),
+} as const);
+export type ProbeBundleName = (typeof PROBE_ENTRIES)[TrustedPayload]['name'];
+
+export const isTrustedPayload = (name: unknown): name is TrustedPayload =>
+  typeof name === 'string' && Object.prototype.hasOwnProperty.call(TRUSTED_PAYLOADS, name);
+
+export interface BuildOptions {
+  readonly probe: boolean;
+  readonly payload: TrustedPayload;
+}
+
+const USAGE =
+  'usage: bun scripts/server-isolation/build-bundles.ts <out-dir> [--payload test|echo|synthetic] [--probe]';
+
+/** Parse the command line strictly. Any unknown or repeated argument is refused. */
+export function parseBuildArgs(
+  argv: readonly string[]
+): { ok: true; outDir: string; options: BuildOptions } | { ok: false; reason: string } {
+  const [outDir, ...rest] = argv;
+  if (!outDir || outDir.startsWith('--')) return { ok: false, reason: USAGE };
+  let probe: boolean | null = null;
+  let payload: TrustedPayload | null = null;
+  for (let i = 0; i < rest.length; i++) {
+    const arg = rest[i];
+    if (arg === '--probe' && probe === null) probe = true;
+    else if (arg === '--payload' && payload === null) {
+      const name = rest[++i];
+      if (!isTrustedPayload(name)) return { ok: false, reason: 'payload-unknown' };
+      payload = name;
+    } else return { ok: false, reason: USAGE };
+  }
+  return {
+    ok: true,
+    outDir,
+    options: { probe: probe ?? false, payload: payload ?? DEFAULT_PAYLOAD },
+  };
+}
+
+export interface BuiltBundle {
+  readonly file: string;
+  readonly sha256: string;
+  readonly bytes: number;
+}
+
+export async function buildBundles(
+  outDir: string,
+  options: BuildOptions = { probe: false, payload: DEFAULT_PAYLOAD }
+): Promise<Record<string, BuiltBundle>> {
+  if (!isTrustedPayload(options.payload)) throw new Error('payload-unknown');
+  const payloadSource = join(root, TRUSTED_PAYLOADS[options.payload]);
+  if (!existsSync(payloadSource)) throw new Error(`payload source missing: ${options.payload}`);
+  const probe = PROBE_ENTRIES[options.payload];
+  const probeSource = join(root, probe.source);
+  if (options.probe && !existsSync(probeSource))
+    throw new Error(`probe source missing: ${probe.name}`);
+  if (existsSync(outDir)) throw new Error('The output directory exists. Choose a new one.');
+  mkdirSync(outDir, { recursive: true, mode: 0o700 });
+  const entries: [string, string][] = [
+    ['gate', join(iso, 'gate-main.ts')],
+    ['payload', payloadSource],
+  ];
+  if (options.probe) entries.push([probe.name, probeSource]);
+  const out: Record<string, BuiltBundle> = {};
+  for (const [name, entry] of entries) {
+    const r = await Bun.build({
+      entrypoints: [entry],
+      target: 'node',
+      format: 'esm',
+      minify: false,
+      sourcemap: 'none',
+      banner,
+      naming: `${name}.mjs`,
+      outdir: outDir,
+    });
+    if (!r.success) throw new Error(`build failed: ${name}`);
+    const file = join(outDir, `${name}.mjs`);
+    const bytes = readFileSync(file);
+    // A bundle may import Node.js built-ins only. Anything else would be loaded from outside.
+    const imports = [
+      ...bytes
+        .toString('utf8')
+        .matchAll(/(?:^|[;\s])(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]/gm),
+    ].map((m) => m[1]);
+    const dynamic = [...bytes.toString('utf8').matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)].map(
+      (m) => m[1]
+    );
+    for (const spec of [...imports, ...dynamic]) {
+      if (!spec.startsWith('node:'))
+        throw new Error(`bundle ${name} imports a module that is not built in`);
+    }
+    if (name === 'payload') {
+      // The gate calls `run`. A payload without it would only fail inside a worker.
+      const mod = (await import(file)) as { run?: unknown };
+      if (typeof mod.run !== 'function') throw new Error('payload bundle exports no run function');
+    }
+    out[name] = {
+      file,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+      bytes: bytes.length,
+    };
+  }
+  return out;
+}
+
+if (import.meta.main) {
+  const parsed = parseBuildArgs(process.argv.slice(2));
+  if (!parsed.ok) {
+    console.error(parsed.reason === USAGE ? USAGE : `refused: ${parsed.reason}\n${USAGE}`);
+    process.exit(2);
+  }
+  const built = await buildBundles(resolve(parsed.outDir), parsed.options);
+  console.log(
+    JSON.stringify(
+      {
+        payloadKind: parsed.options.payload,
+        ...Object.fromEntries(
+          Object.entries(built).map(([k, v]) => [k, { sha256: v.sha256, bytes: v.bytes }])
+        ),
+      },
+      null,
+      1
+    )
+  );
+}

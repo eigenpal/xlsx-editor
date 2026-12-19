@@ -27,7 +27,7 @@ The generated workbooks are in `workbooks.ts`:
 
 ## Action checks
 
-Start with `bun run check:reads --watch`. The first run checks a generated grid. The next run starts when a source file changes. The watcher combines changes and discards results for older revisions. On each run, the editor opens, selects, edits, undoes, redoes and checks command state. The checks also read a warm value and count notifications before and after a listener disconnects. An idle watcher does no workbook work.
+Start with `bun run check:reads --watch`. The first run checks a generated grid. The next run starts when a source file changes. The watcher combines changes and discards results for older revisions. A change lets the active run finish, then one run checks the latest revision, so runs never overlap. Each run leads its own process group and has a private temporary folder. The watcher removes both before the next run starts. A run that leaves processes fails. An interrupt waits for the active run and its cleanup and publishes nothing. A second interrupt, a termination or a hangup stops the run at once, and the watcher still removes its processes and files. On each run, the editor opens, selects, edits, undoes, redoes and checks command state. The checks also read a warm value and count notifications before and after a listener disconnects. An idle watcher does no workbook work.
 
 | Command | Result |
 | --- | --- |

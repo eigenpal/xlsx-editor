@@ -8,7 +8,7 @@ import {
   type OutcomeEvidence,
 } from '../action-inventory/index.ts';
 import { readJson } from './files.ts';
-import { VERIFIED_PATH, MAX_PRIOR_BYTES } from './prior.ts';
+import { VERIFIED_PATH, MAX_PRIOR_BYTES, needsPage } from './prior.ts';
 
 const idOf = (r: OutcomeEvidence) =>
   JSON.stringify([r.subject.id, r.subject.kind, r.adapter, r.state, r.check]);
@@ -46,7 +46,7 @@ export function adapterRecordDifferences(
   prior: readonly OutcomeEvidence[],
   current: readonly OutcomeEvidence[]
 ) {
-  const required = prior.filter((r) => r.adapter !== 'core' && r.actual === r.expected);
+  const required = prior.filter((r) => needsPage(r.adapter) && r.actual === r.expected);
   const ids = new Set(required.map(idOf));
   return recordDifferences(
     required,
@@ -74,7 +74,7 @@ export function inspectedRecords(
       if (!browser) errors.push(...adapterRecordDifferences(prior, records.records));
       errors.push(
         ...recordDifferences(
-          records.records.filter((row) => browser || row.adapter === 'core'),
+          records.records.filter((row) => browser || !needsPage(row.adapter)),
           evidence
         )
       );

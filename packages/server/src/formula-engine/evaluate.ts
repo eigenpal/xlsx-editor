@@ -21,7 +21,12 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // operator is in the text group of task 6.3, with the text step count and the text cap (design
 // D5), so until then it gives `function-not-calculated` with the subject `&`: an unsupported
 // result, never a value. The case file expects these cases as `pending` (`calc-cases.ts`).
-import { parseFormulaText, type FormulaNode, type FormulaTree } from '../formula/parser';
+import {
+  parseFormulaText,
+  type ArrayItem,
+  type FormulaNode,
+  type FormulaTree,
+} from '../formula/parser';
 import {
   compareValues,
   errorValue,
@@ -39,17 +44,30 @@ import {
 } from '../formula/formula-values';
 import { CapReached, type Limit, type RunCounter } from './engine-limits';
 import { subjectText } from './reasons';
+import { ARRAY_OPERATION, isMultiValue, type ParameterKind } from './range-reads';
 import type { CellArea, SheetId } from './source';
 
 /** A reference value: the areas of one sheet that a reference or a reference operator names. */
 export interface Reference {
   readonly kind: 'reference';
   readonly sheet: SheetId;
-  readonly areas: readonly CellArea[];
+  /** Each area retains the spelling of its own sheet prefix for input diagnostics. */
+  readonly areas: readonly (CellArea & { readonly prefix?: string })[];
 }
 
-/** A value on the stack of the evaluator: an operand, an unsupported result, or a reference. */
-export type StackValue = OperandValue | Unsupported | Reference;
+/** The value of an array constant in an argument that takes several values (18.17.2.1). */
+export interface ArrayValue {
+  readonly kind: 'array';
+  readonly rows: number;
+  readonly cols: number;
+  readonly items: readonly CalculatedValue[];
+}
+
+/**
+ * A value on the stack of the evaluator: an operand, an unsupported result, a reference, or an
+ * array.
+ */
+export type StackValue = OperandValue | Unsupported | Reference | ArrayValue;
 
 /** The nodes that a `ReferenceReader` evaluates. */
 export type ReferenceNode = Extract<
@@ -102,9 +120,28 @@ function childrenOf(node: FormulaNode): readonly number[] {
   }
 }
 
-/** One value where one value is expected: a reference gives its implicit intersection (D4). */
+/**
+ * One value where one value is expected: a reference gives its implicit intersection, and an
+ * array its first element (18.17.2.4, design D4).
+ */
 function scalarOf(value: StackValue, context: EvalContext): OperandValue | Unsupported {
-  return value.kind === 'reference' ? context.references.scalar(value) : value;
+  if (value.kind === 'reference') return context.references.scalar(value);
+  return value.kind === 'array' ? value.items[0]! : value;
+}
+
+/**
+ * The value of an operand of an operator. In an argument that takes several values, an operand
+ * of several values makes the operation element by element: `array-operation` (design D4).
+ */
+function operandOf(value: StackValue, kind: ParameterKind, context: EvalContext) {
+  if (kind === 'many' && isMultiValue(value)) return ARRAY_OPERATION;
+  return scalarOf(value, context);
+}
+
+/** An item of an array constant as a value. Each error item is one of 18.17.3, as `apply` checks. */
+function itemValue(item: ArrayItem): CalculatedValue {
+  if (item.kind === 'error') return errorValue(item.code as FormulaError);
+  return item.kind === 'number' ? numberResult(item.value) : item;
 }
 
 /** A number of a value in a number context, counting the code units of a text that it reads. */
@@ -137,6 +174,7 @@ function arithmetic(op: '^' | '*' | '/' | '+' | '-', a: number, b: number): Calc
 function apply(
   node: FormulaNode,
   operands: readonly StackValue[],
+  kind: ParameterKind,
   context: EvalContext
 ): StackValue {
   switch (node.kind) {
@@ -153,17 +191,19 @@ function apply(
       return isFormulaError(node.code) ? errorValue(node.code) : unsupported('unreadable-formula');
     case 'array': {
       // An array constant where one value is expected gives its first element (18.17.2.4, D4).
-      // An error item outside 18.17.3, in any place of the array, makes it unreadable (D7). Each
-      // item that the check reads is one step, before it reads the item (design D6).
+      // In an argument that takes several values it stays an array. An error item outside
+      // 18.17.3, in any place of the array, makes it unreadable (D7). Each item is one step,
+      // before the one pass that reads it, and converts it in an array that stays (design D6).
+      const items: CalculatedValue[] = [];
       for (let at = 0; at < node.items.length; at += 1) {
         context.counter.step();
         const item = node.items[at]!;
         if (item.kind === 'error' && !isFormulaError(item.code))
           return unsupported('unreadable-formula');
+        if (kind === 'many') items.push(itemValue(item));
       }
-      const first = node.items[0]!;
-      if (first.kind === 'error') return errorValue(first.code as FormulaError);
-      return first.kind === 'number' ? numberResult(first.value) : first;
+      if (kind === 'one') return itemValue(node.items[0]!);
+      return { kind: 'array', rows: node.rows, cols: node.cols, items };
     }
     case 'call':
       return unsupported('function-not-calculated', subjectText(node.name));
@@ -176,7 +216,7 @@ function apply(
       return context.references.node(node, operands);
     case 'prefix':
     case 'percent': {
-      const value = scalarOf(operands[0]!, context);
+      const value = operandOf(operands[0]!, kind, context);
       if (value.kind === 'unsupported' || value.kind === 'error') return value;
       // A prefix `+`, which the grammar check of core reads (design D2) and 18.17.2.2 does not
       // define, keeps its operand: its value and its kind, and an empty operand stays empty, so
@@ -189,8 +229,8 @@ function apply(
     }
     case 'binary': {
       if (node.op === '&') return unsupported('function-not-calculated', '&');
-      const left = scalarOf(operands[0]!, context);
-      const right = scalarOf(operands[1]!, context);
+      const left = operandOf(operands[0]!, kind, context);
+      const right = operandOf(operands[1]!, kind, context);
       if (COMPARISONS.has(node.op)) {
         // A text compares with a text, or with an empty operand read as "" (design D3): each
         // code unit that the comparison reads is a step, before it reads them.
@@ -214,46 +254,64 @@ function apply(
   }
 }
 
-/** One frame of the walk: a node, and the count of its operands that are on the value stack. */
+/**
+ * One frame of the walk: a node, the kind of the argument that it is in, and the count of its
+ * operands that are on the value stack.
+ */
 interface Frame {
   readonly node: FormulaNode;
+  readonly kind: ParameterKind;
   readonly children: readonly number[];
   next: number;
 }
 
 /**
- * The result of a formula tree at the cell of the context. The walk evaluates each operand of a
- * node before the node, left to right, with explicit stacks. A result that is a reference gives
- * its implicit intersection, and an empty result is 0 (design D3).
+ * The value of the node at `index`, in an argument of `kind`. The walk evaluates each operand of
+ * a node before the node, left to right, with explicit stacks; an operand is in the argument of
+ * its operator. A count past a cap throws `CapReached`, which `evaluateTree` catches.
  */
-export function evaluateTree(tree: FormulaTree, context: EvalContext): FormulaResult | Limit {
+export function evaluateValue(
+  tree: FormulaTree,
+  index: number,
+  kind: ParameterKind,
+  context: EvalContext
+): StackValue {
   const frames: Frame[] = [];
   const values: StackValue[] = [];
-  const open = (index: number) => {
+  const open = (at: number, argument: ParameterKind) => {
     // The step of a node counts before the walk reads the node, so a run at its cap reads no
     // node more (design D6).
     context.counter.step();
-    const node = tree.nodes[index]!;
-    frames.push({ node, children: childrenOf(node), next: 0 });
+    const node = tree.nodes[at]!;
+    frames.push({ node, kind: argument, children: childrenOf(node), next: 0 });
   };
-  try {
-    open(tree.root);
-    while (frames.length > 0) {
-      const frame = frames[frames.length - 1]!;
-      if (frame.next < frame.children.length) {
-        // A value operator reads its left operand before it walks its right one, so the inputs
-        // are read in the order of the formula text (design D6, "Inputs").
-        if (frame.next === 1 && readsLeftFirst(frame.node))
-          values.push(scalarOf(values.pop()!, context));
-        open(frame.children[frame.next]!);
-        frame.next += 1;
-        continue;
-      }
-      frames.pop();
-      const operands = values.splice(values.length - frame.children.length);
-      values.push(apply(frame.node, operands, context));
+  open(index, kind);
+  while (frames.length > 0) {
+    const frame = frames[frames.length - 1]!;
+    if (frame.next < frame.children.length) {
+      // A value operator reads its left operand before it walks its right one, so the inputs
+      // are read in the order of the formula text (design D6, "Inputs").
+      if (frame.next === 1 && readsLeftFirst(frame.node))
+        values.push(operandOf(values.pop()!, frame.kind, context));
+      open(frame.children[frame.next]!, frame.kind);
+      frame.next += 1;
+      continue;
     }
-    const result = scalarOf(values[0]!, context);
+    frames.pop();
+    const operands = values.splice(values.length - frame.children.length);
+    values.push(apply(frame.node, operands, frame.kind, context));
+  }
+  return values[0]!;
+}
+
+/**
+ * The result of a formula tree at the cell of the context: its value where one value is
+ * expected. A result that is a reference gives its implicit intersection, and an empty result
+ * is 0 (design D3). A cap gives `Limit` and no result.
+ */
+export function evaluateTree(tree: FormulaTree, context: EvalContext): FormulaResult | Limit {
+  try {
+    const result = scalarOf(evaluateValue(tree, tree.root, 'one', context), context);
     // A text result counts against the text cap of the run (design D6).
     if (result.kind === 'string') context.counter.text(result.text.length);
     return result.kind === 'empty' ? numberResult(0) : result;

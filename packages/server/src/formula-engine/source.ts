@@ -80,7 +80,8 @@ export type SheetLookup = { readonly id: SheetId } | { readonly unavailable: tru
  *   scope is the workbook scope. The source never picks one of two sheets or names of one key.
  * - `cells` gives the existing cells of an area in sheet order (row, then column), lazily, and
  *   never iterates the grid. It includes the positions with no `x:c` inside the `@ref` of an
- *   array formula or a data table, as `unknown`.
+ *   array formula or a data table, as `unknown`. Defer the value read until the caller
+ *   accesses `input`, so it can reserve a step before resolving the position.
  * - `formulas` gives the place of every formula cell of every sheet, in sheet order. Each call
  *   gives a new iterable.
  */

@@ -1,6 +1,6 @@
 ## 1. Host and source contracts
 
-- [ ] 1.1 Define grants, versioned snapshots, revocation, retention and job identities. Test tenant isolation and inert file declarations.
+- [x] 1.1 Define grants, versioned snapshots, revocation, retention and job identities. Test tenant isolation and inert file declarations.
 - [ ] 1.2 Implement staged replacement, bounded paging, schema drift and dependent invalidation over authorized inputs.
 - [ ] 1.3 Add relationship, hierarchy, measure and time contracts. Test missing members, ambiguous joins, cycles and unauthorized aggregates.
 

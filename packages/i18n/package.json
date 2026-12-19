@@ -23,10 +23,10 @@
     "!dist/metafile-*.json"
   ],
   "scripts": {
-    "build": "node ../../scripts/check-built-siblings.mjs && tsup",
+    "build": "bun ../../scripts/check-built-siblings.mjs && tsup",
     "typecheck": "bun check",
-    "api:extract": "node ../../scripts/api-extractor.mjs --package @xlsx-editor.dev/i18n --local",
-    "api:check": "node ../../scripts/api-extractor.mjs --package @xlsx-editor.dev/i18n"
+    "api:extract": "bun ../../scripts/api-extractor.mjs --package @xlsx-editor.dev/i18n --local",
+    "api:check": "bun ../../scripts/api-extractor.mjs --package @xlsx-editor.dev/i18n"
   },
   "license": "Apache-2.0",
   "keywords": [

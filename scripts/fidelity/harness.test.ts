@@ -663,7 +663,7 @@ describe('the known-gap list of a toolchain', () => {
       // A format that fails says so, in one line.
       expect(() =>
         writeGaps(file, 'substitute', remeasured, () => ({ status: 2, error: 'SyntaxError' }))
-      ).toThrow(`prettier did not format ${file}: SyntaxError; run bun run format`);
+      ).toThrow(`bun fmt did not format ${file}: SyntaxError; run bun run format`);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

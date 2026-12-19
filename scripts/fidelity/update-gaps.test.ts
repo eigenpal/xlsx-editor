@@ -150,9 +150,9 @@ describe('--update-gaps', () => {
     });
     expect(updateExit(0, written, { status: null, signal: 'SIGTERM' }).code).toBe(143);
     // A write that fails says so; the report is written first (`run.ts`).
-    expect(updateExit(0, { failed: 'prettier did not format thresholds.ts' })).toEqual({
+    expect(updateExit(0, { failed: 'bun fmt did not format thresholds.ts' })).toEqual({
       code: 2,
-      line: 'fidelity: the known gaps could not be written: prettier did not format thresholds.ts; check thresholds.ts with git diff',
+      line: 'fidelity: the known gaps could not be written: bun fmt did not format thresholds.ts; check thresholds.ts with git diff',
     });
     expect(NOTHING_WRITTEN).toContain('bun run fidelity:check-gaps --base <ref>');
   });

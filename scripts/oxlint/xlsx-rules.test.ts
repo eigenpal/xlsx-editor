@@ -1,11 +1,6 @@
-// The lint gates that AGENTS.md relies on must keep firing: the `max-lines` caps, the
-// HTML-sink ban, global `@keyframes` names, varargs spreads in the DOM-free lanes, the React/Vue
-// import isolation, and the ESLint-era bans (`require`, `any`, `console`, `eval`). The repository
-// has no violations, so a clean lint run cannot tell a working rule from one that silently
-// stopped running. oxlint's JavaScript plugins are alpha and outside semver, so this test lints a
-// fixture of every banned shape with the real `.oxlintrc.json`, at the paths its overrides name,
-// and checks the exact reports. Same approach as DOCX Editor's
-// `scripts/__tests__/oxlint-rules.test.ts`.
+// A clean lint run cannot detect a missing rule. Run Bun on a fixture for each
+// banned pattern and check the exact findings against the repository configuration.
+// Based on DOCX Editor’s `scripts/__tests__/oxlint-rules.test.ts`.
 
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
@@ -101,14 +96,25 @@ const CHECKED =
 
 function reports(): string[] {
   const result = spawnSync(
-    join(root, 'node_modules', '.bin', 'oxlint'),
-    ['-f', 'json', '-c', join(workspace, '.oxlintrc.json'), 'packages', 'scripts', 'examples'],
+    process.execPath,
+    [
+      'lint',
+      '--no-script',
+      '-f',
+      'json',
+      '-c',
+      join(workspace, '.oxlintrc.json'),
+      'packages',
+      'scripts',
+      'examples',
+    ],
     { cwd: workspace, encoding: 'utf8' }
   );
   if (result.error) throw result.error;
   // Exit 1 is expected: the fixture has errors. Anything on stderr (a plugin that failed to
   // load, an invalid config) is the real failure.
-  if (result.stderr.trim()) throw new Error(`oxlint failed:\n${result.stderr}`);
+  if (result.stderr.trim()) throw new Error(`bun lint failed:\n${result.stderr}`);
+  expect(result.status).toBe(1);
   const { diagnostics } = JSON.parse(result.stdout) as {
     diagnostics: { code: string; filename: string; labels: { span: { line: number } }[] }[];
   };
@@ -120,7 +126,7 @@ function reports(): string[] {
 
 beforeAll(() => {
   // Real path: override globs match paths relative to the config, and on macOS the temporary
-  // directory is a symlink that oxlint resolves.
+  // directory is a symlink that Bun resolves.
   workspace = realpathSync(mkdtempSync(join(tmpdir(), 'xlsx-oxlint-rules-')));
   const parsed = ts.parseConfigFileTextToJson(
     '.oxlintrc.json',
@@ -129,9 +135,8 @@ beforeAll(() => {
   if (parsed.error) {
     throw new Error(ts.flattenDiagnosticMessageText(parsed.error.messageText, '\n'));
   }
-  const config = parsed.config as { jsPlugins: string[]; $schema?: string };
+  const config = parsed.config as { jsPlugins: string[] };
   config.jsPlugins = config.jsPlugins.map((path) => join(root, path));
-  delete config.$schema;
   writeFileSync(join(workspace, '.oxlintrc.json'), JSON.stringify(config));
   for (const [path, text] of Object.entries(FILES)) {
     mkdirSync(join(workspace, dirname(path)), { recursive: true });

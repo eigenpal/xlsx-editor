@@ -23,7 +23,7 @@ function caps(files: Record<string, string>) {
     );
     copyFileSync(join(import.meta.dir, '../.oxlintrc.json'), join(root, '.oxlintrc.json'));
     for (const [path, text] of Object.entries(files)) writeFileSync(join(root, path), text);
-    return spawnSync('node', [join(root, 'scripts/check-max-lines-caps.mjs')], {
+    return spawnSync(process.execPath, [join(root, 'scripts/check-max-lines-caps.mjs')], {
       cwd: root,
       encoding: 'utf8',
     });

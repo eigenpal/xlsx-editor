@@ -120,13 +120,13 @@ for (const pkg of PACKAGES) {
   }
   for (const { entry, symbol } of policy.unallowlisted) {
     console.error(
-      `${pkg.name}/${entry}: a public signature reaches ${symbol}, and this entry does not export it. Export it from this entry, or review it and run node scripts/api-extractor.mjs --local --record-forgotten-exports.`
+      `${pkg.name}/${entry}: a public signature reaches ${symbol}, and this entry does not export it. Export it from this entry, or review it and run bun scripts/api-extractor.mjs --local --record-forgotten-exports.`
     );
     failed = true;
   }
   for (const { entry, symbol } of policy.staleBaseline) {
     console.error(
-      `${pkg.name}/${entry}: the forgotten-export baseline lists ${symbol}, which no longer warns. Run node scripts/api-extractor.mjs --local --record-forgotten-exports.`
+      `${pkg.name}/${entry}: the forgotten-export baseline lists ${symbol}, which no longer warns. Run bun scripts/api-extractor.mjs --local --record-forgotten-exports.`
     );
     failed = true;
   }

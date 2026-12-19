@@ -99,7 +99,7 @@ If a save loses or changes content that you did not edit, [report a round-trip i
 | Formulas | The editor never calculates a formula. A cell shows the result that the file stores, the cached `x:v` of its `x:f`. |
 | Macros, embedded objects, and controls | Macros (`vbaProject.bin`), OLE objects (`x:oleObjects`), and embedded controls (`x:controls`) never run in a workbook that opens, and a save keeps them. |
 | External content | External links (`x:externalLink`), data connections (`x:connections`), and remote images (`TargetMode="External"` relationships) never load on their own. |
-| Hyperlinks | The grid does not open a hyperlink. The editor gives no address to a target outside the URL allowlist: `http`, `https`, `mailto`, `tel`, and `ftp`. The file keeps the target as it is. |
+| Hyperlinks | The grid does not open a hyperlink. The editor gives no address to a target outside the URL allowlist: `http`, `https`, `mailto`, `tel`, and `ftp`. HTTP, HTTPS, and FTP links require a host. The file keeps the original target. |
 | Fonts | The editor fetches font faces from your app, never from an address that a workbook names. |
 | Clipboard | A paste reads plain text and the private format of the editor. It never parses HTML. |
 | Size | Size limits protect the open. [Workbook limits](/docs/workbook-limits) lists each limit and what happens to a workbook past it. |

@@ -12,6 +12,7 @@ function bench(...flags: string[]): { exitCode: number; stderr: string } {
     [process.execPath, join(import.meta.dir, 'browser-bench.ts'), ...flags],
     { stdout: 'pipe', stderr: 'pipe' }
   );
+  if (out.exitCode === null) throw new Error(`Benchmark stopped by ${out.signalCode}`);
   return { exitCode: out.exitCode, stderr: out.stderr.toString() };
 }
 

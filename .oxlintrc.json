@@ -1,6 +1,5 @@
 {
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  // oxlint configuration in the shape of DOCX Editor's `.oxlintrc.json`, taken through PPTX
+  // Bun lint configuration in the shape of DOCX Editor's `.oxlintrc.json`, taken through PPTX
   // Editor at 8dc88c4d: the `max-lines` caps, the HTML-sink bans, the varargs spread ban in the
   // DOM-free lanes, the keyframe-namespace guard, and the React/Vue import isolation.
   // Repository-specific rules live in scripts/oxlint/xlsx-rules.mjs (`xlsx/*`).

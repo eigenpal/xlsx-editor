@@ -11,12 +11,13 @@ declare class TextDecoder {
 }
 declare function atob(data: string): string;
 declare function btoa(data: string): string;
-// The WHATWG URL class, the subset `layout/harfbuzz-wasm-binary.ts` uses.
+// The subset of the WHATWG URL class used by the DOM-free code.
 declare class URL {
   constructor(url: string | URL, base?: string | URL);
   readonly href: string;
   readonly protocol: string;
   readonly host: string;
+  readonly hostname: string;
   readonly pathname: string;
   readonly search: string;
   readonly hash: string;

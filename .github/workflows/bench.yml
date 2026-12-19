@@ -46,14 +46,14 @@ jobs:
       pull-requests: write # the one sticky comment
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The full history, so the base commit is there for its worktree.
           fetch-depth: 0
           # The bench steps run the code of the pull request: keep the token out of .git/config.
           persist-credentials: false
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
       - name: Install dependencies
@@ -127,17 +127,17 @@ jobs:
 
       - name: Write the comment
         run: |
-          ARGS="--out bench-out/comment.md"
+          ARGS=(--out bench-out/comment.md)
           for n in 1 2 3 4; do
-            ARGS="$ARGS --head bench-out/head-$n.json"
-            if [ -f "bench-out/base-$n.json" ]; then ARGS="$ARGS --base bench-out/base-$n.json"; fi
+            ARGS+=(--head "bench-out/head-$n.json")
+            if [ -f "bench-out/base-$n.json" ]; then ARGS+=(--base "bench-out/base-$n.json"); fi
           done
-          bun scripts/bench/edit-bench-comment.ts $ARGS
+          bun scripts/bench/edit-bench-comment.ts "${ARGS[@]}"
           cat bench-out/comment.md
 
       - name: Upload the reports
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: edit-bench-report
           path: bench-out/
@@ -146,7 +146,7 @@ jobs:
       - name: Update the comment
         # A pull request from a fork gets a read-only token; its numbers are in the artifact.
         if: github.event.pull_request.head.repo.full_name == github.repository
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const fs = require('fs');

@@ -1,7 +1,7 @@
 // Copied from docx-editor/scripts/test/merge-durations.mjs at 39a490db (EigenPal).
 // Merge per-shard test durations into the one cache file that CI shares between runs.
 //
-//   node scripts/test/merge-durations.mjs --out FILE [BASE] [SHARD_FILE]...
+//   bun scripts/test/merge-durations.mjs --out FILE [BASE] [SHARD_FILE]...
 //
 // Later files win, so pass the previous cache first and the shards' fresh measurements after
 // it. Entries for test files that no longer exist are dropped, so the cache does not grow

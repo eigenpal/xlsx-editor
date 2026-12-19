@@ -50,6 +50,7 @@ Read these in order before you change anything:
 | `scripts/test/run-parallel.mjs` | `bun run test` | Runs one `bun test` process per test file over a memory-aware worker pool. Adapted from DOCX Editor |
 | `scripts/test/changed.mjs` | `bun run test:changed` | Selects the test files that import a changed file |
 | `scripts/test/xlsx-suite.mjs` |  | The facts about this repository that the copied runner reads: workspace scopes and the DOM preload rule |
+| `scripts/check-bun.mjs` | `bun run lint`, `bun run lint:fix`, and the pre-commit hook | Checks the minimum Bun version in `.bun-version` |
 | `scripts/check-max-lines-caps.mjs` | part of `bun run lint` | Keeps the `max-lines` caps in `.oxlintrc.json` honest |
 | `scripts/oxlint/xlsx-rules.mjs` | part of `bun run lint` | The repository lint rules: HTML sinks, global keyframe names, varargs spread in DOM-free lanes |
 | `scripts/validate-i18n.mjs` | `bun run i18n:validate`, `bun run i18n:new`, `bun run i18n:status` | Keeps each locale file in step with `en.json` and generates the locale exports. Adapted from DOCX Editor |

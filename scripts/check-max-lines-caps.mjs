@@ -43,7 +43,7 @@ const BLANKET_DISABLES = new Map();
 
 const SOURCE_FILE = /\.tsx?$/;
 const VUE_FILE = /\.vue$/;
-// Build output and vendored code, which oxlint does not lint (see `ignorePatterns`).
+// Build output and vendored code, which Bun skips (see `ignorePatterns`).
 const SKIP_DIRECTORIES = new Set([
   'node_modules',
   'dist',
@@ -84,13 +84,13 @@ const failures = [];
 let checked = 0;
 let blanketChecked = 0;
 
-/** The block's max-lines cap, under either name oxlint accepts. */
+/** The block's max-lines cap, under either name Bun accepts. */
 function capOf(block) {
   const key = Object.keys(block.rules ?? {}).find(isMaxLinesRule);
   return key === undefined ? undefined : block.rules[key]?.[1]?.max;
 }
 
-/** Per-file caps by path. A later block wins, as it does in oxlint. */
+/** Per-file caps by path. A later block wins, as it does in Bun. */
 const fileCaps = new Map();
 for (const block of configs) {
   const cap = capOf(block);
@@ -106,7 +106,7 @@ for (const block of configs) {
     fileCaps.set(path, cap);
     const lines = readFileSync(absolute, 'utf8').split('\n').length - 1;
     if (lines > cap) {
-      // oxlint reports this too; repeating it keeps this script self-contained.
+      // Bun reports this too; repeating it keeps this script self-contained.
       failures.push(`over cap: ${path} is ${lines} lines, cap ${cap}`);
     } else if (cap - lines > SLACK && !SLACK_EXEMPT.has(path)) {
       failures.push(
@@ -156,11 +156,11 @@ for (const path of BLANKET_DISABLES.keys()) {
   }
 }
 
-// oxlint counts only the <script> block of a single-file component, so a template-heavy
+// Bun counts only the <script> block of a single-file component, so a template-heavy
 // `.vue` file can pass max-lines at any length. Hold the whole file to the cap here.
 const globalCap = capOf(configs.find((block) => block.files?.includes('**/*.{ts,tsx,vue}')) ?? {});
 if (globalCap === undefined) failures.push('no global max-lines cap for **/*.{ts,tsx,vue}');
-/** The directories `bun run lint` passes to oxlint that can hold `.vue` files. */
+/** The directories `bun run lint` passes to Bun that can hold `.vue` files. */
 function lintedDirectories() {
   const children = (parent, child) =>
     (existsSync(join(root, parent)) ? readdirSync(join(root, parent), { withFileTypes: true }) : [])

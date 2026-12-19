@@ -38,6 +38,8 @@ const MAX_FAST_DEPTH = 90;
 /** Distinct attribute texts remembered at once; the memory is cleared when it fills. */
 const MAX_SHARED_RECORDS = 4096;
 
+const EMPTY_ATTRIBUTES: Record<string, string> = Object.freeze(Object.create(null));
+
 /** Names the bounded parser renames or refuses as object keys; they go to it. */
 const RESERVED_NAMES: ReadonlySet<string> = new Set([
   '__proto__',
@@ -275,11 +277,15 @@ export class FastXmlRead {
    */
   private attributes(nameEnd: number): TagAttributes {
     const { xml } = this;
+    // A bare x:c (CT_Cell, ECMA-376 Part 1, 18.3.1.4) needs no attribute record.
+    // Share it only after a complete tag terminator.
+    const next = xml.charCodeAt(nameEnd);
+    if (next === 62 /* > */ || (next === 47 /* / */ && xml.charCodeAt(nameEnd + 1) === 62)) {
+      const selfClosing = next === 47;
+      return { attributes: EMPTY_ATTRIBUTES, end: nameEnd + (selfClosing ? 2 : 1), selfClosing };
+    }
     const gt = tagEnd(xml, nameEnd);
     if (gt < 0) throw new Unsupported();
-    // Most tags with no attributes end right at their name.
-    if (gt === nameEnd || (gt === nameEnd + 1 && xml.charCodeAt(nameEnd) === 47))
-      return this.parseAttributes(nameEnd);
     const key = xml.slice(nameEnd, gt + 1);
     const shared = this.records.get(key);
     if (shared !== undefined) return { ...shared, end: gt + 1 };

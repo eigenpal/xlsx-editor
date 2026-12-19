@@ -10,7 +10,7 @@ test('the printed steps name each command and file that the i18n README requires
   for (const item of [
     'scripts/lib-packages.mjs',
     'bun run build:packages',
-    'node scripts/api-extractor.mjs --local --record-forgotten-exports',
+    'bun scripts/api-extractor.mjs --local --record-forgotten-exports',
     'scripts/api-forgotten-exports.baseline.json',
     'bun run i18n:status',
     'docs/api/i18n/',

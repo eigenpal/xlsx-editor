@@ -17,7 +17,9 @@ run_check() {
   fi
 }
 
-run_check 'staged formatting and lint' npx lint-staged
+run_check 'Bun version' bun scripts/check-bun.mjs
+run_check 'staged formatting' bun fmt --staged '**/*.{ts,tsx,vue,js,mjs,jsx,json,md,css}'
+run_check 'staged lint' bun lint --no-script --staged --fix --no-error-on-unmatched-pattern --report-unused-disable-directives-severity=warn '**/*.{ts,tsx,vue}'
 run_check 'TypeScript type check' bun run typecheck
 run_check 'lint' bun run lint
 run_check 'i18n validation' bun run i18n:validate

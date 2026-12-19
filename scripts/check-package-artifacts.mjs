@@ -125,6 +125,9 @@ for (const packageDir of packageDirs) {
     if (
       /__XLSX_SHIPPING__|workProbeTestRecorder|blockedCellsVisits|sharedStringIndexBuilds|scripts\/bench\/action/.test(
         content
+      ) ||
+      /countTableWork|tableWorkTestRecorder|tablePreviewTestFaults|tableDefinitionCacheTestHooks|tableSheetCacheTestHooks|definitionParses|styleFactsBuilds|styleFactsHits|contentTypeChecks/.test(
+        content
       )
     ) {
       errors.push(`${path.relative(root, artifact)} includes development work counters`);

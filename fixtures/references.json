@@ -415,6 +415,16 @@
         }
       }
     },
+    "table-preview": {
+      "workbook": "e4eadeb9da552ad8239066e324fa090335f3147d079773369c5974758ae82243",
+      "pdf": "c069ee1349f1b42a9cb6d90c100e4a3fc7fe774cfaa414afaf0c14c74141ba58",
+      "pages": 1,
+      "pageSizePt": [612, 792],
+      "locale": {
+        "decimal": ".",
+        "group": ","
+      }
+    },
     "text-layout": {
       "workbook": "8576d14a2b6aed326510f897fb59dabc7f53e7682b92e493a3ca07a42f5616b8",
       "pdf": "60b3b26dc05d6bfc3ad42c358db8fc8c120954abbcda4aa3be1c15d7f0d58da2",

@@ -10,9 +10,9 @@ Use the [implementation guide](execution.md) and [ordered tasks](sequence.md) fo
 | --- | --- | --- |
 | Can I edit a worksheet? | `editing.cell-values`, `editing.formulas`, `editing.undo-redo`, `editing.rows`, `editing.columns` | Keep current editing. Expand reference-aware edits, selection during formula entry, clipboard and worksheet operations. |
 | Will a formula update after an edit? | `values.cached-formulas`, `values.stale-formulas`, `values.formula-evaluation` | Calculate on the server. Keep stored results distinct from current results. |
-| Can I use a table or pivot table? | `save.tables-pivots`, `refusals.structural` | Preserve parts today. Add typed table controls, pivot report editing and verified refresh. |
+| Can I use a table or pivot table? | `save.tables`, `save.pivot-tables`, `refusals.structural` | Preserve parts today. Add typed table controls, pivot report editing and verified refresh. |
 | Will a chart appear? | `drawings.charts`, `drawings.shapes`, `drawings.pictures` | Add chart preview, chart editing, grouped objects, shape text and advanced diagram layout. |
-| Can I enforce data rules? | `save.tables-pivots`, `formatting.conditional-formatting`, `editing.sheet-protection` | Extend validation, formula rules, rule management and protection coverage. |
+| Can I enforce data rules? | `save.data-validation`, `formatting.conditional-formatting`, `editing.sheet-protection` | Extend validation, formula rules, rule management and protection coverage. |
 | Can I connect data? | `save.external-content`, `save.macro-enabled` | Keep stored content inert. Use authorized snapshots and explicit updates. |
 | Can several people edit together? | `collaboration.sessions` | Complete the core editing checkpoint before concurrent sessions. |
 | Can a host automate everything? | `editing.automation-api` and the manifest | Expand supported members and batch tests one capability at a time. |

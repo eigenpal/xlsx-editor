@@ -1,7 +1,7 @@
 ## 1. Preservation and preview
 
-- [ ] 1.1 Index table and filter owners, relationships, headers, formulas and style precedence.
-- [ ] 1.2 Add preview fixtures and unknown-extension round trips. Verify no evaluation on open.
+- [x] 1.1 Index table and filter owners, relationships, headers, formulas and style precedence.
+- [x] 1.2 Add preview fixtures and unknown-extension round trips. Verify no evaluation on open.
 
 ## 2. Basic editing
 
@@ -20,4 +20,4 @@
 - [ ] 4.1 Map each movement and metadata combination. Remove a blocker only after typed edits and repair records pass.
 - [ ] 4.2 Cover hidden-row ambiguity after reopen, stale sort keys, approval styles, blanks and unavailable expressions.
 - [ ] 4.3 Test local summary invalidation, one-time splitting and duplicate removal without optional modules.
-- [ ] 4.4 Split the combined table, pivot and validation support row before reporting different capabilities.
+- [x] 4.4 Split the combined table, pivot and validation support row before reporting different capabilities.

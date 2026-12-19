@@ -8,11 +8,11 @@
 // bounded XML reader, once per part, and the scope is cached per package revision. Names are
 // compared in a `Set`, never as object keys.
 
-import { XML_HARD_MAX_BYTES } from '@eigenpal/ooxml-core';
-import { contentTypeOf, decodeXml, xmlPartOf, type XlsxPackage } from '../package/package.ts';
-import { parseXmlPart, type Element } from '../package/tree.ts';
+import { contentTypeOf, xmlPartOf, type XlsxPackage } from '../package/package.ts';
 import { attr, child, children } from '../package/query.ts';
 import { workbookIndex } from '../workbook/workbook-index.ts';
+import { tablePartNames } from '../workbook/table-definition.ts';
+import { tableContentTypeTest } from '../workbook/table-types.ts';
 import type { FormulaToken, SheetPrefix } from './tokenizer.ts';
 
 /** Why a reference of a typed formula names nothing that the workbook holds. */
@@ -32,13 +32,11 @@ export interface FormulaScope {
   readonly names: ReadonlySet<string>;
 }
 
-const TABLE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml';
 /** The most words before a sheet prefix that can be one unquoted sheet name. */
 const MAX_NAME_WORDS = 31;
 
 const fold = (s: string) => s.toUpperCase();
 const scopeCache = new WeakMap<XlsxPackage, FormulaScope>();
-const tableCache = new WeakMap<object, readonly string[]>();
 
 /**
  * The `@name` and `@displayName` of a table part, read once per part. In `CT_Table` (sml.xsd)
@@ -46,21 +44,9 @@ const tableCache = new WeakMap<object, readonly string[]>();
  */
 function tableNames(pkg: XlsxPackage, partName: string): readonly string[] {
   const part = pkg.parts.get(partName);
-  if (!part) return [];
-  const key = part.kind === 'xml' ? part.xml : part.bytes;
-  const hit = tableCache.get(key);
-  if (hit) return hit;
-  let root: Element | undefined;
-  if (part.kind === 'xml') root = part.xml.root;
-  else {
-    const read = parseXmlPart(partName, decodeXml(part.bytes), { maxBytes: XML_HARD_MAX_BYTES });
-    root = read.ok ? read.part.root : undefined;
-  }
-  const names = [attr(root, 'name'), attr(root, 'displayName')].filter(
-    (n): n is string => n !== undefined
-  );
-  tableCache.set(key, names);
-  return names;
+  // One bounded decode and parse for each part object. The names stay with the part object,
+  // apart from the bounded definition cache (`table-definition.ts`).
+  return part ? tablePartNames(part) : [];
 }
 
 /** The sheets, external workbooks, and tables of a package. Cached per package. */
@@ -72,8 +58,12 @@ export function formulaScope(pkg: XlsxPackage): FormulaScope {
   const root = index ? xmlPartOf(pkg, index.mainPart)?.root : undefined;
   const externals = children(child(root, 'x:externalReferences'), 'x:externalReference').length;
   const tables = new Set<string>();
+  // The content type of a Table Definition part (ECMA-376 Part 1, 12.3.21), with the comparison
+  // of the table index, so the scope names each table that the index reads. Each distinct type
+  // text is compared once for the scope.
+  const isTable = tableContentTypeTest();
   for (const name of pkg.parts.keys())
-    if (contentTypeOf(pkg, name) === TABLE)
+    if (isTable(contentTypeOf(pkg, name)))
       for (const t of tableNames(pkg, name)) tables.add(fold(t));
   const names = new Set<string>();
   for (const d of children(child(root, 'x:definedNames'), 'x:definedName')) {

@@ -35,6 +35,7 @@ import { SELECTION_FEATURES } from './support-matrix-selection.ts';
 import { PANE_FEATURES } from './support-matrix-panes.ts';
 import { REFUSAL_FEATURES } from './support-matrix-refusals.ts';
 import { CUSTOMIZATION_FEATURES } from './support-matrix-customization.ts';
+import { TABLE_FEATURES } from './support-matrix-tables.ts';
 
 export const SUPPORT_STATUSES = ['supported', 'partial', 'unsupported'] as const;
 export type SupportStatus = (typeof SUPPORT_STATUSES)[number];
@@ -130,6 +131,7 @@ const EVERY_FIXTURE = [
   'fills-patterns',
   'cell-styles',
   'conditional-rules',
+  'table-preview',
   'macro-enabled',
 ] as const;
 const FORMAT_EDIT_TESTS = [
@@ -936,21 +938,7 @@ export const supportFeatures: readonly SupportFeature[] = [
     },
   },
   ...FORMULA_SAVE_FEATURES,
-  {
-    id: 'save.tables-pivots',
-    name: 'Tables, pivot tables, and data validation',
-    category: 'save',
-    status: 'unsupported',
-    notes:
-      'A save keeps them (`x:table`, `x:pivotTableDefinition`, and `x:dataValidations`). The grid does not show them, and structural edits are refused. A sheet that the editor added in the session can be renamed and deleted, unless a pivot cache can refer to it.',
-    evidence: {
-      tests: [
-        `${CORE}/store/__tests__/structure-refusals.test.ts`,
-        `${CORE}/store/__tests__/sheet-ops-added.test.ts`,
-        `${CORE}/store/__tests__/preserved-content.test.ts`,
-      ],
-    },
-  },
+  ...TABLE_FEATURES,
   {
     id: 'save.external-content',
     name: 'External links, data connections, and macros',

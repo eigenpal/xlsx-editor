@@ -204,6 +204,7 @@ export interface KnownGapList {
 export const GAP_CAUSES: Readonly<Record<string, Partial<Record<FailureKind, string>>>> = {
   'conditional-rules': { 'line-position': 'measured-text-offsets' },
   'grid-structure': { baseline: 'measured-text-offsets' },
+  'table-preview': { baseline: 'row-auto-height', 'line-position': 'pixel-density' },
 };
 
 /**
@@ -302,6 +303,7 @@ export const KNOWN_GAPS: Readonly<Partial<Record<FontEnvironment, readonly Known
         'sheet-add': 4,
         'sheet-ops': 12,
         structure: 31,
+        'table-preview': 23,
         'text-layout': 41,
         'wrapped-formula': 5,
         'wrapped-only-formula': 3,
@@ -320,6 +322,10 @@ export const KNOWN_GAPS: Readonly<Partial<Record<FontEnvironment, readonly Known
         },
         'grid-structure': {
           baseline: 1,
+        },
+        'table-preview': {
+          baseline: 3.98,
+          'line-position': 29.62,
         },
       },
     },

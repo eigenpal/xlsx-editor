@@ -25,6 +25,8 @@
 // Differences from PPTX Editor: the walk covers only the packages that exist. Each package
 // that a later change adds (`i18n`, `react`, `vue`, `pro`, `xlsx-to-pdf`) joins
 // `ADAPTER_PACKAGES` or `NODE_ONLY_PACKAGES` in the change that adds it, with its tests.
+// `server` is Node-only. `scripts/check-server-boundaries.mjs` also reads the built browser
+// bundles for it.
 
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -47,7 +49,7 @@ const CORE = '@xlsx-editor.dev/core';
 /** Browser packages beside core: the adapters and the shared strings. */
 const ADAPTER_PACKAGES: readonly string[] = ['i18n', 'react'];
 /** Packages that browsers never load by default: the pro modules and the PDF converter. */
-const NODE_ONLY_PACKAGES: readonly string[] = [];
+const NODE_ONLY_PACKAGES: readonly string[] = ['server'];
 
 /** Throws when a source root is missing, so a moved package cannot pass vacuously. */
 function existingSourceRoot(relativeToPackages: string): string {
@@ -325,7 +327,7 @@ describe.each(BROWSER_ENTRIES.map(([name, file]) => ({ name, file })))(
       );
     });
 
-    test('it does not reach the pro or PDF packages', () => {
+    test('it does not reach the pro, server, or PDF packages', () => {
       const reached = [...reach.packages].filter(([pkg]) =>
         NOT_A_DEFAULT_BROWSER_IMPORT.includes(pkg)
       );
@@ -335,7 +337,7 @@ describe.each(BROWSER_ENTRIES.map(([name, file]) => ({ name, file })))(
           reach,
           reached,
           'are not part of a default browser import',
-          'core and the adapters never import `@xlsx-editor.dev/pro` or `@xlsx-editor.dev/xlsx-to-pdf`; pro code reaches the engine only through the `EditorModule` seam.'
+          'core and the adapters never import `@xlsx-editor.dev/pro`, `@xlsx-editor.dev/server`, or `@xlsx-editor.dev/xlsx-to-pdf`; pro code reaches the engine only through the `EditorModule` seam.'
         )
       );
     });

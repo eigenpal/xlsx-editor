@@ -25,6 +25,43 @@ const problem = (text: string) => {
 };
 
 describe('tokenizeFormula: references', () => {
+  test('nonzero row numbers can start with zero (18.17.2.3.1)', () => {
+    const text = "'Bo''s'!$A$001:$b$02+SUM(001:$02)+$XFD$01048576";
+    const [range, rows, last] = refs(text);
+    expect(range?.text).toBe("'Bo''s'!$A$001:$b$02");
+    expect(range?.from.row).toEqual({ index: 0, absolute: true });
+    expect(range?.to?.row).toEqual({ index: 1, absolute: true });
+    expect(rows?.shape).toBe('rows');
+    expect(rows?.from.row).toEqual({ index: 0, absolute: false });
+    expect(rows?.to?.row).toEqual({ index: 1, absolute: true });
+    expect(last?.from.row).toEqual({ index: 1048575, absolute: true });
+    expect(moveFormula('A01+R02+$C$003+SUM(01:02)+"A01"', { rows: 1, cols: 1 })).toEqual({
+      ok: true,
+      text: 'B2+S3+$C$3+SUM(2:3)+"A01"',
+    });
+  });
+
+  test('row padding cannot hide bounds or change constants and names', () => {
+    const pad = '0'.repeat(MAX_FORMULA_LENGTH - 2);
+    expect(refs('A' + pad + '1')[0]?.from.row?.index).toBe(0);
+    expect(problem('A' + pad + '01')).toBe('too-long');
+    for (const name of ['A00', 'A01048577', 'XFE01', 'Rate01', 'R01x'])
+      expect(kinds(name)).toEqual(['name']);
+    for (const invalid of ['00:01', '01:01048577']) expect(problem(invalid)).toBe('bad-range');
+    expect(kinds('01+1E01+"A01"+LOG10(1)')).toEqual([
+      'number',
+      'operator',
+      'number',
+      'operator',
+      'string',
+      'operator',
+      'function',
+      'open',
+      'number',
+      'close',
+    ]);
+  });
+
   test('a cell, relative and absolute', () => {
     const [a, b, c, d] = refs('A1+$B$2+C$3+$D4');
     expect(a!.from).toEqual({
@@ -370,6 +407,8 @@ describe('readFormulaInput: the grammar of user input', () => {
       'OFFSET(A1,1,1):A1',
       'A1:INDEX(B1:B5,2)',
       'Name1:Name2',
+      'A1:S!Area',
+      'A01:S!Area',
       '(A1):B2',
       '#REF!:A1',
       'A1: B2',

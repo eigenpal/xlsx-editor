@@ -688,7 +688,7 @@ export const supportFeatures: readonly SupportFeature[] = [
     category: 'editing',
     status: 'supported',
     notes:
-      'The formula (`x:f`) is stored with no cached value (`x:v`). An edit to a shared formula master unshares its children. When the `x:f` of a child is inside `mc:AlternateContent` in its cell, an edit or a clear of its master is refused. A clear that also clears that child is refused with `cell-alternate-content`, as is any edit of a cell with a formula there. A typed formula can call only the predefined functions of ECMA-376 Part 1, 18.17.7; a call to any other function is refused with `unsupported-function`. A formula that the workbook holds keeps its stored text.',
+      'The formula (`x:f`) is stored with no cached value (`x:v`). Formula references and defined names treat `A03` and `A3` as the same cell. An edit to a shared formula master unshares its children. When the `x:f` of a child is inside `mc:AlternateContent` in its cell, an edit or a clear of its master is refused. A clear that also clears that child is refused with `cell-alternate-content`, as is any edit of a cell with a formula there. A typed formula can call only the predefined functions of ECMA-376 Part 1, 18.17.7; a call to any other function is refused with `unsupported-function`. A formula that the workbook holds keeps its stored text.',
     evidence: {
       saveVerified: ['basic-values', 'formulas'],
       tests: [

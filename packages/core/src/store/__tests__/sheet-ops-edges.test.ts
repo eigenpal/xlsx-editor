@@ -6,13 +6,14 @@ import { describe, expect, test } from 'bun:test';
 import { c, row } from '../../../../../scripts/fixtures/builder.ts';
 import { attr } from '../package/query.ts';
 import { parseXmlPart, type Element } from '../package/tree.ts';
-import { CONTENT_TYPES_PART, xmlPartOf, type XlsxPackage } from '../package/package.ts';
+import { CONTENT_TYPES_PART, readXlsx, xmlPartOf, type XlsxPackage } from '../package/package.ts';
+import { saveXlsx } from '../package-write/save.ts';
 import { qualifyFormula } from '../formula/format.ts';
 import { rewriteSheetPrefixes } from '../structure/sheet-refs.ts';
 import { touchedPartViolation } from '../store/part-checks.ts';
 import { WorkbookDocumentStore } from '../store/document-store.ts';
 import type { WorkbookOp } from '../store/ops.ts';
-import { formulaOf, open, storeOf } from './structure-helpers.ts';
+import { definedNames, formulaOf, open, storeOf, valueOf } from './structure-helpers.ts';
 
 const rejection = (s: WorkbookDocumentStore, ops: readonly WorkbookOp[]) => {
   const before = s.package;
@@ -22,6 +23,76 @@ const rejection = (s: WorkbookDocumentStore, ops: readonly WorkbookOp[]) => {
 };
 
 describe('a sheet range prefix whose start reads as a cell reference', () => {
+  for (const cell of ['A2', 'A02']) {
+    test(`deleting a row moves ${cell} before a qualified name (18.17.2.5)`, () => {
+      const text = `SUM(${cell}:S!Area)`;
+      const s = storeOf({
+        sheets: [
+          {
+            name: 'S',
+            rows: row(2, [c('A2', 40), c('D2', 42, { f: text })]) + row(3, [c('B3', 2)]),
+          },
+        ],
+        definedNames: '<definedName name="Area" localSheetId="0">S!$B$3</definedName>',
+      });
+      expect(s.transact([{ op: 'deleteRows', sheet: 'S', start: 1, count: 1 }]).ok).toBe(true);
+      const saved = readXlsx(saveXlsx(s.package));
+      if (!saved.ok) throw new Error('reopen');
+      expect(valueOf(saved.pkg, 'S', 'A1')).toBe('40');
+      expect(definedNames(saved.pkg).Area).toBe('S!$B$2');
+      expect(formulaOf(saved.pkg, 'S', 'D1')).toBe('SUM(A1:S!Area)');
+      expect(s.undo().ok).toBe(true);
+      expect(formulaOf(s.package, 'S', 'D2')).toBe(text);
+    });
+  }
+
+  for (const name of ['TRUE', 'FALSE', 'C', 'R', 'R1C1', 'RC']) {
+    test(`input can quote the sheet range that starts with ${name} (18.17.2.3)`, () => {
+      const s = storeOf({
+        sheets: [name, 'S', 'T'].map((sheet) => ({ name: sheet, rows: '' })),
+      });
+      const change = s.transact([
+        {
+          op: 'setCellValue',
+          sheet: 'T',
+          ref: 'D1',
+          value: { type: 'formula', text: `SUM(${name}:S!B2)` },
+        },
+      ]);
+      expect(change.ok).toBe(true);
+      const saved = readXlsx(saveXlsx(s.package));
+      if (!saved.ok) throw new Error('reopen');
+      expect(formulaOf(saved.pkg, 'T', 'D1')).toBe(`SUM('${name}:S'!B2)`);
+    });
+  }
+
+  for (const name of ['A01', 'A1', 'R03', '$XFD$01048576']) {
+    test(`an edit cannot reinterpret the sheet ${name} as a cell (18.17.2.3)`, () => {
+      const text = `SUM(${name}:S!B2)`;
+      const s = storeOf({
+        sheets: [
+          { name, rows: row(2, [c('B2', 40)]) },
+          { name: 'S', rows: row(2, [c('B2', 2)]) },
+          { name: 'T', rows: row(6, [c('D6', 42, { f: text })]) },
+        ],
+      });
+      for (const sheet of [name, 'S']) {
+        expect(rejection(s, [{ op: 'renameSheet', sheet, name: 'New' }])?.code).toBe(
+          'structure-blocked'
+        );
+        expect(rejection(s, [{ op: 'deleteSheet', sheet }])?.code).toBe('sheet-range-blocked');
+        for (const op of ['insertRows', 'deleteColumns'] as const) {
+          expect(rejection(s, [{ op, sheet, start: 1, count: 1 }])?.code).toBe('structure-blocked');
+        }
+      }
+      const inserted = s.transact([{ op: 'insertRows', sheet: 'T', start: 1, count: 1 }]);
+      expect(inserted.ok).toBe(true);
+      const saved = readXlsx(saveXlsx(s.package));
+      if (!saved.ok) throw new Error('reopen');
+      expect(formulaOf(saved.pkg, 'T', 'D7')).toBe(text);
+    });
+  }
+
   const book = () =>
     storeOf({
       sheets: [

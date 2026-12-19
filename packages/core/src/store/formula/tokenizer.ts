@@ -166,10 +166,15 @@ function wordEnd(s: string, i: number): number {
   return j;
 }
 
-/** The digits from `i` to the end of `w` as a 1-based row number in the grid, or undefined. */
+/**
+ * In x:f (CT_CellFormula, ECMA-376 Part 1, 18.3.1.40) and x:definedName (CT_DefinedName,
+ * 18.2.5), an A1 row is a nonzero digit sequence (18.17.2.3.1 and 18.17.2.1). Only the
+ * significant digits affect the grid limit (18.17.5.1). Keep the original token text.
+ */
 function rowNumber(w: string, i: number): number | undefined {
+  while (w.charCodeAt(i) === 48) i += 1;
   const n = w.length - i;
-  if (n < 1 || n > 7 || w.charCodeAt(i) === 48) return undefined;
+  if (n < 1 || n > 7) return undefined;
   let row = 0;
   for (let k = i; k < w.length; k += 1) {
     const c = w.charCodeAt(k);
@@ -203,6 +208,11 @@ function cellEnd(w: string): RefEnd | undefined {
     col: { index: letters.col - 1, absolute: colAbs },
     row: { index: row - 1, absolute: rowAbs },
   };
+}
+
+/** Only an A1 cell can start a cell range in this position (18.17.2.3.1). */
+export function isA1Cell(word: string): boolean {
+  return cellEnd(word) !== undefined;
 }
 
 /** A whole-column end (`A`, `$XFD`), or undefined. */
@@ -264,7 +274,7 @@ export function sheetNameNeedsQuotes(name: string): boolean {
   return (
     upper === 'TRUE' ||
     upper === 'FALSE' ||
-    cellEnd(name) !== undefined ||
+    isA1Cell(name) ||
     r1c1End(name, 0, name.length) === name.length
   );
 }
@@ -317,13 +327,20 @@ function readWord(r: Reader, sheet: SheetPrefix | undefined, start: number): Ste
   }
   if (!sheet && next === 58 /* : a sheet range `Sheet1:Sheet3!` */) {
     const end2 = wordEnd(s, end + 1);
-    // A cell of the grid before `:` starts a range, not a sheet range (`A1:Data!B2`): the
-    // grammar check refuses a range from a cell to a cell of another sheet at the colon. A word
-    // past column XFD or row 1048576 (`ZZZ1`, `XFE1`) is no cell, so it names a sheet.
-    if (end2 > end + 1 && s.charCodeAt(end2) === 33 && !cellEnd(w)) {
+    // Keep both ends of a stored worksheet prefix together (18.17.2.3). For example,
+    // moving a formula on another sheet must never turn the sheet A01 in A01:S!B2 into A2.
+    // The grammar check refuses ambiguous input at the colon.
+    if (end2 > end + 1 && s.charCodeAt(end2) === 33) {
       r.i = end2 + 1;
       const sheets = [w, s.slice(end + 1, end2)];
-      return readQualified(r, { raw: s.slice(start, end2 + 1), sheets }, start);
+      const problem = readQualified(r, { raw: s.slice(start, end2 + 1), sheets }, start);
+      if (problem || !isA1Cell(w) || r.tokens[r.tokens.length - 1]!.kind === 'reference')
+        return problem;
+      // Only a grid reference takes a sheet range prefix. In A2:S!Area the name is S!Area
+      // (18.17.2.5). Discard the one tentative token and read A2 as the left operand.
+      // A qualified error also leaves the cell before the colon free to move.
+      r.tokens.pop();
+      r.i = begin;
     }
   }
   // R1C1 text, unless it is an A1 cell (`R1`, `C2`) or a whole-column range (`R:R`).
@@ -503,7 +520,7 @@ function readBookPrefix(r: Reader, start: number): Step | undefined {
 }
 
 /** A word of digits, with an optional `$`: the shape of a row number. */
-const ROW_WORD = /^\$?[0-9]{1,16}$/;
+const ROW_WORD = /^\$?[0-9]+$/;
 
 /** A number (`1`, `.5`, `2.5E-3`), or a whole-row range that starts with digits (`1:3`). */
 function readNumber(r: Reader): Step {

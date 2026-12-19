@@ -22,7 +22,7 @@
 // Security (AGENTS.md, "Security"): one forward pass over the tokens, with a stack no deeper than
 // the tokenizer's nesting cap.
 
-import type { FormulaProblem, FormulaToken } from './tokenizer.ts';
+import { isA1Cell, type FormulaProblem, type FormulaToken } from './tokenizer.ts';
 
 /** Why the grammar check refused formula text, and the offset of the token. */
 export interface GrammarProblem {
@@ -112,6 +112,16 @@ export function checkFormulaGrammar(tokens: readonly FormulaToken[]): GrammarPro
       spaced = true;
       continue;
     }
+    // A stored sheet range keeps its prefix (18.17.2.3). In new input, require quotes
+    // where its first name can also be the left operand of the range operator.
+    const sheet = 'sheet' in token ? token.sheet : undefined;
+    if (
+      sheet?.sheets.length === 2 &&
+      sheet.book === undefined &&
+      !sheet.raw.startsWith("'") &&
+      isA1Cell(sheet.sheets[0]!)
+    )
+      return { problem: 'bad-range', at: token.start + sheet.sheets[0]!.length };
     const top = stack[stack.length - 1];
     const startsOperand =
       OPERAND_KINDS.has(token.kind) ||

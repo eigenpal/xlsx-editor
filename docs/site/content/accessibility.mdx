@@ -27,6 +27,7 @@ If you build controls of your own, set `aria-disabled` in place of `disabled`, s
 You can use the editor with the keyboard alone:
 
 - The grid is one Tab stop. The arrow keys move the active cell, and a character key starts an edit.
+- After Enter or Tab commits an edit, you can immediately click another cell and type there.
 - In the toolbar, Tab moves to the next control, and the arrow keys move between the controls. A disabled control is a stop too.
 - After a pointer press opens a menu or a toolbar list, the arrow keys, Enter, Space, and a character act on the open menu or list, not on the grid.
 - Escape closes an open menu or toolbar list, also when the keyboard is in your page, outside the editor. A key from your page then has its default prevented, so a handler of your own that closes a panel on Escape checks `event.defaultPrevented` and leaves the panel open. The arrow keys from your page stay with your page.

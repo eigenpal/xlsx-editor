@@ -9,6 +9,11 @@
 // starts a resize drag instead (`grid-resize.ts`), and selects nothing. A double-click on that
 // edge fits the columns or rows to their content (`grid-fit.ts`).
 //
+// A commit drops the layout, and a scroll moves the window, until the next frame paints. A press
+// in that gap hit-tests the geometry of the last paint, which the user still sees, while its
+// scene shows and no store change since then moved a cell address (`painted-hit.ts`). Then it
+// selects that cell address with the current state of the editor.
+//
 // The press focuses the grid before it selects. When that focus change ends a chrome command
 // that the store refuses (a blur commits a sheet rename), its refusal shows after the new
 // selection, which would otherwise clear it: a press never hides the reason of its own commit.
@@ -38,11 +43,19 @@ import {
 } from './grid-resize.ts';
 import type { EditorSnapshot } from './editor-model.ts';
 import type { EditRefusal } from './cell-input.ts';
+import { PaintedHit, type OpsChange } from './painted-hit.ts';
+
+export type { OpsChange } from './painted-hit.ts';
 
 /** What the pointer input reads and calls on the editor. */
 export interface GridPointerHost {
   /** The stage, its box, and the view of the painted window, or null before a paint. */
   painted(): PaintedGrid | null;
+  /**
+   * What a paint shows besides its geometry: the sheet view, its zoom, the fonts, and the number
+   * locale. The geometry of the last paint holds only while each of them is the same.
+   */
+  scene(): readonly unknown[];
   /**
    * A key of the open, the shown sheet, the revision, the zoom, and the mode: a resize drag
    * ends when it changes.
@@ -114,8 +127,6 @@ function appleContextPress(e: PointerEvent, target: Element | undefined): boolea
 
 /** How far a touch can move, in CSS pixels, and still be a tap. */
 const TAP_SLOP = 10;
-/** How far, in CSS pixels, a double-click on a heading edge may be from the press before it. */
-const PRESS_SLOP = 2;
 
 export type Hit = { kind: 'corner' } | { kind: 'columns' | 'rows' | 'cells'; cell: GridPoint };
 
@@ -125,13 +136,13 @@ export class GridPointer {
   #tap: { pointerId: number; x: number; y: number } | null = null;
   readonly #host: GridPointerHost;
   readonly #resize: ResizeDrag;
-  /** The heading edge of the last press, and where it was: a double-click fits that edge. */
-  #edgePress: { readonly edge: ResizeEdge; readonly x: number; readonly y: number } | null = null;
+  /** The geometry of the last paint, for a press before the next paint (`painted-hit.ts`). */
+  readonly #paint = new PaintedHit();
 
   constructor(host: GridPointerHost) {
     this.#host = host;
     this.#resize = new ResizeDrag({
-      painted: () => host.painted(),
+      painted: () => this.#painted(),
       state: () => host.state(),
       selection: () => host.current()?.selection ?? null,
       resize: (axis, first, last, size) => host.resize(axis, first, last, size),
@@ -140,21 +151,37 @@ export class GridPointer {
   }
 
   /**
+   * The geometry of the last paint while it holds, which the user sees until the next paint,
+   * also after a scroll, or null. Never the layout alone: a surface that attaches keeps the
+   * layout of the surface before it, which it has not painted.
+   */
+  #painted(): PaintedGrid | null {
+    return this.#paint.grid(this.#host.scene());
+  }
+
+  /** Keep the geometry of the paint that just ran. The guide of a resize drag follows it. */
+  keepPaint(): void {
+    this.#paint.keep(this.#host.painted(), this.#host.scene());
+    this.#resize.sync();
+  }
+
+  /**
+   * Follow a store change: an op that can move a cell address drops the geometry of the last
+   * paint, and a resize drag follows the change (`syncResize`).
+   */
+  followStore(change: OpsChange): void {
+    this.#paint.follow(change);
+    this.#resize.sync();
+  }
+
+  /**
    * Fit the columns or rows of the heading edge under a double-click to their content: every
    * column or row of a selection of whole columns (rows) that holds the edge, or the one under
    * the edge, as a drag resizes them. False when no edge that can resize is under the press.
    */
   fit(e: MouseEvent): boolean {
-    // A press that commits an open cell edit clears the paint until the next frame: the edge of
-    // that press stands for the double-click at the same point.
-    const press = this.#edgePress;
-    const same =
-      press &&
-      Math.abs(press.x - e.clientX) <= PRESS_SLOP &&
-      Math.abs(press.y - e.clientY) <= PRESS_SLOP;
-    const painted = this.#host.painted() !== null;
-    const edge = painted ? this.#resize.edgeAt(e) : same ? press.edge : null;
-    this.#edgePress = null;
+    // A commit keeps the last visible geometry. A missing paint cannot identify an edge.
+    const edge = this.#resize.edgeAt(e);
     const selection = this.#host.current()?.selection;
     if (!edge || !selection) return false;
     const [first, last] = resizeBand(edge, selection);
@@ -164,7 +191,7 @@ export class GridPointer {
 
   /** Where a pointer event is: a heading, the corner, or a cell. */
   hit(e: MouseEvent): Hit | null {
-    const painted = this.#host.painted();
+    const painted = this.#painted();
     if (!painted) return null;
     const { stage, box, map } = painted;
     // Window pixels to the stage's layout pixels, inside a host that scales the editor.
@@ -238,7 +265,7 @@ export class GridPointer {
     if (e.pointerType !== 'touch') e.preventDefault();
     // The painted state before the commit: a commit clears the layout until the next paint. A
     // tap never starts a resize.
-    const painted = this.#host.painted();
+    const painted = this.#painted();
     const heading = at.kind === 'columns' || at.kind === 'rows';
     const edge = heading && e.pointerType !== 'touch' ? this.#resize.edgeAt(e, painted) : null;
     if (!this.#host.commitOpenEdit()) return true;
@@ -259,9 +286,7 @@ export class GridPointer {
   ): void {
     // The context-menu gesture of an Apple platform starts no resize either.
     // With no context menu to open, the press selects, as before the gesture had a menu.
-    const context =
-      this.#host.hasContextMenu() && appleContextPress(e, this.#host.painted()?.stage);
-    this.#edgePress = resize && !context ? { edge: resize.edge, x: e.clientX, y: e.clientY } : null;
+    const context = this.#host.hasContextMenu() && appleContextPress(e, this.#painted()?.stage);
     if (context) return;
     if (resize) {
       this.#resize.down(e, resize.edge, resize.painted);
@@ -272,7 +297,7 @@ export class GridPointer {
       this.#host.setSelection(all, all.active);
       return;
     }
-    const adds = e.pointerType !== 'touch' && addsRange(e, this.#host.painted()?.stage);
+    const adds = e.pointerType !== 'touch' && addsRange(e, this.#painted()?.stage);
     if (adds) {
       // The new range is the cell (or its merged range), or the band of the heading.
       const one =
@@ -306,7 +331,7 @@ export class GridPointer {
     if (e.pointerType === 'touch') return;
     this.#drag = { pointerId: e.pointerId, kind: at.kind };
     try {
-      this.#host.painted()?.stage.setPointerCapture(e.pointerId);
+      this.#painted()?.stage.setPointerCapture(e.pointerId);
     } catch {
       // A synthetic pointer has no capture.
     }
@@ -358,9 +383,14 @@ export class GridPointer {
     this.#resize.sync();
   }
 
-  /** Cancel a resize drag: the workbook closed, another opened, or the surface unmounted. */
-  cancelResize(): void {
+  /**
+   * Discard unfinished gestures and the last paint when leaving this workbook or surface.
+   */
+  reset(): void {
+    this.#tap = null;
+    this.#drag = null;
     this.#resize.cancel();
+    this.#paint.forget();
   }
 
   /**

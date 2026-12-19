@@ -21,7 +21,7 @@ import { scrollViewToShow, viewStateOf } from './view-map.ts';
 import { bindSurface, layoutWindow, openingView, paintWindow } from './surface-render.ts';
 import type { SheetView } from './surface-render.ts';
 import { shownGeneralOf } from './decimal-selection.ts';
-import { GridPointer } from './grid-pointer.ts';
+import { GridPointer, type OpsChange } from './grid-pointer.ts';
 import { englishText } from './english.ts';
 import { followSheets, SheetCommands, sheetStepAnnouncement } from './sheet-commands.ts';
 import { WorkbookClipboard, type CopyResult, type PasteData } from './clipboard.ts';
@@ -188,6 +188,7 @@ export class Editor implements XlsxEditorInstance {
     registerPickedLoad(this, (bytes) => this.loadBytes(bytes, true));
     this.pointer = new GridPointer({
       painted: () => paintedGrid(this.els, this.box, this.layout, this.view(), this.part()),
+      scene: () => [this.view(), this.view()?.zoom, this.measurer, this.numberLocale],
       // A drag ends when the open, the shown sheet, the revision, the zoom, or the mode changes.
       state: () =>
         `${this.loadToken}:${this.active}:${this.opened?.store.revision ?? -1}:${this.view()?.zoom}:${this.state.mode}`,
@@ -335,7 +336,7 @@ export class Editor implements XlsxEditorInstance {
     const pictures = createPictureStore(read.pkg, win);
     this.offPictures = pictures.onReady(this.repaint);
     const store = new WorkbookDocumentStore(read.pkg);
-    this.offStore = store.subscribe(() => this.onStoreChange(store));
+    this.offStore = store.subscribe((change) => this.onStoreChange(store, change));
     this.opened = { store, pkg: read.pkg, index, sheets, pictures, views: new Map(), openedParts };
     if (first < 0) {
       this.active = -1;
@@ -383,7 +384,7 @@ export class Editor implements XlsxEditorInstance {
   }
 
   private release(): void {
-    this.pointer.cancelResize();
+    this.pointer.reset();
     this.clipboard.reset();
     this.offStore?.();
     this.offStore = null;
@@ -492,7 +493,7 @@ export class Editor implements XlsxEditorInstance {
   // ------------------------------------------------------------------ editing
 
   /** The store revision changed: follow it, and paint the new values. */
-  private onStoreChange(store: WorkbookDocumentStore): void {
+  private onStoreChange(store: WorkbookDocumentStore, change: OpsChange): void {
     const o = this.opened;
     if (!o || o.store !== store) return;
     this.live.storeChanging(() => this.selectionText(true, o));
@@ -509,7 +510,7 @@ export class Editor implements XlsxEditorInstance {
       this.scroll.restore();
     }
     this.layout = null;
-    this.pointer.syncResize();
+    this.pointer.followStore(change);
     this.publish();
     this.schedule();
   }
@@ -785,7 +786,7 @@ export class Editor implements XlsxEditorInstance {
   }
 
   detach(): void {
-    this.pointer.cancelResize();
+    this.pointer.reset();
     if (this.state.status === 'loading') this.edits.drop(); // No commit while a load runs.
     this.edits.detach();
     this.timers.cancelAnimationFrame(this.frame);
@@ -836,10 +837,7 @@ export class Editor implements XlsxEditorInstance {
     const view = this.view();
     const entry = o?.index.sheets[this.active];
     els.scroller.setAttribute('aria-busy', this.state.status === 'loading' ? 'true' : 'false');
-    if (!o || !view || !entry || !this.measurer) {
-      clearSurface(els);
-      return;
-    }
+    if (!o || !view || !entry || !this.measurer) return clearSurface(els);
     this.live.settle(() => this.selectionText(true));
     els.scroller.setAttribute('aria-label', this.t('grid.label', { sheet: entry.name }));
     // Names the exit from the grid before the user needs it (`grid-exit.ts`).
@@ -885,14 +883,15 @@ export class Editor implements XlsxEditorInstance {
       headings: view.headings,
     });
     this.edits.place(this.active, map, box);
+    this.pointer.keepPaint();
   }
 
-  /** Scroll so a cell shows. */
-  private reveal(cell: GridPoint): void {
+  /** Scroll so a cell shows. With no cell, a reveal that waits for the next render goes. */
+  private reveal(cell?: GridPoint): void {
     const [view, layout, box] = [this.view(), this.layout, this.box];
     // An edit that just committed dropped the layout: the next render reveals the cell.
-    if (view && (!layout || !box)) this.pendingReveal = cell;
-    if (!view || !layout || !box) return;
+    if (view && (!layout || !box)) this.pendingReveal = cell ?? null;
+    if (!view || !layout || !box || !cell) return;
     scrollViewToShow(layout, view, box, cell);
     // The extent grows to the cell first, so the jump is not cut short (`extentReaching`).
     if (!this.els) return this.scroll.restore();
@@ -988,7 +987,8 @@ export class Editor implements XlsxEditorInstance {
     if (!view || !this.edits.commitOpenEdit().ok) return;
     Object.assign(view, shownSelection(selection, focus, this.hidden(), this.merges));
     this.edits.clearRefusal();
-    if (reveal) this.reveal(reveal);
+    // A new selection drops the reveal of the selection before it (a press before the next paint).
+    this.reveal(reveal);
     this.live.selected();
     this.publish();
     this.schedule();

@@ -3,11 +3,13 @@
 //   bun run fixtures:build            write every fixture
 //   bun run fixtures:build --check    fail when a committed fixture differs from its build
 //
-// Each fixture also needs a reference PDF next to it (`AGENTS.md`, "Fidelity").
+// Each fixture also needs a reference PDF next to it (`AGENTS.md`, "Fidelity"). The calculation
+// fixture (`calc-catalog.ts`, in `fixtures/calc/`) is not rendered, so it has none.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { buildXlsx } from './builder.ts';
-import { FIXTURES, fixtureFile } from './catalog.ts';
+import { SAVE_FIXTURES, fixtureSource } from './save-catalog.ts';
 
 const OUT = 'fixtures';
 if (
@@ -17,8 +19,7 @@ if (
   throw new Error('Build fixtures in UTC (TZ=UTC): the zip entry time reads local fields.');
 const check = process.argv.includes('--check');
 const stale: string[] = [];
-mkdirSync(OUT, { recursive: true });
-for (const fixture of FIXTURES) {
+for (const fixture of SAVE_FIXTURES) {
   const workbook = fixture.workbook();
   // The extension must agree with the content type of the main part. A desktop application
   // expects the extension `.xlsm` for the macro-enabled content type.
@@ -27,11 +28,14 @@ for (const fixture of FIXTURES) {
       `${fixture.name}: a macro-enabled workbook needs the extension xlsm, and only it may have it.`
     );
   const bytes = buildXlsx(workbook);
-  const path = `${OUT}/${fixtureFile(fixture.name)}`;
+  const path = fixtureSource(fixture.name);
   if (check) {
     if (!existsSync(path) || Buffer.compare(readFileSync(path), Buffer.from(bytes)) !== 0)
       stale.push(path);
-  } else writeFileSync(path, bytes);
+  } else {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, bytes);
+  }
 }
 if (stale.length) {
   console.error(
@@ -39,4 +43,4 @@ if (stale.length) {
   );
   process.exit(1);
 }
-console.log(`${check ? 'Checked' : 'Built'} ${FIXTURES.length} fixtures in ${OUT}/.`);
+console.log(`${check ? 'Checked' : 'Built'} ${SAVE_FIXTURES.length} fixtures in ${OUT}/.`);

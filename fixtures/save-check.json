@@ -71,6 +71,16 @@
         "result": "verified"
       }
     },
+    "formula-calc": {
+      "saved": {
+        "sha256": "2860253dcfbf0bc9d49712bcb916e8dd288fe4a6ada5fb49b181308e1c684ee9",
+        "result": "verified"
+      },
+      "edited": {
+        "sha256": "3ea2d989ef612ad02bc1c176da9323e7a47242bd2522fba9e2aa4b75058d2b41",
+        "result": "verified"
+      }
+    },
     "formula-overflow": {
       "saved": {
         "sha256": "a7bc381c1512077e67283f9518fd94ce445e6e88ece53a4f7d2a7fbb330af3aa",

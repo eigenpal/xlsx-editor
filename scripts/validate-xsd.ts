@@ -6,8 +6,9 @@
 // fixture's defined edit, a new string, a new number, a boolean, a clear, a format patch with
 // every property, a format clear, and a structural session that inserts and deletes rows and
 // columns). Differences from PPTX Editor: the fixtures are synthetic, so the gate is zero errors
-// in all three, not "no new error". It also validates the demo's sample workbook
-// (`examples/vite/public/sample.xlsx`), original, saved, and edited.
+// in all three, not "no new error". It also validates the calculation fixture
+// (`fixtures/calc/formula-calc.xlsx`, `scripts/fixtures/calc-catalog.ts`) and the demo's sample
+// workbook (`examples/vite/public/sample.xlsx`), original, saved, and edited.
 //
 // The structural session is its own transaction. A fixture whose content refuses it
 // (`structure-blocked`, design D4) keeps the edits before it and reports the refusal; any other
@@ -54,7 +55,9 @@ import {
   type WorkbookOp,
   type XlsxPackage,
 } from '../packages/core/src/store/index.ts';
-import { FIXTURES, fixtureEditOps, fixtureFile } from './fixtures/catalog.ts';
+import { fixtureEditOps } from './fixtures/catalog.ts';
+import { CALC_FIXTURE } from './fixtures/calc-catalog.ts';
+import { SAVE_FIXTURES, fixtureSource } from './fixtures/save-catalog.ts';
 import {
   checkFresh,
   checkOut,
@@ -295,8 +298,8 @@ function validateFixtures(): boolean {
   let failures = 0;
   let structuralSessions = 0;
   try {
-    for (const fixture of FIXTURES) {
-      const read = readXlsx(new Uint8Array(readFileSync(`fixtures/${fixtureFile(fixture.name)}`)));
+    for (const fixture of SAVE_FIXTURES) {
+      const read = readXlsx(new Uint8Array(readFileSync(fixtureSource(fixture.name))));
       if (!read.ok) {
         console.error(`${fixture.name}: does not open (${read.error.reason})`);
         failures += 1;
@@ -309,7 +312,9 @@ function validateFixtures(): boolean {
       const structural = store.transact(structuralOps(sheet));
       if (!structural.ok) {
         const allowed =
-          structural.rejection.code === 'structure-blocked' && fixture.name !== 'structure';
+          structural.rejection.code === 'structure-blocked' &&
+          fixture.name !== 'structure' &&
+          fixture.name !== CALC_FIXTURE;
         console[allowed ? 'log' : 'error'](
           `${fixture.name}: the structural session is refused (${structural.rejection.detail})`
         );
@@ -372,7 +377,7 @@ function validateFixtures(): boolean {
     return false;
   }
   console.log(
-    `Schema validation passed: ${FIXTURES.length} fixtures, original, saved, and edited, with ${structuralSessions} structural sessions, and the demo sample, original, saved, and edited.`
+    `Schema validation passed: ${SAVE_FIXTURES.length} fixtures, original, saved, and edited, with ${structuralSessions} structural sessions, and the demo sample, original, saved, and edited.`
   );
   return true;
 }

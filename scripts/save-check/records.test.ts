@@ -5,15 +5,17 @@ import { describe, expect, test } from 'bun:test';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { FIXTURES, fixtureFile } from '../fixtures/catalog.ts';
+import { SAVE_FIXTURES, fixtureSource } from '../fixtures/save-catalog.ts';
 import { fixtureCopies, readRecords, recordProblems } from './records.ts';
 
 describe('save-verified records', () => {
   test('every fixture is save-verified by a current record', () => {
-    expect(FIXTURES.flatMap((f) => recordProblems(f.name))).toEqual([]);
+    expect(SAVE_FIXTURES.flatMap((f) => recordProblems(f.name))).toEqual([]);
   });
 
   test('no record names a fixture that does not exist', () => {
-    const names = new Set(FIXTURES.map((f) => f.name));
+    const names = new Set(SAVE_FIXTURES.map((f) => f.name));
+    expect(names.size).toBe(SAVE_FIXTURES.length);
     expect(Object.keys(readRecords()).filter((n) => !names.has(n))).toEqual([]);
   });
 
@@ -23,6 +25,15 @@ describe('save-verified records', () => {
       /\.xls[xm]$/.test(f)
     );
     expect(files.filter((f) => !names.has(f))).toEqual([]);
+  });
+
+  test('every calculation workbook has a save check', () => {
+    const names = new Set(SAVE_FIXTURES.map((f) => fixtureSource(f.name)));
+    const dir = join('fixtures', 'calc');
+    const files = readdirSync(join(import.meta.dir, '..', '..', dir)).filter((f) =>
+      /\.xls[xm]$/.test(f)
+    );
+    expect(files.filter((f) => !names.has(join(dir, f)))).toEqual([]);
   });
 
   test('a missing, stale, or failed record is reported', () => {

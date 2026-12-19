@@ -121,7 +121,9 @@ export const CALC_SHEETS: readonly CalcSheet[] = [
   },
   {
     // Error values (18.17.3) that propagate: two stored error inputs (`t="e"`), a reference to
-    // each, an operator on each, and each error constant.
+    // each, an operator on each, and each error constant. A reference and an operator read the
+    // #REF! from INDEX past the end of the array (18.17.7.166). A direct reference reads the
+    // result of OFFSET outside the worksheet (18.17.7.245).
     name: 'Errors',
     cells: [
       { ref: 'A1', error: '#REF!' },
@@ -132,6 +134,13 @@ export const CALC_SHEETS: readonly CalcSheet[] = [
       f('B4', 'A2+1'),
       f('B5', '#REF!'),
       f('B6', '#NAME?'),
+      v('C1', 1),
+      v('C2', 2),
+      f('D1', 'INDEX(C1:C2,3)'),
+      f('D2', 'D1'),
+      f('D3', 'D1+1'),
+      f('D4', 'OFFSET(C1,-1,0)'),
+      f('D5', 'D4'),
     ],
   },
   // 18.17.7.255 gives #DIV/0! for POWER at x = 0 and y <= 0; 18.17.2.2 gives no rule for `^`.

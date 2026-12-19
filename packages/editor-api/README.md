@@ -47,7 +47,7 @@ try {
 
 ## What the subset does
 
-- Calls on proxy objects are queued. Nothing reaches the workbook until `await context.sync()`, and a sync is atomic: all of its calls apply, or none of them.
+- Calls on proxy objects are queued. Nothing reaches the workbook until `await context.sync()`, and a sync is atomic: all of its calls apply, or none of them. The exception is a refusal with `sync.response-mismatch`, when the answer of the workbook host does not fit the calls: the writes of that sync can have applied.
 - A sync reads the workbook as it was before the sync. A load of `values` or `numberFormat` after a write in the same sync is refused. Sync the writes, then load.
 - A read gives the value that the file stores. The API does not calculate formulas, so it refuses a `values` read of a range that holds a formula cell.
 - A write takes a finite number, a boolean, text, `""` to empty a cell, or `null` to leave it. A value for a formula cell, a formula, and text that reads as another value are refused with `NotSupported`. `numberFormat` is read-only.
@@ -56,7 +56,7 @@ try {
 
 ## Errors
 
-Each refusal is an `XlsxEditorError` with a stable `code`. Test for one with `isXlsxEditorError(error)`, then branch on its `code`, never on its message. A refused sync applies nothing of its batch. The [Errors](https://xlsx-editor.dev/docs/editor-api#errors) section of the developer documentation lists each code and its cause.
+Each refusal is an `XlsxEditorError` with a stable `code`. Test for one with `isXlsxEditorError(error)`, then branch on its `code`, never on its message. A refused sync applies nothing of its batch, except after `sync.response-mismatch`. The [Errors](https://xlsx-editor.dev/docs/editor-api#errors) section of the developer documentation lists each code and its cause.
 
 ## Office.js compatibility
 

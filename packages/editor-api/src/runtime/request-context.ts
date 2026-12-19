@@ -10,7 +10,9 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // or as the active worksheet, and the host looks it up when the batch runs.
 //
 // ONE CONTEXT, ONE QUEUE. Proxies queue actions, and `sync()` sends the queue as one batch: all
-// of it applies, or none of it. A refusal empties the queue, as in Office.js.
+// of it applies, or none of it. A refusal empties the queue, as in Office.js. The one exception
+// is an answer that does not fit the batch (`sync.response-mismatch`): the host can have applied
+// its writes.
 //
 // ARGUMENT CHECKS GO TO THE SYNC. A write or a call that this API refuses for its argument does
 // not throw at the call: the refusal is queued, and the next `sync()` refuses with it, so
@@ -22,6 +24,14 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // workbook in between, the sync refuses with `StaleDocument` and nothing applies. A sync that only
 // reads is never stale, and a context that has read nothing writes unconditionally, as in PPTX
 // Editor.
+//
+// ORDER. The operations of a sync reach the host in call order, and the results go back to the
+// proxies in that order. A load of values or number formats queued after a write that changes a
+// cell (an item that is not `null`) refuses before the host sees the batch, with the reason that
+// the host gives (`sync.read-after-write`), so no transport can run it before the write. A write
+// whose items are all `null` plans no edit in the host, so a read may follow it. An answer that
+// does not fit the queued operations (`response-check.ts`) refuses with `GeneralException` and
+// fills no proxy. An answer that fits but belongs to an earlier batch is not detectable.
 //
 // DROPPED WRITES. Actions that no sync sent are dropped at the end of the run. An Office.js host
 // sends them with a final sync of its own, so this is a difference that the compatibility notes
@@ -46,6 +56,13 @@ import {
 } from './errors.ts';
 import { warnUnsynced } from './dev-warnings.ts';
 import { readLoadOption, type LoadOption, type LoadRequest } from './load-options.ts';
+import {
+  forgetWorksheets,
+  judgeAnswer,
+  knownWorksheets,
+  refusalOf,
+  worksheetListOf,
+} from './response-check.ts';
 import type { Workbook } from '../model/workbook.ts';
 
 /** One queued action: an operation to send, or a refusal to give at the sync. */
@@ -122,7 +139,10 @@ export function hostRefusal(
   target: string | undefined,
   revisions: { expected?: number; actual?: number } = {}
 ): XlsxEditorError {
-  let code = CODES[error.code] ?? 'GeneralException';
+  // A code from a transport can be any text: only an own key of the table maps.
+  let code: XlsxEditorErrorCode = Object.hasOwn(CODES, error.code)
+    ? CODES[error.code]
+    : 'GeneralException';
   let detail = error.detail;
   if (error.code === 'transaction-refused') code = STORE_CODES.get(detail ?? '') ?? code;
   if (error.code === 'invalid-argument') {
@@ -150,6 +170,8 @@ export class RequestContext {
   #queue: Action[] = [];
   #finished = false;
   #revision: number | undefined;
+  /** What the checked answers of this context said about its worksheets. */
+  readonly #worksheets = knownWorksheets();
   #workbook: Workbook | undefined;
 
   private constructor(session: RuntimeSession) {
@@ -196,13 +218,16 @@ export class RequestContext {
 
   /**
    * Send the queued actions as one batch. All of it applies, or none of it, and the queue is
-   * empty afterward either way. Answers `passThroughValue`.
+   * empty afterward either way. Answers `passThroughValue`. The exception is a refusal with
+   * `sync.response-mismatch`, an answer of the host that does not fit the batch: the writes of
+   * that sync can have applied, so start another run and read again.
    *
    * One sync sends at most 10,000 operations, its range reads and writes reach at most
    * 1,000,000 cells in all, and its writes at most 10,000 cells: a larger batch refuses with
    * `ResourceLimitExceeded`. After a sync, a later sync that writes refuses with
    * `StaleDocument` when the workbook changed in between. A load of values or number formats
-   * after a write in the same sync refuses with `NotSupported`: sync after the writes, then load.
+   * after a write in the same sync refuses with `NotSupported` before the workbook sees the
+   * batch: sync after the writes, then load. The operations reach the workbook in call order.
    */
   sync<T>(passThroughValue?: T): Promise<T> {
     try {
@@ -224,25 +249,58 @@ export class RequestContext {
     if (sendable.length > MAX_BATCH_OPERATIONS)
       throw refusal('ResourceLimitExceeded', 'context.sync', 'operations');
     const operations = sendable.map((action) => action.op!());
+    // Derive the order from the operations we will send. An address-only load reads no
+    // cell content. A grid of nulls leaves every cell alone, as in the host's write plan.
+    let written = false;
+    for (const [at, operation] of operations.entries()) {
+      if (operation.op === 'writeValues' && !written) {
+        written = operation.values.some((row) => row.some((value) => value !== null));
+      } else if (
+        written &&
+        operation.op === 'readRange' &&
+        (operation.values || operation.numberFormat)
+      ) {
+        throw refusal('NotSupported', sendable[at]!.target, 'read-after-write');
+      }
+    }
     const expected = sendable.some((action) => action.write) ? this.#revision : undefined;
     const response = this.#session.host.execute({
       operations,
       ...(expected === undefined ? {} : { expectedRevision: expected }),
     });
-    if (!response.ok) {
-      const at = response.results.findIndex((r) => r.status === 'error');
-      const result = response.results[at];
-      const action = sendable[at];
-      const error =
-        result?.status === 'error'
-          ? (action?.mapError?.(result.error) ??
-            hostRefusal(result.error, action?.target, {
-              ...(expected === undefined ? {} : { expected }),
-              actual: response.revision,
-            }))
-          : new XlsxEditorError({ code: 'GeneralException' });
-      throw error;
+    const mismatch = () => refusal('GeneralException', 'context.sync', 'response-mismatch');
+    if (typeof response !== 'object' || response === null) throw mismatch();
+    if (response.ok !== true) {
+      // A refusal names one error, skips the rest, and changed nothing. Any other refusal answer
+      // is a mismatch, because the host can have applied the writes.
+      const refused = refusalOf(operations, response, this.#revision);
+      if (!refused) throw mismatch();
+      const action = sendable[refused.at]!;
+      const actual = Number.isSafeInteger(response.revision) ? response.revision : undefined;
+      throw (
+        action.mapError?.(refused.error as AutomationError) ??
+        hostRefusal(refused.error as AutomationError, action.target, {
+          ...(expected === undefined ? {} : { expected }),
+          ...(actual === undefined ? {} : { actual }),
+        })
+      );
     }
+    let verdict = judgeAnswer(operations, response, this.#revision, this.#worksheets);
+    if (verdict === 'needs-list') {
+      // A read by id names a worksheet that no answer of the context named, or a lookup found no
+      // worksheet for a known name. The worksheet list, at the revision of the answer, proves
+      // whether the name belongs to that id, and whether the lookup name is ambiguous.
+      const proof = this.#session.host.execute({ operations: [{ op: 'listWorksheets' }] });
+      const result = proof?.ok === true && proof.results?.length === 1 ? proof.results[0] : null;
+      const list =
+        result?.status === 'ok' && proof.revision === response.revision && proof.changed === false
+          ? worksheetListOf(result.value)
+          : undefined;
+      verdict = list
+        ? judgeAnswer(operations, response, this.#revision, this.#worksheets, list)
+        : 'mismatch';
+    }
+    if (verdict !== 'fits') throw mismatch();
     this.#revision = response.revision;
     response.results.forEach((result, at) => {
       if (result.status === 'ok') sendable[at]!.settle?.(result.value);
@@ -260,6 +318,8 @@ export class RequestContext {
    */
   static finish(context: RequestContext, completed: boolean): void {
     context.#finished = true;
+    // A proxy that outlives the run keeps its context, so the context keeps no worksheet facts.
+    forgetWorksheets(context.#worksheets);
     const writes = context.#queue.filter((action) => action.write);
     context.#queue = [];
     if (completed && writes.length > 0)

@@ -862,13 +862,19 @@ export const supportFeatures: readonly SupportFeature[] = [
     category: 'editing',
     status: 'partial',
     notes:
-      'Read cell values and number formats, and write plain values, on a server with `@xlsx-editor.dev/editor-api`, under the EigenPal Pro License. It implements a small Office.js subset: worksheets by name, ranges by `A1` address, `values`, `numberFormat` (read), and `address`. A read gives the stored value. A formula cell, a formula write, a number format write, and text that reads as another value are refused. The package is private and not published to npm. Every other member is absent from the types. No fixture has a save check of an edit through the API.',
+      'Read cell values and number formats, and write plain values, on a server with `@xlsx-editor.dev/editor-api`, under the EigenPal Pro License. It implements a small Office.js subset: worksheets by name, ranges by `A1` address, `values`, `numberFormat` (read), and `address`. A read gives the stored value. A formula cell, a formula write, a number format write, and text that reads as another value are refused. The package is private and not published to npm. Every other member is absent from the types, including events and a runtime over an editor in a page. The save catalog has no record for an automation edit.',
     docsLink: '/docs/editor-api',
     evidence: {
       tests: [
         'packages/editor-api/src/__tests__/runtime.test.ts',
         'packages/editor-api/src/__tests__/rules.test.ts',
         'packages/editor-api/src/__tests__/docs-examples.test.ts',
+        'packages/editor-api/src/__tests__/batch-order.test.ts',
+        'packages/editor-api/src/__tests__/member-map.test.ts',
+        'packages/editor-api/src/__tests__/answer-fit.test.ts',
+        'packages/editor-api/src/__tests__/answer-identity.test.ts',
+        'packages/editor-api/src/__tests__/answer-rules.test.ts',
+        'packages/editor-api/src/__tests__/answer-costs.test.ts',
         'packages/editor-api/scripts/__tests__/conformance.test.ts',
         `${CORE}/automation/__tests__/host.test.ts`,
         `${CORE}/automation/__tests__/host-rules.test.ts`,

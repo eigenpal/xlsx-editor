@@ -6,7 +6,7 @@
 
 ## 2. Automation
 
-- [ ] 2.1 Map existing members and test batch ordering, typed refusals, supported modes, expiry and event disposal.
+- [x] 2.1 Map existing members and test batch ordering, typed refusals, supported modes, expiry and event disposal.
 - [ ] 2.2 Extend the manifest, types, conformance cases and guides per landed capability. Verify calculation through server task 5.2.
 - [ ] 2.3 Exercise bounded bulk jobs, mixed outcomes, lost receipts, retries, cancellation and authorization changes.
 

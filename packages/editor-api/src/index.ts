@@ -10,7 +10,8 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  *
  * Work is described against proxy objects, and nothing reaches the workbook until
  * `context.sync()`, which sends the queued calls as one atomic batch: all of it applies, or none
- * of it. Reading a property that no `load` asked for is an error, not a silent `undefined`.
+ * of it, unless the sync refuses with `sync.response-mismatch` (an answer of the host that does
+ * not fit the calls), after which the writes of that sync can have applied. Reading a property that no `load` asked for is an error, not a silent `undefined`.
  *
  * This entry needs no browser. It opens XLSX bytes, drives them, and saves them back, so a
  * server, a worker, or a build script can use the whole API.

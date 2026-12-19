@@ -192,10 +192,10 @@ export function moveFormula(text: string, offset: FormulaOffset): FormulaTextRes
 
 /**
  * The position of the first range whose start has no sheet prefix and whose end has an unquoted
- * prefix of one local sheet, joined by `:` with no space (`A1:S!B2`), or -1. The tokenizer reads
- * such text as a range from `A1` to `S!B2`, but the text can also mean the sheet range
- * `A1:S`. An edit that rewrites the prefix cannot keep its meaning, so it is refused, as for
- * `ambiguousSheetRange`.
+ * prefix of one local sheet, joined by `:` with no space (`A1:S!Area`), or -1. The tokenizer
+ * keeps the cell and the qualified name separate. Moving the formula across sheets could
+ * change the meaning of the prefix. For a grid target such as `A1:S!B2`, the tokenizer
+ * keeps the two sheets together and `ambiguousSheetRange` checks the prefix.
  */
 export function crossSheetRangeAt(tokens: readonly FormulaToken[]): number {
   for (let i = 0; i + 2 < tokens.length; i += 1) {

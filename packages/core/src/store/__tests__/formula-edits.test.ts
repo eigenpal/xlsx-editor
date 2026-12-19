@@ -53,6 +53,35 @@ const fullCalc = (pkg: XlsxPackage) => workbookIndex(pkg)!.fullCalcOnLoad;
 const sheetXml = (pkg: XlsxPackage) => serializeXmlPart(xmlPartOf(pkg, SHEET)!);
 
 describe('formula input', () => {
+  test('a padded row follows the source through insert, undo, redo and save', () => {
+    const store = new WorkbookDocumentStore(
+      open({
+        sheets: [{ name: 'S', rows: row(1, [c('B1', 17, { f: 'A03' })]) + row(3, [c('A3', 17)]) }],
+        definedNames: '<definedName name="Amount">S!$A$03</definedName>',
+      })
+    );
+    const input = 'SUM($A$003:A03)+SUM(03:03)';
+    expect(store.transact([set('C1', formula(input))]).ok).toBe(true);
+    const check = (relative: string, range: string, target: string) => {
+      const read = readXlsx(saveXlsx(store.package));
+      if (!read.ok) throw new Error('reopen');
+      expect(textOf(child(cell(read.pkg, 'B1')!, 'x:f'))).toBe(relative);
+      expect(textOf(child(cell(read.pkg, 'C1')!, 'x:f'))).toBe(range);
+      expect(child(cell(read.pkg, 'C1')!, 'x:v')).toBeUndefined();
+      const root = xmlPartOf(read.pkg, workbookIndex(read.pkg)!.mainPart)!.root;
+      expect(textOf(child(child(root, 'x:definedNames'), 'x:definedName'))).toBe(target);
+    };
+    const before = () => check('A03', 'SUM($A$3:A3)+SUM(3:3)', 'S!$A$03');
+    const after = () => check('A4', 'SUM($A$4:A4)+SUM(4:4)', 'S!$A$4');
+    before();
+    expect(store.transact([{ op: 'insertRows', sheet: 'S', start: 2, count: 1 }]).ok).toBe(true);
+    after();
+    expect(store.undo().ok).toBe(true);
+    before();
+    expect(store.redo().ok).toBe(true);
+    after();
+  });
+
   test('a range end with the shape of a column is a defined name when the workbook holds one', () => {
     const store = new WorkbookDocumentStore(
       open({

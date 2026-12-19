@@ -66,6 +66,8 @@ Base features come first. Collaboration starts in its own change after core edit
    bun run format:check
    bun run test
    bun run check:security
+   bun run check:reads --base origin/main
+   bun run bench:actions --work --case grid.commit --json
    bun run check:css-scope
    bun run check:terminology
    bun run check:docs
@@ -94,6 +96,10 @@ Base features come first. Collaboration starts in its own change after core edit
    `bun run fidelity` needs Chromium and Poppler (see [Fidelity harness](#fidelity-harness)). `bun run test:e2e` runs the demo smoke check in Chromium, and needs Playwright's Chromium (`bunx playwright install chromium`). CI runs it in the `e2e` check. To run another engine, add `--browser firefox` or `--browser webkit`; these runs are not part of the gate. Run `bun run test:e2e` when you change the demo, the editor chrome, input, focus, the clipboard, paint, or the sample workbook (see [Demo sample and icons](#demo-sample-and-icons)). If a step fails, fix the first failed step first, and look at its screenshot in `screenshots/`. To watch the run in a browser window, set `DEMO_HEADED=1`. `bun run test:hang:browser` needs Chromium, and CI runs it in the `hang` job on each push to `main`. Run it when you change parsing, layout, paint, font loading, saving, or the open and save flows of the demo. A SLOW case does not fail the run. The run prints it, and the CI job summary lists it. Its report and the screenshot of each case that is not `ok` are in `test-results/hang/`. To run some cases, set `HANG_ONLY=id,id`. To run every case, set `HANG_ALL=1`. To watch the run in a browser window, set `HANG_HEADED=1`. `bun run build:packages` builds the publishable packages into `dist/`, and the package checks after it read that build. `bun run notices:generate` writes the `THIRD_PARTY_NOTICES.md` of each package from that build, and `bun run notices:check` fails when one is not current. `bun run check:shipped-advisories` needs network access to the npm registry. `bun run check:consumer-install` needs Chromium and network access to the npm registry. `bun run check:consumer-floors` needs the same, and its `--node` mode runs only on a floor Node.js version. If you change a public export, run `bun run build:packages`, then `bun run api:extract`, and commit the changed reports in `docs/api/`. If a public signature reaches a type that its entry does not export, export the type from that entry, or review it and run `bun scripts/api-extractor.mjs --local --record-forgotten-exports`, and commit `scripts/api-forgotten-exports.baseline.json`. If you changed `openspec/`, also run `openspec validate typed-ooxml-workbook-editor --strict`. Install the OpenSpec CLI on your machine first (`@fission-ai/openspec`).
 6. Add a changeset for each code change to a published package with `bun changeset`. Name the exact package, use `patch` by default, `minor` for additive public API, and `major` for breaks. Documentation, test, and CI-only changes do not need one. See [Releases](#releases).
 7. Submit a pull request against `main` with a conventional-commit title. Fill in the sections of the pull request template.
+
+## Check work per action
+
+Run `bun run check:reads --watch` while changing a read, command or subscription. The [action checks](scripts/bench/README.md#action-checks) verify the result before they compare work. Keep each case tied to its input route. Add a check for each new caller. Inspect the first changed count and its owner before changing a limit. Run `bun run bench:actions --coverage --browser --list` for toolbar and keyboard changes. Run `bun run bench:action-memory --json` separately to check retained browser memory. Use `bun run bench:actions --profile --controlled --self-test` to check the first correct frame and next input. Use `bun run bench:actions --profile --builds` to compare builds and check cleanup after a failed setup.
 
 ## Releases
 

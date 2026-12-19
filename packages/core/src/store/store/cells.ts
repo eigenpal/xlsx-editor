@@ -24,6 +24,10 @@ import {
 import type { CellInput, OpRejection } from './ops.ts';
 import { NS } from '../package/namespaces.ts';
 import { keepsSubtreeMemo } from '../package/subtree-memo-policy.ts';
+import { countWork } from '../work-probe.ts';
+// Defined as `true` in the package build, so each work probe below is dead code there
+// (`work-probe.ts`).
+declare const __XLSX_SHIPPING__: true | undefined;
 
 export function withPart(pkg: XlsxPackage, part: PackagePart): XlsxPackage {
   const parts = new Map(pkg.parts);
@@ -500,7 +504,10 @@ function arrayRangesOf(part: XmlPart): ArrayRanges {
       const text = one ? formatCellRef(from) : `${formatCellRef(from)}:${formatCellRef(to)}`;
       found.push([from.row, from.col, to.row, to.col, text]);
     };
-    for (const entry of sheetIndex(part).cells.values()) {
+    const cells = sheetIndex(part).cells;
+    if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('arrayRangesBuilds');
+    for (const entry of cells.values()) {
+      if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('arrayRangesVisits');
       const f = child(entry.el, 'x:f');
       const ref = attr(f, 'ref');
       const t = attr(f, 't');

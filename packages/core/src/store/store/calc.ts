@@ -29,6 +29,10 @@ import { attr, boolAttr, child } from '../package/query.ts';
 import { workbookIndex } from '../workbook/workbook-index.ts';
 import { cellHasFormula } from '../workbook/cell-formula.ts';
 import { IdSource, plainAttr, smlElement, withAttr, withChild } from './tree-edit.ts';
+import { countWork } from '../work-probe.ts';
+// Defined as `true` in the package build, so each work probe below is dead code there
+// (`work-probe.ts`).
+declare const __XLSX_SHIPPING__: true | undefined;
 
 /**
  * Whether a typed cell of a row holds a formula, also in a cell nested in it
@@ -123,6 +127,7 @@ const formulaParts = new WeakMap<XmlPart, boolean>();
 export function partHasFormula(part: XmlPart): boolean {
   const hit = formulaParts.get(part);
   if (hit !== undefined) return hit;
+  if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('formulaScans');
   const found = treeHasFormula(part.root, false);
   formulaParts.set(part, found);
   return found;
@@ -151,6 +156,7 @@ const holdsCell = (n: Node): boolean =>
  * cell costs no stack entry. It uses an explicit stack.
  */
 function treeHasFormula(root: Element, inCell: boolean): boolean {
+  if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('formulaScanElements');
   if (inCell && cellHasFormula(root)) return true;
   // Two stacks: elements outside cells, and elements inside a cell, which go down only into a
   // nested `x:c` and `mc` elements. No entry is allocated for each element.
@@ -161,6 +167,8 @@ function treeHasFormula(root: Element, inCell: boolean): boolean {
     const el = cell ? inside.pop()! : outside.pop()!;
     for (const n of el.children) {
       if (n.type !== 'element') continue;
+      // A value cell has no stack entry. Count the tests here and inside readCell.
+      if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('formulaScanElements');
       if (n.ns === NS.x && n.local === 'c') {
         const read = readCell(n);
         if (read === FORMULA) return true;
@@ -189,6 +197,7 @@ function readCell(c: Element): typeof NONE | typeof FORMULA | typeof DEEPER {
   let deeper = false;
   for (const k of c.children) {
     if (k.type !== 'element') continue;
+    if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('formulaScanElements');
     if (k.ns === NS.x) {
       if (k.local === 'f') return FORMULA;
       if (k.local === 'c') deeper = true;
@@ -246,6 +255,7 @@ export function sheetMayHoldFormula(part: XmlPart): boolean {
  * counts, not only worksheets: a macro sheet holds formula cells too.
  */
 export function workbookHasFormula(pkg: XlsxPackage): boolean {
+  if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('workbookFormulaChecks');
   const index = workbookIndex(pkg);
   if (!index) return false;
   for (const sheet of index.sheets) if (sheetPartMayHoldFormula(pkg, sheet.partName)) return true;

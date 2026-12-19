@@ -84,6 +84,9 @@
     "test:e2e:chat": "bun scripts/verify-chat.ts",
     "test:hang:browser": "bun scripts/hang/run.ts",
     "bench:edit": "bun scripts/bench/edit-bench.ts",
+    "bench:actions": "bun scripts/bench/action-runner/main.ts",
+    "bench:action-memory": "bun scripts/bench/action-browser/run.ts",
+    "check:reads": "bun scripts/bench/action-runner/main.ts --reads",
     "bench:open:browser": "bun scripts/bench/browser-bench.ts open",
     "bench:edit:browser": "bun scripts/bench/browser-bench.ts edit",
     "bench:scroll:browser": "bun scripts/bench/browser-bench.ts scroll",
@@ -117,7 +120,8 @@
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
     "typescript7": "npm:typescript@^7.0.2",
-    "vite": "8.3.8"
+    "vite": "8.3.8",
+    "vue": "3.5.45"
   },
   "author": "Eigenpal, Inc.",
   "license": "Apache-2.0",

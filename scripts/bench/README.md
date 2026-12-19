@@ -25,6 +25,46 @@ The generated workbooks are in `workbooks.ts`:
 | `sheets` | 200 worksheets of 100 rows and 10 columns |
 | `strings` | A shared string table and one worksheet that names each item once, 20 to a row. It has 200,000 items in the edit bench |
 
+## Action checks
+
+Start with `bun run check:reads --watch`. The first run checks a generated grid. The next run starts when a source file changes. The watcher combines changes and discards results for older revisions. On each run, the editor opens, selects, edits, undoes, redoes and checks command state. The checks also read a warm value and count notifications before and after a listener disconnects. An idle watcher does no workbook work.
+
+| Command | Result |
+| --- | --- |
+| `bun run check:reads --base origin/main` | Check current work, store outcomes, indirect reads and changed bindings against the base. |
+| `bun run check:reads --staged` | Compare the index with HEAD. A difference between staged and executed inputs blocks the result. |
+| `bun run bench:actions --consumers --list` | List readers, their owners, missing callers and dynamic sites. |
+| `bun run bench:actions --coverage --browser --list` | Exercise both adapters. Keep shortcut, menu and toolbar outcomes separate. |
+| `bun run bench:actions --work --case grid.commit --json` | Show results, attributed counts, units, limits and reproduction arguments. |
+| `bun run bench:actions --trace --case grid.commit --json` | Include the dispatch sequence and causes for one action. |
+| `bun run bench:actions --work --fixture commands.formulas.500` | Exercise formulas, protected cells, structure changes and a save checked in a fresh editor. |
+| `bun run bench:actions --profile --controlled --self-test` | Check the first correct frame and next input. Require detection of injected faults. |
+| `bun run bench:actions --profile --builds` | Compare startup, chunks and cleanup with recording enabled and disabled. |
+| `bun run bench:action-memory --json` | Run the separate [browser cache calibration](action-browser/README.md). |
+
+Use `bun run bench:actions --help` for fixture names and filters. For a comparison, save the work report from the base revision in a file under the checkout. Use the same fixture, case, seed, sample count and warmup on each revision.
+
+```bash
+bun run bench:actions --work --case grid.commit --json > base.json
+# Run the next command with the proposed change.
+bun run bench:actions --work --case grid.commit --compare base.json --json
+```
+
+In JSON mode, standard output contains a versioned report. Standard error shows diagnostics. A missing base leaves the comparison unavailable. The absolute checks still run. A check fails on an incorrect answer, missing evidence for a new caller, invalid report or breached limit. Work counts are exact. Use times from shared machines only as a guide.
+
+The policy job compares the default cases with the base commit in a separate directory. The `action-costs` artifact contains the decisions and comparisons in `review.json`. The job log identifies the callers and the command to reproduce each increase. When the base has no compatible run, the report marks that comparison unavailable.
+
+On a quiet machine, use `bun scripts/bench/action-response/run.ts response --self-test --enforce-timing` to fail a standalone input that takes 200 ms or more to show the first correct frame. The timing report needs 20 equivalent samples for p95 and 100 for p99. For example, select `--adapters react --profiles production --cases input.suffix --samples 100` on the `response` command to measure both percentiles for one case.
+
+### Review a change to an action
+
+1. Find the first change in owner, caller, phase, read, mode or count. Reproduce the action with the reported arguments.
+2. Verify the result independently. Include a control that would fail if the action did no work or wrote another cell.
+3. Check each counter in its own unit. A saved traversal cannot compensate for a new index build.
+4. Review the input and assertions before changing the expected counts. The route inventory reads source independently of the tests. A renamed test alone gives no coverage. The base checks use the reviewed records in `action-runner/verified.json`. Compare the new evidence with each changed record. Keep the expected result independent of the observation.
+
+The browser cases dispatch bold, undo, redo and save in five editor states. The report lists untested routes and states, including cases that need a connected session or an optional module. A known gap gives no evidence of support. A warning about a loop needs a measured caller before it establishes a regression. Use the [diagnostic contract](../../openspec/changes/workbook-action-performance/diagnostics.md) when adding a case.
+
 ## Edit bench
 
 The edit bench opens each workbook in the editor under happy-dom, with the production text measurer. It times six steps: `open`, `keystroke`, `commit` (a committed number), `commit-text` (a committed new text), `scroll`, and `sheet-switch` (on the `sheets` workbook only, between sheets that the grid showed before). The pins name each step with its workbook, for example `commit grid`, and the table and a failure line give the step and the workbook. Each time holds the layout and the DOM of the grid, but no canvas paint: happy-dom has no canvas. The browser benches time the paint. The edit bench also counts the work of each step:

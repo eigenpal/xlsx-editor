@@ -40,6 +40,10 @@ import { NS } from '../package/namespaces.ts';
 import { prefixValueError } from '../package/xml-names.ts';
 import { parseCellRef } from '../cell-ref.ts';
 import { sharedStringItems, styleLists, workbookIndex } from '../workbook/workbook-index.ts';
+import { countWork } from '../work-probe.ts';
+// Defined as `true` in the package build, so each work probe below is dead code there
+// (`work-probe.ts`).
+declare const __XLSX_SHIPPING__: true | undefined;
 
 /**
  * Rows of `after` whose element is not in `before`, by identity, or a message when a new child
@@ -47,8 +51,11 @@ import { sharedStringItems, styleLists, workbookIndex } from '../workbook/workbo
  */
 function changedRows(before: Element | undefined, after: Element): Element[] | string {
   const old = new Set(before?.children ?? []);
+  if (typeof __XLSX_SHIPPING__ === 'undefined')
+    countWork('touchedRowVisits', before?.children.length ?? 0);
   const out: Element[] = [];
   for (const node of after.children) {
+    if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('touchedRowVisits');
     if (old.has(node)) continue;
     if (node.type !== 'element' || node.kind !== 'row' || node.ns !== NS.x || node.local !== 'row')
       return 'a new child of sheetData is not a row element';
@@ -274,6 +281,7 @@ export function touchedPartViolation(
   parts: readonly string[],
   history = false
 ): string | undefined {
+  if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('touchedPartChecks');
   const index = workbookIndex(after);
   if (!index) return 'the package has no workbook part';
   const worksheets = new Set(index.sheets.map((s) => s.partName));
@@ -324,13 +332,16 @@ export function touchedPartViolation(
       cellXfs: styleLists(after, index).cellXfs.length,
       strings: sharedStringItems(after, index).length,
     };
+    if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('touchedSheetParts');
     const changed = changedRows(old, sheetData);
     if (typeof changed === 'string') return `${name}: ${changed}`;
+    if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('touchedChangedRows', changed.length);
     const changedSet = new Set(changed);
     // A row without `@r` is the row after the one before it, so it counts in the order too.
     const numberOf = new Map<Element, number>();
     let lastRow = 0;
     for (const node of sheetData.children) {
+      if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('touchedRowVisits');
       if (node.type !== 'element' || node.kind !== 'row') continue;
       const raw = attr(node, 'r');
       const r = raw === undefined ? lastRow + 1 : Number(raw);

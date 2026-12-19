@@ -2,10 +2,10 @@ Use the [cross-change order](../workbook-pro-modules/sequence.md). Start with 1.
 
 ## 1. Instrumentation
 
-- [ ] 1.1 Run existing work checks. Inventory current counters and missing phases for open, commit, scroll and sheet switch.
-- [ ] 1.2 Add the read inventory, caller attribution, work units, invalidation reasons and bounded test recorders.
-- [ ] 1.3 Discover routes independently. Add coverage comparison, active and inactive consumer cases and warning tests.
-- [ ] 1.4 Register available commands with tests, CI, hooks and contributor instructions. Apply the same rule to later commands. Exclude test instrumentation from shipped bundles.
+- [x] 1.1 Run existing work checks. Inventory current counters and missing phases for open, commit, scroll and sheet switch.
+- [x] 1.2 Add the read inventory, caller attribution, work units, invalidation reasons and bounded test recorders.
+- [x] 1.3 Discover routes independently. Add coverage comparison, active and inactive consumer cases and warning tests.
+- [x] 1.4 Register available commands with tests, CI, hooks and contributor instructions. Apply the same rule to later commands. Exclude test instrumentation from shipped bundles.
 
 ## 2. First optimizations
 
@@ -23,7 +23,7 @@ Use the [cross-change order](../workbook-pro-modules/sequence.md). Start with 1.
 
 ## 4. Required evidence for the preceding stages
 
-- [ ] 4.1 Before stage 2, pin each missing counter in the design. Add generated formula, merge, wrap, rule and drawing cases.
+- [x] 4.1 Before stage 2, pin each missing counter in the design. Add generated formula, merge, wrap, rule and drawing cases.
 - [ ] 4.2 Compare 200 seeded edit sequences with independent rebuilds. Scale every unrelated dimension separately.
 - [ ] 4.3 Exercise 200 large inverse entries. Set a finite standalone retention limit from measurements.
 - [ ] 4.4 Enforce sample minima and verify that no diagnostic registry or stack capture enters production artifacts.
@@ -32,11 +32,11 @@ Use the [cross-change order](../workbook-pro-modules/sequence.md). Start with 1.
 
 Use the [diagnostic contract](diagnostics.md). Add each proposed command with its first working check. Keep a task open if its negative control, result proof or cleanup test fails.
 
-- [ ] 5.1 Define the report schema, stable case and caller IDs, event lifecycle, units, redaction rules and bounded collectors.
-- [ ] 5.2 Verify shared builds, traversal, invalidation and disposal. Calibrate browser cache charges against observed growth. Inject missing work, inconsistent totals and retained objects.
-- [ ] 5.3 Connect route and consumer discovery to watch mode, staged checks and base comparison. Check indirect reads and superseded runs.
-- [ ] 5.4 Implement machine-readable work reports, controlled warning comparisons, peak attribution, reproduction arguments and missing-baseline tests.
-- [ ] 5.5 Exercise first correct paint, next input and overlapping local work in both adapters. Verify delay and display fault controls.
+- [x] 5.1 Define the report schema, stable case and caller IDs, event lifecycle, units, redaction rules and bounded collectors.
+- [x] 5.2 Verify shared builds, traversal, invalidation and disposal. Calibrate browser cache charges against observed growth. Inject missing work, inconsistent totals and retained objects.
+- [x] 5.3 Connect route and consumer discovery to watch mode, staged checks and base comparison. Check indirect reads and superseded runs.
+- [x] 5.4 Implement machine-readable work reports, controlled warning comparisons, peak attribution, reproduction arguments and missing-baseline tests.
+- [x] 5.5 Exercise first correct paint, next input and overlapping local work in both adapters. Verify delay and display fault controls.
 - [ ] 5.6 Exercise navigation, search limits, one-factor fixture variants, resumable reads and pane lifecycles against clean answers.
-- [ ] 5.7 Compare enabled and disabled builds, lazy chunks, failed setup, retained memory and large fixture cleanup. Start with current packages.
+- [x] 5.7 Compare enabled and disabled builds, lazy chunks, failed setup, retained memory and large fixture cleanup. Start with current packages.
 - [ ] 5.8 Check every single-user module against the [work checks](../workbook-pro-modules/work-checks.md). Repeat independent and combined runs.

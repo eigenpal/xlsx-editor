@@ -80,6 +80,10 @@ import { MANY_RUNS, SharedCellTexts } from './shared-cell-text.ts';
 import { fitNumber } from './number-fit.ts';
 import { drawingBounds, drawingPartOf, type DrawingLayout, sheetDrawings } from './drawings.ts';
 import type { TextMeasurer } from './text/measurer.ts';
+import { countWork } from '../store/work-probe.ts';
+// Defined as `true` in the package build, so each work probe below is dead code there
+// (`work-probe.ts`).
+declare const __XLSX_SHIPPING__: true | undefined;
 
 /** The visible area, in points, and the scroll position of the scrolling pane. */
 export interface Viewport {
@@ -214,6 +218,10 @@ const keyCache = new WeakMap<SheetIndex, Float64Array>();
 function sortedKeys(sheet: SheetIndex): Float64Array {
   let keys = keyCache.get(sheet);
   if (!keys) {
+    if (typeof __XLSX_SHIPPING__ === 'undefined') {
+      countWork('sortedKeysBuilds');
+      countWork('sortedKeysEntries', sheet.order.length);
+    }
     keys = Float64Array.from(sheet.order).sort();
     keyCache.set(sheet, keys);
   }

@@ -6,7 +6,7 @@ The engine shows the value that a file stores, and never evaluates a formula (de
 - `store/formula/predefined-functions.generated.ts`: `PREDEFINED_FUNCTIONS`, the names of ECMA-376 Part 1, 18.17.7.
 - `store/store/shared-formulas.ts` and `moveFormula` (`store/formula/format.ts`): the text of a shared formula child, moved by its offset.
 - `store/workbook/workbook-index.ts`: `sheetNameKey` folds a sheet name or a defined name for lookup. `sheetsByKey` finds the sheets of one key. `localNameKeys` gives the keys of the names that one sheet scopes.
-- `cascade/values.ts`: `cellValue` reads the stored value of a cell as a `CellValue`, and `parseDouble` reads `ST_Double` text. These are in the `cascade` lane, so the engine does not import them (D8).
+- `cascade/values.ts`: `cellValue` reads the stored value of a cell as a `CellValue`, and `parseDouble` reads the numeric text of a stored value. These are in the `cascade` lane, so the engine does not import them (D8).
 
 ECMA-376 Part 1 clauses that apply: 18.17.2 (syntax), 18.17.2.2 (operators), 18.17.2.4 (functions and multi-value arguments), 18.17.2.5 (names), 18.17.2.6 (types and values), 18.17.2.7 (single-cell and array formulas), 18.17.3 (error values), 18.17.4.1 (serial date-times), 18.17.5.1 (limits), 18.17.5.2 to 18.17.5.4 (precision, lexical form, interpretation), 18.17.6.4 (evaluation order), 18.17.7 (functions), 18.2.5 (`definedName`), and 18.5.1.2 (`table/@displayName`).
 
@@ -14,21 +14,21 @@ ECMA-376 Part 1 clauses that apply: 18.17.2 (syntax), 18.17.2.2 (operators), 18.
 
 ### D1. Engine API
 
-The engine is a pure function of a `CellSource`, a dirty set, and options. It never reads the package, the store, a clock, or a global, and it never writes. DOCX Editor has no formula engine. The engine takes the pattern of its pure planner, `packages/core/src/layout/field-ref-refresh.ts` at `03735f11`, which returns results and never writes the tree.
+The engine is a pure function of a `CellSource`, a dirty set, and options. It never reads the package, the store, a clock, or a global, and it never writes.
 
 ```ts
 // The API. Each field is readonly.
 type SheetId = string; // chosen by the source
 type CellRef = { sheet: SheetId; row: number; col: number };
 type CellArea = { top: number; left: number; bottom: number; right: number };
-// store/formula/formula-values.ts (task 3.1)
+// packages/server/src/formula/formula-values.ts (task 3.1)
 type CalculatedValue =
   | { kind: 'number'; value: number }
   | { kind: 'string'; text: string }
   | { kind: 'boolean'; value: boolean }
   | { kind: 'error'; code: FormulaError };
 type FormulaType = 'normal' | 'shared' | 'array' | 'dataTable';
-// store/formula-engine/source.ts (task 3.2)
+// packages/server/src/formula-engine/source.ts (task 3.2)
 type SourceCell =
   | CalculatedValue
   | { kind: 'empty' }
@@ -129,17 +129,17 @@ declare function runFormulas(
 - **Runs.** `reachFormulas(graph, dirty)` gives the reached cells: each formula cell in `dirty`, and each formula that depends on a cell in `dirty`, directly or through other formulas. It gives `order`, the reached cells in the order of a full run. It gives `circular`, the reached cells in a cycle, and `blocked`, the reached cells that refer to a cell of `circular`, directly or through other formulas. It gives `steps`, the steps that it counted. `runFormulas(source, dirty, options)` builds the graph with `buildFormulaGraph` and calls `reachFormulas`. It evaluates the cells of `order` in that order. It gives each cell of `circular` the reason `circular-reference`, and each cell of `blocked` the reason `input-not-calculated`. Its subject follows the rule of "Inputs". It starts its step count at `steps`. A full run is `runFormulas(source, source.formulas(), options)`. The results hold the reached cells only.
 - **Inputs.** A formula reads a reached cell by the result of this run. It reads every other cell by its stored value: a value cell by its value, and a formula cell, supported or not, by its `stored` value. A formula cell with no `stored` value reads as unsupported with `unknown-input`. A formula whose evaluation reads a reached cell that is unsupported is unsupported with `input-not-calculated`. The subject of an `input-not-calculated` result has one meaning, for a reached reader and for a `blocked` cell. For a reached reader, it is the first unsupported input cell that the evaluation reads. For a `blocked` cell, it is the first input cell in the formula text that is in `circular` or `blocked`. A simple name counts as its target, at the position of the name. The cells of a range count row by row. In a full run, every formula cell is reached, so a formula whose evaluation reads an unsupported formula is unsupported.
 - **Equal results.** An incremental run and a full run use the same graph, the same order, and the same evaluator, and a cell that is not reached keeps its stored value. So, on the reached cells, both runs give the same calculated value. Where one gives an unsupported result, the other also gives an unsupported result, and the two count as equal. A cell can be `blocked` in a full run and calculated in an incremental run. This occurs when the cycle is outside the run: the incremental run reads the stored value of the cycle cell, or a function skips the argument that refers to it. The comparison excludes each reached cell that is in `blocked` of the full run and in neither `circular` nor `blocked` of the incremental run. The reason can differ: an unsupported result has no stored value, so an incremental run gives `unknown-input` where a full run gives `input-not-calculated`. A property test checks this comparison. The source starts with the results of a full run as the stored values. After a change, it runs from the changed cells and compares the reached cells with a full run on the changed source. It also checks that each formula cell that the incremental run does not reach has a full-run result equal to its stored value, or both are unsupported. The test inputs include a simple name, such as `B1` `=Rate*2` with a change to the target of `Rate`. The test uses fixed seeds and an inline small generator, such as `mulberry32`, with no new dependency. It runs 200 cases, one for each seed.
-- **Caps.** Fixed counts in `store/formula-engine/engine-limits.ts`, never a time, so a result is the same on every machine. Each cap is one `MAX_*` constant and one `EngineCap` member, which `Limit` carries. `EngineLimits` has one camelCase field for each cap, as `ResourceLimits` in `packages/ooxml-core/src/limits.ts` does. `runFormulas`, `buildFormulaGraph`, and `reachFormulas` take the same `limits`. The engine resolves each value of `limits` as `resolveLimits` does (`packages/ooxml-core/src/limits.ts`), except for a value below 1. It floors a finite value. A value below 1 after the floor, such as 0.5, 0, or a negative value, counts as invalid. An invalid value, `NaN`, or an infinite value takes the `MAX_*` constant. Then the engine uses the smaller of the value and the `MAX_*` constant. So a value in `limits` can only lower a cap, and never raises or removes it. Starting values, which task 7.1 measures and sets:
+- **Caps.** Fixed counts in `packages/server/src/formula-engine/engine-limits.ts`, never a time, so a result is the same on every machine. Each cap is one `MAX_*` constant and one `EngineCap` member, which `Limit` carries. `EngineLimits` has one camelCase field for each cap, as `ResourceLimits` in `packages/ooxml-core/src/limits.ts` does. `runFormulas`, `buildFormulaGraph`, and `reachFormulas` take the same `limits`. The engine resolves each value of `limits` as `resolveLimits` does (`packages/ooxml-core/src/limits.ts`), except for a value below 1. It floors a finite value. A value below 1 after the floor, such as 0.5, 0, or a negative value, counts as invalid. An invalid value, `NaN`, or an infinite value takes the `MAX_*` constant. Then the engine uses the smaller of the value and the `MAX_*` constant. So a value in `limits` can only lower a cap, and never raises or removes it. Starting values, which task 7.1 measures and sets:
   - `MAX_FORMULA_CELLS` (`formula-cells`, `maxFormulaCells`): at most 100,000 formula cells;
   - `MAX_BUILD_CODE_UNITS` (`build-code-units`, `maxBuildCodeUnits`) and `MAX_GRAPH_REFERENCES` (`graph-references`, `maxGraphReferences`): a build of at most 50,000,000 code units tokenized and 4,000,000 references;
   - `MAX_RUN_STEPS` (`run-steps`, `maxRunSteps`): a run of at most 10,000,000 steps, where a step is one node evaluated, one cell that a range read examines, one graph entry checked, or one code unit that a text operation reads, writes, or compares;
   - `MAX_TEXT_CODE_UNITS` (`text-code-units`, `maxTextCodeUnits`): at most 10,000,000 code units of text results in one run.
 - A run that reaches a cap returns `{ status: 'limit', cap }` and no results. The steps of `reachFormulas` count against the step cap.
-- **Target.** `scripts/bench/calc-graph-bench.ts`, which the `bench:calc-graph` script of `package.json` runs, measures a build at its caps and one run at the step cap for each kind of step. Task 7.1 sets the caps so that a build and a full run take at most 250 milliseconds on the CI runner image, and records the times, with a fourfold CPU slowdown, in the pull request.
+- **Target.** `scripts/bench/calc-graph-bench.ts`, which the `bench:calc-graph` script of `package.json` runs, measures a build at its caps and one run at the step cap for each kind of step. Run task 7.1 only inside the [verified worker boundary](../server-workbook-calculation/validation.md) with enforced CPU and memory limits, including in CI. Use 250 milliseconds for a build and full run as the controlled calibration target. Record the timings at normal speed and with a fourfold CPU slowdown. Gate routine checks on deterministic work counts.
 
 ### D7. Unsupported results and evidence
 
-The closed reason list is in `store/formula-engine/reasons.ts`:
+The closed reason list is in `packages/server/src/formula-engine/reasons.ts`:
 
 | Reason | When | Subject |
 | --- | --- | --- |
@@ -161,17 +161,11 @@ Evidence:
 - **Unit tests** for each rule of D2 to D6, in `__tests__` next to each file.
 - **Measured record.** The fixture `formula-calc` is built by `scripts/fixtures/calc-catalog.ts`, in `fixtures/calc/`, outside `FIXTURES`, because it has no reference PDF. It holds the measured formula cells and their inputs, with `fullCalcOnLoad="1"` and no cached values. `fixtures/calculated.json` records the calculated `x:v` and `x:c/@t` of each measured cell, with the SHA-256 of the fixture, the locale, and the `now` of the calculation. `scripts/fixtures/calculated.ts` reads and writes the record, as `scripts/fixtures/measured.ts` does.
 - **Test against the record.** A test builds a `CellSource` over the fixture with `cellValue` (tests may import across lanes), runs a full run with the `now` of the record, and compares each cell: the same type, text, and double. `scripts/fixtures/calc-cases.ts` names each case, its task, and its expected reason or expected `double-arithmetic` difference. A case whose function group has not landed expects `function-not-calculated`. A stale record fails, and names the fixture.
-- `double-arithmetic` is a constant in `store/formula-engine/reasons.ts` that the case file cites. AGENTS.md ("Fidelity") and `scripts/check-support-matrix.ts` need a support matrix row that cites each entry of `packages/core/src/layout/approximations.ts`. A `values` row must cite a fidelity result, and no calculated value shows in this change, so no row can cite the entry yet. The integration task that first shows a calculated value adds the entry to `packages/core/src/layout/approximations.ts` and `docs/site/content/known-approximations.mdx`. The same task adds the row that cites it: `values.calculated-formulas`, category `values`, status `partial`, with `approximations: ['double-arithmetic']`.
+- `double-arithmetic` is a constant in `packages/server/src/formula-engine/reasons.ts` that the case file cites. AGENTS.md ("Fidelity") and `scripts/check-support-matrix.ts` need a support matrix row that cites each entry of `packages/core/src/layout/approximations.ts`. A `values` row must cite a fidelity result, and no calculated value shows in this change, so no row can cite the entry yet. The integration task that first shows a calculated value adds the entry to `packages/core/src/layout/approximations.ts` and `docs/site/content/known-approximations.mdx`. The same task adds the row that cites it: `values.calculated-formulas`, category `values`, status `partial`, with `approximations: ['double-arithmetic']`.
 
-### D8. Lane and files
+### D8. Server boundary
 
-The engine lives in the existing DOM-free `store` lane. The integration change runs it inside `WorkbookDocumentStore.transact`, which is in `store`, and `store` imports no other lane. The `cascade` lane could import `cellValue`, but `store` cannot import `cascade`, so the integration could not call it. So `CellSource` hands the engine typed inputs, and the lane graph does not change.
-
-- `store/formula/parser.ts` and `store/formula/formula-values.ts` (`CalculatedValue`, `FormulaError`, conversions, comparisons, `numberText`).
-- `store/formula-engine/`: `source.ts` (`CellSource`, `SourceCell`), `reasons.ts`, `engine-limits.ts`, `evaluate.ts`, `range-reads.ts`, `names.ts`, `functions/` (one file for each group), `graph.ts` (`buildFormulaGraph`, `reachFormulas`), and `run.ts` (`runFormulas`).
-- No new name repeats an existing file or directory name under `packages/core/src/store`, such as `store/store/calc.ts`, `store/limits.ts`, or `store/formula/references.ts`. No new type name repeats a type name that the `store` barrel exports, such as `CellInput` (`store/store/ops.ts`).
-- The entry points `runFormulas`, `buildFormulaGraph`, and `reachFormulas` join the `store` barrel (`packages/core/src/store/index.ts`). These types join it too: `SheetId`, `CellRef`, `CellArea`, `CalculatedValue`, `FormulaType`, `SourceCell`, `FormulaCell`, `NameInput`, `CellSource`, `Unsupported`, `FormulaResult`, `RunOptions`, `Limit`, `RunResult`, `FormulaGraph`, `EngineLimits`, `EngineCap`, `UnsupportedReason`, and `FormulaError`. The other new names stay out of it.
-- Each file stays under the 1,000-line cap.
+Keep the expression parser and values in `packages/server/src/formula/`. Keep the source contract, limits, evaluator, functions and graph in `packages/server/src/formula-engine/`. Use the bounded tokenizer from `@xlsx-editor.dev/core/store`. Keep implementation types and entry points internal. The [server integration](../server-workbook-calculation/design.md) calls the engine outside the store transaction. Only validated typed operations change the workbook. Core has no dependency on the server.
 
 ## Risks and trade-offs
 

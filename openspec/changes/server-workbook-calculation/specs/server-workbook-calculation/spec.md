@@ -1,0 +1,274 @@
+## Purpose
+
+Calculate affected worksheet values on an isolated server. Preserve edits and report reliable results within fixed resource limits.
+
+## ADDED Requirements
+
+### Requirement: Server package boundary
+
+The server SHALL own formula evaluation, functions, dependency indexes and scheduling under the EigenPal Pro License. Browser packages SHALL remain usable without a server and SHALL contain no evaluator.
+
+#### Scenario: Open with or without a connection
+
+- **WHEN** a file contains a formula with a stored result and a calculation request flag
+- **THEN** both paths display the stored result with its stale state
+- **AND** neither path calculates on open or contacts an external data source
+
+#### Scenario: Inspect a browser build
+
+- **WHEN** either adapter builds with connected editing enabled
+- **THEN** the browser graph excludes the server package, evaluation code and calculation workers
+
+### Requirement: Authorized typed edits
+
+The server SHALL authorize each action and apply workbook changes only through validated typed transactions. It SHALL acknowledge an edit only after durable acceptance and SHALL prevent duplicate application.
+
+#### Scenario: Retry after a lost response
+
+- **WHEN** the same authorized request arrives twice with the same base and payload
+- **THEN** the server returns the original receipt and creates only one history entry
+
+#### Scenario: Conflicting edit
+
+- **WHEN** a new edit uses an old revision or attempts to write a calculated cache
+- **THEN** the server refuses the whole batch and retains the current revision
+- **AND** the client retains the proposed input for correction
+
+### Requirement: Incremental calculation
+
+The server SHALL track cell, range, name, table, structure, visibility and dynamic dependencies across worksheets. It SHALL evaluate dirty prerequisites before readers and reuse only proven results. It SHALL invalidate conservatively when it cannot prove the affected set.
+
+#### Scenario: First value in an empty range position
+
+- **GIVEN** a calculated total reads a sparse range and a second formula reads the total
+- **WHEN** a user fills a gap in that range
+- **THEN** the server updates both formulas and skips an unrelated nonvolatile branch
+
+#### Scenario: Replace a dependency
+
+- **WHEN** a formula switches to another range and calculation succeeds
+- **THEN** changes to the new range reach its readers
+- **AND** the previous range alone no longer triggers those readers unless another dependency requires it
+
+#### Scenario: Imported prerequisite
+
+- **WHEN** a new formula reads an unsupported formula with a stored value of uncertain validity
+- **THEN** the server reports a blocked result and never labels the derived value current
+
+### Requirement: Calculation modes and scope
+
+The server SHALL honor calculation mode, save policy, precision, iteration and applicable full calculation flags. It SHALL distinguish dirty, scoped, full and dependency rebuild requests. It SHALL refuse unsupported settings explicitly.
+
+#### Scenario: Manual edit and worksheet request
+
+- **WHEN** a user edits a precedent in manual mode
+- **THEN** the server marks dependent values stale without calculation
+- **AND** a worksheet request includes required cross-sheet inputs and leaves excluded dirty readers stale
+
+#### Scenario: Automatic calculation without data tables
+
+- **WHEN** an input affects both a data table formula and an ordinary table column in `autoNoTable`
+- **THEN** the column updates and the data table and its dependent readers remain stale until requested
+
+#### Scenario: Volatile results
+
+- **WHEN** a calculation includes volatile formulas
+- **THEN** the server includes their affected readers and uses one consistent time for that run
+
+### Requirement: Formula entry and calculation coverage
+
+The editor SHALL distinguish preservation, input syntax and calculation support. The writer SHALL recheck submitted formula text. A recognized name alone SHALL NOT authorize execution.
+
+#### Scenario: A verified extension
+
+- **WHEN** a user enters a call with verified syntax and no active evaluator
+- **THEN** core can save the verified expression in its stored spelling and show a pending or stale result
+- **AND** the browser never executes the function
+
+#### Scenario: Unknown input
+
+- **WHEN** a client sends a new call outside the verified input grammar
+- **THEN** the writer refuses the edit without changing unrelated stored expressions
+
+### Requirement: Function and array behavior
+
+The server SHALL account for each entry in the function inventory and preserve unsupported expressions. It SHALL distinguish cell errors from unsupported results and enforce resource limits before materializing outputs.
+
+#### Scenario: Inert functions
+
+- **WHEN** evaluation encounters an external request or a call to embedded code
+- **THEN** the server preserves the expression, reports the restriction and performs no external action
+
+#### Scenario: Blocked spill
+
+- **WHEN** an array would overwrite a populated cell
+- **THEN** the server reports the obstruction and preserves the cell
+- **AND** clearing the obstruction triggers a bounded retry with an atomic output range
+
+#### Scenario: Cycle
+
+- **WHEN** iteration is disabled or fails to converge within limits
+- **THEN** the server identifies the cycle and blocked readers without publishing an unverified value
+- **AND** unrelated components remain eligible for calculation
+
+### Requirement: Consistent client feedback
+
+The server SHALL publish revision-bound results atomically and bound delivery by viewport, watches and permissions. Both adapters SHALL show pending, stale, current and failure states consistently.
+
+#### Scenario: A later edit overtakes calculation
+
+- **WHEN** a second edit arrives while the first calculation runs
+- **THEN** the next run includes all unpublished invalidations
+- **AND** late results cannot change the grid, totals, chart or undo history
+
+#### Scenario: Calculation crosses an edit
+
+- **WHEN** a result arrives between reading an edit revision and submitting a batch
+- **THEN** the result changes neither the edit revision nor the undo and redo stacks
+- **AND** undo invalidates all formulas in each restored row or part
+
+#### Scenario: Incomplete delivery
+
+- **WHEN** a client misses a page or reconnects
+- **THEN** it discards incomplete results and requests a consistent bounded view
+- **AND** it keeps stale indicators until a valid response arrives
+
+#### Scenario: Inspect a formula
+
+- **WHEN** a user requests precedents, dependents or error details
+- **THEN** the server returns bounded authorized results with a continuation or an explicit limit reason
+
+### Requirement: Safe save and reopen
+
+The server SHALL serialize a single committed revision and preserve unknown content and unresolved formulas. It SHALL retain stale flags until it proves completion. It SHALL preserve the existing calculation chain removal rule.
+
+The server SHALL treat an implicit calculation on save as automatic work. A plain save SHALL NOT start it until automatic worksheet calculation passes the resource and recovery checks.
+
+#### Scenario: A pending save before qualification
+
+- **WHEN** an edit leaves pending work and the default save policy requires calculation before automatic work is enabled
+- **THEN** a plain save starts no run and leaves the published file unchanged
+- **AND** the caller can explicitly calculate and save, or explicitly request a stale save
+
+#### Scenario: Calculation required on save
+
+- **WHEN** a required calculation fails
+- **THEN** the server retains the edits and leaves the published file unchanged
+- **AND** an explicit stale save preserves available caches and records incomplete calculation
+
+#### Scenario: Unsupported function on save
+
+- **WHEN** calculation completes with an unsupported formula
+- **THEN** the server saves the expression and any prior cache with an incomplete status
+- **AND** the server reports the unresolved address
+
+#### Scenario: Successful save
+
+- **WHEN** a user saves a fully calculated revision after replacing a formula
+- **THEN** reopening shows the typed cached results without evaluation
+- **AND** the file has no dangling calculation chain references and needs no repair
+
+### Requirement: Bounded resource use
+
+The server SHALL enforce admission, memory, CPU, time, storage and output limits independently of workbook content. It SHALL isolate workbook processes, bound queues and refuse untrusted work without hard isolation.
+
+Every resident worker SHALL count toward the worker limit until its resources are reclaimed.
+
+#### Scenario: No free worker slot
+
+- **WHEN** both worker slots hold idle workers and another workbook requests activation
+- **THEN** the supervisor verifies a recoverable checkpoint and reclaims one eligible worker before starting a replacement
+- **AND** it refuses activation without losing edits if neither worker can be safely reclaimed
+
+#### Scenario: Admission with idle workbooks
+
+- **WHEN** the server reserves storage for two active workbooks and four idle workbooks
+- **THEN** one temporary save still fits the global budget
+- **AND** the server refuses additional sessions without deleting acknowledged edits
+
+#### Scenario: Oversized output
+
+- **WHEN** a formula requests an array larger than the allowed allocation
+- **THEN** the server refuses before allocation and publishes no partial result
+
+#### Scenario: Worker memory exhaustion
+
+- **WHEN** a worker exceeds its hard memory limit
+- **THEN** the supervisor survives, releases reservations and continues serving another workbook
+- **AND** recovery restores acknowledged edits without replaying the failed calculation
+
+#### Scenario: Slow client and CPU exhaustion
+
+- **WHEN** a client stops reading while a calculation exceeds its CPU budget
+- **THEN** the server bounds buffered output and terminates the job independently of the client
+- **AND** later valid requests can proceed
+
+### Requirement: Local evidence
+
+The project SHALL check incremental equivalence, per-function evidence, round-trip safety and resource budgets before claiming support.
+
+#### Scenario: Missing coverage
+
+- **WHEN** a function lacks a required case or a stress test skips isolation
+- **THEN** the check identifies the gap and cannot report complete coverage
+
+### Requirement: Optional object operations
+
+The server SHALL verify module versions, allowed operation types, ownership and permissions before accepting a request. It SHALL make derived output available to cell readers and save operations through the same verified layer.
+
+#### Scenario: An incompatible handler
+
+- **WHEN** a client submits a report edit with an unsupported operation version
+- **THEN** the server refuses before any part, history entry or cache changes
+
+#### Scenario: Deferred report refresh
+
+- **WHEN** a report source changes and the report awaits manual refresh
+- **THEN** both direct cell references and report lookups remain stale or blocked
+- **AND** a save calculation alone does not refresh the report
+
+#### Scenario: A spill reaches a report
+
+- **WHEN** a spill would replace an existing report output
+- **THEN** the server identifies the blocking owner without overwriting any report cell
+
+### Requirement: Authored content and derived regions
+
+The server SHALL validate against the effective output region and preserve authored cells across refresh, history, save and recovery.
+
+#### Scenario: An output region shrinks
+
+- **WHEN** a refresh releases a cell and the user types into it
+- **THEN** saving and reopening retains the new value and never restores the old report value over it
+
+#### Scenario: Undo reaches expanded output
+
+- **WHEN** undo restores an authored value inside a region that expanded during refresh
+- **THEN** the server invalidates the conflicting derived output and restores the authored value
+- **AND** the report and dependent readers remain stale
+
+### Requirement: Causal server diagnostics
+
+Development checks SHALL link each edit, calculation request, attempt, result and delivery to its contributing actions. They SHALL count physical work once, including discarded work. The supervisor SHALL measure containment independently of worker traces.
+
+#### Scenario: Coalesced changes
+
+- **WHEN** two edits contribute to one replacement job after a previous attempt consumed CPU
+- **THEN** the report links the replacement to both edits and counts its work once
+- **AND** the previous attempt retains its CPU cost and cannot publish an obsolete result
+
+#### Scenario: A worker disappears
+
+- **WHEN** a worker exits before sending its final counters
+- **THEN** the supervisor retains its last observed phase, resource evidence, recovery outcome and missing measurements
+- **AND** it reports memory exhaustion only with independent evidence of that limit
+
+### Requirement: Safe diagnostic isolation
+
+The server SHALL bound and separate detailed test recordings from operational counters and user-facing workbook auditing. It SHALL enforce all resource and permission limits with diagnostics disabled, unavailable or overloaded.
+
+#### Scenario: A blocked diagnostic reader
+
+- **WHEN** a test stops consuming trace pages during calculation
+- **THEN** the recorder cannot stall cancellation, receipt persistence or resource reclamation
+- **AND** no workbook value, credential or persistent identifier appears in the report

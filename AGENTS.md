@@ -63,10 +63,11 @@ Work in this order. Do not start a lower item while a higher one has a known def
 | `vue` | The Vue 3 adapter twin, parity-gated against `react` | publishable |
 | `i18n` | Shared strings | publishable |
 | `editor-api` | `XlsxEditor` automation object model. EigenPal Pro License | private |
-| `pro` | Collaboration and review modules. EigenPal Pro License | not yet created |
+| `pro` | `./diagrams`, `./pivots`, data preparation, analysis, auditing, dashboards, review and collaboration. EigenPal Pro License | planned |
+| `server` | Connected workbook edits, recalculation and expensive jobs. EigenPal Pro License | planned |
 | `xlsx-to-pdf` | XLSX to PDF on Node.js. EigenPal Pro License | not yet created |
 
-**The engine must resolve to ONE copy.** It holds the text shaper and identity-keyed layout caches. So `core` is a **peer** of `react`, `vue`, and `pro`, never a regular `dependency`.
+**The engine must resolve to ONE copy.** It holds the text shaper and identity-keyed layout caches. So `core` is a **peer** of `react`, `vue`, `pro`, and `server`, never a regular `dependency`.
 
 ## Public API
 
@@ -158,6 +159,13 @@ bun run test:hang:browser
 ```
 
 Also run `bun run reference:check-citations` when you add or change a citation. It reads the local index, so CI does not run it. Add each new gate to this list in the change that adds its script. Run `openspec validate <change> --strict` when you change `openspec/`. Run `bun run format` before you push.
+
+For the active [workbook implementation plan](openspec/changes/workbook-pro-modules/execution.md), inspect task order and test restarts locally. Use the [work checks](openspec/changes/workbook-pro-modules/work-checks.md) when adding a route, reader, cache or job. Add `--json` to the task command for the next measurement, test fault and prerequisites.
+
+```bash
+bun openspec/changes/workbook-pro-modules/next.mjs
+bun test ./openspec/changes/workbook-pro-modules/next.test.mjs
+```
 
 ## i18n
 

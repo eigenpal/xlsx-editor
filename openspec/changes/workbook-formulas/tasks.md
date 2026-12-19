@@ -18,7 +18,7 @@ Each task lands as one pull request of about 300 changed lines, with its tests. 
 
 ## 4. References and names
 
-- [ ] 4.1 Add `packages/server/src/formula-engine/range-reads.ts`: the sparse range reads, the implicit intersection, union, intersection, sheet prefixes, the parameter kind type, and the `array-operation` results, by design D4.
+- [x] 4.1 Add `packages/server/src/formula-engine/range-reads.ts`: the sparse range reads, the implicit intersection, union, intersection, sheet prefixes, the parameter kind type, and the `array-operation` results, by design D4.
 - [ ] 4.2 Add `packages/server/src/formula-engine/names.ts`: simple names, the sheet scope before the workbook scope, sheet-qualified names, table names, `duplicate-name`, and `#NAME?`, by design D4.
 
 ## 5. Graph and bounds

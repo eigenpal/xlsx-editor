@@ -423,7 +423,15 @@ export function packageSource(bytes: Uint8Array): CellSource {
         let next = k < cols.length ? cols[k]! : Infinity;
         for (const [l, r] of spans) if (r >= col) next = Math.min(next, Math.max(l, col));
         if (next > area.right) break;
-        yield { row, col: next, input: cell(id, row, next) };
+        // The range reader must reserve its step before the source resolves the value.
+        const currentRow = row;
+        yield {
+          row: currentRow,
+          col: next,
+          get input() {
+            return cell(id, currentRow, next);
+          },
+        };
         col = next + 1;
       }
       row += 1;

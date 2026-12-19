@@ -75,7 +75,7 @@ The edit bench opens each workbook in the editor under happy-dom, with the produ
 
 The open measures each row of the first sheet, so its time grows with the rows. The open also builds the index of each worksheet, so on the `sheets` workbook it builds 200 indexes.
 
-The run fails when a keystroke, a scroll step, or a sheet switch reads a row height or builds a sheet index. It also fails when a commit measures more or fewer rows than the one row that it changed. The run stops when two timed runs of a step do different work. It also stops when a step does not do its edit. For example, a key does not type, a commit does not write its value, a scroll does not move, or a sheet does not show.
+After open, each step must reuse the worksheet indexes. A commit must measure the one row that it changed. A keystroke, a scroll step and a sheet switch must each use the existing row geometry. The run stops when two timed runs of a step do different work. It also stops when a step does not do its edit. For example, a key does not type, a commit does not write its value, a scroll does not move, or a sheet does not show.
 
 To run the edit bench at the default sizes, enter this command:
 

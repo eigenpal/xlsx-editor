@@ -20,29 +20,83 @@
 // No statement at the top level calls a function, so a bundler drops the module when no call
 // site is left.
 const work = {
-  /** `blockedCells` (`store/clear-range.ts`): the cache builds, and the indexed cells read. */
+  /**
+   * `blockedCells` (`store/clear-range.ts`): the builds from the whole index, the derivations
+   * from a row delta (`store/row-facts.ts`), and the cells that both read.
+   */
   blockedCellsBuilds: 0,
+  blockedCellsDeltas: 0,
   blockedCellsVisits: 0,
-  /** `masterCells` (`store/clear-range.ts`): the cache builds, and the indexed cells read. */
+  /** `masterCells` (`store/clear-range.ts`): builds, derivations and cells, as `blockedCells`. */
   masterCellsBuilds: 0,
+  masterCellsDeltas: 0,
   masterCellsVisits: 0,
-  /** `arrayRangesOf` (`store/cells.ts`): the cache builds, and the indexed cells read. */
+  /** `arrayRangesOf` (`store/cells.ts`): builds, derivations and cells, as `blockedCells`. */
   arrayRangesBuilds: 0,
+  arrayRangesDeltas: 0,
   arrayRangesVisits: 0,
   /** `workbookHasFormula` (`store/calc.ts`): the calls, each over every sheet of `x:sheets`. */
   workbookFormulaChecks: 0,
-  /** `partHasFormula` (`store/calc.ts`): the scans of a part, and the elements that they read. */
+  /**
+   * `partHasFormula` (`store/calc.ts`): the scans of a whole part, the derivations from a row
+   * delta (`store/row-facts.ts`), and the elements that both read.
+   */
   formulaScans: 0,
+  formulaFactDeltas: 0,
   formulaScanElements: 0,
-  /** `sheetFacts` (`editor/sheet-facts.ts`): the cache builds, and the indexed cells read. */
+  /**
+   * `sheetFacts` (`editor/sheet-facts.ts`): the cache builds, and the indexed cells read. A
+   * build over an index that `sheetIndex` made reads the column sets and no cell.
+   */
   sheetFactsBuilds: 0,
   sheetFactsVisits: 0,
-  /** `hiddenLines` (`editor/sheet-facts.ts`): the cache builds, and the rows of the index. */
+  /**
+   * `hiddenLines` (`editor/sheet-facts.ts`): the cache builds, the rows of the index that they
+   * read, and the `x:col` elements that they read. A build over an index that `sheetIndex` made
+   * reads no row: a lookup reads the row record.
+   */
   hiddenLinesBuilds: 0,
   hiddenLinesRows: 0,
-  /** `sortedKeys` (`layout/sheet-layout.ts`): the cache builds, and the keys that they sort. */
+  hiddenLinesCols: 0,
+  /**
+   * `sortedKeys` (`layout/row-keys.ts`): the cache builds, and the keys that they sort. Only
+   * an index that `sheetIndex` did not make needs a build: the row records keep their columns
+   * in order.
+   */
   sortedKeysBuilds: 0,
   sortedKeysEntries: 0,
+  /** `recordRowDelta` (`workbook/row-delta.ts`): the records, and the changed rows they list. */
+  rowDeltaRecords: 0,
+  rowDeltaChanges: 0,
+  /**
+   * `sheetIndex` (`workbook/sheet-index.ts`), beside its own recorder: the indexes derived from
+   * a row delta and the rows that they index again, the tree nodes copied and the slots that
+   * the copies hold, the indexes that reuse the index of the same `x:sheetData`, the full builds
+   * after a refused derivation, and the copies of `order` and the keys that they hold.
+   */
+  sheetIndexDeltas: 0,
+  sheetIndexRowsReindexed: 0,
+  sheetIndexNodesCopied: 0,
+  sheetIndexSlotsCopied: 0,
+  sheetIndexReuses: 0,
+  sheetIndexFallbacks: 0,
+  sheetIndexOrderCopies: 0,
+  sheetIndexOrderEntries: 0,
+  /**
+   * The block lists of the derived masters and clear cells (`store/row-item-list.ts`): the new
+   * lists of block references, the references that they hold, and the items of the blocks that
+   * a patch rebuilt. Every other block is shared with the previous revision.
+   */
+  rowItemListCopies: 0,
+  rowItemReferencesCopied: 0,
+  rowItemsCopied: 0,
+  /**
+   * The column sets of the valued cells (`workbook/column-sets.ts`): the full builds, the cells
+   * that the builds and the updates read, and the column sets that a derived index updates.
+   */
+  columnSetBuilds: 0,
+  columnSetCells: 0,
+  columnSetUpdates: 0,
   /**
    * `touchedPartViolation` (`store/part-checks.ts`): the calls, the worksheet parts that it
    * checks, the `x:sheetData` children that it reads for the row order, and the changed rows.
@@ -51,15 +105,27 @@ const work = {
   touchedSheetParts: 0,
   touchedRowVisits: 0,
   touchedChangedRows: 0,
+  /**
+   * The worksheet parts with no row walk: the transaction kept `x:sheetData`, or the changed rows
+   * came from a proven row delta. Then the fallbacks to the walk: no delta from the
+   * `x:sheetData` before the transaction, or a delta that the sheet indexes do not prove
+   * (`deltaRows`).
+   */
+  touchedSameRows: 0,
+  touchedDeltaParts: 0,
+  touchedDeltaMisses: 0,
+  touchedDeltaUnproven: 0,
   /** The text index of the shared string table (`store/shared-strings.ts`): builds and items. */
   sharedStringIndexBuilds: 0,
   sharedStringIndexItems: 0,
   /** The copies of the item list of the shared string table, and the children that they hold. */
   sharedStringCopies: 0,
   sharedStringItemsCopied: 0,
-  /** `structureBlocker` (`store/structure/structure.ts`): the calls and the sheets they read. */
+  /** `structureBlocker` (`store/structure/structure.ts`): the calls and the sheets it checks. */
   structureChecks: 0,
   structureSheetVisits: 0,
+  /** The sheets whose verdict a structure check reused, with every input that it read unchanged. */
+  structureSheetReuses: 0,
   /** `withChild` (`store/store/tree-edit.ts`): the child lists copied and the nodes they hold. */
   childListCopies: 0,
   childNodesCopied: 0,

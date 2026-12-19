@@ -135,25 +135,20 @@ export type AutoRowHeight = (
 ) => number | undefined;
 
 /**
- * The column and row geometry of a worksheet. A row without `@ht` takes `autoHeight` when the
- * sheet's default row height is not custom; the cost is the cells of those rows, which is in
- * proportion to the content of the file.
+ * The column axis of a worksheet: the widths of `x:cols` (`CT_Cols`, ECMA-376 Part 1,
+ * 18.3.1.17) over the default width of `x:sheetFormatPr` (18.3.1.81). The cost is in the `x:col`
+ * elements, never in the rows.
  */
-export function sheetGeometry(
-  sheet: SheetIndex,
-  metrics: GridMetrics,
-  autoHeight?: AutoRowHeight
-): SheetGeometry {
+export function columnAxisOf(root: Element, metrics: GridMetrics): AxisIndex {
   const ptPerPx = 72 / metrics.pixelsPerInch;
   const mdw = metrics.maxDigitWidth;
-  const formatPr = child(sheet.root, 'x:sheetFormatPr');
-
+  const formatPr = child(root, 'x:sheetFormatPr');
   const defaultWidth =
     numberAttr(formatPr, 'defaultColWidth', 0, 255) ??
     baseColumnWidth(numberAttr(formatPr, 'baseColWidth', 0, 255) ?? 8, mdw);
   const defaultColumn = columnPixels(defaultWidth, mdw) * ptPerPx;
   const columns: AxisSegment[] = [];
-  for (const col of child(sheet.root, 'x:cols')?.children ?? []) {
+  for (const col of child(root, 'x:cols')?.children ?? []) {
     if (col.type !== 'element' || col.local !== 'col') continue;
     const min = numberAttr(col, 'min', 1, MAX_COLS);
     const max = numberAttr(col, 'max', 1, MAX_COLS);
@@ -167,8 +162,22 @@ export function sheetGeometry(
         : columnPixels(width, mdw) * ptPerPx;
     columns.push({ first: min - 1, last: max - 1, size });
   }
+  return new AxisIndex(MAX_COLS, defaultColumn, columns);
+}
 
-  const columnAxis = new AxisIndex(MAX_COLS, defaultColumn, columns);
+/**
+ * The column and row geometry of a worksheet. A row without `@ht` takes `autoHeight` when the
+ * sheet's default row height is not custom; the cost is the cells of those rows, which is in
+ * proportion to the content of the file.
+ */
+export function sheetGeometry(
+  sheet: SheetIndex,
+  metrics: GridMetrics,
+  autoHeight?: AutoRowHeight
+): SheetGeometry {
+  const ptPerPx = 72 / metrics.pixelsPerInch;
+  const formatPr = child(sheet.root, 'x:sheetFormatPr');
+  const columnAxis = columnAxisOf(sheet.root, metrics);
   const snap = (pt: number) => Math.floor((pt / ptPerPx) * metrics.rowScale + 1e-9) * ptPerPx;
   const customDefault = flag(formatPr, 'customHeight')
     ? numberAttr(formatPr, 'defaultRowHeight', 0, 409)

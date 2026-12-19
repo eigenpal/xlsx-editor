@@ -53,33 +53,33 @@ const NONE = work(0, 0, 0, 0);
 
 /**
  * The work of each step. A keystroke, a scroll step, and a switch to a sheet seen before do no
- * work for each row or cell. A commit, of a number or of a new text, measures its row, walks the
- * other rows from the cache, and builds the sheet index again: those pins go down
- * when the issue is fixed. The open of the sheets workbook builds the index of each worksheet,
- * not only of the first one. The counters show only the row heights and the sheet
- * indexes, so these pins do not cover the other work of a commit in proportion to its sheet: the
- * edit state of the sheet (`blockedCells`, `masterCells`, `arrayRangesOf`), the formula scan,
- * `sheetFacts`, the check of the touched parts (`touchedPartViolation`), the sort of the cell
- * keys (`sortedKeys`) and the hidden lines (`hiddenLines`) of each new sheet index, and the copy
- * of the shared string table that a new text makes, and the structure check over
- * the other worksheets. A commit of a new text pins the same counters as a number.
+ * work for each row or cell. A commit, of a number or of a new text, measures its row and walks
+ * the other rows from the cache: that pin goes down when the issue is fixed. It builds no sheet
+ * index: the index of the new revision is derived from the changed row (`row-delta.ts`). The
+ * open of the sheets workbook builds the index of each worksheet, not only of the first one. The
+ * counters show only the row heights and the sheet indexes, so these pins do not cover the other
+ * work of a commit in proportion to its sheet: the edit state of the sheet (`blockedCells`,
+ * `masterCells`, `arrayRangesOf`), the formula scan, the check of the touched parts
+ * (`touchedPartViolation`), the copy of the shared string table that a new text makes, and the
+ * structure check over the other worksheets. A commit of a new text pins the same counters as a
+ * number.
  */
 const EXPECTED: Readonly<Record<string, Work>> = {
   'open grid': work(2000, 0, 1, 40_000),
   'keystroke grid': NONE,
-  'commit grid': work(1, 1999, 1, 40_000),
-  'commit-text grid': work(1, 1999, 1, 40_000),
+  'commit grid': work(1, 1999, 0, 0),
+  'commit-text grid': work(1, 1999, 0, 0),
   'scroll grid': NONE,
   'open sheets': work(100, 0, 20, 20_000),
   'keystroke sheets': NONE,
-  'commit sheets': work(1, 99, 1, 1000),
-  'commit-text sheets': work(1, 99, 1, 1000),
+  'commit sheets': work(1, 99, 0, 0),
+  'commit-text sheets': work(1, 99, 0, 0),
   'scroll sheets': NONE,
   'sheet-switch sheets': NONE,
   'open strings': work(1000, 0, 1, 20_000),
   'keystroke strings': NONE,
-  'commit strings': work(1, 999, 1, 20_000),
-  'commit-text strings': work(1, 999, 1, 20_000),
+  'commit strings': work(1, 999, 0, 0),
+  'commit-text strings': work(1, 999, 0, 0),
   'scroll strings': NONE,
 };
 
@@ -169,10 +169,12 @@ test('the gate names a step that measures rows or builds an index', () => {
       step('keystroke', work(2, 0, 0, 0)),
       step('scroll', work(0, 0, 1, 10)),
       step('sheet-switch', work(0, 5, 0, 0)),
-      step('commit', work(2, 9, 1, 10)),
-      step('commit-text', work(1, 9, 1, 10)),
+      step('commit', work(2, 9, 0, 0)),
+      step('commit-text', work(1, 9, 0, 0)),
       // A commit that measures no row kept a stale height for the row that it changed.
-      step('commit', work(0, 10, 1, 10)),
+      step('commit', work(0, 10, 0, 0)),
+      // A commit derives the index of the new revision: a full build is excess work.
+      step('commit-text', work(1, 9, 1, 10)),
     ])
   ).toEqual([
     'keystroke on grid measured 2 rows',
@@ -180,6 +182,7 @@ test('the gate names a step that measures rows or builds an index', () => {
     'sheet-switch on grid read 5 cached rows',
     'commit on grid measured 2 rows, not 1',
     'commit on grid measured 0 rows, not 1',
+    'commit-text on grid built 1 sheet index',
   ]);
 });
 
@@ -237,7 +240,7 @@ test('the commits stay inside the rows of the data, and runs that need more rows
   // 22 commits in 40 rows start above the middle, and each one does the same work.
   const results = await run({ ...SMALL, workbooks: ['grid'], rows: 40, runs: 10 });
   expect(regressions(results)).toEqual([]);
-  expect(results.find((r) => r.name === 'commit')!.perOperation).toEqual(work(1, 39, 1, 800));
+  expect(results.find((r) => r.name === 'commit')!.perOperation).toEqual(work(1, 39, 0, 0));
   const message =
     'the sheets workbook has 100 data rows, and 1 warmup and 50 timed runs need 102 rows for ' +
     'their commits: use fewer runs or warmup runs';
@@ -252,7 +255,7 @@ test('the commits of the strings workbook skip a last row that is part of a row'
   const strings = { ...SMALL, workbooks: ['strings'] as Args['workbooks'], strings: 1001 };
   const results = await run({ ...strings, runs: 20, warmup: 3 });
   expect(regressions(results)).toEqual([]);
-  expect(results.find((r) => r.name === 'commit-text')!.perOperation).toEqual(work(1, 50, 1, 1001));
+  expect(results.find((r) => r.name === 'commit-text')!.perOperation).toEqual(work(1, 50, 0, 0));
   expect(() => checkRuns({ ...strings, strings: 999, runs: 22, warmup: 3 })).toThrow(
     'the strings workbook has 49 data rows'
   );

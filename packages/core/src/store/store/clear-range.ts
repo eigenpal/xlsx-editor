@@ -10,7 +10,14 @@ import type { Element, Node, XmlPart } from '../package/tree.ts';
 import type { XlsxPackage } from '../package/package.ts';
 import { attr, child } from '../package/query.ts';
 import { formatCellRef, parseCellRef } from '../cell-ref.ts';
-import { sheetIndex, type CellEntry, type SheetIndex } from '../workbook/sheet-index.ts';
+import {
+  cellKey,
+  rowsBetween,
+  sheetIndex,
+  type CellEntry,
+  type SheetIndex,
+} from '../workbook/sheet-index.ts';
+import type { RowEdit } from '../workbook/row-delta.ts';
 import { inheritedFormat } from '../workbook/inherited-format.ts';
 import { styleLists } from '../workbook/workbook-index.ts';
 import {
@@ -31,13 +38,22 @@ import {
   pinRowRefs,
   sheetTarget,
   withPart,
+  withSheetData,
 } from './cells.ts';
-import { childIndex, IdSource, withAttr, withChild } from './tree-edit.ts';
+import { IdSource, withAttr } from './tree-edit.ts';
 import { refuse, type OpResult, type HistoryOp } from './ops.ts';
 import { withoutFittedHeight } from './format-range.ts';
 import { cellOrNestedHasFormula } from './calc.ts';
 import { rangeMasterBlocker, rangeMasterRef } from '../workbook/cell-formula.ts';
-import { countWork } from '../work-probe.ts';
+import {
+  carryFact,
+  cellsOfRow,
+  cleanRows,
+  countFactWork,
+  derivedFact,
+  type RowFactRule,
+} from './row-facts.ts';
+import { RowItemList } from './row-item-list.ts';
 // Defined as `true` in the package build, so each work probe below is dead code there
 // (`work-probe.ts`).
 declare const __XLSX_SHIPPING__: true | undefined;
@@ -93,32 +109,31 @@ export const clearsValue = (cell: Element): boolean =>
  */
 export function clearBlocker(part: XmlPart, sheet: string, box: RangeBox): OpRejection | undefined {
   const [top, left, bottom, right] = box;
-  for (const e of blockedCells(sheetIndex(part))) {
+  for (const e of blockedCells(part, sheetIndex(part))) {
     if (e.row < top || e.row > bottom || e.col < left || e.col > right) continue;
     return cellChildBlocker(sheet, formatCellRef(e), e.el);
   }
   return undefined;
 }
 
-/** The cells that refuse a clear (`clearBlocker`), in index order, for each sheet index. */
-const blockedOf = new WeakMap<SheetIndex, readonly CellEntry[]>();
+/** Whether a cell refuses a clear (`clearBlocker`). It reads the cell element only. */
+const blocksClear = (e: CellEntry): boolean =>
+  (clearsValue(e.el) || holdsWrappedValue(e.el)) &&
+  cellChildBlocker('', formatCellRef(e), e.el) !== undefined;
+
+/** The cells that refuse a clear (`clearBlocker`), in index order, for each part revision. */
+const blockedOf = new WeakMap<XmlPart, CellList>();
+
+/** @internal How `blockedCells` derives. Exported for the derivation tests. */
+export const BLOCKED_CELL_RULE = cellListRule('blocked', blocksClear);
 
 /**
- * The cells of a sheet index that refuse a clear: one pass for each revision of the sheet, so
- * the editor state can read a selection with no scan of the cells that it does not block.
+ * The cells of a worksheet that refuse a clear: one pass for each revision of the sheet, or the
+ * changed rows of a revision that a write made from a cached one (`cellListRule`), so the
+ * editor state can read a selection with no scan of the cells that it does not block.
  */
-function blockedCells(index: SheetIndex): readonly CellEntry[] {
-  const hit = blockedOf.get(index);
-  if (hit) return hit;
-  const found: CellEntry[] = [];
-  if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('blockedCellsBuilds');
-  for (const e of index.cells.values()) {
-    if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('blockedCellsVisits');
-    if (!clearsValue(e.el) && !holdsWrappedValue(e.el)) continue;
-    if (cellChildBlocker('', formatCellRef(e), e.el)) found.push(e);
-  }
-  blockedOf.set(index, found);
-  return found;
+function blockedCells(part: XmlPart, index: SheetIndex): RowItemList<CellEntry> {
+  return derivedFact(part, blockedOf, BLOCKED_CELL_RULE, index).entries;
 }
 
 /**
@@ -138,22 +153,90 @@ export function wrappedValueCell(part: XmlPart, box: RangeBox): string | undefin
   return undefined;
 }
 
-/** The formula range masters of a sheet index, in index order (`clearRangeBlocker`). */
-const mastersOf = new WeakMap<SheetIndex, readonly CellEntry[]>();
+/** Whether a cell holds a formula range master, direct or wrapped. It reads the cell only. */
+const holdsMaster = (e: CellEntry): boolean => isSharedMaster(e.el) || !!rangeMasterBlocker(e.el);
 
-/** The cells of a sheet index that hold a formula range master, direct or wrapped, once each. */
-function masterCells(index: SheetIndex): readonly CellEntry[] {
-  const hit = mastersOf.get(index);
-  if (hit) return hit;
-  const found: CellEntry[] = [];
-  if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('masterCellsBuilds');
-  for (const e of index.cells.values()) {
-    if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('masterCellsVisits');
-    if (isSharedMaster(e.el) || rangeMasterBlocker(e.el)) found.push(e);
-  }
-  mastersOf.set(index, found);
-  return found;
+/** The formula range masters of a worksheet, in index order (`clearRangeBlocker`). */
+const mastersOf = new WeakMap<XmlPart, CellList>();
+
+/** @internal How `masterCells` derives. Exported for the derivation tests. */
+export const MASTER_CELL_RULE = cellListRule('masters', holdsMaster);
+
+/**
+ * The cells of a worksheet that hold a formula range master, direct or wrapped, once each: one
+ * pass for each revision, or the changed rows of a revision that a write made from a cached
+ * one (`cellListRule`).
+ */
+function masterCells(part: XmlPart, index: SheetIndex): RowItemList<CellEntry> {
+  return derivedFact(part, mastersOf, MASTER_CELL_RULE, index).entries;
 }
+
+/**
+ * Derives the cells that refuse a clear and the formula range masters of a worksheet part that
+ * a write has just made, while its row delta reaches the previous revision (`carryFact`). It
+ * builds nothing.
+ */
+export function carryClearCells(part: XmlPart): void {
+  carryFact(part, blockedOf, BLOCKED_CELL_RULE);
+  carryFact(part, mastersOf, MASTER_CELL_RULE);
+}
+
+/**
+ * The selected cells of a worksheet revision in index order, in blocks (`row-item-list.ts`),
+ * and whether its sheet index has no problem.
+ */
+export interface CellList {
+  readonly entries: RowItemList<CellEntry>;
+  readonly clean: boolean;
+}
+
+/**
+ * How a list of the cells that `select` takes derives from a row delta (`row-facts.ts`). The
+ * build reads every cell of the sheet index, in index order. A step removes the entries of each
+ * changed row and reads the cells of its new element: `select` reads a cell element alone, and a
+ * cell belongs to its row (Part 1, 18.3.1.73). A step copies only the blocks of the list that
+ * hold or gain a cell of a changed row, so every new entry holds the row element of its own
+ * revision. The derived list is accepted only when the index
+ * of the new revision has no problem and holds each changed row, so its order is the cell key
+ * order and it holds the cells of the build (`cleanRows`). A list of an index with a problem
+ * never derives: its order is document order, which a key cannot place.
+ */
+function cellListRule(
+  name: 'blocked' | 'masters',
+  select: (e: CellEntry) => boolean
+): RowFactRule<CellList, SheetIndex> {
+  return {
+    name,
+    build(_part, _reason, index) {
+      const entries: CellEntry[] = [];
+      if (typeof __XLSX_SHIPPING__ === 'undefined') countFactWork(name, 'build');
+      for (const e of index.cells.values()) {
+        if (typeof __XLSX_SHIPPING__ === 'undefined') countFactWork(name, 'visit');
+        if (select(e)) entries.push(e);
+      }
+      return { entries: RowItemList.of(entries), clean: index.problems.length === 0 };
+    },
+    step(previous, delta) {
+      if (!previous.clean) return undefined;
+      const entries = previous.entries.patch(entryKey, delta, (row, rowEl) => {
+        const cells = cellsOfRow(row, rowEl);
+        if (!cells) return undefined;
+        if (typeof __XLSX_SHIPPING__ === 'undefined') countFactWork(name, 'visit', cells.length);
+        const out: CellEntry[] = [];
+        for (const { col, el } of cells) {
+          const e: CellEntry = { row, col, el, rowEl };
+          if (select(e)) out.push(e);
+        }
+        return out;
+      });
+      if (!entries) return undefined;
+      return entries === previous.entries ? previous : { entries, clean: true };
+    },
+    accept: (_list, touched, index) => cleanRows(index, touched),
+  };
+}
+
+const entryKey = (e: CellEntry): number => cellKey(e.row, e.col);
 
 /**
  * Why a clear of the values of `box` must be refused before it changes a cell, or undefined. It
@@ -182,7 +265,7 @@ export function clearRangeBlocker(
       subject: `${sheet}!${inArray}`,
     };
   const masters: CellEntry[] = [];
-  for (const e of masterCells(sheetIndex(part))) {
+  for (const e of masterCells(part, sheetIndex(part))) {
     if (e.row < top || e.row > bottom || e.col < left || e.col > right) continue;
     // A formula range master inside `mc:AlternateContent` refuses the clear, as `clearBlocker`
     // does for its cell, because removing it would leave its range undefined.
@@ -218,7 +301,7 @@ export function clearRange(pkg: XlsxPackage, sheet: string, ref: string): OpResu
   const inside = (row: number, col: number) =>
     row >= top && row <= bottom && col >= left && col <= right;
   // Unshare every shared master in the range. `clearRangeBlocker` checked each one.
-  const masters = masterCells(sheetIndex(target.part)).filter(
+  const masters = [...masterCells(target.part, sheetIndex(target.part))].filter(
     (e) => isSharedMaster(e.el) && inside(e.row, e.col)
   );
   // A wrapped child inside the range refuses the clear (`clearBlocker`), so no child is left
@@ -234,9 +317,24 @@ export function clearRange(pkg: XlsxPackage, sheet: string, ref: string): OpResu
   // The column of each indexed cell in the rows of the range. A cell that the index left out
   // (a sheet with a problem refuses the op earlier) is not cleared.
   const colOf = new Map<Element, number>();
-  for (const e of index.cells.values()) if (e.row >= top && e.row <= bottom) colOf.set(e.el, e.col);
-  for (const [row, rowEl] of index.rows) {
-    if (row < top || row > bottom) continue;
+  // The rows of the range that exist. An index that `sheetIndex` made reads them from its row
+  // tree (`rowsBetween`), so the cost is the rows of the range, not the sheet.
+  const inRange: [number, Element][] = [];
+  const ranged = rowsBetween(index, top, bottom);
+  if (ranged)
+    for (const r of ranged) {
+      inRange.push([r.row, r.el]);
+      for (const e of r.cells) colOf.set(e.el, e.col);
+    }
+  else {
+    for (const e of index.cells.values())
+      if (e.row >= top && e.row <= bottom) colOf.set(e.el, e.col);
+    for (const [row, rowEl] of index.rows)
+      if (row >= top && row <= bottom) inRange.push([row, rowEl]);
+  }
+  // The 1-based number of each changed row, for the record of changed rows.
+  const rowNumber = new Map<Element, number>();
+  for (const [row, rowEl] of inRange) {
     let changed = false;
     let dropped = false;
     const kids: Node[] = [];
@@ -272,6 +370,7 @@ export function clearRange(pkg: XlsxPackage, sheet: string, ref: string): OpResu
     const cleared = { ...withoutFittedHeight(rowEl), children: kids };
     // A row that the clear leaves bare is dropped, as a single clear does. A kept row carries
     // its `@r`, so it keeps its number when a row before it is dropped.
+    rowNumber.set(rowEl, row + 1);
     rows.set(
       rowEl,
       isBareRow(cleared)
@@ -288,15 +387,34 @@ export function clearRange(pkg: XlsxPackage, sheet: string, ref: string): OpResu
   // A removed row keeps the numbers of the rows after it (`pinRowRefs`).
   const removes = [...rows.values()].some((n) => n === null);
   const pinnedRows = removes ? pinRowRefs(original).children : original.children;
-  const root = withChild(part.root, childIndex(part.root, original), {
-    ...original,
-    children: original.children.flatMap((n, i) => {
-      if (n.type !== 'element' || !rows.has(n)) return [pinnedRows[i]!];
-      const next = rows.get(n);
-      return next ? [next] : [];
-    }),
+  // Every changed row with its places, a row that took an `@r` included (`row-delta.ts`).
+  const edits: RowEdit[] = [];
+  const children: Node[] = [];
+  original.children.forEach((n, i) => {
+    if (n.type !== 'element' || !rows.has(n)) {
+      const kept = pinnedRows[i]!;
+      if (kept !== n)
+        edits.push({
+          row: Number(attr(kept as Element, 'r')),
+          before: n as Element,
+          after: kept as Element,
+          beforeAt: i,
+          afterAt: children.length,
+        });
+      children.push(kept);
+      return;
+    }
+    const after = rows.get(n)!;
+    edits.push({
+      row: rowNumber.get(n)!,
+      before: n,
+      after,
+      beforeAt: i,
+      ...(after ? { afterAt: children.length } : {}),
+    });
+    if (after) children.push(after);
   });
-  const next: XmlPart = { partName: part.partName, root, nextId: ids.next };
+  const next = withSheetData(part, { ...original, children }, ids, edits);
   for (const op of unshared.inverse) inverse.push(op);
   return {
     ok: true,

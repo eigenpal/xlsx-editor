@@ -18,6 +18,7 @@ import {
 import { writeXlsx, writeXlsxSteps } from './write.ts';
 import { attr, child } from '../package/query.ts';
 import { withAttr } from '../store/tree-edit.ts';
+import { sharedStringOrder } from '../workbook/shared-string-order.ts';
 import { workbookIndex } from '../workbook/workbook-index.ts';
 
 /** The element with `count` set to `value`, when it states another count. */
@@ -42,7 +43,10 @@ export function applySaveRules(pkg: XlsxPackage): XlsxPackage {
   if (!index) return pkg;
   const updates: PackagePart[] = [];
   const sst = xmlPartOf(pkg, index.sharedStringsPart);
+  // Only x:si contributes to CT_Sst/@uniqueCount (ECMA-376 Part 1, 18.4.8 and 18.4.9).
+  // Preserve the item count when compatibility markup hides the effective order.
   if (sst && sst.root.kind === 'sst') {
+    const order = sharedStringOrder(sst.root);
     let references = 0;
     // Every `t="s"` cell element counts, also one that the index leaves out for a problem.
     for (const sheet of index.sheets) {
@@ -57,7 +61,7 @@ export function applySaveRules(pkg: XlsxPackage): XlsxPackage {
       }
     }
     let root = counted(sst.root, 'count', references);
-    root = counted(root, 'uniqueCount', elementChildren(sst.root));
+    if (order) root = counted(root, 'uniqueCount', order.count);
     if (root !== sst.root) updates.push(replaced(sst, root));
   }
   const styles = xmlPartOf(pkg, index.stylesPart);

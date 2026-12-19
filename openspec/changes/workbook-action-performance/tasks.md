@@ -9,8 +9,8 @@ Use the [cross-change order](../workbook-pro-modules/sequence.md). Start with 1.
 
 ## 2. First optimizations
 
-- [ ] 2.1 Trace numerical and text commits through row copies, validation, indexes, strings, formulas, snapshots and layout.
-- [ ] 2.2 Reuse unchanged index blocks. Verify membership changes, restored rows, structural edits and fallback correctness.
+- [x] 2.1 Trace numerical and text commits through row copies, validation, indexes, strings, formulas, snapshots and layout.
+- [x] 2.2 Reuse unchanged index blocks. Verify membership changes, restored rows, structural edits and fallback correctness.
 - [ ] 2.3 Update row offsets incrementally. Verify wrapped text, merged ranges, hidden lines, drawings and font changes.
 - [ ] 2.4 Tighten existing counters after each verified improvement. Compare clean and incremental reads in both orders.
 

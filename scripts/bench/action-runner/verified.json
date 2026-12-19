@@ -32,7 +32,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cells.ts#arrayRangesOf:store.sheetIndex:1"
       },
-      "fingerprint": "af220878232bc9772106e274e82f5724852845f0a53faa3bd5f7fe32c5c35e2e",
+      "fingerprint": "ce8b3ae23f7e3d6cd0cf0f0864199a6f5716e0aa048e24f1799a773d5a8d0c71",
       "check": "store.cells.array-ranges.masters",
       "adapter": "core",
       "state": "active",
@@ -45,7 +45,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cells.ts#arrayRangeCount:store.sheetIndex:1"
       },
-      "fingerprint": "9dd9f745e2fb9c7c673d96e293d4bf0c00fbbd6b2e9c83105a04c5afe65c8f34",
+      "fingerprint": "675d88804dff75420b41bedacbffbbb38cb20e5f96207a6413aa8b6bdd33cca4",
       "check": "store.cells.array-ranges.masters",
       "adapter": "core",
       "state": "active",
@@ -58,7 +58,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cells.ts#arrayRangeCount:store.arrayRangesOf:1"
       },
-      "fingerprint": "0ab8b7d4a0f7c8c6011891c8b7329786f41be95a90e30e711ce9886d82d6922e",
+      "fingerprint": "6a5b4647f883ecfea644ef234b3521cb895c89a502a9c3fcf89a4409aca9bf34",
       "check": "store.cells.array-ranges.masters",
       "adapter": "core",
       "state": "active",
@@ -71,7 +71,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cells.ts#arrayRangesOf:store.sheetIndex:1"
       },
-      "fingerprint": "af220878232bc9772106e274e82f5724852845f0a53faa3bd5f7fe32c5c35e2e",
+      "fingerprint": "ce8b3ae23f7e3d6cd0cf0f0864199a6f5716e0aa048e24f1799a773d5a8d0c71",
       "check": "store.cells.array-ranges.none",
       "adapter": "core",
       "state": "active",
@@ -84,7 +84,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cells.ts#arrayRangeCount:store.sheetIndex:1"
       },
-      "fingerprint": "9dd9f745e2fb9c7c673d96e293d4bf0c00fbbd6b2e9c83105a04c5afe65c8f34",
+      "fingerprint": "675d88804dff75420b41bedacbffbbb38cb20e5f96207a6413aa8b6bdd33cca4",
       "check": "store.cells.array-ranges.none",
       "adapter": "core",
       "state": "active",
@@ -97,7 +97,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cells.ts#arrayRangeCount:store.arrayRangesOf:1"
       },
-      "fingerprint": "0ab8b7d4a0f7c8c6011891c8b7329786f41be95a90e30e711ce9886d82d6922e",
+      "fingerprint": "6a5b4647f883ecfea644ef234b3521cb895c89a502a9c3fcf89a4409aca9bf34",
       "check": "store.cells.array-ranges.none",
       "adapter": "core",
       "state": "active",
@@ -110,7 +110,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cells.ts#arrayRangesOf:store.sheetIndex:1"
       },
-      "fingerprint": "af220878232bc9772106e274e82f5724852845f0a53faa3bd5f7fe32c5c35e2e",
+      "fingerprint": "ce8b3ae23f7e3d6cd0cf0f0864199a6f5716e0aa048e24f1799a773d5a8d0c71",
       "check": "store.cells.array-range-count.unreadable",
       "adapter": "core",
       "state": "active",
@@ -123,7 +123,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cells.ts#arrayRangeCount:store.sheetIndex:1"
       },
-      "fingerprint": "9dd9f745e2fb9c7c673d96e293d4bf0c00fbbd6b2e9c83105a04c5afe65c8f34",
+      "fingerprint": "675d88804dff75420b41bedacbffbbb38cb20e5f96207a6413aa8b6bdd33cca4",
       "check": "store.cells.array-range-count.unreadable",
       "adapter": "core",
       "state": "active",
@@ -136,7 +136,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cells.ts#arrayRangeCount:store.arrayRangesOf:1"
       },
-      "fingerprint": "0ab8b7d4a0f7c8c6011891c8b7329786f41be95a90e30e711ce9886d82d6922e",
+      "fingerprint": "6a5b4647f883ecfea644ef234b3521cb895c89a502a9c3fcf89a4409aca9bf34",
       "check": "store.cells.array-range-count.unreadable",
       "adapter": "core",
       "state": "active",
@@ -149,7 +149,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cells.ts#arrayFormulaIn:store.sheetIndex:1"
       },
-      "fingerprint": "c6516233f8f9f42b03fb789d657fd0d204e411628eab256c5a87c7b6714afc50",
+      "fingerprint": "e12c06fb0a15ce789a4a2629ea27e8ed00148a2c7eb846911967689cb8d78e5e",
       "check": "store.cells.array-formula-in.meets",
       "adapter": "core",
       "state": "active",
@@ -162,7 +162,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cells.ts#arrayFormulaIn:store.arrayRangesOf:1"
       },
-      "fingerprint": "d81903b7c4001f50ff1f0b209442a2294ce1afafcf9f58be0c4be68b9161d442",
+      "fingerprint": "1ad7f45ee3123ee0451db1ddb261c006f88be9f72dc44994317df8628b8243d9",
       "check": "store.cells.array-formula-in.meets",
       "adapter": "core",
       "state": "active",
@@ -175,7 +175,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cells.ts#arrayFormulaIn:store.sheetIndex:1"
       },
-      "fingerprint": "c6516233f8f9f42b03fb789d657fd0d204e411628eab256c5a87c7b6714afc50",
+      "fingerprint": "e12c06fb0a15ce789a4a2629ea27e8ed00148a2c7eb846911967689cb8d78e5e",
       "check": "store.cells.array-formula-in.outside",
       "adapter": "core",
       "state": "active",
@@ -188,7 +188,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cells.ts#arrayFormulaIn:store.arrayRangesOf:1"
       },
-      "fingerprint": "d81903b7c4001f50ff1f0b209442a2294ce1afafcf9f58be0c4be68b9161d442",
+      "fingerprint": "1ad7f45ee3123ee0451db1ddb261c006f88be9f72dc44994317df8628b8243d9",
       "check": "store.cells.array-formula-in.outside",
       "adapter": "core",
       "state": "active",
@@ -201,7 +201,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/part-checks.ts#touchedPartViolation:store.workbookIndex:1"
       },
-      "fingerprint": "eae32a9f8702179c01d89c74c914ce7fc1f0af20bace154bae20f5dfe18d9d91",
+      "fingerprint": "ba52bad76dc3ceab496d71065d73b7aabe3c9da3d64131c8e582180e07657174",
       "check": "store.part-checks.no-workbook",
       "adapter": "core",
       "state": "active",
@@ -214,7 +214,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/part-checks.ts#touchedPartViolation:store.workbookIndex:1"
       },
-      "fingerprint": "eae32a9f8702179c01d89c74c914ce7fc1f0af20bace154bae20f5dfe18d9d91",
+      "fingerprint": "ba52bad76dc3ceab496d71065d73b7aabe3c9da3d64131c8e582180e07657174",
       "check": "store.part-checks.sheet-row",
       "adapter": "core",
       "state": "active",
@@ -227,7 +227,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/part-checks.ts#touchedPartViolation:store.workbookIndex:2"
       },
-      "fingerprint": "eae32a9f8702179c01d89c74c914ce7fc1f0af20bace154bae20f5dfe18d9d91",
+      "fingerprint": "ba52bad76dc3ceab496d71065d73b7aabe3c9da3d64131c8e582180e07657174",
       "check": "store.part-checks.dangling-override",
       "adapter": "core",
       "state": "active",
@@ -240,7 +240,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/part-checks.ts#touchedPartViolation:store.workbookIndex:2"
       },
-      "fingerprint": "eae32a9f8702179c01d89c74c914ce7fc1f0af20bace154bae20f5dfe18d9d91",
+      "fingerprint": "ba52bad76dc3ceab496d71065d73b7aabe3c9da3d64131c8e582180e07657174",
       "check": "store.part-checks.held-override",
       "adapter": "core",
       "state": "active",
@@ -253,7 +253,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/part-checks.ts#touchedPartViolation:store.styleLists:1"
       },
-      "fingerprint": "263ce6678f7012c8bc107ff2e99ba2275cb9efbe5522203c00b7a1202954595c",
+      "fingerprint": "d934c8c05b007fb0e4f2c57bc35ad74c74aff5ee24c9c112e0c071fbbcb88e9a",
       "check": "store.part-checks.format-index-past",
       "adapter": "core",
       "state": "active",
@@ -266,7 +266,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/part-checks.ts#touchedPartViolation:store.styleLists:1"
       },
-      "fingerprint": "263ce6678f7012c8bc107ff2e99ba2275cb9efbe5522203c00b7a1202954595c",
+      "fingerprint": "d934c8c05b007fb0e4f2c57bc35ad74c74aff5ee24c9c112e0c071fbbcb88e9a",
       "check": "store.part-checks.format-index-in-list",
       "adapter": "core",
       "state": "active",
@@ -279,7 +279,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/part-checks.ts#touchedPartViolation:store.sharedStringItems:1"
       },
-      "fingerprint": "1f6e02981db02cd35e27e67c4c0464ebef922f4e7ffb9546a4ac491c8ac13bb7",
+      "fingerprint": "a5fd504ddce2fe251cf6ed234de61a6e6aa184217fe5be25b695617f9f860be1",
       "check": "store.part-checks.string-index-past",
       "adapter": "core",
       "state": "active",
@@ -292,7 +292,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/part-checks.ts#touchedPartViolation:store.sharedStringItems:1"
       },
-      "fingerprint": "1f6e02981db02cd35e27e67c4c0464ebef922f4e7ffb9546a4ac491c8ac13bb7",
+      "fingerprint": "a5fd504ddce2fe251cf6ed234de61a6e6aa184217fe5be25b695617f9f860be1",
       "check": "store.part-checks.string-index-in-table",
       "adapter": "core",
       "state": "active",
@@ -305,7 +305,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/structure/structure.ts#structureBlocker:store.sheetIndex:1"
       },
-      "fingerprint": "a387180f9717e0be13ee98a1fcef70f1d336e37d81cb522e57931a164252a26b",
+      "fingerprint": "61549fe2df2a0075e23df25afce79cc0456bc447b7dd02127aaad450d9641adf",
       "check": "store.structure.other-sheet-out-of-order",
       "adapter": "core",
       "state": "active",
@@ -318,7 +318,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/structure/structure.ts#structureBlocker:store.sheetIndex:1"
       },
-      "fingerprint": "a387180f9717e0be13ee98a1fcef70f1d336e37d81cb522e57931a164252a26b",
+      "fingerprint": "61549fe2df2a0075e23df25afce79cc0456bc447b7dd02127aaad450d9641adf",
       "check": "store.structure.rows-in-order",
       "adapter": "core",
       "state": "active",
@@ -1612,6 +1612,1059 @@
       "inputDigest": "1e7151cdf83fa68abc6f0bba60d4c3dad1f92d2a70fc16de48c50def51e75360",
       "expected": "saved",
       "actual": "saved"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/part-checks.ts#touchedPartViolation:store.sheetIndex:1"
+      },
+      "fingerprint": "40831fee0e714f4bc97bd9f145b8a8121d4aa07fa052c8ebc0460c1df2475bb0",
+      "check": "store.part-checks.delta-row",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "34db81172b26eb5b121098c7c7db2e223a0d697a84d71a1db03e338170d37227",
+      "expected": "v-a8a3da8570f202306e687729cf27e424b357a61e",
+      "actual": "v-a8a3da8570f202306e687729cf27e424b357a61e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/part-checks.ts#deltaRows:store.sheetIndex:1"
+      },
+      "fingerprint": "39f02253d187b13834eaca618d2adf2260cc7231134c474faf1f1a5060dbb3db",
+      "check": "store.part-checks.delta-row",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "34db81172b26eb5b121098c7c7db2e223a0d697a84d71a1db03e338170d37227",
+      "expected": "v-a8a3da8570f202306e687729cf27e424b357a61e",
+      "actual": "v-a8a3da8570f202306e687729cf27e424b357a61e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/part-checks.ts#provenChanges:store.sheetIndex:1"
+      },
+      "fingerprint": "293647e8b18b923c6fded5e00133b7474b045820c28042a3d9ab25edea6f1715",
+      "check": "store.part-checks.delta-row",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "34db81172b26eb5b121098c7c7db2e223a0d697a84d71a1db03e338170d37227",
+      "expected": "v-a8a3da8570f202306e687729cf27e424b357a61e",
+      "actual": "v-a8a3da8570f202306e687729cf27e424b357a61e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/part-checks.ts#provenChanges:store.sheetIndex:2"
+      },
+      "fingerprint": "293647e8b18b923c6fded5e00133b7474b045820c28042a3d9ab25edea6f1715",
+      "check": "store.part-checks.delta-row",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "34db81172b26eb5b121098c7c7db2e223a0d697a84d71a1db03e338170d37227",
+      "expected": "v-a8a3da8570f202306e687729cf27e424b357a61e",
+      "actual": "v-a8a3da8570f202306e687729cf27e424b357a61e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/part-checks.ts#touchedPartViolation:store.sheetIndex:1"
+      },
+      "fingerprint": "40831fee0e714f4bc97bd9f145b8a8121d4aa07fa052c8ebc0460c1df2475bb0",
+      "check": "store.part-checks.delta-row-stale",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "be18e6ee086d74e98abbb6abae24afd948ef821ebd6fee09822d3b769426b24a",
+      "expected": "v-fda1456414149ee0c04c9f21f63f09e3f0ff18ac",
+      "actual": "v-fda1456414149ee0c04c9f21f63f09e3f0ff18ac"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/part-checks.ts#deltaRows:store.sheetIndex:1"
+      },
+      "fingerprint": "39f02253d187b13834eaca618d2adf2260cc7231134c474faf1f1a5060dbb3db",
+      "check": "store.part-checks.delta-row-stale",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "be18e6ee086d74e98abbb6abae24afd948ef821ebd6fee09822d3b769426b24a",
+      "expected": "v-fda1456414149ee0c04c9f21f63f09e3f0ff18ac",
+      "actual": "v-fda1456414149ee0c04c9f21f63f09e3f0ff18ac"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/part-checks.ts#provenChanges:store.sheetIndex:1"
+      },
+      "fingerprint": "293647e8b18b923c6fded5e00133b7474b045820c28042a3d9ab25edea6f1715",
+      "check": "store.part-checks.delta-row-stale",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "be18e6ee086d74e98abbb6abae24afd948ef821ebd6fee09822d3b769426b24a",
+      "expected": "v-fda1456414149ee0c04c9f21f63f09e3f0ff18ac",
+      "actual": "v-fda1456414149ee0c04c9f21f63f09e3f0ff18ac"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/part-checks.ts#provenChanges:store.sheetIndex:2"
+      },
+      "fingerprint": "293647e8b18b923c6fded5e00133b7474b045820c28042a3d9ab25edea6f1715",
+      "check": "store.part-checks.delta-row-stale",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "be18e6ee086d74e98abbb6abae24afd948ef821ebd6fee09822d3b769426b24a",
+      "expected": "v-fda1456414149ee0c04c9f21f63f09e3f0ff18ac",
+      "actual": "v-fda1456414149ee0c04c9f21f63f09e3f0ff18ac"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/clear-range.ts#clearBlocker:store.blockedCells:1"
+      },
+      "fingerprint": "b7ac80c23cd90a2fa889703050775816fe902d48204b1af1736a84cd07d23a01",
+      "check": "store.clear.blocker.wrapped-value",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "95f4388a076ac032e732a5980e61e266b109369bf731f7eadce8c2f748da5e88",
+      "expected": "v-078725b58e04d05cc3f114c64e9e66c53a943f43",
+      "actual": "v-078725b58e04d05cc3f114c64e9e66c53a943f43"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/clear-range.ts#clearBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "a8833a2007677501f4862273de787e676d6a48b01094ac835458b6f8b5468dcc",
+      "check": "store.clear.blocker.wrapped-value",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "95f4388a076ac032e732a5980e61e266b109369bf731f7eadce8c2f748da5e88",
+      "expected": "v-078725b58e04d05cc3f114c64e9e66c53a943f43",
+      "actual": "v-078725b58e04d05cc3f114c64e9e66c53a943f43"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/clear-range.ts#clearBlocker:store.blockedCells:1"
+      },
+      "fingerprint": "b7ac80c23cd90a2fa889703050775816fe902d48204b1af1736a84cd07d23a01",
+      "check": "store.clear.blocker.plain",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "fc6069216d157e9eb6536f16b7557c74421b72d5c89396de7646c878a120cb30",
+      "expected": "v-7864777f952289a005b89652c3fddcb71c5c7263",
+      "actual": "v-7864777f952289a005b89652c3fddcb71c5c7263"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/clear-range.ts#clearBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "a8833a2007677501f4862273de787e676d6a48b01094ac835458b6f8b5468dcc",
+      "check": "store.clear.blocker.plain",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "fc6069216d157e9eb6536f16b7557c74421b72d5c89396de7646c878a120cb30",
+      "expected": "v-7864777f952289a005b89652c3fddcb71c5c7263",
+      "actual": "v-7864777f952289a005b89652c3fddcb71c5c7263"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/clear-range.ts#clearRangeBlocker:store.masterCells:1"
+      },
+      "fingerprint": "10dd6bf3fa754573cfac28a86f9d9f5b83e0566953fd8c53b6fbd2d0ae3364d4",
+      "check": "store.clear.range-blocker.unshares",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "f46f9bc58f50da43b0028e411e77852e6b24538510cfac2c5966d7eb89ca06cb",
+      "expected": "v-4cfb63941f1b1dfe7e5363cf80963b06feea9231",
+      "actual": "v-4cfb63941f1b1dfe7e5363cf80963b06feea9231"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/clear-range.ts#clearRangeBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "7d50558da0d7b79d25ea49a9e79fb7fd05df5497ba5fe836401aa2d20b3e94ef",
+      "check": "store.clear.range-blocker.unshares",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "f46f9bc58f50da43b0028e411e77852e6b24538510cfac2c5966d7eb89ca06cb",
+      "expected": "v-4cfb63941f1b1dfe7e5363cf80963b06feea9231",
+      "actual": "v-4cfb63941f1b1dfe7e5363cf80963b06feea9231"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/clear-range.ts#clearRangeBlocker:store.masterCells:1"
+      },
+      "fingerprint": "10dd6bf3fa754573cfac28a86f9d9f5b83e0566953fd8c53b6fbd2d0ae3364d4",
+      "check": "store.clear.range-blocker.unreadable-master",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "b3b5076e35067c1afcaa1a103627e9b94ebe1729995e85f4957e56162b6ea0af",
+      "expected": "v-df2dfbd7e988b8d6c22b1443489b6524b7213cb1",
+      "actual": "v-df2dfbd7e988b8d6c22b1443489b6524b7213cb1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/clear-range.ts#clearRangeBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "7d50558da0d7b79d25ea49a9e79fb7fd05df5497ba5fe836401aa2d20b3e94ef",
+      "check": "store.clear.range-blocker.unreadable-master",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "b3b5076e35067c1afcaa1a103627e9b94ebe1729995e85f4957e56162b6ea0af",
+      "expected": "v-df2dfbd7e988b8d6c22b1443489b6524b7213cb1",
+      "actual": "v-df2dfbd7e988b8d6c22b1443489b6524b7213cb1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/clear-range.ts#clearRange:store.masterCells:1"
+      },
+      "fingerprint": "2539c74dedfc852db6e9935ef63fba0c1d7c75066ec900b846f40a277b749b30",
+      "check": "store.clear.range.master",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "cc23efe432311e1aeeac9a3fd6ffa4cfba90878310dfccf3f4bdbecb1dfe6847",
+      "expected": "v-883a00af8cec4cbcec47ef5478033bc5aeca404b",
+      "actual": "v-883a00af8cec4cbcec47ef5478033bc5aeca404b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/clear-range.ts#clearRange:store.sheetIndex:1"
+      },
+      "fingerprint": "ba3bb5bde01110d6d30eaa8b86f776b3e9aaf7db07b93a46ef13f66db0a2c8cd",
+      "check": "store.clear.range.master",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "cc23efe432311e1aeeac9a3fd6ffa4cfba90878310dfccf3f4bdbecb1dfe6847",
+      "expected": "v-883a00af8cec4cbcec47ef5478033bc5aeca404b",
+      "actual": "v-883a00af8cec4cbcec47ef5478033bc5aeca404b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/clear-range.ts#clearRange:store.sheetIndex:2"
+      },
+      "fingerprint": "ba3bb5bde01110d6d30eaa8b86f776b3e9aaf7db07b93a46ef13f66db0a2c8cd",
+      "check": "store.clear.range.master",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "cc23efe432311e1aeeac9a3fd6ffa4cfba90878310dfccf3f4bdbecb1dfe6847",
+      "expected": "v-883a00af8cec4cbcec47ef5478033bc5aeca404b",
+      "actual": "v-883a00af8cec4cbcec47ef5478033bc5aeca404b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/clear-range.ts#clearRange:store.styleLists:1"
+      },
+      "fingerprint": "1422b5ceca81194e613a024d236049727a5a552eac6bf8ccba01e51dedb5debd",
+      "check": "store.clear.range.master",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "cc23efe432311e1aeeac9a3fd6ffa4cfba90878310dfccf3f4bdbecb1dfe6847",
+      "expected": "v-883a00af8cec4cbcec47ef5478033bc5aeca404b",
+      "actual": "v-883a00af8cec4cbcec47ef5478033bc5aeca404b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/clear-range.ts#clearRange:store.masterCells:1"
+      },
+      "fingerprint": "2539c74dedfc852db6e9935ef63fba0c1d7c75066ec900b846f40a277b749b30",
+      "check": "store.clear.range.values",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "61da3030da7c8ca9215ea7f96d279b99f73cf0b51263b69ff14e2571502699f0",
+      "expected": "v-6164eff5817b629fd845a9d62146df7875d0c775",
+      "actual": "v-6164eff5817b629fd845a9d62146df7875d0c775"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/clear-range.ts#clearRange:store.sheetIndex:1"
+      },
+      "fingerprint": "ba3bb5bde01110d6d30eaa8b86f776b3e9aaf7db07b93a46ef13f66db0a2c8cd",
+      "check": "store.clear.range.values",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "61da3030da7c8ca9215ea7f96d279b99f73cf0b51263b69ff14e2571502699f0",
+      "expected": "v-6164eff5817b629fd845a9d62146df7875d0c775",
+      "actual": "v-6164eff5817b629fd845a9d62146df7875d0c775"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/clear-range.ts#clearRange:store.sheetIndex:2"
+      },
+      "fingerprint": "ba3bb5bde01110d6d30eaa8b86f776b3e9aaf7db07b93a46ef13f66db0a2c8cd",
+      "check": "store.clear.range.values",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "61da3030da7c8ca9215ea7f96d279b99f73cf0b51263b69ff14e2571502699f0",
+      "expected": "v-6164eff5817b629fd845a9d62146df7875d0c775",
+      "actual": "v-6164eff5817b629fd845a9d62146df7875d0c775"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/clear-range.ts#clearRange:store.styleLists:1"
+      },
+      "fingerprint": "1422b5ceca81194e613a024d236049727a5a552eac6bf8ccba01e51dedb5debd",
+      "check": "store.clear.range.values",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "61da3030da7c8ca9215ea7f96d279b99f73cf0b51263b69ff14e2571502699f0",
+      "expected": "v-6164eff5817b629fd845a9d62146df7875d0c775",
+      "actual": "v-6164eff5817b629fd845a9d62146df7875d0c775"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/ops.ts#applyOp:store.sheetIndex:1"
+      },
+      "fingerprint": "b9254f05e7f3e53e482253ea9cee77f8179e324f9111a37bccb5312172f22a7f",
+      "check": "store.edit.value.row-format",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "acdbd6b4c5cc3b5399f92958fd16a86145a84c2746a1b1cbace1631d7a01875c",
+      "expected": "v-b183b6e933342ddbcdb6e1dbc984f90acdcc4d74",
+      "actual": "v-b183b6e933342ddbcdb6e1dbc984f90acdcc4d74"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/ops.ts#applyOp:store.sheetIndex:2"
+      },
+      "fingerprint": "b9254f05e7f3e53e482253ea9cee77f8179e324f9111a37bccb5312172f22a7f",
+      "check": "store.edit.value.row-format",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "acdbd6b4c5cc3b5399f92958fd16a86145a84c2746a1b1cbace1631d7a01875c",
+      "expected": "v-b183b6e933342ddbcdb6e1dbc984f90acdcc4d74",
+      "actual": "v-b183b6e933342ddbcdb6e1dbc984f90acdcc4d74"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/ops.ts#applyOp:store.sheetIndex:3"
+      },
+      "fingerprint": "b9254f05e7f3e53e482253ea9cee77f8179e324f9111a37bccb5312172f22a7f",
+      "check": "store.edit.value.row-format",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "acdbd6b4c5cc3b5399f92958fd16a86145a84c2746a1b1cbace1631d7a01875c",
+      "expected": "v-b183b6e933342ddbcdb6e1dbc984f90acdcc4d74",
+      "actual": "v-b183b6e933342ddbcdb6e1dbc984f90acdcc4d74"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/ops.ts#applyOp:store.styleLists:1"
+      },
+      "fingerprint": "5022ccfc77790b5ef5725d335564d999b990dc90ffba1daedfdbfbb0a1a798cf",
+      "check": "store.edit.value.row-format",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "acdbd6b4c5cc3b5399f92958fd16a86145a84c2746a1b1cbace1631d7a01875c",
+      "expected": "v-b183b6e933342ddbcdb6e1dbc984f90acdcc4d74",
+      "actual": "v-b183b6e933342ddbcdb6e1dbc984f90acdcc4d74"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/ops.ts#applyOps:store.sheetIndex:1"
+      },
+      "fingerprint": "b4eecddb8e806b483b5a22c5234e00c2c29fff31940fc9d52004d1654b5b23f6",
+      "check": "store.edit.value.row-format",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "acdbd6b4c5cc3b5399f92958fd16a86145a84c2746a1b1cbace1631d7a01875c",
+      "expected": "v-b183b6e933342ddbcdb6e1dbc984f90acdcc4d74",
+      "actual": "v-b183b6e933342ddbcdb6e1dbc984f90acdcc4d74"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/ops.ts#applyOps:store.styleLists:1"
+      },
+      "fingerprint": "4d148bef6ce701d15401c5ec8de297cb8eff4b8e888b2102af1a52e9def563c6",
+      "check": "store.edit.value.row-format",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "acdbd6b4c5cc3b5399f92958fd16a86145a84c2746a1b1cbace1631d7a01875c",
+      "expected": "v-b183b6e933342ddbcdb6e1dbc984f90acdcc4d74",
+      "actual": "v-b183b6e933342ddbcdb6e1dbc984f90acdcc4d74"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/ops.ts#applyOps:store.workbookIndex:1"
+      },
+      "fingerprint": "6005308ca78c3c30df1dd7a7db7a2246b984f0d204542528451747f66ca7a9a5",
+      "check": "store.edit.value.row-format",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "acdbd6b4c5cc3b5399f92958fd16a86145a84c2746a1b1cbace1631d7a01875c",
+      "expected": "v-b183b6e933342ddbcdb6e1dbc984f90acdcc4d74",
+      "actual": "v-b183b6e933342ddbcdb6e1dbc984f90acdcc4d74"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/ops.ts#applyOp:store.sheetIndex:1"
+      },
+      "fingerprint": "b9254f05e7f3e53e482253ea9cee77f8179e324f9111a37bccb5312172f22a7f",
+      "check": "store.edit.value.shared-master",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "266a5675729a8e40673bc85eb35058f920342ded283a7852e53171748a24ef03",
+      "expected": "v-5b158b6f591891dd5a432d5782aca424066906e1",
+      "actual": "v-5b158b6f591891dd5a432d5782aca424066906e1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/ops.ts#applyOp:store.sheetIndex:2"
+      },
+      "fingerprint": "b9254f05e7f3e53e482253ea9cee77f8179e324f9111a37bccb5312172f22a7f",
+      "check": "store.edit.value.shared-master",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "266a5675729a8e40673bc85eb35058f920342ded283a7852e53171748a24ef03",
+      "expected": "v-5b158b6f591891dd5a432d5782aca424066906e1",
+      "actual": "v-5b158b6f591891dd5a432d5782aca424066906e1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/ops.ts#applyOp:store.sheetIndex:3"
+      },
+      "fingerprint": "b9254f05e7f3e53e482253ea9cee77f8179e324f9111a37bccb5312172f22a7f",
+      "check": "store.edit.value.shared-master",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "266a5675729a8e40673bc85eb35058f920342ded283a7852e53171748a24ef03",
+      "expected": "v-5b158b6f591891dd5a432d5782aca424066906e1",
+      "actual": "v-5b158b6f591891dd5a432d5782aca424066906e1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/ops.ts#applyOp:store.styleLists:1"
+      },
+      "fingerprint": "5022ccfc77790b5ef5725d335564d999b990dc90ffba1daedfdbfbb0a1a798cf",
+      "check": "store.edit.value.shared-master",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "266a5675729a8e40673bc85eb35058f920342ded283a7852e53171748a24ef03",
+      "expected": "v-5b158b6f591891dd5a432d5782aca424066906e1",
+      "actual": "v-5b158b6f591891dd5a432d5782aca424066906e1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/ops.ts#applyOps:store.sheetIndex:1"
+      },
+      "fingerprint": "b4eecddb8e806b483b5a22c5234e00c2c29fff31940fc9d52004d1654b5b23f6",
+      "check": "store.edit.value.shared-master",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "266a5675729a8e40673bc85eb35058f920342ded283a7852e53171748a24ef03",
+      "expected": "v-5b158b6f591891dd5a432d5782aca424066906e1",
+      "actual": "v-5b158b6f591891dd5a432d5782aca424066906e1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/ops.ts#applyOps:store.styleLists:1"
+      },
+      "fingerprint": "4d148bef6ce701d15401c5ec8de297cb8eff4b8e888b2102af1a52e9def563c6",
+      "check": "store.edit.value.shared-master",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "266a5675729a8e40673bc85eb35058f920342ded283a7852e53171748a24ef03",
+      "expected": "v-5b158b6f591891dd5a432d5782aca424066906e1",
+      "actual": "v-5b158b6f591891dd5a432d5782aca424066906e1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/ops.ts#applyOps:store.workbookIndex:1"
+      },
+      "fingerprint": "6005308ca78c3c30df1dd7a7db7a2246b984f0d204542528451747f66ca7a9a5",
+      "check": "store.edit.value.shared-master",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "266a5675729a8e40673bc85eb35058f920342ded283a7852e53171748a24ef03",
+      "expected": "v-5b158b6f591891dd5a432d5782aca424066906e1",
+      "actual": "v-5b158b6f591891dd5a432d5782aca424066906e1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/shared-formulas.ts#unshareChildren:store.sheetIndex:1"
+      },
+      "fingerprint": "8d84f1627630fd85536a861a69df1b6be67435fac0768e3077d87f0ed2abad17",
+      "check": "store.edit.value.shared-master",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "266a5675729a8e40673bc85eb35058f920342ded283a7852e53171748a24ef03",
+      "expected": "v-5b158b6f591891dd5a432d5782aca424066906e1",
+      "actual": "v-5b158b6f591891dd5a432d5782aca424066906e1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/shared-formulas.ts#unshareChildren:store.sheetIndex:2"
+      },
+      "fingerprint": "559fc57ddd558fcc897c99b4a11413d660476dc0993226e11e16e5e6dd16ba12",
+      "check": "store.edit.value.shared-master",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "266a5675729a8e40673bc85eb35058f920342ded283a7852e53171748a24ef03",
+      "expected": "v-5b158b6f591891dd5a432d5782aca424066906e1",
+      "actual": "v-5b158b6f591891dd5a432d5782aca424066906e1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/shared-formulas.ts#unshareChildren:store.sheetIndex:1"
+      },
+      "fingerprint": "8d84f1627630fd85536a861a69df1b6be67435fac0768e3077d87f0ed2abad17",
+      "check": "store.edit.value.child-leaves-grid",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "d36ed0478d75129cad63046ed3506306b79e4adf43b523daac58c045e283a95f",
+      "expected": "v-2d992c2e7333e63103e4fe93a9406c8255ffd5c2",
+      "actual": "v-2d992c2e7333e63103e4fe93a9406c8255ffd5c2"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/shared-formulas.ts#unshareChildren:store.sheetIndex:2"
+      },
+      "fingerprint": "559fc57ddd558fcc897c99b4a11413d660476dc0993226e11e16e5e6dd16ba12",
+      "check": "store.edit.value.child-leaves-grid",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "d36ed0478d75129cad63046ed3506306b79e4adf43b523daac58c045e283a95f",
+      "expected": "v-2d992c2e7333e63103e4fe93a9406c8255ffd5c2",
+      "actual": "v-2d992c2e7333e63103e4fe93a9406c8255ffd5c2"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/ops.ts#applyOp:store.sheetIndex:1"
+      },
+      "fingerprint": "b9254f05e7f3e53e482253ea9cee77f8179e324f9111a37bccb5312172f22a7f",
+      "check": "store.edit.value.wrapped-cell",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "12492e65b50705eaaa809e1d10acf19f8ee608d8c65417499752de7a7a3b8e8d",
+      "expected": "v-8c839cac686cc8a63f5557539116899b2320ae49",
+      "actual": "v-8c839cac686cc8a63f5557539116899b2320ae49"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/ops.ts#applyOps:store.sheetIndex:1"
+      },
+      "fingerprint": "b4eecddb8e806b483b5a22c5234e00c2c29fff31940fc9d52004d1654b5b23f6",
+      "check": "store.edit.value.wrapped-cell",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "12492e65b50705eaaa809e1d10acf19f8ee608d8c65417499752de7a7a3b8e8d",
+      "expected": "v-8c839cac686cc8a63f5557539116899b2320ae49",
+      "actual": "v-8c839cac686cc8a63f5557539116899b2320ae49"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/ops.ts#applyOps:store.workbookIndex:1"
+      },
+      "fingerprint": "6005308ca78c3c30df1dd7a7db7a2246b984f0d204542528451747f66ca7a9a5",
+      "check": "store.edit.value.flag-set",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "fd9a127737f94c612b24c2bb89afc11c29a26c35eca327465130d4f00815a292",
+      "expected": "v-f0ee46da7820e26e7a882daf6bb85d90a6aedd87",
+      "actual": "v-f0ee46da7820e26e7a882daf6bb85d90a6aedd87"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/structure/sheet-cells.ts#moveSheetCells:store.sheetIndex:1"
+      },
+      "fingerprint": "101407d8ca833a764e02550ba6fece2d3c29e98f9cf2a82bf023bbb9db6ad2d0",
+      "check": "store.edit.structure.insert-row-2",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "f3e2c54bba8fa07e89ccce9393ca33cde58c522a3b2a7841cc5434d7fa585885",
+      "expected": "v-9bad4902124c6f17f41a2ee2b6b7332f29d55502",
+      "actual": "v-9bad4902124c6f17f41a2ee2b6b7332f29d55502"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/structure/sheet-cells.ts#moveSheetCells:store.sheetIndex:2"
+      },
+      "fingerprint": "aad29ec93c25796a9ecd93dc7a394537102253c16cf66c8966115b3b7d763d2f",
+      "check": "store.edit.structure.insert-row-2",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "f3e2c54bba8fa07e89ccce9393ca33cde58c522a3b2a7841cc5434d7fa585885",
+      "expected": "v-9bad4902124c6f17f41a2ee2b6b7332f29d55502",
+      "actual": "v-9bad4902124c6f17f41a2ee2b6b7332f29d55502"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/structure/sheet-cells.ts#moveSheetCells:store.sheetIndex:1"
+      },
+      "fingerprint": "101407d8ca833a764e02550ba6fece2d3c29e98f9cf2a82bf023bbb9db6ad2d0",
+      "check": "store.edit.structure.insert-row-3",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "ceef6c64c82be998fd4129d506a89001479ee653c27742883e9bc6bdc1df9f85",
+      "expected": "v-7747762dad77893749188d1bf28b4aa6c1448a62",
+      "actual": "v-7747762dad77893749188d1bf28b4aa6c1448a62"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/structure/sheet-cells.ts#moveSheetCells:store.sheetIndex:2"
+      },
+      "fingerprint": "aad29ec93c25796a9ecd93dc7a394537102253c16cf66c8966115b3b7d763d2f",
+      "check": "store.edit.structure.insert-row-3",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "ceef6c64c82be998fd4129d506a89001479ee653c27742883e9bc6bdc1df9f85",
+      "expected": "v-7747762dad77893749188d1bf28b4aa6c1448a62",
+      "actual": "v-7747762dad77893749188d1bf28b4aa6c1448a62"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/package-write/save.ts#applySaveRules:store.workbookIndex:1"
+      },
+      "fingerprint": "2d363770e4ccac97beedc9eb1833e11ec14c474bd8c536c1546df120dbbfc396",
+      "check": "store.save.string-counts",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "c971d656e36caa38577980ea040276a0cdf024cb656602f8e6d4e60ec75a18d4",
+      "expected": "v-9df91fe78d402308ef506059aeeeaa15f8607bd2",
+      "actual": "v-9df91fe78d402308ef506059aeeeaa15f8607bd2"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/package-write/save.ts#applySaveRules:store.workbookIndex:1"
+      },
+      "fingerprint": "2d363770e4ccac97beedc9eb1833e11ec14c474bd8c536c1546df120dbbfc396",
+      "check": "store.save.string-order-hidden",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "430777d49620169bb42b021604745ffe8f2fe35edaeac9cf06885a30f81c7ba7",
+      "expected": "v-a682dceb2232e3c76fa7ed21ab970cc383459add",
+      "actual": "v-a682dceb2232e3c76fa7ed21ab970cc383459add"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#sheetContext:layout.sortedKeys:1"
+      },
+      "fingerprint": "c278c6981e9d76d03c0eed3b42eb2e0053166be53f381186cf1bd2e68dd2b93b",
+      "check": "layout.sheet.wide-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8a7622c5a5ec66fb8b461fffb329169a04bc0cbec366a73ab6777581e3fb9147",
+      "expected": "v-4a8859c1b4d4f710c7038a53290661fe94999a36",
+      "actual": "v-4a8859c1b4d4f710c7038a53290661fe94999a36"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#sheetContext:store.sharedStringItems:1"
+      },
+      "fingerprint": "f2fa05e16ff6a41dcab4cd4ec6a336599b9b7a431f400bc016df3ac51ca30554",
+      "check": "layout.sheet.wide-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8a7622c5a5ec66fb8b461fffb329169a04bc0cbec366a73ab6777581e3fb9147",
+      "expected": "v-4a8859c1b4d4f710c7038a53290661fe94999a36",
+      "actual": "v-4a8859c1b4d4f710c7038a53290661fe94999a36"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#sheetContext:store.sheetIndex:1"
+      },
+      "fingerprint": "279802b4ca7837f27c125360ea1a2b32d6ae0d30d0b430d15f0980d72772a031",
+      "check": "layout.sheet.wide-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8a7622c5a5ec66fb8b461fffb329169a04bc0cbec366a73ab6777581e3fb9147",
+      "expected": "v-4a8859c1b4d4f710c7038a53290661fe94999a36",
+      "actual": "v-4a8859c1b4d4f710c7038a53290661fe94999a36"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#sheetContext:store.styleLists:1"
+      },
+      "fingerprint": "03710eebed11ca0cc45c1443c48c5fea418e9c93f52ebbfd946c62e9f276d73e",
+      "check": "layout.sheet.wide-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8a7622c5a5ec66fb8b461fffb329169a04bc0cbec366a73ab6777581e3fb9147",
+      "expected": "v-4a8859c1b4d4f710c7038a53290661fe94999a36",
+      "actual": "v-4a8859c1b4d4f710c7038a53290661fe94999a36"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#sheetContext:store.workbookIndex:1"
+      },
+      "fingerprint": "56b379f5693b2d4ba4820556782a91fd81a1f63680c86d4a6a95d25861f875c0",
+      "check": "layout.sheet.wide-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8a7622c5a5ec66fb8b461fffb329169a04bc0cbec366a73ab6777581e3fb9147",
+      "expected": "v-4a8859c1b4d4f710c7038a53290661fe94999a36",
+      "actual": "v-4a8859c1b4d4f710c7038a53290661fe94999a36"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#layoutSheet:layout.sortedKeys:1"
+      },
+      "fingerprint": "b376477c08cd0f1cf77159c1e1f44aa69ba02c516776c91bdae7cf20a19183e4",
+      "check": "layout.sheet.wide-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8a7622c5a5ec66fb8b461fffb329169a04bc0cbec366a73ab6777581e3fb9147",
+      "expected": "v-4a8859c1b4d4f710c7038a53290661fe94999a36",
+      "actual": "v-4a8859c1b4d4f710c7038a53290661fe94999a36"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#layoutSheet:store.sharedStringItems:1"
+      },
+      "fingerprint": "e687676ea0624a282b4fe14604ccd825ca94a52ddb7d418ab7d9907b41b63709",
+      "check": "layout.sheet.wide-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8a7622c5a5ec66fb8b461fffb329169a04bc0cbec366a73ab6777581e3fb9147",
+      "expected": "v-4a8859c1b4d4f710c7038a53290661fe94999a36",
+      "actual": "v-4a8859c1b4d4f710c7038a53290661fe94999a36"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#layoutSheet:store.sheetIndex:1"
+      },
+      "fingerprint": "e8646348dd7e4dd6c97ceb6eb6f4c0ca09d54a28a69a77d92fc593ec1bfdb603",
+      "check": "layout.sheet.wide-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8a7622c5a5ec66fb8b461fffb329169a04bc0cbec366a73ab6777581e3fb9147",
+      "expected": "v-4a8859c1b4d4f710c7038a53290661fe94999a36",
+      "actual": "v-4a8859c1b4d4f710c7038a53290661fe94999a36"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#layoutSheet:store.styleLists:1"
+      },
+      "fingerprint": "99a434e7d434fdc7623957cc0e860676c2015b4ef9ba55c7497274e2b5dc7091",
+      "check": "layout.sheet.wide-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8a7622c5a5ec66fb8b461fffb329169a04bc0cbec366a73ab6777581e3fb9147",
+      "expected": "v-4a8859c1b4d4f710c7038a53290661fe94999a36",
+      "actual": "v-4a8859c1b4d4f710c7038a53290661fe94999a36"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#layoutSheet:store.workbookIndex:1"
+      },
+      "fingerprint": "9600e5ddd9a21833d2d6bb3f010dbae2b0f43bb93968f937cf3f313efaf41e01",
+      "check": "layout.sheet.wide-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8a7622c5a5ec66fb8b461fffb329169a04bc0cbec366a73ab6777581e3fb9147",
+      "expected": "v-4a8859c1b4d4f710c7038a53290661fe94999a36",
+      "actual": "v-4a8859c1b4d4f710c7038a53290661fe94999a36"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#sheetContext:layout.sortedKeys:1"
+      },
+      "fingerprint": "c278c6981e9d76d03c0eed3b42eb2e0053166be53f381186cf1bd2e68dd2b93b",
+      "check": "layout.sheet.narrow-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "085693c77c196c8b4567b11acef03426833c8bd343ebdcfc68694f3243b32670",
+      "expected": "v-acf8a42a826607847ea8758d83d742c0af207c38",
+      "actual": "v-acf8a42a826607847ea8758d83d742c0af207c38"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#sheetContext:store.sharedStringItems:1"
+      },
+      "fingerprint": "f2fa05e16ff6a41dcab4cd4ec6a336599b9b7a431f400bc016df3ac51ca30554",
+      "check": "layout.sheet.narrow-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "085693c77c196c8b4567b11acef03426833c8bd343ebdcfc68694f3243b32670",
+      "expected": "v-acf8a42a826607847ea8758d83d742c0af207c38",
+      "actual": "v-acf8a42a826607847ea8758d83d742c0af207c38"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#sheetContext:store.sheetIndex:1"
+      },
+      "fingerprint": "279802b4ca7837f27c125360ea1a2b32d6ae0d30d0b430d15f0980d72772a031",
+      "check": "layout.sheet.narrow-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "085693c77c196c8b4567b11acef03426833c8bd343ebdcfc68694f3243b32670",
+      "expected": "v-acf8a42a826607847ea8758d83d742c0af207c38",
+      "actual": "v-acf8a42a826607847ea8758d83d742c0af207c38"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#sheetContext:store.styleLists:1"
+      },
+      "fingerprint": "03710eebed11ca0cc45c1443c48c5fea418e9c93f52ebbfd946c62e9f276d73e",
+      "check": "layout.sheet.narrow-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "085693c77c196c8b4567b11acef03426833c8bd343ebdcfc68694f3243b32670",
+      "expected": "v-acf8a42a826607847ea8758d83d742c0af207c38",
+      "actual": "v-acf8a42a826607847ea8758d83d742c0af207c38"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#sheetContext:store.workbookIndex:1"
+      },
+      "fingerprint": "56b379f5693b2d4ba4820556782a91fd81a1f63680c86d4a6a95d25861f875c0",
+      "check": "layout.sheet.narrow-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "085693c77c196c8b4567b11acef03426833c8bd343ebdcfc68694f3243b32670",
+      "expected": "v-acf8a42a826607847ea8758d83d742c0af207c38",
+      "actual": "v-acf8a42a826607847ea8758d83d742c0af207c38"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#layoutSheet:layout.sortedKeys:1"
+      },
+      "fingerprint": "b376477c08cd0f1cf77159c1e1f44aa69ba02c516776c91bdae7cf20a19183e4",
+      "check": "layout.sheet.narrow-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "085693c77c196c8b4567b11acef03426833c8bd343ebdcfc68694f3243b32670",
+      "expected": "v-acf8a42a826607847ea8758d83d742c0af207c38",
+      "actual": "v-acf8a42a826607847ea8758d83d742c0af207c38"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#layoutSheet:store.sharedStringItems:1"
+      },
+      "fingerprint": "e687676ea0624a282b4fe14604ccd825ca94a52ddb7d418ab7d9907b41b63709",
+      "check": "layout.sheet.narrow-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "085693c77c196c8b4567b11acef03426833c8bd343ebdcfc68694f3243b32670",
+      "expected": "v-acf8a42a826607847ea8758d83d742c0af207c38",
+      "actual": "v-acf8a42a826607847ea8758d83d742c0af207c38"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#layoutSheet:store.sheetIndex:1"
+      },
+      "fingerprint": "e8646348dd7e4dd6c97ceb6eb6f4c0ca09d54a28a69a77d92fc593ec1bfdb603",
+      "check": "layout.sheet.narrow-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "085693c77c196c8b4567b11acef03426833c8bd343ebdcfc68694f3243b32670",
+      "expected": "v-acf8a42a826607847ea8758d83d742c0af207c38",
+      "actual": "v-acf8a42a826607847ea8758d83d742c0af207c38"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#layoutSheet:store.styleLists:1"
+      },
+      "fingerprint": "99a434e7d434fdc7623957cc0e860676c2015b4ef9ba55c7497274e2b5dc7091",
+      "check": "layout.sheet.narrow-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "085693c77c196c8b4567b11acef03426833c8bd343ebdcfc68694f3243b32670",
+      "expected": "v-acf8a42a826607847ea8758d83d742c0af207c38",
+      "actual": "v-acf8a42a826607847ea8758d83d742c0af207c38"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#layoutSheet:store.workbookIndex:1"
+      },
+      "fingerprint": "9600e5ddd9a21833d2d6bb3f010dbae2b0f43bb93968f937cf3f313efaf41e01",
+      "check": "layout.sheet.narrow-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "085693c77c196c8b4567b11acef03426833c8bd343ebdcfc68694f3243b32670",
+      "expected": "v-acf8a42a826607847ea8758d83d742c0af207c38",
+      "actual": "v-acf8a42a826607847ea8758d83d742c0af207c38"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#shownGeneralReader:layout.sortedKeys:1"
+      },
+      "fingerprint": "b712dabb0f2a0997737757163d5a6e2a83339efdb4773a9587866690668740a3",
+      "check": "layout.general.wide-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "2d72fc1c5581fba9009feb2ec2b88e9be43d5712598c80da8b0d4d65c86f9216",
+      "expected": "v-4f59413fac821fee1beb9b6b24008a99d286cc9c",
+      "actual": "v-4f59413fac821fee1beb9b6b24008a99d286cc9c"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#shownGeneralReader:store.sharedStringItems:1"
+      },
+      "fingerprint": "1683c5cda1ce69f8f32839f46f8b792528aecfceba023e07f38aca510ff62db8",
+      "check": "layout.general.wide-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "2d72fc1c5581fba9009feb2ec2b88e9be43d5712598c80da8b0d4d65c86f9216",
+      "expected": "v-4f59413fac821fee1beb9b6b24008a99d286cc9c",
+      "actual": "v-4f59413fac821fee1beb9b6b24008a99d286cc9c"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#shownGeneralReader:store.sheetIndex:1"
+      },
+      "fingerprint": "be1a5f64d8ebec1f542db8ad69c3bf594cc3cce7730c964949a920b8e431e971",
+      "check": "layout.general.wide-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "2d72fc1c5581fba9009feb2ec2b88e9be43d5712598c80da8b0d4d65c86f9216",
+      "expected": "v-4f59413fac821fee1beb9b6b24008a99d286cc9c",
+      "actual": "v-4f59413fac821fee1beb9b6b24008a99d286cc9c"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#shownGeneralReader:store.styleLists:1"
+      },
+      "fingerprint": "60078e6d9b56e528a29cdeaca64c53d7664628ed604afe97dae84ea27c4af9d3",
+      "check": "layout.general.wide-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "2d72fc1c5581fba9009feb2ec2b88e9be43d5712598c80da8b0d4d65c86f9216",
+      "expected": "v-4f59413fac821fee1beb9b6b24008a99d286cc9c",
+      "actual": "v-4f59413fac821fee1beb9b6b24008a99d286cc9c"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#shownGeneralReader:store.workbookIndex:1"
+      },
+      "fingerprint": "346ea5d3ede9b7bb7ea14bff0a798fccb785c9e0b8b523eaf7516e9af3b59fe9",
+      "check": "layout.general.wide-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "2d72fc1c5581fba9009feb2ec2b88e9be43d5712598c80da8b0d4d65c86f9216",
+      "expected": "v-4f59413fac821fee1beb9b6b24008a99d286cc9c",
+      "actual": "v-4f59413fac821fee1beb9b6b24008a99d286cc9c"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#shownGeneralReader:layout.sortedKeys:1"
+      },
+      "fingerprint": "b712dabb0f2a0997737757163d5a6e2a83339efdb4773a9587866690668740a3",
+      "check": "layout.general.narrow-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "03017760d340112477a54e0392b18c98c46932542cd6a59e26ae2a8ea664ce2c",
+      "expected": "v-78559673307f670cc89207ac01706ca4db94ecc5",
+      "actual": "v-78559673307f670cc89207ac01706ca4db94ecc5"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#shownGeneralReader:store.sharedStringItems:1"
+      },
+      "fingerprint": "1683c5cda1ce69f8f32839f46f8b792528aecfceba023e07f38aca510ff62db8",
+      "check": "layout.general.narrow-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "03017760d340112477a54e0392b18c98c46932542cd6a59e26ae2a8ea664ce2c",
+      "expected": "v-78559673307f670cc89207ac01706ca4db94ecc5",
+      "actual": "v-78559673307f670cc89207ac01706ca4db94ecc5"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#shownGeneralReader:store.sheetIndex:1"
+      },
+      "fingerprint": "be1a5f64d8ebec1f542db8ad69c3bf594cc3cce7730c964949a920b8e431e971",
+      "check": "layout.general.narrow-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "03017760d340112477a54e0392b18c98c46932542cd6a59e26ae2a8ea664ce2c",
+      "expected": "v-78559673307f670cc89207ac01706ca4db94ecc5",
+      "actual": "v-78559673307f670cc89207ac01706ca4db94ecc5"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#shownGeneralReader:store.styleLists:1"
+      },
+      "fingerprint": "60078e6d9b56e528a29cdeaca64c53d7664628ed604afe97dae84ea27c4af9d3",
+      "check": "layout.general.narrow-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "03017760d340112477a54e0392b18c98c46932542cd6a59e26ae2a8ea664ce2c",
+      "expected": "v-78559673307f670cc89207ac01706ca4db94ecc5",
+      "actual": "v-78559673307f670cc89207ac01706ca4db94ecc5"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/sheet-layout.ts#shownGeneralReader:store.workbookIndex:1"
+      },
+      "fingerprint": "346ea5d3ede9b7bb7ea14bff0a798fccb785c9e0b8b523eaf7516e9af3b59fe9",
+      "check": "layout.general.narrow-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "03017760d340112477a54e0392b18c98c46932542cd6a59e26ae2a8ea664ce2c",
+      "expected": "v-78559673307f670cc89207ac01706ca4db94ecc5",
+      "actual": "v-78559673307f670cc89207ac01706ca4db94ecc5"
     },
     {
       "subject": {

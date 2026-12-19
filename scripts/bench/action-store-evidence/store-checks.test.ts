@@ -1,5 +1,6 @@
-// The store evidence (change `workbook-action-performance`, tasks 1.2 and 1.3): every consumer
-// site at the covered store functions has a verified check with its calls and a fault control,
+// The store evidence (change `workbook-action-performance`, tasks 1.2, 1.3 and 2.2): every
+// consumer at the covered functions, of the store and of the layout, has a verified check with
+// its calls and a fault control,
 // and the verifier refuses a missing record, an unverified outcome, a missing call, a check
 // without a fault control, and a site that no check covers. The input digest covers the
 // executed calls: an input that keeps the outcome still changes the digest.
@@ -43,9 +44,9 @@ describe('store evidence', () => {
     for (const id of IDS) expect(records.some((r) => r.id === id)).toBe(true);
   });
 
-  test('the covered IDs are exactly the store consumers at the covered sites', () => {
+  test('the covered IDs are exactly the consumers at the covered sites, of every owner', () => {
     const current = consumers
-      .filter((c) => c.owner === 'store' && SITES.has(c.site))
+      .filter((c) => SITES.has(c.site))
       .map((c) => c.id)
       .sort();
     expect([...IDS].sort()).toEqual(current);

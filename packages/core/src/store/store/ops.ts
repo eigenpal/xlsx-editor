@@ -801,15 +801,29 @@ function applyOp(pkg: XlsxPackage, op: HistoryOp, openedParts?: ReadonlySet<stri
     if (!fits) return refuse('bad-value', `restoreRow ${op.row} needs a row element for that row`);
     const before = slot.el;
     // A removed row keeps the numbers of the rows after it (`pinRowRefs`).
+    const pinned =
+      slot.el !== null && op.node === null ? pinRowRefs(target.sheetData) : target.sheetData;
     const sheetData =
       slot.el === null
         ? withChild(target.sheetData, slot.index, op.node, true)
-        : withChild(
-            op.node === null ? pinRowRefs(target.sheetData) : target.sheetData,
-            slot.index,
-            op.node
-          );
-    const part = withSheetData(target.part, sheetData, ids);
+        : withChild(pinned, slot.index, op.node);
+    // Rows that took an `@r` are changed rows too: with them, the index is built in full.
+    const part = withSheetData(
+      target.part,
+      sheetData,
+      ids,
+      pinned === target.sheetData
+        ? [
+            {
+              row: op.row,
+              before,
+              after: op.node,
+              beforeAt: slot.index,
+              afterAt: slot.index,
+            },
+          ]
+        : undefined
+    );
     const inverse: HistoryOp = { op: 'restoreRow', sheet: op.sheet, row: op.row, node: before };
     return {
       ok: true,
@@ -932,13 +946,31 @@ function applyOp(pkg: XlsxPackage, op: HistoryOp, openedParts?: ReadonlySet<stri
   // A clear that leaves a bare row drops the row, as the batch path does; the rows after it
   // keep their numbers (`pinRowRefs`).
   const drop = slot.el !== null && cell === null && isBareRow(newRow);
+  const pinned = drop ? pinRowRefs(sheet.sheetData) : sheet.sheetData;
   const sheetData =
     slot.el === null
       ? withChild(sheet.sheetData, slot.index, newRow, true)
       : drop
-        ? withChild(pinRowRefs(sheet.sheetData), slot.index, null)
+        ? withChild(pinned, slot.index, null)
         : withChild(sheet.sheetData, slot.index, newRow);
-  let part = withSheetData(sheet.part, sheetData, ids);
+  // The changed row, for the sheet index of the new part (`row-delta.ts`). Rows that took an
+  // `@r` are changed rows too: with them, the index is built in full.
+  let part = withSheetData(
+    sheet.part,
+    sheetData,
+    ids,
+    pinned === sheet.sheetData
+      ? [
+          {
+            row: address.row + 1,
+            before: slot.el,
+            after: drop ? null : newRow,
+            beforeAt: slot.index,
+            afterAt: slot.index,
+          },
+        ]
+      : undefined
+  );
   const inverse: HistoryOp[] = [
     { op: 'restoreRow', sheet: op.sheet, row: address.row + 1, node: slot.el },
   ];

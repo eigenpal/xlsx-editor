@@ -1,7 +1,7 @@
 {
   "framework": null,
-  "installCommand": "HUSKY=0 bunx bun@$(cat .bun-version) install --frozen-lockfile",
-  "buildCommand": "bunx bun@$(cat .bun-version) run build:demos",
+  "installCommand": "HUSKY=0 sh scripts/preview-bun.sh install --frozen-lockfile",
+  "buildCommand": "sh scripts/preview-bun.sh run build:demos",
   "outputDirectory": "examples/dist",
   "rewrites": [
     { "source": "/react", "destination": "/react/index.html" },

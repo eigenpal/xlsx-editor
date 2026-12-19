@@ -8,7 +8,7 @@
 # The workspace is managed by Bun (`bun.lock`). The `npm` ecosystem cannot update `bun.lock`
 # and fails every security update, so this file uses the `bun` ecosystem.
 #
-# Dependabot updates packages and actions. Update the Bun runtime separately in .bun-version.
+# update-bun.yml updates the runtime and types together. Ignore only routine version updates.
 version: 2
 updates:
   - package-ecosystem: 'bun'
@@ -18,20 +18,19 @@ updates:
       day: 'monday'
     cooldown:
       default-days: 7
-      # Remove these Bun exceptions after 2026-12-26 00:07 UTC.
-      exclude: ['bun', '@types/bun', 'bun-types']
     commit-message:
       prefix: 'chore(deps)'
     groups:
-      bun-tooling:
-        patterns: ['bun', '@types/bun', 'bun-types']
-        update-types: ['minor', 'patch']
       library:
         patterns: ['*']
         update-types: ['minor', 'patch']
     # As in DOCX Editor: TypeScript majors need a deliberate migration (tsup and
     # api-extractor load it as a library), not a Dependabot bump.
     ignore:
+      - dependency-name: '@types/bun'
+        update-types: ['version-update:semver-patch', 'version-update:semver-minor', 'version-update:semver-major']
+      - dependency-name: 'bun-types'
+        update-types: ['version-update:semver-patch', 'version-update:semver-minor', 'version-update:semver-major']
       - dependency-name: 'typescript'
         update-types: ['version-update:semver-major']
 

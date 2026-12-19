@@ -104,6 +104,8 @@ export interface FixtureWorkbook {
     readonly cellStyles?: readonly string[];
     readonly dxfs?: readonly string[];
     readonly indexedColors?: readonly string[];
+    /** The `x:tableStyle` elements of `x:tableStyles`. */
+    readonly tableStyles?: readonly string[];
   };
   /** The default font: `x:font` children. Carlito 11 with the minor theme font when absent. */
   readonly defaultFont?: string;
@@ -218,7 +220,9 @@ function styles(wb: FixtureWorkbook): string {
     list('cellXfs', ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'], s.cellXfs) +
     list('cellStyles', ['<cellStyle name="Normal" xfId="0" builtinId="0"/>'], s.cellStyles) +
     dxfs +
-    '<tableStyles count="0"/>' +
+    (s.tableStyles?.length
+      ? `<tableStyles count="${s.tableStyles.length}">${s.tableStyles.join('')}</tableStyles>`
+      : '<tableStyles count="0"/>') +
     colors +
     '</styleSheet>'
   );

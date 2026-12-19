@@ -11,6 +11,10 @@
 // site has a positive check and a fault control with another expected outcome, so a site that
 // gives the same answer for every input does not pass (`verifyStoreChecks`).
 //
+// The table checks (`table-checks.ts`) run here too. Each check starts with cold table caches,
+// and a record also observes the table work counters (`store/workbook/table-work.ts`), each as
+// `table.<name>`.
+//
 // The content of the workbooks, by ECMA-376 Part 1 and Part 2:
 // - Array and data table formulas: `x:f` with `@t` of `array` or `dataTable` and `@ref`
 //   (Part 1, 18.3.1.40, `CT_CellFormula`, `ST_CellFormulaType`).
@@ -41,7 +45,17 @@ import {
   workProbeTestRecorder,
 } from '../../../packages/core/src/store/work-probe.ts';
 import { sheetIndexTestRecorder } from '../../../packages/core/src/store/workbook/sheet-index.ts';
+import { tableDefinitionCacheTestHooks } from '../../../packages/core/src/store/workbook/table-definition.ts';
+import { tableSheetCacheTestHooks } from '../../../packages/core/src/store/workbook/table-index.ts';
+import {
+  tableWorkTestRecorder,
+  type TableWorkCounter,
+} from '../../../packages/core/src/store/workbook/table-work.ts';
 import { workbookIndex } from '../../../packages/core/src/store/workbook/workbook-index.ts';
+import type { Call, StoreCase } from './check-case.ts';
+import { TABLE_CASES, TABLE_CONSUMERS } from './table-checks.ts';
+
+export type { StoreCase } from './check-case.ts';
 
 /** One executed check of one consumer site. */
 export interface StoreCheck {
@@ -99,19 +113,8 @@ export const STORE_CONSUMERS: Readonly<Record<string, readonly string[]>> = {
   [TOUCHED_STYLES]: ROW_CALLS,
   [TOUCHED_STRINGS]: ROW_CALLS,
   [STRUCTURE]: ['structureBlocker', 'structureChecks', 'structureSheetVisits'],
+  ...TABLE_CONSUMERS,
 };
-
-type Call = <A extends unknown[], R>(name: string, fn: (...args: A) => R) => (...args: A) => R;
-
-/** One check. Exported for the mutation tests only: `storeChecks` runs `STORE_CASES`. */
-export interface StoreCase {
-  readonly check: string;
-  readonly ids: readonly string[];
-  /** The workbooks, each read fresh before the run. */
-  readonly books: readonly FixtureWorkbook[];
-  readonly expected: { readonly result: unknown; readonly work: Readonly<Record<string, number>> };
-  readonly run: (pkgs: readonly XlsxPackage[], call: Call) => unknown;
-}
 
 const sheet = (name: string, rows: string) => ({ name, rows });
 /** A raw `x:c` with an `x:f` of `@t` and `@ref`, and a stored value. */
@@ -401,11 +404,11 @@ const CASES: readonly StoreCase[] = [
   },
 ];
 
-/** The fixed checks, in run order. */
-export const STORE_CASES: readonly StoreCase[] = CASES;
+/** The fixed checks, in run order: the store checks, then the table checks. */
+export const STORE_CASES: readonly StoreCase[] = [...CASES, ...TABLE_CASES];
 
 /** The allowlist of check IDs, in run order. */
-export const STORE_CHECK_IDS: readonly string[] = CASES.map((k) => k.check);
+export const STORE_CHECK_IDS: readonly string[] = STORE_CASES.map((k) => k.check);
 
 /**
  * An encoder of call arguments for the input digest. A number, a string, a boolean, `null` and
@@ -457,6 +460,15 @@ function outcome(result: unknown, work: Readonly<Record<string, number>>): strin
   return `result=${JSON.stringify(result ?? null)}${pins.join('')}`;
 }
 
+/**
+ * The table work counters that a record observes, each as `table.<name>`. `cacheEvictions` is
+ * left out: the styles cache of the table index shares it, has no reset, and drops an earlier
+ * entry only when the collector has released its key, so its count depends on collection.
+ */
+const TABLE_COUNTERS = (
+  Object.keys(tableWorkTestRecorder().snapshot()) as TableWorkCounter[]
+).filter((name) => name !== 'cacheEvictions');
+
 function open(bytes: Uint8Array): XlsxPackage {
   const read = readXlsx(bytes);
   if (!read.ok) throw new Error('the generated workbook does not open');
@@ -470,6 +482,9 @@ function open(bytes: Uint8Array): XlsxPackage {
 export function storeChecks(cases: readonly StoreCase[] = STORE_CASES): StoreCheck[] {
   const probe = workProbeTestRecorder();
   const index = sheetIndexTestRecorder();
+  const tables = tableWorkTestRecorder();
+  const definitions = tableDefinitionCacheTestHooks();
+  const sheets = tableSheetCacheTestHooks();
   const out: StoreCheck[] = [];
   for (const k of cases) {
     const bytes = k.books.map(buildXlsx);
@@ -487,6 +502,10 @@ export function storeChecks(cases: readonly StoreCase[] = STORE_CASES): StoreChe
       };
     probe.reset();
     index.reset();
+    // Each check starts with cold table caches, so a cache hit comes from the check itself.
+    definitions.clear();
+    sheets.clear();
+    tables.reset();
     let actual: string;
     let observed: Record<string, number> = {};
     try {
@@ -494,6 +513,8 @@ export function storeChecks(cases: readonly StoreCase[] = STORE_CASES): StoreChe
       const work = probe.snapshot();
       observed = { sheetIndexBuilds: index.builds, sheetIndexCells: index.cells };
       for (const name of workCounterNames()) observed[name] = work[name];
+      const tableWork = tables.snapshot();
+      for (const name of TABLE_COUNTERS) observed[`table.${name}`] = tableWork[name];
       const pinned: Record<string, number> = {};
       for (const name of Object.keys(k.expected.work)) pinned[name] = observed[name] ?? Number.NaN;
       actual = outcome(result, pinned);

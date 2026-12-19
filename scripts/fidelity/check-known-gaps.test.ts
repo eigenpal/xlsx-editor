@@ -32,7 +32,7 @@ import {
   unmeasuredProblem,
   type FixtureResult,
 } from './known-gaps.ts';
-import type { Manifest } from './references.ts';
+import { readManifest, type Manifest } from './references.ts';
 import * as thresholds from './thresholds.ts';
 import type { KnownGapList } from './thresholds.ts';
 
@@ -733,8 +733,25 @@ describe('the ratchet against the merge base', () => {
       ...base,
       KNOWN_GAPS: { substitute: thresholds.KNOWN_GAPS.substitute![0]! },
     } as unknown as Ratcheted;
-    const all = new Set(Object.keys(thresholds.KNOWN_GAPS.substitute![0]!.fixtureLines));
-    expect(looserThan(merged, thresholds as unknown as Ratcheted, all, all)).toEqual([]);
+    // The first list predates some fixtures. Use its measured names for the base and
+    // the reference manifest for the head, just as the merge-base check does.
+    const before = new Set(Object.keys(thresholds.KNOWN_GAPS.substitute![0]!.fixtureLines));
+    const after = new Set(Object.keys(readManifest().references));
+    expect(looserThan(merged, thresholds as unknown as Ratcheted, before, after)).toEqual([]);
+    // A gap introduced on an existing fixture must still fail with this pair of lists.
+    const [first, second] = thresholds.KNOWN_GAPS.substitute!;
+    const worse = {
+      ...thresholds,
+      KNOWN_GAPS: {
+        substitute: [
+          first!,
+          { ...second!, fixtures: { ...second!.fixtures, 'basic-values': { baseline: 5 } } },
+        ],
+      },
+    } as unknown as Ratcheted;
+    expect(looserThan(merged, worse, before, after)).toEqual([
+      expect.stringContaining('basic-values has a new gap baseline (5)'),
+    ]);
   });
 
   test('lists compare toolchain by toolchain, in any order', () => {

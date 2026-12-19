@@ -30,6 +30,7 @@ import {
 } from './layout-cases.ts';
 import { structureWorkbook } from './structure-case.ts';
 import { conditionalRulesWorkbook } from './conditional-cases.ts';
+import { tablePreviewFixture } from './table-cases.ts';
 import {
   clipboardOps,
   clipboardWorkbook,
@@ -288,6 +289,13 @@ export const FIXTURES: readonly Fixture[] = [
       'Conditional formatting `cellIs` rules with literal operands: each operator kind, text and boolean values, two true rules, `stopIfTrue`, an error value, and the fill, font, and number format of a differential format.',
     workbook: conditionalRulesWorkbook,
     edits: [{ sheet: 'Rules', ref: 'C1', value: 'edited' }],
+  },
+  {
+    name: 'table-preview',
+    purpose:
+      'Two tables and a sheet filter: a header row, a calculated column, stored totals with a label, a table filter that hides a row, a workbook table style with row stripes, unknown extensions, and a table style name that the workbook does not define.',
+    workbook: tablePreviewFixture,
+    edits: [{ sheet: 'Items', ref: 'A9', value: 'edited' }],
   },
   {
     name: 'preserved-parts',

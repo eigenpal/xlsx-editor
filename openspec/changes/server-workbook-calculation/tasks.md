@@ -2,9 +2,9 @@
 
 Follow the [cross-change order](../workbook-pro-modules/sequence.md). Complete package tasks 1.1 and 1.2 before pure engine tests. Use only trusted synthetic inputs for those tests. Require 1.3 and 1.4 before connecting the writer or accepting untrusted files. Add [server diagnostics](diagnostics.md) alongside each boundary. Section 8 verifies this work throughout the plan. Check the first connected edit in 3.7 before expanding the function families. Keep automatic calculation disabled until 6.4 passes.
 
-- [ ] 1.1 Create private `@xlsx-editor.dev/server` with the EigenPal Pro License, scoped legal file, headers, notices and peer core.
-- [ ] 1.2 Add build, type, package, license and browser exclusion checks. Verify one core instance with automation installed.
-- [ ] 1.2a Verify the [isolation prerequisites](validation.md) before worker tests. Check effective limits and denied network access. Reject an unbounded environment.
+- [x] 1.1 Create private `@xlsx-editor.dev/server` with the EigenPal Pro License, scoped legal file, headers, notices and peer core.
+- [x] 1.2 Add build, type, package, license and browser exclusion checks. Verify one core instance with automation installed.
+- [x] 1.2a Verify the [isolation prerequisites](validation.md) before worker tests. Check effective limits and denied network access. Reject an unbounded environment.
 - [ ] 1.3 Add the supervisor, sandbox, bounded transport, admission accounting and cancellation watchdog from design section 6.
 - [ ] 1.4 Implement the failure harness first. Demonstrate memory containment, CPU termination, queue refusal and cleanup with synthetic jobs.
 

@@ -1,6 +1,7 @@
 // Copied from docx-editor/scripts/__tests__/build-declarations.test.ts at a59ace33 (EigenPal).
 // Differences: the temporary directory prefix is `xlsx-`, the extension test adds the ESM-only
-// case, and the tests name this repository's packages (core, i18n, react).
+// case, the tests name this repository's packages (core, i18n, react), and a test covers the
+// `export {};` footer of an entry that exports nothing.
 import { afterEach, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,6 +10,7 @@ import {
   declarationExtensions,
   entryMap,
   jsonType,
+  moduleMarkerFooter,
   packageDocumentationOf,
   publishedDeclaration,
   typesCondition,
@@ -169,4 +171,10 @@ test('an entry keeps its package documentation, and only that comment', () => {
   const started = performance.now();
   expect(packageDocumentationOf(`${'/**'.repeat(50_000)}@packageDocumentation`)).toBeNull();
   expect(performance.now() - started).toBeLessThan(1000);
+});
+
+test('an entry that exports nothing stays a module, and other chunks keep no footer', () => {
+  expect(moduleMarkerFooter({ isEntry: true, exports: [] })).toBe('export {};');
+  expect(moduleMarkerFooter({ isEntry: true, exports: ['x'] })).toBe('');
+  expect(moduleMarkerFooter({ isEntry: false, exports: [] })).toBe('');
 });

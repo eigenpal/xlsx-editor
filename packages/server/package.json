@@ -1,0 +1,56 @@
+{
+  "name": "@xlsx-editor.dev/server",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The server side of XLSX Editor. It runs only on Node.js and refuses browser resolution.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "browser": null,
+      "types": "./dist/index.d.ts",
+      "node": "./dist/index.js",
+      "default": null
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE.md",
+    "THIRD_PARTY_NOTICES.md",
+    "!dist/metafile-*.json"
+  ],
+  "engines": {
+    "node": "^20.16.0 || >=22.3.0"
+  },
+  "scripts": {
+    "build": "bun ../../scripts/check-built-siblings.mjs && tsup",
+    "typecheck": "bun check",
+    "license:check": "license-check-and-add check -f license-check.json",
+    "license:add": "license-check-and-add add -f license-check.json",
+    "api:extract": "bun ../../scripts/api-extractor.mjs --package @xlsx-editor.dev/server --local",
+    "api:check": "bun ../../scripts/api-extractor.mjs --package @xlsx-editor.dev/server"
+  },
+  "keywords": [
+    "xlsx",
+    "workbook",
+    "spreadsheet",
+    "server"
+  ],
+  "peerDependencies": {
+    "@xlsx-editor.dev/core": "~0.1.0-beta.0"
+  },
+  "devDependencies": {
+    "@xlsx-editor.dev/core": "workspace:*",
+    "license-check-and-add": "^4.0.5",
+    "typescript7": "npm:typescript@^7.0.2"
+  },
+  "license": "LicenseRef-EigenPal-Pro-Evaluation-1.0",
+  "homepage": "https://xlsx-editor.dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/eigenpal/xlsx-editor.git",
+    "directory": "packages/server"
+  }
+}

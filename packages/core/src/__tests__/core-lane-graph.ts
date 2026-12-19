@@ -116,6 +116,8 @@ export const BROWSER_FORBIDDEN_DEPENDENCIES: readonly string[] = [
   'node:http',
   // `@xlsx-editor.dev/xlsx-to-pdf` depends on the pro package for its drawing renderers.
   '@xlsx-editor.dev/pro',
+  // The server package runs on Node.js only (server-workbook-calculation, design section 1).
+  '@xlsx-editor.dev/server',
 ];
 
 /** The core package root (`packages/core`). */

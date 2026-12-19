@@ -48,6 +48,15 @@ export function entryMap(entry) {
   );
 }
 
+/**
+ * The footer of a declaration chunk: `export {};` for an entry that exports nothing. Without
+ * it, the bundled `.d.ts` has no import or export, so TypeScript reads it as a global script and
+ * an `import` of the entry fails with "is not a module".
+ */
+export function moduleMarkerFooter(chunk) {
+  return chunk.isEntry && chunk.exports.length === 0 ? 'export {};' : '';
+}
+
 const JSON_MODULE = '.json.d.ts';
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 
@@ -274,6 +283,7 @@ export async function buildDeclarations(configUrl, options) {
             [options.banner, chunk.isEntry ? packageDocs.get(chunk.name) : null]
               .filter(Boolean)
               .join('\n'),
+          footer: moduleMarkerFooter,
           entryFileNames: `[name]${extension}`,
           // A chunk takes its name from its first module, `types.d.ts`, so drop the `.d`.
           chunkFileNames: (chunk) => `${chunk.name.replace(/\.d$/, '')}-[hash]${extension}`,

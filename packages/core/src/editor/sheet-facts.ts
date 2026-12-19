@@ -13,6 +13,10 @@ import {
 } from '../store/index.ts';
 import { sheetGeometry, type GridMetrics, type SheetLayout } from '../layout/index.ts';
 import { frozenPanes } from '../layout/panes.ts';
+import { countWork } from '../store/work-probe.ts';
+// Defined as `true` in the package build, so each work probe below is dead code there
+// (`work-probe.ts`).
+declare const __XLSX_SHIPPING__: true | undefined;
 
 export interface SheetFacts {
   /** The last row and column that hold a cell, or -1 on an empty sheet. */
@@ -34,7 +38,9 @@ export function sheetFacts(sheet: SheetIndex): SheetFacts {
   const byRow = new Map<number, number[]>();
   let lastRow = -1;
   let lastCol = -1;
+  if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('sheetFactsBuilds');
   for (const entry of sheet.cells.values()) {
+    if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('sheetFactsVisits');
     if (!entry.el.children.some((n) => n.type === 'element')) continue;
     lastRow = Math.max(lastRow, entry.row);
     lastCol = Math.max(lastCol, entry.col);
@@ -85,6 +91,10 @@ const hiddenCache = new WeakMap<SheetIndex, HiddenLines>();
 export function hiddenLines(sheet: SheetIndex): HiddenLines {
   const hit = hiddenCache.get(sheet);
   if (hit) return hit;
+  if (typeof __XLSX_SHIPPING__ === 'undefined') {
+    countWork('hiddenLinesBuilds');
+    countWork('hiddenLinesRows', sheet.rows.size);
+  }
   const g = sheetGeometry(sheet, NOMINAL);
   const { firstRow, firstCol } = frozenPanes(sheet.root);
   const lines: HiddenLines = {

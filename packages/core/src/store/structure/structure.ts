@@ -39,6 +39,10 @@ import { drawingBlocker, moveDrawing } from './drawing.ts';
 import { moveHyperlinkTargets, withoutDeletedHyperlinks } from './hyperlink-rels.ts';
 import { longSheetNameBlocker, sheetBlocker, sheetMentions, workbookBlocker } from './blockers.ts';
 import { isAlternateContent, wrappedDefinedNames, wrappedTextProblem } from './wrapped-formulas.ts';
+import { countWork } from '../work-probe.ts';
+// Defined as `true` in the package build, so each work probe below is dead code there
+// (`work-probe.ts`).
+declare const __XLSX_SHIPPING__: true | undefined;
 
 /** The structural ops. */
 export type StructuralOp = Extract<WorkbookOp, { readonly op: StructuralOpName }>;
@@ -144,6 +148,7 @@ function moveDefinedNames(
  * check first.
  */
 export function structureBlocker(pkg: XlsxPackage, sheet: string): OpRejection | undefined {
+  if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('structureChecks');
   const target = sheetTarget(pkg, sheet);
   if ('code' in target) return target;
   const index = target.index;
@@ -168,6 +173,7 @@ export function structureBlocker(pkg: XlsxPackage, sheet: string): OpRejection |
   for (const other of index.sheets) {
     const part = other.kind === 'worksheet' ? xmlPartOf(pkg, other.partName) : undefined;
     if (!part) continue;
+    if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('structureSheetVisits');
     const problem = sheetIndex(part).problems[0];
     if (problem)
       return {

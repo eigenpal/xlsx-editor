@@ -12,7 +12,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, 'feat/workbook-**']
 
 permissions:
   contents: read
@@ -32,9 +32,9 @@ jobs:
         # `bun fmt`; `typecheck` is `bun check` for each package and the lane boundaries; `policy`
         # is the repository rules; `xsd` is the schema validation of saved parts. `build` also
         # installs the packed packages into a fresh app, so the packages build once. `fidelity`
-        # is the fidelity harness and `e2e` the demo smoke check, both in Chromium. `changeset`
-        # and `fidelity` need the history of the base branch.
-        check: [lint, typecheck, policy, xsd, build, fidelity, e2e, changeset]
+        # is the fidelity harness and `e2e` the demo smoke check, both in Chromium. `changeset`,
+        # `fidelity`, `policy` and `e2e` need the history of the base branch.
+        check: [lint, typecheck, policy, xsd, build, fidelity, e2e, actions, changeset]
     name: ${{ matrix.check }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -43,7 +43,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # `0` is falsy in expressions, so `x && 0 || 1` is always 1: test the other case.
-          fetch-depth: ${{ matrix.check != 'changeset' && matrix.check != 'fidelity' && 1 || 0 }}
+          fetch-depth: ${{ matrix.check != 'changeset' && matrix.check != 'fidelity' && matrix.check != 'e2e' && matrix.check != 'policy' && 1 || 0 }}
+          persist-credentials: false
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -64,7 +65,7 @@ jobs:
       # Playwright's browser download, keyed by the lockfile that pins its version. The system
       # dependencies still install with `--with-deps`. Saved only by pushes to main.
       - name: Restore Playwright browsers
-        if: matrix.check == 'build' || matrix.check == 'fidelity' || matrix.check == 'e2e'
+        if: matrix.check == 'build' || matrix.check == 'fidelity' || matrix.check == 'e2e' || matrix.check == 'actions'
         id: playwright-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -88,6 +89,35 @@ jobs:
           bun run check:docs
           bun run check:tsconfig-lib-floor
           bun run i18n:validate
+      # This job has no permission to post comments. Run both versions with their
+      # own dependencies and pass only a bounded, checked report to the comparison.
+      - name: Check deterministic action costs against the base
+        id: work
+        if: matrix.check == 'policy'
+        env:
+          ACTION_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          out=$(mktemp -d action-costs-XXXXXXXX)
+          echo "directory=$out" >> "$GITHUB_OUTPUT"
+          work=$(mktemp -d "$RUNNER_TEMP/action-base-XXXXXXXX")
+          if [[ $ACTION_BASE =~ ^[0-9a-f]{40}$ ]] &&
+             git cat-file -e "$ACTION_BASE:scripts/bench/action-runner/main.ts" 2>/dev/null &&
+             git archive "$ACTION_BASE" | tar -xf - -C "$work" &&
+             (cd "$work" && bun install --ignore-scripts --frozen-lockfile &&
+              bun run bench:actions --work --json > "$GITHUB_WORKSPACE/$out/pending.json"); then
+            mv "$out/pending.json" "$out/base.json"
+            echo "Measured the base."
+          else
+            echo "No base measurement. The absolute checks still run."
+          fi
+          bun run bench:actions --work --compare "$out/base.json" --json > "$out/review.json"
+      - name: Save action decisions and comparisons
+        if: always() && matrix.check == 'policy' && steps.work.outputs.directory != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: action-costs
+          path: ${{ steps.work.outputs.directory }}/review.json
+          if-no-files-found: error
       # React and Vue adapters against scripts/parity/parity.contract.json (DOCX Editor's
       # parity lane). It reads the committed API snapshots; the build job keeps them current.
       - name: Adapter parity
@@ -190,11 +220,26 @@ jobs:
       # own, as in PPTX Editor, and the matrix does not fail fast, so a fidelity failure does not
       # cancel it. Firefox and WebKit stay available locally with `--browser`, outside this gate.
       - name: Install the browser
-        if: matrix.check == 'e2e'
+        if: matrix.check == 'e2e' || matrix.check == 'actions'
         run: bunx playwright install --with-deps chromium
+      # Use a separate machine for memory measurements. Shared runner timings are advisory.
+      - name: Check cache charges, release and retained objects
+        if: matrix.check == 'actions'
+        run: bun run bench:action-memory
+      - name: Check the first correct frame and next input
+        if: matrix.check == 'actions'
+        run: bun run bench:actions --profile --controlled --self-test
+      - name: Check recording overhead, failed setup and cleanup
+        if: matrix.check == 'actions'
+        run: bun run bench:actions --profile --builds
       - name: Demo smoke check
         if: matrix.check == 'e2e'
         run: bun run test:e2e
+      - name: Compare action callers and browser outcomes with the base
+        if: matrix.check == 'e2e'
+        env:
+          ACTION_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bun run bench:actions --coverage --browser --list --base "$ACTION_BASE"
       # The happy path of the chat example (scripts/verify-chat.ts): the editor in a panel beside
       # a chat, at half the window, a phone-wide window, and the keys between the two.
       - name: Chat example check

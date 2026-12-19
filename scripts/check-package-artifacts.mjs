@@ -122,6 +122,13 @@ for (const packageDir of packageDirs) {
     if (!/\.(?:[cm]?js|d\.[cm]?ts)$/.test(artifact)) continue;
     const content = readFileSync(artifact, 'utf8');
     const isDeclaration = /\.d\.[cm]?ts$/.test(artifact);
+    if (
+      /__XLSX_SHIPPING__|workProbeTestRecorder|blockedCellsVisits|sharedStringIndexBuilds|scripts\/bench\/action/.test(
+        content
+      )
+    ) {
+      errors.push(`${path.relative(root, artifact)} includes development work counters`);
+    }
     if (isDeclaration && exposesWorkspacePath(content)) {
       errors.push(`${path.relative(root, artifact)} exposes a workspace-only source path`);
     }

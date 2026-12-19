@@ -18,6 +18,7 @@ const pkg = (path: string): string =>
   fileURLToPath(new URL(`../../packages/${path}`, import.meta.url));
 
 export default defineConfig({
+  define: { __XLSX_SHIPPING__: 'true' },
   root: fileURLToPath(new URL('.', import.meta.url)),
   plugins: [react()],
   base: process.env.VITE_BASE_PATH ?? '/',

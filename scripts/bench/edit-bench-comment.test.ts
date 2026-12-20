@@ -6,7 +6,13 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { change, COMMENT_MARKER, foldRuns, renderComment } from './edit-bench-comment.ts';
+import {
+  change,
+  COMMENT_MARKER,
+  foldRuns,
+  readReport,
+  renderComment,
+} from './edit-bench-comment.ts';
 import type { Report } from './edit-bench.ts';
 
 function report(
@@ -31,7 +37,7 @@ function report(
         workbook: 'grid',
         cells: 400_000,
         workbookSha256: o.sha ?? 'abc',
-        total: { medianMs, p95Ms: medianMs * 1.2 },
+        total: { medianMs, p95Ms: medianMs * 1.2, samples: 20 },
         perOperation: {
           rowsMeasured: 1,
           rowsCached: o.rowsCached ?? 19_999,
@@ -65,6 +71,86 @@ describe('the speed bench comment', () => {
       'The `edit-bench-report` artifact of the workflow run holds each report'
     );
     expect(renderComment(side(8), side(10))).not.toContain('runs once in each round');
+  });
+
+  test('a round with too few samples for a p95 shows insufficient samples, with a note', () => {
+    // CI runs 10 timed runs in each round: too few for a p95.
+    const tenRuns = (medianMs: number): Report => {
+      const r = report({ medianMs });
+      r.args.runs = 10;
+      r.results[0] = { ...r.results[0]!, total: { medianMs, p95Ms: null, samples: 10 } };
+      return r;
+    };
+    const few = tenRuns(8);
+    const head = foldRuns([few]);
+    const body = renderComment(head, foldRuns([tenRuns(10)]));
+    expect(body).toContain(
+      '| commit | grid | 10.00 ms | 8.00 ms | -20.0%, faster | insufficient samples |'
+    );
+    expect(body).toContain('A p95 needs 20 samples in each round.');
+    expect(renderComment(side(8), side(10))).not.toContain('insufficient samples');
+    // A report with a null p95 reads; one with another value does not.
+    const dir = mkdtempSync(join(tmpdir(), 'edit-bench-p95-'));
+    try {
+      const file = join(dir, 'few.json');
+      writeFileSync(file, JSON.stringify(few));
+      expect(() => readReport(file)).not.toThrow();
+      writeFileSync(
+        file,
+        JSON.stringify({
+          ...few,
+          results: [{ ...few.results[0]!, total: { medianMs: 8, p95Ms: 'x' } }],
+        })
+      );
+      expect(() => readReport(file)).toThrow();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('a p95 of fewer samples than a p95 needs shows insufficient samples', () => {
+    // A report with 10 timed runs and a numeric p95 for each step, with and without the sample
+    // count of each step: the open step has one sample, and each other step 10.
+    const dir = mkdtempSync(join(tmpdir(), 'edit-bench-samples-'));
+    try {
+      for (const counted of [true, false]) {
+        const r = report({ medianMs: 7 });
+        r.args.runs = 10;
+        r.results = ['open', 'commit'].map((name) => ({
+          ...r.results[0]!,
+          name,
+          total: {
+            medianMs: 7,
+            p95Ms: 8,
+            ...(counted ? { samples: name === 'open' ? 1 : 10 } : {}),
+          } as Report['results'][number]['total'],
+        }));
+        const file = join(dir, `report-${String(counted)}.json`);
+        writeFileSync(file, JSON.stringify(r));
+        const body = renderComment(foldRuns([readReport(file)]));
+        expect({
+          counted,
+          insufficient: body.includes('| open | grid | 7.00 ms | insufficient samples |'),
+        }).toEqual({ counted, insufficient: true });
+        expect({ counted, numeric: body.includes('8.00 ms') }).toEqual({ counted, numeric: false });
+        expect(body).toContain('A p95 needs 20 samples in each round.');
+      }
+      // A sample count that the bench does not take is refused: one open sample in each round,
+      // and `--runs` samples for each other step.
+      const r = report();
+      r.results.push({ ...r.results[0]!, name: 'open' });
+      const file = join(dir, 'open-20.json');
+      writeFileSync(file, JSON.stringify(r));
+      expect(() => readReport(file)).toThrow(
+        'the open step gives 20 samples, and the bench takes 1'
+      );
+      const runs = report();
+      runs.results[0] = { ...runs.results[0]!, total: { medianMs: 10, p95Ms: 12, samples: 30 } };
+      writeFileSync(file, JSON.stringify(runs));
+      expect(() => readReport(file)).toThrow('the commit step gives 30 samples');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test('the percent is rounded before the limits, so the words agree with the value', () => {

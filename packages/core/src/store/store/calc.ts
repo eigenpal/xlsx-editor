@@ -36,31 +36,46 @@ import { carryFact, changedOutsideRows, derivedFact, type RowFactRule } from './
 declare const __XLSX_SHIPPING__: true | undefined;
 
 /**
+ * A caller's count of the list slots that a read reads, for its own work probe: the history
+ * charge counts the rows that its stale check compares (`history-effects.ts`).
+ */
+export type SlotCount = (slots: number) => void;
+
+/**
  * Whether a typed cell of a row holds a formula, also in a cell nested in it
  * ({@link cellOrNestedHasFormula}). It reads only the typed cells of the row: an edit cannot
- * change a row-level `mc:AlternateContent` or a generic `x:c`.
+ * change a row-level `mc:AlternateContent` or a generic `x:c`. `count` gets the children of the
+ * row, and three reads of the children of each cell: no more than the cell rule reads.
  */
-export function rowHasFormula(row: Element | null | undefined): boolean {
+export function rowHasFormula(row: Element | null | undefined, count?: SlotCount): boolean {
   if (!row) return false;
-  for (const n of row.children)
-    if (n.type === 'element' && n.kind === 'cell' && cellOrNestedHasFormula(n)) return true;
+  count?.(row.children.length);
+  for (const n of row.children) {
+    if (n.type !== 'element' || n.kind !== 'cell') continue;
+    count?.(3 * n.children.length);
+    if (cellOrNestedHasFormula(n)) return true;
+  }
   return false;
 }
 
-/** Whether two nodes have the same name, attributes in any order, and the same content. */
-export function sameNode(a: Node, b: Node): boolean {
+/**
+ * Whether two nodes have the same name, attributes in any order, and the same content. `count`
+ * gets, for each pair of elements that it compares, the attribute pairs and the children.
+ */
+export function sameNode(a: Node, b: Node, count?: SlotCount): boolean {
   if (a === b) return true;
   if (a.type !== b.type) return false;
   if (a.type === 'text' || b.type === 'text')
     return a.type === 'text' && b.type === 'text' && a.value === b.value;
   if (a.type !== 'element' || b.type !== 'element') return false;
   if (a.ns !== b.ns || a.local !== b.local || a.attrs.length !== b.attrs.length) return false;
+  count?.(a.attrs.length * (b.attrs.length + 1) + 2 * a.children.length);
   for (const x of a.attrs)
     if (!b.attrs.some((y) => y.ns === x.ns && y.local === x.local && y.value === x.value))
       return false;
   if (a.children.length !== b.children.length) return false;
   for (let i = 0; i < a.children.length; i += 1)
-    if (!sameNode(a.children[i]!, b.children[i]!)) return false;
+    if (!sameNode(a.children[i]!, b.children[i]!, count)) return false;
   return true;
 }
 
@@ -68,10 +83,12 @@ export function sameNode(a: Node, b: Node): boolean {
  * The cells of a row that hold content other than a cell format, in order: a cell with only
  * `@r` and `@s` holds no value and no formula, so it is left out.
  */
-function contentCells(row: Element | null | undefined): Element[] {
+function contentCells(row: Element | null | undefined, count?: SlotCount): Element[] {
   const out: Element[] = [];
+  count?.(row?.children.length ?? 0);
   for (const n of row?.children ?? []) {
     if (n.type !== 'element' || n.kind !== 'cell') continue;
+    count?.(n.attrs.length);
     if (
       n.children.length > 0 ||
       n.attrs.some((a) => a.ns !== '' || (a.local !== 'r' && a.local !== 's'))
@@ -82,12 +99,13 @@ function contentCells(row: Element | null | undefined): Element[] {
 }
 
 /** Whether two cells are equal when their `@s` is ignored. */
-function sameContent(a: Element, b: Element): boolean {
+function sameContent(a: Element, b: Element, count?: SlotCount): boolean {
+  count?.(a.attrs.length + b.attrs.length);
   const strip = (e: Element): Element => ({
     ...e,
     attrs: e.attrs.filter((x) => !(x.ns === '' && x.local === 's')),
   });
-  return sameNode(strip(a), strip(b));
+  return sameNode(strip(a), strip(b), count);
 }
 
 /**
@@ -98,14 +116,18 @@ function sameContent(a: Element, b: Element): boolean {
  */
 export function rowChange(
   before: Element | null | undefined,
-  after: Element | null | undefined
+  after: Element | null | undefined,
+  count?: SlotCount
 ): { readonly value: boolean; readonly formula: boolean } {
-  const a = contentCells(before);
-  const b = contentCells(after);
+  const a = contentCells(before, count);
+  const b = contentCells(after, count);
   let same = a.length === b.length;
-  for (let i = 0; same && i < a.length; i += 1) same = sameContent(a[i]!, b[i]!);
+  for (let i = 0; same && i < a.length; i += 1) same = sameContent(a[i]!, b[i]!, count);
   if (same) return { value: false, formula: false };
-  return { value: true, formula: rowHasFormula(before) || rowHasFormula(after) };
+  return {
+    value: true,
+    formula: rowHasFormula(before, count) || rowHasFormula(after, count),
+  };
 }
 
 /**
@@ -378,8 +400,27 @@ export function withFullCalcOnLoad(pkg: XlsxPackage): XlsxPackage | undefined {
   const index = workbookIndex(pkg);
   const part = xmlPartOf(pkg, index?.mainPart);
   if (!index || !part) return undefined;
+  const xml = withFullCalcOnLoadPart(part);
+  if (!xml) return undefined;
+  const parts = new Map(pkg.parts);
+  parts.set(part.partName, { kind: 'xml', partName: part.partName, xml });
+  return { parts };
+}
+
+/**
+ * The workbook part `part` with `x:calcPr/@fullCalcOnLoad="1"` (`CT_CalcPr`, Part 1, 18.2.2), or
+ * undefined when it is already set: the same edit as {@link withFullCalcOnLoad}, on the part
+ * alone. The history charge makes the copy that an undo or a redo makes (`history-charge.ts`).
+ */
+export function withFullCalcOnLoadPart(part: XmlPart, count?: SlotCount): XmlPart | undefined {
+  count?.(part.root.children.length);
   const calcPr = child(part.root, 'x:calcPr');
+  if (calcPr) count?.(calcPr.attrs.length);
   if (boolAttr(calcPr, 'fullCalcOnLoad') === true) return undefined;
+  // Find the insertion or replacement index and copy the child list. withAttr also searches
+  // and copies the existing attribute list after the flag check.
+  count?.(2 * part.root.children.length);
+  if (calcPr) count?.(2 * calcPr.attrs.length);
   const ids = new IdSource(part);
   let root: Element;
   if (calcPr) {
@@ -393,10 +434,7 @@ export function withFullCalcOnLoad(pkg: XlsxPackage): XlsxPackage | undefined {
     const el = smlElement(ids, 'calcPr', 'workbook', [plainAttr('fullCalcOnLoad', '1')]);
     root = withChild(part.root, at, el, true);
   }
-  const parts = new Map(pkg.parts);
-  const xml: XmlPart = { partName: part.partName, root, nextId: ids.next };
-  parts.set(part.partName, { kind: 'xml', partName: part.partName, xml });
-  return { parts };
+  return { partName: part.partName, root, nextId: ids.next };
 }
 
 /**

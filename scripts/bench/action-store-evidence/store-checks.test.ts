@@ -1,6 +1,6 @@
-// The store evidence (change `workbook-action-performance`, tasks 1.2, 1.3, 2.2 and 2.3): every
-// consumer at the covered functions, of the store and of the layout, has a verified check with
-// its calls and a fault control,
+// The store evidence (change `workbook-action-performance`, tasks 1.2, 1.3, 2.2, 2.3, 4.3 and 4.4):
+// every consumer at the covered functions, of the store, the layout, the automation host and the
+// server runtime, has a verified check with its calls and a fault control,
 // and the verifier refuses a missing record, an unverified outcome, a missing call, a check
 // without a fault control, and a site that no check covers. The input digest covers the
 // executed calls: an input that keeps the outcome still changes the digest.

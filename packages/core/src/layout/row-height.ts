@@ -52,6 +52,9 @@ import {
 import { cellSharedStringIndex } from '../cascade/values.ts';
 import { autoRowHeight, fontPixels, type GridProfile } from './metrics.ts';
 import { mergeAt, type MergeIndex } from './panes.ts';
+// Defined as `true` in the package build, so each work count below is dead code there
+// (`work-probe.ts`).
+declare const __XLSX_SHIPPING__: true | undefined;
 
 /**
  * Whether a cell format breaks its text into lines at the cell width: `x:alignment/@wrapText`, or
@@ -351,10 +354,10 @@ export function rowAutoHeight(
     if (hit && hit.token === token && (hit.itemsToken === itemsToken || sameItems(hit, items))) {
       hit.itemsToken = itemsToken;
       if (hit.maxItem > maxItem) maxItem = hit.maxItem;
-      rowsCached += 1;
+      if (typeof __XLSX_SHIPPING__ === 'undefined') rowsCached += 1;
       return hit.height;
     }
-    rowsMeasured += 1;
+    if (typeof __XLSX_SHIPPING__ === 'undefined') rowsMeasured += 1;
     let tallest = defaultHeight;
     let col = -1;
     let indexes: number[] | undefined;

@@ -1,8 +1,9 @@
 // The shared parts of the evidence modules of the action inventory (change
-// `workbook-action-performance`, tasks 1.2, 1.3 and 2.2): the shape of one check, the consumer ID
-// of a site, and the workbook helpers. Each focused module (`clear-checks.ts`, `edit-checks.ts`,
-// `save-checks.ts`, `layout-checks.ts`) gives its cases and the consumer IDs that they cover, and
-// `store-checks.ts` runs and verifies them all. A module reads no file and no private data.
+// `workbook-action-performance`, tasks 1.2, 1.3, 2.2, 4.3 and 4.4): the shape of one check, the
+// consumer ID of a site, and the workbook helpers. Each focused module (`clear-checks.ts`,
+// `edit-checks.ts`, `save-checks.ts`, `layout-checks.ts`, `geometry-checks.ts`,
+// `history-checks.ts` and `automation-checks.ts`) gives its cases and the consumer IDs that they
+// cover, and `store-checks.ts` runs and verifies them all. A module reads no file and no private data.
 
 import type { PackagePart, XlsxPackage } from '../../../packages/core/src/store/package/package.ts';
 import type { XmlPart } from '../../../packages/core/src/store/package/tree.ts';

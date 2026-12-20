@@ -101,7 +101,7 @@ Proxies end with their run. Use each proxy only in the run that made it. A proxy
 | `NotSupported` | The member, mode, or value is outside the subset, or the content of the workbook cannot take the change. |
 | `ItemNotFound` | No worksheet has that name. |
 | `InvalidObjectPath` | The object is a null object, its worksheet is gone, or its run ended. |
-| `ResourceLimitExceeded` | The range or the batch is too large, or the file exceeds a cap of the bounded parse. |
+| `ResourceLimitExceeded` | The range or the batch is too large, the file exceeds a cap of the bounded parse, or the undo or redo step of the batch needs more than the undo history keeps (`sync.history-limit`). |
 | `StaleDocument` | The workbook changed after this context read it. Read again, then decide again. |
 | `InvalidRequestContext` | The context was used after its run. |
 | `RuntimeDisposed` | The runtime was disposed. |

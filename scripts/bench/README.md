@@ -56,6 +56,8 @@ The policy job compares the default cases with the base commit in a separate dir
 
 On a quiet machine, use `bun scripts/bench/action-response/run.ts response --self-test --enforce-timing` to fail a standalone input that takes 200 ms or more to show the first correct frame. The timing report needs 20 equivalent samples for p95 and 100 for p99. For example, select `--adapters react --profiles production --cases input.suffix --samples 100` on the `response` command to measure both percentiles for one case.
 
+A shipped build holds no work counter, no state of a test recorder and no stack capture. Guard each count, and each call that only records, with `typeof __XLSX_SHIPPING__ === 'undefined'`. The test `scripts/bench/action/bundle-exclusion.test.ts` checks the shipping bundles of the core entries, and `bun run check:package-artifacts` checks the built files. Both read `scripts/lib/shipped-diagnostics.mjs`. It finds the state of each `*TestRecorder` function in the sources, so a new recorder needs no list entry.
+
 ### Review a change to an action
 
 1. Find the first change in owner, caller, phase, read, mode or count. Reproduce the action with the reported arguments.
@@ -149,10 +151,10 @@ MEMORY_SNAPSHOTS=1 bun run bench:memory:browser -- --workbooks grid --rows 2000
 The `Speed bench` workflow (`.github/workflows/bench.yml`) runs `bench:edit` on each pull request and on its base commit. The base commit is the tip of `main` that the merge ref of the pull request is built on, and it runs its own copy of the bench. The rounds are interleaved: head, base, base, head, two times, each with 10 timed runs. Then `edit-bench-comment.ts` writes one pull request comment, and the job updates that comment after each push. The comment gives these values:
 
 - The median time of each step on both commits, as the mean of the round medians, and the change in percent.
-- The p95 time of each step on the head, as the mean of the round p95 values.
+- The p95 time of each step on the head, as the mean of the round p95 values. A p95 needs 20 samples in each round, so with 10 timed runs the comment shows insufficient samples.
 - The work counters that changed.
 
-The `open` step runs once in each round, so its value comes from one sample in each round.
+The `open` step runs once in each round, so its value comes from one sample in each round, and it has no p95. The edit bench and the browser bench label a p95 of fewer than 20 samples insufficient, as the action checks do.
 
 The times are information only, because a shared runner is noisy. So no time fails the job. A change inside 5%, or inside the spread of the round medians of a step, shows as within noise. A slower change of more than 20% that is not within noise gets a warning. A head round fails the job when it fails as a local run does: for example, when a step does work in proportion to the sheet. A base round that fails is left out of the comment. If the install or the worktree of the base commit fails, the job fails.
 

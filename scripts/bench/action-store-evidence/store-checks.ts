@@ -2,8 +2,10 @@
 // `workbook-action-performance`, tasks 1.2 and 1.3, and its diagnostic contract). Each check runs
 // one checked production function on a generated workbook, and records the exact result and the
 // exact work that the function did. The work comes from the work probe of the store
-// (`packages/core/src/store/work-probe.ts`) and from `sheetIndexTestRecorder`, and from a count
-// of the calls that the check makes. The checks are a fixed list. They read no file and no
+// (`packages/core/src/store/work-probe.ts`), from `sheetIndexTestRecorder`, from the counters of
+// the automation host (`hostWorkTestRecorder`, as `host*`) and of the protection checks
+// (`protectionWorkTestRecorder`, as `protection*`), and from a count of the calls that the check
+// makes. The checks are a fixed list. They read no file and no
 // private data, and they run no code that is not in this repository.
 //
 // A record names the consumer ID of the inventory, never a fingerprint: the caller resolves the
@@ -69,6 +71,10 @@ import { EDIT_CASES, EDIT_CONSUMERS } from './edit-checks.ts';
 import { SAVE_CASES, SAVE_CONSUMERS } from './save-checks.ts';
 import { LAYOUT_CASES, LAYOUT_CONSUMERS } from './layout-checks.ts';
 import { GEOMETRY_CASES, GEOMETRY_CONSUMERS } from './geometry-checks.ts';
+import { HISTORY_CASES, HISTORY_CONSUMERS } from './history-checks.ts';
+import { AUTOMATION_CASES, AUTOMATION_CONSUMERS } from './automation-checks.ts';
+import { hostWorkTestRecorder } from '../../../packages/core/src/automation/host-memo.ts';
+import { protectionWorkTestRecorder } from '../../../packages/core/src/store/store/sheet-protection.ts';
 
 /** One executed check of one consumer site. */
 export interface StoreCheck {
@@ -148,6 +154,8 @@ export const STORE_CONSUMERS: Readonly<Record<string, readonly string[]>> = {
   ...SAVE_CONSUMERS,
   ...LAYOUT_CONSUMERS,
   ...GEOMETRY_CONSUMERS,
+  ...HISTORY_CONSUMERS,
+  ...AUTOMATION_CONSUMERS,
 };
 
 export type { StoreCase };
@@ -495,6 +503,8 @@ export const STORE_CASES: readonly StoreCase[] = [
   ...SAVE_CASES,
   ...LAYOUT_CASES,
   ...GEOMETRY_CASES,
+  ...HISTORY_CASES,
+  ...AUTOMATION_CASES,
 ];
 
 /** The allowlist of check IDs, in run order. */
@@ -605,6 +615,10 @@ export function storeChecks(cases: readonly StoreCase[] = STORE_CASES): StoreChe
   const tables = tableWorkTestRecorder();
   const definitions = tableDefinitionCacheTestHooks();
   const sheets = tableSheetCacheTestHooks();
+  // The counters of the automation host and of the protection checks, as `host*` and
+  // `protection*` calls.
+  const host = hostWorkTestRecorder();
+  const protection = protectionWorkTestRecorder();
   const out: StoreCheck[] = [];
   for (const k of cases) {
     const bytes = k.books.map(buildXlsx);
@@ -626,6 +640,8 @@ export function storeChecks(cases: readonly StoreCase[] = STORE_CASES): StoreChe
     definitions.clear();
     sheets.clear();
     tables.reset();
+    host.reset();
+    protection.reset();
     let actual: string;
     let observed: Record<string, number> = {};
     try {
@@ -635,6 +651,13 @@ export function storeChecks(cases: readonly StoreCase[] = STORE_CASES): StoreChe
       for (const name of workCounterNames()) observed[name] = work[name];
       const tableWork = tables.snapshot();
       for (const name of TABLE_COUNTERS) observed[`table.${name}`] = tableWork[name];
+      for (const [prefix, counters] of [
+        ['host', host],
+        ['protection', protection],
+      ] as const)
+        for (const key of Object.keys(counters) as (keyof typeof counters)[])
+          if (typeof counters[key] === 'number')
+            observed[prefix + key.charAt(0).toUpperCase() + key.slice(1)] = counters[key];
       const pinned: Record<string, number> = {};
       for (const name of Object.keys(k.expected.work)) pinned[name] = observed[name] ?? Number.NaN;
       actual = outcome(result, pinned);

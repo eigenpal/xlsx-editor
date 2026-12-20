@@ -430,3 +430,49 @@ describe('two worksheet entries that name one part', () => {
     expect(okValue(host.execute({ operations: [byId] }))).toEqual(list[0]);
   });
 });
+
+describe('a history limit applies to the whole write batch', () => {
+  // The host writes all x:c values (CT_Cell, ECMA-376 Part 1, 18.3.1.4) together.
+  // An undo limit belongs to that transaction. No individual cell is invalid.
+  const write = (address: string, size: number): AutomationOperation => ({
+    op: 'writeValues',
+    sheet: { name: 'Data' },
+    address,
+    values: [Array.from({ length: size }, (_, i) => ({ type: 'number' as const, value: i + 1 }))],
+  });
+  const small = write('A1', 1);
+  const large = write('A2:J2', 10);
+  const before = read('A1', true, false);
+  const batch = (operations: AutomationOperation[]) => {
+    const decoded = readXlsx(buildXlsx({ sheets: [{ name: 'Data', rows: '' }] }));
+    if (!decoded.ok) throw new Error('test workbook');
+    const store = new WorkbookDocumentStore(decoded.pkg, { historyByteLimit: 4000 });
+    const host = createStoreAutomationHost(store);
+    const recorder = hostWorkTestRecorder();
+    recorder.reset();
+    const response = host.execute({ operations });
+    expect(recorder.searches).toBe(0);
+    if (!response.ok) {
+      expect(store.package).toBe(decoded.pkg);
+      expect(store.revision).toBe(0);
+      expect(store.canUndo).toBe(false);
+    }
+    return response;
+  };
+  test('a small transaction fits', () => {
+    expect(batch([small]).ok).toBe(true);
+  });
+  test('reports the batch refusal at the first write without searching valid prefixes', () => {
+    for (const writes of [[large], [large, small], [small, large]]) {
+      for (const reads of [[], [before]]) {
+        const result = batch([...reads, ...writes]);
+        expect(result.ok).toBe(false);
+        expect(result.results).toMatchObject([
+          ...reads.map(() => ({ status: 'skipped' })),
+          { status: 'error', error: { code: 'transaction-refused', detail: 'history-limit' } },
+          ...writes.slice(1).map(() => ({ status: 'skipped' })),
+        ]);
+      }
+    }
+  });
+});

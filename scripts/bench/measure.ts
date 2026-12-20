@@ -8,9 +8,14 @@
 // window is 10 samples, or a third of the samples when there are fewer than 30. Here it is always
 // 10, so the values of a window always hold 10 samples, and a step with fewer than 20 samples
 // gets no window row. The default runs give 60 or more samples of each edit step.
+// A p95 needs 20 samples (`MIN_SAMPLES` in `action-report/limits.ts`; change
+// `workbook-action-performance`, design.md, "Initial measurements and missing counters": "Collect
+// at least 20 observations for p95 and 100 for p99. Label smaller samples insufficient"). With
+// fewer, `p95` gives null and the table labels the value insufficient.
 // `growthOf` and `leaksOf` follow the verdict of PPTX Editor's `e2e/memory.bench.ts` at d4502552
 // (EigenPal).
 
+import { MIN_SAMPLES } from './action-report/limits.ts';
 import type { Resources } from './memory-probe.ts';
 
 export type Mode = 'open' | 'edit' | 'scroll' | 'memory';
@@ -43,8 +48,9 @@ export const median = (xs: readonly number[]): number => {
   const s = [...xs].sort((a, b) => a - b);
   return s[Math.floor(s.length / 2)] ?? 0;
 };
-/** The p95, at the rank of DOCX Editor's `summarize`. */
-export const p95 = (xs: readonly number[]): number => {
+/** The p95, at the rank of DOCX Editor's `summarize`, or null with fewer than 20 samples. */
+export const p95 = (xs: readonly number[]): number | null => {
+  if (xs.length < MIN_SAMPLES.p95) return null;
   const s = [...xs].sort((a, b) => a - b);
   return s[Math.max(0, Math.ceil(s.length * 0.95) - 1)] ?? 0;
 };
@@ -204,7 +210,23 @@ const EDIT_STEPS: readonly string[] = ['begin', 'type', 'commit'];
 /** One value of the table of the browser bench. */
 export interface Value {
   metric: string;
-  value: number;
+  /** Null for a statistic with too few samples: insufficient. */
+  value: number | null;
+  /** The samples of a statistic with too few of them. */
+  samples?: number;
+}
+
+/** The p95 value of `kind`, or a null value with the samples when they are too few. */
+function p95Value(kind: string, xs: readonly number[]): Value {
+  const value = p95(xs);
+  const metric = `${kind} p95 ms`;
+  return value === null ? { metric, value, samples: xs.length } : { metric, value };
+}
+
+/** The text of a value in the table: a number, or the label of too few samples. */
+export function valueText(v: Value): string {
+  if (v.value !== null) return String(Math.round(v.value * 10) / 10);
+  return `insufficient (${v.samples ?? 0} of ${MIN_SAMPLES.p95} samples)`;
 }
 
 /** The values of a row, in the order of the table. */
@@ -213,11 +235,10 @@ export function valuesOf(mode: Mode, row: Row): Value[] {
   // The memory mode times its edits only to wait for them: the edit mode measures them.
   const timed = mode === 'memory' ? [] : Object.entries(row.samples);
   for (const [kind, xs] of timed) {
-    out.push(
-      { metric: `${kind} median ms`, value: median(xs) },
-      { metric: `${kind} p95 ms`, value: p95(xs) },
-      { metric: `${kind} max ms`, value: Math.max(...xs) }
-    );
+    out.push({ metric: `${kind} median ms`, value: median(xs) }, p95Value(kind, xs), {
+      metric: `${kind} max ms`,
+      value: Math.max(...xs),
+    });
     const windows = EDIT_STEPS.includes(kind) ? windowsOf(xs) : undefined;
     if (windows)
       out.push(

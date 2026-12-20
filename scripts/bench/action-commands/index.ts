@@ -75,6 +75,9 @@ export const UNEXERCISED_COUNTERS: ReadonlyMap<ActionCounter, string> = new Map(
   ['rowAxisBlocksCopied', 'no recorded command changes the size of an edited row'],
   ['rowAxisSegmentsCopied', 'no recorded command changes the size of an edited row'],
   ['rowAxisReferencesCopied', 'no recorded command changes the size of an edited row'],
+  // The history drops entries only past 200 entries or its byte limit. A recorded sequence is
+  // short and small; `history-retention.test.ts` (`store/__tests__/`) exercises the drops.
+  ['historyEvictions', 'no recorded sequence passes a history limit'],
 ]);
 
 /** The spec and pins of a fixture ID. Throws for an unknown ID. */

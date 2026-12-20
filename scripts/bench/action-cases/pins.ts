@@ -85,6 +85,8 @@ export const GRID_500: CasePins = {
     structureSheetVisits: 1,
     childListCopies: 3,
     childNodesCopied: 509,
+    historyChargeNodes: 8,
+    historyChargeSlots: 40,
     rowDeltaRecords: 1,
     rowDeltaChanges: 1,
     sheetIndexDeltas: 1,
@@ -124,6 +126,8 @@ export const GRID_500: CasePins = {
     structureSheetVisits: 1,
     childListCopies: 3,
     childNodesCopied: 509,
+    historyChargeNodes: 8,
+    historyChargeSlots: 44,
     rowDeltaRecords: 1,
     rowDeltaChanges: 1,
     sheetIndexDeltas: 1,
@@ -169,6 +173,8 @@ export const GRID_500: CasePins = {
     structureSheetVisits: 1,
     childListCopies: 2,
     childNodesCopied: 506,
+    historyChargeNodes: 8,
+    historyChargeSlots: 44,
     rowDeltaRecords: 1,
     rowDeltaChanges: 1,
     sheetIndexDeltas: 1,
@@ -206,6 +212,8 @@ export const GRID_500: CasePins = {
     structureSheetVisits: 1,
     childListCopies: 2,
     childNodesCopied: 506,
+    historyChargeNodes: 8,
+    historyChargeSlots: 44,
     rowDeltaRecords: 1,
     rowDeltaChanges: 1,
     sheetIndexDeltas: 1,
@@ -310,6 +318,7 @@ export const FORMULAS: CasePins = {
     workbookFormulaChecks: 0,
     formulaScans: 0,
     columnSetCells: 10,
+    historyChargeSlots: 52,
   },
   commitText: {
     ...GRID_500.commitText,
@@ -328,6 +337,7 @@ export const FORMULAS: CasePins = {
     workbookFormulaChecks: 0,
     formulaScans: 0,
     columnSetCells: 10,
+    historyChargeSlots: 56,
   },
   select: {
     ...GRID_500.select,
@@ -353,6 +363,7 @@ export const FORMULAS: CasePins = {
     workbookFormulaChecks: 0,
     formulaScans: 0,
     columnSetCells: 10,
+    historyChargeSlots: 56,
   },
   redo: {
     ...GRID_500.redo,
@@ -370,6 +381,7 @@ export const FORMULAS: CasePins = {
     workbookFormulaChecks: 0,
     formulaScans: 0,
     columnSetCells: 10,
+    historyChargeSlots: 56,
   },
   refusal: {
     layoutLooked: 201,
@@ -417,6 +429,8 @@ export const FORMULAS: CasePins = {
     touchedDeltaMisses: 1,
     rowAxisBuilds: 1,
     rowAxisFallbacks: 1,
+    historyChargeNodes: 3503,
+    historyChargeSlots: 27019,
   },
 };
 
@@ -458,6 +472,7 @@ export const LAYOUT: CasePins = {
     sortedKeysEntries: 0,
     childNodesCopied: 514,
     columnSetCells: 10,
+    historyChargeSlots: 52,
   },
   commitText: {
     ...GRID_500.commitText,

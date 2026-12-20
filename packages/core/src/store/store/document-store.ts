@@ -23,8 +23,8 @@
 //   and a selection keeps its anchor and its focus corner, which DOCX Editor's `SelectionMark`
 //   (docx-editor/packages/core/src/store/store/tree-store.ts) does not keep, because a grid
 //   range needs the corner that Shift+Arrow extends.
-// - No `replaceParts` and no constructor options: nothing replaces whole parts, and listener
-//   errors go to the host's `reportError`.
+// - No `replaceParts`: nothing replaces whole parts, and listener errors go to the host's
+//   `reportError`. The one constructor option is the history byte limit.
 // - A transaction outside the history (`system`, or `recordsHistory: false`) clears both
 //   stacks: the inverse ops of older entries were made against a package that no longer
 //   holds, and one of them could restore a shorter styles part under a cell that this
@@ -38,6 +38,20 @@
 //   date (ECMA-376 Part 1, 18.10.1.67), and leaves the live package, the revision, and the history
 //   as they were. To compare content with the opened workbook, the store keeps the opened package
 //   only when it holds a pivot cache definition part.
+// - The history is bounded by entries (`HISTORY_LIMIT`) and by the charged bytes of both stacks
+//   together (`historyByteLimit`; change `workbook-action-performance`, task 4.3). Each entry
+//   keeps the charge of what its inverse ops hold and the package after it does not share
+//   (`history-charge.ts`). A new entry, and an entry that undo or redo moves to the other
+//   stack, gets its charge again, because its inverse ops are new. An entry is never kept in
+//   part. An entry whose own charge passes the limit, on either stack and after later moves, is
+//   refused with `history-limit` before anything changes. The charge keeps room for the stale
+//   flag that a later edit can set in the workbook part that the entry holds (`staleRoom`). When the limits are passed, the oldest
+//   undo entries go first, then the farthest redo entries. Normally the entry that just moved
+//   stays, so each entry that commits can be undone and redone. Two exceptions drop a kept
+//   entry. The entry that created the shared string table is charged for the items that later
+//   edits append, and goes as the oldest when that passes the limit. The limit never refuses an
+//   undo or a redo: a moved entry that holds more than its charge at commit and no longer fits
+//   is dropped, with the entries beyond it on the stack that it would join.
 // The store holds no session state in the tree: history lives here, and so do the part names of
 // the package that the store opened. A sheet whose part is not among them is a sheet that an add
 // op of the session made, which the sheet ops can rename and delete in a workbook whose content
@@ -48,6 +62,13 @@
 
 import type { XlsxPackage } from '../package/package.ts';
 import { applyOps, type HistoryOp, type OpRejection, type WorkbookOp } from './ops.ts';
+import { inverseCharge, holdsSharedStrings, sharedStringsGrowth } from './history-charge.ts';
+import {
+  defaultHistoryByteLimit,
+  movedCharge,
+  noteHistory,
+  type HistoryCharge,
+} from './history-record.ts';
 import { partNamesOf } from '../structure/blockers.ts';
 import { touchedPartViolation } from './part-checks.ts';
 import { reportListenerError } from './listener-error.ts';
@@ -56,6 +77,9 @@ import { carryRowFacts } from './row-fact-carry.ts';
 import { sheetByName, sheetNameKey, workbookIndex } from '../workbook/workbook-index.ts';
 import type { RangeBox } from './clear-range.ts';
 import { holdsPivotCache, pivotSaveCopy } from '../pivot/pivot-invalidation.ts';
+// Defined as `true` in the package build, so each work count below is dead code there
+// (`work-probe.ts`).
+declare const __XLSX_SHIPPING__: true | undefined;
 
 /** What made a transaction. */
 export type TransactOrigin = 'user' | 'undo' | 'redo' | 'system';
@@ -216,6 +240,8 @@ function referenceEditOf(ops: readonly WorkbookOp[]): ReferenceEdit | undefined 
 interface HistoryEntry {
   /** The ops that undo the entry, in the order to apply them. */
   readonly inverse: readonly HistoryOp[];
+  /** The charged bytes of what the entry holds now (`inverseCharge`, `undo`). */
+  readonly charge: number;
   /** What an undo or a redo of the entry changes again for the text of a formula. */
   readonly references?: ReferenceEdit;
   readonly label?: string;
@@ -223,6 +249,13 @@ interface HistoryEntry {
   readonly selectionBefore?: HistorySelection;
   readonly selectionAfter?: HistorySelection;
 }
+
+/** The most that an entry holds on either stack, after any number of moves (`inverseCharge`). */
+const largest = (c: HistoryCharge): number =>
+  Math.max(c.undo, c.redo, c.again, c.redoAgain) + c.staleRoom;
+
+/** The most that an entry holds on the redo stack, after any number of moves (`inverseCharge`). */
+const largestRedo = (c: HistoryCharge): number => Math.max(c.redo, c.redoAgain) + c.staleRoom;
 
 /** The sheet and the selections of an entry, the selections copied, when they are present. */
 function selectionsOf(s: {
@@ -264,6 +297,65 @@ function unknownHistorySheet(
 
 const HISTORY_LIMIT = 200;
 
+/**
+ * The default limit of the history of a store, in charged bytes: 256 MiB, for one editor in one
+ * page. The charge estimates the heap bytes that the inverse ops of the undo and redo entries
+ * hold and the current workbook does not share (method 1, calibrated against measured heap; see
+ * `WorkbookDocumentStoreOptions.historyByteLimit`). It is an estimate, not a measured size.
+ *
+ * @public
+ */
+export const HISTORY_BYTES_STANDALONE = 256 * 2 ** 20;
+
+/**
+ * The history limit for a store that a connected server keeps for each session, in charged
+ * bytes: 64 MiB. Pass it as `historyByteLimit`.
+ *
+ * @public
+ */
+export const HISTORY_BYTES_CONNECTED = 64 * 2 ** 20;
+
+/**
+ * The options of a {@link WorkbookDocumentStore}.
+ *
+ * @public
+ */
+export interface WorkbookDocumentStoreOptions {
+  /**
+   * The most charged bytes that the undo and redo entries together keep:
+   * {@link HISTORY_BYTES_STANDALONE} when omitted, {@link HISTORY_BYTES_CONNECTED} for a
+   * connected session. A finite number above 0, else the constructor throws a `RangeError`.
+   *
+   * The history keeps at most 200 entries and this many charged bytes. An entry is never kept
+   * in part. A transaction whose entry would pass the limit on either stack, now or after later
+   * undo and redo steps, is refused with `history-limit`, and nothing changes. When a new entry,
+   * or an entry that undo or redo moves to the other stack, passes a limit, the oldest undo
+   * entries are dropped first, then the farthest redo entries. Normally the entry that just
+   * moved stays, so the next undo or redo is available, and each entry that commits can be
+   * undone and redone within the limit.
+   *
+   * Two exceptions drop an entry that the history kept:
+   *
+   * - The undo of the edit that created the shared string table removes the table, so that
+   *   entry holds, after its undo, the items that later edits appended, which their undos keep.
+   *   Each later edit adds its items to that charge. When the charge passes the limit, the edit
+   *   drops that entry and the older undo entries as the oldest, before it commits.
+   * - The limit never refuses an undo or a redo. If a moved entry holds more than its charge at
+   *   commit and no longer fits, the step applies. Then the history drops that entry, which
+   *   cannot be undone or redone again, and the entries beyond it on the stack that it would
+   *   join, which no longer apply without it.
+   *
+   * The charge of an entry estimates the heap bytes that it holds and the workbook does not
+   * share: row elements of an earlier revision, earlier parts after a structural, merge, width
+   * or format edit, and its label, selections and reference edit. Content that both revisions
+   * share is not charged, and content that several ops of the entry hold is charged once, so
+   * entries that edit the same rows are charged for what each one replaced. The estimate counts
+   * elements, attributes, text, strings and lists by a fixed model, times 1.25. It is not a
+   * measured size, and a runtime can retain more.
+   */
+  readonly historyByteLimit?: number;
+}
+
 /** Whether every named part holds the same content in `a` and `b` (bytes by identity). */
 function sameParts(a: XlsxPackage, b: XlsxPackage, names: readonly string[]): boolean {
   return names.every((name) => {
@@ -294,15 +386,102 @@ export class WorkbookDocumentStore {
   #revision = 0;
   #undo: HistoryEntry[] = [];
   #redo: HistoryEntry[] = [];
+  /** The charged bytes of the undo and redo entries together. */
+  #historyBytes = 0;
+  readonly #historyByteLimit: number;
+  /**
+   * The most that each undo entry that created the shared string table holds on the redo stack
+   * after any number of moves (`largestRedo`), with the items that later edits appended
+   * (`#reserveSharedStrings`).
+   */
+  #tableRedo = new WeakMap<HistoryEntry, number>();
   #listeners = new Set<(change: StoreChange) => void>();
   #axisEdits = 0;
   #sheetEdits = new Map<string, number>();
   #orderEdits = 0;
 
-  constructor(pkg: XlsxPackage) {
+  constructor(pkg: XlsxPackage, options: WorkbookDocumentStoreOptions = {}) {
+    // Only an omitted limit takes the default: `null` and every other value are checked.
+    const limit =
+      options.historyByteLimit === undefined
+        ? defaultHistoryByteLimit(HISTORY_BYTES_STANDALONE)
+        : options.historyByteLimit;
+    if (typeof limit !== 'number' || !Number.isFinite(limit) || limit <= 0)
+      throw new RangeError('historyByteLimit is a finite number above 0');
+    this.#historyByteLimit = limit;
     this.#pkg = pkg;
     this.#openedParts = partNamesOf(pkg);
     this.#opened = holdsPivotCache(pkg) ? pkg : undefined;
+  }
+
+  /** Clears both history stacks. */
+  #clearHistory(): void {
+    this.#undo = [];
+    this.#redo = [];
+    this.#historyBytes = 0;
+    if (typeof __XLSX_SHIPPING__ === 'undefined') noteHistory(this, 0, 0, 0);
+  }
+
+  /**
+   * Drops entries until the history is within its limits: the oldest undo entries first, then
+   * the farthest redo entries. `keep` is the entry that just moved or was added; it is never
+   * dropped, and its own charge is within the byte limit. `dropped` counts the entries that the
+   * caller dropped before.
+   */
+  #fitHistory(keep: HistoryEntry | undefined, dropped = 0): void {
+    let evicted = dropped;
+    const over = () =>
+      this.#historyBytes > this.#historyByteLimit || this.#undo.length > HISTORY_LIMIT;
+    while (over() && this.#undo.length > 0 && this.#undo[0] !== keep) {
+      this.#historyBytes -= this.#undo.shift()!.charge;
+      evicted += 1;
+    }
+    while (
+      this.#historyBytes > this.#historyByteLimit &&
+      this.#redo.length > 0 &&
+      this.#redo[0] !== keep
+    ) {
+      this.#historyBytes -= this.#redo.shift()!.charge;
+      evicted += 1;
+    }
+    if (typeof __XLSX_SHIPPING__ === 'undefined')
+      noteHistory(this, this.#historyBytes, this.#undo.length + this.#redo.length, evicted);
+  }
+
+  /**
+   * Adds the items that a new edit appends to the shared string table of `after` to the redo
+   * charge of each undo entry that created the table (`#tableRedo`): that undo removes the
+   * table, so its redo entry holds the table with those items, which the undos of later edits
+   * keep. When that charge passes the byte limit, the entry and the older undo entries are
+   * dropped now, as the oldest, and not at a later undo; it returns how many. So each undo and
+   * redo that the store reports stays within the limit.
+   */
+  #reserveSharedStrings(after: XlsxPackage): number {
+    let growth: number | undefined;
+    for (let i = this.#undo.length - 1; i >= 0; i -= 1) {
+      const e = this.#undo[i]!;
+      const redo = this.#tableRedo.get(e);
+      if (redo === undefined) continue;
+      growth ??= sharedStringsGrowth(this.#pkg, after);
+      if (growth === 0) return 0;
+      this.#tableRedo.set(e, redo + growth);
+      if (redo + growth <= this.#historyByteLimit) continue;
+      const gone = this.#undo.splice(0, i + 1);
+      for (const g of gone) this.#historyBytes -= g.charge;
+      return gone.length;
+    }
+    return 0;
+  }
+
+  /** The refusal of an entry whose own charge, in either direction, passes the limit. */
+  #tooLarge(charge: number): TransactResult {
+    return {
+      ok: false,
+      rejection: {
+        code: 'history-limit',
+        detail: `the undo entry needs about ${charge} bytes, and the history keeps at most ${this.#historyByteLimit}`,
+      },
+    };
   }
 
   /** The current package. Reference-stable until the next commit. */
@@ -465,20 +644,34 @@ export class WorkbookDocumentStore {
     if (r.pkg === this.#pkg) return { ok: true, revision: this.#revision };
     const records = options.recordsHistory ?? origin === 'user';
     const references = referenceEditOf(ops);
+    const meta = {
+      ...(references ? { references } : {}),
+      ...(options.label ? { label: options.label } : {}),
+      ...selectionsOf(options),
+    };
+    // The charge of the new entry on both stacks, before anything changes. An entry that the
+    // history cannot keep complete as an undo entry, or after later undo and redo steps, is
+    // refused: so each entry that commits can be undone and redone within the limit, except for
+    // the two drops that `historyByteLimit` names.
+    const charge = records ? inverseCharge(r.inverse, r.pkg, meta) : undefined;
+    if (charge && largest(charge) > this.#historyByteLimit) return this.#tooLarge(largest(charge));
     this.#countReferenceEdit(references);
-    if (records) {
-      this.#undo.push({
+    if (charge) {
+      const entry: HistoryEntry = {
         inverse: r.inverse,
-        ...(references ? { references } : {}),
-        ...(options.label ? { label: options.label } : {}),
-        ...selectionsOf(options),
-      });
-      if (this.#undo.length > HISTORY_LIMIT) this.#undo.shift();
+        charge: charge.undo,
+        ...meta,
+      };
+      for (const e of this.#redo) this.#historyBytes -= e.charge;
       this.#redo = [];
+      const dropped = this.#reserveSharedStrings(r.pkg);
+      this.#undo.push(entry);
+      if (holdsSharedStrings(r.inverse, r.pkg)) this.#tableRedo.set(entry, largestRedo(charge));
+      this.#historyBytes += entry.charge;
+      this.#fitHistory(entry, dropped);
     } else {
       // Older inverse ops do not apply on top of a change that has no inverse in the history.
-      this.#undo = [];
-      this.#redo = [];
+      this.#clearHistory();
     }
     return this.#publish(r.pkg, origin, r.parts, [...ops, ...r.effects], options.label);
   }
@@ -505,17 +698,34 @@ export class WorkbookDocumentStore {
       };
     const r = this.#stage(entry.inverse, true);
     if (!r.ok) {
-      this.#undo = [];
-      this.#redo = [];
+      this.#clearHistory();
       return r;
     }
-    from.pop();
-    to.push({
-      inverse: r.inverse,
+    // The moved entry holds new inverse ops: it gets its charge again. Its charge is the later
+    // weight that the entry was admitted with. The limit never refuses a step: an entry that
+    // holds more than that estimate and no longer fits is dropped, with the entries beyond it on
+    // the stack that it would join, which no longer apply without it.
+    const meta = {
       ...(entry.references ? { references: entry.references } : {}),
       ...(entry.label ? { label: entry.label } : {}),
       ...selectionsOf(entry),
-    });
+    };
+    const charge = movedCharge(inverseCharge(r.inverse, r.pkg, meta));
+    from.pop();
+    this.#historyBytes -= entry.charge;
+    if (charge.undo > this.#historyByteLimit) {
+      const dropped = to.length + 1;
+      for (const e of to) this.#historyBytes -= e.charge;
+      to.length = 0;
+      this.#fitHistory(undefined, dropped);
+    } else {
+      const moved: HistoryEntry = { inverse: r.inverse, charge: charge.undo, ...meta };
+      if (origin === 'redo' && holdsSharedStrings(r.inverse, r.pkg))
+        this.#tableRedo.set(moved, largestRedo(charge));
+      to.push(moved);
+      this.#historyBytes += moved.charge;
+      this.#fitHistory(moved);
+    }
     // A step that leaves every part as it was moves the entry and publishes nothing: no
     // revision, so a host's unsaved check stays true to the content. The store keeps the new
     // package, equal in content, so the moved entry's inverse applies to the nodes it names.

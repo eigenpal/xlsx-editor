@@ -719,7 +719,7 @@ export const supportFeatures: readonly SupportFeature[] = [
     category: 'editing',
     status: 'supported',
     notes:
-      'Undo restores the package exactly, one transaction for each step. Undo and redo also restore the selection of the step and show its sheet. The save check covers a saved edit, not a save after an undo.',
+      'Undo restores the package exactly, one transaction for each step. Undo and redo also restore the selection of the step and show its sheet. The history keeps at most 200 steps and at most `HISTORY_BYTES_STANDALONE` (256 MiB) of estimated retained bytes, for the undo and the redo steps together. The estimate counts the content that a step holds and the workbook does not share, once, and its label and selections. It is not a measured heap size. A store made with `historyByteLimit` keeps that limit instead, for example `HISTORY_BYTES_CONNECTED` (64 MiB). A step is never kept in part. An edit whose step needs more than the limit is refused with `history-limit` and changes nothing. The check covers the step on both stacks and after later undo and redo steps. It also keeps room for the `fullCalcOnLoad` flag that a later formula edit can set in the workbook part that the step holds. When the history is full, the oldest undo steps go first, then the farthest redo steps. Normally the step that just moved stays, so each committed step can undo and redo. Two exceptions remove a kept step. The step that created the shared string table also counts the strings that later edits add. When it no longer fits, it goes as the oldest step. And the limit never refuses an undo or a redo. A moved step that holds more than its estimate and no longer fits leaves the history, with the steps beyond it. The save check covers a saved edit, not a save after an undo.',
     evidence: {
       saveVerified: ['basic-values'],
       tests: [
@@ -728,6 +728,10 @@ export const supportFeatures: readonly SupportFeature[] = [
         `${CORE}/store/__tests__/structure-ops.test.ts`,
         `${CORE}/editor/__tests__/toolbar-commands.test.ts`,
         `${CORE}/editor/__tests__/xlsx-editor.test.ts`,
+        `${CORE}/store/__tests__/history-retention.test.ts`,
+        `${CORE}/store/__tests__/history-moves.test.ts`,
+        `${CORE}/store/__tests__/history-effects.test.ts`,
+        `${CORE}/editor/__tests__/history-limit.test.ts`,
       ],
     },
   },

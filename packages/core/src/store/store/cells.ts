@@ -278,13 +278,13 @@ function wrapsValue(n: Element): boolean {
 }
 
 function walkWrapsValue(n: Element): boolean {
-  subtreeWalks += 1;
+  if (typeof __XLSX_SHIPPING__ === 'undefined') subtreeWalks += 1;
   const stack: [Element, number][] = [[n, 0]];
   for (let top = stack.pop(); top; top = stack.pop()) {
     const [el, depth] = top;
     for (const k of el.children) {
       if (k.type !== 'element') continue;
-      subtreeNodes += 1;
+      if (typeof __XLSX_SHIPPING__ === 'undefined') subtreeNodes += 1;
       if (isValueChild(k) || depth >= MAX_DEPTH) return true;
       stack.push([k, depth + 1]);
     }

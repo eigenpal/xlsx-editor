@@ -22,7 +22,8 @@
 // the `sideEffects` value of each package, reads a side-effect import that has no space, and names
 // the build command when a `dist` is missing. Published exports and declarations must be
 // self-contained (docx-editor/scripts/check-package-artifacts.mjs). Adapted from DOCX Editor at
-// commit adf0e178.
+// commit adf0e178. No built file may declare the state of a test recorder or capture a stack
+// (`scripts/lib/shipped-diagnostics.mjs`).
 import { execFileSync } from 'node:child_process';
 import { builtinModules } from 'node:module';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -39,8 +40,11 @@ import {
   sideEffectsProblem,
   unexportedRequestProblem,
 } from './lib/package-artifact-rules.mjs';
+import { recorderState, shippedDiagnostics } from './lib/shipped-diagnostics.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
+// The state that the test recorders read, which no built file may declare (task 4.4).
+const recorders = recorderState(root);
 // Discover publishable packages so new packages cannot bypass artifact checks.
 const packageDirs = readdirSync(path.join(root, 'packages')).filter((directory) => {
   const manifest = path.join(root, 'packages', directory, 'package.json');
@@ -134,6 +138,11 @@ for (const packageDir of packageDirs) {
       )
     ) {
       errors.push(`${path.relative(root, artifact)} includes development work counters`);
+    }
+    if (!isDeclaration) {
+      for (const found of shippedDiagnostics(content, recorders, artifact)) {
+        errors.push(`${path.relative(root, artifact)} includes a diagnostic: ${found}`);
+      }
     }
     if (isDeclaration && exposesWorkspacePath(content)) {
       errors.push(`${path.relative(root, artifact)} exposes a workspace-only source path`);

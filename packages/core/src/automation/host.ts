@@ -118,6 +118,9 @@ import {
   parseRangeAddress,
   type RangeBounds,
 } from './range-address.ts';
+// Defined as `true` in the package build, so each work count below is dead code there
+// (`work-probe.ts`).
+declare const __XLSX_SHIPPING__: true | undefined;
 
 /** The most operations one batch may carry. */
 export const MAX_BATCH_OPERATIONS = 10_000;
@@ -272,12 +275,12 @@ function worksheetOf(directory: WorksheetDirectory, selector: unknown): SheetEnt
     if (typeof s.name === 'string') {
       const name = s.name;
       const found = memoized(directory.found, name, () => {
-        hostWork.names += 1;
+        if (typeof __XLSX_SHIPPING__ === 'undefined') hostWork.names += 1;
         // As the store's `sheetByName`: the one exact match, else the one match without case.
         // The one exact match is also the store's answer when other names match without case.
         const exact = directory.byName.get(name) ?? [];
         if (exact.length === 1) return exact[0];
-        hostWork.folds += 1;
+        if (typeof __XLSX_SHIPPING__ === 'undefined') hostWork.folds += 1;
         const matches = sheetsByKey(directory.index, name).filter(isWorksheet);
         const list = matches.length === 1 ? matches : exact;
         return list.length === 1 ? list[0] : undefined;
@@ -323,7 +326,7 @@ function addressText(entry: SheetEntry, bounds: RangeBounds, memo: ReadMemo): st
   const first = formatCellRef({ row: bounds.top, col: bounds.left });
   const last = formatCellRef({ row: bounds.bottom, col: bounds.right });
   const sheet = memoized(memo.sheets, entry, () => {
-    hostWork.sheets += 1;
+    if (typeof __XLSX_SHIPPING__ === 'undefined') hostWork.sheets += 1;
     return addressSheetText(entry.name);
   });
   return `${sheet}${first === last ? first : `${first}:${last}`}`;
@@ -407,7 +410,7 @@ function formatAt(
   col: number
 ): string {
   const code = memoized(memo.codes, s, () => {
-    hostWork.codes += 1;
+    if (typeof __XLSX_SHIPPING__ === 'undefined') hostWork.codes += 1;
     const { format, problems } = cellFormat(pkg, index, s);
     return problems.some((problem) => FORMAT_PROBLEMS.has(problem.code))
       ? undefined
@@ -429,7 +432,7 @@ function valueOf(
   el: Element,
   ref: string
 ): AutomationCellValue {
-  hostWork.values += 1;
+  if (typeof __XLSX_SHIPPING__ === 'undefined') hostWork.values += 1;
   if (el.children.length > MAX_CELL_CHILDREN)
     refuseWith('resource-limit', 'a cell holds too many elements', 'cell-children', ref);
   if (holdsWrappedValue(el))
@@ -465,7 +468,7 @@ function readRange(
     const rowEl = want.numberFormat ? sheet.rows.get(row) : undefined;
     const rowStyle = rowEl
       ? memoized(memo.rows, rowEl, () => {
-          hostWork.rows += 1;
+          if (typeof __XLSX_SHIPPING__ === 'undefined') hostWork.rows += 1;
           return rowFormat(rowEl);
         })
       : undefined;
@@ -481,7 +484,7 @@ function readRange(
       if (want.numberFormat) {
         const s = el
           ? memoized(memo.styles, el, () => {
-              hostWork.styles += 1;
+              if (typeof __XLSX_SHIPPING__ === 'undefined') hostWork.styles += 1;
               return attr(el, 's');
             })
           : String(rowStyle ?? columnFormatAt(sheet.root, col) ?? 0);
@@ -595,7 +598,7 @@ function writeOps(
   if (merges.length > 0) checkMergedCells(merges, bounds, grid as unknown[][]);
   const ops: WorkbookOp[] = [];
   const guarded = memoized(budget.reads.guarded, part.root, () => {
-    hostWork.guarded += 1;
+    if (typeof __XLSX_SHIPPING__ === 'undefined') hostWork.guarded += 1;
     return readSheetProtection(part.root) !== null;
   });
   for (let r = 0; r < rows; r += 1)
@@ -642,7 +645,7 @@ function cellLocked(
   let s: number;
   if (el) {
     const text = memoized(memo.styles, el, () => {
-      hostWork.styles += 1;
+      if (typeof __XLSX_SHIPPING__ === 'undefined') hostWork.styles += 1;
       return attr(el, 's');
     });
     s = formatIndex(text) ?? 0;
@@ -650,7 +653,7 @@ function cellLocked(
     const rowEl = sheet.rows.get(row);
     const rowStyle = rowEl
       ? memoized(memo.rows, rowEl, () => {
-          hostWork.rows += 1;
+          if (typeof __XLSX_SHIPPING__ === 'undefined') hostWork.rows += 1;
           return rowFormat(rowEl);
         })
       : undefined;
@@ -659,7 +662,7 @@ function cellLocked(
     s = rowStyle ?? columnFormatAt(sheet.root, col) ?? 0;
   }
   return memoized(memo.locks, s, () => {
-    hostWork.locks += 1;
+    if (typeof __XLSX_SHIPPING__ === 'undefined') hostWork.locks += 1;
     return (memo.locker ??= lockReader(pkg, index)).locked(s);
   });
 }
@@ -769,7 +772,7 @@ function firstRefusedWrite(
   let high = writes.length - 1;
   while (low < high) {
     const middle = (low + high) >> 1;
-    hostWork.searches += 1;
+    if (typeof __XLSX_SHIPPING__ === 'undefined') hostWork.searches += 1;
     if (applyOps(pkg, bySheet(writes.slice(0, middle + 1))).ok) low = middle + 1;
     else high = middle;
   }
@@ -868,6 +871,15 @@ export function createStoreAutomationHost(store: WorkbookDocumentStore): Automat
     if (!committed.ok) {
       if (committed.rejection.code === 'stale-revision')
         return fail(writes[0]!.at, 'stale-revision', 'another writer changed the workbook first');
+      // The store charges one undo entry for all writes. A prefix can fit where the whole
+      // batch cannot. Report this batch refusal at the first write, like a stale revision.
+      if (committed.rejection.code === 'history-limit')
+        return fail(
+          writes[0]!.at,
+          'transaction-refused',
+          'the batch exceeds the undo history limit',
+          'history-limit'
+        );
       const write = writes[firstRefusedWrite(pkg, writes)]!;
       const code = committed.rejection.code;
       return fail(

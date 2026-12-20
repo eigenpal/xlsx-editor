@@ -242,6 +242,12 @@ const DIAGNOSTICS: ReadonlyMap<string, XlsxEditorDiagnostic> = new Map(
       ['range-cells', 'range.too-many-cells', TOO_MANY_CELLS],
       ['range-too-large', 'range.too-many-cells', TOO_MANY_CELLS],
       [
+        'history-limit',
+        'sync.history-limit',
+        'The undo or redo step of the writes in one sync would need more memory than the undo ' +
+          'history of the workbook keeps. Write smaller ranges, and sync after each part.',
+      ],
+      [
         'whole-sheet',
         'range.whole-sheet',
         'getRange() with no address is the whole worksheet, which is outside the subset. Give ' +

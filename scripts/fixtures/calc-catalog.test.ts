@@ -253,6 +253,47 @@ describe('the cases of task 1.1', () => {
     ['AverageIferrorValue', { A1: '=AVERAGE(IFERROR(A9,1))' }],
     ['AverageIferrorFallback', { A1: '=AVERAGE(IFERROR(1/0,A9))' }],
     ['SumIferrorFallbackRange', { A1: 1, A2: 2, A3: 4, C2: '=SUM(IFERROR(1/0,A1:A3))' }],
+    // Task 6.4: VLOOKUP alone and inside SUM, COUNT, AVERAGE, and COUNTA. A reference source has
+    // A1 = 1 and B1 = TRUE, "3", or no cell; an array source has no input.
+    ...(
+      [
+        ['LogicalRef', 'A1:B1', { A1: 1, B1: true }],
+        ['LogicalArray', '{1,TRUE}', {}],
+        ['TextRef', 'A1:B1', { A1: 1, B1: '3' }],
+        ['TextArray', '{1,"3"}', {}],
+        ['EmptyRef', 'A1:B1', { A1: 1 }],
+      ] as const
+    ).flatMap(([source, table, inputs]) =>
+      (['', 'SUM', 'COUNT', 'AVERAGE', 'COUNTA'] as const).map(
+        (fn): [string, Record<string, string | number | boolean>] => {
+          const lookup = `VLOOKUP(1,${table},2,FALSE)`;
+          const prefix = fn ? fn[0] + fn.slice(1).toLowerCase() : '';
+          return [
+            `${prefix}Vlookup${source}`,
+            { ...inputs, E1: fn ? `=${fn}(${lookup})` : `=${lookup}` },
+          ];
+        }
+      )
+    ),
+    ['MatchEmptyType', { A1: '=MATCH(2.5,{1,2,3},)' }],
+    [
+      'IndexAreaDefault',
+      { A1: 1, B1: 2, C1: 3, D1: 4, A2: 5, B2: 6, C2: 7, D2: 8, F1: '=SUM(INDEX((A1:B2,C1:D2)))' },
+    ],
+    [
+      'IndexAreaPosition',
+      {
+        A1: 1,
+        B1: 2,
+        C1: 3,
+        D1: 4,
+        A2: 5,
+        B2: 6,
+        C2: 7,
+        D2: 8,
+        F1: '=SUM(INDEX((A1:B2,C1:D2),2,2))',
+      },
+    ],
   ];
 
   test.each(own)('%s holds the case alone, with its inputs', (name, cells) => {

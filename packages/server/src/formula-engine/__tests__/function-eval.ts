@@ -39,7 +39,8 @@ export function evalAt(
   text: string,
   cells: Record<string, MemoryCell> = {},
   limits?: Partial<EngineLimits>,
-  at = { row: 1, col: 7 }
+  at = { row: 1, col: 7 },
+  now?: number
 ) {
   const read = parseFormulaText(text);
   if (!read.ok) throw new Error(`parse ${text}`);
@@ -58,7 +59,8 @@ export function evalAt(
       return unsupported('input-not-calculated', subject);
     },
   });
-  const result = evaluateTree(read.tree, { sheet: 'S', ...at, counter, references: reader });
+  const context = { sheet: 'S', ...at, counter, references: reader };
+  const result = evaluateTree(read.tree, now === undefined ? context : { ...context, now });
   return { value: show(result), steps: counter.steps, text: counter.textUnits, events };
 }
 

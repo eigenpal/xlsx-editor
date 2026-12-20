@@ -42,9 +42,13 @@ const NAMES: readonly MemoryName[] = [
 
 /** A call of a function of the landed tasks. */
 const CALLS =
-  /\b(SUM|AVERAGE|MIN|MAX|COUNT|COUNTA|ROUND|ABS|IF|AND|OR|NOT|IFERROR|CONCATENATE|LEN|LEFT|RIGHT|MID|UPPER|LOWER|TRIM)\(|&/;
+  /\b(SUM|AVERAGE|MIN|MAX|COUNT|COUNTA|ROUND|ABS|IF|AND|OR|NOT|IFERROR|CONCATENATE|LEN|LEFT|RIGHT|MID|UPPER|LOWER|TRIM|VLOOKUP|INDEX|MATCH|TODAY|NOW)\(|&/;
 const LOGICAL_CALLS = /\b(IF|AND|OR|NOT|IFERROR)\(/;
 const TEXT_CALLS = /\b(CONCATENATE|LEN|LEFT|RIGHT|MID|UPPER|LOWER|TRIM)\(|&/;
+const LOOKUP_CALLS = /\b(VLOOKUP|INDEX|MATCH)\(/;
+const TIME_CALLS = /\b(TODAY|NOW)\(/;
+/** The now of every run: a serial date-time (18.17.4.1). */
+const NOW = 46375.5;
 const ERROR_FIRST = /\((#DIV\/0!|#N\/A),/;
 const AGGREGATES = ['SUM', 'AVERAGE', 'MIN', 'MAX', 'COUNT', 'COUNTA'];
 const RANGES = ['A1:B2', 'S!B1:D3', 'T!A1:B2', 'A:A', '(A1,C1:C2)', 'A1:D3 B2:B3', 'Rate'];
@@ -74,7 +78,9 @@ function formula(next: () => number, depth = 0): string {
   if (r < 0.26) return `${pick(AGGREGATES)}(${pick(RANGES)})`;
   if (r < 0.31) return logical(next, depth);
   if (r < 0.35) return text(next, depth);
-  if (r < 0.4) {
+  if (r < 0.38) return lookup(next, depth);
+  if (r < 0.39) return `${pick(['TODAY()', 'NOW()'])}-${formula(next, depth + 1)}`;
+  if (r < 0.43) {
     // An error before a later argument: the call stops there in each run (design D6).
     const first = next() < 0.3 ? pick(['#DIV/0!', '#N/A']) : formula(next, depth + 1);
     return `${pick(AGGREGATES)}(${first},${formula(next, depth + 1)})`;
@@ -113,6 +119,18 @@ function text(next: () => number, depth: number): string {
   return `TRIM(${word()})`;
 }
 
+/** A call of the lookup group (task 6.4): exact and approximate matches, and cell results. */
+function lookup(next: () => number, depth: number): string {
+  const pick = <T>(xs: readonly T[]) => xs[Math.floor(next() * xs.length)]!;
+  const sub = () => formula(next, depth + 1);
+  const line = () => pick(['A1:A3', 'S!B1:D1', 'T!A1:A2', 'A:A', '{1,2,3}']);
+  const r = next();
+  if (r < 0.3) return `MATCH(${sub()},${line()},${pick(['0', '1', '-1'])})`;
+  if (r < 0.6)
+    return `VLOOKUP(${sub()},${pick(['A1:B3', 'T!A1:B2', 'S!B1:D3'])},2,${pick(['FALSE', 'TRUE'])})`;
+  return `INDEX(${pick(['A1:A3', 'S!B1:D1', 'A1:B2', 'T!A1:B2'])},${sub()},${pick(['1', '2'])})`;
+}
+
 /** A random value or formula of one position. */
 function cell(next: () => number): MemoryCell | undefined {
   const r = next();
@@ -133,7 +151,8 @@ const key = (ref: CellRef) => `${ref.sheet}!${formatCellRef(ref)}`;
 /** The results of a run, by `S!B1` text. */
 function results(sheets: readonly MemorySheet[], dirty?: readonly CellRef[]) {
   const source = memorySource(sheets, NAMES);
-  const run = runFormulas(source, dirty ?? source.formulas());
+  // One now for every run of a case, as a caller gives it (task 6.5, design D1).
+  const run = runFormulas(source, dirty ?? source.formulas(), { now: NOW });
   if (run.status !== 'done') throw new Error(run.cap);
   const out = new Map<string, FormulaResult>();
   for (const [sheet, cells] of run.results)
@@ -185,6 +204,8 @@ describe('an isolated run equals a full run (design D6, property test)', () => {
       errorFirst: 0,
       logicalValues: 0,
       textValues: 0,
+      lookupValues: 0,
+      timeValues: 0,
       cycles: 0,
       excluded: 0,
       reached: 0,
@@ -265,6 +286,10 @@ describe('an isolated run equals a full run (design D6, property test)', () => {
           seen.logicalValues += 1;
         if (value.kind !== 'unsupported' && TEXT_CALLS.test(textAt(changed, at)))
           seen.textValues += 1;
+        if (value.kind !== 'unsupported' && LOOKUP_CALLS.test(textAt(changed, at)))
+          seen.lookupValues += 1;
+        if (value.kind !== 'unsupported' && TIME_CALLS.test(textAt(changed, at)))
+          seen.timeValues += 1;
         expect([seed, at, agree(value, full.get(at))]).toEqual([seed, at, true]);
       }
       // Each formula cell that the run does not reach keeps its stored value.

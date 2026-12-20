@@ -98,6 +98,46 @@ const lookup = (name: string, ref: string, formula: string, decides: string): Ca
   ],
 });
 
+/**
+ * Task 6.4: the result of VLOOKUP (18.17.7.343) inside an aggregate. SUM (18.17.7.306), COUNT
+ * (18.17.7.52), AVERAGE (18.17.7.18), and COUNTA (18.17.7.53) count a direct argument and a value
+ * in a reference by different rules, so the record decides how they read the result. Each source
+ * is a reference A1:B1 with A1 = 1 and B1 = TRUE, text "3", or no cell, or the array of the same
+ * values.
+ */
+const NESTED_SOURCES: readonly (readonly [string, string, boolean | string | null])[] = [
+  ['LogicalRef', 'A1:B1', true],
+  ['LogicalArray', '{1,TRUE}', null],
+  ['TextRef', 'A1:B1', '3'],
+  ['TextArray', '{1,"3"}', null],
+  ['EmptyRef', 'A1:B1', null],
+];
+/** The aggregate around VLOOKUP, by the prefix of the sheet name; '' is VLOOKUP alone. */
+const NESTED_WRAPPERS: readonly (readonly [string, string])[] = [
+  ['', ''],
+  ['Sum', 'SUM'],
+  ['Count', 'COUNT'],
+  ['Average', 'AVERAGE'],
+  ['Counta', 'COUNTA'],
+];
+const nestedLookups = (): CalcSheet[] =>
+  NESTED_SOURCES.flatMap(([source, table, b1]) =>
+    NESTED_WRAPPERS.map(([prefix, fn]): CalcSheet => {
+      const lookup = `VLOOKUP(1,${table},2,FALSE)`;
+      return {
+        name: `${prefix}Vlookup${source}`,
+        decides: fn
+          ? `readings: the result of VLOOKUP read as a direct argument of ${fn}, or as a value in a reference`
+          : 'readings: the selected value, or 0 or "" for an empty cell',
+        cells: [
+          ...(table === 'A1:B1' ? [v('A1', 1)] : []),
+          ...(b1 === null ? [] : [v('B1', b1)]),
+          f('E1', fn ? `${fn}(${lookup})` : lookup),
+        ],
+      };
+    })
+  );
+
 /** The worksheets, in order. Sheet names fold to distinct keys. */
 export const CALC_SHEETS: readonly CalcSheet[] = [
   {
@@ -673,6 +713,29 @@ export const CALC_SHEETS: readonly CalcSheet[] = [
     name: 'SumIferrorFallbackRange',
     decides: 'readings: 7 (the range), 2 (implicit intersection), or 1 (first value)',
     cells: [...column('A', [1, 2, 4]), f('C2', 'SUM(IFERROR(1/0,A1:A3))')],
+  },
+  // Task 6.4: VLOOKUP alone and inside SUM, COUNT, AVERAGE, and COUNTA (`nestedLookups`).
+  ...nestedLookups(),
+  // 18.17.7.204: match-type is optional, and an empty match-type after a comma can be 1 or 0.
+  one('MatchEmptyType', 'MATCH(2.5,{1,2,3},)', 'readings: 2 (as 1) or #N/A (as 0)'),
+  {
+    // 18.17.7.166: in the reference form with row-number and column-number omitted, INDEX gives
+    // the area of area-number, 1 when omitted: A1:B2, 14. Both areas give 36.
+    name: 'IndexAreaDefault',
+    decides: 'readings: 14 (area 1), 36 (both areas), or an error',
+    cells: [...column('A', [1, 5]), ...column('B', [2, 6]), ...column('C', [3, 7])].concat([
+      ...column('D', [4, 8]),
+      f('F1', 'SUM(INDEX((A1:B2,C1:D2)))'),
+    ]),
+  },
+  {
+    // 18.17.7.166: area-number 1 when omitted, so row 2 and column 2 of A1:B2, 6. Of C1:D2, 8.
+    name: 'IndexAreaPosition',
+    decides: 'readings: 6 (area 1), 8 (area 2), or an error',
+    cells: [...column('A', [1, 5]), ...column('B', [2, 6]), ...column('C', [3, 7])].concat([
+      ...column('D', [4, 8]),
+      f('F1', 'SUM(INDEX((A1:B2,C1:D2),2,2))'),
+    ]),
   },
 ];
 

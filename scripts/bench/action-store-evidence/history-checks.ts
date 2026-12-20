@@ -201,7 +201,7 @@ export const HISTORY_CASES: readonly StoreCase[] = [
     books: [historyBook],
     expected: {
       result: ['ok', 1, 1235],
-      work: { historyChargeNodes: 8, historyChargeSlots: 52, historyEvictions: 0 },
+      work: { historyChargeNodes: 8, historyChargeSlots: 44, historyEvictions: 0 },
     },
     run: historyRun(LARGE, [[value('B3', 7)]]),
   },
@@ -212,7 +212,7 @@ export const HISTORY_CASES: readonly StoreCase[] = [
     books: [historyBook],
     expected: {
       result: ['ok', 3, 3705],
-      work: { historyChargeNodes: 24, historyChargeSlots: 156, historyEvictions: 0 },
+      work: { historyChargeNodes: 24, historyChargeSlots: 132, historyEvictions: 0 },
     },
     run: historyRun(LARGE, [[value('A3', 1)], [value('B3', 2)], [value('C3', 3)]]),
   },
@@ -224,7 +224,7 @@ export const HISTORY_CASES: readonly StoreCase[] = [
     books: [historyBook],
     expected: {
       result: ['ok', 1, 820],
-      work: { historyChargeNodes: 6, historyChargeSlots: 43, historyEvictions: 0 },
+      work: { historyChargeNodes: 6, historyChargeSlots: 41, historyEvictions: 0 },
     },
     run: historyRun(LARGE, [[{ op: 'mergeCells', sheet: 'S', ref: 'G1:H2' }]]),
   },
@@ -246,7 +246,7 @@ export const HISTORY_CASES: readonly StoreCase[] = [
     books: [historyBook],
     expected: {
       result: ['history-limit', 0, 0],
-      work: { historyChargeNodes: 8, historyChargeSlots: 52, historyEvictions: 0 },
+      work: { historyChargeNodes: 8, historyChargeSlots: 44, historyEvictions: 0 },
     },
     run: historyRun(1000, [[value('B3', 7)]]),
   },
@@ -258,20 +258,21 @@ export const HISTORY_CASES: readonly StoreCase[] = [
     books: [historyBook],
     expected: {
       result: ['ok', 1, 2110],
-      work: { historyChargeNodes: 14, historyChargeSlots: 74, historyEvictions: 0 },
+      work: { historyChargeNodes: 14, historyChargeSlots: 66, historyEvictions: 0 },
     },
     run: historyRun(LARGE, [[value('A3', 1), value('B3', 2), value('A3', 3)]]),
   },
   {
     // A clear on row 1 and a merge: one transaction restores the sheet part by rows and whole.
     // The charge reads the entry after an undo and a redo too, and copies the row list once.
-    // After the undo and the redo, the entry holds the copies that they made.
+    // After the undo and the redo, the entry holds the copies that they made. The redo reads
+    // the undo walk of the moved entry only (`inverseCharge`, `undoOnly`).
     check: 'store.history.mixed',
     ids: HISTORY_IDS,
     books: [historyBook],
     expected: {
       result: ['ok', 1, 3900],
-      work: { historyChargeNodes: 80, historyChargeSlots: 670, historyEvictions: 0 },
+      work: { historyChargeNodes: 46, historyChargeSlots: 344, historyEvictions: 0 },
     },
     run: historyRun(LARGE, [MIXED, 'undo', 'redo']),
   },
@@ -283,7 +284,7 @@ export const HISTORY_CASES: readonly StoreCase[] = [
     books: [historyBook],
     expected: {
       result: ['history-limit', 0, 0],
-      work: { historyChargeNodes: 29, historyChargeSlots: 209, historyEvictions: 0 },
+      work: { historyChargeNodes: 29, historyChargeSlots: 199, historyEvictions: 0 },
     },
     run: historyRun(MIXED_AGAIN - 1, [MIXED]),
   },
@@ -297,7 +298,7 @@ export const HISTORY_CASES: readonly StoreCase[] = [
     books: [historyBook],
     expected: {
       result: ['ok', 1, 2948],
-      work: { historyChargeNodes: 18, historyChargeSlots: 162, historyEvictions: 0 },
+      work: { historyChargeNodes: 18, historyChargeSlots: 154, historyEvictions: 0 },
     },
     run: historyRun(LARGE, [RENAMED]),
   },
@@ -309,7 +310,7 @@ export const HISTORY_CASES: readonly StoreCase[] = [
     books: [historyBook],
     expected: {
       result: ['history-limit', 0, 0],
-      work: { historyChargeNodes: 18, historyChargeSlots: 162, historyEvictions: 0 },
+      work: { historyChargeNodes: 18, historyChargeSlots: 154, historyEvictions: 0 },
     },
     run: historyRun(RENAMED_LEAST - 1, [RENAMED]),
   },
@@ -322,7 +323,7 @@ export const HISTORY_CASES: readonly StoreCase[] = [
     books: [historyBook],
     expected: {
       result: ['ok', 2, 3335],
-      work: { historyChargeNodes: 29, historyChargeSlots: 299, historyEvictions: 0 },
+      work: { historyChargeNodes: 29, historyChargeSlots: 283, historyEvictions: 0 },
     },
     run: historyRun(LARGE, TABLE),
   },
@@ -334,12 +335,12 @@ export const HISTORY_CASES: readonly StoreCase[] = [
     books: [historyBook],
     expected: {
       result: ['ok', 1, 1235],
-      work: { historyChargeNodes: 29, historyChargeSlots: 299, historyEvictions: 1 },
+      work: { historyChargeNodes: 29, historyChargeSlots: 283, historyEvictions: 1 },
     },
     run: historyRun(TABLE_LIMIT, TABLE),
   },
-  wideCase(8, 1263, 8, 70),
-  wideCase(32, 1503, 8, 214),
-  wideCase(128, 2463, 8, 790),
-  wideCase(512, 6303, 8, 3094),
+  wideCase(8, 1263, 8, 62),
+  wideCase(32, 1503, 8, 206),
+  wideCase(128, 2463, 8, 782),
+  wideCase(512, 6303, 8, 3086),
 ];

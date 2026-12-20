@@ -61,7 +61,7 @@ export function defaultHistoryByteLimit(standalone: number): number {
  * The charge of an entry that an undo or a redo moved: `charge`, or in a test after
  * `grow(bytes)`, an entry that holds `bytes` more than the estimate.
  */
-export function movedCharge(charge: HistoryCharge): HistoryCharge {
+export function movedCharge<C extends { readonly undo: number }>(charge: C): C {
   if (typeof __XLSX_SHIPPING__ === 'undefined' && testGrowth !== 0)
     return { ...charge, undo: charge.undo + testGrowth };
   return charge;

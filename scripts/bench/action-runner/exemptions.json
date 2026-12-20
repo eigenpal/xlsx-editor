@@ -1,4 +1,53 @@
 {
   "schema": 1,
-  "exemptions": []
+  "exemptions": [
+    {
+      "scope": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1",
+      "allows": "changed-expectation",
+      "reason": "Count only shipped reads. History charges and evictions remain identical.",
+      "owner": "Store maintainers",
+      "reviewBy": "2027-01-20",
+      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61"
+    },
+    {
+      "scope": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1",
+      "allows": "changed-expectation",
+      "reason": "Count only shipped reads. History charges and evictions remain identical.",
+      "owner": "Store maintainers",
+      "reviewBy": "2027-01-20",
+      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5"
+    },
+    {
+      "scope": "consumer:packages/core/src/store/store/document-store.ts#WorkbookDocumentStore.transact:store.workbookIndex:1",
+      "allows": "changed-expectation",
+      "reason": "Count only shipped reads. History charges and evictions remain identical.",
+      "owner": "Store maintainers",
+      "reviewBy": "2027-01-20",
+      "fingerprint": "d728e6486f4f3ff187dbcc29ab56e8b51c313c16d94932c3d1b4acb1cf76f80b"
+    },
+    {
+      "scope": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:2",
+      "allows": "changed-expectation",
+      "reason": "Count only shipped reads. History charges and evictions remain identical.",
+      "owner": "Store maintainers",
+      "reviewBy": "2027-01-20",
+      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61"
+    },
+    {
+      "scope": "consumer:packages/core/src/store/store/history-charge.ts#holdsSharedStrings:store.workbookIndex:1",
+      "allows": "changed-expectation",
+      "reason": "Count only shipped reads. History charges and evictions remain identical.",
+      "owner": "Store maintainers",
+      "reviewBy": "2027-01-20",
+      "fingerprint": "178f1ed8f57cd414c62812e263cb18035b78f772a7417e2abec6eb8edfb0381d"
+    },
+    {
+      "scope": "consumer:packages/core/src/store/store/history-charge.ts#sharedStringsGrowth:store.workbookIndex:1",
+      "allows": "changed-expectation",
+      "reason": "Count only shipped reads. History charges and evictions remain identical.",
+      "owner": "Store maintainers",
+      "reviewBy": "2027-01-20",
+      "fingerprint": "63d053fa5ff9c9530c9196d587b3edd4a70edc32e0236faaacb22b6912dd9afe"
+    }
+  ]
 }

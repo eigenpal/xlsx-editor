@@ -1,9 +1,9 @@
 ## 1. Read and preserve
 
 - [ ] 1.1 Add the `./pivots` export under the EigenPal Pro License and verify independent imports with one peer core. Test explicit registration and disposal.
-- [ ] 1.2 Build synthetic reports with shared caches, missing records, external metadata and unknown extensions.
-- [ ] 1.3 Resolve report ownership, records, typed items and worksheet output. Preserve untouched parts and structural refusals.
-- [ ] 1.4 Verify stored preview, missing output and stale feedback without calculation or external access.
+- [x] 1.2 Build synthetic reports with shared caches, missing records, external metadata and unknown extensions.
+- [x] 1.3 Resolve report ownership, records, typed items and worksheet output. Preserve untouched parts and structural refusals.
+- [x] 1.4 Verify stored preview, missing output and stale feedback without calculation or external access.
 
 ## 2. Report editing
 

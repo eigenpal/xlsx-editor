@@ -163,6 +163,7 @@ function blank(): XlsxPackage {
  *   `Override` element, so the engine cannot change it alone.
  * - `too-many-resets`: more reset ranges than `MAX_TEMPLATE_RESETS`.
  * - `reset-formula`: a reset range holds a formula.
+ * - `save-failed`: the editor cannot write a valid copy after the reset.
  *
  * @public
  */
@@ -264,7 +265,13 @@ export function workbookFromTemplate(
     const done = store.transact(ops, { origin: 'system' });
     if (!done.ok) return { ok: false, ...done.rejection };
   }
-  return { ok: true, bytes: saveXlsx(store.package), resetRanges: ops.length };
+  // A reset can clear a source cell. Write @invalid on the save copy before the
+  // new workbook opens (CT_PivotCacheDefinition, ECMA-376 Part 1, 18.10.1.67).
+  try {
+    return { ok: true, bytes: saveXlsx(store.saveCopy()), resetRanges: ops.length };
+  } catch {
+    return { ok: false, code: 'save-failed' };
+  }
 }
 
 /**

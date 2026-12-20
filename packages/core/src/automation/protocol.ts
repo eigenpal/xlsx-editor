@@ -229,7 +229,11 @@ export interface AutomationHost {
   revision(): number;
   /** Run a batch. Never throws for a refusal: the response names it. */
   execute(request: AutomationBatchRequest): AutomationBatchResponse;
-  /** The current workbook as `.xlsx` bytes. */
+  /**
+   * The current workbook as `.xlsx` bytes. A workbook that the host cannot save, such as a pivot
+   * cache flag that cannot be written and checked, answers `unsupported` with the detail
+   * `save-failed`, and no bytes. A disposed host answers `disposed`.
+   */
   save(): AutomationSaveResult;
   /** Release the host. Idempotent. */
   dispose(): void;

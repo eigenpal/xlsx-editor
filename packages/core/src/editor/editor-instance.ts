@@ -647,7 +647,9 @@ export interface XlsxEditorInstance {
    * template, macro-enabled when `snapshot().macroEnabled` is true), with every edit, or `null`
    * when none is open. An open cell editor is committed first; when the store refuses that commit,
    * `save` returns `null` and the snapshot holds the refusal. While an input method composes, it is
-   * refused with `composing`.
+   * refused with `composing`. A workbook that cannot serialize, or a pivot cache flag of the save
+   * copy that cannot be written and checked, is refused with `save-failed`, and no bytes are
+   * returned.
    */
   save(): Uint8Array<ArrayBuffer> | null;
   /**

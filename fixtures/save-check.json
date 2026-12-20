@@ -171,6 +171,36 @@
         "result": "verified"
       }
     },
+    "pivot-missing-records": {
+      "saved": {
+        "sha256": "f2acf5125cc16a766b9ef2551f229b4e876be671926737befc25afb58c35e1f0",
+        "result": "verified"
+      },
+      "edited": {
+        "sha256": "fa79eb4e648172973659e648766292d86b153724722e55e5a80126a344316218",
+        "result": "verified"
+      }
+    },
+    "pivot-shared-cache": {
+      "saved": {
+        "sha256": "301ff401fec47982cfe12f76950e82f2ef36da9fb04a053cd7ec80d0daf0ec1c",
+        "result": "verified"
+      },
+      "edited": {
+        "sha256": "a6df90fe8ba3bc252deca7d2c408c49bb0029e889ff3d99ed448fa49a3bb20f1",
+        "result": "verified"
+      }
+    },
+    "pivot-unknown-extensions": {
+      "saved": {
+        "sha256": "754eeca9671bb6a4d31acb3f570d045eb9caf071f3e4896793c3b87563e10bd8",
+        "result": "verified"
+      },
+      "edited": {
+        "sha256": "33a827eadd851a464043bc82ba65e01d12dbe36874b66716a71eb9002079ded0",
+        "result": "verified"
+      }
+    },
     "preserved-parts": {
       "saved": {
         "sha256": "3e82edc5f949a9a0c077a737478d9c6daf6369adbe18dbed41429f386974be58",

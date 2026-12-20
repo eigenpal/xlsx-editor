@@ -214,6 +214,9 @@ export function decodeXstring(s: string): string;
 export const DEFAULT_LIMITS: ResourceLimits;
 
 // @public
+export const DEFAULT_PIVOT_RECORD_LIMITS: PivotRecordLimits;
+
+// @public
 export type DestinationWrite = {
     readonly ok: true;
     readonly version: string;
@@ -837,6 +840,197 @@ export type PatchVertical = (typeof PATCH_VERTICAL)[number];
 export function path(el: Element_2 | undefined, ...names: string[]): Element_2 | undefined;
 
 // @public
+export interface PivotCacheDefinition {
+    readonly enableRefresh: boolean;
+    readonly fields: readonly PivotCacheField[];
+    readonly invalid: boolean;
+    readonly partName: string;
+    readonly records: PivotRecordsState;
+    readonly recordsPart?: string;
+    readonly refreshOnLoad: boolean;
+    readonly saveData: boolean;
+    readonly source: PivotCacheSource;
+    readonly statedRecordCount?: number;
+    readonly unread: readonly PivotUnreadContent[];
+}
+
+// @public
+export interface PivotCacheEntry {
+    readonly cacheIds: readonly number[];
+    readonly definition?: PivotCacheDefinition;
+    readonly failure?: PivotPartFailure;
+    readonly partName: string;
+    readonly reports: number;
+}
+
+// @public
+export interface PivotCacheField {
+    readonly items: readonly PivotItem[];
+    readonly name: string;
+}
+
+// @public
+export interface PivotCacheSource {
+    readonly availability: PivotSourceAvailability;
+    readonly box?: RangeBox;
+    readonly connectionId?: number;
+    readonly name?: string;
+    readonly ref?: string;
+    readonly sheet?: string;
+    readonly type: 'worksheet' | 'external' | 'consolidation' | 'scenario' | 'unknown';
+}
+
+// @public
+export type PivotItem =
+/** `x:m`: no value. */
+    {
+    readonly kind: 'missing';
+}
+/** `x:n`: an `xsd:double`. */
+| {
+    readonly kind: 'number';
+    readonly value: number;
+}
+/** `x:b`: an `xsd:boolean`. */
+| {
+    readonly kind: 'boolean';
+    readonly value: boolean;
+}
+/** `x:e`: an error value, as the file writes it. */
+| {
+    readonly kind: 'error';
+    readonly value: string;
+}
+/** `x:s`: a string. */
+| {
+    readonly kind: 'string';
+    readonly value: string;
+}
+/**
+* `x:d`: an `xsd:dateTime` whose date exists in the calendar, with the spaces around it
+* removed. It is not converted.
+*/
+| {
+    readonly kind: 'date';
+    readonly value: string;
+}
+/** An item whose required `@v` is absent or not in the lexical form of its type. */
+| {
+    readonly kind: 'invalid';
+};
+
+// @public
+export interface PivotLocation {
+    readonly box: RangeBox;
+    readonly colPageCount: number;
+    readonly firstDataCol: number;
+    readonly firstDataRow: number;
+    readonly firstHeaderRow: number;
+    readonly ref: string;
+    readonly rowPageCount: number;
+}
+
+// @public
+export function pivotOutputOwner(preview: PivotTablePreview, sheet: string, row: number, col: number): PivotTableReport | 'ambiguous' | undefined;
+
+// @public
+export type PivotOutputState = 'unverified' | 'stale' | 'missing' | 'unavailable';
+
+// @public
+export type PivotPartFailure = 'missing' | 'wrong-type' | 'past-limit' | 'malformed' | 'wrong-root' | 'ambiguous-order';
+
+// @public
+export interface PivotRecordLimits {
+    readonly maxBytes: number;
+    readonly maxRecords: number;
+}
+
+// @public
+export type PivotRecordsRefusal = 'invalid-limits' | 'no-cache' | 'not-stored' | 'ambiguous-records' | 'ambiguous-order' | 'missing' | 'wrong-type' | 'past-limit' | 'malformed' | 'wrong-root' | 'too-many-records' | 'record-length' | 'shared-index' | 'unknown-value';
+
+// @public
+export type PivotRecordsResult = {
+    readonly ok: true;
+    readonly records: readonly (readonly PivotItem[])[];
+} | {
+    readonly ok: false;
+    readonly reason: PivotRecordsRefusal;
+    readonly record?: number;
+    readonly field?: number;
+};
+
+// @public
+export type PivotRecordsState = 'stored' | 'not-saved' | 'absent' | 'unavailable' | 'ambiguous';
+
+// @public
+export interface PivotReportFields {
+    readonly cols: readonly number[];
+    readonly pages: readonly number[];
+    readonly pivotFields: number;
+    readonly rows: readonly number[];
+    readonly values: readonly {
+        readonly field: number;
+        readonly name?: string;
+    }[];
+}
+
+// @public
+export interface PivotReportProblem {
+    readonly code: PivotReportProblemCode;
+    readonly detail?: PivotPartFailure;
+}
+
+// @public
+export type PivotReportProblemCode = 'unreadable-part' | 'bad-location' | 'location-offset' | 'no-cache-id' | 'no-cache-relationship' | 'ambiguous-cache' | 'missing-cache' | 'unreadable-cache' | 'unlisted-cache' | 'cache-mismatch' | 'field-count' | 'ambiguous-order' | 'bad-field-index' | 'duplicate-field' | 'overlapping-output' | 'shared-part' | 'ambiguous-sheet' | 'unreadable-output' | 'wrapped-output' | 'work-limit';
+
+// @public
+export type PivotSourceAvailability = 'workbook' | 'missing' | 'uncertain' | 'external';
+
+// @public
+export type PivotStaleReason = 'cache-invalid' | 'source-edited' | 'source-formula' | 'output-edited';
+
+// @public
+export interface PivotTablePreview {
+    readonly caches: readonly PivotCacheEntry[];
+    readonly problems: readonly PivotWorkbookProblem[];
+    readonly tables: readonly PivotTableReport[];
+}
+
+// @public
+export function pivotTablePreview(pkg: XlsxPackage, options?: PivotTablePreviewOptions): PivotTablePreview;
+
+// @public
+export interface PivotTablePreviewOptions {
+    readonly opened?: XlsxPackage;
+}
+
+// @public
+export interface PivotTableReport {
+    readonly cacheId?: number;
+    readonly cachePart?: string;
+    readonly fields: PivotReportFields;
+    readonly location?: PivotLocation;
+    readonly name: string;
+    readonly partName: string;
+    readonly problems: readonly PivotReportProblem[];
+    readonly sheet: string;
+    readonly stale: readonly PivotStaleReason[];
+    readonly state: PivotOutputState;
+    readonly storedCells: number;
+    readonly style?: string;
+    readonly unread: readonly PivotUnreadContent[];
+}
+
+// @public
+export type PivotUnreadContent = 'extension' | 'olap' | 'calculated' | 'grouping' | 'filters' | 'formats' | 'foreign';
+
+// @public
+export interface PivotWorkbookProblem {
+    readonly cacheId?: number;
+    readonly code: 'duplicate-cache-id' | 'unlisted-part';
+}
+
+// @public
 export type PlainTokenKind = 'number' | 'string' | 'boolean' | 'function' | 'structured' | 'operator' | 'open' | 'close' | 'arrayOpen' | 'arrayClose' | 'separator' | 'space';
 
 // @public
@@ -864,6 +1058,9 @@ export type RangeBox = readonly [top: number, left: number, bottom: number, righ
 
 // @public
 export function readFormulaInput(text: string, scope?: FormulaScope): FormulaTextResult;
+
+// @public
+export function readPivotCacheRecords(pkg: XlsxPackage, cachePart: string, limits?: PivotRecordLimits): PivotRecordsResult;
 
 // @public
 export function readSheetProtection(root: Element_2 | undefined): SheetProtection | null;
@@ -1265,6 +1462,7 @@ export class WorkbookDocumentStore {
     redo(): TransactResult;
     referenceEdits(sheets: readonly string[], span?: boolean): number;
     get revision(): number;
+    saveCopy(): XlsxPackage;
     selectionForRedo(): HistorySelection | null;
     selectionForUndo(): HistorySelection | null;
     sheetForRedo(): string | null;

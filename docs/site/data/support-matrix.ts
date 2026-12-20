@@ -35,6 +35,7 @@ import { REFUSAL_FEATURES } from './support-matrix-refusals.ts';
 import { CUSTOMIZATION_FEATURES } from './support-matrix-customization.ts';
 import { TABLE_FEATURES } from './support-matrix-tables.ts';
 import { FILE_REFUSAL_FEATURES, FILE_SAVE_FEATURES } from './support-matrix-files.ts';
+import { PIVOT_TABLE_FEATURES } from './support-matrix-pivot-tables.ts';
 
 export const SUPPORT_STATUSES = ['supported', 'partial', 'unsupported'] as const;
 export type SupportStatus = (typeof SUPPORT_STATUSES)[number];
@@ -135,6 +136,9 @@ const EVERY_FIXTURE = [
   'file-blank',
   'file-template',
   'file-template-kept',
+  'pivot-shared-cache',
+  'pivot-missing-records',
+  'pivot-unknown-extensions',
 ] as const;
 const FORMAT_EDIT_TESTS = [
   `${CORE}/store/__tests__/format-ops.test.ts`,
@@ -563,6 +567,22 @@ export const supportFeatures: readonly SupportFeature[] = [
       ],
     },
   },
+  {
+    id: 'viewer.pivot-table-notice',
+    name: 'Pivot table output notice',
+    category: 'viewer',
+    status: 'supported',
+    notes:
+      'The grid shows the stored output cells of each pivot table. The editor never refreshes a pivot table, reads its records, or says that its output is current. A notice in the status strip names a pivot table of the shown sheet. It says that the output is stored, missing, unreadable, or can be out of date. A stale reason is a cache that states `invalid`, an edit that can have changed the source or the output, or a source formula. A sheet that can hold the source of a stale report on another sheet also counts it. Every other sheet keeps the state of its own reports. Undo of a source edit removes the stale state when the source is one bound range. With an uncertain cache or source, the state stays stale. The live region reads no pivot table state for the active cell. The printed page shows no notice.',
+    evidence: {
+      tests: [
+        `${CORE}/store/__tests__/pivot-session.test.ts`,
+        `${CORE}/editor/__tests__/pivot-feedback.test.ts`,
+        'packages/react/src/__tests__/pivot-notice.test.tsx',
+        'packages/vue/test/pivot-notice.test.ts',
+      ],
+    },
+  },
   ...SELECTION_FEATURES,
   {
     id: 'viewer.gridlines',
@@ -945,6 +965,7 @@ export const supportFeatures: readonly SupportFeature[] = [
   },
   ...FORMULA_SAVE_FEATURES,
   ...TABLE_FEATURES,
+  ...PIVOT_TABLE_FEATURES,
   {
     id: 'save.external-content',
     name: 'External links, data connections, and macros',

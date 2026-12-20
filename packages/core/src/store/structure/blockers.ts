@@ -33,6 +33,7 @@
 //   sheet. Such a part refuses the edit when its text or attributes name it. A table on the
 //   edited sheet refuses it through the relationship rule of that sheet.
 
+import { pivotTableLinks } from '../pivot/pivot-rels.ts';
 import { asciiFold } from '@eigenpal/ooxml-core';
 import type { Element, Node, XmlPart } from '../package/tree.ts';
 import {
@@ -697,6 +698,13 @@ export function workbookPartBlocker(
         kind: type.includes('chart') ? 'chart' : 'pivot-table',
       });
   }
+  // A pivot table relationship of a worksheet refuses whatever its target holds: a part under
+  // another content type, a damaged part, or no part at all can still be a report whose owner
+  // the editor cannot resolve (ECMA-376 Part 1, 12.3.11).
+  for (const { sheet: pivotSheet } of pivotTableLinks(pkg, index, 'all'))
+    return blocked(pivotSheet.name, 'a pivot table can refer to any sheet', {
+      kind: 'pivot-table',
+    });
   for (const sheet of index.sheets)
     if (sheet.kind === 'other' && sheet.partName)
       return blocked(sheet.name, 'a sheet that is not a worksheet can refer to any sheet', {
@@ -801,6 +809,13 @@ function opaqueContent(pkg: XlsxPackage, index: WorkbookIndex): OpaqueContent {
   for (const sheet of index.sheets)
     if (sheet.kind === 'other' && sheet.partName && !parts.has(sheet.partName))
       parts.set(sheet.partName, { kind: 'other-sheet', name: sheet.name });
+  // A pivot table that a worksheet relates to is read whatever its content type. A target that
+  // the package does not hold, or an external one, cannot be read, so it counts as a mention.
+  for (const { rel } of pivotTableLinks(pkg, index, 'all')) {
+    if (rel.target && pkg.parts.has(rel.target)) {
+      if (!parts.has(rel.target)) parts.set(rel.target, { kind: 'pivot-table' });
+    } else external.push([rel.type, undefined]);
+  }
   for (const [source, allowed] of [
     [index.mainPart, WORKBOOK_RELS],
     ['/', PACKAGE_RELS],

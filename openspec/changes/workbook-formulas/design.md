@@ -135,7 +135,8 @@ declare function runFormulas(
   - `MAX_BUILD_CODE_UNITS` (`build-code-units`, `maxBuildCodeUnits`) and `MAX_GRAPH_REFERENCES` (`graph-references`, `maxGraphReferences`): a build of at most 50,000,000 code units tokenized and 4,000,000 references;
   - `MAX_RUN_STEPS` (`run-steps`, `maxRunSteps`): a run of at most 10,000,000 steps, where a step is one node evaluated, one cell that a range read examines, one graph entry checked, or one code unit that a text operation reads, writes, or compares;
   - `MAX_TEXT_CODE_UNITS` (`text-code-units`, `maxTextCodeUnits`): at most 10,000,000 code units of text results in one run.
-- A run that reaches a cap returns `{ status: 'limit', cap }` and no results. The steps of `reachFormulas` count against the step cap.
+- **Calibration.** Task 7.1 sets each pass to at most 12,500 formulas, 250,000 build code units, 40,000 graph references, 200,000 steps and 8,000,000 result code units. These measured limits replace the starting values above. They apply to one engine pass.
+- A run that would exceed a cap returns `{ status: 'limit', cap }` and no results. The steps of `reachFormulas` count against the step cap.
 - **Target.** `scripts/bench/calc-graph-bench.ts`, which the `bench:calc-graph` script of `package.json` runs, measures a build at its caps and one run at the step cap for each kind of step. Run task 7.1 only inside the [verified worker boundary](../server-workbook-calculation/validation.md) with enforced CPU and memory limits, including in CI. Use 250 milliseconds for a build and full run as the controlled calibration target. Record the timings at normal speed and with a fourfold CPU slowdown. Gate routine checks on deterministic work counts.
 
 ### D7. Unsupported results and evidence

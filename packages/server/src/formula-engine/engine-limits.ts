@@ -6,29 +6,32 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // The caps of the formula engine (design D6 of the change `workbook-formulas`, task 3.3). Each
 // cap is a fixed count, never a time, so a result is the same on every machine. Each cap is one
 // `MAX_*` constant, one `EngineCap` member, and one camelCase field of `EngineLimits`, as
-// `ResourceLimits` of `packages/ooxml-core/src/limits.ts` has. These are the starting values;
-// task 7.1 measures them and sets them.
+// `ResourceLimits` of `packages/ooxml-core/src/limits.ts` has. Task 7.1 calibrates these
+// per-pass limits with the isolated workloads in scripts/bench/calc-graph.
 //
-// ECMA-376 Part 1, 18.17.5.1, lists the limits that a consumer can impose. These caps are the
-// security bound of AGENTS.md ("Resource limits"): a file-supplied number never sets a loop.
+// ECMA-376 Part 1, 18.17.5.1 describes cell reference limits. The project sets the
+// following resource limits independently of the size of the referenced grid.
 
 /** The most formula cells of one graph. */
-export const MAX_FORMULA_CELLS = 100_000;
+export const MAX_FORMULA_CELLS = 12_500;
 /** The most code units that one graph build tokenizes. */
-export const MAX_BUILD_CODE_UNITS = 50_000_000;
+export const MAX_BUILD_CODE_UNITS = 250_000;
 /** The most references that one graph build indexes. */
-export const MAX_GRAPH_REFERENCES = 4_000_000;
+export const MAX_GRAPH_REFERENCES = 40_000;
 /**
  * The most steps of one run: one node evaluated, one cell that a range read examines, one graph
  * entry checked, or one code unit that a text operation reads, writes, or compares.
  */
-export const MAX_RUN_STEPS = 10_000_000;
+export const MAX_RUN_STEPS = 200_000;
 /** The most code units of text results in one run. */
-export const MAX_TEXT_CODE_UNITS = 10_000_000;
+export const MAX_TEXT_CODE_UNITS = 8_000_000;
 
 /** The cap that a build or a run reached. */
 export type EngineCap =
   'formula-cells' | 'build-code-units' | 'graph-references' | 'run-steps' | 'text-code-units';
+
+/** Work charged during one successful build or run, including the build for that run. */
+export type EngineWork = Readonly<Record<EngineCap, number>>;
 
 /** One field for each cap. A value can only lower its cap (`resolveEngineLimits`). */
 export interface EngineLimits {

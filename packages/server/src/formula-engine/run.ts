@@ -42,6 +42,7 @@ import {
   RunCounter,
   resolveEngineLimits,
   type EngineLimits,
+  type EngineWork,
   type Limit,
 } from './engine-limits';
 import { evaluateTree } from './evaluate';
@@ -61,7 +62,12 @@ export interface RunOptions {
  * such as `B1`. A cap gives `Limit` and no results.
  */
 export type RunResult =
-  { readonly status: 'done'; readonly results: Map<SheetId, Map<string, FormulaResult>> } | Limit;
+  | {
+      readonly status: 'done';
+      readonly work: EngineWork;
+      readonly results: Map<SheetId, Map<string, FormulaResult>>;
+    }
+  | Limit;
 
 /**
  * Calculate the formulas that a change of the `dirty` cells reaches (design D6). A full run is
@@ -78,7 +84,12 @@ export function runFormulas(
   if (reach.status !== 'done') return reach;
   try {
     const counter = new RunCounter(resolveEngineLimits(options.limits), reach.steps);
-    return { status: 'done', results: run(source, built.graph, reach, counter, options.now) };
+    const results = run(source, built.graph, reach, counter, options.now);
+    return {
+      status: 'done',
+      results,
+      work: { ...built.work, 'run-steps': counter.steps, 'text-code-units': counter.textUnits },
+    };
   } catch (error) {
     if (error instanceof CapReached) return { status: 'limit', cap: error.cap };
     throw error;

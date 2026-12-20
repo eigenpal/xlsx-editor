@@ -72,9 +72,20 @@ export function muxData(chunk: Uint8Array): Uint8Array[] {
   return out;
 }
 
+/**
+ * A second control budget for lines that start with one fixed byte. Only the test-only worker
+ * meter uses it, so its lines do not consume the control budget of a long resident worker.
+ */
+export interface MuxSideBudget {
+  readonly lead: number;
+  readonly maxTotal: number;
+}
+
 export class MuxDecoder {
   readonly #sink: MuxSink;
   readonly #maxControlTotal: number;
+  readonly #side: MuxSideBudget | null;
+  #sideTotal = 0;
   readonly #header = new Uint8Array(MUX_HEADER_BYTES);
   #headerUsed = 0;
   #tag = 0;
@@ -85,10 +96,15 @@ export class MuxDecoder {
   #ended = false;
   #violation: MuxViolation | null = null;
 
-  /** `maxControlTotal` caps the control payload bytes over the whole stream. */
-  constructor(sink: MuxSink, maxControlTotal: number) {
+  /**
+   * `maxControlTotal` caps the control payload bytes over the whole stream. Without `side`, each
+   * control record is charged at its header. With `side`, it is charged when complete, at most
+   * `MAX_MUX_CONTROL` bytes later, to the budget that its first byte selects.
+   */
+  constructor(sink: MuxSink, maxControlTotal: number, side: MuxSideBudget | null = null) {
     this.#sink = sink;
     this.#maxControlTotal = maxControlTotal;
+    this.#side = side;
   }
 
   get violation(): MuxViolation | null {
@@ -135,9 +151,11 @@ export class MuxDecoder {
     if (this.#ended && tag !== MUX_CONTROL) return this.#stop('record-after-end');
     if (tag === MUX_CONTROL) {
       if (length > MAX_MUX_CONTROL) return this.#stop('record-too-large');
-      if (this.#controlTotal + length > this.#maxControlTotal)
-        return this.#stop('control-output-too-large');
-      this.#controlTotal += length;
+      if (this.#side === null) {
+        if (this.#controlTotal + length > this.#maxControlTotal)
+          return this.#stop('control-output-too-large');
+        this.#controlTotal += length;
+      }
     } else if (tag === MUX_DATA) {
       if (length === 0 || length > MAX_MUX_DATA) return this.#stop('record-too-large');
     } else if (tag === MUX_END) {
@@ -156,6 +174,14 @@ export class MuxDecoder {
     if (this.#tag === MUX_CONTROL) {
       const line = this.#control;
       this.#control = '';
+      if (this.#side !== null) {
+        const side = line.length > 0 && line.charCodeAt(0) === this.#side.lead;
+        const total = (side ? this.#sideTotal : this.#controlTotal) + line.length;
+        if (total > (side ? this.#side.maxTotal : this.#maxControlTotal))
+          return this.#stop('control-output-too-large');
+        if (side) this.#sideTotal = total;
+        else this.#controlTotal = total;
+      }
       if (!this.#sink.control(line)) this.#stop('refused');
     } else if (this.#tag === MUX_END) {
       this.#ended = true;

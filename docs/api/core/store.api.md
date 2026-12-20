@@ -36,7 +36,20 @@ interface Attr_2 {
 export { Attr_2 as Attr }
 
 // @public
+export interface AutosavePolicy {
+    // (undocumented)
+    readonly delayMs: number;
+    // (undocumented)
+    readonly mode: 'recovery' | 'destination';
+    // (undocumented)
+    readonly schedule: (run: () => void, delayMs: number) => () => void;
+}
+
+// @public
 export function binaryPartOf(pkg: XlsxPackage, partName: string | undefined): Uint8Array | undefined;
+
+// @public
+export function blankWorkbook(sheetName: string): NewWorkbookResult;
 
 // @public
 export function boolAttr(el: Element_2 | undefined, name: string | QName): boolean | undefined;
@@ -162,6 +175,9 @@ export function columnLetters(column: number): string;
 export function columnNumber(letters: string): number;
 
 // @public
+export const COMPOUND_SCAN_BYTES: number;
+
+// @public
 export const CONTENT_TYPE: Readonly<{
     workbook: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml";
     template: "application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml";
@@ -183,6 +199,9 @@ export function contentTypeOf(pkg: XlsxPackage, partName: string): string | unde
 export function conventionalPrefix(ns: string): string | undefined;
 
 // @public
+export function createWorkbookSaveSession(options: WorkbookSaveSessionOptions): WorkbookSaveSession;
+
+// @public
 export function crossSheetRangeAt(tokens: readonly FormulaToken[]): number;
 
 // @public
@@ -193,6 +212,16 @@ export function decodeXstring(s: string): string;
 
 // @public
 export const DEFAULT_LIMITS: ResourceLimits;
+
+// @public
+export type DestinationWrite = {
+    readonly ok: true;
+    readonly version: string;
+} | {
+    readonly ok: false;
+    readonly reason: 'conflict' | 'failed';
+    readonly detail?: string;
+};
 
 // @public
 interface Element_2 {
@@ -394,6 +423,12 @@ export interface HyperlinkProjection {
 export function inheritedFormat(sheet: SheetIndex, row: number, col: number, cellXfs?: number): number;
 
 // @public
+export function inspectWorkbookFile(source: Uint8Array | ArrayBuffer, limits?: ZipLimits): WorkbookFileInspection;
+
+// @public
+export function inspectWorkbookPackage(pkg: XlsxPackage): WorkbookFileInspection;
+
+// @public
 export function intAttr(el: Element_2 | undefined, name: string | QName): number | undefined;
 
 // @public
@@ -479,6 +514,9 @@ export const MAX_FORMULA_LENGTH = 8192;
 export const MAX_FORMULA_TOKENS = 4096;
 
 // @public
+export const MAX_RECOVERY_COPIES = 50;
+
+// @public
 export const MAX_RESIZE_NEW_ROWS = 16384;
 
 // @public
@@ -492,6 +530,15 @@ export const MAX_STORED_SHEET_NAME = 32767;
 
 // @public
 export const MAX_STYLE_RECORDS = 64000;
+
+// @public
+export const MAX_TEMPLATE_RESETS = 256;
+
+// @public
+export const MAX_WAITING_SAVES = 4;
+
+// @public
+export function memoryRecoveryStore(): RecoveryStore;
 
 // @public
 export function mergedRefMeeting(root: Element_2, box: RangeBox): string | undefined;
@@ -509,6 +556,23 @@ export interface NamespaceDecl {
     // (undocumented)
     readonly uri: string;
 }
+
+// @public
+export interface NewWorkbookRefusal {
+    // (undocumented)
+    readonly code: string;
+    // (undocumented)
+    readonly detail?: string;
+    // (undocumented)
+    readonly ok: false;
+}
+
+// @public (undocumented)
+export type NewWorkbookResult = {
+    readonly ok: true;
+    readonly bytes: Uint8Array<ArrayBuffer>;
+    readonly resetRanges: number;
+} | NewWorkbookRefusal;
 
 // @public (undocumented)
 type Node_2 = Element_2 | TextNode;
@@ -814,6 +878,41 @@ export function readXlsx(bytes: Uint8Array | ArrayBuffer, limits?: ZipLimits): P
 export function readXlsxSteps(bytes: Uint8Array | ArrayBuffer, limits?: ZipLimits): Generator<void, PackageResult>;
 
 // @public
+export interface RecoveryCopy {
+    // (undocumented)
+    readonly bytes: number;
+    readonly id: string;
+    readonly owner?: string;
+    // (undocumented)
+    readonly reason: RecoveryReason;
+    // (undocumented)
+    readonly revision: number;
+    readonly sequence: number;
+    readonly session: string;
+}
+
+// @public
+export interface RecoveryPolicy {
+    // (undocumented)
+    readonly maxBytes: number;
+    // (undocumented)
+    readonly maxCopies: number;
+    // (undocumented)
+    readonly store: RecoveryStore;
+}
+
+// @public
+export type RecoveryReason = 'autosave' | 'failed-save' | 'conflict';
+
+// @public
+export interface RecoveryStore {
+    get(expected: RecoveryCopy): Promise<Uint8Array | null>;
+    list(): Promise<readonly RecoveryCopy[]>;
+    put(copy: RecoveryCopy, bytes: Uint8Array): Promise<void>;
+    remove(expected: RecoveryCopy): Promise<boolean>;
+}
+
+// @public
 export interface RefAxis {
     // (undocumented)
     readonly absolute: boolean;
@@ -1075,6 +1174,14 @@ export interface StyleLists {
 export function styleLists(pkg: XlsxPackage, index: WorkbookIndex): StyleLists;
 
 // @public
+export interface TemplateReset {
+    // (undocumented)
+    readonly ref: string;
+    // (undocumented)
+    readonly sheet: string;
+}
+
+// @public
 export interface TextNode {
     // (undocumented)
     readonly id: NodeId;
@@ -1133,6 +1240,18 @@ export type TransactResult = {
 };
 
 // @public
+export const WORKBOOK_FILE_FEATURES: Readonly<Record<WorkbookFileFeature, WorkbookFeatureHandling>>;
+
+// @public
+export type WorkbookByteCapture = (bytes: Uint8Array) => void;
+
+// @public
+export interface WorkbookDestination {
+    version(): Promise<string | null>;
+    write(bytes: Uint8Array, expected: string | null): Promise<DestinationWrite>;
+}
+
+// @public
 export class WorkbookDocumentStore {
     constructor(pkg: XlsxPackage);
     // (undocumented)
@@ -1154,6 +1273,56 @@ export class WorkbookDocumentStore {
     transact(ops: readonly WorkbookOp[], options?: TransactOptions): TransactResult;
     undo(): TransactResult;
 }
+
+// @public
+export type WorkbookFeatureHandling = 'inert' | 'kept' | 'breaks';
+
+// @public
+export type WorkbookFileFeature = 'macros' | 'external-links' | 'data-connections' | 'query-tables' | 'embedded-objects' | 'controls' | 'custom-xml' | 'tables' | 'pivot-tables' | 'charts' | 'comments' | 'drawings' | 'digital-signature';
+
+// @public
+export interface WorkbookFileFeatureCount {
+    // (undocumented)
+    readonly count: number;
+    // (undocumented)
+    readonly feature: WorkbookFileFeature;
+    // (undocumented)
+    readonly handling: WorkbookFeatureHandling;
+}
+
+// @public (undocumented)
+export type WorkbookFileInspection = WorkbookFileInventory | WorkbookFileRefusal;
+
+// @public
+export interface WorkbookFileInventory {
+    readonly features: readonly WorkbookFileFeatureCount[];
+    // (undocumented)
+    readonly ok: true;
+    readonly parts: number;
+    // (undocumented)
+    readonly partsKeptAsBytes: number;
+    readonly saveRefusal: 'signed-package' | null;
+    // (undocumented)
+    readonly variant: WorkbookFileVariant;
+}
+
+// @public
+export interface WorkbookFileRefusal {
+    // (undocumented)
+    readonly code: WorkbookFileRefusalCode;
+    readonly detail?: string;
+    // (undocumented)
+    readonly ok: false;
+}
+
+// @public
+export type WorkbookFileRefusalCode = 'encrypted-package' | 'compound-file' | 'not-a-package' | 'damaged-package' | 'package-too-large' | 'binary-workbook' | 'add-in' | 'strict-package' | 'not-a-workbook';
+
+// @public
+export type WorkbookFileVariant = 'workbook' | 'template' | 'macroWorkbook' | 'macroTemplate';
+
+// @public
+export function workbookFromTemplate(template: Uint8Array | ArrayBuffer, resets?: readonly TemplateReset[]): NewWorkbookResult;
 
 // @public
 export interface WorkbookIndex {
@@ -1459,6 +1628,115 @@ export function workbookPartBlocker(pkg: XlsxPackage, index: WorkbookIndex): OpR
 export interface WorkbookProtection {
     readonly allowStructure: boolean;
 }
+
+// @public
+export interface WorkbookSaveOptions {
+    readonly overwrite?: string;
+}
+
+// @public
+export type WorkbookSaveRefusalCode = WorkbookSourceRefusal | 'overwrite-refused' | 'no-destination' | 'signed-package' | 'save-refused' | 'output-unreadable' | 'save-conflict' | 'save-failed' | 'session-closed' | 'save-busy' | 'bad-destination';
+
+// @public (undocumented)
+export type WorkbookSaveResult = {
+    readonly ok: true;
+    readonly revision: number;
+    readonly version: string;
+    readonly bytes: number;
+} | {
+    readonly ok: false;
+    readonly code: WorkbookSaveRefusalCode;
+    readonly detail?: string;
+    readonly recovery?: string;
+    readonly version?: string;
+};
+
+// @public
+export interface WorkbookSaveSession {
+    close(): void;
+    recordRecovery(): Promise<string | null>;
+    resumeAutosave(): void;
+    save(options?: WorkbookSaveOptions): Promise<WorkbookSaveResult>;
+    saveCopy(destination: WorkbookDestination): Promise<WorkbookSaveResult>;
+    // (undocumented)
+    state(): WorkbookSaveState;
+    subscribe(listener: () => void): () => void;
+    // (undocumented)
+    work(): WorkbookSaveWork;
+}
+
+// @public
+export interface WorkbookSaveSessionOptions {
+    // (undocumented)
+    readonly autosave?: AutosavePolicy;
+    readonly baseRevision?: number;
+    readonly destination?: WorkbookDestination;
+    readonly fresh?: boolean;
+    readonly id: string;
+    // (undocumented)
+    readonly recovery?: RecoveryPolicy;
+    readonly savedRevision?: number | null;
+    readonly saveRefusal?: 'signed-package' | null;
+    // (undocumented)
+    readonly source: WorkbookSaveSource;
+    readonly version?: string | null;
+}
+
+// @public
+export interface WorkbookSaveSource {
+    busy(): boolean;
+    bytes(automatic: boolean, capture: WorkbookByteCapture): WorkbookSourceBytes | Promise<WorkbookSourceBytes>;
+    revision(): number;
+    subscribe(listener: () => void): () => void;
+}
+
+// @public
+export interface WorkbookSaveState {
+    readonly autosave: 'off' | 'on' | 'paused';
+    // (undocumented)
+    readonly closed: boolean;
+    readonly conflict: boolean;
+    readonly conflictVersion: string | null;
+    readonly savedRevision: number | null;
+    // (undocumented)
+    readonly saving: boolean;
+    readonly version: string | null;
+}
+
+// @public
+export interface WorkbookSaveWork {
+    // (undocumented)
+    readonly conflicts: number;
+    // (undocumented)
+    readonly failures: number;
+    readonly openHandles: number;
+    readonly outputBytes: number;
+    // (undocumented)
+    readonly prunedCopies: number;
+    // (undocumented)
+    readonly recoveryBytes: number;
+    // (undocumented)
+    readonly recoveryCopies: number;
+    readonly recoveryFailures: number;
+    readonly recoveryHandles: number;
+    // (undocumented)
+    readonly retainedBytes: number;
+    readonly staged: number;
+    readonly validatedParts: number;
+    // (undocumented)
+    readonly writes: number;
+}
+
+// @public
+export type WorkbookSourceBytes = {
+    readonly bytes?: Uint8Array;
+    readonly revision: number;
+} | {
+    readonly refused: WorkbookSourceRefusal;
+};
+
+// @public
+export type WorkbookSourceRefusal = 'edit-open' | 'document-changed' | 'file-opening' | 'not-ready';
 
 // @public
 export function wrappedFormula(cell: Element_2): Element_2 | undefined;

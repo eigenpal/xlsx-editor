@@ -34,6 +34,7 @@ import { PANE_FEATURES } from './support-matrix-panes.ts';
 import { REFUSAL_FEATURES } from './support-matrix-refusals.ts';
 import { CUSTOMIZATION_FEATURES } from './support-matrix-customization.ts';
 import { TABLE_FEATURES } from './support-matrix-tables.ts';
+import { FILE_REFUSAL_FEATURES, FILE_SAVE_FEATURES } from './support-matrix-files.ts';
 
 export const SUPPORT_STATUSES = ['supported', 'partial', 'unsupported'] as const;
 export type SupportStatus = (typeof SUPPORT_STATUSES)[number];
@@ -131,6 +132,9 @@ const EVERY_FIXTURE = [
   'conditional-rules',
   'table-preview',
   'macro-enabled',
+  'file-blank',
+  'file-template',
+  'file-template-kept',
 ] as const;
 const FORMAT_EDIT_TESTS = [
   `${CORE}/store/__tests__/format-ops.test.ts`,
@@ -883,6 +887,7 @@ export const supportFeatures: readonly SupportFeature[] = [
   },
   // --- Refused edits ----------------------------------------------------------
   ...REFUSAL_FEATURES,
+  ...FILE_REFUSAL_FEATURES,
   // --- Save -------------------------------------------------------------------
   {
     id: 'save.round-trip',
@@ -910,6 +915,7 @@ export const supportFeatures: readonly SupportFeature[] = [
     },
   },
   ...MACRO_ENABLED_FEATURES,
+  ...FILE_SAVE_FEATURES,
   {
     id: 'save.namespace-declarations',
     name: 'Prefixes that Markup Compatibility attributes name',

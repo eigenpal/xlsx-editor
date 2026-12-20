@@ -37,3 +37,10 @@ export const isTemplateType = (type: string | undefined): boolean => has(TEMPLAT
 
 /** Whether a main-part content type is macro-enabled. */
 export const isMacroEnabledType = (type: string | undefined): boolean => has(MACRO_TYPES, type);
+
+/**
+ * The workbook content type of a template's main part, for a workbook made from the template:
+ * a macro-enabled template gives a macro-enabled workbook.
+ */
+export const workbookTypeOf = (templateType: string | undefined): string =>
+  isMacroEnabledType(templateType) ? MACRO_WORKBOOK : CONTENT_TYPE.workbook;

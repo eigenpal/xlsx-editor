@@ -36,6 +36,16 @@ describe('save-verified records', () => {
     expect(files.filter((f) => !names.has(join(dir, f)))).toEqual([]);
   });
 
+  test('every generated workbook has a save check', () => {
+    const names = new Set(SAVE_FIXTURES.map((f) => fixtureSource(f.name)));
+    const dir = join('fixtures', 'files');
+    const files = readdirSync(join(import.meta.dir, '..', '..', dir)).filter((f) =>
+      /\.xls[xm]$/.test(f)
+    );
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.filter((f) => !names.has(join(dir, f)))).toEqual([]);
+  });
+
   test('a missing, stale, or failed record is reported', () => {
     expect(recordProblems('basic-values', {})).toEqual(['basic-values: no save-check record']);
     const stale = {

@@ -1,7 +1,8 @@
 // The support matrix gate (task 7.7 of the active change). Every claim in
 // `docs/site/data/support-matrix.ts` must stand on its evidence:
 //
-// - every cited fixture is in the catalog (`scripts/fixtures/catalog.ts`);
+// - every cited fixture is in the catalog (`scripts/fixtures/catalog.ts`) or is a generated
+//   workbook of the save check (`scripts/fixtures/file-catalog.ts`);
 // - every save-verified fixture has a current record with both copies `verified` (design D5a,
 //   `scripts/save-check/records.ts`), and a supported editing or save row cites one;
 // - a supported row cites no save gap: an editing or save row with no save-verified fixture is
@@ -40,6 +41,7 @@ import { APPROXIMATIONS } from '../packages/core/src/layout/approximations.ts';
 import { referenceProblems } from './fidelity/references.ts';
 import { FAILURE_KINDS, KNOWN_GAPS, type FailureKind } from './fidelity/thresholds.ts';
 import { FIXTURES } from './fixtures/catalog.ts';
+import { FILE_FIXTURES } from './fixtures/file-catalog.ts';
 import { recordProblems } from './save-check/records.ts';
 import {
   featureRecordProblems,
@@ -313,7 +315,8 @@ export async function repositoryContext(): Promise<MatrixContext> {
   // The list of each raster toolchain of each font environment.
   const gapLists = Object.values(KNOWN_GAPS).flatMap((lists) => lists ?? []);
   return {
-    fixtures: new Set(FIXTURES.map((f) => f.name)),
+    // The rendered fixtures, and the generated workbooks that the save check opens.
+    fixtures: new Set([...FIXTURES, ...FILE_FIXTURES].map((f) => f.name)),
     saveProblems: (name) => recordProblems(name),
     referenceProblems: (name) => referenceProblems(name),
     measured: new Set(

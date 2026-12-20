@@ -26,6 +26,7 @@
     "---Reference---",
     "i18n/index",
     "known-approximations",
-    "workbook-limits"
+    "workbook-limits",
+    "file-handling"
   ]
 }

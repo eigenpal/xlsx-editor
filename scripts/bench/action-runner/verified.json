@@ -10640,7 +10640,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-source/sheet-reader.ts#sheetData:store.sharedStringItems:1"
       },
-      "fingerprint": "0e0370c203552f47b4683fa1ba21371657598082b69daa6ce986f7e3a6a0ccae",
+      "fingerprint": "d7615a41d74ee24b204838a12e16ecd99bb9f17cb0b1160395b246f7ba423d50",
       "check": "workbook-read.source.cell-source.items",
       "adapter": "server",
       "state": "active",
@@ -10679,7 +10679,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-source/sheet-reader.ts#sheetData:store.sharedStringItems:1"
       },
-      "fingerprint": "0e0370c203552f47b4683fa1ba21371657598082b69daa6ce986f7e3a6a0ccae",
+      "fingerprint": "d7615a41d74ee24b204838a12e16ecd99bb9f17cb0b1160395b246f7ba423d50",
       "check": "workbook-read.source.cell-source.markup-text",
       "adapter": "server",
       "state": "active",
@@ -10718,7 +10718,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-source/sheet-reader.ts#sheetData:store.sharedStringItems:1"
       },
-      "fingerprint": "0e0370c203552f47b4683fa1ba21371657598082b69daa6ce986f7e3a6a0ccae",
+      "fingerprint": "d7615a41d74ee24b204838a12e16ecd99bb9f17cb0b1160395b246f7ba423d50",
       "check": "workbook-read.source.cell-source.rows-unordered",
       "adapter": "server",
       "state": "active",
@@ -11836,7 +11836,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cached-results.ts#applyCachedResults:store.sheetIndex:1"
       },
-      "fingerprint": "8bc666cc0d79e88a3fb473dbb6ed275d4e44bfc9b827a460a75b35a1486e3f5d",
+      "fingerprint": "87f70437f5d62e961b55c1e48b9d7c815afd2725edfd15fa564ff7b4ca4ae3ab",
       "check": "workbook-save.write.current",
       "adapter": "core",
       "state": "active",
@@ -11849,7 +11849,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cached-results.ts#sheetWithResults:store.sheetIndex:1"
       },
-      "fingerprint": "2a1885c0f527b5cd0b1889b6b8d50463aae8395b0f27f47fad06797e45246e1d",
+      "fingerprint": "ae9f63d3e3bf87523b9b1b9eacb9606f17ecd2583463a21a9d62a71d854165cf",
       "check": "workbook-save.write.current",
       "adapter": "core",
       "state": "active",
@@ -11901,7 +11901,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cached-results.ts#applyCachedResults:store.sheetIndex:1"
       },
-      "fingerprint": "8bc666cc0d79e88a3fb473dbb6ed275d4e44bfc9b827a460a75b35a1486e3f5d",
+      "fingerprint": "87f70437f5d62e961b55c1e48b9d7c815afd2725edfd15fa564ff7b4ca4ae3ab",
       "check": "workbook-save.write.partial",
       "adapter": "core",
       "state": "active",
@@ -11914,7 +11914,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cached-results.ts#sheetWithResults:store.sheetIndex:1"
       },
-      "fingerprint": "2a1885c0f527b5cd0b1889b6b8d50463aae8395b0f27f47fad06797e45246e1d",
+      "fingerprint": "ae9f63d3e3bf87523b9b1b9eacb9606f17ecd2583463a21a9d62a71d854165cf",
       "check": "workbook-save.write.partial",
       "adapter": "core",
       "state": "active",
@@ -11992,7 +11992,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cached-results.ts#applyCachedResults:store.sheetIndex:1"
       },
-      "fingerprint": "8bc666cc0d79e88a3fb473dbb6ed275d4e44bfc9b827a460a75b35a1486e3f5d",
+      "fingerprint": "87f70437f5d62e961b55c1e48b9d7c815afd2725edfd15fa564ff7b4ca4ae3ab",
       "check": "workbook-save.write.text-result",
       "adapter": "core",
       "state": "active",
@@ -12005,7 +12005,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cached-results.ts#sheetWithResults:store.sheetIndex:1"
       },
-      "fingerprint": "2a1885c0f527b5cd0b1889b6b8d50463aae8395b0f27f47fad06797e45246e1d",
+      "fingerprint": "ae9f63d3e3bf87523b9b1b9eacb9606f17ecd2583463a21a9d62a71d854165cf",
       "check": "workbook-save.write.text-result",
       "adapter": "core",
       "state": "active",
@@ -12057,7 +12057,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cached-results.ts#applyCachedResults:store.sheetIndex:1"
       },
-      "fingerprint": "8bc666cc0d79e88a3fb473dbb6ed275d4e44bfc9b827a460a75b35a1486e3f5d",
+      "fingerprint": "87f70437f5d62e961b55c1e48b9d7c815afd2725edfd15fa564ff7b4ca4ae3ab",
       "check": "workbook-save.write.stale-formula",
       "adapter": "core",
       "state": "active",
@@ -12070,7 +12070,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cached-results.ts#sheetWithResults:store.sheetIndex:1"
       },
-      "fingerprint": "2a1885c0f527b5cd0b1889b6b8d50463aae8395b0f27f47fad06797e45246e1d",
+      "fingerprint": "ae9f63d3e3bf87523b9b1b9eacb9606f17ecd2583463a21a9d62a71d854165cf",
       "check": "workbook-save.write.stale-formula",
       "adapter": "core",
       "state": "active",
@@ -12109,7 +12109,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cached-results.ts#applyCachedResults:store.sheetIndex:1"
       },
-      "fingerprint": "8bc666cc0d79e88a3fb473dbb6ed275d4e44bfc9b827a460a75b35a1486e3f5d",
+      "fingerprint": "87f70437f5d62e961b55c1e48b9d7c815afd2725edfd15fa564ff7b4ca4ae3ab",
       "check": "workbook-save.write.unproven-sheet",
       "adapter": "core",
       "state": "active",
@@ -12122,7 +12122,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cached-results.ts#sheetWithResults:store.sheetIndex:1"
       },
-      "fingerprint": "2a1885c0f527b5cd0b1889b6b8d50463aae8395b0f27f47fad06797e45246e1d",
+      "fingerprint": "ae9f63d3e3bf87523b9b1b9eacb9606f17ecd2583463a21a9d62a71d854165cf",
       "check": "workbook-save.write.unproven-sheet",
       "adapter": "core",
       "state": "active",
@@ -12174,7 +12174,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cached-results.ts#applyCachedResults:store.sheetIndex:1"
       },
-      "fingerprint": "8bc666cc0d79e88a3fb473dbb6ed275d4e44bfc9b827a460a75b35a1486e3f5d",
+      "fingerprint": "87f70437f5d62e961b55c1e48b9d7c815afd2725edfd15fa564ff7b4ca4ae3ab",
       "check": "workbook-save.write.shared-child",
       "adapter": "core",
       "state": "active",
@@ -12187,7 +12187,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cached-results.ts#sheetWithResults:store.sheetIndex:1"
       },
-      "fingerprint": "2a1885c0f527b5cd0b1889b6b8d50463aae8395b0f27f47fad06797e45246e1d",
+      "fingerprint": "ae9f63d3e3bf87523b9b1b9eacb9606f17ecd2583463a21a9d62a71d854165cf",
       "check": "workbook-save.write.shared-child",
       "adapter": "core",
       "state": "active",
@@ -12239,7 +12239,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cached-results.ts#applyCachedResults:store.sheetIndex:1"
       },
-      "fingerprint": "8bc666cc0d79e88a3fb473dbb6ed275d4e44bfc9b827a460a75b35a1486e3f5d",
+      "fingerprint": "87f70437f5d62e961b55c1e48b9d7c815afd2725edfd15fa564ff7b4ca4ae3ab",
       "check": "workbook-save.write.shared-unmoved",
       "adapter": "core",
       "state": "active",
@@ -12252,7 +12252,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cached-results.ts#sheetWithResults:store.sheetIndex:1"
       },
-      "fingerprint": "2a1885c0f527b5cd0b1889b6b8d50463aae8395b0f27f47fad06797e45246e1d",
+      "fingerprint": "ae9f63d3e3bf87523b9b1b9eacb9606f17ecd2583463a21a9d62a71d854165cf",
       "check": "workbook-save.write.shared-unmoved",
       "adapter": "core",
       "state": "active",
@@ -12291,7 +12291,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cached-results.ts#applyCachedResults:store.sheetIndex:1"
       },
-      "fingerprint": "8bc666cc0d79e88a3fb473dbb6ed275d4e44bfc9b827a460a75b35a1486e3f5d",
+      "fingerprint": "87f70437f5d62e961b55c1e48b9d7c815afd2725edfd15fa564ff7b4ca4ae3ab",
       "check": "workbook-save.write.value-markup",
       "adapter": "core",
       "state": "active",
@@ -12304,7 +12304,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cached-results.ts#sheetWithResults:store.sheetIndex:1"
       },
-      "fingerprint": "2a1885c0f527b5cd0b1889b6b8d50463aae8395b0f27f47fad06797e45246e1d",
+      "fingerprint": "ae9f63d3e3bf87523b9b1b9eacb9606f17ecd2583463a21a9d62a71d854165cf",
       "check": "workbook-save.write.value-markup",
       "adapter": "core",
       "state": "active",
@@ -12343,7 +12343,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cached-results.ts#applyCachedResults:store.sheetIndex:1"
       },
-      "fingerprint": "8bc666cc0d79e88a3fb473dbb6ed275d4e44bfc9b827a460a75b35a1486e3f5d",
+      "fingerprint": "87f70437f5d62e961b55c1e48b9d7c815afd2725edfd15fa564ff7b4ca4ae3ab",
       "check": "workbook-save.write.wrapped-formula",
       "adapter": "core",
       "state": "active",
@@ -12356,7 +12356,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cached-results.ts#sheetWithResults:store.sheetIndex:1"
       },
-      "fingerprint": "2a1885c0f527b5cd0b1889b6b8d50463aae8395b0f27f47fad06797e45246e1d",
+      "fingerprint": "ae9f63d3e3bf87523b9b1b9eacb9606f17ecd2583463a21a9d62a71d854165cf",
       "check": "workbook-save.write.wrapped-formula",
       "adapter": "core",
       "state": "active",
@@ -12395,7 +12395,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cached-results.ts#applyCachedResults:store.sheetIndex:1"
       },
-      "fingerprint": "8bc666cc0d79e88a3fb473dbb6ed275d4e44bfc9b827a460a75b35a1486e3f5d",
+      "fingerprint": "87f70437f5d62e961b55c1e48b9d7c815afd2725edfd15fa564ff7b4ca4ae3ab",
       "check": "workbook-save.write.wrapped-sheet-flag",
       "adapter": "core",
       "state": "active",
@@ -12408,7 +12408,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/cached-results.ts#sheetWithResults:store.sheetIndex:1"
       },
-      "fingerprint": "2a1885c0f527b5cd0b1889b6b8d50463aae8395b0f27f47fad06797e45246e1d",
+      "fingerprint": "ae9f63d3e3bf87523b9b1b9eacb9606f17ecd2583463a21a9d62a71d854165cf",
       "check": "workbook-save.write.wrapped-sheet-flag",
       "adapter": "core",
       "state": "active",

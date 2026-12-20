@@ -345,14 +345,28 @@ describe('shared formulas (18.3.1.40)', () => {
       '<f t="shared" si="1">99</f>',
       '<f t="shared" si="01"/>',
       '<f t="shared" si="0000000001"/>',
+      '<f t="shared" si="+1"/>',
+      '<f t="shared" si=" 1 "/>',
+      '<f t="shared" si="&#x9;+001&#xD;&#xA;">99</f>',
     ])
       expect([childF, textOf(shared(childF).cell('Data', 1, 1))]).toEqual([childF, 'A2+1']);
   });
 
+  test('the formula inside a master range needs both t shared and si to share', () => {
+    for (const childF of ['<f t="shared">_x0041_2+9</f>', '<f si="1">A2+9</f>'])
+      expect(textOf(shared(childF).cell('Data', 1, 1))).toBe('A2+9');
+  });
+
   test('a group that the source cannot read makes its sheet unavailable', () => {
     for (const childF of [
-      '<f t="shared" si="+1"/>',
-      '<f t="shared" si=" 1 "/>',
+      '<f t="shared" si="-1"/>',
+      '<f t="shared" si="+"/>',
+      '<f t="shared" si="1 0"/>',
+      '<f t="shared" si="1.0"/>',
+      '<f t="shared" si="1e0"/>',
+      '<f t="shared" si="4294967296"/>',
+      '<f t="shared" si="&#xA0;1"/>',
+      '<f t="shared" si="">A2+9</f>',
       '<f t="shared" si="2"/>',
       '<f t="shared"/>',
     ]) {
@@ -376,13 +390,19 @@ describe('shared formulas (18.3.1.40)', () => {
       ],
     });
     expect(outside.sheet('DATA')).toEqual({ unavailable: true });
+    const misplaced = tiny({
+      sheets: [
+        { name: 'Data', rows: row(1, ['<c r="B1"><f t="shared" si="7" ref="B2">A1</f></c>']) },
+      ],
+    });
+    expect(misplaced.sheet('DATA')).toEqual({ unavailable: true });
     const twice = tiny({
       sheets: [
         {
           name: 'Data',
           rows: row(1, [
             '<c r="B1"><f t="shared" si="0" ref="B1">A1</f></c>',
-            '<c r="C1"><f t="shared" si="0" ref="C1">A1</f></c>',
+            '<c r="C1"><f t="shared" si=" -00 " ref="C1">A1</f></c>',
           ]),
         },
       ],
@@ -423,6 +443,8 @@ describe('array formula and data table ranges (ST_Ref, 18.18.62)', () => {
       '<f t="array">1</f>',
       '<f t="array" ref="A1:A2:A3">1</f>',
       '<f t="array" ref="XFE1">1</f>',
+      '<f t="array" ref="A+1">1</f>',
+      '<f t="array" ref="A 1">1</f>',
     ]) {
       const src = block(body);
       expect([body, kindAt(src, 'Data', 0, 2), src.sheet('DATA')]).toEqual([

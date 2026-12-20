@@ -35,7 +35,8 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 //   `x:sheetData` (`CT_Worksheet`, 18.3.1.99), a problem of the sheet index of core (a duplicate
 //   cell, rows out of order), an `x:f/@t` outside `ST_CellFormulaType`, an
 //   `x:f` in a cell of `@t="inlineStr"` (18.3.1.4 allows only `x:is` there), a shared group with
-//   no master, two masters, or a child outside the `@ref` of its master, and an array formula or
+//   no master, two masters, a child outside the `@ref` of its master, or two master ranges that
+//   overlap (18.3.1.40, `area-overlap.ts`, metered steps), and an array formula or
 //   data table with no `@ref` that names a range. A sheet whose part is not a worksheet is
 //   unavailable too. Two sheets of one key (`sheetNameKey`) are unavailable by key. The sheet ids
 //   are the ids of the snapshot.
@@ -114,6 +115,7 @@ import {
   type WorkbookSnapshot,
 } from './snapshot';
 import { SheetKeys } from './sheet-keys';
+import { overlapSteps } from './area-overlap';
 import { MAX_SHEET_BOXES, boxIndex, type Block, type BoxIndex } from './box-index';
 
 const FORMULA_TYPES: ReadonlySet<string> = new Set(['normal', 'shared', 'array', 'dataTable']);
@@ -159,17 +161,39 @@ const EMPTY: SourceCell = Object.freeze({ kind: 'empty' });
 
 const rowOf = (key: number): number => Math.floor(key / MAX_COLS);
 
-/** An `xsd:unsignedInt` of ASCII digits, leading zeros included, or undefined. */
-function unsignedInt(raw: string | undefined): number | undefined {
-  if (raw === undefined || raw.length === 0) return undefined;
+/** Digits only for A1 rows. Do not accept a sign or whitespace in a reference. */
+function unsignedInt(
+  raw: string | undefined,
+  start = 0,
+  end = raw?.length ?? 0
+): number | undefined {
+  if (raw === undefined || start === end) return undefined;
   let value = 0;
-  for (let i = 0; i < raw.length; i += 1) {
+  for (let i = start; i < end; i += 1) {
     const c = raw.charCodeAt(i);
     if (c < 48 || c > 57) return undefined;
     value = value * 10 + (c - 48);
     if (value > 0xffffffff) return undefined;
   }
   return value;
+}
+
+const xmlSpace = (c: number) => c === 0x20 || c === 0x09 || c === 0x0a || c === 0x0d;
+
+/**
+ * x:f/@si (CT_CellFormula, ECMA-376 Part 1, 18.3.1.40) is an xsd:unsignedInt.
+ * Match the private sharedIndexKey of core. Collapse only XML whitespace.
+ * Permit either sign for zero and a plus sign for other values.
+ */
+function sharedGroup(raw: string): number | undefined {
+  let start = 0;
+  let end = raw.length;
+  while (start < end && xmlSpace(raw.charCodeAt(start))) start++;
+  while (end > start && xmlSpace(raw.charCodeAt(end - 1))) end--;
+  const negative = raw[start] === '-';
+  if (negative || raw[start] === '+') start++;
+  const value = unsignedInt(raw, start, end);
+  return negative && value !== 0 ? undefined : value;
 }
 
 const isLetter = (c: number): boolean => (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
@@ -384,6 +408,15 @@ function storedFormulaValue(state: SnapshotState, el: Element) {
   return kept;
 }
 
+function inside(area: CellArea, cell: { row: number; col: number }): boolean {
+  return (
+    cell.row >= area.top &&
+    cell.row <= area.bottom &&
+    cell.col >= area.left &&
+    cell.col <= area.right
+  );
+}
+
 /** The sheet of a worksheet part: its cells, ranges, and formulas, or unavailable. */
 function* sheetData(
   state: SnapshotState,
@@ -439,30 +472,33 @@ function* sheetData(
     const type = t as FormulaType;
     read.set(key, { f, type, el: entry.el });
     if (type === 'shared') {
-      const si = unsignedInt(attr(f, 'si'));
+      const raw = attr(f, 'si');
+      // Both @si and @t="shared" are required for sharing (18.3.1.40).
+      // A standalone formula keeps its text and its stored type.
+      if (raw === undefined) {
+        if (!plainText(f)) return unavailable();
+        continue;
+      }
+      const si = sharedGroup(raw);
       if (si === undefined) return unavailable();
       if (attr(f, 'ref') !== undefined) {
         const area = refArea(attr(f, 'ref'));
         const plain = plainText(f);
         const text = plain === undefined ? undefined : decodeXstring(plain);
-        if (!area || masters.has(si) || text?.length === 0) return unavailable();
+        if (!area || masters.has(si) || text?.length === 0 || !inside(area, entry))
+          return unavailable();
         masters.set(si, { row: entry.row, col: entry.col, text, area });
       } else sharedChildren.push({ key, row: entry.row, col: entry.col, si });
     }
   }
+  if (yield* overlapSteps(masters.values())) return unavailable();
   const moves = new Map<number, { text: string; rows: number; cols: number }>();
   // The shared children whose master text has no single value: each one is unknown.
   const uncertain = new Set<number>();
   for (const c of sharedChildren) {
     yield undefined;
     const master = masters.get(c.si);
-    const inside =
-      master !== undefined &&
-      c.row >= master.area.top &&
-      c.row <= master.area.bottom &&
-      c.col >= master.area.left &&
-      c.col <= master.area.right;
-    if (!master || !inside) return unavailable();
+    if (!master || !inside(master.area, c)) return unavailable();
     // The master formula is moved to the child on first read only (`formulaAt`), so a run that
     // stops at its budget, or a read of another cell, moves no other formula.
     if (master.text === undefined) uncertain.add(c.key);

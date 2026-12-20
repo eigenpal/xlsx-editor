@@ -202,9 +202,11 @@ describe('markup that a reader can ignore or unwrap', () => {
 });
 
 describe('shared formula identity', () => {
-  /** B1 is the master of group 7 over `ref`; B2 is a child with `si` and its own text. */
-  function shared(o: { childText?: string; si?: string; ref?: string; master?: string } = {}) {
-    const { childText = '', si = '7', ref = 'B1:B2', master = 'A1*2' } = o;
+  /** B1 is the master over `ref`. B2 has its own text and can spell the same group differently. */
+  function shared(
+    o: { childText?: string; si?: string; masterSi?: string; ref?: string; master?: string } = {}
+  ) {
+    const { childText = '', si = '7', masterSi = '7', ref = 'B1:B2', master = 'A1*2' } = o;
     return open({
       sheets: [
         {
@@ -212,7 +214,7 @@ describe('shared formula identity', () => {
           rows:
             row(1, [
               c('A1', 2),
-              `<c r="B1"><f t="shared" ref="${ref}" si="7">${master}</f><v>0</v></c>`,
+              `<c r="B1"><f t="shared" ref="${ref}" si="${masterSi}">${master}</f><v>0</v></c>`,
             ]) +
             row(2, [c('A2', 3), `<c r="B2"><f t="shared" si="${si}">${childText}</f><v>0</v></c>`]),
         },
@@ -242,12 +244,56 @@ describe('shared formula identity', () => {
     });
   });
 
-  test('group indexes compare as numbers', () => {
-    expect(write(createSaveCopyStore(shared({ si: '007' })), both('A2*2')).ok).toBe(true);
-    expect(write(createSaveCopyStore(shared({ si: '+7' })), both('A2*2'))).toMatchObject({
+  // CT_CellFormula/@si is an xsd:unsignedInt (ECMA-376 Part 1, 18.3.1.40).
+  // XML whitespace, signs and leading zeros do not change the group number.
+  test.each([
+    ['7', '007'],
+    ['07', '7'],
+    ['7', '+7'],
+    [' +007 ', ' 7 '],
+    ['-0', '+000'],
+    ['4294967295', '+04294967295'],
+  ])('the save keeps the group spellings %s and %s', (masterSi, si) => {
+    const pinned = shared({ masterSi, si, childText: '99', master: '_x0041_1*2' });
+    const store = createSaveCopyStore(pinned);
+    expect(write(store, both('A2*2'))).toEqual({ ok: true, revision: 1 });
+    const saved = reopen(store.package);
+    const master = child(cellOf(saved, 'B1'), 'x:f');
+    const member = child(cellOf(saved, 'B2'), 'x:f');
+    expect([attr(master, 'si'), attr(member, 'si')]).toEqual([masterSi, si]);
+    expect([textOf(master), textOf(member)]).toEqual(['_x0041_1*2', '99']);
+    expect([valueOf(saved, 'B1'), valueOf(saved, 'B2')]).toEqual(['4', '6']);
+    expect(valueOf(pinned, 'B2')).toBe('0');
+  });
+
+  test('an invalid group leaves the save copy unchanged', () => {
+    for (const si of ['-7', '4294967296', '7.0', '7e0', '+', '', '7 0', '\u00a07']) {
+      const pinned = shared({ si, childText: 'A2*2' });
+      const store = createSaveCopyStore(pinned);
+      expect(write(store, both('A2*2'))).toMatchObject({
+        ok: false,
+        rejection: { code: 'shared-formula', subject: 'S!B2' },
+      });
+      expect(store.package).toBe(pinned);
+      expect(store.revision).toBe(0);
+    }
+  });
+
+  test('a formula with t shared and no si uses only its own decoded text', () => {
+    const rows = row(1, [c('A1', 2), '<c r="B1"><f t="shared">_x0041_1*2</f><v>9</v></c>']);
+    const pinned = open({ sheets: [{ name: 'S', rows }], calcPr: INCOMPLETE });
+    const store = createSaveCopyStore(pinned);
+    const claim = (text: string) =>
+      results([sheet('S', true, [cached('B1', text, num(4), 'shared')])], true);
+    expect(write(store, claim('A1*3'))).toMatchObject({
       ok: false,
-      rejection: { code: 'shared-formula', subject: 'S!B2' },
+      rejection: { code: 'stale-revision' },
     });
+    expect(store.package).toBe(pinned);
+    expect(write(store, claim('A1*2'))).toEqual({ ok: true, revision: 1 });
+    const saved = reopen(store.package);
+    expect(attr(child(cellOf(saved, 'B1'), 'x:f'), 'si')).toBeUndefined();
+    expect(valueOf(saved, 'B1')).toBe('4');
   });
 
   test('a child outside the master range has no identity', () => {
@@ -261,7 +307,16 @@ describe('shared formula identity', () => {
     });
   });
 
-  test('two masters of one group give no identity', () => {
+  test('a partial write cannot use a master outside its range or without text', () => {
+    for (const pinned of [shared({ ref: 'B2' }), shared({ master: '' })]) {
+      const store = createSaveCopyStore(pinned);
+      const onlyChild = results([sheet('S', false, [cached('B2', 'A2*2', num(6), 'shared')])]);
+      expect(write(store, onlyChild)).toMatchObject({ ok: false, rejection: { subject: 'S!B2' } });
+      expect(store.package).toBe(pinned);
+    }
+  });
+
+  test.each(['B2:B3', 'invalid'])('a second master with range %s gives no identity', (ref) => {
     const pinned = open({
       sheets: [
         {
@@ -271,7 +326,7 @@ describe('shared formula identity', () => {
               c('A1', 2),
               '<c r="B1"><f t="shared" ref="B1:B3" si="7">A1*2</f><v>0</v></c>',
             ]) +
-            row(2, ['<c r="B2"><f t="shared" ref="B2:B3" si="7">A1*3</f><v>0</v></c>']) +
+            row(2, [`<c r="B2"><f t="shared" ref="${ref}" si=" +07 ">A1*3</f><v>0</v></c>`]) +
             row(3, ['<c r="B3"><f t="shared" si="7"/><v>0</v></c>']),
         },
       ],

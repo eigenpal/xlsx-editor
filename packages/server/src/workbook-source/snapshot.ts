@@ -381,10 +381,82 @@ export function sortedKeys(
 ): readonly number[] {
   const kept = state.keys.get(ordinal);
   if (kept) return kept;
-  const keys = Object.freeze([...index.cells.keys()].sort((a, b) => a - b));
+  return consumeSteps(keySteps(state, ordinal, index));
+}
+
+/** The synchronous source follows the same steps without yielding to a scheduler. */
+export function consumeSteps<T>(steps: Generator<undefined, T>): T {
+  for (;;) {
+    const next = steps.next();
+    if (next.done) return next.value;
+  }
+}
+
+/**
+ * Rows arrive in ascending order. Only the cells inside a row may be
+ * out of order. Limit each sort to one row, and reserve work before
+ * building the keys. Never cache a partial list on cancellation.
+ */
+export function* keySteps(
+  state: SnapshotState,
+  ordinal: number,
+  index: SheetIndex
+): Generator<undefined, readonly number[]> {
+  const kept = state.keys.get(ordinal);
+  if (kept) return kept;
+  return yield* onceReady(state.keys, ordinal, collectKeys(state, index));
+}
+
+/** A page or another job can finish the same immutable read while a build is paused. */
+export function* onceReady<T>(
+  cache: Map<number, T>,
+  ordinal: number,
+  pending: Generator<undefined, T>
+): Generator<undefined, T> {
+  for (;;) {
+    const ready = cache.get(ordinal);
+    if (ready !== undefined) return ready;
+    const next = pending.next();
+    if (next.done) {
+      cache.set(ordinal, next.value);
+      return next.value;
+    }
+    yield undefined;
+  }
+}
+
+function* collectKeys(
+  state: SnapshotState,
+  index: SheetIndex
+): Generator<undefined, readonly number[]> {
+  const keys: number[] = [];
+  let start = 0;
+  let previous = -1;
+  let unordered = false;
+  function* finishRow(): Generator<undefined> {
+    if (unordered) {
+      const row = keys.slice(start).sort((a, b) => a - b);
+      for (let i = 0; i < row.length; ++i) {
+        yield undefined;
+        keys[start + i] = row[i]!;
+      }
+    }
+    start = keys.length;
+    unordered = false;
+  }
+  for (const key of index.cells.keys()) {
+    yield undefined;
+    if (Math.floor(key / MAX_COLS) !== Math.floor(previous / MAX_COLS)) {
+      if (unordered) yield* finishRow();
+      start = keys.length;
+    } else if (key < previous) unordered = true;
+    keys.push(key);
+    previous = key;
+  }
+  if (unordered) yield* finishRow();
+  Object.freeze(keys);
   state.work.sheetsIndexed += 1;
   state.work.keysSorted += keys.length;
-  state.keys.set(ordinal, keys);
   return keys;
 }
 

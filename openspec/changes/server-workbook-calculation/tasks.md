@@ -18,7 +18,7 @@ Follow the [cross-change order](../workbook-pro-modules/sequence.md). Complete p
 
 ## 3. Incremental calculation
 
-- [ ] 3.1 Build sparse indexes and reverse edges. Handle empty addresses, full columns, defined names, cross-sheet and shared references.
+- [x] 3.1 Build sparse indexes and reverse edges. Handle empty addresses, full columns, defined names, cross-sheet and shared references.
 - [ ] 3.2 Patch indexes for existing value, formula, structural, visibility and format operations. Coalesce changes. Invalidate conservatively and rebuild for unknown effects, including table and filter changes.
 - [ ] 3.3 Add deterministic ordering, cycle detection, dynamic edge replacement, volatile inputs and dependency proof across revisions.
 - [ ] 3.4 Implement automatic, manual and data table exclusion modes, scoped requests, full calculation and rebuild.

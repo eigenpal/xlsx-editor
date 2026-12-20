@@ -10627,7 +10627,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-source/sheet-reader.ts#snapshotCellSource:store.sharedStringItems:1"
       },
-      "fingerprint": "371252b761ac2f26e199538695b82fbdd40f4839710a6d29fe856c67e9a1fe26",
+      "fingerprint": "54b60433c6f8eac900c41cc2300383f81f41d60050f449510528c26183acfc7d",
       "check": "workbook-read.source.cell-source.items",
       "adapter": "server",
       "state": "active",
@@ -10640,7 +10640,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-source/sheet-reader.ts#sheetData:store.sharedStringItems:1"
       },
-      "fingerprint": "eeda0e5a5179241383e10e3b83553ea288634a0e0f1bfbb5c463641d307f8b4a",
+      "fingerprint": "49aea1b1af4ebc33d936f43c8cfd6a04f19a3b49a4ec1de5859242e3613ff075",
       "check": "workbook-read.source.cell-source.items",
       "adapter": "server",
       "state": "active",
@@ -10679,7 +10679,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-source/sheet-reader.ts#sheetData:store.sharedStringItems:1"
       },
-      "fingerprint": "eeda0e5a5179241383e10e3b83553ea288634a0e0f1bfbb5c463641d307f8b4a",
+      "fingerprint": "49aea1b1af4ebc33d936f43c8cfd6a04f19a3b49a4ec1de5859242e3613ff075",
       "check": "workbook-read.source.cell-source.markup-text",
       "adapter": "server",
       "state": "active",
@@ -10692,7 +10692,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-source/sheet-reader.ts#snapshotCellSource:store.sharedStringItems:1"
       },
-      "fingerprint": "371252b761ac2f26e199538695b82fbdd40f4839710a6d29fe856c67e9a1fe26",
+      "fingerprint": "54b60433c6f8eac900c41cc2300383f81f41d60050f449510528c26183acfc7d",
       "check": "workbook-read.source.cell-source.markup-text",
       "adapter": "server",
       "state": "active",
@@ -10705,7 +10705,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-source/sheet-reader.ts#snapshotCellSource:store.sharedStringItems:1"
       },
-      "fingerprint": "371252b761ac2f26e199538695b82fbdd40f4839710a6d29fe856c67e9a1fe26",
+      "fingerprint": "54b60433c6f8eac900c41cc2300383f81f41d60050f449510528c26183acfc7d",
       "check": "workbook-read.source.cell-source.rows-unordered",
       "adapter": "server",
       "state": "active",
@@ -10718,7 +10718,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-source/sheet-reader.ts#sheetData:store.sharedStringItems:1"
       },
-      "fingerprint": "eeda0e5a5179241383e10e3b83553ea288634a0e0f1bfbb5c463641d307f8b4a",
+      "fingerprint": "49aea1b1af4ebc33d936f43c8cfd6a04f19a3b49a4ec1de5859242e3613ff075",
       "check": "workbook-read.source.cell-source.rows-unordered",
       "adapter": "server",
       "state": "active",

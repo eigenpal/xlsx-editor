@@ -240,6 +240,17 @@ const enJson: {
             "go-to-reference": string;
             "go-to-name": string;
             "go-to-sheet": string;
+            "table-name-invalid": string;
+            "table-name-taken": string;
+            "table-headers-invalid": string;
+            "table-header": string;
+            "table-overlap": string;
+            "table-range-invalid": string;
+            "table-unknown": string;
+            "table-unverified": string;
+            "table-reference": string;
+            "table-destructive": string;
+            "unsupported-op": string;
         };
         refusedUnnamed: {
             "shared-formula": string;
@@ -364,6 +375,8 @@ const enJson: {
             merge: string;
         };
         saveRefused: {
+            "table-unverified": string;
+            "table-header": string;
             loading: string;
             "not-editable": string;
             "save-failed": string;

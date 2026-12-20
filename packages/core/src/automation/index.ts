@@ -2,6 +2,11 @@
 // `core/src/automation` commands. The format commands land with task 7.4 of the active change,
 // and the structural commands with task 7.5.
 
+export type {
+  TableOp,
+  TableRejectionCode,
+  TableSelector,
+} from '../store/table-edit/table-op-types.ts';
 export {
   clearOps,
   formatOps,

@@ -158,6 +158,7 @@ export const APPROXIMATIONS: readonly Approximation[] = Object.freeze([
       'a cell with no `mc:Fallback`',
       'a value from a branch with no `x:f`',
       'an `mc:Fallback` with a value and no `x:f`, beside an `mc:Choice` with a formula',
+      'a value in an `mc:ProcessContent` wrapper',
     ],
   },
   // A run of `?` after a literal or a dash in a zero section pads it. Only a section with a fill

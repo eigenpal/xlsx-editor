@@ -65,7 +65,7 @@ import {
   arrayRangeCount,
   attr,
   cellChildBlocker,
-  cellHasFormula,
+  cellMayHoldFormula,
   cellKey,
   columnFormatAt,
   formatCellRef,
@@ -610,7 +610,7 @@ function writeOps(
       const cell = sheet.cells.get(cellKey(at.row, at.col));
       if (cell && cell.el.children.length > MAX_CELL_CHILDREN)
         refuseWith('resource-limit', 'a cell holds too many elements', 'cell-children', ref);
-      if (cell && cellHasFormula(cell.el))
+      if (cell && cellMayHoldFormula(cell.el))
         refuseWith('unsupported', 'a cell holds a formula', 'formula-cell', ref);
       // The store applies a run of writes in one pass, and a write that the pass cannot take
       // sends the run to one pass for each write. These checks refuse such a write here.

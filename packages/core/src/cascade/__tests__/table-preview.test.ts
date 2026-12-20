@@ -288,16 +288,17 @@ describe('work check table.preview: cold, warm and invalidated reads', () => {
     expect(withinBounds(warm, expected)).toBe(true);
 
     const store = new WorkbookDocumentStore(pkg);
-    expect(
-      store.transact([
-        {
-          op: 'setCellValue',
-          sheet: 'Items',
-          ref: 'B1',
-          value: { type: 'string', value: 'Count' },
-        },
-      ]).ok
-    ).toBe(true);
+    const value = { type: 'string', value: 'Count' } as const;
+    // A stored caption mismatch is readable. A cell edit cannot introduce one.
+    const rejected = store.transact([{ op: 'setCellValue', sheet: 'Items', ref: 'B1', value }]);
+    expect(rejected.ok).toBe(false);
+    expect(store.package).toBe(pkg);
+    expect(preview(store.package)).toEqual(cold);
+
+    // A record edit invalidates the preview without a column rename.
+    expect(store.transact([{ op: 'setCellValue', sheet: 'Items', ref: 'B2', value }]).ok).toBe(
+      true
+    );
     rec.reset();
     const invalidated = preview(store.package);
     const inv = rec.snapshot();
@@ -306,10 +307,11 @@ describe('work check table.preview: cold, warm and invalidated reads', () => {
     expect(inv).toMatchObject({ definitionParses: 0, sheetBuilds: 1 });
     expect(withinBounds(inv, expected)).toBe(true);
     const header = at(invalidated.tables[0]!.cells, 0, 1);
-    expect([shown(header), header.captionMatches]).toEqual([
-      { kind: 'string', text: 'Count' },
-      false,
-    ]);
+    expect([shown(header), header.captionMatches]).toEqual([{ kind: 'string', text: 'Qty' }, true]);
+    expect(shown(at(invalidated.tables[0]!.cells, 1, 1))).toEqual({
+      kind: 'string',
+      text: 'Count',
+    });
     expect(invalidated).toEqual(preview(open(saveXlsx(store.package))));
   });
 

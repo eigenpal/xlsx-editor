@@ -7,16 +7,16 @@
 // the workbook stale, and `x:sheetCalcPr/@fullCalcOnLoad` (`CT_SheetCalcPr`) makes the formula
 // results of one sheet stale. A formula cell with no cached value is stale too. A cell whose `x:f`
 // is in a branch of an `mc:AlternateContent` child counts as a formula cell by the shared rule
-// (`cellHasFormula`). Its cached value is the cell's `x:v`, else the branch value of
+// (`cellMayHoldFormula`). Its cached value is the cell's `x:v`, else the branch value of
 // `wrappedValue`.
 
 import type { Element } from '../store/package/tree.ts';
 import type { XlsxPackage } from '../store/package/package.ts';
 import { attr, child, textOf } from '../store/package/query.ts';
-import { cellHasFormula, wrappedValue } from '../store/workbook/cell-formula.ts';
+import { cellMayHoldFormula, wrappedValue } from '../store/workbook/cell-formula.ts';
 import { sharedStringItems, type WorkbookIndex } from '../store/workbook/workbook-index.ts';
 import { decodeXstring } from '../store/workbook/xstring.ts';
-import { NS } from '../store/package/namespaces.ts';
+export { stringItemHidesText } from '../store/workbook/string-item-content.ts';
 import type { CascadeProblem } from './problems.ts';
 
 /** One run of a rich string, as stored. `richTextRuns` (cell-format.ts) resolves its font. */
@@ -141,7 +141,7 @@ export function cellValue(
   cell: Element,
   stale: boolean
 ): ResolvedValue {
-  const formula = cellHasFormula(cell);
+  const formula = cellMayHoldFormula(cell);
   const raw = storedText(cell, formula);
   const t = attr(cell, 't') ?? 'n';
   const done = (value: CellValue, problem?: CascadeProblem): ResolvedValue => ({
@@ -189,37 +189,6 @@ export function cellValue(
   }
 }
 
-/** The string items that were checked by {@link stringItemHidesText}. */
-const checkedItems = new WeakMap<Element, boolean>();
-
-/** Whether an `x:t` holds an element, whose text `stringItem` would join with its own. */
-const textHoldsElement = (t: Element): boolean => t.children.some((k) => k.type === 'element');
-
-/**
- * Whether a string item (`x:si` or `x:is`) holds text in a form that {@link stringItem} does not
- * read: an element in another namespace (`mc:AlternateContent` included) as a child of the item
- * or of one of its runs, or an element inside an `x:t`. Such an item reads as `""` or as part of
- * its text. One pass over the children of the item and of each run, with no deeper walk. Read
- * once per item.
- */
-export function stringItemHidesText(item: Element | undefined): boolean {
-  if (!item) return false;
-  const known = checkedItems.get(item);
-  if (known !== undefined) return known;
-  const foreign = (k: Element): boolean =>
-    k.ns !== NS.x || (k.local === 't' && textHoldsElement(k));
-  let hides = false;
-  for (const node of item.children) {
-    if (node.type !== 'element') continue;
-    if (foreign(node)) hides = true;
-    else if (node.local === 'r')
-      hides = node.children.some((k) => k.type === 'element' && foreign(k));
-    if (hides) break;
-  }
-  checkedItems.set(item, hides);
-  return hides;
-}
-
 /**
  * The string item of a cell that stores one: the `x:is` of an inline string, or the `x:si` that
  * a shared string cell names, as {@link cellValue} reads it. Undefined for any other cell.
@@ -232,7 +201,7 @@ export function cellStringItem(
   const t = attr(cell, 't');
   if (t === 'inlineStr') return child(cell, 'x:is');
   if (t !== 's') return undefined;
-  const raw = storedText(cell, cellHasFormula(cell));
+  const raw = storedText(cell, cellMayHoldFormula(cell));
   const i = raw === undefined ? undefined : decimalIndex(raw);
   return i === undefined ? undefined : sharedStringItems(pkg, index)[i];
 }
@@ -283,7 +252,7 @@ export function parseDouble(raw: string): number | undefined {
  * cell stores no valid index. Layout keeps it to see whether the item of a cell is the same.
  */
 export function cellSharedStringIndex(cell: Element): number | undefined {
-  const raw = storedText(cell, cellHasFormula(cell));
+  const raw = storedText(cell, cellMayHoldFormula(cell));
   return raw === undefined ? undefined : decimalIndex(raw);
 }
 

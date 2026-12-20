@@ -294,7 +294,18 @@ describe('decodeCommand: refusals', () => {
   test('every store operation has a class, and only setCellValue is accepted', () => {
     const names = classedOperations();
     expect(names.filter((n) => operationClass(n) === 'accept')).toEqual(['setCellValue']);
-    expect(names.length).toBe(26);
+    expect(names.length).toBe(33);
+    for (const name of [
+      'createTable',
+      'resizeTable',
+      'appendTableRows',
+      'renameTable',
+      'renameTableColumn',
+      'convertTableToRange',
+      'deleteTable',
+    ]) {
+      expect(operationClass(name)).toBe('unsupported');
+    }
     for (const name of names) {
       if (name === 'setCellValue') continue;
       const out = refused(edit(1, 1, [{ op: name, sheet: 'Sheet1', ref: 'A1' }]));

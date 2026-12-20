@@ -189,6 +189,9 @@ export const cellKey: (row: number, col: number) => number;
 export function cellLocked(pkg: XlsxPackage, index: WorkbookIndex, part: XmlPart, row: number, col: number): boolean;
 
 // @public
+export function cellMayHoldFormula(cell: Element_2): boolean;
+
+// @public
 export interface CellOverride {
     // (undocumented)
     readonly col: number;
@@ -805,7 +808,9 @@ export interface OpRejection {
     */
     | 'sheet-name-ambiguous'
     /** A sheet delete that would leave the workbook with no visible sheet. */
-    | 'last-sheet';
+    | 'last-sheet'
+    /** A refusal of a table op, or of an op name that no op has (`table-edit/`, `op-names.ts`). */
+    | TableRejectionCode;
     // (undocumented)
     readonly detail: string;
     readonly lock?: 'cell' | 'format' | 'structure' | 'size' | 'workbook' | 'merge';
@@ -1498,6 +1503,96 @@ export const TABLE_REL = "http://schemas.openxmlformats.org/officeDocument/2006/
 export function tableContentTypeTest(): (type: string | undefined) => boolean;
 
 // @public
+export type TableOp =
+/**
+* Make a table of `ref`. Its first row is the header row: the text of each cell is the name of
+* its column. A table without a header row in its range would need a new row, a structural
+* move, so `hasHeaders` is always `true` here.
+*/
+    {
+    readonly op: 'createTable';
+    readonly sheet: string;
+    readonly ref: string;
+    readonly name: string;
+    readonly hasHeaders: true;
+}
+/** Give the table the range `ref`, with the same header row and the same left column. */
+| {
+    readonly op: 'resizeTable';
+    readonly sheet: string;
+    readonly table: TableSelector;
+    readonly ref: string;
+}
+/** Add `count` empty records below the last record. The cells there must hold nothing. */
+| {
+    readonly op: 'appendTableRows';
+    readonly sheet: string;
+    readonly table: TableSelector;
+    readonly count: number;
+}
+/** Set `@name` and `@displayName`. */
+| {
+    readonly op: 'renameTable';
+    readonly sheet: string;
+    readonly table: TableSelector;
+    readonly name: string;
+}
+/** Set the `@name` of the column with `@id` `column`, and the text of its header cell. */
+| {
+    readonly op: 'renameTableColumn';
+    readonly sheet: string;
+    readonly table: TableSelector;
+    readonly column: number;
+    readonly name: string;
+}
+/** Remove the table and keep the values and formats of its cells. */
+| {
+    readonly op: 'convertTableToRange';
+    readonly sheet: string;
+    readonly table: TableSelector;
+}
+/** Remove the table and clear the values of its cells. The confirmation is required. */
+| {
+    readonly op: 'deleteTable';
+    readonly sheet: string;
+    readonly table: TableSelector;
+    readonly confirm: 'delete-values';
+};
+
+// @public
+export type TableRejectionCode =
+/** A name outside the name grammar (18.17.2.5), of the form of a cell reference
+* (18.17.5.1), or longer than 255 characters. */
+'table-name-invalid'
+/** A name that another table or a defined name has, without regard to case (18.5.1.2). */
+| 'table-name-taken'
+/** A header cell that is blank, repeated without regard to case, a formula, an error,
+* unreadable, or longer than 255 characters (18.5.1.3). */
+| 'table-headers-invalid'
+/** A header cell edit whose column name does not change to the same text (18.5.1.3). */
+| 'table-header'
+/** A range that meets another table, a merged range, an array or data table formula range,
+* the sheet filter, or a pivot table location. */
+| 'table-overlap'
+/** A range outside the grid or with fewer than 2 rows, a resize that moves the header row or
+* the left column, or an append over cells that hold a value. */
+| 'table-range-invalid'
+/** No table of that name on the sheet. */
+| 'table-unknown'
+/** A table that the index cannot verify, of a type other than `worksheet`, with a totals row
+* that an append would move, or a selector that names two tables. */
+| 'table-unverified'
+/** A reference that names what the op changes, which this version cannot rewrite. */
+| 'table-reference'
+/** `deleteTable` without the confirmation. */
+| 'table-destructive'
+/** An op name that is not a typed op. Such an op never reaches a cell write. */
+| 'unsupported-op';
+
+// @public
+export type TableSelector = string;
+
+// @public
 export interface TemplateReset {
     // (undocumented)
     readonly ref: string;
@@ -1767,7 +1862,7 @@ export type WorkbookOp = {
 * `mc:AlternateContent` whose text the edit would change refuses it with `structure-blocked`,
 * because the editor does not rewrite each branch.
 */
-| StructuralOps
+| StructuralOps | TableOp
 /**
 * Add an empty worksheet named `name` at position `index` of the sheet list (0 is the first
 * tab; the sheet count adds it at the end). A name that breaks the rules of a sheet name is

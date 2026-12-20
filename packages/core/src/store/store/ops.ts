@@ -49,6 +49,9 @@ import { patchProblem, type FormatPatch } from './format-patch.ts';
 import { applyStructure, restoreParts, type PartRestore } from '../structure/structure.ts';
 import { applySheetOp } from '../structure/sheet-ops.ts';
 import { countRefusedWrite } from '../structure/move-work.ts';
+import { opNameRejection } from './op-names.ts';
+import { applyTableOp, isTableOp } from '../table-edit/apply.ts';
+import type { TableOp, TableRejectionCode } from '../table-edit/table-op-types.ts';
 import { restoreRows } from './restore-rows.ts';
 import { applyAxisSize, applyColumnWidths, applyFittedRowHeights } from './axis-size.ts';
 import { applyMerge } from './merge-cells.ts';
@@ -175,6 +178,7 @@ export type WorkbookOp =
    * because the editor does not rewrite each branch.
    */
   | StructuralOps
+  | TableOp
   /**
    * Add an empty worksheet named `name` at position `index` of the sheet list (0 is the first
    * tab; the sheet count adds it at the end). A name that breaks the rules of a sheet name is
@@ -484,7 +488,9 @@ export interface OpRejection {
      */
     | 'sheet-name-ambiguous'
     /** A sheet delete that would leave the workbook with no visible sheet. */
-    | 'last-sheet';
+    | 'last-sheet'
+    /** A refusal of a table op, or of an op name that no op has (`table-edit/`, `op-names.ts`). */
+    | TableRejectionCode;
   readonly detail: string;
   /**
    * What the refusal names, as the file names it: an element and its part
@@ -655,15 +661,10 @@ export function applyOps(
   openedParts?: ReadonlySet<string>
 ): ApplyResult {
   if (!history)
-    for (const op of ops)
-      if (isInverseOp(op))
-        return {
-          ok: false,
-          rejection: {
-            code: 'bad-value',
-            detail: `${op.op} is an inverse op, which only undo and redo apply`,
-          },
-        };
+    for (const op of ops) {
+      const rejection = opNameRejection(op);
+      if (rejection) return { ok: false, rejection };
+    }
   let current = pkg;
   // The end of a run of applyFormat ops that overlap, which apply one by one.
   let unbatched = 0;
@@ -754,6 +755,7 @@ function applyOp(pkg: XlsxPackage, op: HistoryOp, openedParts?: ReadonlySet<stri
   if (op.op === 'setCellFormatIndex') return setCellFormatIndexes(pkg, [op]);
   if (op.op === 'restoreStyles') return restoreStyles(pkg, op.part);
   if (op.op === 'restoreParts') return restoreParts(pkg, op.parts);
+  if (isTableOp(op)) return applyTableOp(pkg, op);
   if (
     op.op === 'insertRows' ||
     op.op === 'deleteRows' ||

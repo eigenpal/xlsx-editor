@@ -134,7 +134,10 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowRight: [0, 1],
 };
 
+let reasonId = 0;
+
 export class CellEditor {
+  #reason: HTMLSpanElement | undefined;
   readonly input: HTMLTextAreaElement;
   #mode: CellEditMode = 'enter';
   #composing = false;
@@ -175,6 +178,7 @@ export class CellEditor {
     };
     on('keydown', (e) => this.#onKey(e));
     on('input', () => {
+      this.#clearReason();
       this.#changes += 1;
       this.#hooks.change(true);
     });
@@ -190,6 +194,29 @@ export class CellEditor {
     });
     // A press inside the editor places the caret; the grid must not take it as a cell press.
     on('pointerdown', (e) => e.stopPropagation());
+  }
+
+  /** Associate the refusal with the field that still holds the user's draft. */
+  describeRefusal(text: string): void {
+    if (!this.#open) return;
+    if (!this.#reason) {
+      const reason = this.input.ownerDocument.createElement('span');
+      reason.hidden = true;
+      reason.id = `xlsx-cell-refusal-${++reasonId}`;
+      this.input.after(reason);
+      this.#reason = reason;
+    }
+    this.#reason.textContent = text;
+    this.input.setAttribute('aria-invalid', 'true');
+    this.input.setAttribute('aria-describedby', this.#reason.id);
+  }
+
+  #clearReason(): void {
+    if (!this.#reason) return;
+    this.input.removeAttribute('aria-invalid');
+    this.input.removeAttribute('aria-describedby');
+    this.#reason.remove();
+    this.#reason = undefined;
   }
 
   get isOpen(): boolean {
@@ -249,7 +276,10 @@ export class CellEditor {
   setText(text: string, composed = false): void {
     if (!this.#open) return;
     if (composed || this.input.value !== text) this.#changes += 1;
-    if (this.input.value !== text) this.input.value = text;
+    if (this.input.value !== text) {
+      this.#clearReason();
+      this.input.value = text;
+    }
   }
 
   /** Put the editor over the whole cell, or keep it unseen when the cell is out of the window. */
@@ -271,6 +301,7 @@ export class CellEditor {
    * that command returns (`afterCommand`), and only when no later edit opened it again.
    */
   close(): void {
+    this.#clearReason();
     const { owner } = this.#hooks;
     this.#changes += 1;
     this.#open = false;
@@ -291,6 +322,7 @@ export class CellEditor {
 
   dispose(): void {
     for (const off of this.#off.splice(0)) off();
+    this.#clearReason();
     this.input.remove();
   }
 

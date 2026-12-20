@@ -108,6 +108,19 @@ const STORE: Readonly<Record<OpRejection['code'], Expected>> = {
   'sheet-name-too-long': ['GeneralException', undefined],
   'sheet-range-blocked': ['GeneralException', undefined],
   'structure-blocked': ['GeneralException', undefined],
+  // A value write can change a header cell of a table, or a cell of a sheet whose tables the
+  // store cannot verify. The other table reasons come only from table edits and merges.
+  'table-header': ['NotSupported', 'edit.unsupported-content'],
+  'table-unverified': ['NotSupported', 'edit.unsupported-content'],
+  'table-name-invalid': ['GeneralException', undefined],
+  'table-name-taken': ['GeneralException', undefined],
+  'table-headers-invalid': ['GeneralException', undefined],
+  'table-overlap': ['GeneralException', undefined],
+  'table-range-invalid': ['GeneralException', undefined],
+  'table-unknown': ['GeneralException', undefined],
+  'table-reference': ['GeneralException', undefined],
+  'table-destructive': ['GeneralException', undefined],
+  'unsupported-op': ['GeneralException', undefined],
 };
 
 /** The `code detail` of each refusal in the host source. A dynamic code is read as both codes. */

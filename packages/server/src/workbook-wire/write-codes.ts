@@ -121,6 +121,17 @@ export const STORE_CODES = [
   'sheet-name-ambiguous',
   'last-sheet',
   'r1c1-formula',
+  'table-name-invalid',
+  'table-name-taken',
+  'table-headers-invalid',
+  'table-header',
+  'table-overlap',
+  'table-range-invalid',
+  'table-unknown',
+  'table-unverified',
+  'table-reference',
+  'table-destructive',
+  'unsupported-op',
 ] as const satisfies readonly WriterStoreCode[];
 const storeCovered: Covers<WriterStoreCode, typeof STORE_CODES> = true;
 

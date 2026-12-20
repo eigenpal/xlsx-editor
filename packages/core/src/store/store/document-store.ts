@@ -710,7 +710,12 @@ export class WorkbookDocumentStore {
       ...(entry.label ? { label: entry.label } : {}),
       ...selectionsOf(entry),
     };
-    const charge = movedCharge(inverseCharge(r.inverse, r.pkg, meta));
+    // The moved entry holds its undo charge. Its other charges matter only for the redo of the
+    // entry that created the shared string table (`#tableRedo`): only then the charge reads the
+    // redo walk too.
+    const table = origin === 'redo' && holdsSharedStrings(r.inverse, r.pkg);
+    const full = table ? movedCharge(inverseCharge(r.inverse, r.pkg, meta)) : undefined;
+    const charge = full ?? movedCharge(inverseCharge(r.inverse, r.pkg, meta, true));
     from.pop();
     this.#historyBytes -= entry.charge;
     if (charge.undo > this.#historyByteLimit) {
@@ -720,8 +725,7 @@ export class WorkbookDocumentStore {
       this.#fitHistory(undefined, dropped);
     } else {
       const moved: HistoryEntry = { inverse: r.inverse, charge: charge.undo, ...meta };
-      if (origin === 'redo' && holdsSharedStrings(r.inverse, r.pkg))
-        this.#tableRedo.set(moved, largestRedo(charge));
+      if (full) this.#tableRedo.set(moved, largestRedo(full));
       to.push(moved);
       this.#historyBytes += moved.charge;
       this.#fitHistory(moved);

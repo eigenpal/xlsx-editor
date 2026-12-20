@@ -38,6 +38,18 @@ import type { HistoryCharge, HistoryMeta } from './history-record.ts';
 // The test reader keeps its earlier import path.
 export { historyTestRecorder } from './history-record.ts';
 import { rowChange } from './calc.ts';
+import {
+  copyOf,
+  freshOf,
+  holds,
+  innerCopies,
+  membersOf,
+  queueOf,
+  sameName,
+  SHORT,
+  takePairSlots,
+  type Members,
+} from './history-pairs.ts';
 import { contentOf, effectsOf, type Content, type Effects } from './history-effects.ts';
 // Defined as `true` in the package build, so each work probe below is dead code there
 // (`work-probe.ts`).
@@ -85,7 +97,7 @@ interface Walk {
 }
 
 /** The sets of the lists that the walks of one charge compared with: they share them. */
-type Kept = Map<readonly object[], ReadonlySet<object>>;
+type Kept = Map<readonly object[], Members>;
 
 const newWalk = (kept: Kept): Walk => ({ seen: new Set(), kept, shells: new Set() });
 
@@ -96,23 +108,23 @@ function charged(walk: Walk, o: object): boolean {
   return false;
 }
 
-function keptOf(walk: Walk, items: readonly object[]): ReadonlySet<object> {
+function keptOf(walk: Walk, items: readonly object[]): Members {
   let set = walk.kept.get(items);
   if (!set) {
     if (typeof __XLSX_SHIPPING__ === 'undefined') slots += items.length;
-    set = new Set(items);
+    set = membersOf(items);
     walk.kept.set(items, set);
   }
   return set;
 }
 
 /** The weight of the attributes in `attrs` that `walk` has not charged, and of the list. */
-function attrsWeight(walk: Walk, attrs: Element['attrs'], kept?: ReadonlySet<object>): number {
+function attrsWeight(walk: Walk, attrs: Element['attrs'], kept?: Members): number {
   if (charged(walk, attrs)) return 0;
   if (typeof __XLSX_SHIPPING__ === 'undefined') slots += attrs.length;
   let w = list(attrs.length);
   for (const a of attrs)
-    if (kept?.has(a)) walk.seen.add(a);
+    if (kept && holds(kept, a)) walk.seen.add(a);
     else if (!charged(walk, a)) w += W.attr + str(a.value);
   return w;
 }
@@ -174,41 +186,58 @@ function childrenWeight(
   const kept = curs ? keptOf(walk, curs) : undefined;
   let w = 0;
   // The old children that the new list holds too: no new child is a copy of them.
-  const had = new Set<Node>();
+  const had: Node[] = [];
   // The old children that the new list does not hold, compared with their copies after the loop.
   const pending: Element[] = [];
   for (const c of olds) {
     if (copied && c.type === 'element' && COPIED.has(c.local)) {
       const same = curs && childNamed(curs, c.ns, c.local);
       w += copiedWeight(walk, c, same);
-    } else if (kept?.has(c)) {
-      had.add(c);
+    } else if (kept && holds(kept, c)) {
+      had.push(c);
       walk.seen.add(c);
     } else if (!curs || c.type !== 'element') w += weight(walk, c);
     else pending.push(c);
   }
   if (pending.length === 0) return w;
-  const fresh = freshOf(had, curs!);
+  // The new elements: one pass over the new list, which `freshOf` then reads.
+  const hadOf = membersOf(had);
+  const news: Element[] = [];
+  for (const x of curs!) if (x.type === 'element' && !holds(hadOf, x)) news.push(x);
+  if (pending.length <= SHORT) {
+    // No new element, or one old child and one new element: no keys can choose another pair.
+    // The pair is the new element when it has the name of the old child, else none. No key is
+    // read, so the work probe counts the pass over the new list only.
+    const n = news.length;
+    const only = news[0];
+    if (n === 0 || (n === 1 && pending.length === 1)) {
+      if (typeof __XLSX_SHIPPING__ === 'undefined') slots += curs!.length;
+      for (const c of pending)
+        w += only && sameName(only, c) ? unshared(walk, c, only) : weight(walk, c);
+      return w;
+    }
+  }
+  const fresh = freshOf(news, curs!.length);
   // The copies that keep content first; then each other old child pairs with the next new child
   // of its name that no copy claimed.
-  const pairs = pending.map((c) => copyOf(fresh, c));
+  const pairs: (Element | undefined)[] = [];
+  for (const c of pending) pairs.push(copyOf(fresh, c));
   innerCopies(fresh, pending, pairs);
-  const claimed = new Set(pairs);
-  pending.forEach((c, i) => {
+  const claimed = membersOf(pairs as object[]);
+  for (let i = 0; i < pending.length; i += 1) {
+    const c = pending[i]!;
     let pair = pairs[i];
     if (!pair) {
-      const queue = fresh.named.get(nameOf(c));
-      while (queue && queue.at < queue.items.length && claimed.has(queue.items[queue.at]))
+      const queue = queueOf(fresh, c);
+      while (queue && queue.at < queue.items.length && holds(claimed, queue.items[queue.at]!))
         queue.at += 1;
       pair = queue?.items[queue.at];
       if (queue && pair) queue.at += 1;
     }
     w += pair ? unshared(walk, c, pair) : weight(walk, c);
-  });
+  }
   return w;
 }
-
-const nameOf = (el: Element): string => `${el.ns} ${el.local}`;
 
 /** The first element of `kids` with this name; the work probe counts each child that it reads. */
 function childNamed(kids: readonly Node[], ns: string, local: string): Element | undefined {
@@ -235,160 +264,6 @@ function attrNamed(el: Element | undefined, local: string): string | undefined {
   }
   if (typeof __XLSX_SHIPPING__ === 'undefined') slots += el.attrs.length;
   return undefined;
-}
-
-/**
- * The keys of the content that a copy keeps from the element that it copies: its child list,
- * its first child, and the child list of that child. An edit copies the path to what it
- * changes, so a copy keeps its child list, its first child, or a copy of its first child that
- * keeps the child list below it. An empty list is no key: two elements can share one.
- */
-function keysOf(el: Element): readonly object[] {
-  const first = el.children[0];
-  if (!first) return [];
-  if (typeof __XLSX_SHIPPING__ === 'undefined') slots += 1;
-  return first.type === 'element' && first.children.length > 0
-    ? [el.children, first, first.children]
-    : [el.children, first];
-}
-
-/**
- * The keys of every child of an element: each child, and the child list of each child that has
- * children. A copy whose first child changed, such as a renumbered row whose first cell is
- * empty, keeps an interior child or the child list of a copied child.
- */
-function innerKeysOf(el: Element): readonly object[] {
-  if (typeof __XLSX_SHIPPING__ === 'undefined') slots += el.children.length;
-  const keys: object[] = [];
-  for (const k of el.children) {
-    keys.push(k);
-    if (k.type === 'element' && k.children.length > 0) keys.push(k.children);
-  }
-  return keys;
-}
-
-/**
- * The keys of the grandchildren of an element: each child of each child element, and its child
- * list. A copy of a row whose cells all changed their child lists, such as formulas that a row
- * delete rewrites, keeps the stored value of a cell (`x:v`, beside `x:f` in `x:c`: CT_Cell,
- * ECMA-376 Part 1, 18.3.1.4; 18.3.1.96) or its inline text (`x:is`).
- */
-function deepKeysOf(el: Element): readonly object[] {
-  if (typeof __XLSX_SHIPPING__ === 'undefined') slots += el.children.length;
-  const keys: object[] = [];
-  for (const k of el.children) {
-    if (k.type !== 'element') continue;
-    if (typeof __XLSX_SHIPPING__ === 'undefined') slots += k.children.length;
-    for (const g of k.children) {
-      keys.push(g);
-      if (g.type === 'element' && g.children.length > 0) keys.push(g.children);
-    }
-  }
-  return keys;
-}
-
-/**
- * The new children of an element that the old one did not hold: by the content that each keeps
- * (`keysOf`, then `innerKeysOf`, then `deepKeysOf`), and by name, in order. A key that two new
- * children hold maps to `null`: it names no copy.
- */
-interface Fresh {
-  readonly held: Map<object, Element | null>;
-  /** By the keys of every child of each, made when an old child has no other key. */
-  inner?: Map<object, Element | null>;
-  /** By the keys of every grandchild of each, made when an old child has no other key. */
-  deep?: Map<object, Element | null>;
-  readonly named: Map<string, { readonly items: Element[]; at: number }>;
-}
-
-/** Maps each key to `x`, or to `null` when another element holds it too. */
-function hold(map: Map<object, Element | null>, keys: readonly object[], x: Element): void {
-  for (const k of keys) {
-    const other = map.get(k);
-    if (other === undefined) map.set(k, x);
-    else if (other !== x) map.set(k, null);
-  }
-}
-
-function freshOf(had: ReadonlySet<Node>, curs: readonly Node[]): Fresh {
-  if (typeof __XLSX_SHIPPING__ === 'undefined') slots += curs.length;
-  const held = new Map<object, Element | null>();
-  const named = new Map<string, { readonly items: Element[]; at: number }>();
-  for (const x of curs) {
-    if (x.type !== 'element' || had.has(x)) continue;
-    const queue = named.get(nameOf(x));
-    if (queue) queue.items.push(x);
-    else named.set(nameOf(x), { items: [x], at: 0 });
-    hold(held, keysOf(x), x);
-  }
-  return { held, named };
-}
-
-/** The element that `map` gives for the first key of `keys`, with the name of `c`. */
-function found(
-  map: ReadonlyMap<object, Element | null>,
-  keys: readonly object[],
-  c: Element
-): Element | undefined {
-  for (const k of keys) {
-    const x = map.get(k);
-    if (x && x.ns === c.ns && x.local === c.local) return x;
-  }
-  return undefined;
-}
-
-/**
- * The copy of the old element `c` among the new children: the one new child that keeps its
- * child list, its first child or the child list of that child (`keysOf`). An edit that
- * renumbers rows or cells copies them, so a deleted or inserted sibling shifts the copies.
- */
-function copyOf(fresh: Fresh, c: Element): Element | undefined {
-  return found(fresh.held, keysOf(c), c);
-}
-
-/**
- * The copies of the old children in `pending` that `copyOf` did not find, by any child or child
- * list that one new child keeps (`innerKeysOf`), such as an interior cell of a renumbered row
- * whose first and last cells are empty, and then, for a row, by any grandchild or its list
- * (`deepKeysOf`), such as the stored value of a formula cell whose formula changed. The keys are
- * read only for a name with two or more unpaired old children or new children: with one of
- * each, the pair in order is the same. The rest pair in order with a new child that no copy
- * claimed (`childrenWeight`); a pair never charges content that the new revision holds.
- */
-function innerCopies(fresh: Fresh, pending: readonly Element[], pairs: (Element | undefined)[]) {
-  const olds = new Map<string, number>();
-  for (const [i, c] of pending.entries())
-    if (!pairs[i]) olds.set(nameOf(c), (olds.get(nameOf(c)) ?? 0) + 1);
-  if (olds.size === 0) return;
-  // The unclaimed new children of each name, counted once.
-  const claimed = new Set(pairs);
-  const news = new Map<string, number>();
-  for (const name of olds.keys())
-    news.set(
-      name,
-      fresh.named.get(name)?.items.reduce((n, x) => (claimed.has(x) ? n : n + 1), 0) ?? 0
-    );
-  const keyMap = (keys: (el: Element) => readonly object[]) => {
-    const map = new Map<object, Element | null>();
-    for (const { items } of fresh.named.values()) for (const x of items) hold(map, keys(x), x);
-    return map;
-  };
-  for (const [i, c] of pending.entries()) {
-    if (pairs[i] || c.children.length === 0) continue;
-    const name = nameOf(c);
-    if (olds.get(name)! < 2 && news.get(name)! < 2) continue;
-    // With one child, the keys of the children are the keys of `keysOf`.
-    if (c.children.length > 1) {
-      fresh.inner ??= keyMap(innerKeysOf);
-      pairs[i] = found(fresh.inner, innerKeysOf(c), c);
-      if (pairs[i]) continue;
-    }
-    // A row (`x:row`, CT_Row, 18.3.1.73) copy can keep only the grandchildren: the values of its
-    // cells. A cell keeps its value as a child, which `innerKeysOf` reads.
-    if (c.kind !== 'row') continue;
-    fresh.deep ??= keyMap(deepKeysOf);
-    pairs[i] = found(fresh.deep, deepKeysOf(c), c);
-  }
 }
 
 /**
@@ -600,7 +475,8 @@ interface Sides {
  * steps of one part in one pass, as `applyOps` does: the last step of a row in the run wins, and
  * the inverse holds the row in place before the run. The inverse of a part step holds the part in
  * place. `rowIn` reads a row of a part content, and `kept` holds the list sets that the walks
- * share. With `undoSide` false, `undo` is not computed.
+ * share. With `undoSide` false, `undo` is not computed; with `redoSide` false, the effects at the
+ * end and `redo` are not.
  *
  * The undo applies the effects of `applyOps` (`history-effects.ts`): the stale flag in a workbook
  * part without it that a restore puts back over one with it; at its end, the chain drop, and the
@@ -613,7 +489,8 @@ function sides(
   copies: Copies,
   kept: Kept,
   undoSide: boolean,
-  effects: Effects
+  effects: Effects,
+  redoSide = true
 ): Sides {
   const stateOf = (states: Map<string, State>, part: string): State => {
     let state = states.get(part);
@@ -711,6 +588,7 @@ function sides(
       i += 1;
     }
   }
+  if (!redoSide) return { undo, redo: 0, inverse: [], before: after, copied, ended };
   const roots = new Map<string, Content | undefined>();
   let parts: Map<string, PackagePart> | undefined;
   const before: Revision = {
@@ -822,11 +700,29 @@ function metaWeight(meta: HistoryMeta): number {
 export function inverseCharge(
   ops: readonly HistoryOp[],
   after: XlsxPackage,
-  meta: HistoryMeta = {}
-): HistoryCharge {
+  meta?: HistoryMeta
+): HistoryCharge;
+/**
+ * With `undoOnly`, only `undo`, read with the undo walk only: what the entry holds now. An undo or
+ * a redo that moves an entry needs no more, except the redo of the entry that holds the shared
+ * string table (`document-store.ts`, `#step`).
+ */
+export function inverseCharge(
+  ops: readonly HistoryOp[],
+  after: XlsxPackage,
+  meta: HistoryMeta,
+  undoOnly: true
+): { readonly undo: number };
+export function inverseCharge(
+  ops: readonly HistoryOp[],
+  after: XlsxPackage,
+  meta: HistoryMeta = {},
+  undoOnly = false
+): HistoryCharge | { readonly undo: number } {
   if (typeof __XLSX_SHIPPING__ === 'undefined') {
     visits = 0;
     slots = 0;
+    takePairSlots();
   }
   const index = workbookIndex(after);
   const stylesPart = index?.stylesPart;
@@ -907,7 +803,16 @@ export function inverseCharge(
   };
   const effects = effectsOf(index?.mainPart, xmlOf, count, { ...W, str });
   const kept: Kept = new Map();
-  const first = sides(steps, revision, rowIn, copies, kept, true, effects);
+  const first = sides(steps, revision, rowIn, copies, kept, true, effects, !undoOnly);
+  const bytes = (w: number) => Math.ceil((w + metaWeight(meta)) * CHARGE_FACTOR);
+  if (undoOnly) {
+    if (typeof __XLSX_SHIPPING__ === 'undefined') {
+      slots += takePairSlots();
+      countWork('historyChargeNodes', visits);
+      countWork('historyChargeSlots', slots);
+    }
+    return { undo: bytes(first.undo) };
+  }
   // A redo puts back the content that the entry holds, so the entry holds `undo` again, with three
   // exceptions. A part that the entry restores both whole and by rows gets copies from an undo
   // or a redo (`withRows`). A run of row ops that puts back one row twice keeps only the first
@@ -939,10 +844,10 @@ export function inverseCharge(
     for (const b of [revision.root(main!), ...books]) most = Math.max(most, effects.room(b));
   const room = books.length * most;
   if (typeof __XLSX_SHIPPING__ === 'undefined') {
+    slots += takePairSlots();
     countWork('historyChargeNodes', visits);
     countWork('historyChargeSlots', slots);
   }
-  const bytes = (w: number) => Math.ceil((w + metaWeight(meta)) * CHARGE_FACTOR);
   return {
     undo: bytes(first.undo),
     redo: bytes(first.redo),

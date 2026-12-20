@@ -39,6 +39,7 @@ import { handleGridKey, type GridKeyHost } from './grid-keys.ts';
 import { GridExit } from './grid-exit.ts';
 import { bindGridContextMenu, type GridContextMenuInput } from './grid-context-menu.ts';
 import { scrollToTopLeft, type ViewState } from './view-map.ts';
+import { editorCommand } from './command-boundary.ts';
 
 /** The view state of one sheet: zoom, scroll in points, and selection. */
 export interface SheetView {
@@ -173,6 +174,8 @@ export interface SurfaceInput {
   readonly pointer: GridPointer;
   /** The cell editor's input, when one is open. */
   input(): HTMLElement | null;
+  /** The stage of the surface that the editor shows now, or null while none is attached. */
+  stage(): HTMLElement | null;
   beginEdit(text: string | undefined, mode: CellEditMode): void;
   onScroll(): void;
   onWheel(e: WheelEvent): void;
@@ -191,7 +194,8 @@ export interface SurfaceInput {
  * grid. Each listener adds its cleanup to `cleanups`.
  */
 export function bindSurface(cleanups: (() => void)[], els: SurfaceElements, s: SurfaceInput): void {
-  const on = listener(cleanups);
+  // Each event is one command of the editor: its listeners hear after the handler returns.
+  const on = listener(cleanups, (run) => editorCommand(s.editor, run));
   on(els.scroller, 'scroll', () => s.onScroll());
   // Escape, then Tab or Shift+Tab, leaves the grid from any cell (`grid-exit.ts`).
   const exit = new GridExit((armed) => {
@@ -235,6 +239,7 @@ export function bindSurface(cleanups: (() => void)[], els: SurfaceElements, s: S
   bindGridContextMenu(on, els, {
     pointer: s.pointer,
     input: s.input,
+    stage: s.stage,
     selection: () => s.editor.selection,
     menus: s.menus,
   });

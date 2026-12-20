@@ -769,8 +769,10 @@ describe('the slots of the menu bar', () => {
     input.setSelectionRange(0, 2);
     expect(runToolbarCommand(viewer, 'edit.cut').ok).toBe(true);
     expect(viewer.snapshot().editing).toBe(true);
-    expect(input.value).toBe('llo');
+    // The cut removes the text only after the write of the clipboard ended.
+    expect(input.value).toBe('hello');
     await Promise.resolve();
+    expect(input.value).toBe('llo');
     expect(written).toEqual(['he', 'he']);
     expect(viewer.commitEdit().ok).toBe(true);
     viewer.select({ row: 2, col: 0 });

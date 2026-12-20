@@ -10,10 +10,19 @@ import {
   workingTree,
   type Inventory,
 } from '../../action-inventory/index.ts';
-import { readProbe, adapterChecks } from './adapter-checks.ts';
+import { ADAPTERS, readProbe, adapterChecks, runAdapter } from './adapter-checks.ts';
+import { EVENT_SCENARIO, eventChecks } from './event-cases.ts';
 import { coreChecks, CORE_CONTROLS, runScenario } from './core-cases.ts';
 import { bindRows, outcomeCode, runChecks, type FileRow } from './index.ts';
-import { FILE_SUBJECTS, SAVE_SOURCE, SESSION_CLOSE, subjectDrift } from './subjects.ts';
+import {
+  EVENT_SUBSCRIBE,
+  FILE_SUBJECTS,
+  LISTENERS_ON,
+  REACT_ROOT_CLEANUP,
+  SAVE_SOURCE,
+  SESSION_CLOSE,
+  subjectDrift,
+} from './subjects.ts';
 
 const ROOT = join(import.meta.dir, '../../../..');
 let inventory: Inventory | undefined;
@@ -52,6 +61,83 @@ describe('runChecks', () => {
       'vue/disposed',
     ]);
   }, 240_000);
+});
+
+describe('the change listeners and the last save', () => {
+  test('both subscription sites observe the four states of the same editor', async () => {
+    const seen = await runScenario(EVENT_SCENARIO);
+    const cases = eventChecks();
+    const states = ['active', 'inactive', 'reopened', 'disposed'] as const;
+    expect(cases.map((c) => c.check)).toEqual(states.map((state) => `files.event.${state}`));
+    for (const [i, c] of cases.entries()) {
+      expect(c.subjects).toEqual([
+        [LISTENERS_ON, states[i]!],
+        [EVENT_SUBSCRIBE, states[i]!],
+      ]);
+      expect(seen[c.check]).toEqual(c.expected);
+    }
+    const leaked = await runScenario(EVENT_SCENARIO, { leakEditorListener: true });
+    expect(leaked['files.event.inactive']).toMatchObject({ notes: 1, saves: 1 });
+    expect(leaked['files.event.reopened']).toMatchObject({ once: ['load', 'edit'] });
+    const missed = await runScenario(EVENT_SCENARIO, { skipListenerCommit: true });
+    expect(missed['files.event.reopened']).toMatchObject({ notes: [['load', 0, 0]], saved: false });
+  }, 60_000);
+
+  for (const adapter of ADAPTERS)
+    test(`${adapter} saves exactly once and stays empty after a later load`, () => {
+      const { observed, control, errors } = runAdapter(adapter);
+      expect(errors).toEqual([]);
+      const active = `files.${adapter}.last-edit.active`;
+      const disposed = `files.${adapter}.last-edit.disposed`;
+      const clean = {
+        draft: true,
+        replaced: true,
+        live: 1,
+        status: 'empty',
+        sheets: 0,
+        same: true,
+        notified: false,
+        store: 0,
+        host: 0,
+        heardEdit: true,
+        savedEdit: true,
+      };
+      expect(observed[active]).toEqual({ ...clean, host: 1 });
+      expect(observed[disposed]).toEqual(clean);
+      // A stale but valid save changes only the answer from the fresh reader.
+      expect(control[active]).toEqual({ ...clean, host: 1, savedEdit: false });
+      expect(control[disposed]).toMatchObject({
+        status: 'ready',
+        notified: true,
+        host: 1,
+        heardEdit: false,
+      });
+      if (adapter === 'react') {
+        // Keep the no-draft input separate. Pin every answer on the root cleanup route.
+        const root = adapterChecks(adapter).filter((c) =>
+          c.subjects.some(([id]) => id === REACT_ROOT_CLEANUP)
+        );
+        const required = {
+          'files.react.root.active': {
+            status: 'ready',
+            text: 'Tab3',
+            edited: true,
+            notified: true,
+            grid: true,
+          },
+          'files.react.root.disposed': { status: 'empty', notified: false, store: 0, host: 0 },
+          [disposed]: clean,
+        };
+        expect(Object.fromEntries(root.map((c) => [c.check, c.expected]))).toEqual(required);
+        expect(Object.fromEntries(root.map((c) => [c.check, observed[c.check]]))).toEqual(required);
+        expect(control['files.react.root.disposed']).toEqual({
+          status: 'ready',
+          notified: true,
+          store: 0,
+          host: 1,
+        });
+      }
+    }, 190_000);
 });
 
 describe('fault controls', () => {

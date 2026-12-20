@@ -89,7 +89,11 @@ export interface XlsxEditorInstance {
   attach(element: HTMLElement): void;
   /** Unmount the grid surface and keep the workbook; an open edit closes as in `destroy`. */
   detach(): void;
-  /** Called after every change of `snapshot()`. Returns the unsubscribe function. */
+  /**
+   * Called after every change of `snapshot()`, once the command that made it returns: a listener
+   * hears the settled state, and a command that it calls runs after that command. Returns the
+   * unsubscribe function.
+   */
   subscribe(listener: () => void): () => void;
   /**
    * Call `handler` each time `event` happens, as DOCX Editor's `on`: a content change, a
@@ -180,7 +184,9 @@ export interface XlsxEditorInstance {
    * Each call that applies, also with the mode that the editor has, counts in
    * `snapshot().modeRequests` and notifies the listeners, so a listener that calls `setMode`
    * compares `snapshot().mode` first. While an input method composes, a switch to `view`
-   * returns `false` with no announcement.
+   * returns `false` with no announcement. A change of mode refuses an Edit > Paste or Cut that
+   * waits, also a change and back. A call with the mode that the editor has changes nothing,
+   * and a Paste or Cut that waits still lands.
    */
   setMode(mode: EditorMode): boolean;
   /**
@@ -689,8 +695,12 @@ export interface XlsxEditorInstance {
   renderPreview(element: HTMLElement, options?: SheetPreviewOptions): boolean;
   /**
    * Unmount and release the editor. An open edit is committed, or its refusal is announced.
-   * While an input method composes, the edit is dropped with `edit-dropped`, and the listeners
-   * hear it before they go. After `destroy`, no listener is left to notify.
+   * While an input method composes, the edit is dropped with `edit-dropped`. The listeners hear
+   * the commit or the refusal while the workbook is still open, so a `change` listener can save
+   * the committed edit. Then the workbook is released with no further notice: no listener is left,
+   * and `snapshot()` is the empty snapshot (status `empty`, no sheets, no selection) in the
+   * editor's mode. A load that was running, or that starts later, opens nothing and resolves with
+   * that snapshot. A second `destroy` does nothing.
    */
   destroy(): void;
 }

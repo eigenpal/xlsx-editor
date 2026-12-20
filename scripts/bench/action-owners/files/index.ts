@@ -149,7 +149,14 @@ export async function runChecks(
       errors.push(...run.errors);
       const list = adapters.adapterChecks(adapter);
       for (const check of list)
-        rows.push({ check, adapter, actual: run.observed[check.check], inputs });
+        rows.push({
+          check,
+          adapter,
+          actual: run.observed[check.check],
+          inputs: check.scenario.startsWith('last-edit-')
+            ? [...inputs, adapters.LAST_EDIT]
+            : inputs,
+        });
       const expected = new Map(list.map((c) => [c.check, c.expected]));
       for (const id of adapters.ADAPTER_CONTROLS[adapter])
         if (!detected(run.control[id], expected.get(id)))

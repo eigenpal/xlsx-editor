@@ -49,6 +49,7 @@
 
 import type { GridSelection } from '../contracts/index.ts';
 import { runListeners } from '../store/store/listener-error.ts';
+import { CommandBoundary } from './command-boundary.ts';
 import type { EditRefusal } from './cell-input.ts';
 import type { EditorFailure, EditorSnapshot } from './editor-model.ts';
 import type { GridContextMenuRequest } from './grid-context-menu.ts';
@@ -67,9 +68,9 @@ export interface DocumentChange {
    */
   readonly source?: 'load' | 'close';
   /**
-   * The content revision after the change, the same number as `snapshot().revision`. It starts
-   * again at 0 on each open, so compare it with a revision that you kept only while no change
-   * with `source` `'load'` came between them.
+   * The content revision of this change. An earlier listener can have changed the live
+   * `snapshot().revision` already. Each open starts at 0. Only compare revisions from
+   * the same workbook, with no intervening `'load'` event.
    */
   readonly revision: number;
 }
@@ -111,7 +112,9 @@ export interface EditorEvents {
    * The press selected the cells under the pointer first when the selection did not hold them.
    * While at least one handler listens, the editor cancels the browser's own menu; with none,
    * the browser shows its menu. A secondary press in the open cell editor keeps the browser's
-   * menu, for its text. The adapters' `ContextMenu` part listens to this event.
+   * menu, for its text. The adapters' `ContextMenu` part listens to this event. A press fires
+   * after the other handlers heard it, and fires nothing when code of the host page showed
+   * another sheet or changed the selection during the press.
    */
   contextMenu: (request: GridContextMenuRequest) => void;
 }
@@ -122,7 +125,8 @@ const samePoint = (a: GridSelection['active'], b: GridSelection['active']): bool
 const sameRange = (a: GridSelection['range'], b: GridSelection['range']): boolean =>
   samePoint(a.start, b.start) && samePoint(a.end, b.end);
 
-function sameSelection(a: GridSelection | null, b: GridSelection | null): boolean {
+/** Whether two selections select the same cells on the same sheet, with the same active cell. */
+export function sameSelection(a: GridSelection | null, b: GridSelection | null): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
   // Every range of a selection of several ranges counts, and so does the order.
@@ -155,6 +159,8 @@ function settled(prev: EditorSnapshot, next: EditorSnapshot): 'load' | 'close' |
 interface EventSource {
   snapshot(): EditorSnapshot;
   subscribe(listener: () => void): () => void;
+  /** The snapshot at the start of this listener round, before any listener commands. */
+  roundStart?(): EditorSnapshot | null;
 }
 
 /** Whether the event `event` happened between snapshots `prev` and `next`. */
@@ -196,8 +202,8 @@ export function onEditorEvent<E extends keyof EditorEvents>(
   const seen = new WeakSet<object>();
   if (prev.refusal) seen.add(prev.refusal);
   if (known) seen.add(known);
-  return editor.subscribe(() => {
-    const next = editor.snapshot();
+  /** Move the baseline to `next`, then fire the event if it happened since the old baseline. */
+  const step = (next: EditorSnapshot): void => {
     const before = prev;
     prev = next;
     if (next === before || !happened(event, before, next)) return;
@@ -214,19 +220,47 @@ export function onEditorEvent<E extends keyof EditorEvents>(
         : { revision: next.revision };
       call(change);
     } else call(next);
+  };
+  let active = true;
+  const off = editor.subscribe(() => {
+    // A previous listener can commit an edit while this open settles. Compare with
+    // the opened or restored workbook first. Otherwise a host that ignores load
+    // events misses that edit. Re-read the live snapshot after any handler ran.
+    const start = editor.roundStart?.();
+    if (
+      start &&
+      (restored.has(start) ||
+        (event === 'change' && prev.status === 'loading' && start.status === 'ready'))
+    ) {
+      step(start);
+      // A load handler can unsubscribe before the edit in this same round.
+      if (!active) return;
+    }
+    step(editor.snapshot());
   });
+  return () => {
+    active = false;
+    off();
+  };
 }
 
 /**
  * The listeners of one editor: `subscribe`, `on`, and the notification after each state change.
  * Every listener runs, also when another throws (`runListeners`), so the editor's own updates
- * after a notification, such as the repaint, still run.
+ * after a notification, such as the repaint, still run. A notification waits for the command
+ * that made the change (`commands`, `command-boundary.ts`): the listeners hear the settled state.
  */
 export class EditorListeners {
   readonly #listeners = new Set<() => void>();
   readonly #menu = new Set<EditorEvents['contextMenu']>();
   readonly #editor: Pick<EventSource, 'snapshot'>;
   readonly #known: () => EditRefusal | null;
+  /** The editor is destroyed: the listeners go after they hear the waiting notification. */
+  #ending = false;
+  /** Only the listeners present at the start of the round receive its notification. */
+  #roundStart: EditorSnapshot | null = null;
+  /** The command boundary of the editor. */
+  readonly commands = new CommandBoundary((restore) => this.#deliver(restore));
 
   /**
    * `editor` gives the state that the events compare; `known` gives the refusal that a new `on`
@@ -253,7 +287,11 @@ export class EditorListeners {
       return () => void this.#menu.delete(call);
     }
     return onEditorEvent(
-      { snapshot: () => this.#editor.snapshot(), subscribe: this.subscribe },
+      {
+        snapshot: () => this.#editor.snapshot(),
+        subscribe: this.subscribe,
+        roundStart: () => this.#roundStart,
+      },
       event,
       handler,
       this.#known()
@@ -271,16 +309,31 @@ export class EditorListeners {
   }
 
   /**
-   * Call every listener. `restore`: the snapshot puts back the state from before a load that
-   * did not replace the workbook, so it fires no `change` and no `openFailure`.
+   * Tell every listener, when the outermost command returns (`commands`). `restore`: the snapshot
+   * puts back the state from before a load that did not replace the workbook, so it fires no
+   * `change` and no `openFailure`.
    */
   notify(restore = false): void {
-    if (restore) restored.add(this.#editor.snapshot());
-    runListeners(this.#listeners);
+    this.commands.notify(restore);
   }
 
-  /** Drop every listener: the editor is destroyed. */
+  #deliver(restore: boolean): void {
+    this.#roundStart = this.#editor.snapshot();
+    if (restore) restored.add(this.#roundStart);
+    try {
+      runListeners(this.#listeners);
+    } finally {
+      this.#roundStart = null;
+      if (this.#ending) this.clear();
+    }
+  }
+
+  /** Drop every listener: the editor is destroyed. A waiting notification reaches them first. */
   clear(): void {
+    if (this.commands.waiting && !this.#ending) {
+      this.#ending = true;
+      return;
+    }
     this.#listeners.clear();
     this.#menu.clear();
   }

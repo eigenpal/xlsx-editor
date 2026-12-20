@@ -8,12 +8,19 @@ import { join } from 'node:path';
 import type { FileCheck } from './core-cases.ts';
 import * as S from './subjects.ts';
 
-/** The harness faults of an adapter run: a listener that stays, and a root that never unmounts. */
+/** The harness faults of an adapter run. */
 export interface AdapterFaults {
   readonly leakEditorListener?: boolean;
   readonly skipUnmount?: boolean;
+  readonly saveBeforeEdit?: boolean;
 }
-export const ADAPTER_FAULTS: AdapterFaults = { leakEditorListener: true, skipUnmount: true };
+export const ADAPTER_FAULTS: AdapterFaults = {
+  leakEditorListener: true,
+  skipUnmount: true,
+  saveBeforeEdit: true,
+};
+
+export const LAST_EDIT = '7';
 
 /** The locale of the root: the new sheet name that the editor's translator must give. */
 export const LOCALE = { sheetTabs: { newSheetName: 'Tab{n}' } };
@@ -52,9 +59,37 @@ const sessionClose = (adapter: FileAdapter): FileCheck[] => [
   },
 ];
 
+// The active case calls destroy directly. The disposed case unmounts the root.
+// Both paths must save the final edit once and leave the same empty snapshot after a load.
+const lastEdit = (adapter: FileAdapter): FileCheck[] =>
+  (['active', 'disposed'] as const).map((state) => ({
+    check: `files.${adapter}.last-edit.${state}`,
+    scenario: `last-edit-${adapter}`,
+    subjects:
+      state === 'disposed' && adapter === 'react'
+        ? [
+            [S.EDITOR_DESTROY, state],
+            [S.REACT_ROOT_CLEANUP, state],
+          ]
+        : [[S.EDITOR_DESTROY, state]],
+    expected: {
+      draft: true,
+      replaced: true,
+      live: 1,
+      status: 'empty',
+      sheets: 0,
+      same: true,
+      notified: false,
+      store: 0,
+      host: state === 'active' ? 1 : 0,
+      heardEdit: true,
+      savedEdit: true,
+    },
+  }));
+
 /** The fixed adapter checks of `adapter`, with their expected outcomes. */
 export function adapterChecks(adapter: FileAdapter): FileCheck[] {
-  if (adapter === 'vue') return sessionClose('vue');
+  if (adapter === 'vue') return [...sessionClose('vue'), ...lastEdit('vue')];
   return [
     {
       check: 'files.react.root.active',
@@ -68,17 +103,28 @@ export function adapterChecks(adapter: FileAdapter): FileCheck[] {
       check: 'files.react.root.disposed',
       scenario: 'adapter-react',
       subjects: [[S.REACT_ROOT_CLEANUP, 'disposed']],
-      // The unmount destroyed the editor: a load never settles, notifies no one, and holds no
-      // store listener, and the host is empty.
-      expected: { status: 'loading', notified: false, store: 0, host: 0 },
+      // No open edit. A load after unmount now returns the empty snapshot.
+      // A permanent loading state would violate XlsxEditorInstance.destroy.
+      expected: { status: 'empty', notified: false, store: 0, host: 0 },
     },
+    ...lastEdit('react'),
   ];
 }
 
 /** The checks that the harness faults of the probe must change, for each adapter. */
 export const ADAPTER_CONTROLS: Readonly<Record<FileAdapter, readonly string[]>> = {
-  react: ['files.react.session-close.active', 'files.react.root.disposed'],
-  vue: ['files.vue.session-close.active', 'files.vue.session-close.disposed'],
+  react: [
+    'files.react.session-close.active',
+    'files.react.root.disposed',
+    'files.react.last-edit.active',
+    'files.react.last-edit.disposed',
+  ],
+  vue: [
+    'files.vue.session-close.active',
+    'files.vue.session-close.disposed',
+    'files.vue.last-edit.active',
+    'files.vue.last-edit.disposed',
+  ],
 };
 
 export interface AdapterRun {

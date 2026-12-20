@@ -498,21 +498,27 @@ describe('a surface that closes while an input method composes', () => {
     input.dispatchEvent(new W.Event('compositionstart'));
     input.value = 'か';
     const revision = viewer.snapshot().revision;
-    // A listener sees the dropped edit while the surface is still connected.
-    const seen: { code: string | undefined; connected: boolean; text: string | null }[] = [];
+    // The live region says the drop while it is connected; a listener hears the drop once,
+    // after the detach returns (`command-boundary.ts`).
+    const said: (string | null)[] = [];
+    let text: PropertyDescriptor | undefined;
+    for (let p: object | null = live; p && !text; p = Object.getPrototypeOf(p))
+      text = Object.getOwnPropertyDescriptor(p, 'textContent');
+    Object.defineProperty(live, 'textContent', {
+      configurable: true,
+      get: () => text!.get!.call(live) as string | null,
+      set: (value: string | null) => {
+        if (live.isConnected) said.push(value);
+        text!.set!.call(live, value);
+      },
+    });
+    const seen: { code: string | undefined; connected: boolean }[] = [];
     viewer.subscribe(() =>
-      seen.push({
-        code: viewer.snapshot().refusal?.code,
-        connected: live.isConnected,
-        text: live.textContent,
-      })
+      seen.push({ code: viewer.snapshot().refusal?.code, connected: live.isConnected })
     );
     viewer.detach();
-    expect(seen[0]).toEqual({
-      code: 'edit-dropped',
-      connected: true,
-      text: 'editing.refused.edit-dropped',
-    });
+    expect(said).toContain('editing.refused.edit-dropped');
+    expect(seen).toEqual([{ code: 'edit-dropped', connected: false }]);
     expect(viewer.snapshot().refusal?.code).toBe('edit-dropped');
     expect(viewer.snapshot().editing).toBe(false);
     expect(viewer.snapshot().revision).toBe(revision);

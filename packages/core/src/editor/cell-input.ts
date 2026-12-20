@@ -175,6 +175,7 @@ export const EDIT_REFUSAL_CODES = [
   'merged-range',
   'paste-html',
   'clipboard-read',
+  'clipboard-write',
   'copy-too-large',
   'copy-conditional-limit',
   'copy-array-formula',
@@ -403,7 +404,11 @@ const SAVE_CODES: ReadonlySet<EditRefusalCode> = new Set(SAVE_REFUSAL_CODES);
  * view mode, no open workbook, the copy codes (`copy-wrapped-formula` for a formula that only
  * `mc:AlternateContent` holds, as the copy gives it), `cut-wrapped-value` for a value that the
  * copy cannot carry, and `cell-alternate-content`, `shared-formula`, or `invalid-sheet` when the
- * store cannot clear the cut cells. A `locked` cut has an `editing.lockedRefused` message. The
+ * store cannot clear the cut cells. Edit > Cut through the editor, where the grid and the cell
+ * editor handle no clipboard event, has `clipboard-write` when the system clipboard write failed,
+ * and `stale-revision` when the workbook, the selection, or the open cell edit, its text, or its
+ * selected range changed after the press: in both, the cells and the text stay. A `locked` cut has an
+ * `editing.lockedRefused` message. The
  * dry run of the clear can also give another store code, such as `style-limit` or
  * `invalid-part`: that cut shows `editing.cutRefused.other`. A refusal of the open cell edit
  * that the cut commits first is not a cut refusal.
@@ -425,6 +430,8 @@ export const CUT_REFUSAL_CODES = [
   'shared-formula',
   'invalid-sheet',
   'multiple-ranges',
+  'clipboard-write',
+  'stale-revision',
 ] as const satisfies readonly EditRefusalCode[];
 
 const CUT_CODES: ReadonlySet<EditRefusalCode> = new Set(CUT_REFUSAL_CODES);
@@ -641,6 +648,8 @@ export function refusalText(
     if (!CUT_CODES.has(code)) return t('editing.cutRefused.other');
     return unnamed ? t(`editing.cutRefusedUnnamed.${code}`) : t(`editing.cutRefused.${code}`, p);
   }
+  // A delayed paste whose workbook, sheet, selection or cell edit changed (`delayed-command.ts`).
+  if (code === 'stale-revision' && command === 'paste') return t('editing.pasteStale');
   // A decimal step that no cell can take says why, in the words of the disabled control.
   const reason = refusal.reason;
   if (code === 'decimals-unchanged' && reason && DECIMAL_REASON_KEYS.has(reason.key))

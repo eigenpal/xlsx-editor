@@ -48,6 +48,7 @@ export const CUSTOMIZATION_FEATURES: readonly SupportFeature[] = [
     evidence: {
       tests: [
         `${CORE}/editor/__tests__/editor-events.test.ts`,
+        `${CORE}/editor/__tests__/failed-pick-listeners.test.ts`,
         'packages/react/src/__tests__/editor-event.test.tsx',
         'packages/vue/test/editor-event.test.ts',
       ],

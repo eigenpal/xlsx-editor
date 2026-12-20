@@ -21,6 +21,8 @@ import type { GridPointer } from './grid-pointer.ts';
 import type { SurfaceElements, listener } from './grid-surface.ts';
 import { MAX_COLS, MAX_ROWS } from '../store/index.ts';
 import { isRightToLeft } from './chrome-direction.ts';
+import { sameSelection } from './editor-events.ts';
+import { afterListeners } from './command-boundary.ts';
 
 /**
  * What a grid context menu acts on: cells, whole rows, whole columns, or the whole sheet. It is
@@ -104,9 +106,11 @@ export function gridContextMenuEntries(
 
 /** What `bindGridContextMenu` reads and calls. */
 export interface GridContextMenuInput {
-  readonly pointer: Pick<GridPointer, 'contextPress'>;
+  readonly pointer: Pick<GridPointer, 'contextPress' | 'menuSelection'>;
   /** The cell editor's input, when one is open: it keeps the browser's menu for its text. */
   input(): HTMLElement | null;
+  /** The stage of the surface that the editor shows now, or null while none is attached. */
+  stage(): HTMLElement | null;
   /** The selection of the shown sheet, for a key, or null when no sheet shows. */
   selection(): { readonly sheetIndex: number; readonly range: GridRange } | null;
   /** The handlers of `EditorEvents.contextMenu`. */
@@ -158,13 +162,24 @@ export function bindGridContextMenu(
     if (!pressed) return;
     e.preventDefault();
     const hit = pressed.hit;
-    s.menus.requestContextMenu({
+    const request: GridContextMenuRequest = {
       x: e.clientX,
       y: e.clientY,
       trigger: 'pointer',
       kind: hit.kind === 'corner' ? 'all' : hit.kind,
       sheetIndex: pressed.selection.sheetIndex,
       range: pressed.selection.range,
+    };
+    // Code of the host page can run inside the press: a focus listener when the grid takes the
+    // keyboard, and a `selectionChange` or `change` handler when the press returns. The request
+    // waits for that code. When it showed another sheet or changed the selection, a command of
+    // the menu would act on cells other than those of the request: no menu opens. Nor does one
+    // open when that code closed the workbook or started another open, or detached the surface
+    // of the press: the point of the request is on a stage that the editor no longer shows.
+    afterListeners(s.pointer, () => {
+      if (s.stage() !== els.stage) return;
+      if (sameSelection(s.pointer.menuSelection(), pressed.selection))
+        s.menus.requestContextMenu(request);
     });
   });
   on(els.scroller, 'keydown', (e) => {

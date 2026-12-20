@@ -194,6 +194,7 @@ const enJson: {
     editing: {
         decimalsUnchanged: string;
         resizeUnreadDrawing: string;
+        pasteStale: string;
         cellEditor: string;
         anchoredObject: string;
         refused: {
@@ -246,6 +247,7 @@ const enJson: {
             "merged-range": string;
             "paste-html": string;
             "clipboard-read": string;
+            "clipboard-write": string;
             "copy-too-large": string;
             "copy-conditional-limit": string;
             "copy-array-formula": string;
@@ -306,6 +308,8 @@ const enJson: {
             "shared-formula": string;
             "invalid-sheet": string;
             "multiple-ranges": string;
+            "clipboard-write": string;
+            "stale-revision": string;
             other: string;
         };
         cutRefusedUnnamed: {

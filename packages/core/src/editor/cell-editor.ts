@@ -21,6 +21,7 @@
 // The input element comes from the document of the stage it is mounted in (`host-realm.ts`).
 
 import { historyShortcutOf } from './history-shortcut.ts';
+import { afterCommand } from './command-boundary.ts';
 
 /** How an edit started: by typing (arrows commit) or with F2 (arrows move the caret). */
 export type CellEditMode = 'enter' | 'edit';
@@ -80,8 +81,27 @@ export function contentFieldText(text: string): string {
   return text.slice(0, halfPair ? MAX_CONTENT_FIELD_CHARS - 1 : MAX_CONTENT_FIELD_CHARS);
 }
 
+/**
+ * An open cell edit as a delayed command sees it (`delayed-command.ts`): the edit by identity,
+ * so an edit that a cancel ended is not the next edit with the same text; the count of the
+ * changes of its text and composition; and its text with the selected range of the input.
+ */
+export interface EditTextMark {
+  /** The open edit, by identity. */
+  readonly edit: object;
+  /** The count of the changes of the cell editor (`CellEditor.changes`). */
+  readonly changes: number;
+  /** The text of the edit. */
+  readonly text: string;
+  /** The selected range of the text, in UTF-16 code units: the caret when they are equal. */
+  readonly start: number;
+  readonly end: number;
+}
+
 /** What the cell editor asks of the editor. */
 export interface CellEditorHooks {
+  /** The command boundary that owns this input for its entire lifetime. */
+  readonly owner?: object;
   /**
    * Commit the text, then move the active cell by `move`. `inRange` (Enter and Tab) moves the
    * active cell inside a multi-cell selection and keeps it, as without an edit. Returns false
@@ -120,6 +140,12 @@ export class CellEditor {
   #composing = false;
   #open = false;
   #offscreen = false;
+  /**
+   * The count of the changes of the text, the composition, and the opening of the editor: a
+   * delayed command compares it, so a change and its undo between the issue and the end of the
+   * command still count (`delayed-command.ts`).
+   */
+  #changes = 0;
   readonly #hooks: CellEditorHooks;
   readonly #off: (() => void)[] = [];
 
@@ -148,12 +174,17 @@ export class CellEditor {
       this.#off.push(() => input.removeEventListener(type, fn));
     };
     on('keydown', (e) => this.#onKey(e));
-    on('input', () => this.#hooks.change(true));
+    on('input', () => {
+      this.#changes += 1;
+      this.#hooks.change(true);
+    });
     on('compositionstart', () => {
+      this.#changes += 1;
       this.#composing = true;
       this.#hooks.change(false);
     });
     on('compositionend', () => {
+      this.#changes += 1;
       this.#composing = false;
       this.#hooks.change(false);
     });
@@ -173,6 +204,18 @@ export class CellEditor {
     return this.input.value;
   }
 
+  /** The count of the changes of the editor (`#changes`). */
+  get changes(): number {
+    return this.#changes;
+  }
+
+  /** The mark of the edit `edit` that this editor shows (`EditTextMark`). */
+  mark(edit: object): EditTextMark {
+    const { value, selectionStart, selectionEnd } = this.input;
+    const start = selectionStart ?? value.length;
+    return { edit, changes: this.#changes, text: value, start, end: selectionEnd ?? start };
+  }
+
   /** Whether the edited cell is out of the window, so the editor is not seen. */
   get offscreen(): boolean {
     return this.#offscreen;
@@ -188,6 +231,7 @@ export class CellEditor {
    * without, the keyboard stays where it is, as when the formula bar opens the edit.
    */
   open(text: string, mode: CellEditMode, focus = true): void {
+    this.#changes += 1;
     this.#open = true;
     this.#mode = mode;
     this.#composing = false;
@@ -197,9 +241,15 @@ export class CellEditor {
     this.input.setSelectionRange(text.length, text.length);
   }
 
-  /** Replace the text of the open editor, as the formula bar types it. */
-  setText(text: string): void {
-    if (this.#open && this.input.value !== text) this.input.value = text;
+  /**
+   * Replace the text of the open editor, as the formula bar types it. `composed`: the bar starts
+   * or ends a composition, which is a change of the edit also when the text stays the same, as
+   * the composition events of the input are (`#changes`).
+   */
+  setText(text: string, composed = false): void {
+    if (!this.#open) return;
+    if (composed || this.input.value !== text) this.#changes += 1;
+    if (this.input.value !== text) this.input.value = text;
   }
 
   /** Put the editor over the whole cell, or keep it unseen when the cell is out of the window. */
@@ -215,13 +265,28 @@ export class CellEditor {
     this.input.toggleAttribute('data-offscreen', !visible);
   }
 
+  /**
+   * Close the editor. An input with the keyboard that hides fires `blur` and `focusout` at once,
+   * which can run host code during the current command. Hide the input when
+   * that command returns (`afterCommand`), and only when no later edit opened it again.
+   */
   close(): void {
+    const { owner } = this.#hooks;
+    this.#changes += 1;
     this.#open = false;
     this.#composing = false;
     this.#offscreen = false;
     this.input.removeAttribute('data-offscreen');
-    this.input.hidden = true;
     this.input.value = '';
+    const root = this.input.getRootNode() as Document | ShadowRoot;
+    if (!owner || root.activeElement !== this.input) {
+      this.input.hidden = true;
+      return;
+    }
+    const changes = this.#changes;
+    afterCommand(owner, () => {
+      if (!this.#open && this.#changes === changes) this.input.hidden = true;
+    });
   }
 
   dispose(): void {

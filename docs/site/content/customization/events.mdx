@@ -20,6 +20,14 @@ A zoom change, a mode change, and the text of an open cell edit fire no event. A
 
 A handler that throws does not stop the other handlers or the editor. The editor runs every handler, and reports each error as an uncaught error.
 
+An editor method that commits an open cell edit first, such as `clearValues` or `save`, gives the keyboard to the grid when the method returns, before the handlers run. So a `focusin` listener of your page also runs after the method, which acts on the cells and sheet of the call. A selection that the listener makes applies after it. The cell editor also hides when the method returns, so `blur` and `focusout` listeners run after the method too. If code of your page still changes the selection or the shown sheet, or opens a cell edit, inside the commit itself, the method is refused and the commit stays.
+
+A press on the grid works in another order. It commits the open cell edit, selects the cells under the pointer on the shown sheet, and then gives the keyboard to the grid. So the focus listeners of your page run after the selection of the press, and a selection that they make replaces it.
+
+The editor handles a secondary press when the browser sends `contextmenu`. Your code can run inside that press: in a focus listener, and in the `change` and `selectionChange` handlers of the press. `contextMenu` fires after that code, with the cells of the press, only if the shown sheet and the selection stay the same. If your code shows another sheet, selects other cells, closes or opens a workbook, or detaches the editor, no request fires. This is also true when your code attaches the editor again. The browser shows no menu either. A later press opens the menu on the new selection. If your code changes the view inside the commit itself, the commit is refused, as for a method.
+
+The browser acts on a secondary press before the editor does. The default action of `mousedown` can move the focus out of the open cell edit before `contextmenu` arrives. Your focus listeners then run before the press commits the edit, and they see the open cell edit. The press then acts on the sheet and selection that those listeners leave, and the menu can stay closed. To keep the order above, call `preventDefault()` on the `mousedown` of a secondary press.
+
 ## Subscribe on the packaged editor
 
 The packaged `<XlsxEditor>` takes no children. Subscribe with `editor.on(event, handler)` in its `onReady` callback (the `ready` event in Vue). `onReady` fires after the first open settles, so its events start after that open. The subscription ends when the editor is destroyed.
@@ -159,13 +167,15 @@ const off = editor.on('selectionChange', (snapshot) => {
 off();
 ```
 
+You can call `off()` inside a handler. If you unsubscribe during a load, the handler skips later edits in the same notification.
+
 ## Content changes and state changes
 
 The root's `onChange` prop (the `change` emit in Vue) fires after every change of the editor state, also a selection or a zoom change. The `change` event fires only when the workbook content changes. Use the event to save or to mark the workbook as changed. Keep `onChange` to render state of your own from each snapshot.
 
 The `change` event passes a `DocumentChange` with two fields. Read the new state with `editor.snapshot()` or `useEditorState`.
 
-- `revision`: the content revision after the change, the same number as `snapshot().revision`. It starts again at 0 on each open. Compare it with a revision that you kept, such as the revision of your last save, only while no change with the source `'load'` came between them.
+- `revision` identifies the change. An earlier listener can already have changed `snapshot().revision`. Each open starts at 0. Compare revisions only when no `'load'` event occurred between them.
 - `source`: `'load'` when a load settles, and `'close'` when the workbook closes. It is absent for an edit, an undo, and a redo. Do not start a save or other external work for a change with a `source`.
 
 A failed open fires `change` with the source `'load'`, and also `openFailure`.

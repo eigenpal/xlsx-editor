@@ -6,8 +6,7 @@
 // and window from the host element at use time (`host-realm.ts`), also in a pop-out or an iframe.
 
 import type { GridPoint, GridSelection } from '../contracts/index.ts';
-import { sheetIndex, workbookIndex, type WorkbookDocumentStore } from '../store/index.ts';
-import { xmlPartOf } from '../store/index.ts';
+import { sheetIndex, workbookIndex, xmlPartOf } from '../store/index.ts';
 import { EN_US, sameNumberLocale, type NumberLocale } from '../cascade/index.ts';
 import { mergedRanges, zoomProfile, type SheetLayout } from '../layout/index.ts';
 import { forgetLongTexts } from '../layout/cell-text.ts';
@@ -42,7 +41,7 @@ import {
 } from './selection.ts';
 import type { CellEditMode, EditMove, EditTextOptions } from './cell-editor.ts';
 import { goTo } from './go-to.ts';
-import { saveAtOnce, saveInSlices } from './editor-save.ts';
+import { saveInSlices, saveNow } from './editor-save.ts';
 import { LivePreviews, type SheetPreviewOptions } from './sheet-preview.ts';
 import { openedStore, readError, readWorkbookForLoad, registerPickedLoad } from './load-steps.ts';
 import type { LoadRequest, LoadSource } from './load-steps.ts';
@@ -80,6 +79,8 @@ export type { XlsxEditorInstance } from './editor-instance.ts';
 import type { Opened } from './opened-workbook.ts';
 import { workbookBytes } from '../store/package/workbook-bytes.ts';
 import { EditorListeners } from './editor-events.ts';
+import { editorCommand, guardCommands } from './command-boundary.ts';
+import { noteModeChange } from './delayed-command.ts';
 
 /** The editor behind `createXlsxEditor` (`create-editor.ts`). @internal */
 export class Editor implements XlsxEditorInstance {
@@ -151,12 +152,8 @@ export class Editor implements XlsxEditorInstance {
       confirm: (text) => this.live.confirm(text, !this.state.selectionSingle),
       publish: () => this.publish(),
       publishDraft: () => {
-        this.state = {
-          ...this.state,
-          editText: this.edits.draft,
-          editChanged: this.edits.changed,
-          composing: this.edits.composing,
-        };
+        const { draft: editText, changed: editChanged, composing } = this.edits;
+        this.state = { ...this.state, editText, editChanged, composing };
         this.events.notify();
       },
       schedule: () => this.schedule(),
@@ -203,12 +200,13 @@ export class Editor implements XlsxEditorInstance {
       merges: () => this.mergesOf(this.active),
       commitOpenEdit: () => this.edits.commitOpenEdit().ok,
       focus: () => this.focus(),
-      refusal: () => this.edits.refusal,
       showRefusal: (refusal) => void this.edits.refuse(refusal),
       hasContextMenu: () => this.events.hasContextMenu(),
       resize: (axis, first, last, size) => this.resizeAxis(axis, first, last, size),
       sizeState: () => this.state,
     });
+    const guarded = [this, this.edits, this.sheetOps, this.clipboard, this.pointer];
+    guardCommands(this.events.commands, ...guarded); // Each method is one command.
   }
 
   // ------------------------------------------------------------------ state
@@ -301,9 +299,9 @@ export class Editor implements XlsxEditorInstance {
     return this.loadBytes(source, null);
   }
 
-  /** With `keep` (`openPickedWorkbook`), a file that does not open keeps the open workbook and
-   * its open edit as they were. Only a load that commits its store sets `keep.store`. */
+  /** With `keep` (`openPickedWorkbook`), a failed file keeps the workbook and its open edit. */
   private async loadBytes(source: LoadSource, keep: LoadRequest | null) {
+    if (this.destroyed) return Promise.resolve().then(() => this.state); // After the release.
     const token = (this.loadToken += 1);
     const { status, failure } = this.state;
     if (status !== 'loading') this.settled = { status, failure };
@@ -313,41 +311,40 @@ export class Editor implements XlsxEditorInstance {
     if (!kept) this.edits.drop();
     this.publish({ status: 'loading', failure: null });
     const bytes = source instanceof Promise ? await source.catch(readError) : source;
-    try {
-      await this.fonts.ensure();
-    } catch (cause) {
-      if (token === this.loadToken) this.failLoad({ code: 'fonts', detail: String(cause) }, kept);
-      return this.state;
-    }
-    if (token !== this.loadToken || this.destroyed) return this.state;
     const wanted = () => token === this.loadToken && !this.destroyed;
+    const fontError = await this.fonts.ensure().then(() => null, String);
+    if (!wanted()) return this.state;
+    if (fontError !== null)
+      return this.failLoad({ code: 'fonts', detail: fontError }, kept) ?? this.state;
     const given = 'error' in bytes ? bytes : workbookBytes(bytes);
     const read = await readWorkbookForLoad(given, this.host, wanted);
-    if (!read) return this.state;
-    if (!read.ok || (kept && read.first < 0)) {
-      this.failLoad(read.ok ? { code: 'no-worksheet' } : read.failure, kept);
-      return this.state;
-    }
-    const { pkg, index, sheets, first, facts } = read;
-    if (kept) this.edits.drop();
-    this.edits.settleLoad();
-    this.release();
-    const win = this.host ? hostWindowOf(this.host) : undefined;
-    const pictures = createPictureStore(read.pkg, win);
-    this.offPictures = pictures.onReady(this.repaint);
-    const store = openedStore(read.pkg, keep);
-    this.offStore = store.subscribe((change) => this.onStoreChange(store, change));
-    this.opened = { ...facts, store, pkg, index, sheets, pictures, views: new Map() };
-    if (first < 0) {
-      this.active = -1;
-      this.fail({ code: 'no-worksheet' });
-      return this.state;
-    }
-    this.active = first;
-    this.ensureView(first);
-    this.publish({ status: 'ready', failure: null });
-    this.registerFaces();
-    this.schedule();
+    if (!read || !wanted()) return this.state; // A destroy or a newer load during the read.
+    if (!read.ok || (kept && read.first < 0))
+      return this.failLoad(read.ok ? { code: 'no-worksheet' } : read.failure, kept) ?? this.state;
+    // The automatic command ends at the first await. Notify listeners only after the
+    // store, view and subscription all belong to the same workbook.
+    editorCommand(this, () => {
+      const { pkg, index, sheets, first, facts } = read;
+      if (kept) this.edits.drop();
+      this.edits.settleLoad();
+      this.release();
+      const win = this.host ? hostWindowOf(this.host) : undefined;
+      const pictures = createPictureStore(read.pkg, win);
+      this.offPictures = pictures.onReady(this.repaint);
+      const store = openedStore(read.pkg, keep);
+      this.offStore = store.subscribe((change) => this.onStoreChange(store, change));
+      this.opened = { ...facts, store, pkg, index, sheets, pictures, views: new Map() };
+      if (first < 0) {
+        this.active = -1;
+        this.fail({ code: 'no-worksheet' });
+        return;
+      }
+      this.active = first;
+      this.ensureView(first);
+      this.publish({ status: 'ready', failure: null });
+      this.registerFaces();
+      this.schedule();
+    });
     return this.state;
   }
 
@@ -361,21 +358,21 @@ export class Editor implements XlsxEditorInstance {
   }
 
   /**
-   * A load that fails closes the previous workbook: the grid, the tabs, and the snapshot show
-   * no workbook, so nothing shows that the editor would refuse to edit or save. With `kept`, the
-   * open workbook stays in that state, with its open edit, and the refusal `open-failed` shows.
+   * A failed load closes the previous workbook; with `kept`, it stays, with its open edit and
+   * `open-failed`. A command: its listeners act before it returns, so read the state after (`??`).
    */
-  private failLoad(failure: EditorFailure, kept: Partial<EditorSnapshot> | null = null) {
+  private failLoad(failure: EditorFailure, kept: Partial<EditorSnapshot> | null): null {
     if (kept) {
       this.publish(kept, true);
       this.schedule();
       this.edits.refuseOpen();
-      return;
+      return null;
     }
     this.edits.settleLoad();
     this.release();
     this.active = -1;
     this.fail(failure);
+    return null;
   }
 
   private fail(failure: EditorFailure): void {
@@ -473,6 +470,8 @@ export class Editor implements XlsxEditorInstance {
     if (change && mode === 'view' && (this.edits.composing || !this.edits.commitOpenEdit().ok))
       return false;
     if (change) this.edits.clearRefusal();
+    // Only a change, not the same mode again, refuses a delayed command (`noteModeChange`).
+    if (change) noteModeChange(this);
     this.els?.scroller.setAttribute('aria-readonly', String(mode === 'view'));
     this.publish({ mode, modeRequests: this.state.modeRequests + 1 });
     // A switch to view mode cancels a resize drag, and its guide goes.
@@ -493,7 +492,7 @@ export class Editor implements XlsxEditorInstance {
   // ------------------------------------------------------------------ editing
 
   /** The store revision changed: follow it, and paint the new values. */
-  private onStoreChange(store: WorkbookDocumentStore, change: OpsChange): void {
+  private onStoreChange(store: Opened['store'], change: OpsChange): void {
     const o = this.opened;
     if (!o || o.store !== store) return;
     this.live.storeChanging(() => this.selectionText(true, o));
@@ -623,12 +622,7 @@ export class Editor implements XlsxEditorInstance {
     return this.resizeAxis('rows', first, last, height);
   }
 
-  private resizeAxis(
-    axis: ResizeAxis,
-    first: number,
-    last: number,
-    size: number | 'fit'
-  ): EditResult {
+  private resizeAxis(axis: ResizeAxis, first: number, last: number, size: number | 'fit') {
     if (size === 'fit') {
       const zoom = this.view()?.zoom;
       return runFit(this.edits, axis, [first, last], this.measurer, this.numberLocale, zoom);
@@ -705,18 +699,18 @@ export class Editor implements XlsxEditorInstance {
   }
 
   save(): Uint8Array<ArrayBuffer> | null {
-    // A failed or pending load shows no workbook, so it saves none, not the previous one.
-    if (!this.opened || this.state.status !== 'ready') return this.edits.refuseSave(null);
-    const open = this.edits.commitOpenEdit();
-    if (!open.ok) return this.edits.refuseSave(open.refusal);
-    return saveAtOnce(this.opened.store, this.edits);
+    return saveNow(this.edits, ...this.saveTarget());
   }
 
   saveInTasks(): Promise<SavedWorkbook | null> {
-    const store = this.state.status === 'ready' ? (this.opened?.store ?? null) : null;
+    return saveInSlices(this.edits, this.host, ...this.saveTarget());
+  }
+
+  /** The workbook when a save starts (none while a load fails or runs), and if it is still open. */
+  private saveTarget() {
     const token = this.loadToken;
-    const isCurrent = () => token === this.loadToken && !this.destroyed;
-    return saveInSlices(store, this.edits, this.host, isCurrent);
+    const store = this.state.status === 'ready' ? (this.opened?.store ?? null) : null;
+    return [store, () => token === this.loadToken && !this.destroyed] as const;
   }
 
   renderPreview(element: HTMLElement, options?: SheetPreviewOptions): boolean {
@@ -760,6 +754,7 @@ export class Editor implements XlsxEditorInstance {
       editor: this,
       pointer: this.pointer,
       input: () => this.edits.input ?? null,
+      stage: () => this.els?.stage ?? null,
       beginEdit: (text, mode) => void this.beginEdit(text, mode),
       onScroll: () => this.scroll.onScroll(),
       exitHint: () => this.t('grid.exitHint'),
@@ -802,10 +797,15 @@ export class Editor implements XlsxEditorInstance {
   }
 
   destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true; // No load opens and no host attaches from here; a repeat does nothing.
     this.detach();
-    this.release();
-    this.destroyed = true;
-    this.events.clear();
+    // The listeners hear the open edit's commit or refusal on the open workbook, then it goes.
+    this.events.commands.afterListeners(() => {
+      this.release();
+      this.state = { ...EMPTY_SNAPSHOT, mode: this.state.mode };
+      this.events.clear();
+    });
   }
 
   private registerFaces(): void {

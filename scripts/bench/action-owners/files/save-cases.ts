@@ -18,6 +18,8 @@ import { recordedSchedule } from './spies.ts';
 /** The harness faults of a scenario. */
 export interface Faults {
   readonly leakEditorListener?: boolean;
+  readonly skipListenerCommit?: boolean;
+  readonly skipListenerDestroy?: boolean;
   readonly leakStoreListener?: boolean;
   readonly duplicateSessionListener?: boolean;
   readonly deafSource?: boolean;

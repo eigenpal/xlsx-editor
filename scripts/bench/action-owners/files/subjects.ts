@@ -19,6 +19,11 @@ export const SESSION_STORE = `consumer:${SESSION}:editor.subscribe:1`;
 export const SESSION_SAVES = `consumer:${SESSION}:editor.subscribe:2`;
 /** The inventory of an opened package, through `inspectWorkbookPackage`. */
 export const SESSION_INDEX = `consumer:${SESSION}:store.workbookIndex:1`;
+// A typed event uses both sites. EditorListeners.on supplies the notification round,
+// and onEditorEvent subscribes and compares snapshots.
+const EVENTS = 'consumer:packages/core/src/editor/editor-events.ts#';
+export const LISTENERS_ON = `${EVENTS}EditorListeners.on:editor.subscribe:1`;
+export const EVENT_SUBSCRIBE = `${EVENTS}onEditorEvent:editor.subscribe:1`;
 /** `store.subscribe` of the editor load. */
 export const LOAD_STORE =
   'consumer:packages/core/src/editor/xlsx-editor.ts#Editor.loadBytes:editor.subscribe:1';
@@ -40,6 +45,7 @@ export const OUTPUT_CHECK =
 export const EDITOR_LOAD = 'editor-api:XlsxEditorInstance#load';
 export const SAVE_CLOSE = 'lifecycle:core/createWorkbookSaveSession:close@object>inline';
 export const SESSION_CLOSE = 'lifecycle:core/createWorkbookFileSession:close@object>inline';
+export const EDITOR_DESTROY = 'lifecycle:core/Editor:destroy>Editor.destroy';
 export const REACT_ROOT_CLEANUP = 'lifecycle:react/XlsxEditorRoot:useEffect@cleanup>inline';
 
 const LIFE: readonly SubjectState[] = ['active', 'inactive', 'reopened', 'disposed'];
@@ -83,6 +89,8 @@ export const FILE_SUBJECTS: readonly FileSubject[] = [
   consumer('session-saves', SESSION_SAVES, LIFE),
   consumer('session-index', SESSION_INDEX, READ),
   consumer('load-store', LOAD_STORE, LIFE),
+  consumer('listeners-on', LISTENERS_ON, LIFE),
+  consumer('event-subscribe', EVENT_SUBSCRIBE, LIFE),
   consumer('inspect-file', INSPECT_FILE, READ),
   consumer('inspect-package', INSPECT_PACKAGE, READ),
   consumer('inventory-of', INVENTORY_OF, READ),
@@ -97,6 +105,7 @@ export const FILE_SUBJECTS: readonly FileSubject[] = [
   route('save-close', SAVE_CLOSE, ['core']),
   route('session-close', SESSION_CLOSE, ['react', 'vue']),
   route('react-root-cleanup', REACT_ROOT_CLEANUP, ['react']),
+  route('editor-destroy', EDITOR_DESTROY, ['react', 'vue']),
 ];
 
 const same = (a: readonly string[], b: readonly string[]) =>

@@ -153,6 +153,7 @@
   "editing": {
     "decimalsUnchanged": "The decimal places were not changed. {reason}",
     "resizeUnreadDrawing": "The size was not applied: the editor cannot read the drawing of this sheet, so it cannot check the objects on it.",
+    "pasteStale": "The paste was not applied: the workbook, the sheet, the selection, the mode, the cell edit, or the clipboard content changed while the clipboard was read. Or the last copy was not yet on the clipboard. Paste again.",
     "cellEditor": "Cell editor",
     "anchoredObject": "an object on the sheet",
     "refused": {
@@ -205,6 +206,7 @@
       "merged-range": "The cells were not copied or pasted: the range meets a merged range. Select a range with no merged cells, then try again.",
       "paste-html": "The paste was not applied: the clipboard holds only formatted content. Copy the content as plain text, then paste again.",
       "clipboard-read": "The paste was not applied: the browser did not let the page read the clipboard. Press Control or Command and V in the grid.",
+      "clipboard-write": "Nothing was copied: the browser did not let the page write the clipboard. Press Control or Command and C.",
       "copy-too-large": "The range was not copied: it has too many cells. Copy at most {limit} cells, such as one whole row.",
       "copy-conditional-limit": "The range was not copied: it has more conditional formatting than one copy can check. Copy a smaller range, then try again.",
       "copy-array-formula": "The range was not copied: it meets the array formula or data table at {subject}. Copy a range without cells of that range.",
@@ -265,6 +267,8 @@
       "shared-formula": "The cells were not cut: clearing them would change the formula range at {subject}, which the editor cannot rewrite or remove. Cut a range without cells of that range.",
       "invalid-sheet": "The cells were not cut: the editor cannot safely change the cell structure of the sheet. Copy the cells instead.",
       "multiple-ranges": "The cells were not cut: the selection has several ranges. Select one range, then try again.",
+      "clipboard-write": "Nothing was cut: the browser did not let the page write the clipboard, so the text and the cells stay. Press Control or Command and X.",
+      "stale-revision": "Nothing was cut: the workbook, the selection, the mode, the cell edit or its selected text changed, or a copy was made, while the cut ran. The cells and the text stay.",
       "other": "The cells were not cut: the editor cannot clear the cut cells. Copy the cells instead."
     },
     "cutRefusedUnnamed": {

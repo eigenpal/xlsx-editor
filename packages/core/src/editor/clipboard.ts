@@ -606,6 +606,37 @@ export class WorkbookClipboard {
     return lines(snap.text) === lines(text) ? snap.token : undefined;
   }
 
+  /**
+   * The token of the copy or cut that waits now, with its outline, or null. A new copy or cut
+   * gives a new token, and Escape, an edit, or a paste that ends the outline gives null: the
+   * stamp of a delayed paste compares it (`delayed-command.ts`). @internal
+   */
+  pendingToken(): string | null {
+    this.#sweep();
+    const snap = this.#snapshot;
+    return snap && this.#marked(snap) ? snap.token : null;
+  }
+
+  /**
+   * The count of the copies and cuts of this editor, also those that Escape ended: a delayed
+   * paste compares it, so a copy and Escape after its press counts (`delayed-command.ts`).
+   * @internal
+   */
+  copies(): number {
+    return this.#count;
+  }
+
+  /**
+   * End the copy or cut of `token` with no word, while it waits: its text did not reach the
+   * system clipboard, and the refusal `clipboard-write` says so, or a copy or cut of the text of
+   * a cell edit replaced it there (`clipboard-events.ts`, `menu-commands.ts`). @internal
+   */
+  unmark(token: string): void {
+    if (this.pendingToken() !== token) return;
+    this.#forget();
+    this.#host.repaint();
+  }
+
   /** Paste clipboard data at the active cell, as one transaction and one undo step. */
   paste(data: PasteData): EditResult {
     const edits = this.#host.edits;

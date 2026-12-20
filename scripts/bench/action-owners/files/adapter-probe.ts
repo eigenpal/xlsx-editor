@@ -1,7 +1,7 @@
 // The adapter part of the `files` checks, run in its own process (`adapter-checks.ts`) because it
 // registers a global DOM: `bun adapter-probe.ts react|vue`. It mounts the real adapter root
 // over a generated workbook, starts a file session over the editor that the root made, closes
-// the session, and for React unmounts the root. It prints one JSON line: the observations of
+// the session, and checks cleanup in each adapter. It prints one JSON line: the observations of
 // each check, and those of the same run with the harness faults of `ADAPTER_FAULTS`. It prints
 // no workbook text and no path. Any failure prints the code `probe-failed` only.
 
@@ -9,7 +9,14 @@ import { join } from 'node:path';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { Component } from 'vue';
 import type { XlsxEditorInstance } from '../../../../packages/core/src/editor/editor-instance.ts';
-import { ADAPTER_FAULTS, LOCALE, type AdapterFaults } from './adapter-checks.ts';
+import {
+  ADAPTER_FAULTS,
+  LAST_EDIT,
+  LOCALE,
+  type AdapterFaults,
+  type FileAdapter,
+} from './adapter-checks.ts';
+import { savedA1 } from './event-cases.ts';
 import { plainBook } from './fixtures.ts';
 import { installOnSpy, installStoreSpy } from './spies.ts';
 
@@ -76,7 +83,68 @@ async function sessionClose(
   }
 }
 
-async function reactRun(faults: AdapterFaults): Promise<Observed> {
+type Run = 'session' | 'active' | 'disposed';
+
+/** A separate mount for each cleanup path keeps the session check free of draft edits. */
+async function lastEdit(
+  adapter: FileAdapter,
+  state: Exclude<Run, 'session'>,
+  faults: AdapterFaults,
+  e: XlsxEditorInstance,
+  spy: ReturnType<typeof installStoreSpy>,
+  host: HTMLElement,
+  changes: () => number,
+  unmount: () => void
+): Promise<Observed> {
+  const { substituteFonts } = await import('./core-cases.ts');
+  const { editingOf } = await import('../../../../packages/core/src/editor/cell-editing.ts');
+  const store = editingOf(e)?.target?.store;
+  const target = await sessionClose(adapter, e, spy, {}, {});
+  const opened = e.snapshot();
+  const live = spy.live(target);
+  // A nonempty save from before the edit must fail the content check on its own.
+  const stale = state === 'active' && faults.saveBeforeEdit ? e.save() : null;
+  const saves: (Uint8Array | null)[] = [];
+  let edits = 0;
+  let notices = 0;
+  e.on('change', (c) => {
+    notices++;
+    if (c.source) return;
+    const s = e.snapshot();
+    if (
+      s.status === 'ready' &&
+      !s.editing &&
+      c.revision === opened.revision + 1 &&
+      s.revision === c.revision &&
+      s.activeCell?.content === LAST_EDIT
+    )
+      edits++;
+    saves.push(stale ?? e.save());
+  });
+  const draft = e.setEditText(LAST_EDIT).ok;
+  if (state === 'active') e.destroy();
+  else if (!faults.skipUnmount) unmount();
+  const before = changes();
+  const kept = e.snapshot();
+  const after = await e.load(plainBook(1));
+  return {
+    [`files.${adapter}.last-edit.${state}`]: {
+      draft,
+      replaced: !!store && !!target && store !== target,
+      live,
+      status: after.status,
+      sheets: after.sheets.length,
+      same: after === kept && after === e.snapshot(),
+      notified: changes() > before,
+      store: spy.live(store) + spy.live(target),
+      host: host.childElementCount,
+      heardEdit: notices === 1 && edits === 1,
+      savedEdit: await savedA1(substituteFonts(), saves, LAST_EDIT),
+    },
+  };
+}
+
+async function reactRun(faults: AdapterFaults, state: Run): Promise<Observed> {
   const out: Observed = {};
   const { createElement } = await import('react');
   const { render, cleanup } = await import('@testing-library/react');
@@ -104,6 +172,17 @@ async function reactRun(faults: AdapterFaults): Promise<Observed> {
     );
     if (!(await until(() => editor !== null))) return out;
     const e = editor as unknown as XlsxEditorInstance;
+    if (state !== 'session')
+      return await lastEdit(
+        'react',
+        state,
+        faults,
+        e,
+        spy,
+        view.container,
+        () => changes,
+        () => view.unmount()
+      );
     const c0 = changes;
     const edited = e.enterValue('4').ok;
     out['files.react.root.active'] = {
@@ -123,14 +202,14 @@ async function reactRun(faults: AdapterFaults): Promise<Observed> {
       store: spy.live(store),
       host: view.container.childElementCount,
     };
-    cleanup();
   } finally {
+    cleanup();
     spy.restore();
   }
   return out;
 }
 
-async function vueRun(faults: AdapterFaults): Promise<Observed> {
+async function vueRun(faults: AdapterFaults, state: Run): Promise<Observed> {
   const out: Observed = {};
   const { createApp, h } = await import('vue');
   // A path at run time: the Vue sources take the JSX settings of their own package, which the
@@ -142,6 +221,8 @@ async function vueRun(faults: AdapterFaults): Promise<Observed> {
   const host = document.createElement('div');
   document.body.append(host);
   let editor: XlsxEditorInstance | null = null;
+  let changes = 0;
+  let mounted = false;
   const app = createApp({
     render: () =>
       h('div', { style: { height: '400px' } }, [
@@ -150,15 +231,32 @@ async function vueRun(faults: AdapterFaults): Promise<Observed> {
           fonts: substituteFonts(),
           locale: LOCALE,
           onReady: (e: XlsxEditorInstance) => (editor = e),
+          onChange: () => (changes += 1),
         }),
       ]),
   });
   try {
     app.mount(host);
+    mounted = true;
     if (!(await until(() => editor !== null))) return out;
-    await sessionClose('vue', editor as unknown as XlsxEditorInstance, spy, faults, out);
+    const e = editor as unknown as XlsxEditorInstance;
+    if (state !== 'session')
+      return await lastEdit(
+        'vue',
+        state,
+        faults,
+        e,
+        spy,
+        host,
+        () => changes,
+        () => {
+          app.unmount();
+          mounted = false;
+        }
+      );
+    await sessionClose('vue', e, spy, faults, out);
   } finally {
-    app.unmount();
+    if (mounted) app.unmount();
     host.remove();
     spy.restore();
   }
@@ -167,7 +265,12 @@ async function vueRun(faults: AdapterFaults): Promise<Observed> {
 
 async function main(adapter: string | undefined) {
   if (adapter !== 'react' && adapter !== 'vue') throw new Error('unknown adapter');
-  const run = adapter === 'react' ? reactRun : vueRun;
+  const mount = adapter === 'react' ? reactRun : vueRun;
+  const run = async (faults: AdapterFaults) => ({
+    ...(await mount(faults, 'session')),
+    ...(await mount(faults, 'active')),
+    ...(await mount(faults, 'disposed')),
+  });
   const observed = await run({});
   const control = await run(ADAPTER_FAULTS);
   return { schema: 1, adapter, observed, control };

@@ -1,9 +1,7 @@
-// The editing commands of the workbook editor (tasks 7.2, 7.4, and 7.5): enter a value, clear
-// values, formats, or both, apply a format patch, toggle bold, italic, and underline, insert and
-// delete rows and columns, undo, redo, and the open cell editor. Each command is one store
-// transaction through `transact`, so one command is one revision and one undo step, with the side
-// effects of designs D3 and D5 in the same transaction. A refused command returns its typed reason,
-// keeps it for the snapshot, and announces it; it never reports `ok`.
+// Editing, formatting and history commands (tasks 7.2, 7.4 and 7.5).
+// Each change goes through `transact` with its D3 and D5 side effects in
+// one revision and one undo step. A refused command returns its typed
+// reason, keeps it for the snapshot and announces it.
 //
 // Redo and save while the cell editor is open commit the open edit first. If that commit is
 // refused, the command is refused too, with the commit's reason. Undo commits nothing: it
@@ -54,7 +52,13 @@ import {
 import { rangeRect, rangeRects, type ViewState } from './view-map.ts';
 import { historyRanges, isMultiRange, selectCell, type Merges } from './selection.ts';
 import type { StageBox } from './grid-surface.ts';
-import { CellEditor, editMoveStep, type CellEditMode, type EditMove } from './cell-editor.ts';
+import {
+  CellEditor,
+  editMoveStep,
+  type CellEditMode,
+  type EditMove,
+  type EditTextMark,
+} from './cell-editor.ts';
 import { refusalOf, refusalText, type EditRefusal, type EditResult } from './cell-input.ts';
 import { cellContent, resolvedFormatAt, typedInput } from './editor-model.ts';
 import { rangeOps, selectionClearOps, selectionFormatOps } from './selection-ranges.ts';
@@ -111,29 +115,11 @@ export const inGrid = (p: GridPoint): boolean =>
   p.col >= 0 &&
   p.col < MAX_COLS;
 
-/** The cell editing of each editor, for the engine's own callers, such as the toolbar. */
-const editings = new WeakMap<object, CellEditing>();
+export { editingOf, registerEditing, relabelEditor } from './editing-registry.ts';
+import { commitHeld, focusGridAfter } from './editing-registry.ts';
 
-/** Keep `edits` as the cell editing of `editor`. */
-export function registerEditing(editor: object, edits: CellEditing): void {
-  editings.set(editor, edits);
-}
-
-/** The cell editing of `editor`, when the engine made it. */
-export function editingOf(editor: object): CellEditing | undefined {
-  return editings.get(editor);
-}
-
-/**
- * Translate the labels of the surface of `editor` again and paint it once, after its catalog
- * changed: the grid label, the accessible stale words, and the cell editor label. For the
- * adapters, which change the locale. Returns whether the engine made `editor`. @internal
- */
-export function relabelEditor(editor: object): boolean {
-  const edits = editings.get(editor);
-  edits?.relabel();
-  return !!edits;
-}
+/** An open edit: its sheet, its cell, and the number locale that it opened with. */
+type OpenEdit = { readonly sheet: number; readonly cell: GridPoint; readonly locale: NumberLocale };
 
 export class CellEditing {
   #editor: CellEditor | null = null;
@@ -142,7 +128,7 @@ export class CellEditing {
    * the edit reads and compares its text in that locale, and a new locale (`setNumberLocale`)
    * applies to the next edit.
    */
-  #editing: { sheet: number; cell: GridPoint; locale: NumberLocale } | null = null;
+  #editing: OpenEdit | null = null;
   /** The edit has typed input: a first character, or an input event in the editor. */
   #typed = false;
   /** An input method composes in the formula bar (`typeInBar`). */
@@ -243,6 +229,11 @@ export class CellEditing {
     return this.#editor?.isOpen ? this.#editor.input : null;
   }
 
+  /** The open edit as a delayed command sees it (`EditTextMark`), or null. @internal */
+  get textMark(): EditTextMark | null {
+    return this.#editing && this.#editor?.isOpen ? this.#editor.mark(this.#editing) : null;
+  }
+
   /**
    * Label the cell editor from the catalog now, and paint the grid with its labels once. The
    * live region empties, so an announcement in the old catalog is not read again.
@@ -257,6 +248,7 @@ export class CellEditing {
   attach(stage: HTMLElement): void {
     this.detach();
     this.#editor = new CellEditor(stage, this.#host.t('editing.cellEditor'), {
+      owner: this,
       commit: (_text, move, inRange) => this.commitAndMove(move, inRange),
       cancel: () => this.cancel(),
       // Each key publishes the draft alone, so `editText` follows the typed text without a
@@ -299,7 +291,7 @@ export class CellEditing {
       this.#host.publish();
       return;
     }
-    if (editing && this.#editor) this.#write(this.#editor.value, editing.cell, editing.locale);
+    if (editing && this.#editor) this.#writeOpenEdit(editing, this.#editor.value);
     this.#close();
     if (editing) this.#host.publish();
   }
@@ -713,9 +705,9 @@ export class CellEditing {
     return r;
   }
 
-  /** Commit the open edit, if any, and keep the active cell. */
+  /** Commit the open edit, if any, and keep the active cell; refused when code moved the view. */
   commitOpenEdit(): EditResult {
-    return this.commitAndMove(null) ? { ok: true } : { ok: false, refusal: this.#refusal! };
+    return commitHeld(this, () => this.commitAndMove(null));
   }
 
   /**
@@ -789,7 +781,7 @@ export class CellEditing {
       const opened = this.begin(text, 'edit', false);
       if (!opened.ok) return opened;
     }
-    this.#editor?.setText(text);
+    this.#editor?.setText(text, composing !== this.#barComposing);
     this.#typed = true;
     this.#barComposing = composing;
     this.#publishDraft();
@@ -814,7 +806,7 @@ export class CellEditing {
     if (!target) return this.#refuse({ code: 'not-editable' });
     // The move says the next cell first, so the focus that enters the grid says nothing more.
     this.#host.moveFrom(target.selection.active, move, true);
-    this.#host.surface()?.grid.focus({ preventScroll: true });
+    focusGridAfter(this, () => this.#host.surface()?.grid);
     return { ok: true };
   }
 
@@ -825,7 +817,7 @@ export class CellEditing {
     if (this.#refusal) this.#host.silence();
     this.#refusal = null;
     this.#dropped = false;
-    this.#host.surface()?.grid.focus({ preventScroll: true });
+    focusGridAfter(this, () => this.#host.surface()?.grid);
     this.#host.publish();
     this.#host.schedule();
   }
@@ -839,7 +831,7 @@ export class CellEditing {
       this.#refuse({ code: 'composing' });
       return false;
     }
-    const r = this.#write(this.#editor.value, editing.cell, editing.locale, 'commit');
+    const r = this.#writeOpenEdit(editing, this.#editor.value, 'commit');
     if (!r.ok) {
       // The keyboard stays where the user typed: the cell editor takes it back from the grid,
       // and a field outside the grid, such as the formula bar, keeps it.
@@ -849,7 +841,7 @@ export class CellEditing {
     this.#close();
     // The move says the next cell first, so the focus that enters the grid says nothing more.
     if (move) this.#host.moveFrom(editing.cell, move, inRange);
-    this.#host.surface()?.grid.focus({ preventScroll: true });
+    focusGridAfter(this, () => this.#host.surface()?.grid);
     if (!move) {
       this.#host.publish();
       this.#host.schedule();
@@ -889,6 +881,13 @@ export class CellEditing {
     return (
       !active || active === doc.body || active === this.#editor?.input || !!grid?.contains(active)
     );
+  }
+
+  /** Write the open edit `editing`, only to its own sheet. A refused write keeps it open. */
+  #writeOpenEdit(editing: OpenEdit, text: string, command?: 'commit'): EditResult {
+    if (this.#host.target()?.sheet !== editing.sheet)
+      return this.#refuse({ code: 'stale-revision' });
+    return this.#write(text, editing.cell, editing.locale, command);
   }
 
   #close(): void {

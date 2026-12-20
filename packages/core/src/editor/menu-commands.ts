@@ -36,7 +36,9 @@
 //   a view flag.
 
 import type { ChromeSlotId } from './chrome-controls.ts';
-import type { EditResult } from './cell-input.ts';
+import type { EditRefusal, EditResult } from './cell-input.ts';
+import { editingOf } from './cell-editing.ts';
+import type { EditTextMark } from './cell-editor.ts';
 import type { EditorSnapshot } from './editor-model.ts';
 import { MAX_ZOOM, MIN_ZOOM } from './editor-model.ts';
 import type { PasteData } from './clipboard.ts';
@@ -48,8 +50,23 @@ import {
   hostElementOfEditor,
   hostWindowOf,
 } from './host-realm.ts';
-import { editingOf } from './cell-editing.ts';
 import { clipboardOf } from './clipboard.ts';
+import { editorCommand } from './command-boundary.ts';
+import {
+  endFailedCopy,
+  markHolds,
+  readHolds,
+  releasePending,
+  refuseCurrent,
+  refuseStamped,
+  runStamped,
+  stampHolds,
+  stampOf,
+  tokenWritten,
+  writeClipboard,
+  writesStarted,
+  type CommandStamp,
+} from './delayed-command.ts';
 import { gridClipboardHandled, gridClipboardRefusal } from './clipboard-events.ts';
 import type { XlsxEditorInstance } from './xlsx-editor.ts';
 import type { ChromeDisabledReason, ToolbarCommandState, ToolbarHost } from './toolbar-commands.ts';
@@ -185,6 +202,15 @@ export function runMenuSlot(
   id: ChromeSlotId,
   host: ToolbarHost
 ): EditResult | null {
+  return editorCommand(editor, () => runMenuSlotNow(editor, id, host));
+}
+
+/** `runMenuSlot`, inside the command boundary of `editor`. */
+function runMenuSlotNow(
+  editor: XlsxEditorInstance,
+  id: ChromeSlotId,
+  host: ToolbarHost
+): EditResult | null {
   if (!MENU_ONLY_SLOTS.has(id)) return null;
   const state = menuSlotState(editor.snapshot(), id, host);
   if (!state.enabled)
@@ -200,25 +226,39 @@ export function runMenuSlot(
       const read = host.readClipboard;
       if (!read) return { ok: false, refusal: { code: 'not-editable', detail: 'no clipboard' } };
       // The read can wait for the user's permission. A refused read pastes nothing, and shows
-      // the refusal `clipboard-read`, whose message names the key that pastes in the grid.
+      // the refusal `clipboard-read`, whose message names the key that pastes in the grid. The
+      // paste lands only on the workbook, sheet, selection and draft of the press, at its
+      // revision and mode (`delayed-command.ts`); else it is refused with `stale-revision`.
+      const stamp = stampOf(editor);
       void read().then(
-        (data) => {
-          if (editor.snapshot().editing) {
-            if (data.text) insertEditText(editor, data.text);
-            return;
-          }
-          // As the paste key: no text with HTML is refused with `paste-html`, and an empty
-          // clipboard changes nothing. Text that is the text of the pending copy or cut, while
-          // its outline shows, takes its token, so the paste takes the lane of the paste key
-          // with the private type: a cut moves its cells, and a copy keeps its formulas and
-          // cell formats.
-          const token =
-            data.token ?? (data.text ? clipboardOf(editor)?.tokenOfText(data.text) : undefined);
-          editor.paste(token ? { ...data, token } : data);
-        },
+        // The paste is one command of the editor (`command-boundary.ts`).
+        (data) =>
+          editorCommand(editor, () =>
+            runStamped(editor, stamp, 'paste', readHolds(stamp, data.text), () => {
+              // In an open cell edit, the text replaces the range of the press, which the stamp
+              // holds: the edit, its text and its range are those of the press.
+              const mark = editingOf(editor)?.textMark;
+              if (mark) {
+                if (data.text) replaceEditText(editor, mark, data.text, 'paste');
+                return;
+              }
+              // As the paste key: no text with HTML is refused with `paste-html`, and an empty
+              // clipboard changes nothing. Text that is the text of the pending copy or cut, while
+              // its outline shows, takes its token, so the paste takes the lane of the paste key
+              // with the private type: a cut moves its cells, and a copy keeps its formulas and
+              // cell formats.
+              const token =
+                data.token ?? (data.text ? clipboardOf(editor)?.tokenOfText(data.text) : undefined);
+              // A copy or cut whose write through the editor still runs or failed is not taken:
+              // its text in the read does not show that it reached the clipboard.
+              if (token && !tokenWritten(editor, token))
+                return void editingOf(editor)?.refuse({ code: 'stale-revision', command: 'paste' });
+              editor.paste(token ? { ...data, token } : data);
+            })
+          ),
         // The refusal shows in the snapshot, the status strip, and the live region, as the
-        // refusal of an editor command does.
-        () => void editingOf(editor)?.refuse({ code: 'clipboard-read' })
+        // refusal of an editor command does, while the workbook of the press shows.
+        () => editorCommand(editor, () => refuseStamped(editor, stamp, { code: 'clipboard-read' }))
       );
       return { ok: true };
     }
@@ -257,7 +297,11 @@ export function runMenuSlot(
  * edit is copied or cut, and the cells are not.
  */
 function copyThroughGrid(editor: XlsxEditorInstance, kind: 'copy' | 'cut'): EditResult {
+  // The focus runs the focus listeners of the host page first: the command acts on the state
+  // after them, which `press` holds.
   editor.focus();
+  // With no ready workbook, the copy or cut itself gives its refusal (`loading`, ...).
+  const press = editor.snapshot().status === 'ready' ? stampOf(editor) : null;
   const doc = editorHostDocument(editor);
   const editing = editor.snapshot().editing;
   // The event targets the page selection: on a grid that already had the focus, no focus event
@@ -286,48 +330,127 @@ function copyThroughGrid(editor: XlsxEditorInstance, kind: 'copy' | 'cut'): Edit
     return refusal ? { ok: false, refusal } : { ok: true };
   }
   if (fired && editing) return { ok: true };
-  if (editing) return copyEditText(editor, doc, kind);
+  // The copy or cut through the editor, where the grid and the cell editor handled no event: a
+  // listener of the host page for the event can have changed the editor since the press. A cut,
+  // which removes what it copies, acts only on the state of the press; a copy reads it again.
+  // An event that the grid or the cell editor handled is the command of the key, as above.
+  if (press && !stampHolds(editor, press)) {
+    if (kind === 'cut') return refuseNow(editor, { code: 'stale-revision', command: 'cut' });
+    return editor.snapshot().editing ? copyEditText(editor, kind) : copyCells(editor, kind);
+  }
+  if (editing) return copyEditText(editor, kind);
+  return copyCells(editor, kind);
+}
+
+/** Show `refusal` of a menu command at once, and give it as the result. */
+function refuseNow(editor: XlsxEditorInstance, refusal: EditRefusal): EditResult {
+  return editingOf(editor)?.refuse(refusal) ?? { ok: false, refusal };
+}
+
+/** Copy or cut the selected cells through the editor, and write their text (`writeOrRefuse`). */
+function copyCells(editor: XlsxEditorInstance, kind: 'copy' | 'cut'): EditResult {
   const result = kind === 'cut' ? editor.cut() : editor.copy();
   if (!result.ok) return { ok: false, refusal: result.refusal };
+  // The outline of a copy or cut whose text did not reach the system clipboard ends: a paste
+  // would read the text from before it. A later write owns the clipboard (`endFailedCopy`).
+  const { token } = result.content;
+  const failed = (order: number) => endFailedCopy(editor, token, order);
+  return writeOrRefuse(editor, kind, result.content.text, failed, undefined, token);
+}
+
+/**
+ * Write `text` to the system clipboard of `editor` for a copy or a cut, and give the write to
+ * `written`. The write of the copy or cut `token` belongs to it (`tokenWritten`). A failed write
+ * is refused with `clipboard-write` (with `command: 'cut'` for a cut), and runs `failed` first,
+ * with the count of the writes at its start (`writesStarted`): at once when no write started,
+ * else when the write rejects, while the workbook of the command shows.
+ */
+function writeOrRefuse(
+  editor: XlsxEditorInstance,
+  kind: 'copy' | 'cut',
+  text: string,
+  failed: (order: number) => void,
+  written?: (stamp: CommandStamp) => void,
+  token?: string
+): EditResult {
+  const refusal: EditRefusal =
+    kind === 'cut' ? { code: 'clipboard-write', command: 'cut' } : { code: 'clipboard-write' };
+  // The stamp counts the write, and holds the state before `writeText` ran: a change that the
+  // clipboard of the host page makes in `writeText` is a change after the press.
+  const at: { stamp?: CommandStamp } = {};
   const clipboard = editorHostWindow(editor).navigator?.clipboard;
-  void clipboard?.writeText?.(result.content.text).catch(() => undefined);
+  const starting = () => (at.stamp = stampOf(editor));
+  const write = writeClipboard(editor, clipboard, text, starting, token);
+  const stamp = at.stamp;
+  // The writes up to this one: a write that starts later owns the clipboard.
+  const order = writesStarted(editor);
+  if (!write || !stamp) {
+    failed(order);
+    return refuseNow(editor, refusal);
+  }
+  write.then(
+    () => written?.(stamp),
+    () =>
+      editorCommand(editor, () => {
+        failed(order);
+        // Only at the revision and cell edit of the command: a later draft keeps its state.
+        refuseCurrent(editor, stamp, refusal);
+      })
+  );
   return { ok: true };
 }
 
 /**
  * Copy or cut the selected text of the open cell editor where the browser fires no clipboard
- * event: write it with the host window's clipboard, and for a cut, remove it from the input as
- * the key does, with an `input` event that the cell editor reads.
+ * event: write it with the host window's clipboard. A cut removes the text from the input as the
+ * key does, with an `input` event that the cell editor reads, but only after the write ended,
+ * and only on the edit, text and range of the press (`delayed-command.ts`): a failed write keeps
+ * the text with `clipboard-write`, and a change while the write ran keeps it with
+ * `stale-revision`. A write that ended well also ends, with no word, the copy or cut of cells
+ * that waited at the press (`releasePending`), as the browser's copy of the text does
+ * (`clipboard-events.ts`): the clipboard no longer holds those cells.
  */
-function copyEditText(editor: XlsxEditorInstance, doc: Document, kind: 'copy' | 'cut'): EditResult {
-  const input = doc.activeElement as HTMLInputElement | HTMLTextAreaElement | null;
-  if (!input || typeof input.setRangeText !== 'function') return { ok: true };
-  const start = input.selectionStart ?? 0;
-  const end = input.selectionEnd ?? start;
-  if (end <= start) return { ok: true };
-  const clipboard = editorHostWindow(editor).navigator?.clipboard;
-  void clipboard?.writeText?.(input.value.slice(start, end)).catch(() => undefined);
-  if (kind === 'cut') {
-    input.setRangeText('', start, end, 'end');
-    const InputEvent = doc.defaultView?.Event ?? Event;
-    input.dispatchEvent(new InputEvent('input', { bubbles: true }));
-  }
-  return { ok: true };
+function copyEditText(editor: XlsxEditorInstance, kind: 'copy' | 'cut'): EditResult {
+  const mark = editingOf(editor)?.textMark;
+  if (!mark || mark.end <= mark.start) return { ok: true };
+  const text = mark.text.slice(mark.start, mark.end);
+  // The copy or cut of cells that waits now: the text replaces it on the system clipboard.
+  const pending = clipboardOf(editor)?.pendingToken() ?? null;
+  const written = (stamp: CommandStamp) =>
+    editorCommand(editor, () => {
+      if (kind === 'cut')
+        runStamped(editor, stamp, 'cut', true, () => replaceEditText(editor, mark, '', 'cut'));
+      // Once the text is on the clipboard, a paste of the same text never takes those cells.
+      if (pending !== null) releasePending(editor, pending);
+    });
+  return writeOrRefuse(editor, kind, text, () => {}, written);
 }
 
 /**
- * Put `text` into the open cell editor in place of its selected text, as a paste key does in the
- * input, with an `input` event that the cell editor reads.
+ * Put `text` into the open cell editor in place of the range of `mark`, as a paste key does in
+ * the input, with an `input` event that the cell editor reads. Its own selection is the caret
+ * after the text, as after the key. The end of a delayed command never moves the keyboard: a
+ * focus runs the focus listeners of the host page, which can change the edit. The mark is
+ * checked last, with no code of the page between the check and the change (`markHolds`): else
+ * the text stays, and the command `command` is refused with `stale-revision`.
  */
-function insertEditText(editor: XlsxEditorInstance, text: string): void {
-  editor.focus();
-  const doc = editorHostDocument(editor);
-  const input = doc.activeElement as HTMLInputElement | HTMLTextAreaElement | null;
-  if (!input || typeof input.setRangeText !== 'function') return;
-  const start = input.selectionStart ?? input.value.length;
-  const end = input.selectionEnd ?? start;
-  input.setRangeText(text, start, end, 'end');
-  const InputEvent = doc.defaultView?.Event ?? Event;
+function replaceEditText(
+  editor: XlsxEditorInstance,
+  mark: EditTextMark,
+  text: string,
+  command: 'cut' | 'paste'
+): void {
+  const editing = editingOf(editor);
+  const input = editing?.input;
+  if (!input || !markHolds(editor, mark)) {
+    editing?.refuse({ code: 'stale-revision', command });
+    return;
+  }
+  input.setRangeText(text, mark.start, mark.end, 'end');
+  // The caret follows the new text, as `setRangeText` with `end` gives it in a browser.
+  const caret = mark.start + text.length;
+  input.setSelectionRange(caret, caret);
+  const InputEvent = input.ownerDocument.defaultView?.Event ?? Event;
   input.dispatchEvent(new InputEvent('input', { bubbles: true }));
 }
 

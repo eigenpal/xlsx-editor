@@ -19,7 +19,8 @@
 // The focus comes from the grid's own root. In WebKit, the clipboard keys still do not reach a
 // grid in a shadow root (`docs/site/content/known-approximations.mdx`, "Clipboard keys in a
 // shadow root"). The cell editor keeps its own text clipboard: its events target its input, which
-// has the focus, and pass through.
+// has the focus, and pass through. A `copy` or `cut` of it that is not canceled when it reaches
+// the grid still counts for the delayed commands (`delayed-command.ts`).
 //
 // The listeners sit on the grid. Difference from pptx-editor
 // `packages/core/src/editor/editor-clipboard.ts` (`bindEditorClipboard`), which listens on the
@@ -29,8 +30,10 @@
 // ancestor, so it needs no `defaultPrevented` check, and an ancestor that stops the event
 // cannot block it.
 
-import { CLIPBOARD_TYPE, type CopyResult, type PasteData } from './clipboard.ts';
+import { CLIPBOARD_TYPE, clipboardOf, type CopyResult, type PasteData } from './clipboard.ts';
 import type { EditRefusal, EditResult } from './cell-input.ts';
+import { noteBrowserWrite, releasePending } from './delayed-command.ts';
+import { editingOf } from './editing-registry.ts';
 
 /** What the clipboard events call on the editor. */
 export interface ClipboardEventHost {
@@ -89,6 +92,21 @@ export function clipboardHandlers(
     if (!r.ok) return;
     data.setData('text/plain', r.content.text);
     data.setData(CLIPBOARD_TYPE, r.content.token);
+    // The browser writes this text when the event ends: the last write (`noteBrowserWrite`).
+    noteBrowserWrite(host, r.content.text);
+  };
+  // The browser's copy or cut of the selected text of the open cell edit, when no listener
+  // canceled the event on its way up to the grid, is the last write too (`noteBrowserWrite`): a
+  // delayed paste or cut of an earlier press is then refused. The clipboard no longer holds the
+  // copy or cut of cells that waits, so it ends with no word (`releasePending`): a paste of the
+  // same text never takes those cells.
+  const textWrite = (event: ClipboardEvent) => {
+    const input = editingOf(host)?.input;
+    if (event.defaultPrevented || !input || event.target !== input) return;
+    const { value, selectionStart, selectionEnd } = input;
+    noteBrowserWrite(host, value.slice(selectionStart ?? 0, selectionEnd ?? 0));
+    const pending = clipboardOf(host)?.pendingToken();
+    if (pending) releasePending(host, pending);
   };
   // The page selection moves into the grid, so the next clipboard event targets the grid. The
   // surface is not editable (`grid-surface.ts`). If an engine still moves the focus to an
@@ -101,8 +119,14 @@ export function clipboardHandlers(
     if (!focused()) (grid as HTMLElement).focus({ preventScroll: true });
   };
   return {
-    onCopy: (event) => write(event, () => host.copy()),
-    onCut: (event) => write(event, () => host.cut()),
+    onCopy: (event) => {
+      write(event, () => host.copy());
+      textWrite(event);
+    },
+    onCut: (event) => {
+      write(event, () => host.cut());
+      textWrite(event);
+    },
     onPaste: (event) => {
       if (!ours(event)) return;
       event.preventDefault();

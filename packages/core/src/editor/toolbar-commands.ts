@@ -13,6 +13,7 @@
 
 import type { ChromeSlotId } from './chrome-controls.ts';
 import { chromeControlForSlot } from './chrome-controls.ts';
+import { editorCommand } from './command-boundary.ts';
 import {
   displayName,
   subjectText,
@@ -712,6 +713,16 @@ export function runToolbarCommand(
   id: ChromeSlotId,
   value?: string,
   host: ToolbarHost = {}
+): EditResult {
+  return editorCommand(editor, () => runToolbarCommandNow(editor, id, value, host));
+}
+
+/** `runToolbarCommand`, inside the command boundary of `editor`. */
+function runToolbarCommandNow(
+  editor: XlsxEditorInstance,
+  id: ChromeSlotId,
+  value: string | undefined,
+  host: ToolbarHost
 ): EditResult {
   if (editor.snapshot().status !== 'loading') return runSlot(editor, id, value, host);
   // While a workbook loads, no slot runs: a toggle such as an alignment would read a format

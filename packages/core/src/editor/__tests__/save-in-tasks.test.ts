@@ -292,8 +292,8 @@ describe('the save of the toolbar', () => {
       saved: () => null,
       refuseSave: () => null,
     } as unknown as CellEditing;
-    expect(await saveInSlices(store, edits, null, () => true)).not.toBeNull();
-    expect(await saveInSlices(store, edits, null, () => true)).not.toBeNull();
+    expect(await saveInSlices(edits, null, store, () => true)).not.toBeNull();
+    expect(await saveInSlices(edits, null, store, () => true)).not.toBeNull();
     expect(serialized).toBe(1);
   });
 
@@ -444,13 +444,13 @@ describe('the save of the toolbar', () => {
 
   test('a write that fails late refuses the save of the open workbook', async () => {
     const { edits, seen } = refusals();
-    expect(await saveInSlices(failsInTheWrite(), edits, null, () => true)).toBeNull();
+    expect(await saveInSlices(edits, null, failsInTheWrite(), () => true)).toBeNull();
     expect(seen).toEqual([expect.objectContaining({ code: 'save-failed' })]);
   });
 
   test('a write that fails late refuses nothing after another workbook opened', async () => {
     const { edits, seen } = refusals();
-    expect(await saveInSlices(failsInTheWrite(), edits, null, () => false)).toBeNull();
+    expect(await saveInSlices(edits, null, failsInTheWrite(), () => false)).toBeNull();
     expect(seen).toEqual([]);
   });
 
@@ -465,7 +465,7 @@ describe('the save of the toolbar', () => {
       },
     } as unknown as CellEditing;
     const store = { revision: 1, saveCopy: () => null } as unknown as WorkbookDocumentStore;
-    expect(await saveInSlices(store, edits, null, () => true)).toBeNull();
+    expect(await saveInSlices(edits, null, store, () => true)).toBeNull();
     expect(refusals).toEqual([expect.objectContaining({ code: 'save-failed' })]);
   });
 });

@@ -30,3 +30,13 @@ For the transport and display checks without a live worker, run `bun test ./scri
 ## Measure connected input
 
 Run `bun run bench:connected` for a JSON report from a mounted editor with an in-memory executor. The report separates pending layout, edit confirmation, calculation, transfer, result layout and the next input. The test holds an old page until a later result appears. It checks that the editor discards the old page without changing the displayed value. Layout times do not measure screen presentation. Use the live example to check the displayed results in each adapter.
+
+Run `bun run bench:connected --joined` to add the transport, admission and worker records. The check links each accepted edit to the journal and its confirmation. It matches each result to the revision, calculation and view that requested it. The report uses local numbers for these identities.
+
+Compare action, send, handler and delivery times on the client clock in this in-memory run. Admission and operation records use a separate test clock. Its second calculation holds the worker for 17 ms while another key changes the selection. The admission queue stays empty. Never use these intervals to estimate processor time.
+
+Run `bun test ./scripts/bench/input-connected/` for the queue and disposal checks. Two reads share a worker. The second waits 17 ms for admission while the first runs. Other tests close sessions with pending deliveries and reject an unverified worker cleanup.
+
+Run `bun scripts/bench/input-connected/browser/verify.ts` with the browser test dependencies installed. Add `react` or `vue` to run one adapter. The test builds the connected page with a bridge to the in-memory session. It checks the caret, the pending quantity, the new selection during calculation and the totals 31, 41 and 51. A delayed page with 41 must leave 51 visible. The test also delivers the page after close.
+
+The browser report links each observed frame to its action. Times start at the observer before each input or release. The first matching sample includes delivery to the observer. Sampling can miss intermediate frames. Use the live example to test the separate worker and network.

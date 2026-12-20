@@ -21,7 +21,7 @@ Follow the [cross-change order](../workbook-pro-modules/sequence.md). Complete p
 - [x] 3.1 Build sparse indexes and reverse edges. Handle empty addresses, full columns, defined names, cross-sheet and shared references.
 - [x] 3.2 Patch indexes for existing value, formula, structural, visibility and format operations. Coalesce changes. Invalidate conservatively and rebuild for unknown effects, including table and filter changes.
 - [x] 3.3 Add deterministic ordering, cycle detection, dynamic edge replacement, volatile inputs and dependency proof across revisions.
-- [ ] 3.4 Implement automatic, manual and data table exclusion modes, scoped requests, full calculation and rebuild.
+- [x] 3.4 Implement automatic, manual and data table exclusion modes, scoped requests, full calculation and rebuild.
 - [ ] 3.5 Add precision settings, bounded iteration and one-input and two-input data tables. Refuse unverified modes.
 - [ ] 3.6 Add separate independent expected fixtures. Pass the entire incremental comparison in [validation](validation.md), including cycles and unsupported readers.
 - [ ] 3.7 Run the [connected quantity case](../workbook-pro-modules/acceptance.md) through the writer in manual mode. Check two evaluations, save, reopen and recovery.

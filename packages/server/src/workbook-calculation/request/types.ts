@@ -110,8 +110,8 @@ export const DEFAULT_APPROVALS: CalculationApprovals = Object.freeze({ automatic
 /**
  * The settings of the session at the pinned revision, as the worker reads them from `x:calcPr`
  * (18.2.2). `calcMode` is null when the visible values disagree or one is not an `ST_CalcMode`;
- * `forceFullCalc` is null when it is absent (it has no default) and the session cannot show that
- * no full calculation is asked for, or when the values disagree.
+ * `forceFullCalc` is null if its value is invalid or the visible requests disagree. An absent
+ * attribute means the workbook has no explicit request for a full calculation.
  */
 export interface SessionCalcSettings {
   readonly calcMode: CalcMode | null;

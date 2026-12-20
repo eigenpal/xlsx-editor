@@ -19,10 +19,14 @@ import { GraphStopped, type GraphBudget } from './budget';
 import { DYNAMIC } from './dynamic';
 import { schedule, type CalculationOrder } from './order';
 import type { GraphRevision } from './revision';
+import type { DeferredTables } from './request/tables';
 
 export interface RunScope {
   readonly targets?: ReadonlySet<number>;
   readonly full?: boolean;
+  readonly forceTargets?: boolean;
+  readonly dirtySheet?: string;
+  readonly deferred?: DeferredTables;
   readonly now?: number;
   readonly limits?: Partial<Pick<EngineLimits, 'maxRunSteps' | 'maxTextCodeUnits'>>;
 }
@@ -76,6 +80,7 @@ export function* execute(
   const { index, inputs } = frame;
   const observed = new Map<number, readonly FormulaInput[]>();
   const verified = (id: number) => {
+    if (scope.deferred?.has(id)) return false;
     const known = proof.get(id);
     return known !== undefined && known.kind !== 'unsupported' && !frame.dirty.has(id);
   };
@@ -117,7 +122,7 @@ export function* execute(
         observe,
         pending(ref) {
           const input = index.at(ref);
-          return input !== undefined && !results?.has(input);
+          return input !== undefined && !scope.deferred?.has(input) && !results?.has(input);
         },
       }
     );
@@ -174,6 +179,7 @@ export function* execute(
       }
     }
     if (!changed) {
+      if (scope.deferred) yield* scope.deferred.finish(frame, finalReads, results, budget);
       budget.check();
       return {
         results,

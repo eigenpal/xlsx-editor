@@ -286,6 +286,11 @@ const enJson: {
             "cell-alternate-content": string;
             "shared-formula": string;
         };
+        uncheckedChartRefused: string;
+        uncheckedLinkRefused: {
+            named: string;
+            unnamed: string;
+        };
         wrappedFormulaRefused: {
             named: string;
             unnamed: string;
@@ -571,6 +576,8 @@ const enJson: {
         comment: string;
         drawing: string;
         "linked-drawing": string;
+        "linked-content": string;
+        "unchecked-link": string;
         control: string;
         chart: string;
         "pivot-table": string;

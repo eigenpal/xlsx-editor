@@ -500,7 +500,9 @@ export interface OpRejection {
   /**
    * True when the formula of `causeCell` cannot be read, not only not rewritten. On a
    * `resize-anchor` refusal, true when the drawing part of the sheet cannot be read (the reader
-   * keeps it as bytes, or it is not a `xdr:wsDr`), so the resize cannot be checked.
+   * keeps it as bytes, or it is not a `xdr:wsDr`), so the resize cannot be checked. On a
+   * `sheet-range-blocked` refusal of a chart, true when the chart part cannot be read as text, so
+   * no range across sheets in it is known.
    */
   readonly causeUnreadable?: true;
   /**
@@ -548,6 +550,8 @@ export const STRUCTURE_SUBJECT_KINDS = [
   'comment',
   'drawing',
   'linked-drawing',
+  'linked-content',
+  'unchecked-link',
   'control',
   'chart',
   'pivot-table',

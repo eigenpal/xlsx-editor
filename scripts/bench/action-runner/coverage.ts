@@ -105,6 +105,16 @@ export async function inspectReads(root: string, options: Options) {
     const reportChecks = await reports(head, browser);
     evidence.push(...reportChecks.records);
     errors.push(...reportChecks.errors);
+    const { runChecks: drawings } = await import('../action-owners/drawings/index.ts');
+    const drawingChecks = await drawings(head, browser);
+    evidence.push(...drawingChecks.records);
+    errors.push(...drawingChecks.errors);
+    // The number format dialog routes run in a browser, one adapter at a time, before the route
+    // suite starts its own page servers on the same ports.
+    const { runChecks: formatDialog } = await import('../action-owners/format-dialog/index.ts');
+    const formatChecks = await formatDialog(head, browser);
+    evidence.push(...formatChecks.records);
+    errors.push(...formatChecks.errors);
   }
   if (browser) {
     const { browserEvidence } = await import('./browser-evidence.ts');

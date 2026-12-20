@@ -588,7 +588,9 @@ function lockedKey(refusal: EditRefusal): string {
  * `editing.cutRefusedUnnamed.<code>`), so no placeholder shows. A `structure-blocked` refusal
  * whose `about` kind is `not-worksheet` shows `editing.notWorksheetRefused`. A
  * `structure-blocked` or `sheet-range-blocked` refusal whose `about` kind is `wrapped-formula`
- * shows `editing.wrappedFormulaRefused`, and a `resize-anchor`
+ * shows `editing.wrappedFormulaRefused`. Such a refusal whose `about` kind is `unchecked-link`
+ * shows `editing.uncheckedLinkRefused`, for every command, and one whose `about` kind is `chart`
+ * with `causeUnreadable` shows `editing.uncheckedChartRefused`. A `resize-anchor`
  * refusal with `causeUnreadable` shows `editing.resizeUnreadDrawing`. `{limit}` is grouped
  * with the separator of `locale`, US English by default. Chrome and the live region show refusals
  * through this one function.
@@ -660,6 +662,24 @@ export function refusalText(
       ? t('editing.notWorksheetRefused.unnamed')
       : t('editing.notWorksheetRefused.named', { subject: displayName(name) });
   }
+  // Content that an object links to and that the editor cannot check: its message says so, for
+  // every command, and names no reference, because none is known.
+  if (
+    (code === 'structure-blocked' || code === 'sheet-range-blocked') &&
+    refusal.about?.kind === 'unchecked-link'
+  ) {
+    const name = refusal.about.name;
+    return name === undefined
+      ? t('editing.uncheckedLinkRefused.unnamed')
+      : t('editing.uncheckedLinkRefused.named', { subject: displayName(name) });
+  }
+  // A chart that cannot be read as text holds no known reference: its message says so.
+  if (
+    (code === 'structure-blocked' || code === 'sheet-range-blocked') &&
+    refusal.about?.kind === 'chart' &&
+    refusal.causeUnreadable
+  )
+    return t('editing.uncheckedChartRefused');
   // A formula inside `mc:AlternateContent`: its message says why the editor cannot update it.
   if (
     (code === 'structure-blocked' || code === 'sheet-range-blocked') &&

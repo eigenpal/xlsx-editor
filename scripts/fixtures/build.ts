@@ -5,8 +5,9 @@
 //
 // Each fixture also needs a reference PDF next to it (`AGENTS.md`, "Fidelity"). The calculation
 // fixture (`calc-catalog.ts`, in `fixtures/calc/`), the generated new workbooks
-// (`file-catalog.ts`, in `fixtures/files/`), and the pivot table reports (`pivot-catalog.ts`, in
-// `fixtures/pivot/`) are not rendered, so they have none.
+// (`file-catalog.ts`, in `fixtures/files/`), the pivot table reports (`pivot-catalog.ts`, in
+// `fixtures/pivot/`), and the drawing save fixtures (`drawing-catalog.ts`, in `fixtures/drawing/`)
+// are not rendered, so they have none.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';

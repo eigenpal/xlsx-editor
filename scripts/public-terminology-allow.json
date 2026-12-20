@@ -124,6 +124,14 @@
     {
       "file": "packages/core/src/store/__tests__/file-variants.ts",
       "line": "addType(files, '<Default Extension=\"bin\" ContentType=\"application/vnd.ms-office.vbaProject\"/>');"
+    },
+    {
+      "file": "scripts/fixtures/drawing-preview-cases.ts",
+      "line": "chartEx: 'application/vnd.ms-office.chartex+xml',"
+    },
+    {
+      "file": "scripts/fixtures/drawing-preview-cases.ts",
+      "line": "diagramDrawing: 'application/vnd.ms-office.drawingml.diagramDrawing+xml',"
     }
   ]
 }

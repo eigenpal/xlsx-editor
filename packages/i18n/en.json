@@ -185,7 +185,7 @@
       "invalid-part": "The edit was not applied: it would leave the workbook invalid.",
       "locked": "The edit was not applied: the sheet is protected, and the cell is locked.",
       "structure-blocked": "The edit was not applied: {subject} can refer to content that the edit changes, and the editor cannot update that reference.",
-      "sheet-range-blocked": "The sheet was not moved or deleted: {subject} refers to a range of sheets, such as Sheet1:Sheet3!A1, and the edit can change that range. Change that reference first.",
+      "sheet-range-blocked": "The editor blocked this edit because {subject} refers to a range of sheets that the edit can change. Change that reference first.",
       "grid-full": "The edit was not applied: {subject} would move past the last row or column of the sheet.",
       "stale-revision": "The edit was not applied: the workbook changed while the edit was prepared. Try the edit again.",
       "save-failed": "The workbook was not saved: the editor could not build the saved workbook. Your edits stay on this page.",
@@ -233,7 +233,7 @@
       "merge-drops-values": "The cells were not merged: cells other than the top-left cell hold values, and a merge keeps only the value of the top-left cell. Clear those cells first.",
       "structure-blocked": "The edit was not applied: content in the workbook can refer to content that the edit changes, and the editor cannot update that reference.",
       "grid-full": "The edit was not applied: content would move past the last row or column of the sheet.",
-      "sheet-range-blocked": "The sheet was not moved or deleted: a reference to a range of sheets, such as Sheet1:Sheet3!A1, would change. Change that reference first.",
+      "sheet-range-blocked": "The editor blocked this edit because a reference to a range of sheets can change. Change that reference first.",
       "sheet-name-too-long": "The edit was not applied: a sheet name is too long. Rename that sheet to 31 characters or fewer, then try again.",
       "sheet-name-taken": "The sheet name was not applied: another sheet, possibly a hidden one, has that name.",
       "sheet-name-ambiguous": "The edit was not applied: two sheets have the same name, also when case is ignored, so a reference cannot tell them apart. Rename one of them first.",
@@ -273,6 +273,11 @@
       "cut-wrapped-value": "The cells were not cut: a cell holds a value that the editor cannot show, so a paste cannot carry it. Clear that cell, or cut other cells.",
       "cell-alternate-content": "The cells were not cut: a cell holds data in a form that the editor cannot update. The editor cannot change the value of that cell, so a cut cannot clear it. Cut a range without that cell.",
       "shared-formula": "The cells were not cut: clearing them would change a formula range that the editor cannot rewrite or remove. Cut a range without cells of that range."
+    },
+    "uncheckedChartRefused": "The editor blocked this edit. It cannot check references in a chart.",
+    "uncheckedLinkRefused": {
+      "named": "The editor blocked this edit. It cannot check references in content linked from sheet {subject}.",
+      "unnamed": "The editor blocked this edit. It cannot check references in content linked from this workbook."
     },
     "wrappedFormulaRefused": {
       "named": "The edit was not applied: cell {subject} holds its formula in a form that the editor cannot update. The edit can change that formula.",
@@ -559,6 +564,8 @@
     "comment": "a comment",
     "drawing": "a drawing",
     "linked-drawing": "a shape on sheet {name} that takes its text from a cell",
+    "linked-content": "content linked from sheet {name}",
+    "unchecked-link": "content that an object on sheet {name} links to",
     "control": "a control on sheet {name} that is linked to a cell",
     "chart": "a chart",
     "pivot-table": "a pivot table",

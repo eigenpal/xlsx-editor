@@ -16,7 +16,7 @@ import {
   encodeOpenFrame,
   encodeViewQuery,
 } from '../protocol';
-import { decodeViewPage } from '../view-page';
+import { decodeViewPage, VIEW_PAGE_HEADER_BYTES } from '../view-page';
 import { type ReaderFaults, type SyntheticBook, SyntheticReader, encodeBook } from './test-reader';
 
 const BOOK: SyntheticBook = {
@@ -241,25 +241,28 @@ describe('view', () => {
 
   test('a small reply bound pages through everything, and a bound that holds no cell refuses', async () => {
     const { h } = await opened();
-    expect((await readAll(h, 4096, 40 + 24 + 24 + 24)).seen).toEqual(ALL);
+    expect((await readAll(h, 4096, VIEW_PAGE_HEADER_BYTES + 24 + 24 + 24)).seen).toEqual(ALL);
     // The refusal is typed, so the caller can tell it from other refusals and retry with more.
-    expect((await view(h, query(100), 40 + 10)).page).toEqual({
+    expect((await view(h, query(100), VIEW_PAGE_HEADER_BYTES + 10)).page).toEqual({
       ok: false,
       refusal: 'page-too-small',
       revision: 1,
     });
     // A bound below the page header cannot carry a typed page: the transport refuses.
-    expect((await view(h, query(100), 39)).reply).toEqual({ ok: false, reason: 'too-large' });
+    expect((await view(h, query(100), VIEW_PAGE_HEADER_BYTES - 1)).reply).toEqual({
+      ok: false,
+      reason: 'too-large',
+    });
   });
 
   test('a reader page past the exact bound is cut after the last cell that fits', async () => {
     const { h } = await opened({ overfill: true });
-    const { page } = await view(h, query(4096), 40 + 20 + 20);
+    const { page } = await view(h, query(4096), VIEW_PAGE_HEADER_BYTES + 20 + 20);
     expect(page).toMatchObject({ ok: true, next: { row: 0, col: 2 } });
     if (page?.ok === true) expect(page.cells).toHaveLength(2);
     expect(h.counters().pagesCut).toBe(1);
     const all = await opened({ overfill: true });
-    expect((await readAll(all.h, 4096, 40 + 20 + 20)).seen).toEqual(ALL);
+    expect((await readAll(all.h, 4096, VIEW_PAGE_HEADER_BYTES + 20 + 20)).seen).toEqual(ALL);
   });
 
   test('a reader that breaks its contract fails the read', async () => {

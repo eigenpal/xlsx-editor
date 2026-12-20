@@ -18,7 +18,12 @@ import {
   encodeOpenSummary,
   encodeViewQuery,
 } from '../protocol';
-import { PageWriter, decodeViewPage, encodeViewRefusal } from '../view-page';
+import {
+  PageWriter,
+  decodeViewPage,
+  encodeViewRefusal,
+  VIEW_PAGE_HEADER_BYTES,
+} from '../view-page';
 
 const AREA = { r0: 0, c0: 0, r1: 9, c1: 3 };
 const QUERY: ViewQuery = {
@@ -185,7 +190,25 @@ describe('view query', () => {
     ).toBeUndefined();
     expect(encodeViewQuery({ ...QUERY, maxCells: 0 })).toBeUndefined();
     expect(encodeViewQuery({ ...QUERY, maxCells: 4097 })).toBeUndefined();
-    expect(encodeViewQuery({ ...QUERY, generation: 1 as 0 })).toBeUndefined();
+    // A generation is a u32: 0 for none, or a published result generation.
+    expect(encodeViewQuery({ ...QUERY, generation: -1 })).toBeUndefined();
+    expect(encodeViewQuery({ ...QUERY, generation: 0x1_0000_0000 })).toBeUndefined();
+    expect(encodeViewQuery({ ...QUERY, generation: 1.5 })).toBeUndefined();
+    const g7 = encodeViewQuery({ ...QUERY, writerToken: 1, generation: 7 }) as Uint8Array;
+    expect(decodeViewQuery(g7)).toMatchObject({ writerToken: 1, generation: 7 });
+    // A cursor of another generation than its query is refused.
+    const cursor = {
+      revision: 1,
+      generation: 6,
+      sheet: 0,
+      area: QUERY.area,
+      row: 0,
+      col: 1,
+      sequence: 1,
+    };
+    expect(
+      encodeViewQuery({ ...QUERY, writerToken: 1, generation: 7, after: cursor })
+    ).toBeUndefined();
     const bytes = encodeViewQuery(QUERY) as Uint8Array;
     // Cursor fields without the cursor flag.
     expect(decodeViewQuery(flip(bytes, 43, 1))).toBeUndefined();
@@ -238,7 +261,7 @@ describe('view page', () => {
     expect(decodeViewPage(bytes, QUERY)).toMatchObject({ ok: true, cells });
     for (const flags of [5, 12, 15, 16, 255]) {
       const wrong = bytes.slice();
-      wrong[49] = flags;
+      wrong[VIEW_PAGE_HEADER_BYTES + 9] = flags;
       expect(decodeViewPage(wrong, QUERY)).toBeUndefined();
     }
     expect(() => page([{ ...cells[0]!, formula: true }], null)).toThrow();
@@ -277,8 +300,8 @@ describe('view page', () => {
     expect(decodeViewPage(bytes.subarray(0, bytes.length - 1), QUERY)).toBeUndefined();
     // Swap the two columns: the order breaks.
     const swapped = bytes.slice();
-    new DataView(swapped.buffer).setUint32(40 + 4, 2);
-    new DataView(swapped.buffer).setUint32(40 + 20 + 4, 0);
+    new DataView(swapped.buffer).setUint32(VIEW_PAGE_HEADER_BYTES + 4, 2);
+    new DataView(swapped.buffer).setUint32(VIEW_PAGE_HEADER_BYTES + 20 + 4, 0);
     expect(decodeViewPage(swapped, QUERY)).toBeUndefined();
     // A cursor at or before the last cell.
     const cursor = page([num(0, 0, 1)], { row: 0, col: 2 });
@@ -301,26 +324,100 @@ describe('view page', () => {
     expect(() => writer.add(cell(0, 0, { kind: 'none' }))).toThrow();
     expect(() => writer.add(cell(0, 0, { kind: 'none' }, true, false))).toThrow();
     const missing = page([cell(0, 0, { kind: 'none' }, true, true)], null);
-    expect(decodeViewPage(flip(missing, 49, 1), QUERY)).toBeUndefined();
+    expect(decodeViewPage(flip(missing, VIEW_PAGE_HEADER_BYTES + 9, 1), QUERY)).toBeUndefined();
     expect(() => writer.add(num(0, 0, Number.NaN))).toThrow();
     expect(() => writer.add(cell(0, 0, { kind: 'too-large', codeUnits: 10 }))).toThrow();
     expect(() => writer.add(cell(0, 0, { kind: 'string', value: 'a\uD800b' }))).toThrow();
     expect(() => writer.add({ ...num(0, 0, 1), origin: 'proven' as 'stored' })).toThrow();
     const text = page([cell(0, 0, { kind: 'string', value: 'ab' })], null);
-    expect(decodeViewPage(flip(text, 40 + 16, 0xff), QUERY)).toBeUndefined();
-    // Origin 2 (proven) does not exist in version 2, nor kind 9.
+    expect(decodeViewPage(flip(text, VIEW_PAGE_HEADER_BYTES + 16, 0xff), QUERY)).toBeUndefined();
+    // A page of generation 0 carries no origin 2 (proven); kind 9 does not exist.
     const plain = page([num(0, 0, 1)], null);
-    expect(decodeViewPage(flip(plain, 40 + 10, 2), QUERY)).toBeUndefined();
-    expect(decodeViewPage(flip(plain, 40 + 8, 9), QUERY)).toBeUndefined();
-    expect(decodeViewPage(flip(plain, 40 + 9, 16), QUERY)).toBeUndefined();
+    expect(decodeViewPage(flip(plain, VIEW_PAGE_HEADER_BYTES + 10, 2), QUERY)).toBeUndefined();
+    expect(decodeViewPage(flip(plain, VIEW_PAGE_HEADER_BYTES + 8, 9), QUERY)).toBeUndefined();
+    expect(decodeViewPage(flip(plain, VIEW_PAGE_HEADER_BYTES + 9, 16), QUERY)).toBeUndefined();
+  });
+
+  test('a proven cell rides only a page of a result generation', () => {
+    const q = { ...QUERY, writerToken: 1, generation: 7, maxCells: 10 };
+    const proven: ViewCell = { ...num(1, 3, 20, true), origin: 'proven' };
+    const cells: ViewCell[] = [
+      num(1, 1, 4),
+      proven,
+      cell(2, 3, { kind: 'number', value: 21 }, true, true),
+    ];
+    const bytes = page(cells, { row: 3, col: 0 }, q);
+    expect(bytes[VIEW_PAGE_HEADER_BYTES + 20 + 10]).toBe(2);
+    expect(decodeViewPage(bytes, q)).toEqual({
+      ok: true,
+      revision: 1,
+      writerToken: 1,
+      generation: 7,
+      sheet: 0,
+      sequence: 0,
+      cells,
+      next: {
+        revision: 1,
+        writerToken: 1,
+        generation: 7,
+        sheet: 0,
+        area: AREA,
+        row: 3,
+        col: 0,
+        sequence: 1,
+      },
+    });
+    // The page answers only its own generation.
+    expect(decodeViewPage(bytes, { ...q, generation: 8 })).toBeUndefined();
+    expect(decodeViewPage(bytes, { ...q, generation: 0 })).toBeUndefined();
+    // A proven value is a current formula result: never stale, never a stored blank or date,
+    // never part of an array or report output that the proof layer does not own.
+    const writer = new PageWriter(q, 4096);
+    expect(() => writer.add({ ...proven, stale: true })).toThrow();
+    expect(() => writer.add({ ...proven, formula: false })).toThrow();
+    expect(() => writer.add({ ...proven, derived: 'array' })).toThrow();
+    expect(() =>
+      writer.add({ ...proven, value: { kind: 'date', value: '2026-12-20T00:00:00Z' } })
+    ).toThrow();
+    expect(() => writer.add({ ...proven, value: { kind: 'none' } })).toThrow();
+    // A generation-0 header over the same proven cell is refused.
+    const zero = bytes.slice();
+    new DataView(zero.buffer).setUint32(12, 0);
+    expect(decodeViewPage(zero, { ...q, generation: 0 })).toBeUndefined();
+  });
+
+  test('a stale generation names the generation that the worker serves', () => {
+    const q = { ...QUERY, writerToken: 1, generation: 7 };
+    expect(decodeViewPage(encodeViewRefusal('stale-generation', 1, 0, 9, 1), q)).toEqual({
+      ok: false,
+      refusal: 'stale-generation',
+      revision: 1,
+      writerToken: 1,
+      generation: 9,
+    });
+    // It never repeats the query's generation, nor names another revision.
+    expect(decodeViewPage(encodeViewRefusal('stale-generation', 1, 0, 7, 1), q)).toBeUndefined();
+    expect(decodeViewPage(encodeViewRefusal('stale-generation', 2, 0, 9, 1), q)).toBeUndefined();
+    // A stale revision may name both; every other refusal repeats the query's generation.
+    expect(decodeViewPage(encodeViewRefusal('stale-revision', 4, 0, 0), q)).toEqual({
+      ok: false,
+      refusal: 'stale-revision',
+      revision: 4,
+    });
+    expect(decodeViewPage(encodeViewRefusal('unknown-sheet', 1, 0, 0), q)).toBeUndefined();
+    expect(decodeViewPage(encodeViewRefusal('unknown-sheet', 1, 0, 7, 1), q)).toEqual({
+      ok: false,
+      refusal: 'unknown-sheet',
+      revision: 1,
+    });
   });
 
   test('a writer charges the exact size and stops at the bound', () => {
-    const w = new PageWriter({ ...QUERY, maxCells: 4096 }, 40 + 20 + 20);
+    const w = new PageWriter({ ...QUERY, maxCells: 4096 }, VIEW_PAGE_HEADER_BYTES + 20 + 20);
     expect(w.add(num(0, 0, 1))).toBe(true);
     expect(w.add(num(0, 1, 1))).toBe(true);
     expect(w.add(num(0, 2, 1))).toBe(false);
-    expect(w.finish({ row: 0, col: 2 }).length).toBe(80);
+    expect(w.finish({ row: 0, col: 2 }).length).toBe(VIEW_PAGE_HEADER_BYTES + 2 * 20);
     const capped = new PageWriter({ ...QUERY, maxCells: 1 }, 4096);
     expect(capped.add(num(0, 0, 1))).toBe(true);
     expect(capped.add(num(0, 1, 1))).toBe(false);

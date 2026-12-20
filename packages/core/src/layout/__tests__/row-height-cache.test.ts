@@ -118,8 +118,10 @@ describe('the row height cache', () => {
     edit(store, { op: 'setCellValue', sheet: 'S', ref: 'A5', value: { type: 'number', value: 7 } });
     const after = heights(store.package);
     expect(after).toEqual(before);
+    // The layout derives the row axis from the changed row (`row-axis-delta.ts`), so it reads
+    // no other row height, not even from this cache.
     expect(work.measured).toBe(1);
-    expect(work.cached).toBe(ROWS - 1);
+    expect(work.cached).toBe(0);
     expect(after).toEqual(heights(readXlsxAgain(store.package)));
   });
 
@@ -187,7 +189,7 @@ describe('the row height cache', () => {
     edit(store, { op: 'setCellFormatIndex', sheet: 'S', ref: 'A7', index: 2 });
     const after = heights(store.package);
     expect(work.measured).toBe(1);
-    expect(work.cached).toBe(ROWS - 1);
+    expect(work.cached).toBe(0);
     expect(after[6]).toBeGreaterThan(before[6]!);
     expect(after.filter((h, r) => h !== before[r])).toEqual([after[6]!]);
     expect(after).toEqual(heights(readXlsxAgain(store.package)));
@@ -271,7 +273,7 @@ describe('the row height cache', () => {
     expect(after).toEqual(heights(readXlsxAgain(pkg), PRINT_PROFILE, narrow));
   });
 
-  test('a row with a wrapped cell is measured at each layout', () => {
+  test('a row with a wrapped cell is measured at each full build, and a derived axis keeps it', () => {
     const store = new WorkbookDocumentStore(workbook(3));
     const before = heights(store.package);
     expect(before[2]).toBeGreaterThan(before[0]!);
@@ -279,7 +281,13 @@ describe('the row height cache', () => {
     edit(store, { op: 'setCellValue', sheet: 'S', ref: 'A9', value: { type: 'number', value: 1 } });
     const after = heights(store.package);
     expect(after).toEqual(before);
-    expect(work.measured).toBe(2);
+    // The wrapped text stays under the measurement budget, so the derived axis keeps the height
+    // of row 3 and measures only the edited row (`row-axis-delta.ts`).
+    expect(work.measured).toBe(1);
+    // A profile with another row padding builds in full, and measures every row again.
+    work.reset();
+    expect(heights(store.package, { ...PRINT_PROFILE, rowPadding: 3 })).toHaveLength(ROWS);
+    expect(work.measured).toBe(ROWS);
     expect(after).toEqual(heights(readXlsxAgain(store.package)));
   });
 

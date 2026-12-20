@@ -166,6 +166,47 @@ export function columnAxisOf(root: Element, metrics: GridMetrics): AxisIndex {
 }
 
 /**
+ * The size of each row of a worksheet, by the rule of `sheetGeometry`: 0 for a hidden row, the
+ * snapped `@ht` (`CT_Row`, ECMA-376 Part 1, 18.3.1.73), else the snapped height of `autoHeight`
+ * when the default row height of `x:sheetFormatPr` (`CT_SheetFormatPr`, 18.3.1.81) is not
+ * custom. `size` gives undefined for a row of the default size, which needs no segment.
+ *
+ * @internal Not on any entry. The layout derives a row axis with it (`sheet-layout.ts`).
+ */
+export interface RowSizer {
+  /** The size of a row that has no segment, in points. */
+  readonly defaultRow: number;
+  size(el: Element, row: number): number | undefined;
+}
+
+/** @internal The row sizer of the worksheet `root`, with its column axis. Not on any entry. */
+export function rowSizer(
+  root: Element,
+  metrics: GridMetrics,
+  columnAxis: AxisIndex,
+  autoHeight?: AutoRowHeight
+): RowSizer {
+  const ptPerPx = 72 / metrics.pixelsPerInch;
+  const formatPr = child(root, 'x:sheetFormatPr');
+  const snap = (pt: number) => Math.floor((pt / ptPerPx) * metrics.rowScale + 1e-9) * ptPerPx;
+  const customDefault = flag(formatPr, 'customHeight')
+    ? numberAttr(formatPr, 'defaultRowHeight', 0, 409)
+    : undefined;
+  const defaultRow = snap(customDefault ?? metrics.defaultRowHeight);
+  const auto = customDefault === undefined ? autoHeight : undefined;
+  return {
+    defaultRow,
+    size(el, r) {
+      const ht = numberAttr(el, 'ht', 0, 409);
+      if (flag(el, 'hidden')) return 0;
+      if (ht !== undefined) return snap(ht);
+      const size = auto?.(el, r, columnAxis);
+      return size !== undefined && snap(size) !== defaultRow ? snap(size) : undefined;
+    },
+  };
+}
+
+/**
  * The column and row geometry of a worksheet. A row without `@ht` takes `autoHeight` when the
  * sheet's default row height is not custom; the cost is the cells of those rows, which is in
  * proportion to the content of the file.
@@ -175,28 +216,15 @@ export function sheetGeometry(
   metrics: GridMetrics,
   autoHeight?: AutoRowHeight
 ): SheetGeometry {
-  const ptPerPx = 72 / metrics.pixelsPerInch;
-  const formatPr = child(sheet.root, 'x:sheetFormatPr');
   const columnAxis = columnAxisOf(sheet.root, metrics);
-  const snap = (pt: number) => Math.floor((pt / ptPerPx) * metrics.rowScale + 1e-9) * ptPerPx;
-  const customDefault = flag(formatPr, 'customHeight')
-    ? numberAttr(formatPr, 'defaultRowHeight', 0, 409)
-    : undefined;
-  const defaultRow = snap(customDefault ?? metrics.defaultRowHeight);
+  const sizer = rowSizer(sheet.root, metrics, columnAxis, autoHeight);
   const rows: AxisSegment[] = [];
-  const auto = customDefault === undefined ? autoHeight : undefined;
   for (const [r, el] of sheet.rows) {
-    const ht = numberAttr(el, 'ht', 0, 409);
-    if (flag(el, 'hidden')) rows.push({ first: r, last: r, size: 0 });
-    else if (ht !== undefined) rows.push({ first: r, last: r, size: snap(ht) });
-    else {
-      const size = auto?.(el, r, columnAxis);
-      if (size !== undefined && snap(size) !== defaultRow)
-        rows.push({ first: r, last: r, size: snap(size) });
-    }
+    const size = sizer.size(el, r);
+    if (size !== undefined) rows.push({ first: r, last: r, size });
   }
   return {
     columns: columnAxis,
-    rows: new AxisIndex(MAX_ROWS, defaultRow, rows),
+    rows: new AxisIndex(MAX_ROWS, sizer.defaultRow, rows),
   };
 }

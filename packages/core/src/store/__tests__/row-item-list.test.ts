@@ -297,13 +297,12 @@ describe('an edit of a row with formula masters', () => {
       // The new list of references is the one copy that grows with the masters: one for each
       // block of 32, in the list of array masters (one for each row) and the list of master
       // cells (two for each row).
-      expect(w.rowItemReferencesCopied).toBeLessThanOrEqual(
-        Math.ceil(n / 32) + Math.ceil((2 * n) / 32) + 2
-      );
+      expect(w.rowItemReferencesCopied).toBe(Math.ceil(n / 32) + Math.ceil((2 * n) / 32));
     }
     // The items copied do not grow with the rows: only the blocks of row 1.
     expect(new Set(copied).size).toBe(1);
-    expect(copied[0]!).toBeLessThanOrEqual(2 * 64);
+    // One block of 32 in each of the two lists that row 1 is in, with its items (task 2.4).
+    expect(copied[0]!).toBe(64);
   });
 
   test('an edit of a row above every master copies no list, and an edit of a master row does', () => {

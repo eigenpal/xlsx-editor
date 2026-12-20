@@ -75,9 +75,12 @@ describe('action work', () => {
     // the keys of the window do not grow: each is derived from the changed row (`row-delta.ts`,
     // `store/row-facts.ts`), the touched part check reads only the changed row, and the window
     // searches the columns of each row. The tree copies of the derived index grow only with the
-    // occupied slots on the path of the row: at most 4 nodes of 32 slots. The row cache of the
-    // layout and the copy of the row list still grow with the rows.
-    expect(grows('commit')).toEqual(['rowsCached', 'sheetIndexSlotsCopied', 'childNodesCopied']);
+    // occupied slots on the path of the row: at most 4 nodes of 32 slots. The row axis of the
+    // layout is derived from the changed row, so the layout reads no other row height
+    // (`layout/row-axis-delta.ts`). The copy of the row list still grows with the rows.
+    expect(grows('commit')).toEqual(['sheetIndexSlotsCopied', 'childNodesCopied']);
+    expect(large.commit!.rowsCached).toBe(0);
+    expect(large.commit!.rowAxisDeltas).toBe(small.commit!.rowAxisDeltas);
     expect(grows('select')).toEqual([]);
     // Each edit state cache of a commit reads the cells of the changed row only: one row of the
     // sheet, at 500 and at 2000 rows.
@@ -109,9 +112,11 @@ describe('action work', () => {
     const spec = { rows: 500, wrapEvery: 50, mergeEvery: 25, rules: true, anchors: 3 };
     const work = await once('layout.500', () => runActionCase(spec));
     expectPins(work, LAYOUT);
-    // The edited row of the commit is wrapped, and each of the other nine wrapped rows is
-    // measured again.
-    expect(work.commit!.rowsMeasured).toBe(10);
+    // The edited row of the commit is wrapped. The layout measures it, and no other wrapped
+    // row: the other nine keep their heights, because the wrapped text stays under the
+    // measurement budget (`layout/row-axis-delta.ts`).
+    expect(work.commit!.rowsMeasured).toBe(1);
+    expect(work.commit!.rowsCached).toBe(0);
     expect(work.select!.layoutDrawingsRead).toBe(3);
   }, 60_000);
 

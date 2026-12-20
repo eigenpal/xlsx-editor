@@ -50,9 +50,9 @@ import {
   sheetStale,
   workbookTheme,
 } from '../cascade/index.ts';
-import { sheetGeometry, type GridMetrics, type SheetGeometry } from './grid-geometry.ts';
+import type { GridMetrics, SheetGeometry } from './grid-geometry.ts';
+import { sheetGeometryOf } from './row-axis-delta.ts';
 import { fontPixels, gridMetrics, type GridProfile } from './metrics.ts';
-import { rowAutoHeight } from './row-height.ts';
 import {
   type CellRange,
   frozenPanes,
@@ -278,15 +278,12 @@ function geometryOf(
   const key = `${profile.pixelsPerInch}|${profile.rowPadding}|${profile.rowScale}|${metrics.maxDigitWidth}|${metrics.defaultRowHeight}`;
   const hit = byProfile.get(key);
   if (hit) return hit;
-  const autoHeight = rowAutoHeight(
-    pkg,
-    index,
-    sharedStringItems(pkg, index),
-    { measurer, profile, maxDigitWidth: metrics.maxDigitWidth },
-    metrics.defaultRowHeight,
-    mergedRanges(sheet.root)
-  );
-  const result = { metrics, geometry: sheetGeometry(sheet, metrics, autoHeight) };
+  // Derived from the previous revision when the edit is proven to change only some rows
+  // (`row-axis-delta.ts`), else built in full.
+  const result = {
+    metrics,
+    geometry: sheetGeometryOf(sheet, { pkg, index, measurer, profile, metrics, key }),
+  };
   if (byProfile.size > 8) byProfile.clear();
   byProfile.set(key, result);
   return result;

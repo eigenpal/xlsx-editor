@@ -72,7 +72,7 @@ Follow the [cross-change order](../workbook-pro-modules/sequence.md). Complete p
 Follow the [server diagnostic contract](diagnostics.md) from the first implementation of each boundary. The [task order](../workbook-pro-modules/sequence.md) places these checks beside the work they verify.
 
 - [x] 8.1 Connect supervisor and worker counters before the first failure harness. Bound recording and survive a blocked diagnostic reader.
-- [ ] 8.2 Trace admission, acceptance, retries, history, save copies, writer loss and replay. Verify one receipt and no duplicate mutation.
+- [x] 8.2 Trace admission, acceptance, retries, history, save copies, writer loss and replay. Verify one receipt and no duplicate mutation.
 - [ ] 8.3 Attribute dirty reasons, reuse, graph visits, formula work and discarded results. Check the manual quantity case and duplicate-reader control.
 - [ ] 8.4 Join client, transport and worker records. Verify pending and current frames, queue delay, overlapping inputs, late pages and disposal.
 - [ ] 8.5 Verify peak and retained memory, actual and discarded CPU, bounded reports and independent termination evidence under load.

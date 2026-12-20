@@ -46,7 +46,10 @@ import {
 import type { SupervisorLimits } from './limits';
 import type { DurableRecord } from './workbook-io';
 
+import { WriterObservations } from './writer-observations';
+
 interface Entry {
+  readonly observations: WriterObservations;
   readonly storage: JournalStorage;
   /** The launch that bound this journal. Older launches get nothing. */
   readonly launch: number;
@@ -73,6 +76,11 @@ export class WriterStorage {
   readonly #limits: StorageLimits;
   readonly #profile: SupervisorLimits['residency'];
   readonly #entries = new Map<number, Entry>();
+  #nextWriter = 0;
+
+  observations(session: number): WriterObservations | null {
+    return this.#entries.get(session)?.observations ?? null;
+  }
   readonly #c = {
     created: 0,
     restored: 0,
@@ -117,6 +125,10 @@ export class WriterStorage {
     if (record === null || context.storage.revoked) return this.#refuse();
     this.#entries.set(context.session, {
       storage: made.storage,
+      observations: new WriterObservations(
+        ++this.#nextWriter,
+        made.storage.limits.journal.receiptLimit
+      ),
       launch: context.launch,
       generation: made.storage.replayInfo().generation,
       lease: null,
@@ -162,6 +174,9 @@ export class WriterStorage {
       storage,
       launch: context.launch,
       generation: info.generation,
+      observations:
+        old?.observations ??
+        new WriterObservations(++this.#nextWriter, storage.limits.journal.receiptLimit),
       lease: null,
     });
     if (context.mode === 'restore') this.#c.restored++;

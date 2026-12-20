@@ -42,6 +42,7 @@ export interface DeliveryPlan {
   readonly timeoutMs: number;
   readonly allowed: () => boolean;
   readonly ended: (released: boolean) => void | Promise<void>;
+  readonly observed?: (result: DeliveryObservation) => void;
 }
 
 /** Why a delivery stopped. `returned` is the consumer's own early stop, not a fault. */
@@ -58,6 +59,14 @@ type Stop =
   | 'consumed'
   | 'concurrent'
   | 'returned';
+
+export type DeliveryEnd = Stop | 'delivered';
+
+export interface DeliveryObservation {
+  readonly outcome: DeliveryEnd;
+  readonly released: boolean;
+  readonly bytes: number;
+}
 
 const DONE: IteratorResult<Uint8Array> = Object.freeze({ done: true, value: undefined });
 
@@ -88,6 +97,19 @@ export function deliverCopy(plan: DeliveryPlan): CopyDelivery {
   // Read each field once: a later change to the plan reaches nothing.
   const { lease, header, ioChunkBytes, signal, clock, timeoutMs, allowed, ended } = plan;
   const access = lease.access;
+  const observed = plan.observed;
+  let delivered = 0;
+  let releasedSlot = false;
+  let reported = false;
+  function report(outcome: DeliveryEnd): void {
+    if (reported) return;
+    reported = true;
+    try {
+      observed?.({ outcome, released: releasedSlot, bytes: delivered });
+    } catch {
+      // Delivery does not depend on the observer.
+    }
+  }
   const total = header.bytes;
   const expected = header.sha256;
   const hash = createHash('sha256');
@@ -130,6 +152,9 @@ export function deliverCopy(plan: DeliveryPlan): CopyDelivery {
       } catch {
         // The callback of the owner cannot change the outcome.
       }
+      releasedSlot = released;
+      // The final read still needs its post-release grant. It reports its own outcome.
+      if (reason !== null) report(reason);
       return released;
     });
     return ending;
@@ -161,6 +186,7 @@ export function deliverCopy(plan: DeliveryPlan): CopyDelivery {
   /** A refusal after the lease was released: later calls refuse with the same code. */
   function late(reason: Stop): never {
     stop = reason;
+    report(reason);
     throw fault(reason);
   }
 
@@ -214,7 +240,10 @@ export function deliverCopy(plan: DeliveryPlan): CopyDelivery {
     const chunk = Uint8Array.from(result.value);
     hash.update(chunk);
     offset += n;
-    if (offset < total) return { done: false, value: chunk };
+    if (offset < total) {
+      delivered = offset;
+      return { done: false, value: chunk };
+    }
     // The last chunk: the whole copy must match before any of it counts as delivered.
     if (hash.digest('hex') !== expected) return refuse('digest');
     // A lease lost before its release means the slot was no longer ours: withhold the chunk.
@@ -233,6 +262,8 @@ export function deliverCopy(plan: DeliveryPlan): CopyDelivery {
     if (!permitted) return late('revoked');
     finalPending = false;
     if (stop !== null && stop !== undefined) return late(stop);
+    delivered = offset;
+    report('delivered');
     return { done: false, value: chunk };
   }
 

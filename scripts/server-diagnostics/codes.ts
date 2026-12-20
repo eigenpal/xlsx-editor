@@ -50,8 +50,16 @@ import {
 import {
   EVENT_COUNTERS as SUPERVISOR_EVENT_COUNTERS,
   type SupervisorCounterSnapshot,
+  type SupervisorEvent,
 } from '../../packages/server/src/supervisor/telemetry.ts';
 import type { BudgetCounters } from '../../packages/server/src/transport/budget.ts';
+import { OPEN_FRAME_BYTES } from '../../packages/server/src/workbook/protocol.ts';
+import type { CopyFailure } from '../../packages/server/src/workbook-wire/save-types.ts';
+import {
+  COMMAND_KINDS as WRITE_COMMAND_KINDS,
+  HISTORY_EFFECTS,
+  OUTCOMES as WRITE_OUTCOMES,
+} from '../../packages/server/src/workbook-wire/write-codes.ts';
 
 export {
   ADMISSION_EVENT_COUNTERS,
@@ -66,6 +74,7 @@ export {
   ISOLATION_REFUSALS,
   JOB_PHASES,
   KILL_REASONS,
+  OPEN_FRAME_BYTES,
   OPERATION_ENDS,
   REAP_CODES,
   RETIRE_CAUSES,
@@ -289,4 +298,71 @@ export const BUDGET_KEYS = exactly<keyof BudgetCounters>()([
   'reservations',
   'releases',
   'refusals',
+]);
+
+/** The supervisor event of one completed and decoded open (`supervisor/telemetry.ts`). */
+type WorkbookOpened = Extract<SupervisorEvent, { readonly kind: 'workbook-opened' }>;
+
+/** The modes of a `workbook-opened` event (a type-only union). */
+export const OPEN_MODES = exactly<WorkbookOpened['mode']>()(['new', 'restore', 'recover']);
+
+/**
+ * The keys of the work of a `workbook-opened` event: the protocol v2 open counts
+ * (`workbook/protocol.ts`, `OpenCounts`) and `temporaryBytes`. A sink copies exactly these keys.
+ */
+export const OPEN_WORK_KEYS = exactly<keyof WorkbookOpened['work']>()([
+  'compressedBytes',
+  'entries',
+  'expandedBytes',
+  'xmlParts',
+  'parsedElements',
+  'cells',
+  'peakXmlDecodeBytes',
+  'temporaryBytes',
+]);
+export type OpenWorkKey = (typeof OPEN_WORK_KEYS)[number];
+
+/** The modes of an open that replays a journal: every mode of `workbook-opened` but `new`. */
+export const REPLAY_MODES = exactly<Exclude<WorkbookOpened['mode'], 'new'>>()([
+  'restore',
+  'recover',
+]);
+
+/**
+ * The code of one write answer (`workbook-wire/write.ts`, `WriteReply`): the receipt outcome of a
+ * committed answer, or the answer kind of a duplicate or a refusal.
+ */
+export const RECEIPT_CODES: readonly string[] = Object.freeze([
+  ...WRITE_OUTCOMES,
+  'duplicate',
+  'refused',
+]);
+
+/** The history effect of one committed answer, after its command kind: `edit-added`, ... */
+export const HISTORY_CODES: readonly string[] = Object.freeze(
+  WRITE_COMMAND_KINDS.flatMap((kind) => HISTORY_EFFECTS.map((effect) => `${kind}-${effect}`))
+);
+
+/** The failures of a save header (`workbook-wire/save-types.ts`, a type-only union). */
+export const COPY_FAILURES = exactly<CopyFailure>()([
+  'calculation-required',
+  'unattended-stale',
+  'calculation-failed',
+  'calculation-unavailable',
+  'stale-revision',
+  'lease-lost',
+  'busy',
+  'too-large',
+  'unsupported',
+  'save-failed',
+]);
+
+/**
+ * The end of one save: `saved`, a save header failure, or `not-saved` for any other refusal
+ * before a header (capacity, budget, authority or a broken reply).
+ */
+export const SAVE_COPY_CODES: readonly string[] = Object.freeze([
+  'saved',
+  ...COPY_FAILURES,
+  'not-saved',
 ]);

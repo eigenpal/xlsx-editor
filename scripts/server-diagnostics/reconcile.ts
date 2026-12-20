@@ -53,6 +53,8 @@
 //   owner job record matches the traced job: its end cause, its attempt, and a traced phase if
 //   one exists. A traced ended job without an owner record is missing evidence while the owner
 //   list was not full. An unreadable owner count is a finding, never a pass.
+// - Opens (`open-work.ts`): each `workbook-open` has its complete block of `open-work` counts
+//   right after it, and the counts agree with the open reply rules and with `temporaryBytes`.
 
 import {
   DIAGNOSTIC_LIMITS,
@@ -62,6 +64,9 @@ import {
   type EventKind,
   type FindingCode,
 } from './catalog.ts';
+import { checkOpens } from './open-work.ts';
+import { writerWork } from './writer-audit.ts';
+import { WRITER_KINDS, checkWriter, type WriterTotals } from './writer-trace.ts';
 import type { Collected, DiagnosticEvent } from './recorder.ts';
 
 export interface Finding {
@@ -125,6 +130,11 @@ export interface Reconciliation {
     readonly workerElapsedMaxMs: number | null;
     /** The work units that the worker reported, a claim to check against an oracle. */
     readonly workerWorkUnits: number;
+    /** Opens whose work counts the trace holds complete and in agreement (`open-work.ts`). */
+    readonly opens: number;
+    /** The writer records and their source (`writer-trace.ts`). */
+    readonly writer: WriterTotals;
+    readonly writerWork: ReturnType<typeof writerWork>;
   };
 }
 
@@ -618,6 +628,8 @@ export function reconcile(trace: Collected, options: ReconcileOptions = {}): Rec
     }
   }
 
+  const opens = checkOpens(events, find);
+  const writer = checkWriter(events, find);
   if (owner !== undefined) joinOwner(owner, events, jobs, attemptOf, find);
   if (overflowed) find('count-overflow', null);
 
@@ -732,6 +744,9 @@ export function reconcile(trace: Collected, options: ReconcileOptions = {}): Rec
       workerInterrupted,
       workerElapsedMaxMs: workerElapsedMax,
       workerWorkUnits,
+      opens,
+      writer,
+      writerWork: writerWork(events),
     }),
   });
 }
@@ -780,7 +795,17 @@ function joinOwner(
       continue;
     }
     let seen = 0;
-    for (const e of events) if (e.kind === c.kind && (c.code === null || e.code === c.code)) seen++;
+    // A writer record of the harness is not the owner's event: only supervisor records count.
+    const writer = WRITER_KINDS.includes(c.kind);
+    for (const e of events)
+      if (
+        ((e.kind === c.kind && (c.code === null || e.code === c.code)) ||
+          (c.kind === 'operation-end' &&
+            c.code === 'not-started' &&
+            e.kind === 'operation-skipped')) &&
+        (!writer || e.author === 'supervisor')
+      )
+        seen += c.kind === 'replay-commands' ? (e.value ?? 0) : 1;
     if (seen !== c.count) mismatch = true;
   }
   if (unavailable) find('owner-count-unavailable', null);

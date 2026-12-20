@@ -11459,7 +11459,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/supervisor/writer-prepare.ts#prepareWrite:adapter.addEventListener:1"
       },
-      "fingerprint": "fc6c4acb08dc9885a2b357fc57a48cde4126804ad687d78649dc70329d7f7326",
+      "fingerprint": "daea1bd744bff46dc12b4abea28762296ef21eac2693e78c846a252705845876",
       "check": "supervisor.writer-prepare.listener.active.abort-queued",
       "adapter": "server",
       "state": "active",
@@ -11472,7 +11472,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/supervisor/writer-prepare.ts#prepareWrite:adapter.addEventListener:1"
       },
-      "fingerprint": "fc6c4acb08dc9885a2b357fc57a48cde4126804ad687d78649dc70329d7f7326",
+      "fingerprint": "daea1bd744bff46dc12b4abea28762296ef21eac2693e78c846a252705845876",
       "check": "supervisor.writer-prepare.listener.inactive.after-end",
       "adapter": "server",
       "state": "inactive",
@@ -11485,7 +11485,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/supervisor/writer-prepare.ts#prepareWrite:adapter.addEventListener:1"
       },
-      "fingerprint": "fc6c4acb08dc9885a2b357fc57a48cde4126804ad687d78649dc70329d7f7326",
+      "fingerprint": "daea1bd744bff46dc12b4abea28762296ef21eac2693e78c846a252705845876",
       "check": "supervisor.writer-prepare.listener.reopened.second-write",
       "adapter": "server",
       "state": "reopened",
@@ -11498,7 +11498,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/supervisor/writer-prepare.ts#prepareWrite:adapter.addEventListener:1"
       },
-      "fingerprint": "fc6c4acb08dc9885a2b357fc57a48cde4126804ad687d78649dc70329d7f7326",
+      "fingerprint": "daea1bd744bff46dc12b4abea28762296ef21eac2693e78c846a252705845876",
       "check": "supervisor.writer-prepare.listener.disposed.aborted-before",
       "adapter": "server",
       "state": "disposed",
@@ -11511,7 +11511,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/supervisor/writer-prepare.ts#prepareWrite:adapter.addEventListener:1"
       },
-      "fingerprint": "fc6c4acb08dc9885a2b357fc57a48cde4126804ad687d78649dc70329d7f7326",
+      "fingerprint": "daea1bd744bff46dc12b4abea28762296ef21eac2693e78c846a252705845876",
       "check": "supervisor.writer-prepare.listener.active.submit-refused",
       "adapter": "server",
       "state": "active",
@@ -11524,7 +11524,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/supervisor/writer-prepare.ts#prepareWrite:adapter.addEventListener:1"
       },
-      "fingerprint": "fc6c4acb08dc9885a2b357fc57a48cde4126804ad687d78649dc70329d7f7326",
+      "fingerprint": "daea1bd744bff46dc12b4abea28762296ef21eac2693e78c846a252705845876",
       "check": "supervisor.writer-prepare.listener.active.not-queued",
       "adapter": "server",
       "state": "active",
@@ -11537,7 +11537,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/supervisor/writer-prepare.ts#prepareWrite:adapter.addEventListener:1"
       },
-      "fingerprint": "fc6c4acb08dc9885a2b357fc57a48cde4126804ad687d78649dc70329d7f7326",
+      "fingerprint": "daea1bd744bff46dc12b4abea28762296ef21eac2693e78c846a252705845876",
       "check": "supervisor.writer-prepare.listener.active.other-revision",
       "adapter": "server",
       "state": "active",
@@ -12889,7 +12889,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/supervisor/save-delivery.ts#deliverCopy:adapter.addEventListener:1"
       },
-      "fingerprint": "39e6614cf1359d482a832c69fdd2758426323f1abde72ddaf348d3b1b8c8851c",
+      "fingerprint": "47c42aef46678a4d6e23f7db743ebec12989b63452b6d585882720ad530c68fc",
       "check": "workbook-save.coordinator.abort-delivery",
       "adapter": "server",
       "state": "active",
@@ -12954,7 +12954,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/supervisor/save-delivery.ts#deliverCopy:adapter.addEventListener:1"
       },
-      "fingerprint": "39e6614cf1359d482a832c69fdd2758426323f1abde72ddaf348d3b1b8c8851c",
+      "fingerprint": "47c42aef46678a4d6e23f7db743ebec12989b63452b6d585882720ad530c68fc",
       "check": "workbook-save.coordinator.late-abort",
       "adapter": "server",
       "state": "inactive",
@@ -12980,7 +12980,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/supervisor/save-delivery.ts#deliverCopy:adapter.addEventListener:1"
       },
-      "fingerprint": "39e6614cf1359d482a832c69fdd2758426323f1abde72ddaf348d3b1b8c8851c",
+      "fingerprint": "47c42aef46678a4d6e23f7db743ebec12989b63452b6d585882720ad530c68fc",
       "check": "workbook-save.coordinator.reopened-delivery",
       "adapter": "server",
       "state": "reopened",
@@ -13006,7 +13006,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/supervisor/save-delivery.ts#deliverCopy:adapter.addEventListener:1"
       },
-      "fingerprint": "39e6614cf1359d482a832c69fdd2758426323f1abde72ddaf348d3b1b8c8851c",
+      "fingerprint": "47c42aef46678a4d6e23f7db743ebec12989b63452b6d585882720ad530c68fc",
       "check": "workbook-save.coordinator.close-delivery",
       "adapter": "server",
       "state": "disposed",
@@ -13071,7 +13071,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/supervisor/save-delivery.ts#deliverCopy:adapter.addEventListener:1"
       },
-      "fingerprint": "39e6614cf1359d482a832c69fdd2758426323f1abde72ddaf348d3b1b8c8851c",
+      "fingerprint": "47c42aef46678a4d6e23f7db743ebec12989b63452b6d585882720ad530c68fc",
       "check": "workbook-save.coordinator.delivery-refused",
       "adapter": "server",
       "state": "active",
@@ -13084,7 +13084,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/supervisor/save-delivery.ts#deliverCopy:adapter.addEventListener:1"
       },
-      "fingerprint": "39e6614cf1359d482a832c69fdd2758426323f1abde72ddaf348d3b1b8c8851c",
+      "fingerprint": "47c42aef46678a4d6e23f7db743ebec12989b63452b6d585882720ad530c68fc",
       "check": "workbook-save.coordinator.abort-final-check",
       "adapter": "server",
       "state": "active",

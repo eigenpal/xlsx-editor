@@ -24,7 +24,7 @@ Use the [cross-change order](../workbook-pro-modules/sequence.md). Start with 1.
 ## 4. Required evidence for the preceding stages
 
 - [x] 4.1 Before stage 2, pin each missing counter in the design. Add generated formula, merge, wrap, rule and drawing cases.
-- [ ] 4.2 Compare 200 seeded edit sequences with independent rebuilds. Scale every unrelated dimension separately.
+- [x] 4.2 Compare 200 seeded edit sequences with independent rebuilds. Scale every unrelated dimension separately.
 - [ ] 4.3 Exercise 200 large inverse entries. Set a finite standalone retention limit from measurements.
 - [ ] 4.4 Enforce sample minima and verify that no diagnostic registry or stack capture enters production artifacts.
 

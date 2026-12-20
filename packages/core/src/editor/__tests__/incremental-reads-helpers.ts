@@ -364,10 +364,15 @@ export interface RunTotals {
   steps: number;
   accepted: number;
   refused: number;
+  /** Undo and redo attempts, and those that moved a step; the others found an empty stack. */
   undos: number;
   redos: number;
+  undone: number;
+  redone: number;
   /** Accepted transactions that changed nothing. */
   unchanged: number;
+  /** Accepted transactions with a structural op. */
+  structural: number;
   /** Steps whose action derived the sheet index, and whose warm read derived the row axis. */
   indexDeltas: number;
   axisDeltas: number;
@@ -450,16 +455,20 @@ export function runSequence(
     expectEqual({ where, unchanged: b.package === beforeB }, { where, unchanged });
     if (ra.ok && act.kind === 'ops' && !unchanged) {
       totals.accepted += 1;
+      if (act.ops.some((op) => op.op === 'insertRows' || op.op === 'deleteRows'))
+        totals.structural += 1;
       done.push(current);
       undone.length = 0;
     } else if (ra.ok && act.kind === 'ops') {
       totals.unchanged += 1;
       expectEqual({ where, reads: now }, { where, reads: current });
     } else if (ra.ok && act.kind === 'undo') {
+      totals.undone += 1;
       const want = done.pop()!;
       expectEqual({ where, content: now.content }, { where, content: want.content });
       undone.push(current);
     } else if (ra.ok && act.kind === 'redo') {
+      totals.redone += 1;
       const want = undone.pop()!;
       expectEqual({ where, content: now.content }, { where, content: want.content });
       done.push(current);

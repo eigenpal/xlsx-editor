@@ -415,6 +415,37 @@ export {
 } from './grid-context-menu.ts';
 export { openPickedWorkbook } from './file-open.ts';
 export {
+  createWorkbookFileSession,
+  type WorkbookFileOpenResult,
+  type WorkbookFileSession,
+  type WorkbookFileSessionOptions,
+  type WorkbookFileSessionState,
+  type WorkbookNewTarget,
+  type WorkbookOpenTarget,
+} from './file-session.ts';
+export {
+  memoryRecoveryStore,
+  type DestinationWrite,
+  type RecoveryCopy,
+  type RecoveryPolicy,
+  type RecoveryReason,
+  type RecoveryStore,
+  type TemplateReset,
+  type WorkbookDestination,
+  type WorkbookFeatureHandling,
+  type WorkbookFileFeature,
+  type WorkbookFileFeatureCount,
+  type WorkbookFileInventory,
+  type WorkbookFileRefusalCode,
+  type WorkbookFileVariant,
+  type WorkbookSaveRefusalCode,
+  type WorkbookSaveOptions,
+  type WorkbookSaveResult,
+  type WorkbookSaveState,
+  type WorkbookSaveWork,
+  type WorkbookSourceRefusal,
+} from '../store/index.ts';
+export {
   MENU_PANEL_MARGIN,
   contextMenuPlacement,
   menuPanelPlacement,

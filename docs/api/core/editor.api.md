@@ -767,6 +767,9 @@ export type CopyResult = {
 };
 
 // @public
+export function createWorkbookFileSession(editor: XlsxEditorInstance, options?: WorkbookFileSessionOptions): WorkbookFileSession;
+
+// @public
 export function createXlsxEditor(options?: XlsxEditorOptions): XlsxEditorInstance;
 
 // @public
@@ -789,6 +792,16 @@ export interface DecimalSteps {
 
 // @public
 export function defaultChromeGroups(): readonly ChromeGroup[];
+
+// @public
+export type DestinationWrite = {
+    readonly ok: true;
+    readonly version: string;
+} | {
+    readonly ok: false;
+    readonly reason: 'conflict' | 'failed';
+    readonly detail?: string;
+};
 
 // @public
 export const DISABLED_REASON_KEYS: readonly ['disabledReason.editorNotReady', 'disabledReason.loading', 'disabledReason.notWired', 'disabledReason.nothingToUndo', 'disabledReason.nothingToRedo', 'disabledReason.editPending', 'disabledReason.rangeTooLarge', 'disabledReason.clearTooLarge', 'disabledReason.structureBlocked', 'disabledReason.structureBlockedUnnamed', 'disabledReason.structureUnavailable', 'disabledReason.wholeSheet', 'disabledReason.multipleRanges', 'disabledReason.noSave', 'disabledReason.viewMode', 'disabledReason.locked', 'disabledReason.cellAlternateContent', 'disabledReason.cellAlternateContentClearAll', 'disabledReason.formulaRange', 'disabledReason.formulaRangeClearAll', 'disabledReason.formulaCell', 'disabledReason.formulaCellClearAll', 'disabledReason.formulaUnreadable', 'disabledReason.formulaUnreadableClearAll', 'disabledReason.formatLocked', 'disabledReason.stylesUnread', 'disabledReason.stylesUnreadProtected', 'disabledReason.structureLocked', 'disabledReason.workbookLocked', 'disabledReason.lastSheet', 'disabledReason.notWorksheet', 'disabledReason.sheetEditBlocked', 'disabledReason.sheetOrderBlocked', 'disabledReason.composing', 'disabledReason.decimalsNoNumberSelection', 'disabledReason.decimalsNoNumber', 'disabledReason.decimalsNoShownPlaces', 'disabledReason.decimalsGeneralSection', 'disabledReason.decimalsGeneralSectionSelection', 'disabledReason.decimalsDate', 'disabledReason.decimalsDateSelection', 'disabledReason.decimalsText', 'disabledReason.decimalsTextSelection', 'disabledReason.decimalsFraction', 'disabledReason.decimalsFractionSelection', 'disabledReason.decimalsNoDecimals', 'disabledReason.decimalsNoDecimalsSelection', 'disabledReason.decimalsNoDecimalsCellSelection', 'disabledReason.decimalsMaxDecimals', 'disabledReason.decimalsMaxDecimalsSelection', 'disabledReason.decimalsMaxDecimalsCellSelection', 'disabledReason.decimalsTooLong', 'disabledReason.decimalsTooLongSelection', 'disabledReason.decimalsUnreadable', 'disabledReason.decimalsUnreadableSelection', 'disabledReason.decimalsNoCode', 'disabledReason.decimalsNoCodeSelection', 'disabledReason.decimalsMissingCode', 'disabledReason.decimalsMissingCodeSelection', 'disabledReason.decimalsTooLarge', 'disabledReason.mergeLocked', 'disabledReason.mergeOneCell', 'disabledReason.mergeOverlap', 'disabledReason.mergeDropsValues', 'disabledReason.noMergedRange', 'disabledReason.noOpen', 'disabledReason.noClipboard', 'disabledReason.zoomMax', 'disabledReason.zoomMin', 'disabledReason.zoomActual'];
@@ -1342,6 +1355,9 @@ export function measureToolbar(el: HTMLElement, groups: readonly ToolbarFitGroup
 
 // @internal
 export function measureToolbarFit(el: HTMLElement, groups: readonly ToolbarFitGroup[], widths: Map<string, number>, trimmed?: readonly string[]): ToolbarFit;
+
+// @public
+export function memoryRecoveryStore(): RecoveryStore;
 
 // @internal
 export const MENU_FIXED_ATTRIBUTE = "data-menu-fixed";
@@ -1897,6 +1913,41 @@ export function previewNumberFormat(editor: XlsxEditorInstance, code: string): N
 export const REACT_MENU_PART_NAMES: MenuPartNames;
 
 // @public
+export interface RecoveryCopy {
+    // (undocumented)
+    readonly bytes: number;
+    readonly id: string;
+    readonly owner?: string;
+    // (undocumented)
+    readonly reason: RecoveryReason;
+    // (undocumented)
+    readonly revision: number;
+    readonly sequence: number;
+    readonly session: string;
+}
+
+// @public
+export interface RecoveryPolicy {
+    // (undocumented)
+    readonly maxBytes: number;
+    // (undocumented)
+    readonly maxCopies: number;
+    // (undocumented)
+    readonly store: RecoveryStore;
+}
+
+// @public
+export type RecoveryReason = 'autosave' | 'failed-save' | 'conflict';
+
+// @public
+export interface RecoveryStore {
+    get(expected: RecoveryCopy): Promise<Uint8Array | null>;
+    list(): Promise<readonly RecoveryCopy[]>;
+    put(copy: RecoveryCopy, bytes: Uint8Array): Promise<void>;
+    remove(expected: RecoveryCopy): Promise<boolean>;
+}
+
+// @public
 export type RefusalSubject = StructureSubject;
 
 // @public
@@ -2211,6 +2262,14 @@ export const tabsSlice: (s: EditorSnapshot) => {
 // @internal
 export function takesToolbarIcon(slot: string): boolean;
 
+// @public
+export interface TemplateReset {
+    // (undocumented)
+    readonly ref: string;
+    // (undocumented)
+    readonly sheet: string;
+}
+
 // @internal
 export function tidySeparators(entries: readonly ChromeMenuEntry[]): ChromeMenuEntry[];
 
@@ -2424,15 +2483,178 @@ export function whenOpenSettles(editor: Pick<XlsxEditorInstance, 'subscribe' | '
 export function wideSlots(group: ToolbarFitGroup): readonly ChromeSlotId[];
 
 // @public
+export interface WorkbookDestination {
+    version(): Promise<string | null>;
+    write(bytes: Uint8Array, expected: string | null): Promise<DestinationWrite>;
+}
+
+// @public
+export type WorkbookFeatureHandling = 'inert' | 'kept' | 'breaks';
+
+// @public
+export type WorkbookFileFeature = 'macros' | 'external-links' | 'data-connections' | 'query-tables' | 'embedded-objects' | 'controls' | 'custom-xml' | 'tables' | 'pivot-tables' | 'charts' | 'comments' | 'drawings' | 'digital-signature';
+
+// @public
+export interface WorkbookFileFeatureCount {
+    // (undocumented)
+    readonly count: number;
+    // (undocumented)
+    readonly feature: WorkbookFileFeature;
+    // (undocumented)
+    readonly handling: WorkbookFeatureHandling;
+}
+
+// @public
+export interface WorkbookFileInventory {
+    readonly features: readonly WorkbookFileFeatureCount[];
+    // (undocumented)
+    readonly ok: true;
+    readonly parts: number;
+    // (undocumented)
+    readonly partsKeptAsBytes: number;
+    readonly saveRefusal: 'signed-package' | null;
+    // (undocumented)
+    readonly variant: WorkbookFileVariant;
+}
+
+// @public
+export type WorkbookFileOpenResult = {
+    readonly ok: true;
+    readonly inventory: WorkbookFileInventory;
+    readonly snapshot: EditorSnapshot;
+} | {
+    readonly ok: false;
+    readonly code: WorkbookFileRefusalCode | 'open-failed' | 'open-superseded' | 'open-ambiguous' | 'document-changed' | 'file-opening' | 'edit-open' | 'bad-destination' | 'no-recovery-copy' | 'session-closed' | (string & {});
+    readonly detail?: string;
+};
+
+// @public
+export type WorkbookFileRefusalCode = 'encrypted-package' | 'compound-file' | 'not-a-package' | 'damaged-package' | 'package-too-large' | 'binary-workbook' | 'add-in' | 'strict-package' | 'not-a-workbook';
+
+// @public
+export interface WorkbookFileSession {
+    close(): void;
+    discardRecovery(copy: RecoveryCopy): Promise<boolean>;
+    open(bytes: Uint8Array | ArrayBuffer, target?: WorkbookOpenTarget): Promise<WorkbookFileOpenResult>;
+    openBlank(target?: WorkbookNewTarget & {
+        readonly sheetName?: string;
+    }): Promise<WorkbookFileOpenResult>;
+    openFromTemplate(template: Uint8Array | ArrayBuffer, resets?: readonly TemplateReset[], target?: WorkbookNewTarget): Promise<WorkbookFileOpenResult>;
+    recoveries(): Promise<readonly RecoveryCopy[]>;
+    restoreRecovery(copy: RecoveryCopy, target?: WorkbookOpenTarget): Promise<WorkbookFileOpenResult>;
+    resumeAutosave(): void;
+    save(options?: WorkbookSaveOptions): Promise<WorkbookSaveResult>;
+    saveCopy(destination: WorkbookDestination): Promise<WorkbookSaveResult>;
+    // (undocumented)
+    state(): WorkbookFileSessionState;
+    subscribe(listener: () => void): () => void;
+    work(): WorkbookSaveWork | null;
+}
+
+// @public
+export interface WorkbookFileSessionOptions {
+    readonly autosave?: {
+        readonly mode: 'recovery' | 'destination';
+        readonly delayMs: number;
+        readonly schedule?: (run: () => void, delayMs: number) => () => void;
+    };
+    readonly id?: string;
+    readonly recovery?: RecoveryPolicy;
+}
+
+// @public
+export interface WorkbookFileSessionState {
+    readonly detached: boolean;
+    readonly inventory: WorkbookFileInventory | null;
+    readonly save: WorkbookSaveState | null;
+}
+
+// @public
+export type WorkbookFileVariant = 'workbook' | 'template' | 'macroWorkbook' | 'macroTemplate';
+
+// @public
 export type WorkbookKind = 'workbook' | 'template';
+
+// @public
+export interface WorkbookNewTarget {
+    // (undocumented)
+    readonly destination?: WorkbookDestination;
+}
 
 // @public
 export function workbookNumberFormatCodes(editor: XlsxEditorInstance): readonly string[];
 
 // @public
+export interface WorkbookOpenTarget extends WorkbookNewTarget {
+    readonly version?: string | null;
+}
+
+// @public
 export interface WorkbookProtection {
     readonly allowStructure: boolean;
 }
+
+// @public
+export interface WorkbookSaveOptions {
+    readonly overwrite?: string;
+}
+
+// @public
+export type WorkbookSaveRefusalCode = WorkbookSourceRefusal | 'overwrite-refused' | 'no-destination' | 'signed-package' | 'save-refused' | 'output-unreadable' | 'save-conflict' | 'save-failed' | 'session-closed' | 'save-busy' | 'bad-destination';
+
+// @public (undocumented)
+export type WorkbookSaveResult = {
+    readonly ok: true;
+    readonly revision: number;
+    readonly version: string;
+    readonly bytes: number;
+} | {
+    readonly ok: false;
+    readonly code: WorkbookSaveRefusalCode;
+    readonly detail?: string;
+    readonly recovery?: string;
+    readonly version?: string;
+};
+
+// @public
+export interface WorkbookSaveState {
+    readonly autosave: 'off' | 'on' | 'paused';
+    // (undocumented)
+    readonly closed: boolean;
+    readonly conflict: boolean;
+    readonly conflictVersion: string | null;
+    readonly savedRevision: number | null;
+    // (undocumented)
+    readonly saving: boolean;
+    readonly version: string | null;
+}
+
+// @public
+export interface WorkbookSaveWork {
+    // (undocumented)
+    readonly conflicts: number;
+    // (undocumented)
+    readonly failures: number;
+    readonly openHandles: number;
+    readonly outputBytes: number;
+    // (undocumented)
+    readonly prunedCopies: number;
+    // (undocumented)
+    readonly recoveryBytes: number;
+    // (undocumented)
+    readonly recoveryCopies: number;
+    readonly recoveryFailures: number;
+    readonly recoveryHandles: number;
+    // (undocumented)
+    readonly retainedBytes: number;
+    readonly staged: number;
+    readonly validatedParts: number;
+    // (undocumented)
+    readonly writes: number;
+}
+
+// @public
+export type WorkbookSourceRefusal = 'edit-open' | 'document-changed' | 'file-opening' | 'not-ready';
 
 // @public
 export function workbookThemeHexes(colors: readonly (string | undefined)[] | undefined): readonly string[];

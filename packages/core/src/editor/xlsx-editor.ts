@@ -6,7 +6,7 @@
 // and window from the host element at use time (`host-realm.ts`), also in a pop-out or an iframe.
 
 import type { GridPoint, GridSelection } from '../contracts/index.ts';
-import { saveXlsx, sheetIndex, workbookIndex, WorkbookDocumentStore } from '../store/index.ts';
+import { saveXlsx, sheetIndex, workbookIndex, type WorkbookDocumentStore } from '../store/index.ts';
 import { xmlPartOf } from '../store/index.ts';
 import { EN_US, sameNumberLocale, type NumberLocale } from '../cascade/index.ts';
 import { mergedRanges, zoomProfile, type SheetLayout } from '../layout/index.ts';
@@ -44,7 +44,8 @@ import type { CellEditMode, EditMove, EditTextOptions } from './cell-editor.ts';
 import { goTo } from './go-to.ts';
 import { saveInSlices } from './editor-save.ts';
 import { LivePreviews, type SheetPreviewOptions } from './sheet-preview.ts';
-import { readError, readWorkbookForLoad, registerPickedLoad } from './load-steps.ts';
+import { openedStore, readError, readWorkbookForLoad, registerPickedLoad } from './load-steps.ts';
+import type { LoadRequest, LoadSource } from './load-steps.ts';
 import { readHeadings, sheetOpening } from './sheet-opening.ts';
 import { CellEditing, registerEditing, type EditTarget } from './cell-editing.ts';
 import { LiveAnnouncer } from './live-announcer.ts';
@@ -185,7 +186,7 @@ export class Editor implements XlsxEditorInstance {
       conditionalCut: this.conditionalCut,
     });
     registerEditing(this, this.edits);
-    registerPickedLoad(this, (bytes) => this.loadBytes(bytes, true));
+    registerPickedLoad(this, (bytes, request) => this.loadBytes(bytes, request ?? { store: null }));
     this.pointer = new GridPointer({
       painted: () => paintedGrid(this.els, this.box, this.layout, this.view(), this.part()),
       scene: () => [this.view(), this.view()?.zoom, this.measurer, this.numberLocale],
@@ -297,13 +298,12 @@ export class Editor implements XlsxEditorInstance {
   }
 
   load(source: Uint8Array | ArrayBuffer): Promise<EditorSnapshot> {
-    return this.loadBytes(source, false);
+    return this.loadBytes(source, null);
   }
 
-  /**
-   * With `keep` (`openPickedWorkbook`), a file that does not open keeps the open workbook and its
-   * open edit as they were before the load. A `source` promise is the read of a picked file. */
-  private async loadBytes(source: Uint8Array | ArrayBuffer | Promise<Uint8Array>, keep: boolean) {
+  /** With `keep` (`openPickedWorkbook`), a file that does not open keeps the open workbook and
+   * its open edit as they were. Only a load that commits its store sets `keep.store`. */
+  private async loadBytes(source: LoadSource, keep: LoadRequest | null) {
     const token = (this.loadToken += 1);
     const { status, failure } = this.state;
     if (status !== 'loading') this.settled = { status, failure };
@@ -335,7 +335,7 @@ export class Editor implements XlsxEditorInstance {
     const win = this.host ? hostWindowOf(this.host) : undefined;
     const pictures = createPictureStore(read.pkg, win);
     this.offPictures = pictures.onReady(this.repaint);
-    const store = new WorkbookDocumentStore(read.pkg);
+    const store = openedStore(read.pkg, keep);
     this.offStore = store.subscribe((change) => this.onStoreChange(store, change));
     this.opened = { store, pkg: read.pkg, index, sheets, pictures, views: new Map(), openedParts };
     if (first < 0) {

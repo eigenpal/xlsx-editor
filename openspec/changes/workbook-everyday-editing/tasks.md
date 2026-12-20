@@ -1,7 +1,7 @@
 ## 1. File and view foundations
 
-- [ ] 1.1 Inventory existing support and refusals. Add synthetic inputs for variants, preservation, protected templates and damaged files.
-- [ ] 1.2 Verify no-op and edited copies, draft recovery, save conflicts, new files, templates and optional autosave.
+- [x] 1.1 Inventory existing support and refusals. Add synthetic inputs for variants, preservation, protected templates and damaged files.
+- [x] 1.2 Verify no-op and edited copies, draft recovery, save conflicts, new files, templates and optional autosave.
 - [ ] 1.3 Implement sparse navigation, multiple areas, special cells, zoom, panes, direction, headings and focus restoration.
 - [ ] 1.4 Verify sheet, row and column operations, grouping, visibility, cross-workbook mapping and refusal of unresolved references.
 

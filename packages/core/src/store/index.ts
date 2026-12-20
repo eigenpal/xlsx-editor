@@ -86,3 +86,48 @@ export { workbookPartBlocker } from './structure/blockers.ts';
 export { sheetPrefixText } from './structure/sheet-refs.ts';
 export * from './package-write/save.ts';
 export * from './workbook/hyperlinks.ts';
+export {
+  COMPOUND_SCAN_BYTES,
+  WORKBOOK_FILE_FEATURES,
+  inspectWorkbookFile,
+  inspectWorkbookPackage,
+  type WorkbookFeatureHandling,
+  type WorkbookFileFeature,
+  type WorkbookFileFeatureCount,
+  type WorkbookFileInspection,
+  type WorkbookFileInventory,
+  type WorkbookFileRefusal,
+  type WorkbookFileRefusalCode,
+  type WorkbookFileVariant,
+} from './file/file-inventory.ts';
+export {
+  MAX_TEMPLATE_RESETS,
+  blankWorkbook,
+  workbookFromTemplate,
+  type NewWorkbookRefusal,
+  type NewWorkbookResult,
+  type TemplateReset,
+} from './file/new-workbook.ts';
+export {
+  MAX_RECOVERY_COPIES,
+  MAX_WAITING_SAVES,
+  createWorkbookSaveSession,
+  memoryRecoveryStore,
+  type AutosavePolicy,
+  type DestinationWrite,
+  type RecoveryCopy,
+  type RecoveryPolicy,
+  type RecoveryReason,
+  type RecoveryStore,
+  type WorkbookDestination,
+  type WorkbookSaveRefusalCode,
+  type WorkbookSaveOptions,
+  type WorkbookSaveResult,
+  type WorkbookSaveSession,
+  type WorkbookSaveSessionOptions,
+  type WorkbookSaveSource,
+  type WorkbookSaveState,
+  type WorkbookSaveWork,
+  type WorkbookSourceRefusal,
+} from './file/save-session.ts';
+export type { WorkbookByteCapture, WorkbookSourceBytes } from './file/source-bytes.ts';

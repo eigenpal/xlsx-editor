@@ -19,6 +19,7 @@ import type { FormulaTemplates } from './templates';
 
 export interface FormulaInputs {
   readonly source: CellSource;
+  readonly allowed?: (place: FormulaCell) => boolean;
   readonly master?: (ref: CellRef) => CellRef | undefined;
 }
 
@@ -29,6 +30,7 @@ export function connectedInputs(snapshot: WorkbookSnapshot): FormulaInputs {
   if (!result.ok || !raw) throw new GraphStopped('invalid-source');
   return {
     source: result.source,
+    allowed: result.allowed,
     master: ({ sheet, row, col }) => {
       const base = sharedMasterOf(raw, sheet, row, col);
       return base ? { sheet, ...base } : undefined;

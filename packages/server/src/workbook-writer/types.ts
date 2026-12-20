@@ -163,6 +163,8 @@ export type ReplayResult =
 
 /** A store change, released only after a durable commit, with the logical revisions. */
 export interface WriterChange {
+  /** Identity of the writer that released this commit. Stays inside one worker. */
+  readonly owner: object;
   readonly fromRevision: WriterRevision;
   readonly toRevision: WriterRevision;
   /** The journal sequence of the command. */

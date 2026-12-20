@@ -52,6 +52,7 @@ import {
 import { cellStringItem, stringItemHidesText } from '@xlsx-editor.dev/core/cascade';
 import type { CellArea, SheetId } from '../formula-engine/source';
 import { boxIndex, type Block, type BoxIndex, type BoxVisits } from './box-index';
+import { SheetKeys } from './sheet-keys';
 
 /** One sheet of a snapshot. */
 export interface SnapshotSheet {
@@ -155,7 +156,7 @@ export interface SnapshotState {
   readonly reportVisits: BoxVisits;
   readonly blockVisits: BoxVisits;
   /** Sorted cell keys by sheet ordinal, made on first use. */
-  readonly keys: Map<number, readonly number[]>;
+  readonly keys: Map<number, SheetKeys>;
   /** The report preview, made on first use. */
   preview: PivotTablePreview | undefined;
   /** The array formula and data table ranges of each sheet ordinal, made on first use. */
@@ -374,11 +375,7 @@ function singleSheetList(root: Element | undefined): boolean {
 }
 
 /** The cell keys of a sheet in ascending order (row by row), sorted once per snapshot. */
-export function sortedKeys(
-  state: SnapshotState,
-  ordinal: number,
-  index: SheetIndex
-): readonly number[] {
+export function sortedKeys(state: SnapshotState, ordinal: number, index: SheetIndex): SheetKeys {
   const kept = state.keys.get(ordinal);
   if (kept) return kept;
   return consumeSteps(keySteps(state, ordinal, index));
@@ -401,7 +398,7 @@ export function* keySteps(
   state: SnapshotState,
   ordinal: number,
   index: SheetIndex
-): Generator<undefined, readonly number[]> {
+): Generator<undefined, SheetKeys> {
   const kept = state.keys.get(ordinal);
   if (kept) return kept;
   return yield* onceReady(state.keys, ordinal, collectKeys(state, index));
@@ -425,36 +422,32 @@ export function* onceReady<T>(
   }
 }
 
-function* collectKeys(
-  state: SnapshotState,
-  index: SheetIndex
-): Generator<undefined, readonly number[]> {
-  const keys: number[] = [];
-  let start = 0;
+// Core reports every cell out of order. An unavailable sheet can still
+// have formula positions. Keep those positions in the same row order as
+// a valid sheet (x:sheetData, CT_SheetData, ECMA-376 Part 1, 18.3.1.80,
+// x:row, CT_Row, 18.3.1.73). Buffer at most one row on this path.
+function* orderRows(cells: Iterable<number>): Generator<number | undefined> {
+  const row: number[] = [];
   let previous = -1;
   let unordered = false;
-  function* finishRow(): Generator<undefined> {
-    if (unordered) {
-      const row = keys.slice(start).sort((a, b) => a - b);
-      for (let i = 0; i < row.length; ++i) {
-        yield undefined;
-        keys[start + i] = row[i]!;
-      }
-    }
-    start = keys.length;
-    unordered = false;
-  }
-  for (const key of index.cells.keys()) {
+  for (const key of cells) {
     yield undefined;
     if (Math.floor(key / MAX_COLS) !== Math.floor(previous / MAX_COLS)) {
-      if (unordered) yield* finishRow();
-      start = keys.length;
+      if (unordered) row.sort((a, b) => a - b);
+      yield* row;
+      row.length = 0;
+      unordered = false;
     } else if (key < previous) unordered = true;
-    keys.push(key);
+    row.push(key);
     previous = key;
   }
-  if (unordered) yield* finishRow();
-  Object.freeze(keys);
+  if (unordered) row.sort((a, b) => a - b);
+  yield* row;
+}
+
+function* collectKeys(state: SnapshotState, index: SheetIndex): Generator<undefined, SheetKeys> {
+  const cells = index.cells.keys();
+  const keys = yield* SheetKeys.build(index.problems.length ? orderRows(cells) : cells);
   state.work.sheetsIndexed += 1;
   state.work.keysSorted += keys.length;
   return keys;

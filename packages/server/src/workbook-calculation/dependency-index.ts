@@ -110,9 +110,28 @@ export class DependencyIndex {
     budget.step();
     this.#names.get(scope)?.visit(key, budget.step, accept);
   }
+  members(trait: Trait, budget: GraphBudget) {
+    this.#check();
+    return this.#traits.ids(trait, budget.step);
+  }
   matching(trait: Trait, budget: GraphBudget, accept: Visitor) {
     this.#check();
     this.#traits.visit(trait, budget.step, accept);
+  }
+
+  /** Release every old binding before sizing a batch. Keep ids at surviving positions. */
+  detach(at: CellRef, keepId: boolean, budget: GraphBudget) {
+    this.#check();
+    try {
+      const old = this.at(at);
+      if (old === undefined) return;
+      this.#link(old, this.formula(old), false, budget);
+      this.#formulas.delete(old);
+      if (!keepId) this.#positions.delete(at, budget.step);
+    } catch (error) {
+      this.#usable = false;
+      throw error;
+    }
   }
 
   /** Bound once per source. Never keep a source or snapshot in the index. */
@@ -123,12 +142,7 @@ export class DependencyIndex {
       try {
         budget.check();
         const old = this.at(at);
-        if (old !== undefined) {
-          const f = this.formula(old);
-          this.#link(old, f, false, budget);
-          this.#formulas.delete(old);
-          if (!place) this.#positions.delete(at, budget.step);
-        }
+        if (old !== undefined && this.#formulas.has(old)) this.detach(at, !!place, budget);
         if (!place) return;
         if (
           at.sheet !== place.sheet ||

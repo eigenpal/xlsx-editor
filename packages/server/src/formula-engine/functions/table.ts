@@ -41,6 +41,8 @@ export type FunctionArg = StackValue | null;
 
 /** What a function reads besides its arguments. */
 export interface FunctionContext {
+  readonly references?: ReferenceReader;
+  readonly position?: import('../source').CellRef;
   /** The step count and the text count of the run. */
   readonly counter: RunCounter;
   /** Each value of a reference or an array, sparse, one step each (`range-reads.ts`). */

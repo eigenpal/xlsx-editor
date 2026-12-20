@@ -119,6 +119,45 @@ export class DependencyIndex {
     this.#traits.visit(trait, budget.step, accept);
   }
 
+  // Release the prior batch before attaching any new reads. Two
+  // selectors can exchange a large and a small range at the limit.
+  // Never publish the index when a limit interrupted a replacement.
+  *replaceReads(
+    batch: ReadonlyMap<number, Binding['inputs']>,
+    budget: GraphBudget
+  ): Generator<void> {
+    let done = false;
+    let checkpoint = budget.visits;
+    try {
+      for (const id of batch.keys()) {
+        this.#link(id, this.formula(id), false, budget);
+        if (budget.visits - checkpoint >= 2048) {
+          yield;
+          budget.check();
+          checkpoint = budget.visits;
+        }
+      }
+      for (const [id, inputs] of batch) {
+        const prior = this.formula(id);
+        let edges = prior.edges - prior.spans.length - Number(prior.anywhere);
+        for (const input of prior.inputs) edges -= input.areas.length;
+        for (const input of inputs) edges += input.areas.length;
+        if (edges > this.limits.references - this.#edges) throw new GraphStopped('references');
+        const current: Binding = { ...prior, inputs, edges, spans: [], anywhere: false };
+        this.#link(id, current, true, budget);
+        this.#formulas.set(id, current);
+        if (budget.visits - checkpoint >= 2048) {
+          yield;
+          budget.check();
+          checkpoint = budget.visits;
+        }
+      }
+      done = true;
+    } finally {
+      if (!done) this.#usable = false;
+    }
+  }
+
   /** Release every old binding before sizing a batch. Keep ids at surviving positions. */
   detach(at: CellRef, keepId: boolean, budget: GraphBudget) {
     this.#check();

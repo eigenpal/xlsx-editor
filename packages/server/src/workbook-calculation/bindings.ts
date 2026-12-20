@@ -49,6 +49,7 @@ export interface Binding extends GraphFormula {
   readonly spans: readonly SheetSpan[];
   readonly anywhere: boolean;
   readonly volatile: boolean;
+  readonly selective: boolean;
   readonly structure: boolean;
   readonly format: boolean;
   readonly visibility: boolean;
@@ -60,6 +61,28 @@ export interface Binding extends GraphFormula {
 // references (18.17.7.167 and 18.17.7.245) must never be treated as
 // constants. Record potential readers even for calls outside the current
 // execution subset. Registration here grants no evaluation capability.
+// These calls can return a reference or skip an argument. An edit
+// can change the selected reads (ECMA-376 Part 1, 18.17.7.147,
+// 18.17.7.148, 18.17.7.166, 18.17.7.167 and 18.17.7.245).
+const SELECTIVE = new Set([
+  'IF',
+  'IFERROR',
+  'IFNA',
+  'IFS',
+  'SWITCH',
+  'CHOOSE',
+  'INDEX',
+  'INDIRECT',
+  'OFFSET',
+  // A lookup can select one value from a range that contains the
+  // formula itself (18.17.7.143, 18.17.7.204 and 18.17.7.343).
+  'VLOOKUP',
+  'HLOOKUP',
+  'LOOKUP',
+  'MATCH',
+  'XMATCH',
+  'XLOOKUP',
+]);
 const VOLATILE = new Set([
   'NOW',
   'TODAY',
@@ -124,6 +147,7 @@ export function bindings(inputs: FormulaInputs, templates: FormulaTemplates, bud
     const master = available ? inputs.master?.(ref) : undefined;
     if (master) budget.charge('graph-references', 1);
     names = [];
+    let selective = false;
     let volatile = false,
       structure = false,
       format = false,
@@ -133,6 +157,7 @@ export function bindings(inputs: FormulaInputs, templates: FormulaTemplates, bud
         budget.step();
         if (node.kind === 'structured') structure = true;
         if (node.kind !== 'call') continue;
+        if (SELECTIVE.has(node.name)) selective = true;
         if (VOLATILE.has(node.name)) volatile = true;
         if (STRUCTURAL.has(node.name)) structure = true;
         if (node.name === 'CELL') format = true;
@@ -152,6 +177,7 @@ export function bindings(inputs: FormulaInputs, templates: FormulaTemplates, bud
       names,
       master,
       volatile,
+      selective,
       structure,
       format,
       visibility,

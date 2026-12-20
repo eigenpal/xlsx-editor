@@ -46,9 +46,17 @@ import {
   type Limit,
 } from './engine-limits';
 import { evaluateTree } from './evaluate';
-import { buildFormulaGraph, formulaAt, reachFormulas, type FormulaGraph } from './graph';
+import {
+  buildFormulaGraph,
+  formulaAt,
+  reachFormulas,
+  type FormulaGraph,
+  type GraphFormula,
+  type FormulaInput,
+} from './graph';
 import { nameResolver } from './names';
 import { rangeReader, type FormulaSourceCell } from './range-reads';
+import type { FunctionEntry } from './functions';
 import type { CellRef, CellSource, SheetId } from './source';
 
 /** The options of a run. `now` is the local time as a serial date-time (18.17.4.1). */
@@ -138,7 +146,7 @@ function run(
     const id = idOf(ref);
     results.set(
       id,
-      evaluateCell(source, graph, id, counter, now, (input, cell, subject) => {
+      evaluateCell(source, graph.formulas[id]!, counter, now, (input, cell, subject) => {
         const other = formulaAt(graph, input);
         if (other !== undefined && reached.has(other)) {
           const result = results.get(other);
@@ -174,15 +182,20 @@ type InputRead = (
 ) => OperandValue | Unsupported | undefined;
 
 /** The result of one cell of `order`. */
-function evaluateCell(
+// Connected runs provide each prerequisite and record the precise reads.
+// Only the isolated runner above may fall back to a stored input.
+export function evaluateCell(
   source: CellSource,
-  graph: FormulaGraph,
-  id: number,
+  formula: GraphFormula,
   counter: RunCounter,
   now: number | undefined,
-  read: InputRead
+  read: InputRead,
+  connected?: {
+    readonly functions: ReadonlyMap<string, FunctionEntry>;
+    readonly observe?: ((input: FormulaInput) => void) | undefined;
+    readonly pending?: (input: CellRef) => boolean;
+  }
 ): FormulaResult {
-  const formula = graph.formulas[id]!;
   if (!formula.available) return unsupported('outside-subset', 'unreached-sheet');
   if (formula.type === 'array') return unsupported('outside-subset', 'array-formula');
   if (formula.type === 'dataTable') return unsupported('outside-subset', 'data-table');
@@ -197,6 +210,8 @@ function evaluateCell(
     col,
     counter,
     name: names.resolve,
+    ...(connected?.observe ? { observe: connected.observe } : {}),
+    ...(connected?.pending ? { pending: connected.pending } : {}),
     input: (ref, cell, subject) => {
       const value = read(ref, cell, subject);
       if (value !== undefined) return value;
@@ -211,7 +226,7 @@ function evaluateCell(
     col,
     counter,
     references: reader,
-    dynamicRanges: formula.dynamicRanges,
+    ...(connected ? { functions: connected.functions } : { dynamicRanges: formula.dynamicRanges }),
     ...(now === undefined ? {} : { now }),
   });
   if ('status' in result) throw new CapReached(result.cap);

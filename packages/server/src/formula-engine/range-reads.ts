@@ -68,6 +68,10 @@ export interface ReadWork {
 }
 
 export interface RangeReadOptions {
+  /** Report even an empty area. A later write there changes a reader. */
+  readonly observe?: (input: import('./graph').FormulaInput) => void;
+  /** Distinguish a missing prerequisite from a settled refusal. */
+  readonly pending?: (input: CellRef) => boolean;
   readonly source: CellSource;
   /** The formula cell. */
   readonly sheet: SheetId;
@@ -187,6 +191,11 @@ export function rangeReader(options: RangeReadOptions): RangeReader {
   ): OperandValue | Unsupported => {
     // One step for the read, and one for each code unit that the source processes for it.
     counter.step(1 + (source.pendingCodeUnits?.(sheet, row, col) ?? 0));
+    options.observe?.({
+      sheet,
+      areas: [{ top: row, bottom: row, left: col, right: col }],
+      start: 0,
+    });
     work.cellReads += 1;
     return inputOf(sheet, row, col, source.cell(sheet, row, col), prefix);
   };
@@ -329,10 +338,35 @@ export function rangeReader(options: RangeReadOptions): RangeReader {
         work.positions += 1;
         const input = position.input;
         const v = inputOf(value.sheet, row, col, input, area.prefix);
-        if (v.kind === 'unsupported') return v;
-        // A visit that gives `false` stops the read: no later position is taken.
-        if (visit(v, row, col) === false) return undefined;
+        // A missing prerequisite can hide many later formulas. Schedule
+        // the whole area provisionally so discovery does not take a pass
+        // per cell. A settled refusal or a real match still stops early.
+        if (
+          v.kind === 'unsupported' &&
+          input.kind === 'formula' &&
+          options.pending?.({ sheet: value.sheet, row, col })
+        ) {
+          options.observe?.({ sheet: value.sheet, areas: [area], start: 0 });
+          return v;
+        }
+        if (v.kind === 'unsupported' || visit(v, row, col) === false) {
+          // An exact lookup can stop early (18.17.7.204 and 18.17.7.343).
+          // Include gaps before the match. A later formula cannot create
+          // a cycle through a key that the search never read.
+          if (options.observe) {
+            const areas =
+              col === area.right
+                ? [{ ...area, bottom: row }]
+                : [
+                    ...(row > area.top ? [{ ...area, bottom: row - 1 }] : []),
+                    { ...area, top: row, bottom: row, right: col },
+                  ];
+            options.observe({ sheet: value.sheet, areas, start: 0 });
+          }
+          return v.kind === 'unsupported' ? v : undefined;
+        }
       }
+      options.observe?.({ sheet: value.sheet, areas: [area], start: 0 });
     }
     return undefined;
   };

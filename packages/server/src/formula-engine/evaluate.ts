@@ -107,6 +107,7 @@ export interface ReferenceReader {
 
 /** What one evaluation reads: the formula cell, the counter of the run, and the reference side. */
 export interface EvalContext {
+  readonly functions?: ReadonlyMap<string, FunctionEntry>;
   readonly sheet: SheetId;
   readonly row: number;
   readonly col: number;
@@ -348,7 +349,7 @@ export function evaluateValue(
       return;
     }
     if (node.kind === 'call') {
-      const entry = callEntry(node);
+      const entry = callEntry(node, context.functions);
       // A call that the engine does not calculate has its value now, and reads no argument.
       if (!('start' in entry)) {
         values.push(entry);
@@ -356,6 +357,8 @@ export function evaluateValue(
       }
       const references = context.references;
       const functionContext: FunctionContext = {
+        references,
+        position: { sheet: context.sheet, row: context.row, col: context.col },
         counter: context.counter,
         values: (value, visit) => references.values(value, visit),
         kind: argument,

@@ -26,6 +26,7 @@ export interface GraphRevision {
   /** Changed formula identities, not the number of input or result cells. */
   readonly invalidated: ReadonlySet<number>;
   readonly removed: readonly CellRef[];
+  readonly retired: readonly number[];
   readonly route: 'cold' | 'rebuild' | 'patch';
 }
 
@@ -56,6 +57,7 @@ function* patch(
   const refs: CellRef[] = [];
   const edits: Replacement[] = [];
   const removed: CellRef[] = [];
+  const retired: number[] = [];
   const affected = new Set<number>();
   const add = (id: number) => {
     affected.add(id);
@@ -151,6 +153,7 @@ function* patch(
       affected.delete(edit.before);
       dirty.delete(edit.before);
       removed.push(edit.at);
+      retired.push(edit.before);
     }
   }
   const update = index.editor(inputs, budget);
@@ -180,6 +183,7 @@ function* patch(
     dirty,
     invalidated: affected,
     removed,
+    retired,
     route: 'patch',
   };
 }
@@ -213,6 +217,17 @@ export class RevisionGraph {
   }
 
   /** Only a successful publication removes work. Old jobs cannot acknowledge a newer edit. */
+  discard(frame: GraphRevision) {
+    if (frame === this.#ready) {
+      this.#ready = undefined;
+      this.#dirty.clear();
+    }
+  }
+  defer(frame: GraphRevision, ids: Iterable<number>) {
+    if (frame !== this.#ready) return false;
+    for (const id of ids) this.#dirty.add(id);
+    return true;
+  }
   acknowledge(frame: GraphRevision, verified: Iterable<number>) {
     if (frame !== this.#ready) return false;
     for (const id of verified) this.#dirty.delete(id);
@@ -291,6 +306,7 @@ export class RevisionGraph {
           dirty,
           invalidated: new Set(dirty),
           removed: [],
+          retired: [],
           route: previous || rebuild ? 'rebuild' : 'cold',
         };
       }

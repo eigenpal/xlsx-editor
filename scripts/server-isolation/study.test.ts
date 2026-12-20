@@ -156,9 +156,22 @@ describe('study refusals before any host change', () => {
     string,
     (c: Ctx) => { argv?: string[]; extra?: Partial<FakeOptions>; prep?: () => void },
   ][] = [
-    ['kind-unavailable', (c) => ({ argv: c.argv().map((a) => (a === 'limits' ? 'formula' : a)) })],
+    ['source-missing', (c) => ({ argv: c.argv().map((a) => (a === 'limits' ? 'formula' : a)) })],
     ['cases-unknown', (c) => ({ argv: c.argv(['--case', 'stress']) })],
     ['cases-unknown', (c) => ({ argv: c.argv(['--case', 'cpu', '--case', 'cpu']) })],
+    // The formula study needs both passes: either case alone is refused before any host change.
+    ...(['normal', 'slowdown-4x'] as const).map((one): [string, (c: Ctx) => { argv: string[] }] => [
+      'cases-incomplete',
+      (c) => ({ argv: c.argv(['--case', one]).map((a) => (a === 'limits' ? 'formula' : a)) }),
+    ]),
+    [
+      'cases-unknown',
+      (c) => ({
+        argv: c
+          .argv(['--case', 'normal', '--case', 'cpu'])
+          .map((a) => (a === 'limits' ? 'formula' : a)),
+      }),
+    ],
     ['source-missing', (c) => ({ prep: () => rmSync(join(c.root, limits.payload)) })],
     ['source-missing', (c) => ({ prep: () => rmSync(join(c.root, limits.supervisor)) })],
     [

@@ -120,8 +120,9 @@ describe('the bundle builder', () => {
       study: 'limits',
     });
     expect(parseStudyBuildArgs(['out', '--study', 'formula'])).toEqual({
-      ok: false,
-      reason: 'study-unavailable',
+      ok: true,
+      outDir: 'out',
+      study: 'formula',
     });
     for (const kind of ['../x', 'scripts/server-limits/study.ts', '__proto__'])
       expect(parseStudyBuildArgs(['out', '--study', kind])).toEqual({
@@ -137,10 +138,13 @@ describe('the bundle builder', () => {
       expect(parseStudyBuildArgs(bad)).toMatchObject({ ok: false });
   });
 
-  test('refuses a reserved kind or a missing study source before it writes', async () => {
+  test('builds both study bundles and refuses unknown kinds before writing', async () => {
     const base = mkdtempSync(join(tmpdir(), 'isolation-bundles-'));
     try {
-      await expect(buildStudyBundles(join(base, 'reserved'), 'formula')).rejects.toThrow(
+      const formula = await buildStudyBundles(join(base, 'formula'), 'formula');
+      expect(Object.keys(formula).sort()).toEqual(['gate', 'payload', 'study']);
+      expect(readFileSync(formula.gate.file, 'utf8')).toContain('createGateMeter');
+      await expect(buildStudyBundles(join(base, 'reserved'), 'unknown' as never)).rejects.toThrow(
         'study-unavailable'
       );
       expect(existsSync(join(base, 'reserved'))).toBe(false);

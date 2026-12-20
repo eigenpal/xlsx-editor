@@ -82,6 +82,7 @@ import {
   resolveEngineLimits,
   type EngineCap,
   type EngineLimits,
+  type EngineWork,
   type Limit,
 } from './engine-limits';
 import {
@@ -193,6 +194,16 @@ export function formulaAt(graph: FormulaGraph, ref: CellRef): number | undefined
 class BuildCounter {
   private readonly used = new Map<EngineCap, number>();
   constructor(private readonly limits: EngineLimits) {}
+
+  snapshot(): EngineWork {
+    return {
+      'formula-cells': this.used.get('formula-cells') ?? 0,
+      'build-code-units': this.used.get('build-code-units') ?? 0,
+      'graph-references': this.used.get('graph-references') ?? 0,
+      'run-steps': 0,
+      'text-code-units': 0,
+    };
+  }
 
   charge(cap: 'formula-cells' | 'build-code-units' | 'graph-references', units: number): void {
     const max =
@@ -532,7 +543,7 @@ function staticReader(source: CellSource, counter: BuildCounter) {
 export function buildFormulaGraph(
   source: CellSource,
   limits?: Partial<EngineLimits>
-): { status: 'done'; graph: FormulaGraph } | Limit {
+): { status: 'done'; graph: FormulaGraph; work: EngineWork } | Limit {
   const counter = new BuildCounter(resolveEngineLimits(limits));
   try {
     const reader = staticReader(source, counter);
@@ -631,6 +642,7 @@ export function buildFormulaGraph(
     return {
       status: 'done',
       graph: { formulas, positions, entries, references, anywhere, rank },
+      work: counter.snapshot(),
     };
   } catch (error) {
     if (error instanceof CapReached) return { status: 'limit', cap: error.cap };

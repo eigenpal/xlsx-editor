@@ -19,6 +19,7 @@ import {
   isStudyKind,
   makeStudyConfig,
   readStudyConfig,
+  caseRefusal,
   selectCases,
 } from './study-envelope';
 
@@ -69,13 +70,13 @@ const config = () =>
 const clone = () => JSON.parse(JSON.stringify(config()));
 
 describe('the study kinds', () => {
-  test('are a frozen allowlist with one available kind and a reserved one', () => {
+  test('are a frozen allowlist for limits and formula workloads', () => {
     expect(Object.keys(STUDY_KINDS)).toEqual(['limits', 'formula']);
     expect(
       Object.isFrozen(STUDY_KINDS) && Object.isFrozen(limits) && Object.isFrozen(limits.cases)
     ).toBe(true);
     expect(availableKind('limits')).toBe(limits);
-    expect(availableKind('formula')).toBeNull();
+    expect(availableKind('formula')).toBe(STUDY_KINDS.formula);
     expect(limits).toMatchObject({
       supervisor: 'scripts/server-limits/study.ts',
       payload: 'scripts/server-limits/payload.ts',
@@ -92,6 +93,21 @@ describe('the study kinds', () => {
     expect(selectCases(limits, ['cleanup', 'memory'])).toEqual(['memory', 'cleanup']);
     expect(selectCases(limits, ['memory', 'memory'])).toBeNull();
     expect(selectCases(limits, ['memory', 'stress'])).toBeNull();
+    expect(caseRefusal(limits, ['memory'])).toBeNull();
+  });
+
+  test('refuse a subset of a kind that needs every case', () => {
+    const formula = STUDY_KINDS.formula;
+    expect(formula.completeCases).toBe(true);
+    expect(selectCases(formula, [])).toEqual(['normal', 'slowdown-4x']);
+    expect(selectCases(formula, ['slowdown-4x', 'normal'])).toEqual(['normal', 'slowdown-4x']);
+    for (const one of ['normal', 'slowdown-4x']) {
+      expect(caseRefusal(formula, [one])).toBe('cases-incomplete');
+      expect(selectCases(formula, [one])).toBeNull();
+    }
+    expect(caseRefusal(formula, ['normal', 'normal'])).toBe('cases-unknown');
+    expect(caseRefusal(formula, ['normal', 'stress'])).toBe('cases-unknown');
+    expect('completeCases' in STUDY_KINDS.limits).toBe(false);
   });
 
   test('expect the exact kernel files of a slice', () => {
@@ -116,7 +132,7 @@ describe('the study configuration', () => {
       ['malformed', (c) => (c.extra = 1)],
       ['malformed', (c) => delete c.limits],
       ['schema', (c) => (c.schema = 'server-study-config/2')],
-      ['kind', (c) => (c.kind = 'formula')],
+      ['cases', (c) => (c.kind = 'formula')],
       ['kind', (c) => (c.kind = '__proto__')],
       ['cases', (c) => (c.cases = [])],
       ['cases', (c) => (c.cases = ['cleanup', 'memory'])],

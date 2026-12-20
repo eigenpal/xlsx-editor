@@ -86,22 +86,19 @@ export interface AvailableStudyKind {
   readonly evidenceSchema: string;
   /** The fixed synthetic cases, in catalog order. A case outside it is refused. */
   readonly cases: readonly string[];
+  /**
+   * Every run needs every case, and a request for a subset is refused before any host change.
+   * The formula study needs it: its slowdown pass repeats the windows of its normal pass, and its
+   * evidence check requires both passes in order.
+   */
+  readonly completeCases?: true;
   /** Keep the test-only worker meter in the bundles. */
   readonly testMeter: boolean;
   /** Wall-clock limit of the supervisor scope. */
   readonly timeoutMs: number;
 }
 
-export interface ReservedStudyKind {
-  readonly available: false;
-  readonly supervisor: string;
-  readonly payload: string;
-}
-
-/**
- * The allowlist of study kinds. A kind gets an entry here in the change that adds its sources.
- * `formula` is reserved for workbook-formulas task 7.1 and refused until its entry is complete.
- */
+/** Each study names a built-in supervisor, payload and measured profile. */
 export const STUDY_KINDS = Object.freeze({
   limits: Object.freeze({
     available: true,
@@ -126,10 +123,18 @@ export const STUDY_KINDS = Object.freeze({
     timeoutMs: 900_000,
   } satisfies AvailableStudyKind),
   formula: Object.freeze({
-    available: false,
+    available: true,
     supervisor: 'scripts/bench/calc-graph/study.ts',
     payload: 'scripts/bench/calc-graph/payload.ts',
-  } satisfies ReservedStudyKind),
+    profileModule: 'scripts/bench/calc-graph/profile.ts',
+    catalogModule: 'scripts/bench/calc-graph/cases.ts',
+    profileId: 'calc-graph/design-d6/1',
+    evidenceSchema: 'calc-graph-evidence/1',
+    cases: Object.freeze(['normal', 'slowdown-4x']),
+    completeCases: true,
+    testMeter: true,
+    timeoutMs: 600_000,
+  } satisfies AvailableStudyKind),
 });
 export type StudyKind = keyof typeof STUDY_KINDS;
 
@@ -138,21 +143,35 @@ export const isStudyKind = (name: unknown): name is StudyKind =>
 
 /** The kind entry when it is complete, else null. */
 export function availableKind(kind: StudyKind): AvailableStudyKind | null {
-  const spec: AvailableStudyKind | ReservedStudyKind = STUDY_KINDS[kind];
-  return spec.available ? spec : null;
+  return isStudyKind(kind) ? STUDY_KINDS[kind] : null;
 }
 
 /**
- * The requested cases: each one in the kind list, no repeat, returned in catalog order. No
- * request means every case. Null refuses the request.
+ * Why a case request is refused, or null: a repeated case or one outside the kind list is
+ * unknown; a subset of a kind with `completeCases` is incomplete. No request means every case.
+ */
+export function caseRefusal(
+  spec: AvailableStudyKind,
+  requested: readonly string[]
+): 'cases-unknown' | 'cases-incomplete' | null {
+  if (requested.length === 0) return null;
+  if (new Set(requested).size !== requested.length) return 'cases-unknown';
+  if (!requested.every((c) => spec.cases.includes(c))) return 'cases-unknown';
+  if (spec.completeCases === true && requested.length !== spec.cases.length)
+    return 'cases-incomplete';
+  return null;
+}
+
+/**
+ * The requested cases, returned in catalog order. No request means every case. Null refuses the
+ * request (`caseRefusal`).
  */
 export function selectCases(
   spec: AvailableStudyKind,
   requested: readonly string[]
 ): readonly string[] | null {
+  if (caseRefusal(spec, requested) !== null) return null;
   if (requested.length === 0) return [...spec.cases];
-  if (new Set(requested).size !== requested.length) return null;
-  if (!requested.every((c) => spec.cases.includes(c))) return null;
   return spec.cases.filter((c) => requested.includes(c));
 }
 

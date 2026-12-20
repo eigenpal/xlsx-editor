@@ -38,4 +38,4 @@ Each task changes the expected values of its cases in `scripts/fixtures/calc-cas
 
 ## 7. Benchmark
 
-- [ ] 7.1 Require enforced CPU and memory limits for the benchmark at its caps. Add `scripts/bench/calc-graph-bench.ts` and its `bench:calc-graph` script in `package.json`: a build at its caps, and a run at the step cap for each kind of step. Set the caps of `packages/server/src/formula-engine/engine-limits.ts` from its times, by design D6. Record the times in the pull request.
+- [x] 7.1 Require enforced CPU and memory limits for the benchmark at its caps. Add `scripts/bench/calc-graph-bench.ts` and its `bench:calc-graph` script in `package.json`: a build at its caps, and a run at the step cap for each kind of step. Set the caps of `packages/server/src/formula-engine/engine-limits.ts` from its times, by design D6. Record the times in the pull request.

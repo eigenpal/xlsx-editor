@@ -38,6 +38,7 @@ import { drawingBlocker, moveDrawing } from './drawing.ts';
 import { moveHyperlinkTargets, withoutDeletedHyperlinks } from './hyperlink-rels.ts';
 import { longSheetNameBlocker, sheetMentions, workbookBlocker } from './blockers.ts';
 import { sheetVerdict, type CheckNeedles } from './sheet-verdicts.ts';
+import { linkedScans } from './drawing-links.ts';
 import { sheetIndex } from '../workbook/sheet-index.ts';
 import { isAlternateContent, wrappedDefinedNames, wrappedTextProblem } from './wrapped-formulas.ts';
 import { countWork } from '../work-probe.ts';
@@ -170,8 +171,14 @@ export function structureBlocker(pkg: XlsxPackage, sheet: string): OpRejection |
   const wb = workbookBlocker(pkg, index, needles);
   if (wb) return wb;
   // Each worksheet in tab order: its first sheet index problem, then its blocker. A sheet whose
-  // inputs did not change since an earlier check reuses that verdict (`sheet-verdicts.ts`).
-  const check: CheckNeedles = { needles, key: JSON.stringify([entry.name, names]) };
+  // inputs did not change since an earlier check reuses that verdict (`sheet-verdicts.ts`). The
+  // scans of the parts that drawings link to are kept for this check (`drawing-links.ts`).
+  const check: CheckNeedles = {
+    needles,
+    key: JSON.stringify([entry.name, names]),
+    scanned: linkedScans(),
+    checked: new Map(),
+  };
   for (const other of index.sheets) {
     const part = other.kind === 'worksheet' ? xmlPartOf(pkg, other.partName) : undefined;
     if (!part) continue;
@@ -217,7 +224,12 @@ export function applyStructure(pkg: XlsxPackage, op: StructuralOp): OpResult {
     const rels = isTarget ? withoutDeletedHyperlinks(pkg, part, moved, links.rels) : links.rels;
     if (rels) parts.set(rels.partName, { kind: 'xml', partName: rels.partName, xml: rels });
     if (isTarget) {
-      const drawing = moveDrawing(pkg, part, edit);
+      // The worksheets, so a drawing part that another sheet shows is not moved (12.3.8).
+      const sheets = index.sheets.flatMap((s) => {
+        const p = s.kind === 'worksheet' ? xmlPartOf(pkg, s.partName) : undefined;
+        return p ? [[s.name, p] as const] : [];
+      });
+      const drawing = moveDrawing(pkg, part, edit, sheets);
       if (isRefusal(drawing)) return { ok: false, rejection: drawing };
       if (drawing && xmlPartOf(pkg, drawing.partName) !== drawing)
         parts.set(drawing.partName, { kind: 'xml', partName: drawing.partName, xml: drawing });

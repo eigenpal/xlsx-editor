@@ -17,7 +17,8 @@
 //   So does a child of `x:sheetData` or of a row that is not a typed row or cell (a row or a
 //   cell inside `mc:AlternateContent`), because the edit rewrites typed cells only.
 // - The workbook: macros first (a macro project or a macro sheet, `macroBlocker`), then chart
-//   and pivot parts (they can refer to any sheet), a sheet part that is not
+//   and pivot parts (they can refer to any sheet; a chart also by its relationship type,
+//   `chart-links.ts`), a sheet part that is not
 //   a worksheet, a relationship of the workbook or of the package to a part outside an
 //   allowlist (`WORKBOOK_RELS`, `PACKAGE_RELS`), for example connections, volatile
 //   dependencies, or revisions, and a workbook element outside an allowlist that names the
@@ -51,6 +52,10 @@ import { child } from '../package/query.ts';
 import { sheetNameKey, type SheetEntry, type WorkbookIndex } from '../workbook/workbook-index.ts';
 import type { OpRejection, StructureSubject, StructureSubjectKind } from '../store/ops.ts';
 import { blocked } from './sheet-cells.ts';
+import { chartLinkedParts } from './chart-links.ts';
+import { LINK_REFUSALS, linkedScans, opaqueLink, scanOnce } from './drawing-links.ts';
+import type { LinkedScans } from './drawing-links.ts';
+import { macroBlocker } from './macro-blocker.ts';
 import { MAX_SHEET_NAME } from './sheet-refs.ts';
 import { isAlternateContent } from './wrapped-formulas.ts';
 
@@ -126,19 +131,6 @@ const WORKBOOK_RELS = new Set<string>([
   'http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml',
   'http://schemas.openxmlformats.org/officeDocument/2006/relationships/sheetMetadata',
 ]);
-
-/**
- * The relationship from a macro-enabled workbook to its macro part. ECMA-376 does not define it.
- * The macro code can name any sheet or cell, and the editor never reads or rewrites it, so the
- * part refuses every edit that moves or renames a reference, with the subject kind `macros`.
- */
-const MACRO_REL = 'http://schemas.microsoft.com/office/2006/relationships/vbaproject';
-/** The relationship types of a macro sheet, folded: the sheet and its international form. */
-const MACRO_SHEET_RELS: ReadonlySet<string> = new Set(
-  ['xlmacrosheet', 'xlintlmacrosheet'].map(
-    (t) => `http://schemas.microsoft.com/office/2006/relationships/${t}`
-  )
-);
 
 /**
  * Package relationships (ECMA-376 Part 2) whose targets hold no cell reference: the properties
@@ -367,6 +359,8 @@ const ENTITY: Readonly<Record<string, string>> = {
 /** Whether a spelling of `needles` holds a character outside ASCII. */
 const nonAscii = (needles: SheetMentions): boolean => rangeSets(needles).nonAscii;
 
+export type Finding = 'mention' | 'unchecked' | undefined;
+
 /** Whether decoded XML text declares an encoding other than UTF-8 or UTF-16. */
 function foreignEncoding(text: string): boolean {
   const decl = /^\uFEFF?\s*<\?xml\s[^>]{0,200}?encoding\s*=\s*["']([^"']{1,40})["']/.exec(text);
@@ -377,14 +371,14 @@ function foreignEncoding(text: string): boolean {
 
 /**
  * Whether the text of a part that the reader keeps as bytes (a table, a query table, or a
- * legacy drawing) names the sheet. The bytes are decoded as XML text, and the predefined and
- * numeric character references are resolved, so `&apos;My sheet&apos;!` reads as
+ * legacy drawing) names the sheet (`mention`). The bytes are decoded as XML text, and the
+ * predefined and numeric character references are resolved, so `&apos;My sheet&apos;!` reads as
  * `'My sheet'!`. When the sheet name holds non-ASCII characters, bytes that do not decode
- * cleanly or that declare another encoding count as a mention, so the edit is refused. With
- * `strict`, bytes that do not decode count as a mention for every name: they are not text, so
- * the scan cannot read them (a macro part, an embedded package).
+ * cleanly or that declare another encoding count as a mention that cannot be checked
+ * (`unchecked`), so the edit is refused. With `strict`, so do bytes that are not text for every
+ * name (a macro part, an embedded package). Undefined when the bytes do not name the sheet.
  */
-function bytesMention(bytes: Uint8Array, needles: SheetMentions, strict = false): boolean {
+export function bytesMention(bytes: Uint8Array, needles: SheetMentions, strict = false): Finding {
   const utf16 =
     bytes[0] === 0xff && bytes[1] === 0xfe
       ? 'utf-16le'
@@ -397,27 +391,27 @@ function bytesMention(bytes: Uint8Array, needles: SheetMentions, strict = false)
   } catch {
     // Bytes that are not valid in the encoding: a name with non-ASCII characters cannot be
     // found with certainty, so the part counts as a mention.
-    if (strict || nonAscii(needles)) return true;
+    if (strict || nonAscii(needles)) return 'unchecked';
     text = new TextDecoder(utf16).decode(bytes);
   }
   // A declared encoding other than UTF-8 or UTF-16 (a legacy VML part can declare one) spells
   // non-ASCII characters in other bytes, so such a name counts as a mention.
-  if ((strict || nonAscii(needles)) && foreignEncoding(text)) return true;
+  if ((strict || nonAscii(needles)) && foreignEncoding(text)) return 'unchecked';
   // A NUL character is not XML text: in strict mode, the bytes are not text (UTF-16 with no
   // byte order mark, or a binary format).
-  if (strict && text.includes('\u0000')) return true;
+  if (strict && text.includes('\u0000')) return 'unchecked';
   // The text as it is, and the text as an XML reader reads it: comments and processing
   // instructions hold no reference, and a CDATA section is text, so `Sh<![CDATA[eet3]]>!A1`
   // and `Sheet<!--x-->3!A1` read as `Sheet3!A1`. Either one that names the sheet refuses.
   // A strict scan does not expand the entities of a document type declaration.
-  if (strict && text.includes('<!DOCTYPE')) return true;
+  if (strict && text.includes('<!DOCTYPE')) return 'unchecked';
   // An XML reader also reads a literal tab, line feed, or carriage return in an attribute
   // value as a space (XML 1.0, 3.3.3), so each text is read with that change too.
-  const read = withoutMarkup(text);
-  const spaced = (t: string) => t.replace(/\r\n|[\t\n\r]/g, ' ');
-  for (const t of new Set([text, read, spaced(text), spaced(read)]))
-    if (textMentions(withReferences(t), needles)) return true;
-  return false;
+  const spaced = (t: string) => withReferences(t.replace(/\r\n|[\t\n\r]/g, ' '));
+  const reads = [withReferences(text), spaced(text)];
+  reads.push(withoutMarkup(text, withReferences), withoutMarkup(text, spaced));
+  for (const t of new Set(reads)) if (textMentions(t, needles)) return 'mention';
+  return undefined;
 }
 
 /** XML text with its predefined and numeric character references resolved. */
@@ -436,29 +430,33 @@ const MARKUP: readonly (readonly [string, string, boolean])[] = [
 ];
 
 /**
- * XML text without its comments and processing instructions, and with each CDATA section
- * replaced by its text. One pass in linear time: a search for an end starts after its opener,
- * and when an end is missing, the rest stays as it is.
+ * XML text without comments and processing instructions. `decode` reads each run of text outside
+ * them on its own, and a CDATA section stays literal: `<![CDATA[&amp;]]>` reads as `&amp;`, as in
+ * a chart formula (`c:f`, ECMA-376 Part 1, 21.2.2.65). One pass in linear time: a search for an
+ * end starts after its opener, and when an end is missing, the rest is one run.
  */
-function withoutMarkup(text: string): string {
+function withoutMarkup(text: string, decode: (run: string) => string): string {
   let out = '';
+  let run = '';
   let at = 0;
   while (at < text.length) {
     const lt = text.indexOf('<', at);
     if (lt < 0) break;
-    out += text.slice(at, lt);
+    run += text.slice(at, lt);
     const kind = MARKUP.find(([open]) => text.startsWith(open, lt));
     const end = kind ? text.indexOf(kind[1], lt + kind[0].length) : -1;
     if (!kind || end < 0) {
-      if (kind) return out + text.slice(lt);
-      out += '<';
+      if (kind) return out + decode(run + text.slice(lt));
+      run += '<';
       at = lt + 1;
       continue;
     }
+    out += decode(run);
+    run = '';
     if (kind[2]) out += text.slice(lt + kind[0].length, end);
     at = end + kind[1].length;
   }
-  return out + text.slice(at);
+  return out + decode(run + text.slice(at));
 }
 
 /** Whether the text or the attribute values of an element name a sheet. Bounded by depth. */
@@ -503,10 +501,10 @@ export function cellsOrNamesMention(
 }
 
 /** Whether a part names the sheet: an XML tree, or bytes read as XML text. */
-function partMentions(part: PackagePart, needles: SheetMentions, strict = false): boolean {
+export function partMentions(part: PackagePart, needles: SheetMentions, strict = false): boolean {
   return part.kind === 'xml'
     ? mentions(part.xml.root, needles)
-    : bytesMention(part.bytes, needles, strict);
+    : bytesMention(part.bytes, needles, strict) !== undefined;
 }
 
 /**
@@ -561,13 +559,17 @@ function untypedCellMention(
   return undefined;
 }
 
-/** The first element or part of a worksheet that refuses the edit, or undefined. */
+/**
+ * The first element or part of a worksheet that refuses the edit, or undefined. `scanned` keeps
+ * the scans of linked parts across the sheets of one operation.
+ */
 export function sheetBlocker(
   pkg: XlsxPackage,
   part: XmlPart,
   sheetName: string,
   target: boolean,
-  needles: SheetMentions
+  needles: SheetMentions,
+  scanned: LinkedScans = linkedScans()
 ): OpRejection | undefined {
   for (const node of part.root.children) {
     if (node.type !== 'element') continue;
@@ -584,7 +586,8 @@ export function sheetBlocker(
   }
   if (!target)
     return (
-      untypedCellMention(part, sheetName, needles) ?? linkingBlocker(pkg, part, sheetName, needles)
+      untypedCellMention(part, sheetName, needles) ??
+      linkingBlocker(pkg, part, sheetName, needles, scanned)
     );
   for (const rel of relationshipsOf(pkg, part.partName)) {
     if (SHEET_RELS.has(rel.type)) continue;
@@ -599,28 +602,46 @@ export function sheetBlocker(
 
 /**
  * The first drawing, VML drawing, or control property part of another sheet that names the
- * edited sheet, or undefined. A part that the reader keeps as bytes is read as XML text.
+ * edited sheet, or undefined. A part that the reader keeps as bytes is read as XML text. The
+ * parts and targets that such a part relates to are read too (`drawing-links.ts`).
  */
 function linkingBlocker(
   pkg: XlsxPackage,
   part: XmlPart,
   sheetName: string,
-  needles: SheetMentions
+  needles: SheetMentions,
+  scanned: LinkedScans
 ): OpRejection | undefined {
+  const strict = (p: PackagePart) => partMentions(p, needles, true);
+  // A part that the strict scan accepts without a name in its text cannot be read (`unchecked`).
+  const unchecked = (p: PackagePart) =>
+    p.kind !== 'xml' && bytesMention(p.bytes, needles, true) === 'unchecked';
+  const scan = scanOnce(scanned, {
+    part: strict,
+    text: (t) => textMentions(t, needles),
+    unchecked,
+  });
   for (const rel of relationshipsOf(pkg, part.partName)) {
     const linked = linkedPartOf(pkg, rel);
     if (!linked) continue;
     const kind = LINKING_RELS.get(rel.type)!;
-    const hit =
-      linked.kind === 'xml'
-        ? mentions(linked.xml.root, needles)
-        : bytesMention(linked.bytes, needles);
-    if (hit)
-      return blocked(
-        `${rel.target} (${part.partName})`,
-        'it links a shape or a control to the edited sheet, and the editor does not move the link',
-        { kind, name: sheetName }
-      );
+    let found = scanned.linked.get(linked);
+    if (found === undefined) {
+      const hit =
+        linked.kind === 'xml'
+          ? mentions(linked.xml.root, needles)
+          : bytesMention(linked.bytes, needles) !== undefined;
+      // The parts and targets that it reaches can name the sheet too. Kept for the operation,
+      // with each distinct part name that the scan looked up (`sheet-verdicts.ts`).
+      const reads = new Set<string>();
+      found = hit || (opaqueLink(pkg, linked.partName, scan, (n) => reads.add(n)) ?? false);
+      scanned.linked.set(linked, found);
+      scanned.reads.set(linked, [...reads]);
+    }
+    if (!found) continue;
+    const why = LINK_REFUSALS[found === true ? 'link' : found.confirmed ? 'content' : 'unchecked'];
+    const subject = found === true ? `${rel.target} (${part.partName})` : found.subject;
+    return blocked(subject, why.detail, { kind: 'kind' in why ? why.kind : kind, name: sheetName });
   }
   return undefined;
 }
@@ -633,6 +654,8 @@ export function linkedPartOf(pkg: XlsxPackage, rel: Relationship): PackagePart |
   return LINKING_RELS.has(rel.type) && rel.target ? pkg.parts.get(rel.target) : undefined;
 }
 
+export { macroBlocker };
+
 /** The first workbook element or part that refuses the edit, or undefined. */
 export function workbookBlocker(
   pkg: XlsxPackage,
@@ -640,35 +663,6 @@ export function workbookBlocker(
   needles: SheetMentions
 ): OpRejection | undefined {
   return workbookPartBlocker(pkg, index) ?? workbookMentionBlocker(pkg, index, needles);
-}
-
-/**
- * The refusal of an edit in a workbook that holds macros, with `reason`, or undefined. Macro code
- * can name any cell or sheet, and can read a sheet by its position; the editor never rewrites it.
- * A workbook holds macros when it has a workbook relationship of the macro project type, or a
- * macro sheet: a sheet whose relationship has a macro sheet type, or whose part has a content
- * type of the `macrosheet` family. The schema defines `CT_Macrosheet` (sml.xsd), but no part
- * clause defines its content type or these relationship types, so they are matched by name.
- * ECMA-376 Part 2, 6.5.3.4 compares relationship types with case; the match here folds ASCII
- * case on purpose, so it refuses more, never less.
- */
-export function macroBlocker(
-  pkg: XlsxPackage,
-  index: WorkbookIndex,
-  reason: string
-): OpRejection | undefined {
-  const rels = relationshipsOf(pkg, index.mainPart);
-  const rel = rels.find((r) => asciiFold(r.type) === MACRO_REL);
-  if (rel) return blocked(rel.target ?? rel.type, reason, { kind: 'macros' });
-  const sheetRels = new Set(
-    rels.filter((r) => MACRO_SHEET_RELS.has(asciiFold(r.type))).map((r) => r.id)
-  );
-  const sheet = index.sheets.find(
-    (s) =>
-      (s.relId !== undefined && sheetRels.has(s.relId)) ||
-      (s.partName && asciiFold(contentTypeOf(pkg, s.partName) ?? '').includes('macrosheet'))
-  );
-  return sheet ? blocked(sheet.name, reason, { kind: 'macros' }) : undefined;
 }
 
 /**
@@ -705,6 +699,16 @@ export function workbookPartBlocker(
     return blocked(pivotSheet.name, 'a pivot table can refer to any sheet', {
       kind: 'pivot-table',
     });
+  // A chart whose content type does not say so is found by its relationship (`chart-links.ts`).
+  const linked = chartLinkedParts(pkg)[0];
+  if (linked !== undefined)
+    return blocked(
+      sheetNames.get(linked) ?? linked,
+      'a chart or pivot part can refer to any sheet',
+      {
+        kind: 'chart',
+      }
+    );
   for (const sheet of index.sheets)
     if (sheet.kind === 'other' && sheet.partName)
       return blocked(sheet.name, 'a sheet that is not a worksheet can refer to any sheet', {
@@ -806,6 +810,8 @@ function opaqueContent(pkg: XlsxPackage, index: WorkbookIndex): OpaqueContent {
     else if (type.includes('pivot') && !type.includes('pivotCacheRecords'))
       parts.set(name, { kind: 'pivot-table' });
   }
+  for (const name of chartLinkedParts(pkg))
+    if (!parts.has(name)) parts.set(name, { kind: 'chart' });
   for (const sheet of index.sheets)
     if (sheet.kind === 'other' && sheet.partName && !parts.has(sheet.partName))
       parts.set(sheet.partName, { kind: 'other-sheet', name: sheet.name });

@@ -218,6 +218,31 @@ function parsedAnchors(root: Element): readonly ParsedAnchor[] {
   return out;
 }
 
+/**
+ * The object element of the anchor at `index` (`DrawingLayout.index`) of a drawing part, or
+ * undefined. A binary search over the anchors that `sheetDrawings` reads, so a caller with the
+ * visible drawings pays for those only.
+ */
+export function drawingObjectAt(
+  pkg: XlsxPackage,
+  drawingPart: string,
+  index: number
+): Element | undefined {
+  const part = xmlPartOf(pkg, drawingPart);
+  if (!part || part.root.ns !== NS.xdr || part.root.local !== 'wsDr') return undefined;
+  const anchors = parsedAnchors(part.root);
+  let lo = 0;
+  let hi = anchors.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const at = anchors[mid]!.index;
+    if (at === index) return anchors[mid]!.object;
+    if (at < index) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return undefined;
+}
+
 /** The drawing part of a worksheet (`x:drawing/@r:id`), or undefined. */
 export function drawingPartOf(
   pkg: XlsxPackage,

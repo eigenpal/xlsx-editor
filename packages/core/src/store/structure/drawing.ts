@@ -6,15 +6,17 @@
 // - `xdr:twoCellAnchor` with `@editAs` (`ST_EditAs`) `twoCell` (the default): `xdr:from` and
 //   `xdr:to` move with their cells, so the object moves and resizes.
 // - `xdr:oneCellAnchor`: `xdr:from` moves with its cell; `xdr:ext` keeps the size.
-// - `xdr:absoluteAnchor`: no cell position, so it does not change.
+// - `xdr:absoluteAnchor`: no cell position, so it does not change. A shape in it that links to
+//   a cell still refuses the edit, as below.
 // - `xdr:twoCellAnchor` with `@editAs` `oneCell` or `absolute` keeps its size or position in
 //   points, which needs column widths in the store lane; the edit is refused when it would move
 //   such an anchor.
 //
 // A corner in a deleted band goes to the start of the first row or column after it. An
 // insertion that pushes a corner past the grid is refused. An anchor inside a
-// markup-compatibility wrapper moves like any other. A shape linked to a cell (`@textlink`) and
-// a relationship to a part other than an image or a hyperlink refuse the edit.
+// markup-compatibility wrapper moves like any other. A shape linked to a cell
+// (`xdr:sp/@textlink`, 20.5.2.29) in any anchor, a relationship to a part other than an image or
+// a hyperlink, and a hyperlink with a location (`#A1`) refuse the edit.
 //
 // A drawing part that the reader keeps as bytes, or that is not a `xdr:wsDr`, has anchors that
 // the edit cannot read, so it refuses every structural edit and every resize of the sheet
@@ -34,17 +36,16 @@
 import type { Element, Node, XmlPart } from '../package/tree.ts';
 import { attr, child, textOf } from '../package/query.ts';
 import { NS, REL } from '../package/namespaces.ts';
-import {
-  partOf,
-  relationshipsOf,
-  relsPartName,
-  relTarget,
-  type XlsxPackage,
-} from '../package/package.ts';
+import { partOf, relsPartName, type XlsxPackage } from '../package/package.ts';
 import { IdSource, textNode } from '../store/tree-edit.ts';
 import type { OpRejection } from '../store/ops.ts';
 import { axisLimit, movePosition, type AxisEdit } from './axis.ts';
 import { blocked, gridFull } from './sheet-cells.ts';
+import { isLocation, writtenRelationships } from './drawing-links.ts';
+import { writtenTarget, writtenTargetName } from '../drawing-preview/written-relationships.ts';
+
+// Defined as `true` in the package build, so the count of `drawingRefWork` is dead code there.
+declare const __XLSX_SHIPPING__: true | undefined;
 
 /** What a drawing refusal names, for user text. */
 const DRAWING = { kind: 'drawing' } as const;
@@ -108,8 +109,11 @@ function linksCell(el: Element, depth = 0): boolean {
 }
 
 function moveAnchor(ids: IdSource, e: AxisEdit, el: Element, subject: string): Moved {
-  if (el.kind === 'absoluteAnchor') return el;
+  // `xdr:sp/@textlink` (20.5.2.29) is a formula that links the text of the shape to cell data.
+  // The anchor does not decide what it names: a shape in an absolute anchor that links to a
+  // moved cell refuses the edit, as one in a cell anchor does.
   if (linksCell(el)) return blocked(subject, 'a shape takes its text from a cell', DRAWING);
+  if (el.kind === 'absoluteAnchor') return el;
   const editAs = attr(el, 'editAs') ?? 'twoCell';
   const out: Node[] = [];
   let changed = false;
@@ -159,34 +163,141 @@ function moveChildren(
 }
 
 /**
- * The drawing part of a worksheet: its tree, the name of a part that cannot be read (kept as
- * bytes, or not a `xdr:wsDr`), or undefined when the sheet relates to no drawing part.
+ * The drawing of a worksheet: the tree of its part, a part that cannot be read, or undefined
+ * when the sheet relates to no drawing part. `unknown` marks a drawing whose part is not known,
+ * so it can be any part; otherwise `unread` is the name of a part that is kept as bytes or is
+ * not a `xdr:wsDr`.
  */
-function sheetDrawing(
-  pkg: XlsxPackage,
-  sheet: XmlPart
-): { readonly part: XmlPart } | { readonly unread: string } | undefined {
-  const relId = attr(child(sheet.root, 'x:drawing'), 'r:id');
-  const found = partOf(pkg, relId ? relTarget(pkg, sheet.partName, relId) : undefined);
+type SheetDrawing =
+  { readonly part: XmlPart } | { readonly unread: string; readonly unknown?: true } | undefined;
+
+/**
+ * The drawing part of a worksheet (`sheetDrawing`, below).
+ *
+ * `x:drawing/@r:id` (18.3.1.36) is resolved through the relationships as written
+ * (`written-relationships.ts`), where each `Id` is compared after its XML white space collapses
+ * (Part 2, 6.5.3.4). So `Id=" rIdDrawing "` names the drawing that `r:id="rIdDrawing"` names,
+ * and the edit moves or refuses its anchors. A relationships part that cannot be read, two
+ * relationships with the id, or one that is not valid make the drawing one that cannot be read.
+ * `r:id` is `ST_RelationshipId` (22.8.2.1), an `xsd:string` whose white space is kept, so a
+ * padded `r:id` such as `" rIdDrawing "` can match a relationship as written or after the
+ * collapse. Its drawing is not known, and it cannot be read.
+ */
+function drawingOf(pkg: XlsxPackage, sheet: XmlPart, relId: string): SheetDrawing {
+  const unknown = { unread: relsPartName(sheet.partName), unknown: true } as const;
+  if (relId !== relId.trim()) return unknown;
+  const rels = writtenRelationships(pkg, sheet.partName);
+  if (!rels) return unknown;
+  const same = rels.byId.get(relId) ?? [];
+  // No relationship has the id: the sheet relates to no drawing part, as before.
+  if (same.length === 0) return undefined;
+  const rel = same[0]!;
+  if (same.length > 1 || !rel.valid) return unknown;
+  if (rel.external) return undefined;
+  const found = partOf(pkg, writtenTarget(pkg, sheet.partName, rel));
   if (!found) return undefined;
   if (found.kind !== 'xml' || found.xml.root.kind !== 'wsDr') return { unread: found.partName };
   return { part: found.xml };
 }
 
+/** The most `x:drawing` elements that `sheetDrawing` reads: more than one is already one too many. */
+const MAX_DRAWING_REFS = 8;
+
+/** The deepest nesting of wrappers that the walk of `drawingRefs` follows. */
+const MAX_WRAP_LEVELS = 8;
+
+/** The most elements inside wrappers that one walk of `drawingRefs` visits. */
+const MAX_WRAP_VISITS = 256;
+
+/**
+ * The elements inside wrappers that `drawingRefs` visits, over all walks. Not document state:
+ * tests reset it and read it. The count sits behind `typeof __XLSX_SHIPPING__ === 'undefined'`,
+ * so a shipped build never counts.
+ */
+export const drawingRefWork = { visits: 0 };
+
+/**
+ * The `r:id` of each `x:drawing` of a worksheet, or undefined when the walk passes a limit.
+ *
+ * A consumer can read an `x:drawing` that a wrapper holds (Markup Compatibility, ECMA-376
+ * Part 3): a branch (`mc:Choice`, `mc:Fallback`) of an `mc:AlternateContent` (7.5), also nested,
+ * or an element of an ignorable namespace whose content a `mc:ProcessContent` declaration
+ * (7.3) keeps, also with a `*` local name. So the walk enters every element that is not in the
+ * SpreadsheetML namespace, whatever its declarations: each branch, each wrapper, at any depth up
+ * to `MAX_WRAP_LEVELS`. It never enters a SpreadsheetML element, such as `x:sheetData`, so its
+ * work does not grow with the cells. Inside wrappers, it visits at most `MAX_WRAP_VISITS`
+ * elements. A walk past a limit gives undefined: the drawing of the sheet is then not known.
+ */
+function drawingRefs(root: Element): string[] | undefined {
+  const refs: string[] = [];
+  let visits = 0;
+  let over = false;
+  const walk = (el: Element, depth: number): void => {
+    for (const n of el.children) {
+      if (over) return;
+      if (n.type !== 'element') continue;
+      if (depth > 0) {
+        visits += 1;
+        if (typeof __XLSX_SHIPPING__ === 'undefined') drawingRefWork.visits += 1;
+        if (visits > MAX_WRAP_VISITS) {
+          over = true;
+          return;
+        }
+      }
+      if (n.ns === NS.x) {
+        if (n.local !== 'drawing') continue;
+        refs.push(attr(n, 'r:id') ?? '');
+        over = refs.length > MAX_DRAWING_REFS;
+        continue;
+      }
+      if (depth >= MAX_WRAP_LEVELS) {
+        over = true;
+        return;
+      }
+      walk(n, depth + 1);
+    }
+  };
+  walk(root, 0);
+  return over ? undefined : refs;
+}
+
+/**
+ * The drawing part of a worksheet, from every `x:drawing` of the sheet that a consumer can read
+ * (`drawingRefs`). `CT_Worksheet` holds at most one `x:drawing`, so a consumer can read any of
+ * them. When they do not all give the same drawing, or the walk passes a limit, the drawing is
+ * not known, and it cannot be read. A sheet with no `x:drawing` relates to no drawing part.
+ */
+function sheetDrawing(pkg: XlsxPackage, sheet: XmlPart): SheetDrawing {
+  const unknown = { unread: sheet.partName, unknown: true } as const;
+  const refs = drawingRefs(sheet.root);
+  if (!refs) return unknown;
+  // An `x:drawing` with no `r:id` is not valid: its drawing is not known too.
+  const found = refs.map((relId) => (relId ? drawingOf(pkg, sheet, relId) : unknown));
+  const out = found[0];
+  for (const d of found)
+    if ((d && 'unknown' in d) || !sameDrawing(out, d)) return d && 'unknown' in d ? d : unknown;
+  return out;
+}
+
+/** Whether two results of `drawingOf` name the same drawing. */
+function sameDrawing(a: SheetDrawing, b: SheetDrawing): boolean {
+  if (!a || !b) return a === b;
+  if ('part' in a) return 'part' in b && a.part === b.part;
+  return 'unread' in b && a.unread === b.unread;
+}
+
 /**
  * Why the drawing part of a worksheet refuses every structural edit of the sheet, whatever rows
  * or columns it names, or undefined: the part cannot be read, its relationships part is kept as
- * bytes, or it relates to a part other than an image or a hyperlink.
+ * bytes, or it relates to a part other than an image or a hyperlink, or to a hyperlink with a
+ * location.
  */
 export function drawingBlocker(pkg: XlsxPackage, sheet: XmlPart): OpRejection | undefined {
   return drawingRefusal(pkg, sheetDrawing(pkg, sheet));
 }
 
 /** `drawingBlocker` for the drawing that `sheetDrawing` gives. */
-function drawingRefusal(
-  pkg: XlsxPackage,
-  drawing: ReturnType<typeof sheetDrawing>
-): OpRejection | undefined {
+function drawingRefusal(pkg: XlsxPackage, drawing: SheetDrawing): OpRejection | undefined {
   if (!drawing) return undefined;
   if ('unread' in drawing)
     return blocked(drawing.unread, 'the drawing part cannot be read', DRAWING);
@@ -195,17 +306,36 @@ function drawingRefusal(
   const rels = partOf(pkg, relsPartName(name));
   if (rels && rels.kind !== 'xml')
     return blocked(rels.partName, 'the relationships of the drawing part cannot be read', DRAWING);
-  for (const rel of relationshipsOf(pkg, name))
-    if (rel.type !== REL.image && rel.type !== REL.hyperlink)
-      return blocked(rel.target ?? name, 'a drawing object can refer to cells', DRAWING);
+  // The relationships as written: the reader drops a target that it cannot resolve, and such a
+  // relationship still holds what the file says. A hyperlink with a location (`#A1`) names a cell
+  // that the edit can move, and the edit does not move it (`drawing-links.ts`).
+  const written = writtenRelationships(pkg, name);
+  // A relationships part with another root or another child cannot be read either.
+  if (!written)
+    return blocked(
+      rels?.partName ?? relsPartName(name),
+      'the relationships of the drawing part cannot be read',
+      DRAWING
+    );
+  for (const rel of written.list)
+    if (!rel.valid || (rel.type !== REL.image && (rel.type !== REL.hyperlink || isLocation(rel))))
+      return blocked(
+        isLocation(rel) ? `${rel.target} (${name})` : (writtenTargetName(pkg, name, rel) ?? name),
+        'a drawing object can refer to cells',
+        DRAWING
+      );
   return undefined;
 }
 
-/** The moved drawing part of a worksheet, the part unchanged, undefined, or the refusal. */
+/**
+ * The moved drawing part of a worksheet, the part unchanged, undefined, or the refusal.
+ * `sheets` are the worksheets of the workbook, with their names, for `sharedDrawing`.
+ */
 export function moveDrawing(
   pkg: XlsxPackage,
   sheet: XmlPart,
-  e: AxisEdit
+  e: AxisEdit,
+  sheets: readonly (readonly [string, XmlPart])[] = []
 ): XmlPart | undefined | OpRejection {
   const drawing = sheetDrawing(pkg, sheet);
   const refusal = drawingRefusal(pkg, drawing);
@@ -215,7 +345,47 @@ export function moveDrawing(
   const ids = new IdSource(part);
   const root = moveChildren(ids, e, part.root, part.partName, 0);
   if (isRefusal(root)) return root;
-  return root === part.root ? part : { partName: part.partName, root, nextId: ids.next };
+  if (root === part.root) return part;
+  return (
+    sharedDrawing(pkg, sheet, part, sheets) ?? { partName: part.partName, root, nextId: ids.next }
+  );
+}
+
+/**
+ * The refusal of an edit that moves the anchors of a drawing part that another worksheet shows
+ * too, or undefined. A Drawings part holds the layout of the drawing elements on its worksheet,
+ * one Drawings part for each worksheet (ECMA-376 Part 1, 12.3.8). An anchor (`CT_Marker`) names
+ * cells of the sheet that shows it, so a move for the edited sheet would also move the objects
+ * of the other sheet, where no cell moved. Each sheet is resolved through `x:drawing/@r:id`
+ * (18.3.1.36) as `sheetDrawing` resolves it. A sheet whose drawing relationship cannot be read
+ * can name the part, so it refuses too. An edit that leaves every anchor as it is keeps the part
+ * unchanged, and `moveDrawing` does not call this check.
+ */
+function sharedDrawing(
+  pkg: XlsxPackage,
+  edited: XmlPart,
+  part: XmlPart,
+  sheets: readonly (readonly [string, XmlPart])[]
+): OpRejection | undefined {
+  for (const [name, sheet] of sheets) {
+    if (sheet.partName === edited.partName) continue;
+    const other = sheetDrawing(pkg, sheet);
+    if (!other) continue;
+    if ('part' in other) {
+      if (other.part.partName === part.partName)
+        return blocked(
+          `${part.partName} (${sheet.partName})`,
+          `the sheet ${JSON.stringify(name)} shows the same drawing part, and the edit does not move its cells`,
+          DRAWING
+        );
+    } else if (other.unknown)
+      return blocked(
+        other.unread,
+        `the drawing of the sheet ${JSON.stringify(name)} cannot be read, so it can show the same drawing part`,
+        DRAWING
+      );
+  }
+  return undefined;
 }
 
 /**

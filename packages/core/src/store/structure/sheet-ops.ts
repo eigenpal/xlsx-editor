@@ -32,7 +32,8 @@
 // end of one (`sheet-range-blocked`), when the sheet to delete has a relationship other than a
 // hyperlink, its own printer settings, images, or a Drawings part that holds only pictures and
 // shapes, when a custom workbook view shows the sheet to delete, and
-// when a delete would leave no visible sheet (`last-sheet`). A chart or pivot part, a sheet that
+// when a delete would leave no visible sheet (`last-sheet`). A move is also refused when a chart
+// part holds a range across sheets (`chart-links.ts`). A chart or pivot part, a sheet that
 // is not a worksheet, or a workbook relationship outside the allowlist refuses a rename and a
 // delete of each sheet of the opened file, and of an added sheet only when it names that sheet
 // (`sheetEditBlocker`).
@@ -89,8 +90,14 @@ import {
   sheetMentions,
   workbookMentionBlocker,
   macroBlocker,
+  partMentions,
+  bytesMention,
+  type Finding,
   type SheetMentions,
 } from './blockers.ts';
+import { chartPartMentioning } from './chart-links.ts';
+import { addSpanCheck, spanCheck } from './sheet-spans.ts';
+import { linkedScans, type LinkedScans } from './drawing-links.ts';
 import { rewriteSheetPrefixes, sheetNameProblem, type PrefixEdit } from './sheet-refs.ts';
 import { workbookCallsSheetFunction } from './sheet-functions.ts';
 import { moveHyperlinkTargets } from './hyperlink-rels.ts';
@@ -240,10 +247,11 @@ function mentionBlocker(
 ): OpRejection | undefined {
   const wb = workbookMentionBlocker(pkg, index, needles, skip);
   if (wb) return wb;
+  const scanned: LinkedScans = linkedScans();
   for (const sheet of index.sheets) {
     if (sheet.kind !== 'worksheet' || sheet.partName === skip) continue;
     const part = xmlPartOf(pkg, sheet.partName);
-    const b = part ? sheetBlocker(pkg, part, sheet.name, false, needles) : undefined;
+    const b = part ? sheetBlocker(pkg, part, sheet.name, false, needles, scanned) : undefined;
     if (b) return b;
   }
   return undefined;
@@ -507,6 +515,67 @@ function namedPartKeys(pkg: XlsxPackage, types: XmlPart, mainPart: string): Set<
 const ORDER_REASON =
   'the macros of the workbook can read a sheet by its position, and the editor does not change them';
 
+/**
+ * The refusal for a chart range across sheets (`chart-links.ts`), read strictly: bytes that are
+ * not text count. A sheet add or move can change the sheets that such a range spans. A chart
+ * part that cannot be read as text holds no known range: its refusal has `causeUnreadable`.
+ */
+function chartRangeBlocker(
+  pkg: XlsxPackage,
+  index: WorkbookIndex,
+  ranges: SheetMentions = sheetRangeMentions(index)
+): OpRejection | undefined {
+  // What the scan found in the chart that it names: the name, or bytes that are not text.
+  const seen: { found: Finding } = { found: undefined };
+  const chart = chartPartMentioning(pkg, (part) => {
+    seen.found =
+      part.kind !== 'xml'
+        ? bytesMention(part.bytes, ranges, true)
+        : partMentions(part, ranges)
+          ? 'mention'
+          : undefined;
+    return seen.found !== undefined;
+  });
+  if (!chart) return undefined;
+  if (seen.found === 'unchecked')
+    return {
+      ...blocked(chart, 'the editor cannot check the chart for a range across sheets', {
+        kind: 'chart',
+      }),
+      code: 'sheet-range-blocked',
+      causeUnreadable: true,
+    };
+  return {
+    ...blocked(chart, 'a chart range across sheets would span other sheets', { kind: 'chart' }),
+    code: 'sheet-range-blocked',
+  };
+}
+
+/**
+ * The refusal for content that holds a range across sheets (`Data:Third!A1`), or undefined. A
+ * sheet move, or a sheet add between two sheets, can change the sheets that such a range spans,
+ * and the editor does not rewrite it: the workbook, a worksheet, a part that a drawing links to
+ * (`drawing-links.ts`), or a chart (`chart-links.ts`). Each refusal has the code
+ * `sheet-range-blocked`.
+ */
+function rangeSpanBlocker(pkg: XlsxPackage, index: WorkbookIndex): OpRejection | undefined {
+  // Content that the op does not read refuses any sheet range: its span is not known.
+  const long = longSheetNameBlocker(index);
+  if (long) return long;
+  const ranges = sheetRangeMentions(index);
+  const blocker = mentionBlocker(pkg, index, ranges);
+  if (blocker) return { ...blocker, code: 'sheet-range-blocked' };
+  return chartRangeBlocker(pkg, index, ranges);
+}
+
+/**
+ * Add a worksheet named `name` at the position `at` of the sheet list.
+ *
+ * Refusals: `bad-position` for a position outside the list; a macro refusal, because macros can
+ * read a sheet by its position; a name refusal for a name that is not valid or already used;
+ * and `sheet-range-blocked` for a position between two sheets while a range across sheets
+ * exists (`rangeSpanBlocker`). A sheet added at either end never falls inside such a range.
+ */
 function addSheet(pkg: XlsxPackage, name: string, at: number): OpResult {
   const c = context(pkg);
   if (isRefusal(c)) return { ok: false, rejection: c };
@@ -517,6 +586,19 @@ function addSheet(pkg: XlsxPackage, name: string, at: number): OpResult {
   if (macros) return { ok: false, rejection: macros };
   const problem = sheetNameProblem(name, index);
   if (problem) return { ok: false, rejection: problem };
+  // A formula or a defined name with a range across sheets keeps its text, and the new sheet
+  // falls inside its span when it goes after the first end and not after the last. The same
+  // check reads the typed cell formulas here and the defined names in `editWorkbook`. A sheet
+  // added at either end falls inside no range, so no text is read for it, as before this check:
+  // a defined name whose text cannot be read does not refuse an append or a prepend.
+  const middle = at > 0 && at < sheets.length;
+  const spans: PrefixEdit = { kind: 'move', spanProblem: addSpanCheck(index, at) };
+  if (middle) {
+    const span = rangeSpanBlocker(pkg, index);
+    if (span) return { ok: false, rejection: span };
+    const inside = rewriteSheets(pkg, index, spans);
+    if (isRefusal(inside)) return { ok: false, rejection: inside };
+  }
   const relsName = equivalentPartName(pkg, relsPartName(main.partName));
   const rels = xmlPartOf(pkg, relsName);
   const types = xmlPartOf(pkg, CONTENT_TYPES_PART);
@@ -560,6 +642,7 @@ function addSheet(pkg: XlsxPackage, name: string, at: number): OpResult {
   const wb = editWorkbook({ ...main, nextId: ids.next }, sheets.length, {
     sheets: list,
     position: (old) => (old >= at ? old + 1 : old),
+    ...(middle ? { prefixes: spans } : {}),
   });
   if (isRefusal(wb)) return { ok: false, rejection: wb };
   const relIdsSource = new IdSource(rels);
@@ -838,11 +921,8 @@ function moveSheet(pkg: XlsxPackage, sheet: string, to: number): OpResult {
   if (to === from) return { ok: true, pkg, inverse: [], value: false, formula: false };
   const macros = macroBlocker(pkg, index, ORDER_REASON);
   if (macros) return { ok: false, rejection: macros };
-  // Content that the op does not read refuses any sheet range: its span is not known.
-  const long = longSheetNameBlocker(index);
-  if (long) return { ok: false, rejection: long };
-  const blocker = mentionBlocker(pkg, index, sheetRangeMentions(index));
-  if (blocker) return { ok: false, rejection: { ...blocker, code: 'sheet-range-blocked' } };
+  const span = rangeSpanBlocker(pkg, index);
+  if (span) return { ok: false, rejection: span };
   const order = sheets.map((_, i) => i);
   order.splice(from, 1);
   order.splice(to, 0, from);
@@ -860,50 +940,6 @@ function moveSheet(pkg: XlsxPackage, sheet: string, to: number): OpResult {
   // A call such as `SHEET()` or `INDIRECT("Sheet1!A1")` can read the new order.
   const stale = workbookCallsSheetFunction(pkg, index);
   return result(pkg, new Map([[wb.partName, xml(wb)]]), { value: stale, formula: false });
-}
-
-/**
- * The check of a move for a sheet range: why the set of sheets between its ends changes, or
- * why its ends change order in the tab list, or undefined. A range whose end names no sheet
- * spans nothing before and after. A range whose end names two sheets without case
- * (`twinBlocker`) is refused, because its span is not known.
- */
-function spanCheck(
-  index: WorkbookIndex,
-  newPosition: ReadonlyMap<number, number>
-): (first: string, last: string) => string | undefined {
-  const at = (key: string): number | null | undefined => {
-    const list = sheetsByKey(index, key);
-    return list.length > 1 ? null : list[0]?.index;
-  };
-  const seen = new Map<string, string | undefined>();
-  return (first, last) => {
-    const key = `${first}\u0000${last}`;
-    if (seen.has(key)) return seen.get(key);
-    const a = at(first);
-    const b = at(last);
-    let reason: string | undefined;
-    if (a === null || b === null)
-      reason = 'an end of the sheet range names more than one sheet without case';
-    else if (a !== undefined && b !== undefined) {
-      const before = (p: number) => p >= Math.min(a, b) && p <= Math.max(a, b);
-      const na = newPosition.get(a)!;
-      const nb = newPosition.get(b)!;
-      const after = (p: number) => p >= Math.min(na, nb) && p <= Math.max(na, nb);
-      // A swap of the ends in tab order keeps the span, but no evidence shows that a workbook
-      // with the swapped text opens, so it is refused too.
-      if (a !== b && a < b !== na < nb)
-        reason = `the move changes which end of the sheet range ${first}:${last} comes first`;
-      else
-        for (const s of index.sheets)
-          if (before(s.index) !== after(newPosition.get(s.index)!)) {
-            reason = `the move changes the sheets that the sheet range ${first}:${last} spans`;
-            break;
-          }
-    }
-    seen.set(key, reason);
-    return reason;
-  };
 }
 
 /**

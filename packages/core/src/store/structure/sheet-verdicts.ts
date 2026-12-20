@@ -15,16 +15,30 @@
 // - the edited sheet and the sheet names in tab order, which make the needles (`sheetMentions`);
 // - the relationships of the part as `relationshipsOf` resolves them: type and target, which the
 //   relationship rule and `linkingBlocker` read;
-// - for another sheet, each linked part (`linkedPartOf`), by identity.
+// - for another sheet, each linked part (`linkedPartOf`), by identity, and each part name that
+//   the scan of the parts that it links to looked up (`drawing-links.ts`, `LinkedScans.reads`),
+//   with the part that `partOf` finds for it, by identity, or none.
 // A sheet with a different input is checked again in full. Nothing here changes the order of
 // the sheets or of the rules: `structureBlocker` still returns the first refusal in tab order.
 //
 // The cache is a `WeakMap` on the part, so it holds no document state past the part, and it
 // holds each linked part through a `WeakRef`. Each part keeps at most `VERDICTS_PER_PART`
 // verdicts, one for each edited sheet that was asked about.
+//
+// The inputs of a linked part are one record (`LinkedRead`) for each distinct part in one check
+// (`LinkedScans.records`). The verdicts of every sheet that links the part keep a reference to
+// that record, and a check compares each record with the package once (`CheckNeedles.checked`).
+// So the weak references and the comparisons are linear in the distinct parts that the scans
+// read, and in the relationships of each sheet, never in their product: many sheets that link
+// one drawing, or many relationships of one sheet to one drawing, share one record. A record
+// also outlives its check: a later check reuses it for the same part when it holds the same
+// names and each still finds the same part, so a sheet that an edit changed shares the record of
+// the sheets that it did not change, in any revision. Each part keeps at most
+// `RECORDS_PER_PART` such records.
 
 import type { XmlPart } from '../package/tree.ts';
 import {
+  partOf,
   relationshipsOf,
   type PackagePart,
   type Relationship,
@@ -33,6 +47,7 @@ import {
 import type { OpRejection } from '../store/ops.ts';
 import type { SheetIndex } from '../workbook/sheet-index.ts';
 import { linkedPartOf, sheetBlocker, type SheetMentions } from './blockers.ts';
+import { linkedScans, type LinkedRead, type LinkedScans } from './drawing-links.ts';
 import { countWork } from '../work-probe.ts';
 // Defined as `true` in the package build, so each work probe below is dead code there
 // (`work-probe.ts`).
@@ -46,6 +61,16 @@ export interface CheckNeedles {
    * with the stored string, so the next comparisons of the same check compare one reference.
    */
   key: string;
+  /**
+   * The scans of linked parts for this check, shared by its sheets. Absent: each call scans
+   * alone.
+   */
+  readonly scanned?: LinkedScans;
+  /**
+   * The records that this check compared with the package, with the linked part that each one
+   * matched, or null when one of its parts changed. Absent: each call compares alone.
+   */
+  readonly checked?: Map<LinkedRead, PackagePart | null>;
 }
 
 /** One verdict, with the inputs that it read besides the part. */
@@ -54,12 +79,24 @@ interface SheetVerdict {
   readonly name: string;
   readonly target: boolean;
   readonly rels: readonly Relationship[];
-  /** Weak, so a verdict never keeps an earlier revision of a linked part alive. */
-  readonly linked: readonly (WeakRef<PackagePart> | undefined)[];
+  /**
+   * For each relationship, the shared record of the part that it linked, or undefined when it
+   * linked none. Records are weak, so a verdict never keeps an earlier revision of a part alive.
+   */
+  readonly linked: readonly (LinkedRead | undefined)[];
   readonly verdict: OpRejection | undefined;
 }
 
 const VERDICTS_PER_PART = 4;
+
+/**
+ * @internal The work of the records of linked parts, for tests: the records built, the weak
+ * references to parts that they hold, and the parts that checks compared with the package to
+ * reuse a verdict (a linked part and each name that its scan looked up). Tests reset it and read
+ * it. Each count sits behind `typeof __XLSX_SHIPPING__ === 'undefined'`, so a shipped build never
+ * counts.
+ */
+export const linkedRecordWork = { records: 0, refs: 0, lookups: 0 };
 const verdicts = new WeakMap<XmlPart, SheetVerdict[]>();
 
 const sameRels = (a: readonly Relationship[], b: readonly Relationship[]): boolean =>
@@ -72,19 +109,101 @@ const sameRels = (a: readonly Relationship[], b: readonly Relationship[]): boole
       r.external === b[i]!.external
   );
 
+const weak = (p: PackagePart | undefined): WeakRef<PackagePart> | undefined => {
+  if (!p) return undefined;
+  if (typeof __XLSX_SHIPPING__ === 'undefined') linkedRecordWork.refs += 1;
+  return new WeakRef(p);
+};
+
+/** The most records that one linked part keeps across checks, newest first. */
+const RECORDS_PER_PART = VERDICTS_PER_PART;
 /**
- * Whether the kept parts are the current ones. A relationship that named no part matches only
- * one that names none. A released part is not current, so it is a miss: a collected `WeakRef`
- * never equals an absent part.
+ * The records of each linked part across checks and revisions: the scanned ones, newest first,
+ * and the one record of the part without a scan. Keyed weakly by the part, and each record holds
+ * its parts weakly, so neither keeps a part or an earlier revision alive.
  */
-const sameParts = (
-  kept: readonly (WeakRef<PackagePart> | undefined)[],
-  current: readonly (PackagePart | undefined)[]
+const scannedRecords = new WeakMap<PackagePart, LinkedRead[]>();
+const bareRecords = new WeakMap<PackagePart, LinkedRead>();
+
+const sameNames = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((n, i) => n === b[i]);
+
+/**
+ * The record of the linked part `part` in `scanned`: built once for each part in one check, and
+ * shared by every verdict that reads through the part. A record of an earlier check is reused
+ * when it holds the same names and each still finds the same part in `pkg`, so sheets that a
+ * later revision checks again share the record of the sheets that it did not change. Bare and
+ * scanned records stay apart: a bare record says that the verdict read no other part.
+ */
+function recordOf(
+  pkg: XlsxPackage,
+  scanned: LinkedScans,
+  part: PackagePart,
+  checked: Map<LinkedRead, PackagePart | null>
+): LinkedRead {
+  const names = scanned.reads.get(part);
+  const memo = names ? scanned.records : scanned.bare;
+  const known = memo.get(part);
+  if (known) return known;
+  const kept = names ? scannedRecords.get(part) : undefined;
+  let record = names
+    ? kept?.find((r) => sameNames(r.names, names) && current(pkg, r, part, checked))
+    : bareRecords.get(part);
+  if (!record) {
+    if (typeof __XLSX_SHIPPING__ === 'undefined') linkedRecordWork.records += 1;
+    const list = names ?? [];
+    record = { part: weak(part)!, names: list, found: list.map((n) => weak(partOf(pkg, n))) };
+    if (!names) bareRecords.set(part, record);
+    else scannedRecords.set(part, [record, ...(kept ?? [])].slice(0, RECORDS_PER_PART));
+  }
+  memo.set(part, record);
+  return record;
+}
+
+/**
+ * Whether `record` still reads `now` and finds the same part for each of its names. A name that
+ * found no part matches only one that still finds none. A released part is not current, so it
+ * is a miss: a collected `WeakRef` never equals a part. Each record is compared once in a check.
+ */
+function current(
+  pkg: XlsxPackage,
+  record: LinkedRead,
+  now: PackagePart,
+  checked: Map<LinkedRead, PackagePart | null>
+): boolean {
+  let matched = checked.get(record);
+  if (matched === undefined) {
+    if (typeof __XLSX_SHIPPING__ === 'undefined') linkedRecordWork.lookups += 1;
+    const part = record.part.deref();
+    const same =
+      part !== undefined &&
+      record.names.every((name, i) => {
+        if (typeof __XLSX_SHIPPING__ === 'undefined') linkedRecordWork.lookups += 1;
+        const found = partOf(pkg, name);
+        const kept = record.found[i];
+        return kept === undefined
+          ? found === undefined
+          : found !== undefined && kept.deref() === found;
+      });
+    matched = same ? part : null;
+    checked.set(record, matched);
+  }
+  return matched === now;
+}
+
+/** Whether the records of a verdict are the current linked parts, one for each relationship. */
+const sameLinked = (
+  pkg: XlsxPackage,
+  kept: readonly (LinkedRead | undefined)[],
+  now: readonly (PackagePart | undefined)[],
+  checked: Map<LinkedRead, PackagePart | null>
 ): boolean =>
-  kept.length === current.length &&
-  kept.every((p, i) => {
-    const now = current[i];
-    return p === undefined ? now === undefined : now !== undefined && p.deref() === now;
+  kept.length === now.length &&
+  kept.every((record, i) => {
+    const part = now[i];
+    return record === undefined
+      ? part === undefined
+      : part !== undefined && current(pkg, record, part, checked);
   });
 
 /** A frozen refusal, so no caller can change a verdict that a later check returns. */
@@ -111,13 +230,14 @@ export function sheetVerdict(
   const rels = relationshipsOf(pkg, part.partName);
   const linked = target ? [] : rels.map((r) => linkedPartOf(pkg, r));
   const list = verdicts.get(part);
+  const checked = check.checked ?? new Map<LinkedRead, PackagePart | null>();
   const hit = list?.find(
     (v) =>
       v.target === target &&
       v.name === name &&
       v.key === check.key &&
       sameRels(v.rels, rels) &&
-      sameParts(v.linked, linked)
+      sameLinked(pkg, v.linked, linked, checked)
   );
   if (hit) {
     check.key = hit.key;
@@ -125,18 +245,21 @@ export function sheetVerdict(
     return hit.verdict;
   }
   if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('structureSheetVisits');
+  const scanned = check.scanned ?? linkedScans();
   const problem = index.problems[0];
   const verdict = frozen(
     problem
       ? { code: 'invalid-sheet', detail: `${name}: ${problem.code} at ${problem.at ?? '?'}` }
-      : sheetBlocker(pkg, part, name, target, check.needles)
+      : sheetBlocker(pkg, part, name, target, check.needles, scanned)
   );
+  // The record of each linked part, with every name that its scan looked up, in this check or
+  // an earlier sheet of it. Relationships and sheets that link one part share its record.
   const entry: SheetVerdict = {
     key: check.key,
     name,
     target,
     rels,
-    linked: linked.map((p) => (p ? new WeakRef(p) : undefined)),
+    linked: linked.map((p) => (p ? recordOf(pkg, scanned, p, checked) : undefined)),
     verdict,
   };
   const kept = list ? [entry, ...list].slice(0, VERDICTS_PER_PART) : [entry];

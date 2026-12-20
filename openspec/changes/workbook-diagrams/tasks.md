@@ -1,9 +1,9 @@
 ## 1. Preservation and package setup
 
 - [ ] 1.1 Add the `./diagrams` export to `packages/pro`. Verify the EigenPal Pro License, peer core, headers and notices. Test independent import, explicit registration and disposal.
-- [ ] 1.2 Build synthetic chart, chart sheet, diagram, fallback, shared relationship and unknown extension fixtures.
-- [ ] 1.3 Add bounded preview readers in core. Verify unchanged round trips without an optional import.
-- [ ] 1.4 Keep structural refusals until all affected references and anchors have tested typed transformations.
+- [x] 1.2 Build synthetic chart, chart sheet, diagram, fallback, shared relationship and unknown extension fixtures.
+- [x] 1.3 Add bounded preview readers in core. Verify unchanged round trips without an optional import.
+- [x] 1.4 Keep structural refusals until all affected references and anchors have tested typed transformations.
 - [ ] 1.5 Add the full model reader in `./diagrams`. Check shared identities, independent import and disposal.
 
 ## 2. Client preview

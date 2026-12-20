@@ -34,6 +34,10 @@ sh <<'SERVER_CHECK'
 SERVER_CHECK
 ```
 
+## Manual calculation and recovery
+
+Run `bun run test:server-quantity --mode pure` to check the manual quantity case and its diagnostic controls. Use the [isolated procedure](../../../packages/server/README.md#manual-calculation-checks) for the live writer and recovery cases. Require both cases from one run. Reject incomplete evidence, missing links and unexpected work. The pure tests alone cannot establish recovery after worker loss.
+
 ## Checks to add before release
 
 Add the following commands with the corresponding tasks. Run heavy checks one at a time. Use generated synthetic inputs, fixed seeds, a supplied clock and recorded expected results.

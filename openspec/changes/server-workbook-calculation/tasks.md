@@ -24,7 +24,7 @@ Follow the [cross-change order](../workbook-pro-modules/sequence.md). Complete p
 - [x] 3.4 Implement automatic, manual and data table exclusion modes, scoped requests, full calculation and rebuild.
 - [ ] 3.5 Add precision settings, bounded iteration and one-input and two-input data tables. Refuse unverified modes.
 - [ ] 3.6 Add separate independent expected fixtures. Pass the entire incremental comparison in [validation](validation.md), including cycles and unsupported readers.
-- [ ] 3.7 Run the [connected quantity case](../workbook-pro-modules/acceptance.md) through the writer in manual mode. Check two evaluations, save, reopen and recovery.
+- [x] 3.7 Run the [connected quantity case](../workbook-pro-modules/acceptance.md) through the writer in manual mode. Check two evaluations, save, reopen and recovery.
 
 ## 4. Function coverage
 
@@ -73,7 +73,7 @@ Follow the [server diagnostic contract](diagnostics.md) from the first implement
 
 - [x] 8.1 Connect supervisor and worker counters before the first failure harness. Bound recording and survive a blocked diagnostic reader.
 - [x] 8.2 Trace admission, acceptance, retries, history, save copies, writer loss and replay. Verify one receipt and no duplicate mutation.
-- [ ] 8.3 Attribute dirty reasons, reuse, graph visits, formula work and discarded results. Check the manual quantity case and duplicate-reader control.
+- [x] 8.3 Attribute dirty reasons, reuse, graph visits, formula work and discarded results. Check the manual quantity case and duplicate-reader control.
 - [ ] 8.4 Join client, transport and worker records. Verify pending and current frames, queue delay, overlapping inputs, late pages and disposal.
 - [ ] 8.5 Verify peak and retained memory, actual and discarded CPU, bounded reports and independent termination evidence under load.
 - [ ] 8.6 Repeat diagnostic checks for each optional handler. Test shared work, denied reads, projection isolation and combined release of resources.

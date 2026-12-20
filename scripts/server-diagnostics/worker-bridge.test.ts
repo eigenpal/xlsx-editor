@@ -95,6 +95,7 @@ function owner(events: SupervisorEvent[]) {
       launches: 0,
       evictionsStarted: 0,
       workerLosses: 0,
+      workerDiscards: 0,
       savesQueued: 0,
       savesGranted: 0,
       diagnosticEvents: 0,

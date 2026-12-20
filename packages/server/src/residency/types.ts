@@ -109,6 +109,7 @@ export type ResidencyStep =
   | 'save-acquired'
   | 'save-released'
   | 'worker-lost'
+  | 'worker-discarded'
   | 'refused'
   | 'completed';
 

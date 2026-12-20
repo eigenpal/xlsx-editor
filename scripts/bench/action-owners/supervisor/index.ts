@@ -17,8 +17,13 @@ import {
 import { changedFamilies, currentDigests, type Family } from './harness.ts';
 import type { Observation } from './observe.ts';
 import { readScope, scopeFingerprints } from './source.ts';
-import { ALL_SUBJECTS, allSubjectProblems } from './added-subjects.ts';
 import { changedAddedFamilies, currentAddedDigests, type AddedFamily } from './added-harness.ts';
+import { SUPERVISOR_SUBJECTS, supervisorSubjectProblems } from './writer-subjects.ts';
+import {
+  changedWriterFamilies,
+  currentWriterDigests,
+  type WriterFamily,
+} from './writer-harness.ts';
 
 const ROOT = resolve(import.meta.dir, '../../../..');
 
@@ -33,6 +38,7 @@ async function observe(browser: boolean): Promise<{
   faults: string[];
   loaded: Map<Family, string>;
   loadedAdded: Map<AddedFamily, string>;
+  loadedWriter: Map<WriterFamily, string>;
 }> {
   const include = (adapter: 'core' | 'server') => adapter === 'core' || browser;
   const { capsuleChecks, CAPSULE_IDENTITY } = await import('./capsule-checks.ts');
@@ -44,6 +50,8 @@ async function observe(browser: boolean): Promise<{
   const { uploadChecks, UPLOAD_IDENTITY } = await import('./upload-checks.ts');
   const { commandChecks, COMMAND_IDENTITY } = await import('./command-checks.ts');
   const { addedFaultControls, ADDED_FAULTS_IDENTITY } = await import('./added-faults.ts');
+  const { prepareChecks, PREPARE_IDENTITY } = await import('./prepare-checks.ts');
+  const { writerFaultControls, WRITER_FAULTS_IDENTITY } = await import('./writer-faults.ts');
   const loaded = new Map<Family, string>(
     [
       CAPSULE_IDENTITY,
@@ -57,6 +65,9 @@ async function observe(browser: boolean): Promise<{
   const loadedAdded = new Map<AddedFamily, string>(
     [UPLOAD_IDENTITY, COMMAND_IDENTITY, ADDED_FAULTS_IDENTITY].map((i) => [i.family, i.digest])
   );
+  const loadedWriter = new Map<WriterFamily, string>(
+    [PREPARE_IDENTITY, WRITER_FAULTS_IDENTITY].map((i) => [i.family, i.digest])
+  );
   const observations: Observation[] = [
     ...(await capsuleChecks(include)),
     ...(browser ? await gateChecks() : []),
@@ -66,11 +77,17 @@ async function observe(browser: boolean): Promise<{
     ...(await uploadChecks(include)),
     // Every command sink case runs on the `server` adapter.
     ...(include('server') ? await commandChecks() : []),
+    // Every write preparation case runs on the `server` adapter.
+    ...(include('server') ? await prepareChecks() : []),
   ];
-  const faults = [...(await faultControls(include)), ...(await addedFaultControls(include))]
+  const faults = [
+    ...(await faultControls(include)),
+    ...(await addedFaultControls(include)),
+    ...(await writerFaultControls(include)),
+  ]
     .filter((f) => !f.detected)
     .map((f) => `supervisor.fault-undetected.${f.control}`);
-  return { observations, faults, loaded, loadedAdded };
+  return { observations, faults, loaded, loadedAdded, loadedWriter };
 }
 
 /**
@@ -80,7 +97,7 @@ async function observe(browser: boolean): Promise<{
  */
 export async function runChecks(head: Inventory, browser: boolean): Promise<CheckResult> {
   const errors: string[] = [];
-  for (const p of allSubjectProblems(head))
+  for (const p of supervisorSubjectProblems(head))
     errors.push(`supervisor.subject-${p.code}${p.index >= 0 ? `.${p.index}` : ''}`);
 
   let before: ReturnType<typeof readScope>;
@@ -95,7 +112,7 @@ export async function runChecks(head: Inventory, browser: boolean): Promise<Chec
     string,
     { kind: OutcomeEvidence['subject']['kind']; fingerprint: string }
   >();
-  ALL_SUBJECTS.forEach((fixed, index) => {
+  SUPERVISOR_SUBJECTS.forEach((fixed, index) => {
     const s = subjects.get(fixed.id);
     if (!s) return;
     if (executed.get(fixed.id) !== s.fingerprint) {
@@ -109,11 +126,13 @@ export async function runChecks(head: Inventory, browser: boolean): Promise<Chec
   // before the run and after it, or the input digests would name settings that did not run.
   const harnessBefore = currentDigests();
   const addedBefore = currentAddedDigests();
-  const { observations, faults, loaded, loadedAdded } = await observe(browser);
+  const writerBefore = currentWriterDigests();
+  const { observations, faults, loaded, loadedAdded, loadedWriter } = await observe(browser);
   errors.push(...faults);
   const harnessChanged = [
     ...changedFamilies(loaded, harnessBefore, currentDigests()),
     ...changedAddedFamilies(loadedAdded, addedBefore, currentAddedDigests()),
+    ...changedWriterFamilies(loadedWriter, writerBefore, currentWriterDigests()),
   ];
   if (harnessChanged.length > 0)
     return {
@@ -150,7 +169,7 @@ export async function runChecks(head: Inventory, browser: boolean): Promise<Chec
 
   // Every required adapter and state of a bound subject needs a positive observation, and every
   // subject that ran needs a control with another expected outcome.
-  ALL_SUBJECTS.forEach((fixed, index) => {
+  SUPERVISOR_SUBJECTS.forEach((fixed, index) => {
     if (!bound.has(fixed.id)) return;
     const mine = observations.filter((o) => o.id === fixed.id);
     for (const adapter of fixed.adapters) {

@@ -1,0 +1,161 @@
+/*
+Copyright (c) 2026 Eigenpal, Inc. All rights reserved.
+Licensed under the EigenPal Pro Evaluation License 1.0. See LICENSE.md in this package.
+Production use requires a commercial agreement: licensing@eigenpal.com
+*/
+/**
+ * Server design sections 2 and 6, task 2.3. A trusted host attaches this grant boundary to a
+ * dedicated supervisor of editable sessions. It reads as `supervised-reads.ts` does, and it also
+ * sends raw commands to `supervisor.write`. The supervisor owns the writer workers, the journal,
+ * the receipt window and recovery. This adapter never parses a command and never asks for a
+ * calculation. It sees only typed answers, fixed codes and summaries.
+ *
+ * Transport request ordinals of views and writes come from one counter of the attachment. A
+ * write that finds no resident session restores it once, without input, and only when the
+ * restored writer generation is the one of the open. The restored revision can be later than
+ * the one the host knows after an `uncertain` write: the command's base revision then decides.
+ */
+import type { HostAuthority } from '../authority/authority';
+import type { WorkbookSupervisor } from '../supervisor/supervisor';
+import type { WriteResult, WriterAnswer } from '../supervisor/writer-types';
+import type { OpenSummary, ViewPage, ViewQuery } from '../workbook/protocol';
+import { createWorkbookEditAccess, type WorkbookEditAccess } from './access';
+import { attached, cancelled, failure, supervisedPort } from './supervised-reads';
+import { isResourceFailure } from './types';
+import type {
+  BackendKey,
+  BackendWriteRequest,
+  BackendWriteResult,
+  EditBackendFailure,
+  WorkbookEditBackend,
+} from './types';
+
+export type WorkbookEdits = WorkbookEditAccess<OpenSummary, ViewPage, WriterAnswer>;
+type WriteOutcome = BackendWriteResult<WriterAnswer, OpenSummary>;
+
+function writeFailure(result: Extract<WriteResult, { ok: false }>): EditBackendFailure {
+  switch (result.reason) {
+    case 'uncertain':
+    case 'write-capacity':
+    case 'cpu-budget':
+    case 'elapsed-budget':
+    case 'cpu-limit':
+    case 'memory-limit':
+      return result.reason;
+    case 'write-failed':
+      return 'refused';
+    default:
+      return isResourceFailure(result.admission) ? result.admission : failure(result.reason);
+  }
+}
+
+/** A processor that gave one of these codes is closed, and its revision is not current. */
+const CLOSED_PROCESSOR: ReadonlySet<string> = new Set(['closed', 'disposed', 'diverged']);
+
+/**
+ * The revision that a refusal vouches for: the committed one, when the processor still holds the
+ * session and the summary agrees. A closed or diverged processor vouches for none.
+ */
+function refusalRevision(answer: Extract<WriterAnswer, { kind: 'refused' }>, summary: OpenSummary) {
+  if (CLOSED_PROCESSOR.has(answer.code)) return null;
+  return answer.revision === summary.revision ? summary.revision : null;
+}
+
+/**
+ * Checks the answer against the summary. A committed answer needs a passing commit check of
+ * this call. An answer that does not agree with its summary can hide a durable edit, so it is
+ * `uncertain`: the host retries, and the receipt window answers.
+ */
+function outcome(
+  key: BackendKey,
+  result: Extract<WriteResult, { ok: true }>,
+  commitChecked: boolean
+): WriteOutcome {
+  const { answer, summary } = result;
+  const unsure = { ok: false, failure: 'uncertain' } as const;
+  let revision: number | null;
+  switch (answer.kind) {
+    case 'committed':
+      if (!commitChecked || answer.receipt.revision !== summary.revision) return unsure;
+      revision = summary.revision;
+      break;
+    case 'duplicate':
+      if (answer.receipt.revision > summary.revision) return unsure;
+      revision = summary.revision;
+      break;
+    case 'refused':
+      revision = refusalRevision(answer, summary);
+      break;
+    default:
+      return unsure;
+  }
+  return { ok: true, epoch: key.session, revision, answer, summary };
+}
+
+/** Attaches the editable facade. A supervisor has at most one attachment. */
+export function attachWorkbookEdits(
+  host: HostAuthority,
+  supervisor: WorkbookSupervisor
+): WorkbookEdits {
+  if (attached.has(supervisor)) throw new Error('workbook supervisor already attached');
+  const port = supervisedPort(supervisor, true);
+
+  async function write(
+    key: BackendKey,
+    request: BackendWriteRequest,
+    signal: AbortSignal,
+    checkExecution: () => boolean,
+    checkCommit: () => boolean
+  ): Promise<WriteOutcome> {
+    // The facade checks the session at execution right before this call: a close shows there.
+    // A session that a restore found with another writer generation takes no write.
+    if (!port.usable(key)) return { ok: false, failure: 'refused' };
+    const transport = port.nextRequest();
+    if (transport === null) return { ok: false, failure: 'limits' };
+    // Only a commit check that this call passed lets a committed answer through.
+    let commitChecked = false;
+    const commit = (): boolean => {
+      const passed = checkCommit();
+      if (passed) commitChecked = true;
+      return passed;
+    };
+    const send = () =>
+      supervisor.write({
+        ...key,
+        request: transport,
+        generation: request.generation,
+        bytes: request.bytes,
+        signal,
+        checkExecution,
+        checkCommit: commit,
+      });
+    let result = await send();
+    if (!result.ok && result.reason === 'not-resident') {
+      // A close aborts the signal and fails this check.
+      if (!checkExecution()) return cancelled;
+      // The first send never reached admission. Restore at most once. The durable revision can
+      // be later than the host's after an uncertain write, never earlier.
+      const restored = await port.restore(key, signal, checkExecution);
+      if (typeof restored === 'string') return { ok: false, failure: restored };
+      const revision = restored.workbook?.revision;
+      if (revision === undefined || revision < request.revision) {
+        return { ok: false, failure: 'refused' };
+      }
+      if (!checkExecution()) return cancelled;
+      if (!port.usable(key)) return { ok: false, failure: 'refused' };
+      result = await send();
+      if (!result.ok && result.reason === 'not-resident') return { ok: false, failure: 'worker' };
+    }
+    return result.ok
+      ? outcome(key, result, commitChecked)
+      : { ok: false, failure: writeFailure(result) };
+  }
+
+  const backend: WorkbookEditBackend<OpenSummary, ViewQuery, ViewPage, WriterAnswer> = {
+    ...port.backend,
+    write,
+  };
+  const access = createWorkbookEditAccess({ host, backend });
+  attached.add(supervisor);
+  return access;
+}

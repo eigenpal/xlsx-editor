@@ -31,7 +31,10 @@ export interface MaintenanceDeps {
   readonly limits: SupervisorLimits;
   readonly ioChunkBytes: number;
   /** Reports the end of a maintenance operation: telemetry, the ledger entry and loss. */
-  readonly ended: (command: 'checkpoint' | 'restore' | 'open', result: OperationResult) => void;
+  readonly ended: (
+    command: 'checkpoint' | 'restore' | 'open' | 'confirm',
+    result: OperationResult
+  ) => void;
 }
 
 /**

@@ -8,11 +8,17 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * dedicated workbook supervisor. The attachment lives as long as that supervisor. The
  * supervisor owns admission, paging, worker lifetimes and durable recovery. This adapter
  * receives fixed summaries and checked pages only. It never opens a package.
+ *
+ * `supervisedPort` is the session part that the read-only and the editable attachments share
+ * (`supervised-edits.ts`, task 2.3). An editable port reads at the revision that the facade
+ * delivered last, keeps the writer generation of each of its sessions, and restores only the
+ * session with that generation. A restore that finds another generation stops the session: it
+ * takes no later read, write or restore until its close.
  */
 import type { HostAuthority } from '../authority/authority';
 import type { WorkbookSupervisor } from '../supervisor/supervisor';
 import type { SupervisorRefusal } from '../supervisor/codes';
-import type { CommandSink, SessionResult } from '../supervisor/supervisor-types';
+import type { CommandSink, OpenedSession, SessionResult } from '../supervisor/supervisor-types';
 import {
   OPEN_REVISION,
   isViewQuery,
@@ -30,7 +36,7 @@ type ReadResult = BackendReadResult<ViewPage>;
 
 // Prevent two host facades allocating the same session ordinals on one supervisor. Weak
 // keys mark only the attachment. No session key, handle or workbook data lives here.
-const attached = new WeakSet<WorkbookSupervisor>();
+export const attached = new WeakSet<WorkbookSupervisor>();
 
 function activationFailure(result: Extract<SessionResult<unknown>, { ok: false }>): BackendFailure {
   switch (result.residency) {
@@ -48,7 +54,7 @@ function activationFailure(result: Extract<SessionResult<unknown>, { ok: false }
   }
 }
 
-function failure(reason: SupervisorRefusal): BackendFailure {
+export function failure(reason: SupervisorRefusal): BackendFailure {
   switch (reason) {
     case 'aborted':
       return 'cancelled';
@@ -83,13 +89,15 @@ function areaOf({ r0, c0, r1, c1 }: CellArea): CellArea {
 function parseRead(
   input: unknown,
   key: BackendKey,
-  owners: WeakMap<object, number>
+  owners: WeakMap<object, number>,
+  current: number
 ): ViewQuery | null {
   if (input === null || typeof input !== 'object') return null;
   const { revision, generation, sheet, area, maxCells, after } = input as ViewQuery;
-  // This read-only session can contain only the imported revision. Reject a different
-  // revision before the first submit so an obsolete request cannot start a recovery.
-  if (revision !== OPEN_REVISION) return null;
+  // A read-only session can contain only the imported revision, an editable one only the
+  // revision that the facade delivered last. Reject a different revision before the first
+  // submit so an obsolete request cannot start a recovery.
+  if (revision !== current) return null;
   // A continuation is an opaque in-process capability, like the handle. Only its issuing
   // session can use it. A later transport must keep the original cursor on the host.
   if (after !== null && owners.get(after) !== key.session) return null;
@@ -116,7 +124,7 @@ function parseRead(
 }
 
 type ViewOutcome = ReadResult | 'not-resident';
-const cancelled = { ok: false, failure: 'cancelled' } as const;
+export const cancelled = { ok: false, failure: 'cancelled' } as const;
 
 function submitView(
   supervisor: WorkbookSupervisor,
@@ -173,16 +181,47 @@ function submitView(
   });
 }
 
+/** The supervisor side of one attachment. */
+export interface SupervisedPort {
+  readonly backend: WorkbookReadBackend<OpenSummary, ViewQuery, ViewPage>;
+  /**
+   * The next transport request ordinal of the attachment, for a view or a write, or `null` when
+   * none is left. Never reused, so a late reply cannot reach another request.
+   */
+  nextRequest(): number | null;
+  /**
+   * Whether the session of `key` can still take a read or a write: false after a restore gave
+   * another writer generation (editable), until its close or release.
+   */
+  usable(key: BackendKey): boolean;
+  /**
+   * Restores the session of `key` without input, at most once per call of the caller. Gives the
+   * restored session only when its writer generation is the one of the open (editable), or a
+   * failure. A missing session has no input and can never turn into a fresh workbook. A restore
+   * that gives another generation stops the session (`usable`): the resident session is not the
+   * one of the open, so no later read, write or restore reaches it.
+   */
+  restore(
+    key: BackendKey,
+    signal: AbortSignal,
+    checkExecution: () => boolean
+  ): Promise<OpenedSession | BackendFailure>;
+}
+
 /**
  * Use the durable session as the epoch. Eviction or a worker restart preserves the same
  * checkpoint. Closing and reopening a document always allocates a different session.
  */
-export function attachWorkbookReads(
-  host: HostAuthority,
-  supervisor: WorkbookSupervisor
-): WorkbookReads {
-  if (attached.has(supervisor)) throw new Error('workbook supervisor already attached');
+export function supervisedPort(supervisor: WorkbookSupervisor, editable: boolean): SupervisedPort {
   const owners = new WeakMap<object, number>();
+  // Editable only: the writer generation of each started session, removed at its close or
+  // release. At most one entry per facade session, so the facade's session limit bounds it.
+  const generations = new Map<number, string>();
+  // Editable only: the sessions whose restore gave another writer generation. Each refuses every
+  // later read, write and restore until its close or release. At most one entry per facade
+  // session, as for `generations`.
+  const stopped = new Set<number>();
+  const usable = (key: BackendKey): boolean => !stopped.has(key.session);
   function delivered(key: BackendKey, result: ReadResult): ReadResult {
     if (result.ok && result.page.ok && result.page.next) {
       const cursor = result.page.next;
@@ -196,11 +235,34 @@ export function attachWorkbookReads(
   // completed document's ledger as soon as the supervisor confirms no pending work or
   // outstanding charge. The access table retains its stable ordinals until reclamation.
   function releaseLedger(key: BackendKey) {
+    generations.delete(key.session);
+    stopped.delete(key.session);
     supervisor.ownerForgotten({ tenant: key.tenant, workbook: key.workbook });
   }
-  let nextRequest = 0;
+  let lastRequest = 0;
+  function nextRequest(): number | null {
+    if (lastRequest >= Number.MAX_SAFE_INTEGER) return null;
+    return ++lastRequest;
+  }
+  async function restore(
+    key: BackendKey,
+    signal: AbortSignal,
+    checkExecution: () => boolean
+  ): Promise<OpenedSession | BackendFailure> {
+    if (!usable(key)) return 'refused';
+    const activated = await supervisor.open({ ...key, signal, checkExecution });
+    if (!activated.ok) return activationFailure(activated);
+    if (editable && activated.value.writerGeneration !== generations.get(key.session)) {
+      stopped.add(key.session);
+      return 'refused';
+    }
+    // Another restore of the session can have stopped it during this one.
+    if (!usable(key)) return 'refused';
+    return activated.value;
+  }
   const backend: WorkbookReadBackend<OpenSummary, ViewQuery, ViewPage> = {
-    parseRead: (input, key) => parseRead(input, key, owners),
+    parseRead: (input, key, revision) =>
+      parseRead(input, key, owners, editable ? revision : OPEN_REVISION),
     async open(key, input, signal, checkExecution) {
       if (signal.aborted || !checkExecution) return cancelled;
       // The upload can outlive the grant. Check again at the actual launch boundary.
@@ -208,22 +270,28 @@ export function attachWorkbookReads(
       if (!result.ok) return { ok: false, failure: activationFailure(result) };
       const summary = result.value.workbook;
       if (result.value.mode !== 'new' || !summary) return { ok: false, failure: 'worker' };
-      return { ok: true, epoch: key.session, revision: summary.revision, summary };
+      if (!editable) return { ok: true, epoch: key.session, revision: summary.revision, summary };
+      // The facade checks the form of the generation and closes the session on a refusal.
+      const generation = result.value.writerGeneration;
+      if (typeof generation !== 'string') return { ok: false, failure: 'worker' };
+      generations.set(key.session, generation);
+      return { ok: true, epoch: key.session, revision: summary.revision, summary, generation };
     },
     async read(key, query, signal, checkExecution) {
       if (!checkExecution) return cancelled;
-      if (nextRequest >= Number.MAX_SAFE_INTEGER) return { ok: false, failure: 'limits' };
-      const request = ++nextRequest;
+      if (!usable(key)) return { ok: false, failure: 'refused' };
+      const request = nextRequest();
+      if (request === null) return { ok: false, failure: 'limits' };
       const outcome = await submitView(supervisor, key, request, query, signal, checkExecution);
       if (outcome !== 'not-resident') return delivered(key, outcome);
       if (signal.aborted || !checkExecution()) return cancelled;
       // The first submit never reached admission. Restore the original checkpoint at most
-      // once. A missing session has no input and can never turn into a fresh workbook.
-      const activated = await supervisor.open({ ...key, signal, checkExecution });
-      if (!activated.ok) return { ok: false, failure: activationFailure(activated) };
-      if (activated.value.workbook?.revision !== query.revision)
-        return { ok: false, failure: 'refused' };
+      // once, at the exact revision of the read.
+      const activated = await restore(key, signal, checkExecution);
+      if (typeof activated === 'string') return { ok: false, failure: activated };
+      if (activated.workbook?.revision !== query.revision) return { ok: false, failure: 'refused' };
       if (signal.aborted || !checkExecution()) return cancelled;
+      if (!usable(key)) return { ok: false, failure: 'refused' };
       const page = await submitView(supervisor, key, request, query, signal, checkExecution);
       return page === 'not-resident' ? { ok: false, failure: 'worker' } : delivered(key, page);
     },
@@ -245,7 +313,19 @@ export function attachWorkbookReads(
       releaseLedger(key);
     },
   };
-  const access = createWorkbookReadAccess({ host, backend });
+  return Object.freeze({ backend, nextRequest, usable, restore });
+}
+
+/** Attaches the read-only facade. A supervisor has at most one attachment. */
+export function attachWorkbookReads(
+  host: HostAuthority,
+  supervisor: WorkbookSupervisor
+): WorkbookReads {
+  if (attached.has(supervisor)) throw new Error('workbook supervisor already attached');
+  const access = createWorkbookReadAccess({
+    host,
+    backend: supervisedPort(supervisor, false).backend,
+  });
   attached.add(supervisor);
   return access;
 }

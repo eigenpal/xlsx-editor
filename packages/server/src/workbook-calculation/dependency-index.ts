@@ -14,6 +14,7 @@ import { GraphBudget, GraphStopped, type GraphLimits } from './budget';
 import { FormulaPoints } from './formula-points';
 import { ReaderSets, ReverseEdges } from './reverse-edges';
 import { FormulaTemplates } from './templates';
+import { TableReaders } from './request/tables';
 
 type Visitor = (id: number) => void;
 type Trait = 'anywhere' | 'volatile' | 'visibility' | 'format' | 'structure' | 'dataTable';
@@ -31,6 +32,7 @@ const single = (ref: CellRef): CellArea => ({
  * private index before the caller can publish a partial patch.
  */
 export class DependencyIndex {
+  readonly tableReaders = new TableReaders();
   readonly #positions = new FormulaPoints();
   readonly #formulas = new Map<number, Binding>();
   readonly #direct = new ReverseEdges();
@@ -70,6 +72,13 @@ export class DependencyIndex {
   at(ref: CellRef): number | undefined {
     this.#check();
     return this.#positions.get(ref);
+  }
+  *ids(budget: GraphBudget) {
+    this.#check();
+    for (const id of this.#formulas.keys()) {
+      budget.step();
+      yield id;
+    }
   }
   forEach(budget: GraphBudget, accept: Visitor) {
     this.#check();
@@ -208,6 +217,7 @@ export class DependencyIndex {
   }
 
   #link(id: number, f: Binding, add: boolean, { step }: GraphBudget) {
+    this.tableReaders.change(id, f, add);
     this.#edges += add ? f.edges : -f.edges;
     this.#units += add ? f.units : -f.units;
     for (const input of f.inputs)

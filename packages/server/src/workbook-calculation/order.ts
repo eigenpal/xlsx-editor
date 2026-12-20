@@ -17,6 +17,12 @@ export interface OrderRequest {
   readonly targets?: Iterable<number>;
   /** Include every formula, even with proof. */
   readonly full?: boolean;
+  /** Omit these formulas even during a full automatic calculation. */
+  readonly deferred?: ReadonlySet<number>;
+  /** Scope the starting wave, never its prerequisites. */
+  readonly dirtySheet?: string;
+  /** Force the requested cells only. Valid prerequisites can still supply proof. */
+  readonly forceTargets?: boolean;
   /** Only a successful result with unchanged dependencies can supply proof. */
   readonly verified?: (id: number) => boolean;
   /** A tentative set of reads during dynamic discovery. */
@@ -136,7 +142,7 @@ function* components(nodes: Map<number, Vertex>, ready: Ready): Generator<void, 
 
 function* plan(
   { index, dirty }: Frame,
-  { full, targets, verified, reads: discover }: OrderRequest,
+  { full, targets, verified, reads: discover, deferred, forceTargets, dirtySheet }: OrderRequest,
   budget: GraphBudget
 ): Generator<void, CalculationOrder> {
   const required = new Set<number>();
@@ -155,11 +161,13 @@ function* plan(
     }
   }
 
-  function requireInput(id: number): boolean {
+  function requireInput(id: number, force = false): boolean {
+    if (deferred?.has(id)) return false;
     if (required.has(id)) return true;
     const formula = index.formula(id);
     if (
       !full &&
+      !force &&
       !dirty.has(id) &&
       !volatile.has(id) &&
       formula.available &&
@@ -181,14 +189,15 @@ function* plan(
         yield* collectVolatile();
         checkVolatile = false;
       }
-      requireInput(id);
+      requireInput(id, forceTargets);
     }
   } else {
     yield* collectVolatile();
     for (const ids of [dirty, volatile]) {
       for (const id of ids) {
         yield;
-        requireInput(id);
+        if (dirtySheet === undefined || index.formula(id).ref.sheet === dirtySheet)
+          requireInput(id);
       }
     }
   }

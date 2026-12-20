@@ -1,0 +1,24 @@
+/*
+Copyright (c) 2026 Eigenpal, Inc. All rights reserved.
+Licensed under the EigenPal Pro Evaluation License 1.0. See LICENSE.md in this package.
+Production use requires a commercial agreement: licensing@eigenpal.com
+*/
+// Every evidence record of the function register (server-workbook-calculation task 4.1). Add one
+// module for each family or task, such as `evidence/criteria.ts`, and spread it here. Each record
+// names one committed test, its exact title and the digest of its file; the check script refuses a
+// record whose file or title no longer matches.
+import type { EvidenceRecord, Inapplicable } from '../types';
+import { CONNECTED_EVIDENCE, RESTRICTION_EVIDENCE } from './connected';
+import { FIRST_SET_EVIDENCE } from './first-set';
+
+export const EVIDENCE: readonly EvidenceRecord[] = Object.freeze([
+  ...FIRST_SET_EVIDENCE,
+  ...CONNECTED_EVIDENCE,
+  ...RESTRICTION_EVIDENCE,
+]);
+
+/**
+ * Reviewed reasons why a case kind does not apply to one signature and mode. Each needs a reason a
+ * reviewer can check, such as "no optional argument" or "the result is never an array".
+ */
+export const INAPPLICABLE: readonly Inapplicable[] = Object.freeze([]);

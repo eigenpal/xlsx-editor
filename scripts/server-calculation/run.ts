@@ -33,6 +33,8 @@ export function parseArgs(args: readonly string[]) {
 const suites = [
   './packages/server/src/formula/',
   './packages/server/src/formula-engine/',
+  './packages/server/src/function-register/',
+  './scripts/function-register/',
   './packages/server/src/workbook-calculation/',
   './packages/server/src/workbook-source/',
   './packages/server/src/workbook/',

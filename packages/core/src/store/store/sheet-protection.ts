@@ -63,7 +63,11 @@ import {
 import { formatIndex, inheritedFormat } from '../workbook/inherited-format.ts';
 import { formatCellRef } from '../cell-ref.ts';
 import { clearsValue, rangeBounds, type RangeBox } from './clear-range.ts';
-import type { OpRejection, StructuralOpName, WorkbookOp } from './ops.ts';
+import type { HistoryOp, OpRejection, StructuralOpName, WorkbookOp } from './ops.ts';
+import { countRefusedWrite } from '../structure/move-work.ts';
+
+// Defined as `true` in the package build, so the count below is dead code there.
+declare const __XLSX_SHIPPING__: true | undefined;
 
 /**
  * What the protection of a worksheet allows (`x:sheetProtection`, ECMA-376 Part 1, 18.3.1.85).
@@ -379,6 +383,27 @@ export function protectionChecks(): (pkg: XlsxPackage, op: WorkbookOp) => OpReje
     },
   };
   return (pkg, op) => refusalOf(pkg, op, reads);
+}
+
+/**
+ * The first refusal that `check` gives for `ops[from]` to `ops[to - 1]`, or null. `applyOps` calls
+ * it before the ops apply; a refused structural op counts one refused write for the metadata
+ * movement checks (`structure/move-work.ts`).
+ */
+export function firstLock(
+  check: (pkg: XlsxPackage, op: WorkbookOp) => OpRejection | null,
+  pkg: XlsxPackage,
+  ops: readonly HistoryOp[],
+  from: number,
+  to: number
+): OpRejection | null {
+  for (let k = from; k < to; k += 1) {
+    const locked = check(pkg, ops[k] as WorkbookOp);
+    if (!locked) continue;
+    if (typeof __XLSX_SHIPPING__ === 'undefined') countRefusedWrite(ops[k]!);
+    return locked;
+  }
+  return null;
 }
 
 /** The refusal of an op by the protection of its sheet, or null. */

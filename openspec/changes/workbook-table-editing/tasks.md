@@ -17,7 +17,7 @@
 
 ## 4. Structural and fallback checks
 
-- [ ] 4.1 Map each movement and metadata combination. Remove a blocker only after typed edits and repair records pass.
+- [x] 4.1 Map each movement and metadata combination. Remove a blocker only after typed edits and repair records pass.
 - [ ] 4.2 Cover hidden-row ambiguity after reopen, stale sort keys, approval styles, blanks and unavailable expressions.
 - [ ] 4.3 Test local summary invalidation, one-time splitting and duplicate removal without optional modules.
 - [x] 4.4 Split the combined table, pivot and validation support row before reporting different capabilities.

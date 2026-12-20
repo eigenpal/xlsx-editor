@@ -36,6 +36,10 @@ import { cutsPart, movePosition, moveSpan, pushedOut, splits } from './axis.ts';
 import { moveReferences, moveTokens, type MovedText, type ReferenceContext } from './references.ts';
 import { wrappedFormulas } from '../workbook/cell-formula.ts';
 import { wrappedTextProblem } from './wrapped-formulas.ts';
+import { countMoveWork } from './move-work.ts';
+// Defined as `true` in the package build, so each work probe below is dead code there
+// (`move-work.ts`).
+declare const __XLSX_SHIPPING__: true | undefined;
 
 /** A move of the references in formula text. */
 type MoveText = (text: string) => MovedText;
@@ -101,6 +105,12 @@ export function boxRef(b: CellBox): string {
 export function moveBox(ctx: ReferenceContext, b: CellBox): CellBox | null {
   const rows = ctx.edit.axis === 'rows';
   const span = moveSpan(ctx.edit, rows ? b.r0 : b.c0, rows ? b.r1 : b.c1);
+  if (typeof __XLSX_SHIPPING__ === 'undefined')
+    countMoveWork(
+      span && span[0] === (rows ? b.r0 : b.c0) && span[1] === (rows ? b.r1 : b.c1)
+        ? 'untouchedReferences'
+        : 'movedReferences'
+    );
   if (!span) return null;
   return rows ? { ...b, r0: span[0], r1: span[1] } : { ...b, c0: span[0], c1: span[1] };
 }

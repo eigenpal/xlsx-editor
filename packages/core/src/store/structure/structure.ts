@@ -192,7 +192,10 @@ export function structureBlocker(pkg: XlsxPackage, sheet: string): OpRejection |
   return drawingBlocker(pkg, target.part);
 }
 
-/** Apply one structural op. */
+/**
+ * Apply one structural op. A refusal writes nothing; `applyOps` counts it for the metadata
+ * movement checks (`move-work.ts`).
+ */
 export function applyStructure(pkg: XlsxPackage, op: StructuralOp): OpResult {
   const target = sheetTarget(pkg, op.sheet);
   if ('code' in target) return { ok: false, rejection: target };

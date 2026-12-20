@@ -128,12 +128,12 @@ class EventRecording<T> {
 
 /**
  * The completed client operations that the current worker must have served at each outside
- * reading: none at the load; at the recovery reading, the retried write and no page; before the
- * close, the whole plan of the last worker.
+ * reading: none at the load or right after a reopen; at the recovery reading, the retried write
+ * and no page; before the close, the whole plan of the last worker.
  */
 function windowWork(id: WriterCaseId, step: string): { views: number; writes: number } {
   const plan = ACTIVATION_PLAN[id];
-  if (step === 'load') return { views: 0, writes: 0 };
+  if (step === 'load' || step === 'reopen') return { views: 0, writes: 0 };
   if (step === 'recover') return { views: 0, writes: 1 };
   const last = plan[plan.length - 1]!;
   return { views: last.views, writes: last.writes };
@@ -152,9 +152,10 @@ function sampleWindow(
   // The full sequence is checked separately. Fix the sample's position in it too.
   // A finished write job can still have a confirmation outstanding.
   const sequence = expectedEvents(id);
+  // The load and a reopen read the worker right after it became ready.
   const boundary =
-    step === 'load'
-      ? sequence.findIndex((e) => e.kind === 'worker-ready') + 1
+    step === 'load' || step === 'reopen'
+      ? sequence.findIndex((e) => e.kind === 'worker-ready' && e.worker === launches) + 1
       : step === 'recover'
         ? sequence.findIndex(
             (e) => e.kind === 'operation-began' && e.worker === launches && e.command === 'view'

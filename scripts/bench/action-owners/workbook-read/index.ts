@@ -22,6 +22,7 @@ import type { Observation } from '../supervisor/observe.ts';
 import { harnessDigest } from '../supervisor/harness.ts';
 import { readScope } from '../supervisor/source.ts';
 import { changedFamilies, currentDigests, type Family } from './harness.ts';
+import { withoutSavePath } from '../workbook-save/subjects.ts';
 import { FIXED_SUBJECTS, SCOPE_DIRS, subjectProblems } from './subjects.ts';
 import { changedAddedFamilies, currentAddedDigests, type AddedFamily } from './added-harness.ts';
 
@@ -102,7 +103,8 @@ async function observe(): Promise<{
  */
 export async function runChecks(head: Inventory, browser: boolean): Promise<CheckResult> {
   const errors: string[] = [];
-  for (const p of subjectProblems(head))
+  // The abort listeners of a supervised save belong to the workbook save owner.
+  for (const p of subjectProblems(withoutSavePath(head)))
     errors.push(`workbook-read.subject-${p.code}${p.index >= 0 ? `.${p.index}` : ''}`);
   if (!browser) return { records: [], errors };
 

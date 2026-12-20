@@ -158,8 +158,16 @@ describe('the writer events', () => {
       const writes = p.commits + p.duplicates + p.refusedAnswers;
       expect(t['began.confirm']).toBe(p.commits);
       expect(t['began.write']).toBe(writes);
-      expect(t['jobs.completed']).toBe(writes + p.pages);
+      // A save that reached the supervisor runs one job under one save lock.
+      const saves = p.saves + p.saveRefusals;
+      expect(t['began.save']).toBe(saves);
+      expect(t['residency.save-acquired']).toBe(saves);
+      expect(t['residency.save-released']).toBe(saves);
+      expect(t['jobs.completed']).toBe(writes + p.pages + saves);
       expect(t['opened.recover']).toBe(p.losses);
+      // Each reopen is a new session: a new open, and a close of its own.
+      expect(t['opened.new']).toBe(1 + p.reopens);
+      expect(t['retired.close']).toBe(1 + p.reopens);
       expect(Object.keys(t)).toEqual([...TELEMETRY_KEYS]);
       // A planned loss may retire as either cause; their sum is exact.
       const lost = { ...t, 'retired.lost': p.losses };

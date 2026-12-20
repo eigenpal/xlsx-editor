@@ -58,6 +58,66 @@ export function boolAttr(el: Element_2 | undefined, name: string | QName): boole
 export function bytesFingerprint(bytes: Uint8Array): string;
 
 // @public
+export const CACHED_RESULTS_OP = "writeCachedResults";
+
+// @public
+export interface CachedCell {
+    readonly formula: {
+        readonly type: CachedFormulaType;
+        readonly text: string;
+    };
+    readonly ref: string;
+    readonly result: CachedResult | null;
+}
+
+// @public
+export type CachedError = '#DIV/0!' | '#GETTING_DATA' | '#N/A' | '#NAME?' | '#NULL!' | '#NUM!' | '#REF!' | '#VALUE!';
+
+// @public
+export type CachedFormulaType = 'normal' | 'shared' | 'array';
+
+// @public
+export type CachedResult = {
+    readonly type: 'number';
+    readonly value: number;
+} | {
+    readonly type: 'string';
+    readonly value: string;
+} | {
+    readonly type: 'boolean';
+    readonly value: boolean;
+} | {
+    readonly type: 'error';
+    readonly value: CachedError;
+};
+
+// @public
+export interface CachedResults {
+    // (undocumented)
+    readonly sheets: readonly CachedSheet[];
+    readonly workbookCurrent: boolean;
+}
+
+// @public
+export interface CachedResultsWrite {
+    // (undocumented)
+    readonly op: typeof CACHED_RESULTS_OP;
+    // (undocumented)
+    readonly results: CachedResults;
+}
+
+// @public
+export function cachedResultsWrite(results: CachedResults): CachedResultsWrite;
+
+// @public
+export interface CachedSheet {
+    // (undocumented)
+    readonly cells: readonly CachedCell[];
+    readonly current: boolean;
+    readonly sheet: string;
+}
+
+// @public
 export function canonicalFingerprint(part: XmlPart): string;
 
 // @public
@@ -197,6 +257,9 @@ export function contentTypeOf(pkg: XlsxPackage, partName: string): string | unde
 
 // @public
 export function conventionalPrefix(ns: string): string | undefined;
+
+// @public
+export function createSaveCopyStore(pkg: XlsxPackage): SaveCopyStore;
 
 // @public
 export function createWorkbookSaveSession(options: WorkbookSaveSessionOptions): WorkbookSaveSession;
@@ -1230,6 +1293,14 @@ export interface ResourceLimits {
 
 // @public
 export function rowFormat(row: Element_2 | null | undefined): number | undefined;
+
+// @public
+export interface SaveCopyStore {
+    readonly package: XlsxPackage;
+    readonly revision: number;
+    saveCopy(): XlsxPackage;
+    transact(ops: readonly [CachedResultsWrite], options?: Pick<TransactOptions, 'baseRevision' | 'label'>): TransactResult;
+}
 
 // @public
 export function saveXlsx(pkg: XlsxPackage): Uint8Array<ArrayBuffer>;

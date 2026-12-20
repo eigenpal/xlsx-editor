@@ -229,9 +229,11 @@ function countedFormulaFact(root: Element): FormulaFact {
  *
  * The scan covers the cells that the sheet index skips: rows and cells inside
  * `mc:AlternateContent` (every branch), an `x:f` inside `mc:AlternateContent` in a cell, and an
- * `x:c` that the typed tree keeps generic. A cell counts by the rule of {@link cellHasFormula}: an
- * `x:f` child, or an `x:f` child of a branch of an `mc:AlternateContent` child. A cell out of
- * place inside another cell counts too. Rule and validation formulas (`x:formula`, `x:formula1`,
+ * `x:c` that the typed tree keeps generic. A cell counts when it has an `x:f` child, or an `x:f`
+ * below a chain of elements in other namespaces: a branch of `mc:AlternateContent` (nested
+ * wrappers included, the rule of {@link cellHasFormula}), or an element that `mc:ProcessContent`
+ * can unwrap (ECMA-376 Part 3, 7.3 and 9.2). An `x:f` below another SpreadsheetML element of a
+ * cell, such as `x:extLst`, does not count. A cell out of place inside another cell counts too. Rule and validation formulas (`x:formula`, `x:formula1`,
  * `xm:f`) are not in a cell and have no cached value. It reads the nodes that exist, a fixed
  * number of times each, with an explicit stack, so the parser's element count cap bounds it.
  * Cached per part revision. A revision that a write made from a cached one reads only the rows
@@ -257,20 +259,27 @@ export function carryFormulaFact(part: XmlPart): void {
  * a formula that stays.
  */
 export function cellOrNestedHasFormula(cell: Element): boolean {
-  // A cell with no child that can hold another cell needs no stack: the cell rule answers.
-  if (!cell.children.some(holdsCell)) return cellHasFormula(cell);
+  // A cell with no child that can hold a formula needs no stack: its direct `x:f` answers.
+  if (!cell.children.some(holdsFormula)) return cellHasFormula(cell);
   return treeHasFormula(cell, true);
 }
 
-/** Whether a child of a cell can hold another cell: a nested `x:c`, or an `mc` element. */
-const holdsCell = (n: Node): boolean =>
-  n.type === 'element' && (n.ns === NS.mc || (n.ns === NS.x && n.local === 'c'));
+/**
+ * Whether a child of a cell can hold a formula below it: a nested `x:c`, or an element in
+ * another namespace than SpreadsheetML, which a reader can unwrap (an `mc` element, or one that
+ * `mc:ProcessContent` names; ECMA-376 Part 3, 7.3, 7.5 and 9.2 to 9.4). The scan cannot tell an
+ * element that a reader ignores from one that it unwraps, so it counts both: a stale flag that a
+ * consumer did not need costs one recalculation.
+ */
+const holdsFormula = (n: Node): boolean =>
+  n.type === 'element' &&
+  (n.ns === NS.x ? n.local === 'c' : n.children.some((k) => k.type === 'element'));
 
 /**
- * The one pass of the scan. Each `x:c` counts by {@link cellHasFormula}. Inside a cell, also in
- * its `mc:AlternateContent` children, it goes down only into a nested `x:c` and an `mc` element,
- * which can hold an `x:c`. It pushes no element that has no child to go down into, so a value
- * cell costs no stack entry. It uses an explicit stack.
+ * The one pass of the scan. Each `x:c` counts by {@link readCell}. Inside a cell it goes down
+ * only into a nested `x:c` and an element of another namespace ({@link holdsFormula}), and an
+ * `x:f` that such an element holds is the formula of the cell. It pushes no element that has no
+ * child element, so a value cell costs no stack entry. It uses an explicit stack.
  */
 function treeHasFormula(root: Element, inCell: boolean): boolean {
   if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('formulaScanElements');
@@ -292,7 +301,10 @@ function treeHasFormula(root: Element, inCell: boolean): boolean {
         if (read === DEEPER) inside.push(n);
       } else if (!cell) {
         if (n.children.length > 0) outside.push(n);
-      } else if (n.ns === NS.mc && n.children.some(holdsCell)) inside.push(n);
+      } else if (n.ns === NS.x) {
+        // Below a cell, only a wrapper reaches here: its `x:f` is the formula of the cell.
+        if (n.local === 'f') return true;
+      } else if (holdsFormula(n)) inside.push(n);
     }
   }
   return false;
@@ -303,27 +315,21 @@ const FORMULA = 1;
 const DEEPER = 2;
 
 /**
- * One pass over the children of a cell: {@link FORMULA} for a direct `x:f`, or for a wrapped
- * one by {@link cellHasFormula}; {@link DEEPER} when a child can hold another cell; else
- * {@link NONE}. The wrapper rule runs only for a cell with an `mc:AlternateContent` child, so a
- * value cell costs one read of its children. Its formula answer must stay equal to
- * {@link cellHasFormula}, which a test table checks.
+ * One pass over the children of a cell: {@link FORMULA} for a direct `x:f`; {@link DEEPER} when
+ * a child can hold a formula below it ({@link holdsFormula}); else {@link NONE}. A value cell
+ * costs one read of its children. Its answer contains the readable formula of
+ * {@link cellHasFormula} (an `x:f` in a branch of `mc:AlternateContent`, nested wrappers
+ * included), and also a formula in an element of another namespace that a reader can unwrap,
+ * which a test table checks.
  */
 function readCell(c: Element): typeof NONE | typeof FORMULA | typeof DEEPER {
-  let wrapper = false;
   let deeper = false;
   for (const k of c.children) {
     if (k.type !== 'element') continue;
     if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('formulaScanElements');
-    if (k.ns === NS.x) {
-      if (k.local === 'f') return FORMULA;
-      if (k.local === 'c') deeper = true;
-    } else if (k.ns === NS.mc) {
-      deeper = true;
-      if (k.local === 'AlternateContent') wrapper = true;
-    }
+    if (k.ns === NS.x && k.local === 'f') return FORMULA;
+    if (!deeper && holdsFormula(k)) deeper = true;
   }
-  if (wrapper && cellHasFormula(c)) return FORMULA;
   return deeper ? DEEPER : NONE;
 }
 
@@ -346,7 +352,7 @@ const CELL_FREE_SHEETS = new Set(
  * flag that a consumer did not need costs one recalculation; a missing one keeps old cached
  * values.
  */
-function sheetPartMayHoldFormula(pkg: XlsxPackage, partName: string | undefined): boolean {
+export function sheetPartMayHoldFormula(pkg: XlsxPackage, partName: string | undefined): boolean {
   const part = partOf(pkg, partName);
   if (!part || !partName) return false;
   const type = contentTypeOf(pkg, partName);
@@ -392,6 +398,83 @@ const BEFORE_CALC_PR = new Set([
   'definedNames',
 ]);
 
+/** The children of `x:worksheet` that come before `x:sheetCalcPr` (`CT_Worksheet`, 18.3.1.99). */
+export const BEFORE_SHEET_CALC_PR: ReadonlySet<string> = new Set([
+  'sheetPr',
+  'dimension',
+  'sheetViews',
+  'sheetFormatPr',
+  'cols',
+  'sheetData',
+]);
+
+/** The children of `x:workbook` that come before `x:calcPr`, for the part checks. */
+export const BEFORE_WORKBOOK_CALC_PR: ReadonlySet<string> = BEFORE_CALC_PR;
+
+/**
+ * Whether a child of a part root is a SpreadsheetML element named in `names`, or holds one below
+ * a chain of elements in other namespaces, which a reader can unwrap into a child of the root.
+ */
+function holdsOneOf(el: Element, names: ReadonlySet<string>): boolean {
+  return classify(el, names).before;
+}
+
+/**
+ * What a child of a part root is, or holds below elements of other namespaces: an element named
+ * in `before`, and another SpreadsheetML element (one that comes after a property in its schema
+ * sequence, or one that no sequence lists). It goes down only into elements of other namespaces.
+ */
+function classify(
+  el: Element,
+  before: ReadonlySet<string>,
+  property?: string
+): { before: boolean; after: boolean } {
+  const out = { before: false, after: false };
+  const note = (n: Element) => {
+    if (before.has(n.local)) out.before = true;
+    else if (n.local !== property) out.after = true;
+  };
+  if (el.ns === NS.x) {
+    note(el);
+    return out;
+  }
+  const stack: Element[] = [el];
+  while (stack.length > 0) {
+    const e = stack.pop()!;
+    for (const n of e.children) {
+      if (n.type !== 'element') continue;
+      if (n.ns === NS.x) note(n);
+      else stack.push(n);
+    }
+  }
+  return out;
+}
+
+/**
+ * Whether the direct `local` property of a part root has no certain schema position: a child
+ * after it is, or holds below elements of other namespaces, an element of `before`, or a child
+ * before it holds such a later SpreadsheetML element. A reader that unwraps those holders
+ * (ECMA-376 Part 3, 7.3 and 9.2) reads the property out of its sequence (`CT_Workbook`,
+ * `CT_Worksheet`). False when the root has no direct property.
+ */
+export function propertyOutOfOrder(
+  root: Element,
+  local: 'calcPr' | 'sheetCalcPr',
+  before: ReadonlySet<string>
+): boolean {
+  const at = root.children.findIndex(
+    (n) => n.type === 'element' && n.ns === NS.x && n.local === local
+  );
+  if (at < 0) return false;
+  for (let i = 0; i < root.children.length; i += 1) {
+    const n = root.children[i]!;
+    if (i === at || n.type !== 'element') continue;
+    const c = classify(n, before, local);
+    if (i > at ? c.before : c.after) return true;
+  }
+  return false;
+}
+
 /**
  * The package with `x:calcPr/@fullCalcOnLoad="1"`, or undefined when it is already set or the
  * package has no workbook part. A new `x:calcPr` goes in its schema position.
@@ -405,6 +488,39 @@ export function withFullCalcOnLoad(pkg: XlsxPackage): XlsxPackage | undefined {
   const parts = new Map(pkg.parts);
   parts.set(part.partName, { kind: 'xml', partName: part.partName, xml });
   return { parts };
+}
+
+/**
+ * The places of a child of a part root that sml.xsd allows at most once: `x:calcPr` or
+ * `x:sheets` of a workbook (`CT_Workbook`), or `x:sheetCalcPr` of a worksheet (`CT_Worksheet`).
+ * `direct`
+ * holds the children of the root with that name. `wrapped` counts the ones below a chain of
+ * elements in other namespaces, which a reader can unwrap into children of the root, or not
+ * (ECMA-376 Part 3, 7.3, 7.5 and 9.2 to 9.4). It reads the children of the root other than
+ * `x:sheetData`, and goes down only into elements of other namespaces.
+ */
+export function propertyPlaces(
+  root: Element,
+  local: 'calcPr' | 'sheetCalcPr' | 'sheets'
+): { readonly direct: readonly Element[]; readonly wrapped: number } {
+  const direct: Element[] = [];
+  let wrapped = 0;
+  const stack: Element[] = [];
+  for (const n of root.children) {
+    if (n.type !== 'element') continue;
+    if (n.ns === NS.x) {
+      if (n.local === local) direct.push(n);
+    } else stack.push(n);
+  }
+  while (stack.length > 0) {
+    const el = stack.pop()!;
+    for (const n of el.children) {
+      if (n.type !== 'element') continue;
+      if (n.ns !== NS.x) stack.push(n);
+      else if (n.local === local) wrapped += 1;
+    }
+  }
+  return { direct, wrapped };
 }
 
 /**
@@ -428,8 +544,10 @@ export function withFullCalcOnLoadPart(part: XmlPart, count?: SlotCount): XmlPar
     root = withChild(part.root, at, withAttr(calcPr, 'fullCalcOnLoad', '1'));
   } else {
     let at = 0;
+    // After the last child that is, or holds below elements of other namespaces, an element
+    // that comes before `x:calcPr`: a reader can unwrap such a holder (Part 3, 7.3 and 9.2).
     part.root.children.forEach((n, i) => {
-      if (n.type === 'element' && n.ns === NS.x && BEFORE_CALC_PR.has(n.local)) at = i + 1;
+      if (n.type === 'element' && holdsOneOf(n, BEFORE_CALC_PR)) at = i + 1;
     });
     const el = smlElement(ids, 'calcPr', 'workbook', [plainAttr('fullCalcOnLoad', '1')]);
     root = withChild(part.root, at, el, true);

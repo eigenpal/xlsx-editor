@@ -17,7 +17,6 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * no request can name an isolation flag, a payload mode or an effect. A worker accepts work only
  * after the executor's proof object passes the port check and admission's profile check.
  */
-import type { RefusalReason } from '../admission/codes';
 import { AdmissionController } from '../admission/controller';
 import type { AdmissionEffect } from '../admission/controller-types';
 import type {
@@ -34,6 +33,7 @@ import { checkOptions, sessionHandoff } from './session-options';
 import { WriterStorage } from './writer-storage';
 import { WriterCoordinator } from './writer-coordinator';
 import type { WriteRequest, WriteResult } from './writer-types';
+import type { SaveIntent, SaveRequest, SaveResult } from './save-types';
 import { commandPlan } from './command-plan';
 import { StorageLedger } from '../residency/storage-ledger';
 import type { ResidencyReason } from '../residency/types';
@@ -61,6 +61,9 @@ import {
   newJobEntry,
   newResident,
   openWorkerLink,
+  refusal,
+  type RefusalArgs,
+  activeOperations,
   emitOperation,
   callSink,
   releaseLease,
@@ -193,7 +196,10 @@ export class WorkbookSupervisor {
         discard: (r) => this.#lose(r, 'discard'),
         maintenance: (r) => this.#maintenanceDeps(r),
         submit: (command, content) => this.#submit(command, content),
+        submitSave: (command, intent) => this.#submit(command, intent),
         cancel: (s, id) => this.cancel(s, id),
+        clock: this.#clock,
+        admission: this.#admission,
       });
     this.#budget = new InFlightBudget();
     this.#reclaim = new ReclaimLedger(
@@ -279,6 +285,7 @@ export class WorkbookSupervisor {
   }
 
   async #closeOne(session: number): Promise<SessionResult<void>> {
+    this.#edits?.cancelSaves(session);
     const pending: Promise<void>[] = [];
     for (const entry of [...this.#jobs.values()]) {
       if (entry.session !== session) continue;
@@ -314,17 +321,25 @@ export class WorkbookSupervisor {
     return this.#edits?.write(input) ?? { ok: false, reason: 'invalid-command' };
   }
 
-  #submit(input: ScheduledCommand, writeContent?: string): SubmitResult {
+  /** Streams one copy of the workbook into an unpublished slot (`save-types.ts`). */
+  async save(input: SaveRequest): Promise<SaveResult> {
+    return this.#edits?.save(input) ?? { ok: false, reason: 'invalid-command' };
+  }
+
+  /** `intent`: a write or save of the writer coordinator, which holds the session and its lease. */
+  #submit(input: ScheduledCommand, intent?: string | SaveIntent): SubmitResult {
     this.#telemetry.add('submitted');
     const snapshot = snapshotCommand(input);
     if (this.#sealed) return this.#refuse('closed');
-    const plan = commandPlan(snapshot, this.#workbooks, this.limits, writeContent);
+    const plan = commandPlan(snapshot, this.#workbooks, this.limits, intent);
     if (this.#sealed) return this.#refuse('closed');
     if (!plan.ok) return this.#refuse(plan.reason);
-    const { command, view, body, replyMaxBytes } = plan;
+    const { command, view, body, replyMaxBytes, stream } = plan;
     if (
       this.#closingSessions.has(command.session) ||
-      (!writeContent && this.#edits?.busy(command.session))
+      (!intent && this.#edits?.busy(command.session)) ||
+      // A save never joins another save: each one streams into its own slot.
+      (stream && [...this.#jobs.values()].some((j) => j.session === command.session && j.stream))
     )
       return this.#refuse('session-busy');
     const resident = this.#bySession.get(command.session);
@@ -337,7 +352,7 @@ export class WorkbookSupervisor {
     if (view !== null && resident.summary?.revision !== command.revision)
       return this.#refuse('revision-mismatch');
     // The writer holds its own lease through durable commit and confirmation.
-    const lease = writeContent
+    const lease = intent
       ? { ok: true as const, value: null }
       : this.#residency.beginWork(command.session);
     if (!lease.ok) return this.#refuse('work-limit', 'none', lease.reason);
@@ -350,7 +365,7 @@ export class WorkbookSupervisor {
     if (admitted.outcome === 'queued') {
       const query = view?.query ?? null;
       const job = { job: admitted.job, resident, body, replyMaxBytes, query, lease: lease.value };
-      this.#jobs.set(admitted.job, newJobEntry(command, job));
+      this.#jobs.set(admitted.job, newJobEntry(command, job, stream));
       this.#requests.set(key, admitted.job);
       this.#telemetry.add('accepted');
     } else {
@@ -552,8 +567,8 @@ export class WorkbookSupervisor {
       deadlineMs: effect.deadlineMs,
       lane: effect.queue === 'edit' ? 'edit' : 'job',
       gate: executionGate(entry.check, runs),
-      // A client reply comes back held in the result: see `#ended`.
-      onReply: (_reply, replyBody) => replyBody.discard(),
+      // A save streams into its slot before the end. Other replies come back held: see `#ended`.
+      onReply: entry.stream ?? ((_reply, replyBody) => replyBody.discard()),
     });
     if (ticket === undefined) {
       this.#push(
@@ -870,12 +885,10 @@ export class WorkbookSupervisor {
   // ---- Observation and close ------------------------------------------------------------------
 
   counters(): SupervisorCounters {
-    let active = 0;
-    for (const resident of this.#byWorker.values()) if (resident.runner?.active) active++;
     return {
       supervisor: this.#telemetry.snapshot({
         residents: this.#byWorker.size,
-        activeOperations: active,
+        activeOperations: activeOperations(this.#byWorker.values()),
         jobs: this.#jobs.size,
         unconfirmedReclaims: this.#reclaim.held,
       }),
@@ -920,6 +933,7 @@ export class WorkbookSupervisor {
 
   async #shutdownAll(): Promise<SupervisorCloseReport> {
     this.#shutdown = true;
+    this.#edits?.cancelSaves();
     const jobs = [...this.#jobs.values()];
     for (const entry of jobs) {
       entry.shutdown = true;
@@ -974,24 +988,12 @@ export class WorkbookSupervisor {
     return gone;
   }
 
-  #refuse(
-    reason: SupervisorRefusal,
-    admission: RefusalReason | 'none' = 'none',
-    residency: ResidencyReason | 'none' = 'none'
-  ): SubmitResult {
-    this.#telemetry.emit({
-      kind: 'refused',
-      atMs: this.#clock.now(),
-      reason,
-      admission,
-      residency,
-    });
-    return { ok: false, reason, admission, residency };
+  #refuse(...args: RefusalArgs): SubmitResult {
+    return refusal(this.#telemetry, this.#clock.now(), ...args);
   }
 
   #sessionRefusal(reason: SupervisorRefusal, residency: ResidencyReason | 'none') {
-    const atMs = this.#clock.now();
-    this.#telemetry.emit({ kind: 'refused', atMs, reason, admission: 'none', residency });
+    refusal(this.#telemetry, this.#clock.now(), reason, 'none', residency);
     return { ok: false, reason, residency } as const;
   }
 }

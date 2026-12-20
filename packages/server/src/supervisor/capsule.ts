@@ -57,6 +57,11 @@ export type HandlerReply =
   | { readonly ok: true; readonly bytes: Uint8Array }
   | { readonly ok: false; readonly reason: 'invalid' | 'too-large' };
 
+/** A saved file can exceed the reply buffer. The transport pulls bounded pages. */
+export type SaveHandlerReply =
+  | { readonly ok: true; readonly body: OutgoingBody }
+  | { readonly ok: false; readonly reason: 'invalid' | 'too-large' };
+
 /** The context of a workbook handler. `limitBytes` is the reply bound of the request. */
 export interface WorkbookHandlerContext {
   readonly revision: number;
@@ -85,6 +90,8 @@ export interface CapsuleHandlers {
   write?(context: WorkbookHandlerContext): HandlerReply | Promise<HandlerReply>;
   /** Releases a prepared edit after the supervisor has synchronized its journal record. */
   confirm?(context: WorkbookHandlerContext): HandlerReply | Promise<HandlerReply>;
+  /** Serializes a workbook copy without a change to the live store or history. */
+  save?(context: WorkbookHandlerContext): SaveHandlerReply | Promise<SaveHandlerReply>;
 }
 
 /** One executor operation, as the gate gives it to the payload. */
@@ -335,6 +342,21 @@ class CapsuleState implements Capsule {
           if (signal.aborted) return cancelled();
           op.phase?.('finishing');
           return reply(request, 'ok', 'none', meta.revision, 0);
+        }
+        case 'save': {
+          if (!handlers.save) return refuse('unsupported');
+          const made = await handlers.save({
+            revision: meta.revision,
+            body: request.body,
+            signal,
+            limitBytes: meta.replyMaxBytes,
+          });
+          if (signal.aborted) return cancelled();
+          if (!made.ok) return refuse(made.reason === 'too-large' ? 'too-large' : 'invalid');
+          const bound = made.body instanceof Uint8Array ? made.body.length : made.body.maxBytes;
+          if (!isCount(bound) || bound > meta.replyMaxBytes) return refuse('too-large');
+          op.phase?.('finishing');
+          return reply(request, 'ok', 'none', meta.revision, 0, made.body);
         }
         case 'open':
         case 'write':

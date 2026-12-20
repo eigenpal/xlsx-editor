@@ -19,9 +19,10 @@ import {
   checkCase,
   checkWriterEvidence,
   evaluateWriterEvidence,
+  reopenIndices,
 } from './evidence';
 import { writerStudyRecords } from './study-run';
-import { PINS, goodEvidence, goodRecord } from './test-fixtures';
+import { PINS, goodBytes, goodEvidence, goodRecord } from './test-fixtures';
 
 const codes = (gaps: readonly Gap[]) =>
   gaps.map((g) => (g.field ? `${g.code}:${g.field}` : g.code));
@@ -40,8 +41,24 @@ describe('the writer evidence', () => {
   });
 
   test('refuses each count that is one more or one less', () => {
+    // The bytes of the copies have three observers: the exercise, the facade and the reopened
+    // worker. A change of the exercise count fails against the others.
+    const byteGaps = (id: WriterCaseId, k: string): string[] => {
+      const p = CASE_PLAN[id];
+      if (k === 'copyBytes')
+        return [
+          'counts-mismatch:bytesDelivered',
+          ...(p.saves === 0 ? ['copy-bytes:copyBytes'] : []),
+          ...(p.reopens > 0 ? ['copy-bytes:reopenBytes'] : []),
+        ];
+      return [
+        ...reopenIndices(id).map((i) => `reopen-work:${i}:compressedBytes`),
+        'counts-mismatch:uploadBytes',
+        'copy-bytes:reopenBytes',
+      ];
+    };
     for (const id of CASE_IDS) {
-      const want = expectedCounts(id);
+      const want = expectedCounts(id, goodBytes(id));
       for (const k of COUNT_KEYS) {
         for (const d of [1, -1]) {
           if (want[k] + d < 0) continue;
@@ -54,7 +71,8 @@ describe('the writer evidence', () => {
             id,
             k,
             d,
-            gaps: [`counts-mismatch:${k}`],
+            gaps:
+              k === 'copyBytes' || k === 'reopenBytes' ? byteGaps(id, k) : [`counts-mismatch:${k}`],
           });
         }
       }
@@ -175,9 +193,9 @@ describe('the writer evidence', () => {
     expect(codes(checkWriterEvidence(json(typed), PINS).gaps)).toEqual(['record-invalid:launches']);
     const swapped = withCases([valid.cases[1], valid.cases[0], ...valid.cases.slice(2)]);
     expect(codes(checkWriterEvidence(json(swapped), PINS).gaps)).toEqual(['case-order']);
-    const short = withCases(valid.cases.slice(0, 4));
+    const short = withCases(valid.cases.slice(0, -1));
     expect(codes(checkWriterEvidence(json(short), PINS).gaps)).toEqual(['case-missing']);
-    const twice = withCases([...valid.cases.slice(0, 4), valid.cases[0]]);
+    const twice = withCases([...valid.cases.slice(0, -1), valid.cases[0]]);
     expect(codes(checkWriterEvidence(json(twice), PINS).gaps)).toEqual([
       'case-unknown',
       'case-missing',

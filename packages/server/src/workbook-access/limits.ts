@@ -126,6 +126,68 @@ export function emptyEditCounters(): MutableEditCounters {
   };
 }
 
+/** The most bytes of one saved file: one save slot (server design section 6, "Storage"). */
+export const MAX_SAVE_OUTPUT_BYTES = 1024 * 1024 * 1024;
+
+/**
+ * Limits of the saves of a supervised editable facade. A save holds its grant and one copy until
+ * its delivery ends: the host reads it to the end, releases it, or the deadline releases it.
+ */
+export interface WorkbookSaveLimits {
+  /** Milliseconds from the result to the end of the delivery. The design job deadline is 60 s. */
+  readonly maxDeliveryMs: number;
+  /** Saves in flight or in delivery for the facade. One per session. */
+  readonly maxSavesTotal: number;
+}
+
+/** The design limits, also the ceilings. */
+export const DEFAULT_WORKBOOK_SAVE_LIMITS: WorkbookSaveLimits = Object.freeze({
+  maxDeliveryMs: 60_000,
+  maxSavesTotal: 4,
+});
+
+export function resolveSaveLimits(
+  overrides: Partial<WorkbookSaveLimits> | undefined
+): WorkbookSaveLimits {
+  return resolveLimits(DEFAULT_WORKBOOK_SAVE_LIMITS, overrides);
+}
+
+/** The save counters of a supervised editable facade. Other facades have none. */
+export interface WorkbookSaveCounters {
+  readonly saves: number;
+  readonly savesRefused: number;
+  readonly backendSaves: number;
+  /** Copies that reached the host. */
+  readonly copiesDelivered: number;
+  /** Deliveries that the host read to the end, with the bytes of the header. */
+  readonly copiesCompleted: number;
+  /** Deliveries that ended without a complete read: refused, expired, failed or released. */
+  readonly copiesStopped: number;
+  /** Copies released to the backend, delivered or not. Each copy once. */
+  readonly copiesReleased: number;
+  /** Chunks and bytes that reached the host. */
+  readonly chunksDelivered: number;
+  readonly bytesDelivered: number;
+  /** Saves in flight or in delivery now. */
+  readonly savesActive: number;
+}
+
+export type MutableSaveCounters = Mutable<Omit<WorkbookSaveCounters, 'savesActive'>>;
+
+export function emptySaveCounters(): MutableSaveCounters {
+  return {
+    saves: 0,
+    savesRefused: 0,
+    backendSaves: 0,
+    copiesDelivered: 0,
+    copiesCompleted: 0,
+    copiesStopped: 0,
+    copiesReleased: 0,
+    chunksDelivered: 0,
+    bytesDelivered: 0,
+  };
+}
+
 /** The work counters of the facade. */
 export interface WorkbookAccessCounters {
   readonly opens: number;
@@ -177,6 +239,8 @@ export interface WorkbookAccessCounters {
   readonly refusals: Readonly<Record<AccessFailure, number>>;
   /** Present only in an editable facade. */
   readonly edits?: WorkbookEditCounters;
+  /** Present only in a supervised editable facade. */
+  readonly saves?: WorkbookSaveCounters;
 }
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -195,6 +259,7 @@ export type MutableAccessCounters = Mutable<
     | 'ownerChecks'
     | 'ownerDocumentsIdle'
     | 'edits'
+    | 'saves'
   >
 > & {
   stageChecks: Mutable<WorkbookAccessCounters['stageChecks']>;

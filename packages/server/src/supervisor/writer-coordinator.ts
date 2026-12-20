@@ -15,6 +15,8 @@ import { isRevision } from '../workbook/protocol';
 import { WRITE_INPUT_MAX_BYTES } from '../workbook-wire/write';
 import { isPositiveId } from './codes';
 import type { MaintenanceDeps } from './maintenance';
+import { SaveCoordinator, type SaveServices } from './save-coordinator';
+import type { SaveRequest, SaveResult } from './save-types';
 import type { Resident } from './supervisor-types';
 import { gateAllows, releaseLease, type Transitions } from './wiring';
 import { copyChunk } from './workbook-io';
@@ -24,7 +26,7 @@ import { type PreparePort, prepareWrite } from './writer-prepare';
 import type { WriterStorage } from './writer-storage';
 import type { WriteRequest, WriteResult } from './writer-types';
 
-interface Port extends PreparePort {
+export interface WriterPort extends PreparePort, SaveServices {
   readonly residency: ResidencyManager;
   readonly transitions: Transitions;
   readonly storage: WriterStorage;
@@ -44,20 +46,31 @@ const aborted = { ok: false, reason: 'aborted' } as const;
 const invalid = { ok: false, reason: 'invalid-command' } as const;
 
 export class WriterCoordinator {
-  readonly #p: Port;
+  readonly #p: WriterPort;
+  readonly #saves: SaveCoordinator;
   readonly #running = new Map<number, Promise<WriteResult>>();
 
-  constructor(port: Port) {
+  constructor(port: WriterPort) {
+    this.#saves = new SaveCoordinator(port);
     this.#p = port;
   }
 
   busy(session: number): boolean {
-    return this.#running.has(session);
+    return this.#running.has(session) || this.#saves.busy(session);
+  }
+
+  save(input: SaveRequest): Promise<SaveResult> {
+    return this.#saves.save(input, (session) => this.#running.has(session));
+  }
+
+  cancelSaves(session?: number): void {
+    this.#saves.cancel(session);
   }
 
   async idle(session?: number): Promise<void> {
     if (session === undefined) await Promise.all(this.#running.values());
     else await this.#running.get(session);
+    await this.#saves.idle(session);
   }
 
   async write(requestInput: WriteRequest): Promise<WriteResult> {

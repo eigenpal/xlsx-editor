@@ -581,6 +581,30 @@ describe('save rules and fidelity oracles', () => {
 });
 
 describe('string escapes', () => {
+  test('an encoded control cannot complete a literal escape prefix (ST_Xstring, 22.9.2.19)', () => {
+    expect(encodeXstring('_x0041\r')).toBe('_x005F_x0041_x000D_');
+    expect(encodeXstring('_x0041😀')).toBe('_x0041😀');
+    expect(encodeXstring('_x0041\n')).toBe('_x0041\n');
+    for (const prefix of ['_x0041', '_xA9ed', '_x005F', 'a_x0041_x0008', '___xFFFF']) {
+      for (const suffix of [
+        '\b',
+        '\r',
+        '\0',
+        '\uFFFE',
+        '\uFFFF',
+        '\uD800',
+        '\uDFFF',
+        '\uDC00\uD800',
+        '_x0001_',
+        '\r\n',
+        '😀',
+      ]) {
+        const input = prefix + suffix + '_x0041\r';
+        expect(decodeXstring(encodeXstring(input))).toBe(input);
+      }
+    }
+  });
+
   test('decode and encode _xHHHH_ escapes', () => {
     expect(decodeXstring('a_x0009_b')).toBe('a\tb');
     expect(decodeXstring('_x005F_x0041_')).toBe('_x0041_');

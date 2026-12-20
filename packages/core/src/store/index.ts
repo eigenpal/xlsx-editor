@@ -96,6 +96,18 @@ export {
   type WorkbookProtection,
 } from './store/sheet-protection.ts';
 export * from './store/document-store.ts';
+// The internal cached results write of a save-copy store (server task 2.4). Not a `WorkbookOp`.
+export {
+  CACHED_RESULTS_OP,
+  cachedResultsWrite,
+  type CachedCell,
+  type CachedError,
+  type CachedFormulaType,
+  type CachedResult,
+  type CachedResults,
+  type CachedResultsWrite,
+  type CachedSheet,
+} from './store/cached-results.ts';
 export { structureBlocker } from './structure/structure.ts';
 export { workbookPartBlocker } from './structure/blockers.ts';
 export { sheetPrefixText } from './structure/sheet-refs.ts';

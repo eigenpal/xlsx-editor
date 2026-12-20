@@ -123,7 +123,7 @@ export function writerHost(options: WriterHostOptions = {}) {
       maxChunkBytes: WRITER_CHUNK,
     });
     workers.push(w);
-    return { open: w.open, view: w.view, write: w.write, confirm: w.confirm };
+    return { open: w.open, view: w.view, write: w.write, confirm: w.confirm, save: w.save };
   };
   const exec = new FakeExecutor(clock, handlers, limits);
   exec.scripts.push(...(options.scripts ?? []));

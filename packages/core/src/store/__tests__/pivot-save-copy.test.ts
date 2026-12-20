@@ -459,17 +459,18 @@ describe('the work of one plan', () => {
     for (const n of [16, 32, 64]) {
       // Each id is summarized once: `n` candidates, not `n` for each of the `n` reports.
       // The lookups grow with the reports plus the candidates: before the candidates of an id
-      // were grouped, the same cases made 384, 1,280, and 4,608 lookups.
-      expect(planWork(n, n)).toEqual({ lookups: 9 * n, candidates: n });
+      // were grouped, the same cases made 384, 1,280, and 4,608 lookups. The workbook index
+      // reads the workbook relationships once, not once for each sheet.
+      expect(planWork(n, n)).toEqual({ lookups: 7 * n, candidates: n });
     }
   });
 
   test('control: one report with many candidates, and many reports with one cache', () => {
     // The workbook entries and their relationships cost a fixed number of lookups for each
     // listed part, also with one report.
-    for (const n of [16, 64]) expect(planWork(1, n)).toEqual({ lookups: 7 * n + 2, candidates: n });
+    for (const n of [16, 64]) expect(planWork(1, n)).toEqual({ lookups: 5 * n + 2, candidates: n });
     // One listed part, related from every report: each report is certain, so no candidate walk.
-    for (const n of [16, 64]) expect(planWork(n, 1)).toEqual({ lookups: n + 6, candidates: 0 });
+    for (const n of [16, 64]) expect(planWork(n, 1)).toEqual({ lookups: n + 4, candidates: 0 });
   });
 });
 

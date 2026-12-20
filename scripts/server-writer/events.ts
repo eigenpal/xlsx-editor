@@ -6,7 +6,7 @@
 // session adds two commands: `write`, a client job like `view`, and `confirm`, a maintenance
 // operation (job 0) that makes a committed edit durable right after its write. The workbook
 // pairing refuses any maintenance operation but an open, so this module checks the confirms
-// itself and hands the other events to it. A confirm must begin on a ready, idle worker right
+// itself and hands the other events to it, one session at a time. A confirm must begin on a ready, idle worker right
 // after a completed write of that worker, run once (attempt 1), end completed with a reply, and
 // end before any other operation of the worker begins. Anything else is a fault. The writes of
 // each worker are checked at the outside readings of the study (`study-run.ts`).
@@ -16,6 +16,11 @@
 // operation ids and client jobs, times that never go back, and each retirement after the last
 // operation of its worker. Any other order, a confirm moved to another write or worker, an
 // operation id used twice, or an event after a retirement fails the case (`sequenceFaults`).
+//
+// A save (task 2.4) that reaches the supervisor runs one `save`, a client job like `view`, under
+// the save lock of residency (`save-acquired`, then `save-released`). A save that the worker
+// refuses still completes its operation with a reply: the refusal is the reply. A reopen closes
+// the session, which retires its worker as `close`, then opens a new session on a new worker.
 import type { SupervisorEvent } from '../../packages/server/src/supervisor/telemetry';
 import { type Activation, summarizeActivations } from '../server-calculation/activations';
 import { LOSS_CAUSES, TELEMETRY_KEYS, type Telemetry } from '../server-calculation/telemetry';
@@ -80,8 +85,23 @@ export function summarizeWriterActivations(events: readonly SupervisorEvent[]): 
     }
   }
   faults += busy.size;
-  const workbook = summarizeActivations(others);
-  return { activations: workbook.activations, faults: faults + workbook.faults };
+  // The workbook pairing knows one session: its last worker retires at the close. A reopen
+  // starts a new session after that close, so each session is paired alone, in order. The exact
+  // sequence of the case (`sequenceFaults`) fixes where each close may fall.
+  const activations: Activation[] = [];
+  let start = 0;
+  for (let i = 0; i <= others.length; i++) {
+    const r = others[i] as unknown as Record<string, unknown> | undefined;
+    const closes = r !== undefined && r.kind === 'worker-retired' && r.cause === 'close';
+    if (!closes && i < others.length) continue;
+    const part = others.slice(start, i + (closes ? 1 : 0));
+    start = i + 1;
+    if (part.length === 0) continue;
+    const workbook = summarizeActivations(part);
+    activations.push(...workbook.activations);
+    faults += workbook.faults;
+  }
+  return { activations, faults };
 }
 
 /** One event of the exact sequence of a case. */
@@ -96,7 +116,7 @@ export interface ExpectedEvent {
   /** The worker in launch order (1 for the cold open), or null for a job end. */
   readonly worker: number | null;
   /** The command of an operation event. */
-  readonly command?: 'open' | 'write' | 'confirm' | 'view';
+  readonly command?: 'open' | 'write' | 'confirm' | 'view' | 'save';
   /** The mode of an open. */
   readonly mode?: 'new' | 'recover';
   /** The retire causes that this retirement may give. */
@@ -116,10 +136,10 @@ const CLOSED: readonly string[] = Object.freeze(['close']);
 export function expectedEvents(id: WriterCaseId): readonly ExpectedEvent[] {
   const out: ExpectedEvent[] = [];
   let worker = 1;
-  const operation = (command: 'open' | 'write' | 'confirm' | 'view') => {
+  const operation = (command: 'open' | 'write' | 'confirm' | 'view' | 'save') => {
     out.push({ kind: 'operation-began', worker, command });
     out.push({ kind: 'operation-ended', worker, command });
-    if (command === 'write' || command === 'view') out.push({ kind: 'job-ended', worker: null });
+    if (command !== 'open' && command !== 'confirm') out.push({ kind: 'job-ended', worker: null });
   };
   const open = (mode: 'new' | 'recover') => {
     operation('open');
@@ -132,7 +152,11 @@ export function expectedEvents(id: WriterCaseId): readonly ExpectedEvent[] {
       out.push({ kind: 'worker-retired', worker, causes: LOST });
       worker++;
       open('recover');
-    } else if (step === 'view') operation('view');
+    } else if (step === 'reopen') {
+      out.push({ kind: 'worker-retired', worker, causes: CLOSED });
+      worker++;
+      open('new');
+    } else if (step === 'view' || step === 'save') operation(step);
     else {
       operation('write');
       if (step === 'commit') operation('confirm');
@@ -237,12 +261,17 @@ export function sequenceFaults(id: WriterCaseId, events: readonly SupervisorEven
  * restores it before admission and emits no refusal. The session close retires the last worker.
  * Every worker exits as `closed` with no limit charged and verified cleanup. Residency is the
  * workbook study's: nothing is checkpointed by eviction, preempted or refused, and at most one
- * worker is resident. Loss causes are in `LOSS_CAUSES`, counted together.
+ * worker is resident. Loss causes are in `LOSS_CAUSES`, counted together. Each save that reaches
+ * the supervisor runs one `save` and ends one job, under one save lock. Each session (the first,
+ * and one for each reopen) opens new, closes, and reserves, hands off and releases its active
+ * residency once.
  */
 export function expectedTelemetry(id: WriterCaseId): Telemetry {
   const p = CASE_PLAN[id];
   const launches = expectedLaunches(id);
   const writes = p.commits + p.duplicates + p.refusedAnswers;
+  const saves = p.saves + p.saveRefusals;
+  const sessions = 1 + p.reopens;
   const out: Record<string, number> = Object.create(null);
   for (const k of TELEMETRY_KEYS) out[k] = 0;
   Object.assign(out, {
@@ -254,16 +283,18 @@ export function expectedTelemetry(id: WriterCaseId): Telemetry {
     'ended.write.completed': writes,
     'began.confirm': p.commits,
     'ended.confirm.completed': p.commits,
-    'jobs.completed': p.pages + writes,
+    'began.save': saves,
+    'ended.save.completed': saves,
+    'jobs.completed': p.pages + writes + saves,
     workersReady: launches,
-    'opened.new': 1,
+    'opened.new': sessions,
     'opened.recover': p.losses,
-    'retired.close': 1,
+    'retired.close': sessions,
     'exit.closed': launches,
     'limit.none': launches,
     'cleanup.verified': launches,
     'residency.activate-begin': launches,
-    'residency.active-reserved': 1,
+    'residency.active-reserved': sessions,
     'residency.slot-reserved': launches,
     'residency.launch-begin': launches,
     'residency.launched': launches,
@@ -271,9 +302,11 @@ export function expectedTelemetry(id: WriterCaseId): Telemetry {
     'residency.worker-lost': p.losses,
     'residency.worker-reclaimed': launches,
     'residency.slot-released': launches,
-    'residency.handoff-confirmed': 1,
-    'residency.exit-requested': 1,
-    'residency.active-released': 1,
+    'residency.save-acquired': saves,
+    'residency.save-released': saves,
+    'residency.handoff-confirmed': sessions,
+    'residency.exit-requested': sessions,
+    'residency.active-released': sessions,
     peakResidentWorkers: 1,
   });
   return Object.freeze(out);

@@ -113,7 +113,7 @@ export type ScheduledCommand = SupervisorCommand<ClientCommandKind>;
  *   token.
  */
 export interface SupervisorCommand<
-  K extends ClientCommandKind = Exclude<ClientCommandKind, 'write'>,
+  K extends ClientCommandKind = Exclude<ClientCommandKind, 'write' | 'save'>,
 > {
   readonly kind: K;
   readonly tenant: number;
@@ -307,6 +307,8 @@ export interface JobEntry {
   readonly replyMaxBytes: number;
   readonly sinks: Map<number, CommandSink>;
   readonly firstRequest: number;
+  /** A save streams into its unpublished slot. Other replies stay held until completion. */
+  readonly stream?: import('./runner').OperationRequest['onReply'];
   /** The host gate of the first request (`SupervisorCommand.checkExecution`), if any. */
   readonly check: (() => boolean) | undefined;
   lease: Lease | null;
@@ -331,6 +333,7 @@ export const SCOPE: Readonly<Record<ClientCommandKind, number>> = {
   compute: 2,
   view: 3,
   write: 4,
+  save: 5,
 };
 
 /**

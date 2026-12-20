@@ -818,6 +818,8 @@ describe('cell input', () => {
     expect(parseCellInput("'", EN_US)).toEqual({ type: 'empty' });
     expect(parseCellInput('-2.5e3', EN_US)).toEqual({ type: 'number', value: -2500 });
     expect(parseCellInput('true', EN_US)).toEqual({ type: 'boolean', value: true });
+    expect(parseCellInput('fAlSe', EN_US)).toEqual({ type: 'boolean', value: false });
+    expect(parseCellInput('FAL\u017FE', EN_US)).toEqual({ type: 'string', value: 'FAL\u017FE' });
     expect(parseCellInput(' 4', EN_US)).toEqual({ type: 'string', value: ' 4' });
     expect(parseCellInput('1,5', { ...EN_US, decimal: ',' })).toEqual({
       type: 'number',

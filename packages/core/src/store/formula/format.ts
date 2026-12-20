@@ -26,6 +26,14 @@ import { sheetNameKey } from '../workbook/workbook-index.ts';
 
 const NO_NAMES: ReadonlySet<string> = new Set();
 
+// ECMA-376 Part 1, 18.17.2.1 and 18.17.2.4. Logical and error constants
+// and the predefined function names in 18.17.7 have ASCII spellings.
+// A Unicode upper-case mapping can introduce ASCII letters that were absent.
+function isAscii(text: string): boolean {
+  for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) > 127) return false;
+  return true;
+}
+
 /**
  * Why a formula cannot be written. `ambiguous-sheet-range`: an unquoted sheet range whose start
  * or end reads as a cell reference (`ambiguousSheetRange`). `name-rebinds`: a name with no sheet
@@ -115,6 +123,9 @@ function referenceText(token: ReferenceToken, offset: FormulaOffset): string | n
  * prefixes are part of the stored name (ECMA-376 Part 1, 18.17.7), and a rewrite keeps them.
  */
 function functionText(text: string): string {
+  // A stored function-name (18.17.2.4) can be outside the predefined set.
+  // Never turn it into a different call during translation, e.g. ſum into SUM.
+  if (!isAscii(text)) return text;
   let i = 0;
   while (/^_xl(fn|ws)\./i.test(text.slice(i, i + 6))) i += 6;
   return text.slice(0, i) + text.slice(i).toUpperCase();
@@ -141,11 +152,13 @@ export function formatTokens(
         out += functionText(token.text);
         break;
       case 'boolean':
-        out += token.text.toUpperCase();
+        out += isAscii(token.text) ? token.text.toUpperCase() : token.text;
         break;
-      case 'error':
-        out += `${prefixText(token.sheet)}${token.text.slice(token.sheet?.raw.length ?? 0).toUpperCase()}`;
+      case 'error': {
+        const code = token.text.slice(token.sheet?.raw.length ?? 0);
+        out += prefixText(token.sheet) + (isAscii(code) ? code.toUpperCase() : code);
         break;
+      }
       case 'name':
         out += `${prefixText(token.sheet)}${token.text.slice(token.sheet?.raw.length ?? 0)}`;
         break;
@@ -177,9 +190,19 @@ export function readFormulaInput(text: string, scope?: FormulaScope): FormulaTex
   // A typed call to a function outside the predefined functions of ECMA-376 Part 1, 18.17.7,
   // is refused, in any case. A name with a stored-name prefix is not in the set either.
   // Formulas read from a file never pass here, so their stored text keeps its prefixes.
-  for (const token of read.tokens)
-    if (token.kind === 'function' && !PREDEFINED_FUNCTIONS.has(token.text.toUpperCase()))
+  for (const token of read.tokens) {
+    // Translation must preserve stored spellings when a shared group splits.
+    // Refuse ambiguous constants only when the caller introduces new text.
+    if (token.kind === 'boolean' && !isAscii(token.text))
+      return { ok: false, problem: 'bad-name', at: token.start };
+    if (token.kind === 'error' && !isAscii(token.text.slice(token.sheet?.raw.length ?? 0)))
+      return { ok: false, problem: 'bad-error', at: token.start };
+    if (
+      token.kind === 'function' &&
+      (!isAscii(token.text) || !PREDEFINED_FUNCTIONS.has(token.text.toUpperCase()))
+    )
       return { ok: false, problem: 'unsupported-function', at: token.start, subject: token.text };
+  }
   const refs = scope ? checkFormulaReferences(read.tokens, scope) : null;
   return refs ? { ok: false, ...refs } : formatTokens(read.tokens);
 }

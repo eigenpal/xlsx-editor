@@ -12,6 +12,12 @@ The server keeps the 17 investigations and two storage helpers separate from the
 | `prohibited` | The server must preserve the expression and refuse execution. |
 | `verified` | All reviewed signatures and modes have complete evidence. No case failed or skipped. |
 
+## Check input spelling
+
+The same command checks new calls and the reference changes in copied calls. It checks each standard name in two cases. It checks the refusal of unverified extensions, stored helpers and prefixed calls. A change to a reviewed spelling or alias must pass the input check.
+
+These checks use one reference argument to test spelling. Calculation evidence covers argument counts, missing values and results separately. The browser uses only the static syntax in core.
+
 ## Add evidence
 
 1. Read the applicable subclause or the committed evidence for an extension.

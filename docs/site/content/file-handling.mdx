@@ -67,6 +67,14 @@ A recovery copy can read slowly. It loads only when nothing changed since the ca
 
 A blank workbook and a workbook from a template are new documents. A `target.destination` for one must hold no bytes, and a version is ignored. A destination that holds bytes, such as the template file, gives `save-conflict`, and an overwrite gives `overwrite-refused`. After the first save, the usual conflict check applies.
 
+## Save a formula
+
+When you type or paste plain text, the editor recognizes `TRUE` and `FALSE` with ASCII letters. It keeps similar words with other letters as text.
+
+Type or paste `=SUM(A1:A4)` to enter a formula. You can also use lowercase ASCII letters in the function name. If the editor refuses a name, check its spelling. A paste that contains a refused formula leaves the entire destination unchanged.
+
+Saving a formula stores its expression. A new expression can have no result until calculation. The editor preserves prefixes on formulas you leave unchanged. See [the feature matrix](/docs/xlsx-fidelity#feature-matrix) for the input rules.
+
 ## Save
 
 The host implements `WorkbookDestination`: `version()` gives the version that the destination holds, and `write(bytes, expected)` replaces the bytes only when the destination still holds `expected`.

@@ -17,6 +17,7 @@ import {
   xmlPartOf,
   type XlsxPackage,
 } from '../package/package.ts';
+import { readFormulaInput } from '../formula/format.ts';
 import { attr, child, textOf } from '../package/query.ts';
 import { serializeXmlPart } from '../package-write/serialize.ts';
 import { saveXlsx } from '../package-write/save.ts';
@@ -53,6 +54,34 @@ const fullCalc = (pkg: XlsxPackage) => workbookIndex(pkg)!.fullCalcOnLoad;
 const sheetXml = (pkg: XlsxPackage) => serializeXmlPart(xmlPartOf(pkg, SHEET)!);
 
 describe('formula input', () => {
+  test('a different spelling never becomes a predefined call or a constant', () => {
+    const store = new WorkbookDocumentStore(
+      open({ sheets: [{ name: 'S', rows: row(1, [c('A1', 1)]) }] })
+    );
+    for (const [text, problem] of [
+      ['\u017Fum(A1)', 'unsupported-function'],
+      ['\u0131F(A1,1,0)', 'unsupported-function'],
+      ['M\u0131N(A1)', 'unsupported-function'],
+      ['IF(FAL\u017FE,1,0)', 'bad-name'],
+      ['IFERROR(#D\u0131V/0!,A1)', 'bad-error'],
+    ] as const) {
+      expect(readFormulaInput(text)).toMatchObject({ ok: false, problem });
+      const result = store.transact([
+        set('A1', { type: 'number', value: 42 }),
+        set('B1', formula(text)),
+      ]);
+      expect(result.ok ? null : result.rejection.code).toBe(
+        problem === 'unsupported-function' ? problem : 'unreadable-formula'
+      );
+      expect(textOf(child(cell(store.package, 'A1')!, 'x:v'))).toBe('1');
+      expect(cell(store.package, 'B1')).toBeUndefined();
+      expect(store.canUndo).toBe(false);
+    }
+    const good = 'IF(FALSE,"\u017Fum(A1)",SUM(A1))';
+    expect(store.transact([set('B1', formula(good))]).ok).toBe(true);
+    expect(textOf(child(cell(store.package, 'B1')!, 'x:f'))).toBe(good);
+  });
+
   test('a padded row follows the source through insert, undo, redo and save', () => {
     const store = new WorkbookDocumentStore(
       open({
@@ -199,6 +228,18 @@ const shared = (masterText = 'A1*2'): FixtureWorkbook => ({
 });
 
 describe('the shared formula rule of design D4', () => {
+  test('unsharing keeps the spelling of a stored token outside the input grammar', () => {
+    for (const token of ['FAL\u017FE', '#D\u0131V/0!', '\u017Fum(1)']) {
+      const store = new WorkbookDocumentStore(open(shared('IF(' + token + ',1,A1)')));
+      const before = sheetXml(store.package);
+      expect(store.transact([set('B1', { type: 'number', value: 42 })]).ok).toBe(true);
+      const reopened = readXlsx(saveXlsx(store.package));
+      if (!reopened.ok) throw Error('reopen');
+      expect(textOf(child(cell(reopened.pkg, 'B2')!, 'x:f'))).toBe('IF(' + token + ',1,A2)');
+      expect(store.undo().ok).toBe(true);
+      expect(sheetXml(store.package)).toBe(before);
+    }
+  });
   test('overwriting the master writes each child as its own formula', () => {
     const store = new WorkbookDocumentStore(open(shared()));
     const before = sheetXml(store.package);

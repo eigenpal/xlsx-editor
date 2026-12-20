@@ -22,6 +22,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, normalize } from 'node:path';
 import { observe, titles } from './observe';
+import { syntaxProblems } from './syntax';
 import { DYNAMIC } from '../../packages/server/src/workbook-calculation/dynamic';
 import { FUNCTIONS } from '../../packages/server/src/formula-engine/functions/index';
 import {
@@ -232,6 +233,7 @@ export function allProblems(read: (file: string) => string | null): string[] {
       evidence: EVIDENCE,
       inapplicable: INAPPLICABLE,
     }),
+    ...syntaxProblems(FUNCTION_REGISTER),
     ...engineProblems(FUNCTIONS.keys(), FUNCTION_REGISTER, EVIDENCE, DYNAMIC.keys()),
     ...evidenceProblems(EVIDENCE, read),
   ];

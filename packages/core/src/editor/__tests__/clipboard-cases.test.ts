@@ -97,6 +97,89 @@ describe('a cut formula on another sheet', () => {
   });
 });
 
+describe('new calls and stored expressions on paste', () => {
+  test('a pasted string with a letter outside ASCII remains text after save', async () => {
+    const v = await mount({ sheets: [{ name: 'S', rows: '' }] });
+    expect(v.paste({ text: 'FAL\u017FE\tfAlse' }).ok).toBe(true);
+    await v.load(v.save()!);
+    flushEditor(v);
+    expect(content(v, 0, 0)).toBe('FAL\u017FE');
+    expect(content(v, 0, 1)).toBe('FALSE');
+  });
+
+  test('a copied logical or error constant keeps its spelling until the input check', async () => {
+    const v = await mount({
+      sheets: [
+        {
+          name: 'S',
+          rows: row(1, [
+            c('A1', 1, { f: 'IF(FAL\u017FE,1,2)' }),
+            c('B1', 1, { f: 'IFERROR(#D\u0131V/0!,1)' }),
+          ]),
+        },
+      ],
+    });
+    for (const col of [0, 1]) {
+      v.select({ row: 0, col });
+      const copy = v.copy();
+      if (!copy.ok) throw Error(copy.refusal.code);
+      v.select({ row: 1, col });
+      expect(code(v.paste({ token: copy.content.token }))).toBe('paste-unreadable-formula');
+      expect(content(v, 1, col)).toBe('');
+      expect(v.snapshot().canUndo).toBe(false);
+    }
+  });
+  test('a copy cannot introduce a new call by changing its spelling', async () => {
+    // ECMA-376 Part 1, 18.3.1.40, x:f (CT_CellFormula). Preserve stored names
+    // and lexical parameters when an unrelated verified expression changes.
+    const originals = [
+      '\u017Fum(A1)',
+      '\u0131F(A1,1,0)',
+      '_xlfn.LET(_xlpm.x,1,_xlpm.x)',
+      '_xlfn._xlws.FILTER(A1:A2,A1:A2)',
+    ];
+    const v = await mount({
+      sheets: [
+        {
+          name: 'S',
+          rows: row(1, [c('A1', 1), ...originals.map((f, i) => c('BCDE'[i] + '1', 1, { f }))]),
+        },
+      ],
+    });
+    for (const [i, text] of originals.entries()) {
+      expect(content(v, 0, i + 1)).toBe('=' + text);
+      const copy = v.copy();
+      if (!copy.ok) throw Error(copy.refusal.code);
+      v.select({ row: 1, col: i + 1 });
+      expect(code(v.paste({ token: copy.content.token }))).toBe('unsupported-function');
+      expect(content(v, 1, i + 1)).toBe('');
+      expect(v.snapshot().canUndo).toBe(false);
+    }
+    for (const text of ['=LET(x,1,x)', '=\u017Fum(A1)', '=_xlfn.ACOS(A1)', '=_xlpm.SUM(1)']) {
+      v.select({ row: 1, col: 0 });
+      expect(code(v.paste({ text: '42\t' + text }))).toBe('unsupported-function');
+      expect(content(v, 1, 0)).toBe('');
+      expect(content(v, 1, 1)).toBe('');
+      expect(v.snapshot().canUndo).toBe(false);
+    }
+    v.select({ row: 1, col: 1 });
+    expect(v.paste({ text: '=acos(a1)' }).ok).toBe(true);
+    expect(content(v, 1, 1)).toBe('=ACOS(A1)');
+    const copied = v.copy();
+    if (!copied.ok) throw Error(copied.refusal.code);
+    v.select({ row: 2, col: 1 });
+    expect(v.paste({ token: copied.content.token }).ok).toBe(true);
+    expect(content(v, 2, 1)).toBe('=ACOS(A2)');
+    expect(v.undo().ok).toBe(true);
+    expect(content(v, 2, 1)).toBe('');
+    expect(v.redo().ok).toBe(true);
+    await v.load(v.save()!);
+    flushEditor(v);
+    expect(content(v, 2, 1)).toBe('=ACOS(A2)');
+    for (const [i, text] of originals.entries()) expect(content(v, 0, i + 1)).toBe('=' + text);
+  });
+});
+
 describe('a formula that cannot be read on paste', () => {
   test('a copy with an unreadable formula refuses the paste with paste-unreadable-formula', async () => {
     // An unclosed string: the copy keeps the text, and the move on paste cannot read it.

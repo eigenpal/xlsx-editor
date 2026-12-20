@@ -40,7 +40,7 @@ import {
   toolEnvironment,
   toolPath,
 } from '../../packages/server/src/isolation/host';
-import { NAMESPACE_LABEL } from '../../packages/server/src/isolation/naming';
+import { NAMESPACE_LABEL, workerOrdinal } from '../../packages/server/src/isolation/naming';
 import type { BuiltBundle } from './build-bundles';
 import { DESIGN_ENVELOPE } from './study-envelope';
 import { IMAGE_EPOCH } from './stage-image';
@@ -591,7 +591,7 @@ export function reap(
       run('container', ['container', 'inspect', '--format', '{{.Name}}', id]).stdout ?? ''
     ).trim();
     if (
-      new RegExp(`^/${ns}-w[1-9][0-9]*$`).test(name) &&
+      workerOrdinal(ns, 'container', name) !== null &&
       run('container', ['container', 'rm', '--force', id]).status === 0
     )
       removed++;

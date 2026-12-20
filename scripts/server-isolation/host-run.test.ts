@@ -312,6 +312,32 @@ describe('the guarded host executor', () => {
       expect(await runHost(plan(), h.port)).toBe(1);
     }));
 
+  test('leaves unassigned worker names alone during cleanup', () =>
+    withRoot(async (root) => {
+      const names = [
+        `/${NS}x-w1`,
+        `/${NS}-w0`,
+        `/${NS}-w01`,
+        `/${NS}-w9007199254740992`,
+        `/${NS}-w1-copy`,
+      ];
+      const ids = names.map((_, i) => String(i + 1).repeat(64));
+      const removed: string[] = [];
+      const h = fake(root, {
+        supervisor: writes(passing),
+        tool: (a) => {
+          if (a.join(' ').includes('ls --all --quiet --no-trunc'))
+            return { status: 0, stdout: ids.join('\n') };
+          if (a[0] === 'container' && a[1] === 'inspect')
+            return { status: 0, stdout: names[ids.indexOf(a[4])]! };
+          if (a[0] === 'container' && a[1] === 'rm') removed.push(a[3]);
+          return undefined;
+        },
+      });
+      await runHost(plan(), h.port);
+      expect(removed).toEqual([]);
+    }));
+
   test('removes only containers with the namespace name', () =>
     withRoot(async (root) => {
       const own = 'd'.repeat(64);

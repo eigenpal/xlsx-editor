@@ -21,6 +21,7 @@
  * Mark file, XML and attribute names as code. Update the rows with each visible change.
  */
 
+import { CONNECTION_FEATURES } from './support-matrix-connection.ts';
 import { FORMULA_BAR_FEATURES, FORMULA_ENTRY } from './support-matrix-formula-bar.ts';
 import { NUMBER_FORMAT_FEATURES } from './support-matrix-number-format.ts';
 import { STRUCTURE_FEATURES } from './support-matrix-structure.ts';
@@ -630,22 +631,7 @@ export const supportFeatures: readonly SupportFeature[] = [
   ...CUSTOMIZATION_FEATURES,
   ...LIMIT_FEATURES,
   // --- Editing ----------------------------------------------------------------
-  {
-    id: 'editing.connected-editing',
-    name: 'Connected cell edits and calculation',
-    category: 'editing',
-    status: 'partial',
-    notes:
-      'Connect an unedited workbook to an authorized writer under the EigenPal Pro License. Send cell values, formulas, clears, undo and redo. Request a calculation and read a bounded view or a watched range. Other edits are refused. A saved copy can contain old values for unresolved formulas.',
-    evidence: {
-      tests: [
-        `${CORE}/editor/__tests__/connected-editor.test.ts`,
-        `${CORE}/editor/connection/watches/__tests__/client.test.ts`,
-        'packages/server/src/workbook-connection/__tests__/bridge-watches.test.ts',
-        'scripts/server-connected/result.test.ts',
-      ],
-    },
-  },
+  ...CONNECTION_FEATURES,
   {
     id: 'editing.cell-values',
     name: 'Edit numbers, dates, text, and booleans',

@@ -198,6 +198,8 @@ export interface EditorSnapshot {
   readonly stale: boolean;
   /** The connected view withholds results that lack a proof. @internal */
   readonly resultsWithheld?: boolean;
+  /** A localized notice about the active worksheet in a connected editor. @internal */
+  readonly connectionNotice?: import('./connection/types.ts').ConnectionNotice;
   /** The cell editor is open over the active cell. */
   readonly editing: boolean;
   /**
@@ -532,6 +534,8 @@ export const EMPTY_SNAPSHOT: EditorSnapshot = Object.freeze({
   zoom: 1,
   headings: true,
   stale: false,
+  resultsWithheld: undefined,
+  connectionNotice: undefined,
   editing: false,
   editText: null,
   editChanged: false,

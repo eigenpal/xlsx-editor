@@ -129,6 +129,64 @@ const enJson: {
         loading: string;
         stale: string;
         staleShort: string;
+        connection: {
+            waiting: {
+                text: string;
+                short: string;
+            };
+            stale: {
+                text: string;
+                short: string;
+            };
+            calculating: {
+                text: string;
+                short: string;
+            };
+            visible: {
+                text: string;
+                short: string;
+            };
+            unconfirmed: {
+                text: string;
+                short: string;
+            };
+            receiving: {
+                text: string;
+                short: string;
+            };
+            current: {
+                text: string;
+                short: string;
+            };
+            incomplete: {
+                text: string;
+                short: string;
+            };
+            error: {
+                text: string;
+                short: string;
+            };
+            cancelled: {
+                text: string;
+                short: string;
+            };
+            failed: {
+                text: string;
+                short: string;
+            };
+            offline: {
+                text: string;
+                short: string;
+            };
+            unauthorized: {
+                text: string;
+                short: string;
+            };
+            retry: {
+                text: string;
+                short: string;
+            };
+        };
         protected: string;
         protectedShort: string;
         viewWaits: string;

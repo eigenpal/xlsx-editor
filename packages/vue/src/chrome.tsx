@@ -111,11 +111,18 @@ export const ZoomControl = defineComponent({
  * `short` shows the brief text in its place, visually only: the full text stays in the node,
  * hidden from view, and the brief text is hidden from assistive technology.
  */
-function Notice(props: { on: boolean; short: boolean; text: string; brief: string }) {
+function Notice(props: {
+  on: boolean;
+  short: boolean;
+  text: string;
+  brief: string;
+  tone?: string;
+}) {
   const { on, short, text, brief } = props;
   return (
     <div
       class="xlsx-notice"
+      data-tone={on ? props.tone : undefined}
       role="status"
       {...(on ? { title: text } : {})}
       {...(on && short ? { 'data-short': '' } : {})}
@@ -162,7 +169,14 @@ export const StatusMessage = defineComponent({
           <div class="xlsx-status-strip" dir={dir.value}>
             {view.refusal ? <div class="xlsx-refusal">{view.refusal}</div> : null}
             {view.notices.map((n) => (
-              <Notice key={n.id} on={n.on} short={n.short} text={n.text} brief={n.brief} />
+              <Notice
+                key={n.id}
+                on={n.on}
+                short={n.short}
+                text={n.text}
+                brief={n.brief}
+                tone={n.tone}
+              />
             ))}
           </div>
         );

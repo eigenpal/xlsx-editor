@@ -35,6 +35,7 @@ export const statusSlice = (s: EditorSnapshot) => ({
   numberLocale: s.numberLocale,
   stale: s.stale,
   resultsWithheld: s.resultsWithheld,
+  connectionNotice: s.connectionNotice,
   // The fields of the pivot table notice, so an equal notice in a new object changes nothing.
   pivotKind: s.pivotNotice?.kind ?? null,
   pivotName: s.pivotNotice?.name ?? '',
@@ -273,11 +274,37 @@ export function slotWords(
  * the brief text in its place, visually only. @internal
  */
 export interface StatusNotice {
-  readonly id: 'stale' | 'pivot' | 'protected' | 'conditionalHidden' | 'pastLimit' | 'viewWaits';
+  readonly tone?: 'info' | 'success' | 'error';
+  readonly id:
+    | 'connection'
+    | 'stale'
+    | 'pivot'
+    | 'protected'
+    | 'conditionalHidden'
+    | 'pastLimit'
+    | 'viewWaits';
   readonly on: boolean;
   readonly short: boolean;
   readonly text: string;
   readonly brief: string;
+}
+
+function noticeTone(key: NonNullable<EditorSnapshot['connectionNotice']>): StatusNotice['tone'] {
+  switch (key) {
+    case 'current':
+      return 'success';
+    case 'waiting':
+    case 'calculating':
+    case 'receiving':
+    case 'visible':
+      return 'info';
+    case 'failed':
+    case 'error':
+    case 'unauthorized':
+      return 'error';
+    default:
+      return undefined;
+  }
 }
 
 /**
@@ -328,9 +355,12 @@ export function statusView(
           t
         )
       : null;
+    const connection = snap.connectionNotice;
+    // A connection warning cannot replace a warning about stored values still on screen.
+    const stale = snap.stale && (!connection || !snap.resultsWithheld);
     const shown = [
       refusal !== null,
-      snap.stale,
+      stale || !!connection,
       pivot !== null,
       snap.protected,
       snap.conditionalHidden,
@@ -342,8 +372,8 @@ export function statusView(
     const notices: StatusNotice[] = [
       {
         id: 'stale',
-        on: snap.stale,
-        short: before(1),
+        on: stale,
+        short: before(1) || !!connection,
         text: t(snap.resultsWithheld ? 'status.staleShort' : 'status.stale'),
         brief: t('status.staleShort'),
       },
@@ -383,6 +413,17 @@ export function statusView(
         brief: t('status.viewWaitsShort'),
       },
     ];
+    if (snap.resultsWithheld !== undefined) {
+      // Keep the live region mounted between messages in a connected editor.
+      notices.unshift({
+        id: 'connection',
+        on: !!connection,
+        short: before(1),
+        text: connection ? t(`status.connection.${connection}.text`) : '',
+        brief: connection ? t(`status.connection.${connection}.short`) : '',
+        tone: connection && noticeTone(connection),
+      });
+    }
     return { kind: 'strip', refusal, notices };
   }
   // The drop of typed text stays shown when a later command is refused with `loading`.

@@ -24,6 +24,7 @@ export function editorSnapshot(
   shown: () => ShownGeneralText | undefined
 ): EditorSnapshot {
   const entry = o?.index.sheets[active];
+  const calculation = connectedStale(edits, o?.pkg, entry);
   // While a load runs, the old workbook's cell state shows nothing that a command reads.
   const loading = (patch.status ?? state.status) === 'loading';
   const sheet =
@@ -45,10 +46,12 @@ export function editorSnapshot(
     selection: view?.selection ?? null,
     selectionRef: view ? selectionSqref(view.selection) : null,
     ...conditionalCut.apply(sheet, o?.store, o?.index.sheets[active]?.partName),
-    ...connectedStale(edits, o?.pkg, entry),
-    ...(edits.route && {
-      resultsWithheld: edits.route.waiting() || !edits.route.useStoredValues(),
-    }),
+    ...calculation,
+    connectionNotice: entry ? edits.route?.notice?.(entry.name, calculation !== null) : undefined,
+    // A disconnected editor must not inherit the previous route's status through ...state.
+    resultsWithheld: edits.route
+      ? edits.route.waiting() || !edits.route.useStoredValues()
+      : undefined,
     zoom: view?.zoom ?? 1,
     headings: view?.headings ?? true,
     editing: edits.editing,

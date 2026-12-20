@@ -45,6 +45,7 @@ import type {
   ConnectionOp,
   ConnectionRange,
   ConnectionScheduler,
+  ConnectionNotice,
   ConnectionStatus,
   ConnectionTransport,
   InputSettlement,
@@ -266,6 +267,7 @@ class ConnectedSession implements EditRoute, EditorConnection {
     input: NonNullable<ConnectedCellResults['input']>;
     complete: boolean;
     unresolved: boolean;
+    formulaError: boolean;
   } | null = null;
 
   constructor(
@@ -369,6 +371,46 @@ class ConnectedSession implements EditRoute, EditorConnection {
     return this.#mirror !== 'diverged' && this.#controller.status().calculation === 'stored';
   }
 
+  /** A finished run does not establish that the active sheet has current results. */
+  notice(sheet: string, hasFormulas: boolean): ConnectionNotice | undefined {
+    const status = this.#controller.status();
+    if (status.phase === 'unauthorized') return 'unauthorized';
+    if (
+      this.#mirror === 'diverged' ||
+      status.phase === 'failed' ||
+      status.phase === 'resync-required'
+    )
+      return 'retry';
+    if (status.phase === 'offline') return 'offline';
+    if (status.pending > 0) return 'waiting';
+    if (status.phase !== 'online' || !hasFormulas) return undefined;
+    switch (status.calculation) {
+      case 'stored':
+        return undefined;
+      case 'stale':
+        return 'stale';
+      case 'queued':
+      case 'calculating':
+        return 'calculating';
+      case 'cancelled':
+        return 'cancelled';
+      case 'unsupported':
+        return 'incomplete';
+      case 'failed':
+        return 'failed';
+      case 'current': {
+        if (status.view === 'failed') return 'incomplete';
+        if (status.view === 'none') return 'unconfirmed';
+        const result = this.results();
+        if (!result?.current) return 'receiving';
+        if (result.sheet !== sheet) return 'unconfirmed';
+        if (this.#results?.formulaError) return 'error';
+        if (result.unresolved) return 'incomplete';
+        return result.complete ? 'current' : 'visible';
+      }
+    }
+  }
+
   results(): ConnectedCellResults | null {
     if (!this.#current() || this.#mirror !== 'in-step') return null;
     const view = this.#controller.view();
@@ -388,6 +430,7 @@ class ConnectedSession implements EditRoute, EditorConnection {
         identity: {},
         cells,
         unresolved,
+        formulaError: view.cells.some((c) => c.state === 'current' && c.valueKind === 'error'),
         complete: !unresolved && !!part && coversFormulas(part, cells),
         input: (sheet, row, col, source) =>
           sheet === view.sheet &&
@@ -639,6 +682,7 @@ class ConnectedSession implements EditRoute, EditorConnection {
       }
       return;
     }
+    if (status.phase === 'unauthorized') this.#results = null;
     this.#bind(status);
     if (
       this.#mirror === 'in-step' &&

@@ -67,7 +67,7 @@ export function workbookKindOf(pkg: XlsxPackage, index: WorkbookIndex): Workbook
  * The snapshot's `stale` while a connected session (`connected-editor.ts`) has an input that
  * waits for its receipt: true when the shown sheet holds a formula cell, as the stale notice
  * counts them (`sheetState`). The store has no stale flag for that input yet, and the shown
- * formula values can already be out of date. Null leaves the sheet's own state.
+ * formula values can already be out of date. An omitted flag keeps the sheet's own state.
  */
 export function connectedStale(
   edits: CellEditing,
@@ -76,12 +76,13 @@ export function connectedStale(
 ): { readonly stale: boolean } | null {
   const route = edits.route;
   if (!route || !pkg || !entry) return null;
-  if (!route.waiting()) {
-    if (route.useStoredValues()) return null;
-    const result = route.results();
-    if (result?.complete && entry.name === result.sheet) return { stale: false };
-  }
+  const waiting = route.waiting();
+  if (!waiting && route.useStoredValues()) return null;
   const part = xmlPartOf(pkg, entry.partName);
   const holds = part !== undefined && (sheetIndex(part).formulas > 0 || sheetMayHoldFormula(part));
-  return holds ? { stale: true } : null;
+  // An empty sheet can have a complete result page. Only a sheet with formulas
+  // has a connected calculation state to announce, even when all are current.
+  if (!holds) return null;
+  const result = !waiting && route.results();
+  return { stale: !(result && result.complete && entry.name === result.sheet) };
 }

@@ -88,6 +88,64 @@
     "loading": "Opening the workbook",
     "stale": "Formula results may be out of date. The editor shows the stored results and does not recalculate them.",
     "staleShort": "Formula results can be out of date.",
+    "connection": {
+      "waiting": {
+        "text": "Waiting for the server to confirm your edits.",
+        "short": "Edits pending"
+      },
+      "stale": {
+        "text": "The workbook changed. Calculate to update formula results.",
+        "short": "Calculation needed"
+      },
+      "calculating": {
+        "text": "The server is calculating formula results.",
+        "short": "Calculating"
+      },
+      "visible": {
+        "text": "Only confirmed results appear in this view. Other cells can still need calculation.",
+        "short": "Current view only"
+      },
+      "unconfirmed": {
+        "text": "The editor has no confirmed results for this sheet.",
+        "short": "No confirmed results"
+      },
+      "receiving": {
+        "text": "Waiting for results for the current view.",
+        "short": "Receiving results"
+      },
+      "current": {
+        "text": "Formula results on this sheet are current.",
+        "short": "Sheet up to date"
+      },
+      "incomplete": {
+        "text": "Some formula results are unavailable in this view.",
+        "short": "Incomplete results"
+      },
+      "error": {
+        "text": "A formula in this view returned an error. Check its inputs.",
+        "short": "Formula error"
+      },
+      "cancelled": {
+        "text": "Calculation stopped. Calculate again to update the results.",
+        "short": "Calculation cancelled"
+      },
+      "failed": {
+        "text": "Calculation failed. The editor cannot confirm the results.",
+        "short": "Calculation failed"
+      },
+      "offline": {
+        "text": "The editor is offline. Review unconfirmed edits when it reconnects.",
+        "short": "Offline"
+      },
+      "unauthorized": {
+        "text": "The session lost access to this workbook. Keep your unconfirmed edits.",
+        "short": "Access ended"
+      },
+      "retry": {
+        "text": "The editor cannot confirm the workbook revision. Reconnect before you save.",
+        "short": "Reconnect to confirm edits"
+      }
+    },
     "protected": "This sheet is protected. Locked cells and locked actions cannot be edited.",
     "protectedShort": "This sheet is protected.",
     "viewWaits": "View mode starts when you commit or cancel the cell edit.",

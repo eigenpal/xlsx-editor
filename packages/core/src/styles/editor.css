@@ -973,6 +973,18 @@
   background: var(--doc-warning-bg);
   color: var(--doc-warning-text);
 }
+.xlsx-notice[data-tone='info'] {
+  color: var(--doc-text);
+  background: var(--doc-accent-bg);
+}
+.xlsx-notice[data-tone='success'] {
+  color: var(--doc-text);
+  background: var(--doc-success-bg);
+}
+.xlsx-notice[data-tone='error'] {
+  color: var(--doc-error);
+  background: var(--doc-error-bg);
+}
 /* A notice that shows alone shows its full text, and wraps when the strip is too narrow for it,
    as at phone width. A notice beside another message shows its short text on one line. */
 .xlsx-notice:not([data-short]) {

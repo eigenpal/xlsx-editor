@@ -102,6 +102,8 @@ export class Editor implements XlsxEditorInstance {
   private readonly timers: HostTimers;
   private frame: number | null = null;
   private layout: SheetLayout | null = null;
+  // One receipt can invalidate the layout and resize the status strip before the next paint.
+  private priorPaint: SheetLayout | null = null;
   private readonly conditionalCut = new ConditionalCut(() => this.publish());
   private readonly live = new LiveAnnouncer(() => this.els?.live, this.words.bind(this));
   private box: StageBox | null = null;
@@ -375,6 +377,7 @@ export class Editor implements XlsxEditorInstance {
     this.opened?.pictures.dispose();
     this.opened = null;
     this.previews.clear();
+    this.priorPaint = null;
     this.layout = null;
     this.pendingReveal = null;
     forgetLongTexts();
@@ -493,6 +496,7 @@ export class Editor implements XlsxEditorInstance {
       this.ensureView(this.active);
       this.scroll.restore();
     }
+    if (this.edits.route && this.layout) this.priorPaint = this.layout;
     this.layout = null;
     this.pointer.followStore(change);
     this.publish();
@@ -837,7 +841,7 @@ export class Editor implements XlsxEditorInstance {
     const done = layoutWindow(view, {
       pkg: o.pkg,
       sheetName: entry.name,
-      previous: this.layout,
+      previous: this.layout ?? (this.priorPaint?.sheet === entry.name ? this.priorPaint : null),
       connectedBox: this.edits.route ? this.box : null,
       resultAt: connectedValues(this.edits.route, o, entry),
       headWidth: this.box?.headWidth,
@@ -849,6 +853,7 @@ export class Editor implements XlsxEditorInstance {
     });
     if (!done) return;
     const { layout, box } = done;
+    this.priorPaint = null;
     this.layout = layout;
     if (layout.conditionalCut) this.conditionalCut.mark(o.store, entry.partName);
     if (view.pendingTopLeft) this.schedule();

@@ -139,6 +139,11 @@ export interface EditRoute {
   waiting(): boolean;
   /** The results that paint reads for the shown cells, or null. */
   useStoredValues(): boolean;
+  /** Return a status key without scanning a worksheet or contacting the writer. */
+  notice?(
+    sheet: string,
+    hasFormulas: boolean
+  ): import('./connection/types.ts').ConnectionNotice | undefined;
   results(): ConnectedCellResults | null;
   viewport?(sheet: string, panes: import('./connection/viewport.ts').VisiblePanes): void;
 }

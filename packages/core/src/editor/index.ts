@@ -517,6 +517,7 @@ export type {
   ConnectionCommand,
   ConnectionFault,
   ConnectionInvalidation,
+  ConnectionNotice,
   ConnectionOp,
   ConnectionPhase,
   ConnectionRange,

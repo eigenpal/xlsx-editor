@@ -78,7 +78,7 @@ export function runFormulas(
   if (reach.status !== 'done') return reach;
   try {
     const counter = new RunCounter(resolveEngineLimits(options.limits), reach.steps);
-    return { status: 'done', results: run(source, built.graph, reach, counter) };
+    return { status: 'done', results: run(source, built.graph, reach, counter, options.now) };
   } catch (error) {
     if (error instanceof CapReached) return { status: 'limit', cap: error.cap };
     throw error;
@@ -92,7 +92,13 @@ interface Reached {
   readonly blocked: readonly CellRef[];
 }
 
-function run(source: CellSource, graph: FormulaGraph, reach: Reached, counter: RunCounter) {
+function run(
+  source: CellSource,
+  graph: FormulaGraph,
+  reach: Reached,
+  counter: RunCounter,
+  now: number | undefined
+) {
   const idOf = (ref: CellRef) => formulaAt(graph, ref)!;
   /** The result of each reached cell, by formula index, once the run has it. */
   const results = new Map<number, FormulaResult>();
@@ -121,7 +127,7 @@ function run(source: CellSource, graph: FormulaGraph, reach: Reached, counter: R
     const id = idOf(ref);
     results.set(
       id,
-      evaluateCell(source, graph, id, counter, (input, cell, subject) => {
+      evaluateCell(source, graph, id, counter, now, (input, cell, subject) => {
         const other = formulaAt(graph, input);
         if (other !== undefined && reached.has(other)) {
           const result = results.get(other);
@@ -162,6 +168,7 @@ function evaluateCell(
   graph: FormulaGraph,
   id: number,
   counter: RunCounter,
+  now: number | undefined,
   read: InputRead
 ): FormulaResult {
   const formula = graph.formulas[id]!;
@@ -194,6 +201,7 @@ function evaluateCell(
     counter,
     references: reader,
     dynamicRanges: formula.dynamicRanges,
+    ...(now === undefined ? {} : { now }),
   });
   if ('status' in result) throw new CapReached(result.cap);
   return first === undefined ? result : unsupported('input-not-calculated', first);

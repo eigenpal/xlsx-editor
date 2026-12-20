@@ -345,7 +345,8 @@ describe('a range with a function result as an operand (design D4)', () => {
     expect(run(sheets)).toEqual({
       'S!D1': 'outside-subset dynamic-range',
       'S!D2': 'outside-subset dynamic-range',
-      'S!D3': 'function-not-calculated INDEX',
+      // INDEX gives the reference C1 (task 6.4), inside the static C:C: the union is A1 and C1.
+      'S!D3': '4',
       'S!E1': 'input-not-calculated D1',
     });
     // A1 is an input of each, so a change to A1 reaches each of them, in the order of formulas().

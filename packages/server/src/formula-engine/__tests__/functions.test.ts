@@ -213,11 +213,13 @@ describe('parameter kinds (18.17.2.4, design D4)', () => {
 });
 
 describe('the table (design D5)', () => {
-  test('the functions of tasks 6.1 to 6.3', () => {
+  test('the functions of tasks 6.1 to 6.5', () => {
     expect([...FUNCTIONS.keys()].sort()).toEqual(
       ['ABS', 'AVERAGE', 'COUNT', 'COUNTA', 'MAX', 'MIN', 'ROUND', 'SUM']
         .concat(['IF', 'AND', 'OR', 'NOT', 'IFERROR'])
         .concat(['CONCATENATE', 'LEN', 'LEFT', 'RIGHT', 'MID', 'UPPER', 'LOWER', 'TRIM'])
+        .concat(['VLOOKUP', 'INDEX', 'MATCH'])
+        .concat(['TODAY', 'NOW'])
         .sort()
     );
   });

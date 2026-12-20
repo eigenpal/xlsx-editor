@@ -96,11 +96,11 @@ function cellsReader(
       calls.push('values');
       if (value.kind === 'unsupported') return value;
       if (value.kind === 'reference') throw new Error('task 4.1');
-      if (value.kind !== 'array') visit(value);
+      if (value.kind !== 'array') visit(value, 0, 0);
       else
-        for (const item of value.items) {
+        for (let i = 0; i < value.items.length; i += 1) {
           counter.step();
-          if (visit(item) === false) break;
+          if (visit(value.items[i]!, Math.floor(i / value.cols), i % value.cols) === false) break;
         }
       return undefined;
     },

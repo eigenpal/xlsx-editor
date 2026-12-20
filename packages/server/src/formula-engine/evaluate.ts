@@ -93,10 +93,14 @@ export interface ReferenceReader {
   node(node: ReferenceNode, operands: readonly StackValue[]): StackValue;
   /**
    * Visit each value of a value: each existing cell of a reference in sheet order, each item of
-   * an array, or the value itself, one step each. A visit that gives `false` stops the walk.
-   * Stops at the first unsupported input and gives it.
+   * an array, or the value itself, one step each, with its row and column: in the sheet for a
+   * reference, in the array for an array, 0 and 0 for one value. A visit that gives `false`
+   * stops the walk. Stops at the first unsupported input and gives it.
    */
-  values(value: StackValue, visit: (value: OperandValue) => unknown): Unsupported | undefined;
+  values(
+    value: StackValue,
+    visit: (value: OperandValue, row: number, col: number) => unknown
+  ): Unsupported | undefined;
   scalar(reference: Reference): OperandValue | Unsupported;
   sheetError(node: Extract<FormulaNode, { kind: 'error' }>): OperandValue | Unsupported;
 }
@@ -110,6 +114,8 @@ export interface EvalContext {
   readonly references: ReferenceReader;
   /** Range nodes that require a dynamic endpoint. A lazy branch may never open them. */
   readonly dynamicRanges?: Uint8Array | undefined;
+  /** The now of the run, a serial date-time (18.17.4.1), as the caller gives it (design D1). */
+  readonly now?: number;
 }
 
 /** Whether a node is a value operator of two operands: it reads one value of each, in order. */
@@ -353,6 +359,7 @@ export function evaluateValue(
         counter: context.counter,
         values: (value, visit) => references.values(value, visit),
         kind: argument,
+        ...(context.now === undefined ? {} : { now: context.now }),
       };
       const call = entry.start(node.args.length, functionContext);
       frames.push({

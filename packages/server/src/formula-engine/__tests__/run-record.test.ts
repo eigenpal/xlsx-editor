@@ -112,11 +112,10 @@ describe('a full run against the measured record (design D7)', () => {
           break;
       }
     }
-    // Each kind of expectation occurs.
+    // Each kind of expectation occurs. With tasks 6.1 to 6.5 complete, no case is pending.
     expect([...kinds.keys()].sort()).toEqual([
       'double-arithmetic',
       'measured-difference',
-      'pending',
       'record',
       'unsupported',
     ]);

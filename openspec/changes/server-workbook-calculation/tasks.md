@@ -35,7 +35,7 @@ Follow the [cross-change order](../workbook-pro-modules/sequence.md). Complete p
 - [ ] 4.5 Add arrays, spill ownership, bindings, higher-order calls, recursion limits, structured references, relative names and 3-D references. Patch indexes for typed table changes and filter visibility. Compare with fresh reads after resize, filtering and undo.
 - [ ] 4.6 Complete legacy signatures, field operations and data-dependent cases. Test unavailable inputs and prohibited actions separately.
 - [ ] 4.7 Reconcile every identifier, signature and mode. Retain explicit gaps until each required case passes.
-- [ ] 4.8 Connect verified syntax to typed and pasted formulas. Check saved prefixes and missing capabilities. Keep other input routes on their verified subset.
+- [x] 4.8 Connect verified syntax to typed and pasted formulas. Check saved prefixes and missing capabilities. Keep other input routes on their verified subset.
 - [ ] 4.9 After fill and automation exist, apply the same grammar to both. Compare stored formulas, adjusted references, refusal codes and atomicity across all four routes.
 
 ## 5. Connected editor

@@ -56,3 +56,22 @@ export const FORMULA_BAR_FEATURES: readonly SupportFeature[] = [
     },
   },
 ];
+
+export const FORMULA_ENTRY: SupportFeature = {
+  id: 'editing.formulas',
+  name: 'Enter formulas',
+  category: 'editing',
+  status: 'supported',
+  notes:
+    'The formula (`x:f`) is stored with no cached value (`x:v`). Formula references and defined names treat `A03` and `A3` as the same cell. An edit to a shared formula master unshares its children. When the `x:f` of a child is inside `mc:AlternateContent` in its cell, an edit or a clear of its master is refused. A clear that also clears that child is refused with `cell-alternate-content`, as is any edit of a cell with a formula there. New calls in typed and pasted formulas must use predefined names from ECMA-376 Part 1, 18.17.7. Only ASCII letters match without regard to case. The editor refuses other calls with `unsupported-function`. A recognized spelling alone gives no calculation support. A formula that the workbook holds keeps its stored text.',
+  evidence: {
+    saveVerified: ['basic-values', 'formulas'],
+    tests: [
+      `${CORE}/store/__tests__/formula-edits.test.ts`,
+      `${CORE}/editor/__tests__/clipboard-cases.test.ts`,
+      `${CORE}/store/__tests__/formula-scan.test.ts`,
+      `${CORE}/editor/__tests__/cell-editing.test.ts`,
+      `${CORE}/store/formula/__tests__/tokenizer.test.ts`,
+    ],
+  },
+};

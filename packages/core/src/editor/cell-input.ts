@@ -82,9 +82,11 @@ export function readCellEntry(
   // an empty input does; it never stores an empty shared string item.
   if (text === "'") return { value: { type: 'empty' } };
   if (text.charCodeAt(0) === 39 /* ' */) return { value: { type: 'string', value: text.slice(1) } };
-  const upper = text.toUpperCase();
-  if (upper === 'TRUE' || upper === 'FALSE')
-    return { value: { type: 'boolean', value: upper === 'TRUE' } };
+  // Only the ASCII logical constants of ECMA-376 Part 1, 18.17.2.1, become
+  // x:c/@t="b" (CT_Cell, 18.3.1.4 and ST_CellType, 18.18.11). Preserve
+  // text such as FALſE even when its Unicode upper case spells FALSE.
+  if (/^[Tt][Rr][Uu][Ee]$/.test(text)) return { value: { type: 'boolean', value: true } };
+  if (/^[Ff][Aa][Ll][Ss][Ee]$/.test(text)) return { value: { type: 'boolean', value: false } };
   const plain = locale.decimal === '.' ? text : swapDecimal(text, locale.decimal);
   const n = plain === undefined ? undefined : parseDouble(plain);
   if (n !== undefined) return { value: { type: 'number', value: n } };

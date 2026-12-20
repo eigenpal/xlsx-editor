@@ -17,6 +17,7 @@ import {
   writerOf,
 } from '../../workbook-results/__tests__/results-fixtures';
 import { readableRevision } from '../../workbook-writer/reader';
+import { saveWorkbookCopy } from '../../workbook-save/save-copy';
 import { GraphBudget } from '../budget';
 import { WriterCalculation } from '../writer';
 import { validateCalculationRequest } from '../request/validate';
@@ -194,6 +195,82 @@ function workbook(props: string, formulas: string[], date1904 = false) {
     ],
   });
 }
+// CT_WorkbookPr/@date1904 (18.2.28), NOW and TODAY (18.17.7.234 and
+// 18.17.7.326). The date formatter's serial 60 case in format.test.ts
+// reserves the gap at the end of February for the 1900 system only.
+test('the first months of the 1900 system survive a saved calculation in both date systems', () => {
+  for (const [instant, day1900, day1904] of [
+    [Date.UTC(1900, 0, 1, 6), 1, -1460],
+    [Date.UTC(1900, 1, 28, 6), 59, -1402],
+    [Date.UTC(1900, 2, 1, 6), 61, -1401],
+    [Date.UTC(1904, 0, 1, 6), 1462, 0],
+    [Date.UTC(2024, 1, 29, 6), 45351, 43889],
+  ] as const) {
+    for (const date1904 of [false, true]) {
+      const current = book(workbook('', ['NOW()', 'TODAY()'], date1904));
+      const day = date1904 ? day1904 : day1900;
+      expect(current.run(undefined, undefined, instant)).toMatchObject({
+        ok: true,
+        counts: { evaluations: 2, current: 2 },
+      });
+      const saved = saveWorkbookCopy(current.writer, current.ledger, {
+        kind: 'plain',
+        unattended: false,
+      });
+      if (!saved.ok) throw Error('missing saved clock');
+      expect(saved).toMatchObject({ caches: 'current', incomplete: false });
+      const next = writerOf(saved.bytes);
+      const page = readableRevision(next.view()!, undefined).cells(
+        0,
+        { r0: 0, c0: 0, r1: 0, c1: 1 },
+        { row: 0, col: 0 },
+        2,
+        4096
+      );
+      if (typeof page === 'string') throw Error(page);
+      expect(page.cells).toMatchObject(
+        [day + 0.25, day].map((value) => ({ origin: 'stored', value: { kind: 'number', value } }))
+      );
+      current.engine.dispose();
+    }
+  }
+});
+
+test('an out-of-range clock affects only cells that read it', () => {
+  const number = (value: number) => ({ state: 'current', value: { kind: 'number', value } });
+  for (const date1904 of [false, true]) {
+    const first = date1904 ? Date.parse('0001-01-01T00:00:00Z') : Date.UTC(1900, 0, 1);
+    const end = Date.UTC(10000, 0, 1);
+    const b = book(workbook('', ['TODAY()', 'NOW()', '1+2', 'IF(FALSE,NOW(),7)'], date1904));
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(b.run(undefined, undefined, bad)).toMatchObject({ ok: false, code: 'invalid-source' });
+      expect(b.ledger.published()).toBeNull();
+    }
+    const last = date1904 ? 2957003 : 2958465;
+    for (const [at, day] of [
+      [first, date1904 ? -695055 : 1],
+      [end - 1000, last],
+      [end - 1, last],
+    ] as const) {
+      expect(b.run(undefined, undefined, at)).toMatchObject({ ok: true });
+      expect(b.ledger.cell('Inputs', 0, 0)).toMatchObject(number(day));
+      if (!date1904 && at === end - 1)
+        expect(b.ledger.cell('Inputs', 0, 1).state).toBe('unsupported');
+      else
+        expect(b.ledger.cell('Inputs', 0, 1)).toMatchObject(
+          number(day + (at === first ? 0 : 1 - (end - at) / 86_400_000))
+        );
+    }
+    for (const bad of [first - 1, end]) {
+      expect(b.run(undefined, undefined, bad)).toMatchObject({ ok: true });
+      for (const col of [0, 1]) expect(b.ledger.cell('Inputs', 0, col).state).toBe('unsupported');
+      expect(b.ledger.cell('Inputs', 0, 2)).toMatchObject(number(3));
+      expect(b.ledger.cell('Inputs', 0, 3)).toMatchObject(number(7));
+    }
+    b.engine.dispose();
+  }
+});
+
 test('every volatile read uses one UTC instant and the selected workbook epoch', () => {
   for (const [date1904, serial] of [
     [false, 45658],

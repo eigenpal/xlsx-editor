@@ -65,6 +65,7 @@ async function mounted(
     await s.close();
   }
   expect(s.transfer.pending).toBe(0);
+  expect(s.transfer.held).toBe(0);
 }
 
 const quantity = { row: 1, col: 1 };
@@ -296,3 +297,47 @@ test('a revoked grant cannot release a calculation', async () => {
     expect(s.phase.publications).toBe(1);
   });
 });
+
+test('closing a session releases transport holds and ignores later deliveries over 100 cycles', async () => {
+  for (let cycle = 0; cycle < 100; cycle++) {
+    const gate = Promise.withResolvers<void>();
+    const delay: { first?: PageMessage } = {};
+    const polling = cycle % 2 === 0;
+    try {
+      await mounted(
+        async (s, h, conn, until) => {
+          let calls = 0;
+          const stop = conn.subscribe(() => calls++);
+          try {
+            if (polling) s.transfer.holdNext = gate.promise;
+            expect(conn.calculate().ok).toBe(true);
+            await until(() => (polling ? s.transfer.held === 1 : delay.first !== undefined));
+            expect(connectedResultsOf(h.editor)?.current).not.toBe(true);
+            expect(s.transfer.held).toBe(polling ? 1 : 0);
+            conn.disconnect();
+            const before = calls;
+            await Promise.all([s.close(), s.close()]);
+            // Closing the transport must release the reply before the test releases its handle.
+            expect(s.transfer.held).toBe(0);
+            const sent = s.counters().sends;
+            if (polling) gate.resolve();
+            else conn.receive(delay.first);
+            await s.host.exec.flush();
+            expect(calls).toBe(before);
+            expect(s.counters().sends).toBe(sent);
+            expect(connectedResultsOf(h.editor)).toBeNull();
+            expect(
+              s.host.events.filter((e) => e.kind === 'worker-retired' && e.cleanup === 'verified')
+            ).toHaveLength(1);
+          } finally {
+            stop();
+          }
+        },
+        undefined,
+        polling ? undefined : delay
+      );
+    } finally {
+      gate.resolve();
+    }
+  }
+}, 60000);

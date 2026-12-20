@@ -1,6 +1,8 @@
 // Connect the production loopback host and transport through bounded in-memory request streams.
 // The supervisor uses the production writer handlers and a test executor. It serves only a
 // generated quantity workbook. One gate holds the second calculation at its handler entry.
+import { supervisorClean } from '../../server-calculation/evidence';
+import type { Trace } from './trace';
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fixture } from '../../../packages/server/src/authority/__tests__/support';
@@ -32,7 +34,7 @@ export type Variant = keyof typeof distant;
 // x:calcPr (CT_CalcPr, ECMA-376 Part 1, 18.2.2) with manual calculation (ST_CalcMode, 18.18.4).
 // x:dimension (CT_SheetDimension, 18.3.1.35) names an extent with only 14 cells (x:c, CT_Cell,
 // 18.3.1.4). The three x:f (CT_CellFormula, 18.3.1.40) carry stored x:v (ST_Xstring, 18.3.1.96).
-function quantity(variant: Variant) {
+export function quantity(variant: Variant) {
   const end = distant[variant];
   return buildXlsx({
     calcPr: 'calcMode="manual"',
@@ -51,13 +53,30 @@ function quantity(variant: Variant) {
   });
 }
 
-function exchange(endpoint: ConnectedHost) {
+interface Hold {
+  resume?: (ok: boolean) => void;
+}
+// A test can retain an unresolved promise after close. Attach only the emptyable
+// handle here, outside the scope that owns the session, response and editor.
+function waitForDelivery(gate: Promise<void>, hold: Hold) {
+  void gate.then(
+    () => hold.resume?.(true),
+    () => hold.resume?.(false)
+  );
+}
+
+function exchange(endpoint: ConnectedHost, trace?: Trace) {
+  // A finished HTTP response can still wait at the injected client delivery gate.
+  // Stop it explicitly on close, even if its owner never opens the gate.
+  const deliveries = new Set<Hold>();
   const transfer = {
     requests: 0,
     sendBytes: 0,
     replyBytes: 0,
     pending: 0,
-    encodedAt: 0,
+    get held() {
+      return deliveries.size;
+    },
     dropNext: false,
     holdNext: null as Promise<void> | null,
   };
@@ -80,7 +99,12 @@ function exchange(endpoint: ConnectedHost) {
     res.on('finish', () => {
       const body = Buffer.concat(res.data);
       if (url.pathname === ROUTES.receive) {
-        transfer.encodedAt = performance.now();
+        if (trace && res.status === 200) {
+          const poll = JSON.parse(body.toString('utf8'));
+          trace.capture(() => {
+            for (const { seq, message } of poll.messages) trace.encoded(seq, message);
+          });
+        }
         transfer.replyBytes += body.byteLength;
         if (transfer.dropNext) {
           transfer.dropNext = false;
@@ -95,7 +119,15 @@ function exchange(endpoint: ConnectedHost) {
       if (url.pathname === ROUTES.receive && transfer.holdNext) {
         const gate = transfer.holdNext;
         transfer.holdNext = null;
-        response.resolve(gate.then(() => answer));
+        const hold: Hold = {};
+        hold.resume = (ok) => {
+          delete hold.resume;
+          deliveries.delete(hold);
+          if (ok) response.resolve(answer);
+          else response.reject(new Error('delivery refused'));
+        };
+        deliveries.add(hold);
+        waitForDelivery(gate, hold);
       } else response.resolve(answer);
     });
     res.once('close', () => {
@@ -108,19 +140,26 @@ function exchange(endpoint: ConnectedHost) {
     req.emit('end');
     return response.promise;
   }) as typeof globalThis.fetch;
-  return { fetch, transfer };
+  return {
+    fetch,
+    transfer,
+    release: () => {
+      transfer.holdNext = null;
+      for (const hold of deliveries) hold.resume?.(true);
+    },
+  };
 }
 
-export async function session(variant: Variant, limits?: Partial<LoopbackLimits>) {
+export async function session(
+  variant: Variant,
+  limits?: Partial<LoopbackLimits>,
+  trace?: Trace,
+  fault?: 'unverified-cleanup'
+) {
   const bytes = quantity(variant);
   const phase = {
     attempts: 0,
     waiting: false,
-    hold: 0,
-    handlerMs: 0,
-    arrived: 0,
-    began: 0,
-    published: 0,
     deliveries: 0,
     publications: 0,
     evaluations: 0,
@@ -135,21 +174,38 @@ export async function session(variant: Variant, limits?: Partial<LoopbackLimits>
   const gate = Promise.withResolvers<void>();
   const host = calculationWriterHost({
     extra: (worker) => ({
+      async view(context) {
+        const finish = trace?.enter(context);
+        const answer = await worker.view(context);
+        finish?.(answer);
+        return answer;
+      },
+      async write(context) {
+        const finish = trace?.enter(context);
+        const answer = await worker.write(context);
+        finish?.(answer);
+        return answer;
+      },
       async calculate(context) {
+        const finish = trace?.enter(context);
+        trace?.boundary?.('admit');
         phase.attempts++;
         if (phase.attempts === 2) {
-          phase.hold = performance.now();
           phase.waiting = true;
           await gate.promise;
           phase.waiting = false;
         }
-        phase.began = performance.now();
+        trace?.boundary?.('execute');
         const result = await worker.calculate(context);
-        phase.handlerMs = performance.now() - phase.began;
+        finish?.(result);
         return result;
       },
     }),
   });
+  if (fault === 'unverified-cleanup') {
+    host.exec.scripts.unshift({ cleanup: 'group-remains' });
+    host.exec.reapCode = 'leftovers';
+  }
   const f = fixture();
   const edits = attachWorkbookEdits(f.authority, host.supervisor);
   const token = f.grant(f.a, {
@@ -158,8 +214,18 @@ export async function session(variant: Variant, limits?: Partial<LoopbackLimits>
   const timers = new ManualScheduler();
   const digest = createHash('sha256').update(bytes).digest('hex');
   // Run every release even after a failed setup or an assertion during the hold.
-  const releases: (() => Promise<unknown>)[] = [() => host.settle(host.supervisor.close())];
-  async function close() {
+  const releases: (() => Promise<unknown>)[] = [
+    async () => {
+      const result = await host.settle(host.supervisor.close());
+      if (!supervisorClean({ ...result })) throw Error('supervisor cleanup');
+      trace?.closed(result);
+    },
+  ];
+  let closing: Promise<void> | undefined;
+  function close() {
+    return (closing ??= dispose());
+  }
+  async function dispose() {
     gate.resolve();
     let failed = false;
     for (const release of releases.splice(0).reverse()) {
@@ -199,9 +265,9 @@ export async function session(variant: Variant, limits?: Partial<LoopbackLimits>
           write: (...args) => edits.write(...args),
           save: (...args) => edits.save(...args),
           async calculate(...args) {
-            phase.arrived = performance.now();
+            trace?.boundary?.('arrive');
             const result = await edits.calculate(...args);
-            phase.published = performance.now();
+            trace?.boundary?.('reply');
             if (!result.ok) {
               if (result.failure === 'preempted' || result.failure === 'cancelled')
                 phase.cancelled++;
@@ -241,7 +307,8 @@ export async function session(variant: Variant, limits?: Partial<LoopbackLimits>
       timers,
     });
     releases.push(() => host.settle(endpoint.close()));
-    const { transfer, fetch } = exchange(endpoint);
+    const { transfer, fetch, release } = exchange(endpoint, trace);
+    releases.push(async () => release());
     const wire = createLoopbackTransport({ base: 'http://' + AUTHORITY, fetch, timers });
     releases.push(() => wire.close());
     await wire.attach();

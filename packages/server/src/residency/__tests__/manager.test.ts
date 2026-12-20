@@ -453,10 +453,13 @@ describe('diagnostics', () => {
     expect(await m.activate(key(1))).toMatchObject({ ok: true });
     expect(await m.activate(key(2))).toMatchObject({ ok: true });
     expect(await m.activate(key(3))).toMatchObject({ ok: true });
+    expect(m.counters().diagnosticEvents).toBe(calls);
     expect(m.counters().diagnosticFailures).toBe(calls);
 
     await resident(h, 4);
     await h.manager.activate(key(5));
+    expect(h.manager.counters().diagnosticEvents).toBe(h.events.length);
+    expect(h.manager.counters().diagnosticFailures).toBe(0);
     const out = JSON.stringify([
       h.events,
       h.manager.counters(),
@@ -648,7 +651,9 @@ describe('launch-bound loss and reentrancy', () => {
   test('an observer cannot activate, close or release during any event', async () => {
     // The calls start synchronously inside the event. After the sink returns, a caller is ordinary.
     let pending: Promise<unknown>[] = [];
+    let delivered = 0;
     const h = await withSink((m, e) => {
+      delivered++;
       if (e.step === 'launch-begin' && pending.length === 0) {
         pending = [m.activate(key(2)), m.close(key(1).session), m.sweep()];
       }
@@ -660,15 +665,14 @@ describe('launch-bound loss and reentrancy', () => {
     expect(tries[2]).toEqual({ evicted: 0, expired: 0, failed: 0 });
     expect(h.m.inspect(key(2).session)).toBeNull();
     expect(h.m.counters().refusals.reentrant).toBe(3);
+    expect(h.m.counters().diagnosticEvents).toBe(delivered);
   });
 
   test('a rejected asynchronous sink is counted, not left unhandled', async () => {
     const h = await withSink(() => Promise.reject(new Error('synthetic')));
     expect(await h.m.activate(key(1))).toMatchObject({ ok: true });
     await new Promise((r) => setTimeout(r, 0));
-    expect(h.m.counters().diagnosticFailures).toBe(
-      h.m.counters().actions > 0 ? h.m.counters().diagnosticFailures : -1
-    );
+    expect(h.m.counters().diagnosticFailures).toBe(h.m.counters().diagnosticEvents);
     expect(h.m.counters().diagnosticFailures).toBeGreaterThan(0);
   });
 

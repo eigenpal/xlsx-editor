@@ -31,6 +31,16 @@ import {
   parseSupervisorLine,
 } from './control';
 import { MUX_END, MuxDecoder, muxControl, muxData, muxRecord } from './mux';
+import { createGateMeter } from './gate-meter';
+
+/**
+ * The test-only meter switch. A bundle defines it as `true` or `false` at build time, and a
+ * normal build folds it to `false` and removes the meter code. Unbundled source sees it as
+ * undefined, so the meter stays off.
+ */
+declare const __XLSX_TEST_METER__: boolean | undefined;
+// Each use writes the guard out in full: the bundler folds only the literal expression, not a
+// variable that holds it.
 
 /** Time to wait for the release before the worker exits by itself. */
 export const GATE_TIMEOUT_MS = 30_000;
@@ -62,6 +72,13 @@ export interface PayloadControl {
   operations(handler: OperationHandler): boolean;
   /** `true` when the supervisor released this worker as a resident worker. */
   readonly resident: boolean;
+  /**
+   * Test builds only: report a meter record of the current operation. Kinds: 1 start, 2 work,
+   * 3 complete, 4 refused, 5 cancel, 6 fail. `value` is work units for kind 2 and 0 otherwise.
+   * The gate adds the time; the supervisor adds the operation. Returns false when the record was
+   * dropped. A normal build has no such member.
+   */
+  readonly meter?: (kind: 1 | 2 | 3 | 4 | 5 | 6, value: number) => boolean;
 }
 
 /** One operation of a resident worker. `signal` aborts on cancellation or worker shutdown. */
@@ -232,6 +249,17 @@ export function runGate(io: GateIo): void {
   })();
   io.onDrain(() => link.drained());
 
+  // Folded at build time: a normal build keeps none of the meter code below.
+  const meter =
+    typeof __XLSX_TEST_METER__ !== 'undefined' && __XLSX_TEST_METER__ === true
+      ? createGateMeter({
+          now: () => performance.now(),
+          send: (line) => {
+            if (!finished) io.write(muxControl(line));
+          },
+        })
+      : null;
+
   const timer = io.setTimer(GATE_TIMEOUT_MS, () => stop(3));
   let resident = false;
   let handler: OperationHandler | null = null;
@@ -241,9 +269,21 @@ export function runGate(io: GateIo): void {
     if (!resident || handler === null || active !== null) return false;
     const op = new AbortController();
     active = op;
+    if (
+      typeof __XLSX_TEST_METER__ !== 'undefined' &&
+      __XLSX_TEST_METER__ === true &&
+      meter !== null
+    )
+      meter.begin();
     const end = (status: 0 | 1 | 2, value: number): void => {
       if (active !== op || finished) return;
       active = null;
+      if (
+        typeof __XLSX_TEST_METER__ !== 'undefined' &&
+        __XLSX_TEST_METER__ === true &&
+        meter !== null
+      )
+        meter.end();
       let heap: number | null = null;
       try {
         heap = io.heapBytes?.() ?? null;
@@ -299,6 +339,11 @@ export function runGate(io: GateIo): void {
           signal: abort.signal,
           link: link.api,
           resident,
+          ...(typeof __XLSX_TEST_METER__ !== 'undefined' &&
+          __XLSX_TEST_METER__ === true &&
+          meter !== null
+            ? { meter: (kind: 1 | 2 | 3 | 4 | 5 | 6, value: number) => meter.record(kind, value) }
+            : {}),
           operations: (next) => {
             if (!resident || handler !== null || finished || typeof next !== 'function')
               return false;

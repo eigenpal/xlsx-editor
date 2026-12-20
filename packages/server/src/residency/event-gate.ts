@@ -13,6 +13,7 @@ export class EventGate {
   readonly #sink: ((event: ResidencyEvent) => unknown) | undefined;
   #active = false;
   #failures = 0;
+  #dispatched = 0;
 
   constructor(sink: ((event: ResidencyEvent) => unknown) | undefined) {
     this.#sink = sink;
@@ -23,6 +24,11 @@ export class EventGate {
     return this.#active;
   }
 
+  /** Nested refusals and absent sinks do not dispatch an event. */
+  get dispatched(): number {
+    return this.#dispatched;
+  }
+
   get failures(): number {
     return this.#failures;
   }
@@ -31,7 +37,9 @@ export class EventGate {
     if (this.#sink === undefined || this.#active) return;
     this.#active = true;
     try {
-      const result: unknown = this.#sink(event());
+      const message = event();
+      this.#dispatched++;
+      const result: unknown = this.#sink(message);
       if (typeof (result as PromiseLike<unknown> | null)?.then === 'function') {
         (result as PromiseLike<unknown>).then(undefined, () => {
           this.#failures++;

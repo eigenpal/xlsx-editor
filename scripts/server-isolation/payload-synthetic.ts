@@ -33,13 +33,18 @@ function syntheticState(): Uint8Array {
 
 const yieldTurn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
-async function compute({ revision, signal }: { revision: number; signal: AbortSignal }) {
+async function compute(
+  { revision, signal }: { revision: number; signal: AbortSignal },
+  work?: (units: number) => void
+) {
   switch (revision % 10) {
     case 1: {
       let n = 0;
       while (n < COUNT_TARGET) {
         if (signal.aborted) throw new Error('cancelled');
+        const before = n;
         for (let i = 0; i < COUNT_CHUNK; i++) n++;
+        work?.(n - before);
         await yieldTurn();
       }
       return n;
@@ -72,19 +77,23 @@ async function compute({ revision, signal }: { revision: number; signal: AbortSi
   }
 }
 
-export const run = capsuleRun({
-  compute,
-  checkpoint: (): CheckpointBody => ({ revision: 1, replayBoundary: 1, body: syntheticState() }),
-  restore: async ({ body }) => {
-    let total = 0;
-    for (;;) {
-      const read = await body.next();
-      if (read.kind === 'end') break;
-      if (read.kind === 'aborted') throw new Error('aborted');
-      total += read.page.length;
-      read.page.release();
-      if (total > CHECKPOINT_BYTES) throw new Error('restore too large');
-    }
-    if (total !== CHECKPOINT_BYTES) throw new Error('restore length');
-  },
-});
+export function syntheticPayload(work?: (units: number) => void) {
+  return capsuleRun({
+    compute: (job) => compute(job, work),
+    checkpoint: (): CheckpointBody => ({ revision: 1, replayBoundary: 1, body: syntheticState() }),
+    restore: async ({ body }) => {
+      let total = 0;
+      for (;;) {
+        const read = await body.next();
+        if (read.kind === 'end') break;
+        if (read.kind === 'aborted') throw new Error('aborted');
+        total += read.page.length;
+        read.page.release();
+        if (total > CHECKPOINT_BYTES) throw new Error('restore too large');
+      }
+      if (total !== CHECKPOINT_BYTES) throw new Error('restore length');
+    },
+  });
+}
+
+export const run = syntheticPayload();

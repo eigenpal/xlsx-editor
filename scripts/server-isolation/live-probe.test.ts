@@ -16,8 +16,53 @@ import {
 } from './live-probe';
 
 const SHA = 'a'.repeat(64);
+function measured(counted: boolean) {
+  const operations = counted ? 7 : 6;
+  const records = counted ? 24 : 12;
+  return {
+    meter: { accepted: records, dropped: 0, callbackErrors: 0 },
+    diagnostics: {
+      pass: true,
+      complete: true,
+      declassified: true,
+      findings: [],
+      failedRules: [],
+      unavailableRules: [],
+      unsupported: [],
+      projections: { isolation: 'complete', supervisor: 'complete' },
+      unavailableCounters: 0,
+      records: 80,
+      lostEvents: 0,
+      refusedRecords: 0,
+      peakRetainedBytes: 20000,
+      supervisorEvents: 23,
+      residencyEvents: 9,
+      unreadableEvents: 0,
+      overflow: 0,
+      operationsTraced: operations,
+      operationsCounted: operations,
+      elapsedRecords: operations,
+      memoryPeakMaxBytes: 16384,
+      workerRecords: records,
+      workerRefused: 0,
+      workerDropped: 0,
+      workerImagesRefused: 0,
+      workerElapsedMeasured: operations,
+      workerElapsedUnavailable: 0,
+      workerInterrupted: 0,
+      workerWorkUnits: counted ? 100_000 : 0,
+      exportBytes: 18000,
+    },
+  };
+}
+
 const rows = (names: readonly string[], fail: readonly string[] = []) =>
-  names.map((c) => ({ case: c, pass: !fail.includes(c), detail: 1 }));
+  names.map((c) => ({
+    case: c,
+    pass: !fail.includes(c),
+    detail: 1,
+    ...(c === 'ordered cleanup' ? measured(names.includes('counted work')) : {}),
+  }));
 
 function withDir(fn: (dir: string) => void): void {
   const base = mkdtempSync(join(tmpdir(), 'isolation-probe-'));
@@ -93,12 +138,13 @@ describe('live probe arguments', () => {
 });
 
 describe('live probe results', () => {
-  test('have 21 test cases and 9 for each resident payload', () => {
+  test('have the expected cases for every payload', () => {
     expect(PROBE_CASES.test).toHaveLength(21);
     expect(PROBE_CASES.echo).toHaveLength(9);
-    expect(PROBE_CASES.synthetic).toHaveLength(9);
+    expect(PROBE_CASES.synthetic).toHaveLength(10);
     expect(PROBE_CASES.echo[5]).toBe('unsupported compute');
-    expect(PROBE_CASES.synthetic[5]).toBe('cancellation');
+    expect(PROBE_CASES.synthetic[5]).toBe('counted work');
+    expect(PROBE_CASES.synthetic[6]).toBe('cancellation');
     for (const p of ['test', 'echo', 'synthetic'] as const)
       expect(new Set(PROBE_CASES[p]).size).toBe(PROBE_CASES[p].length);
   });
@@ -124,6 +170,99 @@ describe('live probe results', () => {
       expect(checkResults(rows(names), 'echo').reason).toBe('cases-mismatch');
     expect(checkResults(rows(PROBE_CASES.echo), 'test').reason).toBe('cases-mismatch');
     expect(checkResults([], 'synthetic').ok).toBe(false);
+  });
+
+  test('requires measured work, matching receipts and lossless bounded evidence', () => {
+    for (const payload of ['echo', 'synthetic'] as const) {
+      const expected = rows(PROBE_CASES[payload]);
+      const { diagnostics, meter } = measured(payload === 'synthetic');
+      const check = (changed: unknown, counts: unknown = meter) => {
+        const last = { ...expected.at(-1)!, diagnostics: changed, meter: counts };
+        expect(checkResults([...expected.slice(0, -1), last], payload)).toMatchObject({
+          ok: false,
+          reason: 'diagnostics-incomplete',
+          passed: expected.length,
+        });
+      };
+      for (const bad of [false, null, undefined, {}, [], { pass: true }]) check(bad);
+      for (const patch of [
+        { pass: false },
+        { complete: false },
+        { declassified: false },
+        { lostEvents: 1 },
+        { overflow: 1 },
+        { workerWorkUnits: 1 },
+        { workerElapsedMeasured: 0 },
+        { workerInterrupted: 1 },
+        { workerInterrupted: undefined },
+        { workerRecords: 0 },
+        { residencyEvents: 0 },
+        { residencyEvents: 9000 },
+        { supervisorEvents: 1 },
+        { supervisorEvents: 2 * diagnostics.operationsTraced - 1 },
+        {
+          records:
+            diagnostics.supervisorEvents + diagnostics.residencyEvents + diagnostics.workerRecords,
+        },
+        {
+          records:
+            diagnostics.supervisorEvents +
+            diagnostics.residencyEvents +
+            diagnostics.workerRecords +
+            diagnostics.elapsedRecords -
+            1,
+        },
+        { records: diagnostics.supervisorEvents + diagnostics.workerRecords },
+        { unsupported: ['elapsed-unavailable'] },
+        { memoryPeakMaxBytes: null },
+        { operationsCounted: 0 },
+        { workerDropped: 1 },
+        { workerImagesRefused: 1 },
+        { exportBytes: 65537 },
+        { peakRetainedBytes: 1048577 },
+        { extra: 1 },
+        { unavailableCounters: 1 },
+        { unreadableEvents: 1 },
+      ])
+        check({ ...diagnostics, ...patch });
+      for (const bad of [
+        null,
+        { ...meter, dropped: 1 },
+        { ...meter, accepted: 0 },
+        { ...meter, callbackErrors: 1 },
+        { ...meter, unknown: 1 },
+      ])
+        check(diagnostics, bad);
+    }
+  });
+
+  test('the result reader exports only known cases, counters and checked summaries', () => {
+    withDir((run) => {
+      const file = join(run, 'results.json');
+      const marker = 'unlisted detail';
+      const probe = (input: unknown) => {
+        writeFileSync(file, JSON.stringify(input));
+        const result = readResults(file, run);
+        expect(JSON.stringify(result)).not.toContain(marker);
+        return result;
+      };
+      for (const payload of ['test', 'echo', 'synthetic'] as const) {
+        const input = rows(PROBE_CASES[payload]);
+        const ok = probe(input.map((row) => ({ ...row, detail: marker, cpuMicros: 36 })));
+        expect(ok.ok && checkResults(ok.rows, payload).ok).toBe(true);
+        expect(ok.ok && ok.rows[0]).toMatchObject({ cpuMicros: 36 });
+        const bad = { ok: false, reason: 'malformed' } as const;
+        expect(probe([{ case: marker, pass: true }])).toEqual(bad);
+        expect(probe([{ ...input[0], meter: { raw: marker } }])).toEqual(bad);
+        if (payload === 'test') continue;
+        const last = input.at(-1)!;
+        for (const key of ['meter', 'diagnostics'] as const) {
+          expect(
+            probe([...input.slice(0, -1), { ...last, [key]: { ...last[key], unknown: marker } }])
+          ).toEqual(bad);
+        }
+      }
+    });
   });
 
   test('read a bounded regular file directly in the run directory', () => {

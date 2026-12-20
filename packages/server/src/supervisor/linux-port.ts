@@ -42,6 +42,7 @@ export interface ProductionSupervisorOptions {
   readonly handoff?: SupervisorOptions['handoff'];
   readonly onIntakeOpen?: SupervisorOptions['onIntakeOpen'];
   readonly onEvent?: SupervisorOptions['onEvent'];
+  readonly onResidencyEvent?: SupervisorOptions['onResidencyEvent'];
 }
 
 /**
@@ -66,5 +67,8 @@ export function createProductionSupervisor(
     ...(options.handoff === undefined ? {} : { handoff: options.handoff }),
     ...(options.onIntakeOpen === undefined ? {} : { onIntakeOpen: options.onIntakeOpen }),
     ...(options.onEvent === undefined ? {} : { onEvent: options.onEvent }),
+    ...(options.onResidencyEvent === undefined
+      ? {}
+      : { onResidencyEvent: options.onResidencyEvent }),
   });
 }

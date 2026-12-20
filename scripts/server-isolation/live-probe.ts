@@ -46,6 +46,8 @@ import {
   isTrustedPayload,
 } from './build-bundles';
 import { stageImage } from './stage-image';
+import { readBridgeSummary } from '../server-diagnostics/bridge';
+import { DIAGNOSTIC_LIMITS } from '../server-diagnostics/catalog';
 
 const GiB = 1024 ** 3;
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -98,6 +100,7 @@ export const PROBE_CASES: Readonly<Record<TrustedPayload, readonly string[]>> = 
     'activation',
     'tiny echo',
     'ordered edits',
+    'counted work',
     'cancellation',
     'two-worker admission',
     'confirmed session exit',
@@ -156,7 +159,12 @@ export function supervisorCommand(
   return [files.node, files.probe, files.config, files.store, files.results, '--payload', payload];
 }
 
-export type ResultRow = { readonly case: string; readonly pass: boolean };
+export type ResultRow = {
+  readonly case: string;
+  readonly pass: boolean;
+  readonly diagnostics?: unknown;
+  readonly meter?: unknown;
+};
 export type ResultsRead =
   | { readonly ok: true; readonly rows: readonly ResultRow[] }
   | {
@@ -164,10 +172,83 @@ export type ResultsRead =
       readonly reason: 'missing' | 'outside-run' | 'not-regular' | 'too-large' | 'malformed';
     };
 
+interface MeterCounts {
+  readonly accepted: number;
+  readonly dropped: number;
+  readonly callbackErrors: number;
+}
+
+/** A probe can export only the three counters that the transport owns. */
+function readMeter(value: unknown): MeterCounts | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const keys = ['accepted', 'dropped', 'callbackErrors'] as const;
+  if (Object.keys(value).length !== keys.length) return null;
+  const counts = value as MeterCounts;
+  for (const key of keys) {
+    if (!Object.hasOwn(counts, key) || !Number.isSafeInteger(counts[key]) || counts[key] < 0)
+      return null;
+  }
+  return {
+    accepted: counts.accepted,
+    dropped: counts.dropped,
+    callbackErrors: counts.callbackErrors,
+  };
+}
+
+const labels = new Set(Object.values(PROBE_CASES).flat());
+const counters = [
+  'launchMs',
+  'runMs',
+  'cancelAckMs',
+  'cpuMicros',
+  'memoryPeakBytes',
+  'oomKills',
+  'pidsPeak',
+  'stdoutBytes',
+  'stderrBytes',
+  'bytes',
+  'slotsPeak',
+  'peakResidents',
+  'jobsEnded',
+  'workersRetired',
+  'reservedBytes',
+  'retainedStorageBytes',
+  'heldSlots',
+  'releases',
+  'kills',
+  'exits',
+  'cleanups',
+  'killWriteFailures',
+] as const;
+
+/** Build a fresh report row. A failed check must not publish the rejected input either. */
+function reportRow(input: Record<string, unknown>): ResultRow | null {
+  const name = input.case;
+  if (
+    typeof name !== 'string' ||
+    name.length > MAX_CASE_NAME ||
+    !labels.has(name) ||
+    typeof input.pass !== 'boolean'
+  )
+    return null;
+  const metrics: Partial<Record<(typeof counters)[number], number>> = {};
+  for (const key of counters) {
+    const n = input[key];
+    if (typeof n === 'number' && n >= 0 && n <= Number.MAX_SAFE_INTEGER) metrics[key] = n;
+  }
+  const row = { case: name, pass: input.pass, ...metrics };
+  if (name !== 'ordered cleanup') {
+    return Object.hasOwn(input, 'meter') || Object.hasOwn(input, 'diagnostics') ? null : row;
+  }
+  const meter = readMeter(input.meter);
+  const diagnostics = readBridgeSummary(input.diagnostics, 2);
+  return meter && diagnostics ? { ...row, meter, diagnostics } : null;
+}
+
 /**
  * Read the result file of this run: a regular file directly in the run directory, at most
  * `MAX_RESULTS_BYTES`, opened without following a link. Every row must be an object with a short
- * case name and a boolean `pass`. Other fields stay in the report, unchecked.
+ * case name and a boolean `pass`. Only known labels and validated measurements leave the reader.
  */
 export function readResults(path: string, runDir: string): ResultsRead {
   // The run directory is no link, and the file sits directly in it.
@@ -215,26 +296,76 @@ export function readResults(path: string, runDir: string): ResultsRead {
   }
   if (!Array.isArray(parsed) || parsed.length > MAX_RESULT_ROWS)
     return { ok: false, reason: 'malformed' };
+  const rows: ResultRow[] = [];
   for (const row of parsed) {
-    if (
-      row === null ||
-      typeof row !== 'object' ||
-      Array.isArray(row) ||
-      typeof (row as ResultRow).case !== 'string' ||
-      (row as ResultRow).case.length > MAX_CASE_NAME ||
-      typeof (row as ResultRow).pass !== 'boolean'
-    )
+    if (!row || typeof row !== 'object' || Array.isArray(row))
       return { ok: false, reason: 'malformed' };
+    const safe = reportRow(row);
+    if (!safe) return { ok: false, reason: 'malformed' };
+    rows.push(safe);
   }
-  return { ok: true, rows: parsed as ResultRow[] };
+  return { ok: true, rows };
 }
 
 export interface ResultsCheck {
   readonly ok: boolean;
-  readonly reason: 'cases-mismatch' | 'case-failed' | null;
+  readonly reason: 'cases-mismatch' | 'case-failed' | 'diagnostics-incomplete' | null;
   readonly passed: number;
   readonly total: number;
   readonly expected: number;
+}
+
+/**
+ * The functional cases and their measurements have independent verdicts. Both resident
+ * probes submit four echoes, one computation and one checkpoint. The synthetic probe also
+ * completes 100,000 units in ten chunks. A missing measurement never counts as zero.
+ */
+function completeDiagnostics(row: ResultRow, counted: boolean): boolean {
+  const s = readBridgeSummary(row.diagnostics, 2);
+  if (!s || !s.pass || !s.complete || !s.declassified) return false;
+  const m = readMeter(row.meter);
+  const operations = counted ? 7 : 6;
+  return (
+    !!m &&
+    m.accepted === s.workerRecords &&
+    m.dropped === 0 &&
+    m.callbackErrors === 0 &&
+    s.findings.length === 0 &&
+    s.failedRules.length === 0 &&
+    s.unavailableRules.length === 0 &&
+    s.unsupported.length === 0 &&
+    s.unavailableCounters === 0 &&
+    s.projections.isolation === 'complete' &&
+    s.projections.supervisor === 'complete' &&
+    s.lostEvents === 0 &&
+    s.refusedRecords === 0 &&
+    s.unreadableEvents === 0 &&
+    s.overflow === 0 &&
+    s.workerRefused === 0 &&
+    s.workerDropped === 0 &&
+    s.workerImagesRefused === 0 &&
+    s.workerElapsedUnavailable === 0 &&
+    s.workerInterrupted === 0 &&
+    s.operationsCounted === operations &&
+    s.operationsTraced === operations &&
+    s.elapsedRecords === operations &&
+    s.workerElapsedMeasured === operations &&
+    s.workerRecords === operations * 2 + (counted ? 10 : 0) &&
+    s.workerWorkUnits === (counted ? 100_000 : 0) &&
+    s.residencyEvents > 0 &&
+    // Each operation contributes both a start and an end to the supervisor event count.
+    s.supervisorEvents >= 2 * operations &&
+    s.memoryPeakMaxBytes !== null &&
+    s.memoryPeakMaxBytes > 0 &&
+    s.memoryPeakMaxBytes <= GiB &&
+    // Each end also writes a separate elapsed record.
+    s.records >= s.workerRecords + s.supervisorEvents + s.residencyEvents + s.elapsedRecords &&
+    s.records <= DIAGNOSTIC_LIMITS.events &&
+    s.peakRetainedBytes > 0 &&
+    s.peakRetainedBytes <= DIAGNOSTIC_LIMITS.bytes &&
+    s.exportBytes > 0 &&
+    s.exportBytes <= DIAGNOSTIC_LIMITS.pageBytes
+  );
 }
 
 /** Exactly the expected cases, in order, and each one passed. */
@@ -245,6 +376,8 @@ export function checkResults(rows: readonly ResultRow[], payload: TrustedPayload
   if (rows.length !== expected.length || rows.some((r, i) => r.case !== expected[i]))
     return { ok: false, reason: 'cases-mismatch', ...base };
   if (passed !== rows.length) return { ok: false, reason: 'case-failed', ...base };
+  if (payload !== 'test' && !completeDiagnostics(rows[rows.length - 1], payload === 'synthetic'))
+    return { ok: false, reason: 'diagnostics-incomplete', ...base };
   return { ok: true, reason: null, ...base };
 }
 
@@ -328,7 +461,11 @@ async function main(): Promise<number> {
   };
   let code = 1;
   try {
-    const built = await buildBundles(join(work, 'bundles'), { probe: true, payload });
+    const built = await buildBundles(join(work, 'bundles'), {
+      probe: true,
+      payload,
+      testMeter: payload !== 'test',
+    });
     input.gateBundle = { path: built.gate.file, sha256: built.gate.sha256 };
     input.payloadBundle = { path: built.payload.file, sha256: built.payload.sha256 };
     stageImage(which('node'), join(work, 'image'));

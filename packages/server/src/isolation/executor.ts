@@ -38,6 +38,14 @@ import {
 import type { Clock, Scheduler } from './watchdog';
 import { type RunContext, type WorkerJob, WorkerRun } from './worker-run';
 import { JobLedger } from './ledger';
+import {
+  type WorkerMeterCallback,
+  type WorkerMeterCounts,
+  WorkerMeterSink,
+} from './meter-receiver';
+
+/** The test-only meter switch: see `gate.ts`. A normal build folds each guard to `false`. */
+declare const __XLSX_TEST_METER__: boolean | undefined;
 import { ResidentWorker, residentConstructToken } from './resident';
 
 const CGROUP_MOUNT = '/sys/fs/cgroup';
@@ -54,6 +62,12 @@ export interface ExecutorDeps {
   readonly scheduler: Scheduler;
   /** `process.arch` of the host. */
   readonly arch: string;
+  /**
+   * Test builds only: receives the worker meter records of resident operations. It is called
+   * synchronously, and a throw is counted and ignored. Without it, or in a normal build, a meter
+   * line from a worker is a protocol violation.
+   */
+  readonly onWorkerMeter?: WorkerMeterCallback;
 }
 
 /** What `open` verified. Numbers and codes only. */
@@ -72,6 +86,8 @@ export class LinuxExecutor {
   readonly #layout: StagedLayout;
   readonly #active = new Set<WorkerRun>();
   readonly #ledger: JobLedger;
+  /** Test builds with `onWorkerMeter` only. */
+  readonly #meterSink: WorkerMeterSink | null;
   /**
    * Workers whose cleanup was not verified, by ordinal. Each holds its slot until a clean reap
    * that started after its loss confirms it.
@@ -93,6 +109,21 @@ export class LinuxExecutor {
     this.#cgroup = new CgroupReader(deps.cgroupFs);
     this.#layout = stagedLayout(config.stateDir, config.namespace);
     this.#ledger = new JobLedger(config.profile.jobLedger);
+    this.#meterSink =
+      typeof __XLSX_TEST_METER__ !== 'undefined' &&
+      __XLSX_TEST_METER__ === true &&
+      typeof deps.onWorkerMeter === 'function'
+        ? new WorkerMeterSink(deps.onWorkerMeter)
+        : null;
+  }
+
+  /** Test builds with `onWorkerMeter` only: meter totals over every worker, else `null`. */
+  workerMeterCounts(): WorkerMeterCounts | null {
+    return typeof __XLSX_TEST_METER__ !== 'undefined' &&
+      __XLSX_TEST_METER__ === true &&
+      this.#meterSink !== null
+      ? this.#meterSink.counts()
+      : null;
   }
 
   get parentDir(): string {
@@ -185,6 +216,7 @@ export class LinuxExecutor {
       parentDir: this.parentDir,
       workDir: this.workDir,
       supervisorGroup,
+      workerMeter: this.#meterSink,
     };
     return ok({ controllers, reaped });
   }

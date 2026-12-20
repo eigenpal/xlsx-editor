@@ -410,6 +410,33 @@ describe('worker loss, retries and quarantine', () => {
     expect(admission.records().at(-1)?.cause).toBe('lost');
   });
 
+  test('a loss preserves elapsed CPU fractions and dispatches whole microseconds only', () => {
+    for (const ms of [125, 125.0625, 125.9375]) {
+      const { clock, admission } = setup();
+      admitted(admission, calc());
+      admission.dispatch();
+      clock.advance(ms);
+      admission.workerLost(1, 'none');
+      expect(admission.records()[0]?.cpuJobMicros).toBe(ms * 1_000);
+      expect(admission.registerWorker(1, PROVEN).ok).toBe(true);
+      admitted(admission, calc());
+      expect(starts(admission.dispatch())).toMatchObject([
+        { attempt: 2, cpuRemainingMicros: Math.floor(30_000_000 - ms * 1_000) },
+      ]);
+    }
+  });
+
+  test('a fraction of one CPU microsecond cannot start a retry', () => {
+    const { clock, admission } = setup({ jobCpuMicros: 125_063 });
+    admitted(admission, calc());
+    admission.dispatch();
+    clock.advance(125.0625);
+    admission.workerLost(1, 'none');
+    expect(admission.records()[0]?.cpuJobMicros).toBe(125_062.5);
+    expect(admission.registerWorker(1, PROVEN).ok).toBe(true);
+    expect(admission.submit(calc())).toMatchObject({ ok: false, reason: 'cpu-budget' });
+  });
+
   test('a retry is a new attempt with its own ordinal and the same input budget', () => {
     const { clock, admission } = setup();
     const first = admitted(admission, calc({ request: 5, revision: 3 }));

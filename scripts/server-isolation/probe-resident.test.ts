@@ -20,8 +20,11 @@ import { MemoryStore } from '../../packages/server/src/supervisor/__tests__/fake
 import { capsuleRun } from '../../packages/server/src/supervisor/capsule-payload';
 import { resolveSupervisorLimits } from '../../packages/server/src/supervisor/limits';
 import { run as syntheticRun } from './payload-synthetic';
+import type { BridgeSummary } from '../server-diagnostics/bridge';
+import { checkResults } from './live-probe';
 import {
   PROBE_LIMITS,
+  type ProbeDeps,
   type ProbePayload,
   type Row,
   parseProbeArgs,
@@ -37,23 +40,64 @@ const TEST_RESIDENCY = {
   ioChunkBytes: 1024,
 };
 
-async function probe(payload: ProbePayload, fault?: (world: FakeWorld) => void) {
+async function probe(
+  payload: ProbePayload,
+  fault?: (world: FakeWorld) => void,
+  diagnostics?: ProbeDeps['diagnostics']
+) {
   const world = new FakeWorld();
   world.faults.payload = (
     payload === 'echo' ? { run: capsuleRun({}) } : { run: syntheticRun }
   ) as PayloadModule;
   fault?.(world);
-  const executor = makeExecutor(world, testConfig(FAST));
+  const config = testConfig(FAST);
+  const executor = makeExecutor(world, config);
   const opened = await executor.open();
   if (!opened.ok) throw new Error(opened.reason);
   const limits = resolveSupervisorLimits({ ...PROBE_LIMITS, residency: TEST_RESIDENCY });
   if (!limits.ok) throw new Error(limits.reason);
   const store = new MemoryStore(layoutFor(limits.value.residency));
-  const rows = await runResidentProbe({ executor, store, payload, residency: TEST_RESIDENCY });
+  const rows = await runResidentProbe({
+    executor,
+    store,
+    payload,
+    residency: TEST_RESIDENCY,
+    // The limit of the profile whose live proof the activation checks.
+    memoryLimitBytes: config.profile.worker.memoryBytes,
+    ...(diagnostics === undefined ? {} : { diagnostics }),
+  });
   return { rows, executor, world };
 }
 
 const byCase = (rows: readonly Row[]): Map<string, Row> => new Map(rows.map((r) => [r.case, r]));
+
+/** The diagnostic summary that the last case carries. */
+const diagnosticsOf = (rows: readonly Row[]): BridgeSummary =>
+  rows.at(-1)?.diagnostics as BridgeSummary;
+
+/** What every passing in-memory run proves, and the evidence it names as absent. */
+function expectMeasured(summary: BridgeSummary): void {
+  expect(summary).toMatchObject({
+    pass: true,
+    declassified: true,
+    complete: true,
+    findings: [],
+    failedRules: [],
+    unavailableRules: [],
+    unsupported: ['worker-records-absent'],
+    projections: { isolation: 'complete', supervisor: 'complete' },
+    lostEvents: 0,
+    refusedRecords: 0,
+    unreadableEvents: 0,
+    overflow: 0,
+    unavailableCounters: 0,
+  });
+  // Every operation end that the owner counted is traced, each with a measured elapsed time.
+  expect(summary.residencyEvents).toBeGreaterThan(0);
+  expect(summary.operationsTraced).toBeGreaterThan(0);
+  expect(summary.operationsCounted).toBe(summary.operationsTraced);
+  expect(summary.elapsedRecords).toBe(summary.operationsTraced);
+}
 
 describe('resident probe on the in-memory host', () => {
   test('the echo payload passes every case with its evidence', async () => {
@@ -75,6 +119,7 @@ describe('resident probe on the in-memory host', () => {
     expect(cases.get('two-worker admission')).toMatchObject({ third: 'capacity', slotsPeak: 2 });
     expect(cases.get('confirmed session exit')).toMatchObject({ cleanup: 'verified' });
     expect(cases.get('ordered cleanup')).toMatchObject({ reaped: 'clean', reservedBytes: 0 });
+    expectMeasured(diagnosticsOf(rows));
   });
 
   test('the synthetic payload passes cancellation and eviction through a checkpoint', async () => {
@@ -84,6 +129,7 @@ describe('resident probe on the in-memory host', () => {
     expect(cases.get('cancellation')).toMatchObject({ pass: true, cause: 'cancelled' });
     expect(cases.get('two-worker admission')).toMatchObject({ third: 'new', peakResidents: 2 });
     expect(cases.get('ordered cleanup')).toMatchObject({ reaped: 'clean' });
+    expectMeasured(diagnosticsOf(rows));
   });
 
   test('a refused release barrier fails the probe instead of passing it', async () => {
@@ -96,6 +142,32 @@ describe('resident probe on the in-memory host', () => {
     expect(cases.get('tiny echo')?.pass).toBe(false);
     // Cleanup still runs and leaves nothing behind.
     expect(cases.get('ordered cleanup')).toMatchObject({ pass: true, reaped: 'clean' });
+    expect(diagnosticsOf(rows).declassified).toBe(true);
+  });
+});
+
+describe('probe diagnostics controls', () => {
+  test('a blocked diagnostic reader drops records and reports it, and changes no case', async () => {
+    const plain = await probe('synthetic');
+    const { rows } = await probe('synthetic', undefined, { blockedReader: true, maxEvents: 8 });
+    expect(rows.map((r) => [r.case, r.pass])).toEqual(plain.rows.map((r) => [r.case, r.pass]));
+    expect(rows.every((r) => r.pass)).toBe(true);
+    const summary = diagnosticsOf(rows);
+    expect(summary).toMatchObject({ pass: false, complete: false });
+    expect(summary.lostEvents).toBeGreaterThan(0);
+    expect(summary.findings).toContain('events-lost');
+    const all = [{ case: 'executor open', pass: true }, ...rows];
+    expect(checkResults(all, 'synthetic').reason).toBe('diagnostics-incomplete');
+  });
+
+  test('an unreadable high-water mark is named unavailable, never read as zero', async () => {
+    const { rows } = await probe('echo', (world) => {
+      world.faults.sliceFile = { 'memory.peak': 'unreadable\n' };
+    });
+    expect(rows.every((r) => r.pass)).toBe(true);
+    const summary = diagnosticsOf(rows);
+    expect(summary.unsupported).toContain('memory-peak-unavailable');
+    expect(summary.pass).toBe(true);
   });
 });
 

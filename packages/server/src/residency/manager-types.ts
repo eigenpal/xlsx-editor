@@ -51,6 +51,8 @@ export interface ResidencyCounters {
   readonly savesQueued: number;
   readonly savesReleased: number;
   readonly hookFailures: number;
+  /** Events sent to the sink, including attempts that fail. */
+  readonly diagnosticEvents: number;
   readonly diagnosticFailures: number;
   readonly refusals: Readonly<Partial<Record<ResidencyReason, number>>>;
   readonly storage: LedgerCounters;

@@ -55,7 +55,8 @@ export type SupervisorEvent =
       readonly command: CommandKind;
       readonly end: OperationEnd;
       readonly cpuMicros: number | null;
-      readonly elapsedMs: number;
+      // An absent executor record never stands for an operation that took zero milliseconds.
+      readonly elapsedMs: number | null;
       readonly replyBytes: number;
       readonly peakMemoryBytes: number | null;
     }

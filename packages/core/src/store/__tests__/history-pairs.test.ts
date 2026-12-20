@@ -402,11 +402,13 @@ describe('the undo, redo and undo of many row copies', () => {
       const work = probe.snapshot();
       return [history.of(store).bytes, work.historyChargeNodes, work.historyChargeSlots];
     };
-    // A new entry is charged in both directions. A moved entry reads the undo walk only: for each
-    // row, 4 nodes and 26 slots after an undo, and 8 nodes and 33 slots after a redo.
+    // A new entry is charged in both directions. Its inverse restores each row once, so it holds
+    // what the entry holds after a redo, and the charge reads it once. A moved entry reads the
+    // undo walk only: for each row, 4 nodes and 26 slots after an undo, and 8 nodes and 33 slots
+    // after a redo.
     expect(
       move(() => store.transact([{ op: 'clearValues', sheet: 'S', ref: `B1:B${n}` }]))
-    ).toEqual([9_707_780, 63_000, 282_009]);
+    ).toEqual([8_807_780, 36_000, 177_000]);
     const cleared = sheet();
     expect(move(() => store.undo())).toEqual([2_794_773, 12_000, 78_000]);
     expect(sheet()).toBe(before);

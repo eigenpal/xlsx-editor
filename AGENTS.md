@@ -151,6 +151,7 @@ bun run api:check
 bun run check:consumer-types
 bun run check:package-artifacts
 bun run check:server-boundaries
+bun run test:server-limits --mode pure
 bun run check:shipped-shaper
 bun run check:package-size
 bun run check:consumer-install

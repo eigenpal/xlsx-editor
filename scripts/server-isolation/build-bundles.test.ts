@@ -11,9 +11,12 @@ import {
   PROBE_ENTRIES,
   TRUSTED_PAYLOADS,
   buildBundles,
+  buildStudyBundles,
   isTrustedPayload,
   parseBuildArgs,
+  parseStudyBuildArgs,
 } from './build-bundles';
+import { STUDY_KINDS } from './study-envelope';
 
 describe('the bundle builder', () => {
   test('accepts only fixed payload names', () => {
@@ -103,6 +106,56 @@ describe('the bundle builder', () => {
       expect(read('on', 'gate.mjs')).toContain('createGateMeter');
       expect(read('on', 'probe-supervisor.mjs')).toContain('class MeterReceiver');
       expect(read('on', 'gate.mjs')).not.toBe(read('off', 'gate.mjs'));
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  test('parses a study build strictly, by fixed kind only', () => {
+    expect(parseBuildArgs(['out', '--probe'])).toMatchObject({ ok: true });
+    expect(parseStudyBuildArgs(['out', '--probe'])).toBeNull();
+    expect(parseStudyBuildArgs(['out', '--study', 'limits'])).toEqual({
+      ok: true,
+      outDir: 'out',
+      study: 'limits',
+    });
+    expect(parseStudyBuildArgs(['out', '--study', 'formula'])).toEqual({
+      ok: false,
+      reason: 'study-unavailable',
+    });
+    for (const kind of ['../x', 'scripts/server-limits/study.ts', '__proto__'])
+      expect(parseStudyBuildArgs(['out', '--study', kind])).toEqual({
+        ok: false,
+        reason: 'study-unknown',
+      });
+    for (const bad of [
+      ['out', '--study'],
+      ['out', '--study', 'limits', '--test-meter'],
+      ['out', '--payload', 'echo', '--study', 'limits'],
+      ['--study', 'limits'],
+    ])
+      expect(parseStudyBuildArgs(bad)).toMatchObject({ ok: false });
+  });
+
+  test('refuses a reserved kind or a missing study source before it writes', async () => {
+    const base = mkdtempSync(join(tmpdir(), 'isolation-bundles-'));
+    try {
+      await expect(buildStudyBundles(join(base, 'reserved'), 'formula')).rejects.toThrow(
+        'study-unavailable'
+      );
+      expect(existsSync(join(base, 'reserved'))).toBe(false);
+      const sources = [STUDY_KINDS.limits.payload, STUDY_KINDS.limits.supervisor];
+      const root = join(import.meta.dir, '../..');
+      if (!sources.every((s) => existsSync(join(root, s)))) {
+        await expect(buildStudyBundles(join(base, 'limits'), 'limits')).rejects.toThrow(
+          'study source missing'
+        );
+        expect(existsSync(join(base, 'limits'))).toBe(false);
+      } else {
+        const built = await buildStudyBundles(join(base, 'limits'), 'limits');
+        expect(Object.keys(built).sort()).toEqual(['gate', 'payload', 'study']);
+        expect(readFileSync(built.gate.file, 'utf8')).toContain('createGateMeter');
+      }
     } finally {
       rmSync(base, { recursive: true, force: true });
     }

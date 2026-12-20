@@ -17,9 +17,14 @@ import {
   mkdirSync,
   readdirSync,
   realpathSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
+
+// All probes of one study must pin the same image bytes across separate, clean builds.
+// Fix the context mtimes and image creation time independently of the host clock.
+export const IMAGE_EPOCH = 946684800;
 
 export const CONTAINERFILE = `FROM scratch
 COPY rootfs/ /
@@ -68,8 +73,12 @@ export function stageImage(nodeBinary: string, outDir: string): { files: string[
   // mode explicitly; chmod does not apply the umask.
   const walk = (dir: string): void => {
     chmodSync(dir, 0o755);
-    for (const e of readdirSync(dir, { withFileTypes: true }))
-      if (e.isDirectory()) walk(join(dir, e.name));
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const entry = join(dir, e.name);
+      if (e.isDirectory()) walk(entry);
+      else utimesSync(entry, IMAGE_EPOCH, IMAGE_EPOCH);
+    }
+    utimesSync(dir, IMAGE_EPOCH, IMAGE_EPOCH);
   };
   walk(rootfs);
   writeFileSync(join(outDir, 'Containerfile'), CONTAINERFILE, { mode: 0o644 });

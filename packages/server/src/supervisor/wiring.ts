@@ -16,8 +16,8 @@ import type { Lease } from '../residency/manager';
 import type { InFlightBudget } from '../transport/budget';
 import type { TransportClock } from '../transport/clock';
 import { createTransportConnection } from '../transport/connection';
-import { isPositiveId, type CommandKind } from './codes';
-import type { ResidentWorkerPort } from './executor-port';
+import { isPositiveId, type CommandKind, type RetireCause } from './codes';
+import type { ResidentOutcome, ResidentWorkerPort } from './executor-port';
 import type { SupervisorLimits, SupervisorOwnLimits } from './limits';
 import { validateCommandMetadata } from './metadata';
 import { type OperationResult, OperationRunner, type OperationTicket } from './runner';
@@ -44,6 +44,7 @@ export function newResident(
     sampleMark: null,
     registered: false,
     exitRequested: false,
+    stalled: false,
     cause: null,
     lastRevision: 0,
     evicting: false,
@@ -92,6 +93,38 @@ export function openWorkerLink(
     onBegan: deps.onBegan,
   });
   return { runner, close: () => connection.value.close() };
+}
+
+/**
+ * Waits for a worker to end. A requested close, unless the executor holds a cancellation whose
+ * own deadline is still ahead (`stalled`): its watchdog then ends the worker with
+ * `cancel-timeout`, and the supervisor timer closes it only if that cancellation is acknowledged.
+ */
+export function stopWorker(resident: Resident): Promise<ResidentOutcome> {
+  return resident.stalled ? resident.handle.outcome : resident.handle.close();
+}
+
+/** The worker-retired event, from outside readings only. */
+export function retiredEvent(
+  atMs: number,
+  worker: number,
+  cause: RetireCause,
+  outcome: ResidentOutcome,
+  limit: 'none' | 'memory' | 'cpu'
+): SupervisorEvent {
+  const record = outcome.record;
+  return {
+    kind: 'worker-retired',
+    atMs,
+    worker,
+    cause,
+    attribution: outcome.kind === 'refused' ? 'refused' : (record.attribution ?? 'none'),
+    cleanup: outcome.cleanup,
+    limit,
+    pidsEvents: record.pidsMaxEvents,
+    peakMemoryBytes: record.workerMemoryPeakBytes,
+    cpuMicros: record.residentCpuMicros,
+  };
 }
 
 /** The operation-ended event. A missing CPU reading stays missing: it is never zero. */

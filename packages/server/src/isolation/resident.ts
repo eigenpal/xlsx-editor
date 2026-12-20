@@ -59,6 +59,9 @@ import type {
 
 export type ResidentState = 'launching' | 'idle' | 'busy' | 'stopping' | 'ended';
 
+/** The answer of `ResidentWorker.enforceCancel`. */
+export type CancelVerdict = 'stopping' | 'pending' | 'none';
+
 /** `recycle-soon`: the worker neared a resident ceiling. Checkpoint, then recycle, when idle. */
 export type ResidentPressure = 'none' | 'recycle-soon';
 
@@ -419,6 +422,24 @@ export class ResidentWorker {
       void this.#run.close();
     }
     return this.outcome;
+  }
+
+  /**
+   * Applies the cancellation deadline now, for an owner whose own deadline passed first. The
+   * watchdog stays the only judge: this worker kills with `cancel-timeout` only when it sent a
+   * cancellation, has no acknowledgement and its own deadline passed. `pending`: a cancellation
+   * waits and its deadline has not passed; the watchdog kills at the deadline, the owner waits.
+   * `stopping`: the worker already stops or ended for its own reason, or was killed now. `none`:
+   * no cancellation waits, so a stop that the owner needs is a requested close.
+   */
+  enforceCancel(): CancelVerdict {
+    if (this.#state === 'ended' || this.#state === 'stopping') return 'stopping';
+    if (this.#run.record.kill !== null) return 'stopping';
+    const head = this.#cancels[0];
+    if (head === undefined) return 'none';
+    if (this.#ctx.clock.now() < head.deadline) return 'pending';
+    void this.#run.stopFor('cancel-timeout');
+    return 'stopping';
   }
 
   #cancel(op: ActiveOperation): boolean {

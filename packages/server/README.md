@@ -54,6 +54,10 @@ The package is private: it is not published to npm. Import it from a workspace o
 
 The export map refuses the `browser` condition and each runtime without the `node` condition. A browser or browser worker build that imports this package, directly or through a lazy import, fails to resolve it. `bun run check:server-boundaries` builds the browser demos of both adapters and refuses a module or a reference of this package in their initial and deferred chunks.
 
+## Worker checks
+
+Run `bun run test:server-limits` to test the supervisor with synthetic jobs and deliberate failures. This command reports live evidence as absent. It starts no workers. Use the [isolated checks](../../scripts/server-limits/README.md) to verify worker limits, recovery and cleanup on a supported host.
+
 ## License
 
 This package uses the EigenPal Pro License. See [LICENSE.md](LICENSE.md). Evaluation is permitted. Production use requires a commercial agreement. Contact [licensing@eigenpal.com](mailto:licensing@eigenpal.com).

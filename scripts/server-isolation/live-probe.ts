@@ -10,34 +10,15 @@
 // `systemctl` and `busctl` in /usr/bin, and an operator-supplied system call profile pinned by
 // SHA-256. The project ships no profile.
 //
-// One run uses a fresh namespace `xiso<6 letters or digits>`. It creates only: a work directory
+// The guarded host executor of `host-run.ts` runs the probe; the study launcher `study.ts` shares
+// it. One run uses a fresh namespace `xiso<6 letters or digits>`. It creates only: a work directory
 // under the ignored `local/triage/server-isolation/`, one image tagged for the namespace, the
 // transient units `<ns>.slice`, `<ns>-work.slice`, `<ns>-sup.scope` and the worker slices and
 // containers that the executor makes. At the end it kills the namespace group, removes only
 // containers with the namespace label and name, stops only `<ns>.slice`, removes only its image
 // and its work files, and verifies each. It never touches another unit, container or image.
-import { execFileSync, spawnSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
-import { cpus, loadavg } from 'node:os';
-import {
-  closeSync,
-  constants as fsConstants,
-  existsSync,
-  fstatSync,
-  lstatSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  readSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { validateExecutorConfig } from '../../packages/server/src/isolation/config';
-import { hostCommand, toolEnvironment, toolPath } from '../../packages/server/src/isolation/host';
-import { NAMESPACE_LABEL } from '../../packages/server/src/isolation/naming';
 import {
   DEFAULT_PAYLOAD,
   PROBE_ENTRIES,
@@ -45,6 +26,8 @@ import {
   buildBundles,
   isTrustedPayload,
 } from './build-bundles';
+import { readRunFile } from './bounded-read';
+import { type HostRunPlan, hostGuards, nodeHostPort, runHost } from './host-run';
 import { stageImage } from './stage-image';
 import { readBridgeSummary } from '../server-diagnostics/bridge';
 import { DIAGNOSTIC_LIMITS } from '../server-diagnostics/catalog';
@@ -251,43 +234,9 @@ function reportRow(input: Record<string, unknown>): ResultRow | null {
  * case name and a boolean `pass`. Only known labels and validated measurements leave the reader.
  */
 export function readResults(path: string, runDir: string): ResultsRead {
-  // The run directory is no link, and the file sits directly in it.
-  const dir = resolve(runDir);
-  try {
-    if (realpathSync(dir) !== dir) return { ok: false, reason: 'outside-run' };
-  } catch {
-    return { ok: false, reason: 'outside-run' };
-  }
-  if (dirname(resolve(path)) !== dir) return { ok: false, reason: 'outside-run' };
-  let st;
-  try {
-    st = lstatSync(path);
-  } catch {
-    return { ok: false, reason: 'missing' };
-  }
-  if (!st.isFile()) return { ok: false, reason: 'not-regular' };
-  if (st.size > MAX_RESULTS_BYTES) return { ok: false, reason: 'too-large' };
-  let fd: number;
-  try {
-    fd = openSync(path, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW);
-  } catch {
-    return { ok: false, reason: 'not-regular' };
-  }
-  let text: string;
-  try {
-    if (!fstatSync(fd).isFile()) return { ok: false, reason: 'not-regular' };
-    const buf = Buffer.alloc(MAX_RESULTS_BYTES + 1);
-    let used = 0;
-    for (;;) {
-      const n = readSync(fd, buf, used, buf.length - used, null);
-      if (n === 0) break;
-      used += n;
-      if (used > MAX_RESULTS_BYTES) return { ok: false, reason: 'too-large' };
-    }
-    text = buf.subarray(0, used).toString('utf8');
-  } finally {
-    closeSync(fd);
-  }
+  const read = readRunFile(path, runDir, MAX_RESULTS_BYTES);
+  if (!read.ok) return read;
+  const text = read.text;
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -381,32 +330,64 @@ export function checkResults(rows: readonly ResultRow[], payload: TrustedPayload
   return { ok: true, reason: null, ...base };
 }
 
-function which(tool: string): string {
-  return execFileSync('/usr/bin/which', [tool], { encoding: 'utf8' }).trim();
-}
-
-/** Refuse a busy or small host: high load, CPU pressure, little memory or missing delegation. */
-function guards(): Record<string, boolean> {
-  const mem =
-    Number(/MemAvailable:\s+(\d+)/.exec(readFileSync('/proc/meminfo', 'utf8'))?.[1] ?? 0) * 1024;
-  const pressure = Number(
-    /some avg10=([\d.]+)/.exec(readFileSync('/proc/pressure/cpu', 'utf8'))?.[1] ?? 100
-  );
-  const uid = process.getuid?.() ?? -1;
+/**
+ * The guarded host plan of one probe. The executor, the envelope, the supervisor scope and the
+ * reap are the shared ones of `host-run.ts`; this plan adds the probe configuration, command and
+ * result check.
+ */
+export function probePlan(args: LiveArgs): HostRunPlan {
+  const { payload } = args;
+  const paths = (work: string) => ({
+    results: join(work, 'results.json'),
+    // The resident probe creates its store here and removes it at the end.
+    store: join(work, 'state', 'probe-store.bin'),
+  });
   return {
-    load: loadavg()[0] < cpus().length * 0.85,
-    cpuPressure: pressure < 20,
-    memory: mem >= 12 * GiB,
-    node24: /^v24\./.test(execFileSync('node', ['--version'], { encoding: 'utf8' }).trim()),
-    delegated: ['cpu', 'memory', 'pids'].every((c) =>
-      readFileSync(
-        `/sys/fs/cgroup/user.slice/user-${uid}.slice/user@${uid}.service/cgroup.subtree_control`,
-        'utf8'
-      )
-        .split(/\s+/)
-        .includes(c)
-    ),
-    socket: existsSync(`/run/user/${uid}/docker.sock`),
+    prefix: 'xiso',
+    namespace: PROBE_NAMESPACE,
+    label: { payload },
+    guards: hostGuards,
+    seccomp: { path: resolve(args.seccomp), sha256: args.seccompSha256 },
+    supervisorBundle: PROBE_ENTRIES[payload].name,
+    afterEnvelope(ctx, port, report) {
+      // The executor checks the profile and bundle bytes against these pins on open. The
+      // acceptance harness also requires the same clean revision, image and runtime throughout.
+      report.pins = {
+        commit: ctx.commit,
+        seccompSha256: ctx.input.seccompProfile.sha256,
+        gateBundleSha256: ctx.built.gate.sha256,
+        payloadBundleSha256: ctx.built.payload.sha256,
+        imageId: ctx.input.imageId,
+        node: port.nodeVersion(),
+      };
+    },
+    configure: (ctx) => ({ name: 'probe-config.json', json: ctx.input }),
+    fresh: (ctx) => [paths(ctx.work).results, paths(ctx.work).store],
+    command: (ctx, config) =>
+      supervisorCommand(payload, {
+        node: ctx.node,
+        probe: ctx.built[PROBE_ENTRIES[payload].name].file,
+        config,
+        store: paths(ctx.work).store,
+        results: paths(ctx.work).results,
+      }),
+    timeoutMs: 240_000,
+    quiet: false,
+    collect: (ctx, status, port, report) => {
+      const { results, store } = paths(ctx.work);
+      const read = readResults(results, ctx.work);
+      const checked = read.ok ? checkResults(read.rows, payload) : null;
+      // The resident probe must have removed its store.
+      const storeRemoved = payload === 'test' || !port.exists(store);
+      report.results = read.ok ? 'read' : read.reason;
+      report.cases = read.ok ? read.rows : [];
+      report.check = checked;
+      report.storeRemoved = storeRemoved;
+      report.passed = checked?.passed ?? 0;
+      report.total = checked?.total ?? 0;
+      return status === 0 && checked?.ok === true && storeRemoved;
+    },
+    keep: null,
   };
 }
 
@@ -416,243 +397,15 @@ async function main(): Promise<number> {
     console.error(parsedArgs.reason === USAGE ? USAGE : `refused: ${parsedArgs.reason}\n${USAGE}`);
     return 2;
   }
-  const { seccomp: seccompPath, seccompSha256: seccompSha, payload } = parsedArgs.value;
-  const g = guards();
-  if (!Object.values(g).every(Boolean)) {
-    console.log(JSON.stringify({ deferred: true, guards: g }));
-    return 3;
-  }
-  const uid = process.getuid?.() ?? -1;
-  const ns = `xiso${randomBytes(6)
-    .toString('hex')
-    .replace(/[^a-z0-9]/g, '')
-    .slice(0, 6)}`;
-  if (!PROBE_NAMESPACE.test(ns)) return 4;
-  const work = join(root, 'local/triage/server-isolation', ns);
-  if (existsSync(work)) return 4;
-  mkdirSync(join(work, 'state'), { recursive: true, mode: 0o700 });
-  const report: Record<string, unknown> = { namespace: 'fresh', payload, guards: g };
-  const tag = `${ns}-worker:probe`;
-  const input = {
-    namespace: ns,
-    containerTool: which('docker'),
-    serviceTool: '/usr/bin/systemctl',
-    busTool: '/usr/bin/busctl',
-    containerSocket: `/run/user/${uid}/docker.sock`,
-    userRuntimeDir: `/run/user/${uid}`,
-    cgroupRoot: `/sys/fs/cgroup/user.slice/user-${uid}.slice/user@${uid}.service`,
-    stateDir: join(work, 'state'),
-    imageId: '',
-    seccompProfile: { path: resolve(seccompPath), sha256: seccompSha },
-    gateBundle: { path: '', sha256: '' },
-    payloadBundle: { path: '', sha256: '' },
-  };
-  // The harness client gets its own empty client configuration directory.
-  mkdirSync(join(work, 'client'), { mode: 0o700 });
-  const run = (tool: 'container' | 'service' | 'bus', args: string[], timeout = 120_000) => {
-    const env = { ...toolEnvironment(tool, { ...input, profile: undefined } as never) };
-    if (tool === 'container') env.DOCKER_CONFIG = join(work, 'client');
-    return spawnSync(toolPath(tool, input as never), args, {
-      env: { ...env },
-      encoding: 'utf8',
-      timeout,
-      maxBuffer: 4 * 1024 * 1024,
-    });
-  };
-  let code = 1;
-  try {
-    const built = await buildBundles(join(work, 'bundles'), {
-      probe: true,
-      payload,
-      testMeter: payload !== 'test',
-    });
-    input.gateBundle = { path: built.gate.file, sha256: built.gate.sha256 };
-    input.payloadBundle = { path: built.payload.file, sha256: built.payload.sha256 };
-    stageImage(which('node'), join(work, 'image'));
-    const b = run(
-      'container',
-      [
-        'build',
-        '--quiet',
-        '--pull=false',
-        '--file',
-        join(work, 'image', 'Containerfile'),
-        '--tag',
-        tag,
-        join(work, 'image'),
-      ],
-      300_000
-    );
-    const imageId = /sha256:[0-9a-f]{64}/.exec(String(b.stdout ?? ''))?.[0];
-    if (b.status !== 0 || !imageId) throw new Error('image build failed');
-    input.imageId = imageId;
-    const config = validateExecutorConfig(input);
-    if (!config.ok) throw new Error(`config ${config.reason}`);
-    // The supervisor works in the namespace of this run only.
-    if (config.value.namespace !== ns) throw new Error('namespace mismatch');
-    // The run envelope: design section 6, exact limits.
-    for (const [unit, limits] of [
-      [`${ns}.slice`, { memoryBytes: 4 * GiB, cpuQuotaMicros: 400_000, tasks: 512 }],
-      [`${ns}-work.slice`, { memoryBytes: 2 * GiB, cpuQuotaMicros: 200_000, tasks: 160 }],
-    ] as const) {
-      const c = hostCommand({ kind: 'start-slice', unit, limits });
-      if (run('bus', [...c.args]).status !== 0) throw new Error('envelope');
-    }
-    const configPath = join(work, 'state', 'probe-config.json');
-    writeFileSync(configPath, JSON.stringify(input), { mode: 0o600 });
-    const resultsPath = join(work, 'results.json');
-    // The resident probe creates its store here and removes it at the end.
-    const storePath = join(work, 'state', 'probe-store.bin');
-    if (existsSync(resultsPath) || existsSync(storePath)) throw new Error('stale run files');
-    const command = supervisorCommand(payload, {
-      node: which('node'),
-      probe: built[PROBE_ENTRIES[payload].name].file,
-      config: configPath,
-      store: storePath,
-      results: resultsPath,
-    });
-    const sup = spawnSync(
-      '/usr/bin/systemd-run',
-      [
-        '--user',
-        '--scope',
-        '--quiet',
-        '--collect',
-        '--unit',
-        `${ns}-sup.scope`,
-        '--slice',
-        `${ns}.slice`,
-        '-p',
-        'MemoryMax=1073741824',
-        '-p',
-        'MemorySwapMax=0',
-        '-p',
-        'TasksMax=128',
-        '-p',
-        'CPUWeight=20',
-        '--nice=10',
-        '--',
-        ...command,
-      ],
-      {
-        encoding: 'utf8',
-        timeout: 240_000,
-        env: {
-          PATH: process.env.PATH ?? '/usr/bin:/bin',
-          XDG_RUNTIME_DIR: input.userRuntimeDir,
-          DBUS_SESSION_BUS_ADDRESS: `unix:path=${input.userRuntimeDir}/bus`,
-        },
-      }
-    );
-    report.supervisorExit = sup.status;
-    const read = readResults(resultsPath, work);
-    const checked = read.ok ? checkResults(read.rows, payload) : null;
-    // The resident probe must have removed its store.
-    const storeRemoved = payload === 'test' || !existsSync(storePath);
-    report.results = read.ok ? 'read' : read.reason;
-    report.cases = read.ok ? read.rows : [];
-    report.check = checked;
-    report.storeRemoved = storeRemoved;
-    report.passed = checked?.passed ?? 0;
-    report.total = checked?.total ?? 0;
-    code = sup.status === 0 && checked?.ok === true && storeRemoved ? 0 : 1;
-  } catch (e) {
-    report.error = String((e as Error).message).slice(0, 200);
-  } finally {
-    report.reap = reap(ns, tag, uid, run);
-    rmSync(join(work, 'state'), { recursive: true, force: true });
-    rmSync(join(work, 'bundles'), { recursive: true, force: true });
-    rmSync(join(work, 'image'), { recursive: true, force: true });
-    rmSync(join(work, 'client'), { recursive: true, force: true });
-    writeFileSync(join(work, 'report.json'), `${JSON.stringify(report, null, 1)}\n`, {
-      mode: 0o600,
-    });
-    console.log(JSON.stringify(report, null, 1));
-  }
-  const clean = (report.reap as { clean: boolean }).clean;
-  return clean ? code : 1;
-}
-
-/** Remove only what this namespace created, then verify. */
-function reap(
-  ns: string,
-  tag: string,
-  uid: number,
-  run: (tool: 'container' | 'service' | 'bus', args: string[]) => ReturnType<typeof spawnSync>
-): Record<string, unknown> {
-  const parent = `/sys/fs/cgroup/user.slice/user-${uid}.slice/user@${uid}.service/${ns}.slice`;
-  if (existsSync(parent)) {
-    try {
-      writeFileSync(`${parent}/cgroup.kill`, '1');
-    } catch {
-      // The group may be gone already.
-    }
-  }
-  const ids = String(
-    run('container', [
-      'container',
-      'ls',
-      '--all',
-      '--quiet',
-      '--no-trunc',
-      '--filter',
-      `label=${NAMESPACE_LABEL}=${ns}`,
-    ]).stdout ?? ''
-  )
-    .split('\n')
-    .filter((l) => /^[0-9a-f]{64}$/.test(l));
-  let removed = 0;
-  for (const id of ids) {
-    const name = String(
-      run('container', ['container', 'inspect', '--format', '{{.Name}}', id]).stdout ?? ''
-    ).trim();
-    if (
-      new RegExp(`^/${ns}-w[1-9][0-9]*$`).test(name) &&
-      run('container', ['container', 'rm', '--force', id]).status === 0
-    )
-      removed++;
-  }
-  run('service', ['--user', '--no-pager', 'stop', `${ns}.slice`]);
-  run('container', ['image', 'rm', tag]);
-  const units = String(
-    run('service', [
-      '--user',
-      '--no-pager',
-      'list-units',
-      '--all',
-      '--plain',
-      '--no-legend',
-      `${ns}.slice`,
-      `${ns}-*`,
-    ]).stdout ?? ''
-  ).trim();
-  const left = String(
-    run('container', [
-      'container',
-      'ls',
-      '--all',
-      '--quiet',
-      '--filter',
-      `label=${NAMESPACE_LABEL}=${ns}`,
-    ]).stdout ?? ''
-  ).trim();
-  const image = run('container', ['image', 'inspect', tag]).status === 0;
-  const transient = existsSync(`/run/user/${uid}/systemd/transient`)
-    ? execFileSync('/usr/bin/ls', [`/run/user/${uid}/systemd/transient`], { encoding: 'utf8' })
-        .split('\n')
-        .filter((f) => f === `${ns}.slice` || f.startsWith(`${ns}-`))
-    : [];
-  const clean =
-    !existsSync(parent) && units === '' && left === '' && !image && transient.length === 0;
-  return {
-    removedContainers: removed,
-    cgroupGone: !existsSync(parent),
-    unitsLeft: units !== '',
-    containersLeft: left !== '',
-    imageLeft: image,
-    transientLeft: transient.length,
-    clean,
-  };
+  const { payload } = parsedArgs.value;
+  const port = nodeHostPort(root, {
+    build: (outDir) =>
+      buildBundles(outDir, { probe: true, payload, testMeter: payload !== 'test' }),
+    stage: (node, outDir) => {
+      stageImage(node, outDir);
+    },
+  });
+  return runHost(probePlan(parsedArgs.value), port);
 }
 
 // Runs only as the entry file, so a test can import the pure parts without a live run.

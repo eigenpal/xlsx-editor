@@ -65,14 +65,16 @@ describe('command work', () => {
     // keys of the window from its changed rows (`row-delta.ts`, `store/row-facts.ts`), and the
     // touched part check reads only the changed rows. None of them grows with the rows. The tree
     // copies of a derived index grow only with the occupied slots on the path of a changed row:
-    // at most 4 nodes of 32 slots for each row.
+    // at most 4 nodes of 32 slots for each row. The layout derives its row axis from the changed
+    // rows, so a commit and a paste read no other row height (`layout/row-axis-delta.ts`).
     const scans = (...more: ActionCounter[]): ActionCounter[] =>
       actionCounterNames().filter((n) => ['sheetIndexSlotsCopied', ...more].includes(n));
     expect(grows(small, large, 'staleCommit')).toEqual(
-      scans('rowsCached', 'formulaScanElements', 'childNodesCopied')
+      scans('formulaScanElements', 'childNodesCopied')
     );
     expect(grows(small, large, 'font')).toEqual(scans('rowsMeasured'));
-    expect(grows(small, large, 'paste')).toEqual(scans('rowsCached'));
+    expect(grows(small, large, 'paste')).toEqual(scans());
+    expect(large.staleCommit!.rowsCached + large.paste!.rowsCached).toBe(0);
     // Undo and redo of a structural edit build nothing again, but no row delta reaches the
     // restored revision, so the touched part check reads every row.
     expect(grows(small, large, 'undo')).toEqual(['touchedRowVisits', 'touchedChangedRows']);
@@ -83,7 +85,7 @@ describe('command work', () => {
     // The edit state caches of a commit read the cells of the changed row only, and the touched
     // part check reads no row.
     expect(large.staleCommit!.blockedCellsVisits).toBe(small.staleCommit!.blockedCellsVisits);
-    expect(large.staleCommit!.blockedCellsVisits).toBeLessThan(10);
+    expect(large.staleCommit!.blockedCellsVisits).toBe(4);
     expect(large.staleCommit!.touchedRowVisits).toBe(0);
   }, 120_000);
 
@@ -94,8 +96,12 @@ describe('command work', () => {
     // The tracked excess work of a font change: every row, with or without wrapped text.
     expect(plain.font!.rowsMeasured).toBe(500);
     expect(wrap.font!.rowsMeasured).toBe(500);
-    // The edited row, and each of the other nine wrapped rows again.
-    expect(wrap.staleCommit!.rowsMeasured).toBe(10);
+    // The edited row only: the other nine wrapped rows keep their heights, because the wrapped
+    // text stays under the measurement budget (`layout/row-axis-delta.ts`).
+    expect(wrap.staleCommit!.rowsMeasured).toBe(1);
+    expect(wrap.staleCommit!.rowAxisDeltas).toBe(1);
+    // A new column width and a new font build the row axis in full.
+    expect(wrap.columnWidth!.rowAxisFallbacks + wrap.font!.rowAxisFallbacks).toBe(2);
   }, 60_000);
 
   test('grid.500: without formulas, a value commit scans both sheets and finds no formula', async () => {

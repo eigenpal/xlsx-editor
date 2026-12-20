@@ -41,7 +41,7 @@ export const LAYOUT_CONSUMERS: Readonly<Record<string, readonly string[]>> = Obj
 ]);
 
 /** Half an em for each unit, 0.55 em for a digit; one face for every request. */
-const FIXED_MEASURER: TextMeasurer = {
+export const FIXED_MEASURER: TextMeasurer = {
   resolve: (request: FontRequest): ResolvedFace => ({
     id: 'fixed',
     family: request.family,

@@ -18,6 +18,7 @@ import {
 import { CONTENT_TYPE, NS, REL } from '../package/namespaces.ts';
 import { workbookIndex, type WorkbookIndex } from '../workbook/workbook-index.ts';
 import {
+  builtStringItemList,
   giveFilteredStringItemList,
   giveStringItemList,
   isStringItem,
@@ -209,8 +210,11 @@ export function sharedStringIndices(
   });
   // The item list of the new revision: the child list when every child is an `x:si`, else the
   // filtered array of this pass.
-  if (listOut) giveFilteredStringItemList(newPart, listOut);
-  else giveStringItemList(newPart, kidsOut as Element[]);
+  // The list of `part`, when a reader made it, is the start of the new list: a derived reader
+  // that read only those items reads the same items (`itemListExtends`).
+  const from = builtStringItemList(part);
+  if (listOut) giveFilteredStringItemList(newPart, listOut, from);
+  else giveStringItemList(newPart, kidsOut as Element[], from);
   return {
     pkg: withPart(next, { kind: 'xml', partName: newPart.partName, xml: newPart }),
     indices,

@@ -14,6 +14,11 @@
 //   fact before. Each runs the structure check over both worksheets: it checks the edited sheet
 //   again and reuses the verdict of the other (`structureSheetReuses`). As in
 //   `scripts/bench/action-cases/pins.ts`.
+// - Each edit of cells in place derives the row axis of the layout from its changed rows
+//   (`rowAxisDeltas`, task 2.3), so a layout reads no row height that the edit did not change.
+//   A font that writes a new styles part and a new column width build the axis in full
+//   (`rowAxisFallbacks`, reasons `styles` and `columns`). Row and column inserts and deletes
+//   have no row delta, so the axis is built in full (`rowAxisBuilds`).
 // - `open` indexes both worksheets and measures every row of the first one.
 // - `staleCommit` lays out three times (the key that starts the edit, the input and Enter), as
 //   the commit of the action cases. Without formulas it scans both sheets for a formula and
@@ -312,7 +317,6 @@ const FORMULAS_2000: CommandPins = {
   },
   staleCommit: {
     ...FORMULAS_500.staleCommit,
-    rowsCached: 1999,
     cellsIndexed: 0,
     layoutSearchSteps: 600,
     formulaScanElements: 2013,
@@ -324,7 +328,6 @@ const FORMULAS_2000: CommandPins = {
   },
   formulaInsert: {
     ...FORMULAS_500.formulaInsert,
-    rowsCached: 1999,
     cellsIndexed: 0,
     layoutSearchSteps: 200,
     sheetFactsVisits: 0,
@@ -334,7 +337,6 @@ const FORMULAS_2000: CommandPins = {
   },
   formulaUndo: {
     ...FORMULAS_500.formulaUndo,
-    rowsCached: 2000,
     cellsIndexed: 0,
     layoutSearchSteps: 200,
     sheetFactsVisits: 0,
@@ -344,7 +346,6 @@ const FORMULAS_2000: CommandPins = {
   },
   formulaRedo: {
     ...FORMULAS_500.formulaRedo,
-    rowsCached: 2000,
     cellsIndexed: 0,
     layoutSearchSteps: 200,
     sheetFactsVisits: 0,
@@ -354,7 +355,6 @@ const FORMULAS_2000: CommandPins = {
   },
   textInsert: {
     ...FORMULAS_500.textInsert,
-    rowsCached: 1999,
     cellsIndexed: 0,
     layoutSearchSteps: 200,
     sheetFactsVisits: 0,
@@ -364,7 +364,6 @@ const FORMULAS_2000: CommandPins = {
   },
   paste: {
     ...FORMULAS_500.paste,
-    rowsCached: 1997,
     cellsIndexed: 0,
     layoutSearchSteps: 400,
     sheetFactsVisits: 0,
@@ -374,7 +373,6 @@ const FORMULAS_2000: CommandPins = {
   },
   clear: {
     ...FORMULAS_500.clear,
-    rowsCached: 1997,
     cellsIndexed: 0,
     layoutSearchSteps: 194,
     sheetFactsVisits: 0,
@@ -500,8 +498,6 @@ const WRAP_500: CommandPins = {
   },
   staleCommit: {
     ...FORMULAS_500.staleCommit,
-    rowsMeasured: 10,
-    rowsCached: 490,
     cellsIndexed: 0,
     layoutLooked: 419,
     layoutResolved: 419,
@@ -519,8 +515,6 @@ const WRAP_500: CommandPins = {
   },
   formulaInsert: {
     ...FORMULAS_500.formulaInsert,
-    rowsMeasured: 10,
-    rowsCached: 490,
     cellsIndexed: 0,
     layoutLooked: 139,
     layoutResolved: 139,
@@ -538,7 +532,7 @@ const WRAP_500: CommandPins = {
   },
   formulaUndo: {
     ...FORMULAS_500.formulaUndo,
-    rowsCached: 490,
+    rowsCached: 0,
     cellsIndexed: 0,
     layoutLooked: 135,
     layoutResolved: 133,
@@ -551,12 +545,12 @@ const WRAP_500: CommandPins = {
     arrayRangesVisits: 5,
     sheetFactsVisits: 0,
     sortedKeysEntries: 0,
-    rowsMeasured: 10,
+    rowsMeasured: 1,
     columnSetCells: 11,
   },
   formulaRedo: {
     ...FORMULAS_500.formulaRedo,
-    rowsCached: 490,
+    rowsCached: 0,
     cellsIndexed: 0,
     layoutLooked: 136,
     layoutResolved: 136,
@@ -569,13 +563,11 @@ const WRAP_500: CommandPins = {
     arrayRangesVisits: 6,
     sheetFactsVisits: 0,
     sortedKeysEntries: 0,
-    rowsMeasured: 10,
+    rowsMeasured: 1,
     columnSetCells: 11,
   },
   textInsert: {
     ...FORMULAS_500.textInsert,
-    rowsMeasured: 11,
-    rowsCached: 489,
     cellsIndexed: 0,
     layoutLooked: 135,
     layoutResolved: 135,
@@ -588,8 +580,6 @@ const WRAP_500: CommandPins = {
   },
   paste: {
     ...FORMULAS_500.paste,
-    rowsMeasured: 13,
-    rowsCached: 487,
     cellsIndexed: 0,
     layoutLooked: 281,
     layoutResolved: 281,
@@ -602,8 +592,6 @@ const WRAP_500: CommandPins = {
   },
   clear: {
     ...FORMULAS_500.clear,
-    rowsMeasured: 13,
-    rowsCached: 487,
     cellsIndexed: 0,
     layoutLooked: 129,
     layoutResolved: 129,

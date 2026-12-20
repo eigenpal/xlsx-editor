@@ -295,6 +295,16 @@ const structure = probeRead(
   'store',
   'packages/core/src/store/structure/structure.ts#structureBlocker'
 );
+const rowAxis = probeRead(
+  'layout.row-axis',
+  'layout',
+  'packages/core/src/layout/row-axis-delta.ts#sheetGeometryOf'
+);
+const rowAxisCopy = probeRead(
+  'layout.row-axis-copy',
+  'layout',
+  'packages/core/src/layout/axis.ts#axisWithSizes'
+);
 const childCopy = probeRead(
   'store.child-list-copy',
   'store',
@@ -360,6 +370,12 @@ export const WORK_PROBE_COUNTERS: Readonly<Record<WorkCounter, WorkProbeRead>> =
   structureSheetReuses: structure('sheet'),
   childListCopies: childCopy('call'),
   childNodesCopied: childCopy('node'),
+  rowAxisBuilds: rowAxis('build'),
+  rowAxisDeltas: rowAxis('step'),
+  rowAxisFallbacks: rowAxis('build'),
+  rowAxisBlocksCopied: rowAxisCopy('range'),
+  rowAxisSegmentsCopied: rowAxisCopy('item'),
+  rowAxisReferencesCopied: rowAxisCopy('entry'),
 };
 
 /** The reads of the work probe, grouped from `WORK_PROBE_COUNTERS`, with no sample yet. */

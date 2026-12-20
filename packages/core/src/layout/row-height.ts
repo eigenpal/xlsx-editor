@@ -146,6 +146,8 @@ interface RowHeight {
   readonly indexes: readonly number[];
   /** The item at each of `indexes`, or undefined past the end of the list. */
   readonly read: readonly (Element | undefined)[];
+  /** The greatest of `indexes`, or -1. */
+  readonly maxItem: number;
   readonly height: number;
 }
 
@@ -237,6 +239,21 @@ export function rowHeightTestRecorder(): {
 }
 
 /**
+ * The height function of `rowAutoHeight`, with what its calls read so far: the units of wrapped
+ * text that they measured against `WRAP_MEASURE_BUDGET_CHARS`, and the greatest shared string
+ * index that a cell of a measured row names (-1 for none). A derived row axis
+ * (`sheet-layout.ts`) reads both to prove that the rows it does not measure keep their heights.
+ */
+export type RowAutoHeight = ((
+  row: Element,
+  rowIndex: number,
+  columns: AxisIndex
+) => number | undefined) & {
+  readonly measured: number;
+  readonly maxItemIndex: number;
+};
+
+/**
  * The function that gives the height in points of a row without `@ht`, before the row scale of
  * the profile. A row with no cell, or with no cell taller than the default, gets `defaultHeight`.
  */
@@ -247,13 +264,14 @@ export function rowAutoHeight(
   ctx: TextContext,
   defaultHeight: number,
   merges: MergeIndex
-): (row: Element, rowIndex: number, columns: AxisIndex) => number | undefined {
+): RowAutoHeight {
   const formats = new Map<string | undefined, { format: ResolvedCellFormat; height: number }>();
   // What a wrapped cell reads from `ctx`, for the cache of fitted heights.
   const text = tokenOf([ctx.measurer], `${profileKey(ctx.profile)}|${ctx.maxDigitWidth}`);
   const fontHeight = (font: Parameters<typeof fontPixels>[1]) =>
     autoRowHeight(fontPixels(ctx.measurer, font, ctx.profile), ctx.profile);
   let measured = 0;
+  let maxItem = -1;
   // One shared string can serve every row, so its runs are walked once for each base font.
   const richRuns = new Map<object, Map<ResolvedCellFormat['font'], RichRuns>>();
   const richRunsOf = (list: NonNullable<RichList>, font: ResolvedCellFormat['font']): RichRuns => {
@@ -328,10 +346,11 @@ export function rowAutoHeight(
     `${profileKey(ctx.profile)}|${defaultHeight}`
   );
   const itemsToken = itemsTokenOf(items);
-  return (row, rowIndex, columns) => {
+  const height = (row: Element, rowIndex: number, columns: AxisIndex): number | undefined => {
     const hit = rowHeights.get(row);
     if (hit && hit.token === token && (hit.itemsToken === itemsToken || sameItems(hit, items))) {
       hit.itemsToken = itemsToken;
+      if (hit.maxItem > maxItem) maxItem = hit.maxItem;
       rowsCached += 1;
       return hit.height;
     }
@@ -341,6 +360,7 @@ export function rowAutoHeight(
     let indexes: number[] | undefined;
     let read: (Element | undefined)[] | undefined;
     let wrapped = false;
+    let rowMax = -1;
     for (const node of row.children) {
       if (node.type !== 'element' || node.local !== 'c') continue;
       const r = attr(node, 'r');
@@ -357,6 +377,7 @@ export function rowAutoHeight(
       // The runs of a rich string take their own fonts (text-layout.pdf, row 14).
       if (attr(node, 't') === 's') {
         const i = cellSharedStringIndex(node) ?? -1;
+        if (i > rowMax) rowMax = i;
         (indexes ??= []).push(i);
         (read ??= []).push(i >= 0 ? items[i] : undefined);
         const v = cellValue(pkg, index, node, false).value;
@@ -371,14 +392,20 @@ export function rowAutoHeight(
         if (height !== undefined) tallest = Math.max(tallest, height);
       }
     }
+    if (rowMax > maxItem) maxItem = rowMax;
     if (!wrapped)
       rowHeights.set(row, {
         token,
         itemsToken,
         indexes: indexes ?? NONE,
         read: read ?? NONE,
+        maxItem: rowMax,
         height: tallest,
       });
     return tallest;
   };
+  return Object.defineProperties(height, {
+    measured: { get: () => measured },
+    maxItemIndex: { get: () => maxItem },
+  }) as RowAutoHeight;
 }

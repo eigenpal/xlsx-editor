@@ -15,6 +15,11 @@ import type { Element, XmlPart } from '../package/tree.ts';
 declare const __XLSX_SHIPPING__: true | undefined;
 
 const lists = new WeakMap<XmlPart, readonly Element[]>();
+/**
+ * The list that each list from an append extends: the same items at the same indexes, then the
+ * new items. A weak reference: the record keeps no earlier list alive, and covers one append.
+ */
+const extended = new WeakMap<readonly Element[], WeakRef<readonly Element[]>>();
 
 // Work counters for tests, as `sheetIndexTestRecorder` (`sheet-index.ts`). A shipped build
 // removes each increment.
@@ -104,10 +109,15 @@ export function stringItemList(part: XmlPart): readonly Element[] {
  * child list of the root of `part`, and each child an `x:si`: the caller knows this from the
  * revision that it appended to. A part that has a list already keeps it.
  */
-export function giveStringItemList(part: XmlPart, items: readonly Element[]): void {
+export function giveStringItemList(
+  part: XmlPart,
+  items: readonly Element[],
+  from?: readonly Element[]
+): void {
   if (lists.has(part)) return;
   if (items !== part.root.children) throw new Error('a given item list is the child list');
   lists.set(part, items);
+  recordExtension(items, from);
   if (typeof __XLSX_SHIPPING__ === 'undefined') given += 1;
 }
 
@@ -116,13 +126,47 @@ export function giveStringItemList(part: XmlPart, items: readonly Element[]): vo
  * root is not an `x:si`: `items` is a new array of the `x:si` children of `part`, in order, that
  * the append filled while it copied the child list. A part that has a list already keeps it.
  */
-export function giveFilteredStringItemList(part: XmlPart, items: readonly Element[]): void {
+export function giveFilteredStringItemList(
+  part: XmlPart,
+  items: readonly Element[],
+  from?: readonly Element[]
+): void {
   if (lists.has(part)) return;
   if (items === part.root.children) throw new Error('a filtered item list is a new array');
   lists.set(part, items);
+  recordExtension(items, from);
   if (typeof __XLSX_SHIPPING__ === 'undefined') {
     given += 1;
     givenCopies += 1;
     givenItems += items.length;
   }
+}
+
+/**
+ * Records that `items` extends `from`: an append keeps every item of the previous revision at its
+ * index and adds the new items after the last one (`CT_Sst`, ECMA-376 Part 1, 18.4.9; the order
+ * proof of `shared-string-order.ts`). The caller gives `from` only when it appended to that list.
+ * A list that is not longer, or whose first and last earlier items moved, records nothing.
+ */
+function recordExtension(items: readonly Element[], from: readonly Element[] | undefined): void {
+  if (!from || items.length <= from.length) return;
+  if (from.length > 0 && (items[0] !== from[0] || items[from.length - 1] !== from.at(-1))) return;
+  extended.set(items, new WeakRef(from));
+}
+
+/**
+ * The item list of `part` when a read or an append already made it, else undefined. It reads
+ * no child.
+ */
+export function builtStringItemList(part: XmlPart): readonly Element[] | undefined {
+  return lists.get(part);
+}
+
+/**
+ * Whether `next` holds every item of `previous` at the same index: the same list, or the list of
+ * an append to `previous`. A reader that read only items below `previous.length` reads the same
+ * items from `next`. False when the append is not recorded or `previous` was released.
+ */
+export function itemListExtends(next: readonly Element[], previous: readonly Element[]): boolean {
+  return next === previous || extended.get(next)?.deref() === previous;
 }

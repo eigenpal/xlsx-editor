@@ -149,11 +149,13 @@ describe('probes over a real editor', () => {
     // Check the result before accepting the counts.
     expect(h.content(20, 3)).toBe('7123');
     const d = result!.deltas;
-    // The pins of `edit-bench-gates.test.ts` at this size: one row measured, the other rows
-    // from the cache, and no full index build: the index of the new revision is derived from the
-    // changed row (`row-delta.ts`).
+    // The pins of `edit-bench-gates.test.ts` at this size: one row measured, no other row read,
+    // and no full index build: the index and the row axis of the new revision are derived from
+    // the changed row (`row-delta.ts`, `layout/row-axis-delta.ts`).
     expect(countOf(d, 'layout.row-height', 'measured')).toBe(1);
-    expect(countOf(d, 'layout.row-height', 'cached')).toBe(ROWS - 1);
+    expect(countOf(d, 'layout.row-height', 'cached')).toBe(0);
+    expect(countOf(d, 'layout.row-axis', 'row-axis-deltas')).toBe(1);
+    expect(countOf(d, 'layout.row-axis', 'row-axis-builds')).toBe(0);
     expect(countOf(d, 'store.sheet-index', 'builds')).toBe(0);
     expect(countOf(d, 'store.sheet-index', 'cells')).toBe(0);
     expect(countOf(d, 'store.sheet-index-delta', 'sheet-index-deltas')).toBe(1);

@@ -69,6 +69,12 @@ export const UNEXERCISED_COUNTERS: ReadonlyMap<ActionCounter, string> = new Map(
   // of place. No command writes one; `incremental-row-checks.test.ts` (`store/__tests__/`)
   // exercises it with a delta built by hand.
   ['touchedDeltaUnproven', 'every recorded command writes rows in place'],
+  // A derived row axis copies a block only when an edit changes the size of a row: a wrapped
+  // text that gains or loses a line, or a larger font. Every recorded command keeps the size of
+  // the rows that it edits. `row-axis-delta.test.ts` (`layout/__tests__/`) exercises them.
+  ['rowAxisBlocksCopied', 'no recorded command changes the size of an edited row'],
+  ['rowAxisSegmentsCopied', 'no recorded command changes the size of an edited row'],
+  ['rowAxisReferencesCopied', 'no recorded command changes the size of an edited row'],
 ]);
 
 /** The spec and pins of a fixture ID. Throws for an unknown ID. */

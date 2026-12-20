@@ -495,6 +495,9 @@ export interface HyperlinkProjection {
 }
 
 // @public
+export function indexedCellRows(sheet: SheetIndex, top: number, bottom: number): Iterable<readonly CellEntry[]> | undefined;
+
+// @public
 export function inheritedFormat(sheet: SheetIndex, row: number, col: number, cellXfs?: number): number;
 
 // @public

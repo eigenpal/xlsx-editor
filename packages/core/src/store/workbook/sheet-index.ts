@@ -632,6 +632,25 @@ export function rowsBetween(
 }
 
 /**
+ * The non-empty rows of the inclusive, zero-based interval, in row order.
+ * Each row gives the indexed cells in column order. A formatted empty cell
+ * counts as a cell (x:row and x:c, CT_Row and CT_Cell, ECMA-376 Part 1,
+ * 18.3.1.73 and 18.3.1.4). The walk skips absent rows and empty subtrees.
+ * An object that `sheetIndex` did not create has no row index.
+ */
+export function indexedCellRows(
+  sheet: SheetIndex,
+  top: number,
+  bottom: number
+): Iterable<readonly CellEntry[]> | undefined {
+  const rows = cellRowsBetween(sheet, top, bottom);
+  if (!rows) return undefined;
+  return (function* () {
+    for (const record of rows) yield record.byCol;
+  })();
+}
+
+/**
  * @internal {@link rowsBetween} for a reader of cells only: it skips each row that holds no cell
  * and each subtree of such rows, so the cost is the rows of the range that hold cells. A reader
  * that also needs the empty rows, such as a clear that rewrites them, uses `rowsBetween`.

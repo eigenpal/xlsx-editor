@@ -15,7 +15,7 @@ export type { ZipLimits } from '@eigenpal/ooxml-core';
 export type { XmlLimits, XmlRejection } from '@eigenpal/ooxml-core';
 export * from './workbook/workbook-index.ts';
 // Not `sheetIndexTestRecorder`: a work counter for tests stays off the entry.
-export { cellKey, keyAddress, sheetIndex } from './workbook/sheet-index.ts';
+export { cellKey, indexedCellRows, keyAddress, sheetIndex } from './workbook/sheet-index.ts';
 export type { CellEntry, SheetIndex, SheetProblem } from './workbook/sheet-index.ts';
 export * from './workbook/inherited-format.ts';
 export * from './workbook/xstring.ts';

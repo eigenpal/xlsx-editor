@@ -75,6 +75,7 @@ export const DEFAULT_WRITER_LIMITS: WriterLimits = Object.freeze({
 
 /** The committed state that a reader sees: one logical revision and its snapshot. */
 export interface WriterView {
+  readonly owner: object;
   readonly revision: WriterRevision;
   readonly storeRevision: StoreRevision;
   /** Null when the committed package has no single sheet list, so no snapshot can be made. */
@@ -216,7 +217,14 @@ function makeWriter(
   let state: 'ready' | 'pending' | 'disposed' = 'ready';
   let revision = logical;
   let storeRevision = opened.revision as StoreRevision;
-  let view: WriterView | null = Object.freeze({ revision, storeRevision, snapshot: first, work });
+  const owner = Object.freeze({});
+  let view: WriterView | null = Object.freeze({
+    owner,
+    revision,
+    storeRevision,
+    snapshot: first,
+    work,
+  });
   let pending: Pending | undefined;
   let lastSequence = 0;
   let committedHistory = { canUndo: opened.canUndo, canRedo: opened.canRedo };
@@ -400,6 +408,7 @@ function makeWriter(
       const captured = captureSnapshot(s);
       c.snapshots += 1;
       view = Object.freeze({
+        owner,
         revision,
         storeRevision,
         snapshot: captured.ok ? captured.snapshot : null,
@@ -417,6 +426,7 @@ function makeWriter(
     if (p.history === 'cleared') c.historyClears += 1;
     if (p.change) {
       const released: WriterChange = Object.freeze({
+        owner,
         fromRevision: from,
         toRevision: revision,
         sequence,

@@ -10,7 +10,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * different content. Expired IDs require resynchronization"; section 6, "Lifetime": "Keep an
  * expiry watermark").
  *
- * An input is one queue at one revision. Every run for an input charges one budget until a run
+ * An input identifies one queue, verified input tag and revision. Runs share a budget until one
  * completes, whichever request started it. So a new request identity, a retry, a merged request or
  * an evicted request identity can never restart the budget.
  *
@@ -41,6 +41,8 @@ import { TokenBucket } from './token-bucket';
 export interface InputEntry {
   readonly queue: QueueKind;
   readonly revision: number;
+  /** The identity of the verified stored bytes behind the revision (`AdmissionRequest.inputTag`). */
+  readonly tag: string;
   /** Charged CPU of the runs since the last completion. */
   cpuMicros: number;
   /**
@@ -60,6 +62,10 @@ export interface InputEntry {
   failures: number;
   /** Live jobs for this input. */
   live: number;
+  /** Jobs that moved on from this input and have not settled their provisional wait here. */
+  debts?: number;
+  /** Dropped with debts: it holds a reserved watermark key until its last debt settles. */
+  reserved?: boolean;
 }
 
 /**
@@ -102,6 +108,8 @@ export interface RequestLink {
   readonly revision: number;
   readonly bodyBytes: number;
   readonly scope: number;
+  /** The canonical content of the request, if the supervisor gave one. */
+  readonly content?: string | undefined;
   /** The live job, or the last job that served this request. */
   job: number;
   live: boolean;
@@ -127,7 +135,14 @@ export class WorkbookLedger {
   readonly workbook: number;
   readonly #limits: AdmissionLimits;
   readonly #inputs = new Map<string, InputEntry>();
-  readonly #inputFloor: Record<QueueKind, number> = { calculation: 0, edit: 0 };
+  /**
+   * The expiry watermark of each queue and input tag, from dropped charged inputs. With the keys
+   * that dropped entries with unsettled waits reserve (`#reserved`), at most `inputEntries` keys:
+   * a charged input or an input with debts whose key finds no room is not dropped.
+   */
+  readonly #floors = new Map<string, number>();
+  /** Watermark keys reserved by dropped inputs whose provisional waits are not settled yet. */
+  readonly #reserved = new Map<string, number>();
   readonly #sessions = new Map<number, SessionRecord>();
   #sessionFloor = 0;
   live = 0;
@@ -144,38 +159,49 @@ export class WorkbookLedger {
 
   // ---- Inputs -------------------------------------------------------------------------------
 
-  /** Can an entry for this input exist after a commit? No change. */
-  checkInput(queue: QueueKind, revision: number): true | LedgerMiss {
-    if (this.#inputs.has(inputKey(queue, revision))) return true;
-    if (revision <= this.#inputFloor[queue]) return 'request-expired';
+  /**
+   * Can an entry for this input exist after a commit? No change. An input is one queue at one
+   * revision of one tag: the same revision of other stored bytes is another input with its own
+   * budget and failures, and a return to earlier bytes finds their entry again.
+   */
+  checkInput(queue: QueueKind, revision: number, tag = ''): true | LedgerMiss {
+    if (this.#inputs.has(inputKey(queue, revision, tag))) return true;
+    if (revision <= this.#floor(queue, tag)) return 'request-expired';
     if (this.#inputs.size < this.#limits.inputEntries) return true;
     const victim = this.#inputVictim();
     if (victim === undefined) return 'ledger-full';
-    if (charged(victim) && victim.queue === queue && revision <= victim.revision) {
-      return 'request-expired';
-    }
-    return true;
+    const same = victim.queue === queue && victim.tag === tag;
+    return charged(victim) && same && revision <= victim.revision ? 'request-expired' : true;
   }
 
   /** Finds an input entry. `create` makes room after a passing `checkInput`. */
-  input(queue: QueueKind, revision: number, create: boolean): InputEntry | LedgerMiss | undefined {
-    const found = this.#inputs.get(inputKey(queue, revision));
+  input(
+    queue: QueueKind,
+    revision: number,
+    create: boolean,
+    tag = ''
+  ): InputEntry | LedgerMiss | undefined {
+    const found = this.#inputs.get(inputKey(queue, revision, tag));
     if (found !== undefined) return found;
-    if (revision <= this.#inputFloor[queue]) return 'request-expired';
+    if (revision <= this.#floor(queue, tag)) return 'request-expired';
     if (!create) return undefined;
-    const check = this.checkInput(queue, revision);
+    const check = this.checkInput(queue, revision, tag);
     if (check !== true) return check;
     if (this.#inputs.size >= this.#limits.inputEntries) {
       const victim = this.#inputVictim();
       if (victim === undefined) return 'ledger-full';
-      this.#inputs.delete(inputKey(victim.queue, victim.revision));
-      if (charged(victim)) {
-        this.#inputFloor[victim.queue] = Math.max(this.#inputFloor[victim.queue], victim.revision);
+      this.#inputs.delete(inputKey(victim.queue, victim.revision, victim.tag));
+      if (charged(victim)) this.#raiseFloor(victim);
+      if ((victim.debts ?? 0) > 0) {
+        const key = floorKey(victim.queue, victim.tag);
+        this.#reserved.set(key, (this.#reserved.get(key) ?? 0) + 1);
+        victim.reserved = true;
       }
     }
     const entry: InputEntry = {
       queue,
       revision,
+      tag,
       cpuMicros: 0,
       elapsedMs: 0,
       chargedThroughMs: 0,
@@ -184,32 +210,60 @@ export class WorkbookLedger {
       failures: 0,
       live: 0,
     };
-    this.#inputs.set(inputKey(queue, revision), entry);
+    this.#inputs.set(inputKey(queue, revision, tag), entry);
     return entry;
   }
 
   /**
    * Settles the provisional queue wait of a job that moved from `entry` to a newer revision. A
    * completion retires it. Any other end keeps it as a charge. If the entry was dropped meanwhile,
-   * the charge goes to its replacement, or else to the floor, so the input cannot run again.
+   * the charge goes to its replacement, or else to the floor, under the key that the drop
+   * reserved; the last debt releases that reservation, so a completion leaves no watermark.
    */
   settleProvisional(entry: InputEntry, ms: number, keep: boolean): void {
     entry.provisionalMs = Math.max(0, entry.provisionalMs - ms);
-    if (!keep) return;
-    const current = this.#inputs.get(inputKey(entry.queue, entry.revision));
-    if (current !== undefined) current.elapsedMs = saturatingAdd(current.elapsedMs, ms);
-    else this.#inputFloor[entry.queue] = Math.max(this.#inputFloor[entry.queue], entry.revision);
+    entry.debts = Math.max(0, (entry.debts ?? 0) - 1);
+    if (keep) {
+      const current = this.#inputs.get(inputKey(entry.queue, entry.revision, entry.tag));
+      if (current !== undefined) current.elapsedMs = saturatingAdd(current.elapsedMs, ms);
+      else this.#raiseFloor(entry);
+    }
+    if (entry.reserved !== true || entry.debts > 0) return;
+    entry.reserved = false;
+    const key = floorKey(entry.queue, entry.tag);
+    const left = (this.#reserved.get(key) ?? 1) - 1;
+    if (left > 0) this.#reserved.set(key, left);
+    else this.#reserved.delete(key);
+  }
+
+  /** Room for a watermark under `key`: it exists, is reserved, or one more key fits. */
+  #floorRoom(key: string): boolean {
+    if (this.#floors.has(key) || this.#reserved.has(key)) return true;
+    let keys = this.#floors.size;
+    for (const reserved of this.#reserved.keys()) if (!this.#floors.has(reserved)) keys += 1;
+    return keys < this.#limits.inputEntries;
+  }
+
+  #floor(queue: QueueKind, tag: string): number {
+    return this.#floors.get(floorKey(queue, tag)) ?? 0;
+  }
+
+  #raiseFloor(entry: InputEntry): void {
+    const key = floorKey(entry.queue, entry.tag);
+    this.#floors.set(key, Math.max(this.#floors.get(key) ?? 0, entry.revision));
   }
 
   /**
-   * An idle entry without charges first, else the idle charged entry with the lowest revision. A
-   * provisional queue wait is not a charge: its job settles it, also after the entry is dropped.
+   * An idle entry without charges or debts first, else the idle charged or indebted entry with the
+   * lowest revision whose watermark key fits (`#floorRoom`); otherwise the table is full
+   * (`ledger-full`). A provisional wait is not a charge, but its settlement may need the key.
    */
   #inputVictim(): InputEntry | undefined {
     let victim: InputEntry | undefined;
     for (const entry of this.#inputs.values()) {
       if (entry.live > 0) continue;
-      if (!charged(entry)) return entry;
+      if (!charged(entry) && (entry.debts ?? 0) === 0) return entry;
+      if (!this.#floorRoom(floorKey(entry.queue, entry.tag))) continue;
       if (victim === undefined || entry.revision < victim.revision) victim = entry;
     }
     return victim;
@@ -306,11 +360,22 @@ export class WorkbookLedger {
   evictable(nowMs: number): boolean {
     if (this.live > 0) return false;
     for (const entry of this.#inputs.values()) if (charged(entry)) return false;
-    if (this.#inputFloor.calculation > 0 || this.#inputFloor.edit > 0) return false;
+    if (this.#floors.size > 0 || this.#reserved.size > 0) return false;
     if (nowMs - this.touchedMs >= this.#limits.ledgerRetentionMs) return true;
     if (this.#sessionFloor > 0) return false;
     for (const record of this.#sessions.values()) if (remembers(record)) return false;
     return true;
+  }
+
+  /**
+   * True when the ledger can go with its owner at once: no live work, no charged input and no
+   * floor from a dropped charged input. Its session records and request links then concern
+   * sessions that ended, and the owner's next ordinals never reuse their identifiers.
+   */
+  forgettable(): boolean {
+    if (this.live > 0) return false;
+    for (const entry of this.#inputs.values()) if (charged(entry)) return false;
+    return this.#floors.size === 0 && this.#reserved.size === 0;
   }
 
   get sessionIds(): number[] {
@@ -324,8 +389,14 @@ export class WorkbookLedger {
   }
 }
 
-function inputKey(queue: QueueKind, revision: number): string {
-  return `${queue}:${revision}`;
+// A tag is empty or 64 lowercase hexadecimal digits (`validRequest`), and a queue name has no
+// colon, so two different inputs never share a key.
+function inputKey(queue: QueueKind, revision: number, tag: string): string {
+  return `${queue}:${revision}:${tag}`;
+}
+
+function floorKey(queue: QueueKind, tag: string): string {
+  return `${queue}:${tag}`;
 }
 
 function charged(entry: InputEntry): boolean {
@@ -343,6 +414,11 @@ function linkVictim(record: SessionRecord): number | undefined {
     if (victim === undefined || id < victim) victim = id;
   }
   return victim;
+}
+
+/** The input tag of a request: its verified stored-bytes identity, or empty. */
+export function inputTag(req: AdmissionRequest): string {
+  return req.inputTag ?? '';
 }
 
 export function ledgerKey(tenant: number, workbook: number): string {
@@ -397,7 +473,7 @@ export class LedgerTable {
       return this.#victim(req.tenant, now) === null ? 'ledger-full' : undefined;
     const session = ledger.checkSession(req.session);
     if (session !== true) return session;
-    const input = ledger.checkInput(req.queue, req.revision);
+    const input = ledger.checkInput(req.queue, req.revision, inputTag(req));
     if (input !== true) return input;
     const record = ledger.session(req.session, false, now);
     const link = ledger.checkLink(typeof record === 'object' ? record : undefined, req.request);
@@ -418,10 +494,30 @@ export class LedgerTable {
     if (record === undefined) return 'ledger-full';
     if (typeof record === 'string') return record;
     this.#owner.set(req.session, ledgerKey(req.tenant, req.workbook));
-    const input = ledger.input(req.queue, req.revision, true);
+    const input = ledger.input(req.queue, req.revision, true, inputTag(req));
     if (input === undefined) return 'ledger-full';
     if (typeof input === 'string') return input;
     return { ledger, record, input };
+  }
+
+  /**
+   * Drops the ledgers of an owner (`workbook` absent: every ledger of the tenant) and their session
+   * index, if each one is `forgettable`. True when none remains. All or none: on `false` nothing
+   * changes, so a kept budget keeps its owner whole.
+   */
+  forget(tenant: number, workbook: number | undefined): boolean {
+    const keys: string[] = [];
+    for (const [key, ledger] of this.#ledgers) {
+      if (ledger.tenant !== tenant || (workbook !== undefined && ledger.workbook !== workbook))
+        continue;
+      if (!ledger.forgettable()) return false;
+      keys.push(key);
+    }
+    for (const key of keys) {
+      for (const session of this.#ledgers.get(key)?.sessionIds ?? []) this.#owner.delete(session);
+      this.#ledgers.delete(key);
+    }
+    return true;
   }
 
   sizes(): { ledgers: number; sessions: number; links: number; inputs: number; owners: number } {

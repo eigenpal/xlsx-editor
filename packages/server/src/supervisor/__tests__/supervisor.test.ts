@@ -8,7 +8,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // and "Causal server diagnostics"; work check `worker.loss`). Every input is synthetic and tiny.
 import { describe, expect, test } from 'bun:test';
 import type { SupervisorEvent } from '../telemetry';
-import { TINY, bytes, harness, recordingSink } from './fakes';
+import { TINY, type WorkerScript, bytes, harness, recordingSink } from './fakes';
 
 /** A two-second job deadline, so a deadline test stays short. */
 const SHORT = {
@@ -191,7 +191,7 @@ describe('cancellation and ordering', () => {
     expect(h.supervisor.cancel(KEY.session, 5)).toBe(true);
     await h.advance(100);
     expect(out.ended).toEqual([
-      { cause: 'cancelled', invalidationsRetained: true, shutdown: false },
+      { cause: 'cancelled', cancelReason: 'client', invalidationsRetained: true, shutdown: false },
     ]);
     expect(h.supervisor.counters().supervisor.operationEnds.cancelled).toBe(1);
     // The worker acknowledged, so it stays resident and serves the next job.
@@ -414,11 +414,50 @@ describe('checkpoint, eviction and restore', () => {
     expect(counters.supervisor.events.checkpointsDurable).toBe(1);
     expect(counters.residency.residentWorkers).toBe(2);
     expect(counters.residency.evictionsCompleted).toBe(1);
-    // Reopen the evicted session: the next least recently used worker is evicted for it.
-    expect(await openLive(h, KEY)).toEqual({ ok: true, value: { mode: 'restore' } });
+    // Reopen the evicted session: the next least recently used worker is evicted for it. The
+    // restore waits for an outside reading taken after it, so the clock moves.
+    const reopened = h.supervisor.open(KEY);
+    await h.advance(200);
+    expect(await reopened).toEqual({ ok: true, value: { mode: 'restore' } });
     expect(restored).toEqual([[...state]]);
     // Maintenance ordinals are forgotten after their scopes settled.
     expect(h.exec.forgotten.length).toBe(h.exec.workers.reduce((n, w) => n + w.begins.length, 0));
+  });
+
+  test('the memory reading after a restore decides the next request', async () => {
+    const later: WorkerScript = { sampledMemoryBytes: 10 * 1024 * 1024 };
+    const h = harness({
+      checkpoint: () => ({ revision: 2, replayBoundary: 1, body: bytes(16) }),
+      restore: async ({ body }) => {
+        for (let read = await body.next(); read.kind === 'page'; read = await body.next())
+          read.page.release();
+        later.sampledMemoryBytes = 770 * 1024 * 1024; // the restored state allocated
+      },
+    });
+    await openLive(h);
+    const first = h.exec.workers[0];
+    if (first === undefined) throw new Error('worker');
+    first.pressure = 'recycle-soon';
+    await h.advance(200);
+    expect(h.supervisor.counters().residency.evictionsCompleted).toBe(1);
+    h.exec.scripts.push(later);
+    const reopened = h.supervisor.open(KEY);
+    // Move the clock only until the open answers: no timer reading may come between.
+    let done = false;
+    void reopened.finally(() => {
+      done = true;
+    });
+    for (let i = 0; i < 100 && !done; i++) await h.advance(5);
+    expect(await reopened).toEqual({ ok: true, value: { mode: 'restore' } });
+    const sent = h.supervisor.submit({
+      kind: 'echo',
+      ...KEY,
+      request: 1,
+      revision: 2,
+      body: bytes(4),
+      sink: recordingSink().sink,
+    });
+    expect(sent).toMatchObject({ ok: false, reason: 'admission', admission: 'memory-soft-limit' });
   });
 
   test('a checkpoint above the idle region is refused and the worker stays resident', async () => {
@@ -510,7 +549,7 @@ describe('pressure, telemetry and shutdown', () => {
     await h.advance(100);
     const report = await closing;
     expect(out.ended).toEqual([
-      { cause: 'cancelled', invalidationsRetained: true, shutdown: true },
+      { cause: 'cancelled', cancelReason: 'client', invalidationsRetained: true, shutdown: true },
     ]);
     // Without a handoff callback residency keeps the session's durable state, and says so.
     expect(report).toMatchObject({

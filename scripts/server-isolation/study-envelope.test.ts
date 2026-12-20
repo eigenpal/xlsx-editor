@@ -70,13 +70,14 @@ const config = () =>
 const clone = () => JSON.parse(JSON.stringify(config()));
 
 describe('the study kinds', () => {
-  test('are a frozen allowlist for limits and formula workloads', () => {
-    expect(Object.keys(STUDY_KINDS)).toEqual(['limits', 'formula']);
+  test('are a frozen allowlist for limits, formula and workbook studies', () => {
+    expect(Object.keys(STUDY_KINDS)).toEqual(['limits', 'formula', 'workbook']);
     expect(
       Object.isFrozen(STUDY_KINDS) && Object.isFrozen(limits) && Object.isFrozen(limits.cases)
     ).toBe(true);
     expect(availableKind('limits')).toBe(limits);
     expect(availableKind('formula')).toBe(STUDY_KINDS.formula);
+    expect(availableKind('workbook')).toBe(STUDY_KINDS.workbook);
     expect(limits).toMatchObject({
       supervisor: 'scripts/server-limits/study.ts',
       payload: 'scripts/server-limits/payload.ts',

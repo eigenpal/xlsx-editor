@@ -104,9 +104,9 @@ export function resolveRetention(overrides: Partial<RetentionPolicy> | undefined
 }
 
 /**
- * Reads the injected clock and fails closed. A time that is not a finite, non-negative number, or
- * that runs backwards from the last reading, gives `null`, and the caller refuses with
- * `clock-invalid`.
+ * Reads the injected clock and fails closed. A clock that throws, a time that is not a finite,
+ * non-negative number, or a time that runs backwards from the last reading gives `null`, and the
+ * caller refuses with `clock-invalid`.
  */
 export class MonotonicReader {
   private last = 0;
@@ -114,7 +114,13 @@ export class MonotonicReader {
   constructor(private readonly clock: AuthorityClock) {}
 
   read(): number | null {
-    const now = this.clock.now();
+    let now: unknown;
+    try {
+      now = this.clock.now();
+    } catch {
+      // A failing host clock is an invalid clock: a typed refusal, never a thrown error.
+      return null;
+    }
     if (typeof now !== 'number' || !Number.isFinite(now) || now < 0 || now < this.last) {
       return null;
     }

@@ -75,6 +75,15 @@ export class TenantBuckets {
     return bucket.take(nowMs);
   }
 
+  /** True while the tenant has a bucket that is not full: a retry limit that still applies. */
+  holds(tenant: number, nowMs: number): boolean {
+    const bucket = this.#buckets.get(tenant);
+    if (bucket === undefined) return false;
+    if (!bucket.full(nowMs)) return true;
+    this.#buckets.delete(tenant);
+    return false;
+  }
+
   prune(nowMs: number): void {
     for (const [tenant, bucket] of this.#buckets) {
       if (bucket.full(nowMs)) this.#buckets.delete(tenant);

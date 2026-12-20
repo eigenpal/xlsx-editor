@@ -17,7 +17,8 @@ import {
 import { changedFamilies, currentDigests, type Family } from './harness.ts';
 import type { Observation } from './observe.ts';
 import { readScope, scopeFingerprints } from './source.ts';
-import { FIXED_SUBJECTS, subjectProblems } from './subjects.ts';
+import { ALL_SUBJECTS, allSubjectProblems } from './added-subjects.ts';
+import { changedAddedFamilies, currentAddedDigests, type AddedFamily } from './added-harness.ts';
 
 const ROOT = resolve(import.meta.dir, '../../../..');
 
@@ -27,9 +28,12 @@ export interface CheckResult {
 }
 
 /** Runs the checks of the selected adapters. Imports the server code only here. */
-async function observe(
-  browser: boolean
-): Promise<{ observations: Observation[]; faults: string[]; loaded: Map<Family, string> }> {
+async function observe(browser: boolean): Promise<{
+  observations: Observation[];
+  faults: string[];
+  loaded: Map<Family, string>;
+  loadedAdded: Map<AddedFamily, string>;
+}> {
   const include = (adapter: 'core' | 'server') => adapter === 'core' || browser;
   const { capsuleChecks, CAPSULE_IDENTITY } = await import('./capsule-checks.ts');
   const { gateChecks, GATE_IDENTITY } = await import('./gate-checks.ts');
@@ -37,6 +41,9 @@ async function observe(
   const { supervisorChecks, SUPERVISOR_IDENTITY } = await import('./supervisor-checks.ts');
   const { workerLinkChecks, LINK_IDENTITY } = await import('./worker-link-checks.ts');
   const { faultControls, FAULTS_IDENTITY } = await import('./faults.ts');
+  const { uploadChecks, UPLOAD_IDENTITY } = await import('./upload-checks.ts');
+  const { commandChecks, COMMAND_IDENTITY } = await import('./command-checks.ts');
+  const { addedFaultControls, ADDED_FAULTS_IDENTITY } = await import('./added-faults.ts');
   const loaded = new Map<Family, string>(
     [
       CAPSULE_IDENTITY,
@@ -47,17 +54,23 @@ async function observe(
       FAULTS_IDENTITY,
     ].map((i) => [i.family, i.digest])
   );
+  const loadedAdded = new Map<AddedFamily, string>(
+    [UPLOAD_IDENTITY, COMMAND_IDENTITY, ADDED_FAULTS_IDENTITY].map((i) => [i.family, i.digest])
+  );
   const observations: Observation[] = [
     ...(await capsuleChecks(include)),
     ...(browser ? await gateChecks() : []),
     ...(await supervisorChecks()),
     ...(await workerLinkChecks()),
     ...(await regionChecks()),
+    ...(await uploadChecks(include)),
+    // Every command sink case runs on the `server` adapter.
+    ...(include('server') ? await commandChecks() : []),
   ];
-  const faults = (await faultControls(include))
+  const faults = [...(await faultControls(include)), ...(await addedFaultControls(include))]
     .filter((f) => !f.detected)
     .map((f) => `supervisor.fault-undetected.${f.control}`);
-  return { observations, faults, loaded };
+  return { observations, faults, loaded, loadedAdded };
 }
 
 /**
@@ -67,7 +80,7 @@ async function observe(
  */
 export async function runChecks(head: Inventory, browser: boolean): Promise<CheckResult> {
   const errors: string[] = [];
-  for (const p of subjectProblems(head))
+  for (const p of allSubjectProblems(head))
     errors.push(`supervisor.subject-${p.code}${p.index >= 0 ? `.${p.index}` : ''}`);
 
   let before: ReturnType<typeof readScope>;
@@ -82,7 +95,7 @@ export async function runChecks(head: Inventory, browser: boolean): Promise<Chec
     string,
     { kind: OutcomeEvidence['subject']['kind']; fingerprint: string }
   >();
-  FIXED_SUBJECTS.forEach((fixed, index) => {
+  ALL_SUBJECTS.forEach((fixed, index) => {
     const s = subjects.get(fixed.id);
     if (!s) return;
     if (executed.get(fixed.id) !== s.fingerprint) {
@@ -95,9 +108,13 @@ export async function runChecks(head: Inventory, browser: boolean): Promise<Chec
   // The harness files hold the probe settings. They must be the same when the modules loaded,
   // before the run and after it, or the input digests would name settings that did not run.
   const harnessBefore = currentDigests();
-  const { observations, faults, loaded } = await observe(browser);
+  const addedBefore = currentAddedDigests();
+  const { observations, faults, loaded, loadedAdded } = await observe(browser);
   errors.push(...faults);
-  const harnessChanged = changedFamilies(loaded, harnessBefore, currentDigests());
+  const harnessChanged = [
+    ...changedFamilies(loaded, harnessBefore, currentDigests()),
+    ...changedAddedFamilies(loadedAdded, addedBefore, currentAddedDigests()),
+  ];
   if (harnessChanged.length > 0)
     return {
       records: [],
@@ -133,7 +150,7 @@ export async function runChecks(head: Inventory, browser: boolean): Promise<Chec
 
   // Every required adapter and state of a bound subject needs a positive observation, and every
   // subject that ran needs a control with another expected outcome.
-  FIXED_SUBJECTS.forEach((fixed, index) => {
+  ALL_SUBJECTS.forEach((fixed, index) => {
     if (!bound.has(fixed.id)) return;
     const mine = observations.filter((o) => o.id === fixed.id);
     for (const adapter of fixed.adapters) {

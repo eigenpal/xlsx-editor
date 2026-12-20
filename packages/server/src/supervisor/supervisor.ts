@@ -9,16 +9,9 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * ECMA-376 is silent on scheduling, transport and budgets: design section 1 makes them project
  * decisions, and the synthetic cases in `__tests__` are the evidence.
  *
- * It composes four owners and adds no enforcement of its own that could disagree with them:
- *
- * - Admission decides on request metadata before any body byte is read, and returns typed
- *   effects. The supervisor executes only those effects.
- * - Residency owns worker slots, storage regions, leases, eviction and recovery. Its hooks are
- *   the only path that starts or stops a worker.
- * - The executor port starts resident workers, proves their hard limits from outside, runs one
- *   operation at a time with CPU, elapsed and cancellation watchdogs, and attributes each exit.
- * - The transport carries bounded command metadata and opaque body pages. The supervisor
- *   forwards reply pages to the caller one at a time and never assembles a workbook or a result.
+ * Admission checks metadata before body bytes. Only residency starts and stops workers.
+ * The executor enforces hard limits. The supervisor forwards bounded transport pages
+ * without assembling a workbook or a result.
  *
  * Every request is `untrusted`. No option, request field or workbook setting changes that, and
  * no request can name an isolation flag, a payload mode or an effect. A worker accepts work only
@@ -43,7 +36,6 @@ import type { ResidencyReason } from '../residency/types';
 import { InFlightBudget } from '../transport/budget';
 import type { TransportClock } from '../transport/clock';
 import {
-  type CommandKind,
   type ComposeFault,
   type Result,
   type RetireCause,
@@ -57,28 +49,37 @@ import { maintenance } from './maintenance';
 import { REQUEST_METADATA_BYTES } from './metadata';
 import {
   Transitions,
+  beganEvent,
   deferredSink,
   dropResumes,
   firstSample,
   guardedHandoff,
+  maintenanceDeps,
   keyRefusal,
+  newJobEntry,
   newResident,
   openWorkerLink,
-  operationEnded,
+  emitOperation,
+  callSink,
   releaseLease,
   releaseReply,
   retiredEvent,
+  executionGate,
+  finishReport,
+  forgetOwner,
+  stopQueued,
   snapshotCommand,
   snapshotKey,
   stopWorker,
 } from './wiring';
 import { ReclaimLedger } from './reclaim';
-import { OperationRunner, type OperationResult } from './runner';
+import type { OperationResult } from './runner';
 import {
   type JobEntry,
   type Resident,
   SCOPE,
-  type SessionKeyInput,
+  type OpenRequest,
+  type OpenedSession,
   type SessionResult,
   type SubmitResult,
   type SupervisorCloseReport,
@@ -88,15 +89,17 @@ import {
   declaredBytes,
   limitOf,
   servesWork,
-  chargedCpuMicros,
   memoryReading,
   sampleMark,
   progressPhase,
 } from './supervisor-types';
 import { SupervisorTelemetry } from './telemetry';
+import { type Staged, WorkbookSessions } from './workbook-sessions';
 
 export type {
   CommandSink,
+  OpenRequest,
+  OpenedSession,
   SessionKeyInput,
   SessionResult,
   SubmitResult,
@@ -109,11 +112,13 @@ export type {
 export class WorkbookSupervisor {
   readonly limits: SupervisorLimits;
   readonly #executor: ResidentExecutorPort;
+  readonly #measureWorkbookOpen: boolean;
   readonly #clock: TransportClock;
   readonly #admission: AdmissionController;
   readonly #residency: ResidencyManager;
   readonly #budget: InFlightBudget;
   readonly #telemetry: SupervisorTelemetry;
+  readonly #workbooks: WorkbookSessions;
   readonly #onIntakeOpen: ((session: number) => void) | undefined;
   readonly #bySession = new Map<number, Resident>();
   readonly #byWorker = new Map<number, Resident>();
@@ -146,9 +151,12 @@ export class WorkbookSupervisor {
   private constructor(options: SupervisorOptions, limits: SupervisorLimits) {
     this.limits = limits;
     this.#executor = options.executor;
+    this.#measureWorkbookOpen = options.measureWorkbookOpen === true;
     this.#clock = options.clock;
     this.#onIntakeOpen = options.onIntakeOpen;
     this.#telemetry = new SupervisorTelemetry(options.onEvent);
+    const known = (session: number) => this.#residency.inspect(session) !== null;
+    this.#workbooks = new WorkbookSessions(options, limits, this.#telemetry, known);
     this.#admission = new AdmissionController({
       clock: { nowMs: () => options.clock.now() },
       limits: limits.admission,
@@ -192,7 +200,8 @@ export class WorkbookSupervisor {
       typeof options.executor.forgetJob !== 'function' ||
       typeof options.executor.reap !== 'function' ||
       typeof options.clock?.now !== 'function' ||
-      typeof options.store?.write !== 'function'
+      typeof options.store?.write !== 'function' ||
+      ![undefined, 'opaque', 'workbook'].includes(options.sessionFormat)
     ) {
       return { ok: false, reason: 'options-invalid' };
     }
@@ -215,29 +224,39 @@ export class WorkbookSupervisor {
   // ---- Sessions ------------------------------------------------------------------------------
 
   /** Makes a session resident: new, restored from its idle region, or recovered after a loss. */
-  async open(
-    key: SessionKeyInput
-  ): Promise<SessionResult<{ readonly mode: 'new' | 'restore' | 'recover' | 'resident' }>> {
+  async open(request: OpenRequest): Promise<SessionResult<OpenedSession>> {
     if (this.#sealed) return this.#sessionRefusal('closed', 'none');
-    const snapshot = snapshotKey(key); // Read once; admission-refused keys get no worker.
+    const snapshot = snapshotKey(request); // Read once; admission-refused keys get no worker.
     const session = snapshot?.session;
     if (this.#closingSessions.has(session)) return this.#sessionRefusal('session-busy', 'none');
     const refused = keyRefusal(this.#admission, snapshot);
     if (refused !== null) return this.#sessionRefusal(refused, 'none');
+    const parked = this.#workbooks.park(request, session);
+    if (!parked.ok) return this.#sessionRefusal(parked.reason, 'none');
     // The session joins the known set inside the tracked activation, before shutdown reads it.
+    const phase = () => this.#residency.inspect(session)?.phase;
+    const before = phase();
     const activation = this.#residency.activate(snapshot).then((result) => {
       if (isPositiveId(session) && this.#residency.inspect(session)) this.#known.add(session);
       return result;
     });
+    // Residency takes an activation before its first await: a changed phase means this open owns it.
+    if (phase() !== before) parked.own();
     this.#opening.add(activation);
     const result = await activation.finally(() => this.#opening.delete(activation));
-    if (!result.ok) return this.#sessionRefusal('residency', result.reason);
-    return { ok: true, value: result.value };
+    const failure = parked.finish(result.ok);
+    const aborted = await parked.aborted(result, () => this.closeSession(session));
+    if (aborted !== null) return this.#sessionRefusal(aborted.reason, aborted.residency);
+    if (!result.ok) return this.#sessionRefusal(failure ?? 'residency', result.reason);
+    const opened = this.#workbooks.opened(this.#bySession.get(session), snapshot);
+    if (opened === null) return this.#sessionRefusal('residency', 'not-resident');
+    return { ok: true, value: { mode: result.value.mode, ...opened } };
   }
 
   /**
-   * Cancels every queued and running job of a session, waits until each ended, and closes the
-   * session through a confirmed handoff. Finite: admission deadlines end every job.
+   * Stops the upload and cancels every queued and running job of a session, waits until each
+   * ended, and closes the session through a confirmed handoff. Finite: admission deadlines end
+   * every job. The seal comes first: a sink callback that submits or opens for it is refused.
    */
   closeSession(session: number): Promise<SessionResult<void>> {
     if (!isPositiveId(session))
@@ -250,9 +269,8 @@ export class WorkbookSupervisor {
     const closing = new Promise<SessionResult<void>>((resolve) => {
       settle = resolve;
     });
-    // The seal comes before `#closeOne` cancels jobs synchronously: a sink that submits or opens
-    // for this session from its end callback is refused. Shutdown joins this close.
     this.#closingSessions.set(session, closing);
+    this.#workbooks.cancel(session);
     const done = (result: SessionResult<void>): void => {
       this.#closingSessions.delete(session);
       settle(result);
@@ -289,19 +307,22 @@ export class WorkbookSupervisor {
    */
   submit(input: SupervisorCommand): SubmitResult {
     this.#telemetry.add('submitted');
+    const command = snapshotCommand(input); // Caller code (getters) runs only here.
     if (this.#sealed) return this.#refuse('closed');
-    const command = snapshotCommand(input);
     if (
       command === null ||
-      (command.kind !== 'echo' && command.kind !== 'compute') ||
+      (command.kind !== 'echo' && command.kind !== 'compute' && command.kind !== 'view') ||
       typeof command.sink?.ended !== 'function' ||
       ![command.tenant, command.workbook, command.session, command.request].every(isPositiveId) ||
       !isPositiveId(command.revision)
     )
       return this.#refuse('invalid-command');
-    const declared = declaredBytes(command.body);
+    const view = command.kind === 'view' ? this.#workbooks.view(command) : null;
+    if (view !== null && !view.ok) return this.#refuse(view.reason);
+    const body = view?.body ?? command.body;
+    const declared = declaredBytes(body);
     const edit = this.limits.transport.channels.edit.maxBodyBytes;
-    if (command.kind === 'compute' ? command.body !== undefined : declared === undefined)
+    if (command.kind === 'compute' ? body !== undefined : declared === undefined)
       return this.#refuse('invalid-command');
     if (declared !== undefined && (!isPositiveId(declared) || declared > edit))
       return this.#refuse('body-too-large');
@@ -312,12 +333,16 @@ export class WorkbookSupervisor {
     // admission state: admission learns the workbook owner from the first request it sees.
     if (resident.tenant !== command.tenant || resident.workbook !== command.workbook)
       return this.#refuse('key-mismatch');
+    // A read names the revision that the worker opened, never another one.
+    if (view !== null && resident.summary?.revision !== command.revision)
+      return this.#refuse('revision-mismatch');
     const lease = this.#residency.beginWork(command.session);
     if (!lease.ok) return this.#refuse('work-limit', 'none', lease.reason);
     const own = this.limits.own;
     const bodyBytes = declared ?? 0;
+    const replyMaxBytes = view === null ? bodyBytes : this.#workbooks.viewReplyBytes;
     const admitted = this.#admission.submit({
-      queue: command.kind === 'echo' ? 'edit' : 'calculation',
+      queue: command.kind === 'compute' ? 'calculation' : 'edit',
       trust: 'untrusted',
       tenant: command.tenant,
       workbook: command.workbook,
@@ -327,8 +352,14 @@ export class WorkbookSupervisor {
       worker: resident.worker,
       metadataBytes: REQUEST_METADATA_BYTES,
       bodyBytes,
-      memoryBytes: command.kind === 'echo' ? bodyBytes + own.echoOverheadBytes : own.computeBytes,
+      memoryBytes:
+        command.kind === 'compute'
+          ? own.computeBytes
+          : bodyBytes + replyMaxBytes + own.echoOverheadBytes,
       scope: SCOPE[command.kind],
+      content: view?.content,
+      readOnly: view !== null,
+      inputTag: resident.snapshot?.sha256, // Verified stored bytes: one input per content.
     });
     if (!admitted.ok) {
       releaseLease(lease.value, this.#transitions);
@@ -336,30 +367,9 @@ export class WorkbookSupervisor {
     }
     const key = `${command.session}:${command.request}`;
     if (admitted.outcome === 'queued') {
-      let resolveDone!: () => void;
-      const done = new Promise<void>((r) => {
-        resolveDone = r;
-      });
-      this.#jobs.set(admitted.job, {
-        job: admitted.job,
-        kind: command.kind,
-        session: command.session,
-        resident,
-        body: command.body,
-        replyMaxBytes: bodyBytes,
-        sinks: new Map([[command.request, command.sink]]),
-        firstRequest: command.request,
-        lease: lease.value,
-        ticket: null,
-        held: null,
-        op: 0,
-        opSettled: false,
-        ended: false,
-        forgotten: false,
-        shutdown: false,
-        done,
-        resolveDone,
-      });
+      const query = view?.query ?? null;
+      const job = { job: admitted.job, resident, body, replyMaxBytes, query, lease: lease.value };
+      this.#jobs.set(admitted.job, newJobEntry(command, job));
       this.#requests.set(key, admitted.job);
       this.#telemetry.add('accepted');
     } else {
@@ -452,9 +462,12 @@ export class WorkbookSupervisor {
     }
   }
 
-  /** Feeds one outside memory reading to admission. A missing heap is counted, never zero. */
-  #observe(resident: Resident, record: ResidentRecord): boolean {
-    const reading = memoryReading(record, resident.sampleMark);
+  /**
+   * Feeds one outside memory reading to admission. A missing heap is counted, never zero. `after`:
+   * the reading must be newer than this ordinal too (one taken during a load does not count).
+   */
+  #observe(resident: Resident, record: ResidentRecord, after: number | null = null): boolean {
+    const reading = memoryReading(record, Math.max(resident.sampleMark ?? 0, after ?? 0));
     if (reading === null) return false;
     resident.sampleMark = sampleMark(record);
     if (reading.heapBytes === undefined) this.#telemetry.add('heapMissing');
@@ -539,23 +552,25 @@ export class WorkbookSupervisor {
       return;
     }
     this.#telemetry.add('starts');
-    resident.lastRevision = effect.revision;
+    resident.lastRevision = resident.summary?.revision ?? effect.revision;
     // One operation per worker. Admission starts a job only when the worker's slot is free, and
     // preempts a running calculation for a ready edit. A maintenance operation can still hold
     // the slot: the start then waits for it in the runner.
     if (runner.active !== null) this.#telemetry.add('startsWaited');
-    const body = entry.body;
+    const stopped = () => this.#sealed || stopQueued(this.#effects, effect.job, resident.worker);
+    const runs = () => !stopped() && resident.state === 'live' && !entry.ended;
     const ticket = runner.enqueue({
       command: entry.kind,
       job: effect.job,
       attempt: effect.attempt,
       revision: effect.revision,
       replyMaxBytes: entry.replyMaxBytes,
-      ...(body === undefined ? {} : { body }),
+      ...(entry.body === undefined ? {} : { body: entry.body }),
       cpuRemainingMicros: effect.cpuRemainingMicros,
       elapsedRemainingMs: Math.max(0, Math.floor(effect.deadlineMs - this.#clock.now())),
       deadlineMs: effect.deadlineMs,
       lane: effect.queue === 'edit' ? 'edit' : 'job',
+      gate: executionGate(entry.check, runs),
       // A client reply comes back held in the result: see `#ended`.
       onReply: (_reply, replyBody) => replyBody.discard(),
     });
@@ -570,7 +585,8 @@ export class WorkbookSupervisor {
     void ticket.done.then((result) => this.#operationEnded(entry, result));
   }
 
-  #operationEnded(entry: JobEntry, result: OperationResult): void {
+  #operationEnded(entry: JobEntry, raw: OperationResult): void {
+    const result = this.#workbooks.check(entry, raw);
     const resident = entry.resident;
     entry.op = result.op;
     entry.opSettled = true;
@@ -581,27 +597,16 @@ export class WorkbookSupervisor {
       if (entry.ended) releaseReply(entry, 'cancelled', this.#telemetry);
     }
     if (result.beginRefusal !== null) this.#telemetry.add('beginRefused');
-    this.#emitOperation(resident.worker, entry.job, entry.kind, result);
+    emitOperation(this.#telemetry, this.#clock, resident.worker, entry.job, entry.kind, result);
     switch (result.end) {
       case 'killed':
       case 'worker-lost':
         // The loss path ends the job with the attribution that isolation proved.
         this.#lose(resident, 'lost');
         break;
-      case 'not-started':
-        this.#push(
-          this.#admission.finish(entry.job, resident.worker, {
-            outcome: result.beginRefusal === null ? 'cancelled' : 'failed',
-            cpuMicros: 0,
-          }).effects
-        );
-        break;
       default:
         this.#push(
-          this.#admission.finish(entry.job, resident.worker, {
-            outcome: result.end,
-            cpuMicros: chargedCpuMicros(result.record),
-          }).effects
+          this.#admission.finish(entry.job, resident.worker, finishReport(result)).effects
         );
     }
     this.#push(this.#admission.dispatch());
@@ -625,15 +630,9 @@ export class WorkbookSupervisor {
       if (this.#requests.get(key) === entry.job) this.#requests.delete(key);
       const sink = entry.sinks.get(request);
       if (sink === undefined) continue;
-      try {
-        sink.ended({
-          cause: effect.cause,
-          invalidationsRetained: effect.invalidationsRetained,
-          shutdown,
-        });
-      } catch {
-        this.#telemetry.add('sinkFailures');
-      }
+      const { cause, cancelReason, invalidationsRetained } = effect;
+      const end = { cause, invalidationsRetained, shutdown, ...(cancelReason && { cancelReason }) };
+      callSink(this.#telemetry, () => sink.ended(end));
     }
     entry.sinks.clear();
     this.#telemetry.add('jobsEnded');
@@ -655,11 +654,6 @@ export class WorkbookSupervisor {
     if (entry.ticket !== null && !entry.opSettled) return;
     entry.forgotten = true;
     if (entry.op > 0) this.#executor.forgetJob(entry.op);
-  }
-
-  #emitOperation(worker: number, job: number, command: CommandKind, result: OperationResult): void {
-    this.#telemetry.add('replyBytes', result.replyBytes);
-    this.#telemetry.emit(operationEnded(this.#clock.now(), worker, job, command, result));
   }
 
   // ---- Workers --------------------------------------------------------------------------------
@@ -704,16 +698,12 @@ export class WorkbookSupervisor {
       this.#bySession.delete(resident.session);
     this.#byWorker.delete(resident.worker);
     const reclaimed = outcome.cleanup === 'verified';
-    this.#reclaim.settled(
-      resident.worker,
-      resident.session,
-      resident.launch,
-      reclaimed,
-      !launching
-    );
-    // A requested exit or a failed launch reports through its residency hook instead. The
-    // report changes the session phase before its first await.
-    if (!resident.exitRequested && !launching) {
+    const { worker, session, launch } = resident;
+    this.#reclaim.settled(worker, session, launch, reclaimed, !launching);
+    // A requested exit or a failed launch reports through its hook, except a crash in the launch:
+    // a loss of the revision, or of the first load until its open ends. The phase changes at once.
+    if (!resident.exitRequested && (!launching || unrequested)) {
+      this.#workbooks.firstLoadFailed(session);
       const report = { launch: resident.launch, reclaimed, revision: resident.lastRevision };
       void this.#transitions.track(this.#residency.reportWorkerLost(resident.session, report));
     }
@@ -738,12 +728,14 @@ export class WorkbookSupervisor {
   }
 
   async #launch(context: LaunchContext): Promise<LaunchOutcome> {
-    // A reap that started before this launch must not see a half-started worker.
-    return this.#reclaim.launch(() => this.#launchWorker(context));
+    const stored = this.#sealed ? null : await this.#workbooks.stage(context); // Input first.
+    if (stored === null) return { kind: 'failed', reclaimed: true };
+    return this.#reclaim.launch(() => this.#launchWorker(context, stored));
   }
 
-  async #launchWorker(context: LaunchContext): Promise<LaunchOutcome> {
-    if (this.#sealed) return { kind: 'failed', reclaimed: true };
+  async #launchWorker(context: LaunchContext, stored: Staged): Promise<LaunchOutcome> {
+    if (!this.#workbooks.admit(context.session) || this.#sealed)
+      return { kind: 'failed', reclaimed: true };
     this.#reclaim.launched(context.session, context.launch);
     this.#telemetry.add('launches');
     const started = this.#executor.startResident({ mode: this.limits.own.capsuleMode });
@@ -757,12 +749,12 @@ export class WorkbookSupervisor {
     this.#byWorker.set(resident.worker, resident);
     this.#telemetry.residents(this.#byWorker.size);
     void handle.outcome.then((outcome) => this.#settleWorker(resident, outcome));
-    const failed = async (): Promise<LaunchOutcome> => {
+    const failed = async (overBudget = false): Promise<LaunchOutcome> => {
       resident.cause ??= 'launch-failed';
       resident.closeConnection();
       const outcome = await handle.close();
       this.#settleWorker(resident, outcome);
-      return { kind: 'failed', reclaimed: outcome.cleanup === 'verified' };
+      return { kind: 'failed', reclaimed: outcome.cleanup === 'verified', overBudget };
     };
     const ready = await handle.ready;
     if (!ready.ok || resident.state !== 'launching') return failed();
@@ -780,11 +772,12 @@ export class WorkbookSupervisor {
       this.#telemetry.add('proofRejected');
       return { kind: 'launched', isolationVerified: false };
     }
-    // Memory: a fresh outside reading before the resident reservation.
-    const first = await firstSample(this.#clock, this.limits.own, () =>
-      resident.state === 'launching' ? this.#observe(resident, handle.record) : null
-    );
-    if (!first) return failed();
+    // Memory: a fresh outside reading before the resident reservation, and after a load.
+    const fresh = (after: number | null = null) =>
+      firstSample(this.#clock, this.limits.own, () =>
+        resident.state === 'launching' ? this.#observe(resident, handle.record, after) : null
+      );
+    if (!(await fresh())) return failed();
     const reserved = this.#admission.reserveResident(
       resident.worker,
       context.session,
@@ -793,41 +786,34 @@ export class WorkbookSupervisor {
     );
     if (!reserved.ok) return failed();
     const opened = openWorkerLink(handle, {
+      measureWorkbookOpen: this.#measureWorkbookOpen,
       limits: this.limits,
       budget: this.#budget,
       clock: this.#clock,
       nextOp: () => this.#nextOp++,
       onLost: () => this.#lose(resident, 'connection-closed'),
       onBegan: (ticket, op, waitMs) =>
-        this.#telemetry.emit({
-          kind: 'operation-began',
-          atMs: this.#clock.now(),
-          worker: resident.worker,
-          op,
-          job: ticket.request.job,
-          command: ticket.request.command,
-          attempt: ticket.request.attempt,
-          waitMs,
-        }),
+        this.#telemetry.emit(beganEvent(this.#clock.now(), resident.worker, ticket, op, waitMs)),
     });
     if (opened === null) return failed();
     resident.closeConnection = opened.close;
     resident.runner = opened.runner;
-    // Restore runs inside the hook, while the storage handle is valid.
-    const checkpoint = context.checkpoint;
-    if (context.mode !== 'new' && checkpoint !== null) {
-      const restored = await maintenance.restore(
-        this.#maintenanceDeps(resident),
-        context.storage,
-        checkpoint
-      );
-      this.#telemetry.add(restored ? 'restores' : 'restoresFailed');
-      if (!restored) return failed();
-      // The restored state is loaded: the outside sample now includes the reservation.
-      this.#admission.confirmResident(resident.worker, context.session);
+    // Open and restore run inside the hook. An opaque new session loads nothing: its reservation
+    // stays unconfirmed.
+    const load = await this.#workbooks.load(
+      resident,
+      stored,
+      this.#maintenanceDeps(resident),
+      context
+    );
+    if (load === 'failed' || load === 'over-budget') return failed(load === 'over-budget');
+    const loaded = load === 'loaded';
+    // A load counts only in a reading newer than the last one when it ended.
+    if (loaded) {
+      const afterLoad = sampleMark(handle.record, true);
+      if (afterLoad === null || !(await fresh(afterLoad))) return failed();
     }
-    // A new session loads nothing yet. Its reservation stays unconfirmed and adds to the
-    // sample, which errs on the safe side, until the writer step loads the input and confirms.
+    if (loaded) this.#admission.confirmResident(resident.worker, context.session);
     if (resident.state !== 'launching') return failed();
     resident.state = 'live';
     resident.inLaunch = false;
@@ -840,17 +826,12 @@ export class WorkbookSupervisor {
   }
 
   #maintenanceDeps(resident: Resident) {
-    return {
-      runner: resident.runner as OperationRunner,
-      limits: this.limits,
-      ioChunkBytes: this.limits.residency.ioChunkBytes,
-      ended: (command: 'checkpoint' | 'restore', result: OperationResult) => {
-        this.#telemetry.add('maintenanceOps');
-        this.#emitOperation(resident.worker, 0, command, result);
-        if (result.op > 0) this.#executor.forgetJob(result.op);
-        if (result.end === 'killed' || result.end === 'worker-lost') this.#lose(resident, 'lost');
-      },
-    };
+    return maintenanceDeps(resident, this.limits, (command, result) => {
+      this.#telemetry.add('maintenanceOps');
+      emitOperation(this.#telemetry, this.#clock, resident.worker, 0, command, result);
+      if (result.op > 0) this.#executor.forgetJob(result.op);
+      if (result.end === 'killed' || result.end === 'worker-lost') this.#lose(resident, 'lost');
+    });
   }
 
   async #checkpoint(context: CheckpointContext): Promise<CheckpointOutcome> {
@@ -859,7 +840,9 @@ export class WorkbookSupervisor {
       this.#telemetry.add('checkpointsFailed');
       return { kind: 'failed' };
     }
-    const outcome = await maintenance.checkpoint(this.#maintenanceDeps(resident), context);
+    const outcome =
+      this.#workbooks.checkpoint(resident) ??
+      (await maintenance.checkpoint(this.#maintenanceDeps(resident), context));
     this.#telemetry.add(outcome.kind === 'durable' ? 'checkpointsDurable' : 'checkpointsFailed');
     return outcome;
   }
@@ -901,6 +884,17 @@ export class WorkbookSupervisor {
     };
   }
 
+  /** True only when no open, upload, close or residency state of the session stays. */
+  isReleased(session: number): boolean {
+    if (!isPositiveId(session) || this.#closingSessions.has(session)) return false;
+    return !this.#workbooks.holds(session) && this.#residency.inspect(session) === null;
+  }
+
+  /** Trusted and synchronous. True only when nothing here can affect the owner: `forgetOwner`. */
+  ownerForgotten(owner: { readonly tenant: number; readonly workbook?: number }): boolean {
+    return forgetOwner(owner, this.#bySession, this.#workbooks, this.#residency, this.#admission);
+  }
+
   /** Ended admission records, without identifiers. */
   records(): ReturnType<AdmissionController['records']> {
     return this.#admission.records();
@@ -917,6 +911,7 @@ export class WorkbookSupervisor {
   close(): Promise<SupervisorCloseReport> {
     if (this.#closing === null) {
       this.#sealed = true;
+      this.#workbooks.cancelAll();
       this.#closing = Promise.resolve().then(() => this.#shutdownAll());
     }
     return this.#closing;

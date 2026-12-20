@@ -10,7 +10,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  */
 import type { EndCause } from '../admission/codes';
 import type { AdmissionController } from '../admission/controller';
-import type { AdmissionEffect } from '../admission/controller-types';
+import type { AdmissionEffect, FinishReport } from '../admission/controller-types';
 import type { HandoffContext, HandoffOutcome, LaunchContext } from '../residency/hooks';
 import type { Lease } from '../residency/manager';
 import type { InFlightBudget } from '../transport/budget';
@@ -19,9 +19,18 @@ import { createTransportConnection } from '../transport/connection';
 import { isPositiveId, type CommandKind, type RetireCause } from './codes';
 import type { ResidentOutcome, ResidentWorkerPort } from './executor-port';
 import type { SupervisorLimits, SupervisorOwnLimits } from './limits';
+import type { MaintenanceDeps } from './maintenance';
 import { validateCommandMetadata } from './metadata';
 import { type OperationResult, OperationRunner, type OperationTicket } from './runner';
-import type { JobEntry, Resident, SessionKeyInput, SupervisorCommand } from './supervisor-types';
+import type { CellArea, ViewQuery } from '../workbook/protocol';
+import {
+  type CommandSink,
+  type JobEntry,
+  type Resident,
+  type SessionKeyInput,
+  type SupervisorCommand,
+  chargedCpuMicros,
+} from './supervisor-types';
 import type { SupervisorEvent, SupervisorTelemetry } from './telemetry';
 
 /** The record of a worker that the executor just started for a residency launch. */
@@ -46,13 +55,17 @@ export function newResident(
     exitRequested: false,
     stalled: false,
     cause: null,
-    lastRevision: 0,
+    // The revision that this launch loads: a loss during the load counts for it.
+    lastRevision: context.checkpoint?.revision ?? 0,
     evicting: false,
+    snapshot: null,
+    summary: null,
     outcome: handle.outcome,
   };
 }
 
 export interface WorkerLinkDeps {
+  readonly measureWorkbookOpen?: boolean;
   readonly limits: SupervisorLimits;
   readonly budget: InFlightBudget;
   readonly clock: TransportClock;
@@ -90,6 +103,7 @@ export function openWorkerLink(
     clock: deps.clock,
     nextOp: deps.nextOp,
     maxWaiting: deps.limits.own.waitingStarts,
+    measureWorkbookOpen: deps.measureWorkbookOpen === true,
     onBegan: deps.onBegan,
   });
   return { runner, close: () => connection.value.close() };
@@ -104,13 +118,54 @@ export function stopWorker(resident: Resident): Promise<ResidentOutcome> {
   return resident.stalled ? resident.handle.outcome : resident.handle.close();
 }
 
+/** A queued job entry. Its sink set starts with the first request. */
+export function newJobEntry(
+  command: SupervisorCommand,
+  job: Pick<JobEntry, 'job' | 'resident' | 'body' | 'replyMaxBytes' | 'query' | 'lease'>
+): JobEntry {
+  let resolveDone!: () => void;
+  const done = new Promise<void>((r) => {
+    resolveDone = r;
+  });
+  return {
+    ...job,
+    kind: command.kind,
+    session: command.session,
+    page: null,
+    sinks: new Map([[command.request, command.sink]]),
+    firstRequest: command.request,
+    check: command.checkExecution,
+    ticket: null,
+    held: null,
+    op: 0,
+    opSettled: false,
+    ended: false,
+    forgotten: false,
+    shutdown: false,
+    done,
+    resolveDone,
+  };
+}
+
+/** The operation-began event. */
+export function beganEvent(
+  atMs: number,
+  worker: number,
+  ticket: OperationTicket,
+  op: number,
+  waitMs: number
+): SupervisorEvent {
+  const { job, command, attempt } = ticket.request;
+  return { kind: 'operation-began', atMs, worker, op, job, command, attempt, waitMs };
+}
+
 /** The worker-retired event, from outside readings only. */
 export function retiredEvent(
   atMs: number,
   worker: number,
   cause: RetireCause,
   outcome: ResidentOutcome,
-  limit: 'none' | 'memory' | 'cpu'
+  limit: 'none' | 'memory' | 'cpu' | 'elapsed'
 ): SupervisorEvent {
   const record = outcome.record;
   return {
@@ -128,6 +183,19 @@ export function retiredEvent(
 }
 
 /** The operation-ended event. A missing CPU reading stays missing: it is never zero. */
+/** Counts the reply bytes of an ended operation and emits its event. */
+export function emitOperation(
+  telemetry: SupervisorTelemetry,
+  clock: TransportClock,
+  worker: number,
+  job: number,
+  command: CommandKind,
+  result: OperationResult
+): void {
+  telemetry.add('replyBytes', result.replyBytes);
+  telemetry.emit(operationEnded(clock.now(), worker, job, command, result));
+}
+
 export function operationEnded(
   atMs: number,
   worker: number,
@@ -147,6 +215,11 @@ export function operationEnded(
     elapsedMs: result.record?.elapsedMs ?? null,
     replyBytes: result.replyBytes,
     peakMemoryBytes: result.record?.memoryPeakSampledBytes ?? null,
+    memorySampleCount: result.record?.memorySampleCount ?? null,
+    memoryPeakAtBeginBytes: result.record?.memoryPeakAtBeginBytes ?? null,
+    memoryPeakAtEndBytes: result.record?.memoryPeakAtEndBytes ?? null,
+    pageFaults: result.record?.pageFaults ?? null,
+    majorPageFaults: result.record?.majorPageFaults ?? null,
   };
 }
 
@@ -165,7 +238,22 @@ export function releaseReply(
   entry.held = null;
   if (held === null) return;
   const sink = entry.sinks.get(entry.firstRequest);
-  if ((cause !== 'completed' && cause !== 'refused') || sink?.reply === undefined) {
+  const decided = cause === 'completed' || cause === 'refused';
+  if (entry.query !== null) {
+    // A view: only the page that passed the check against its query leaves, never raw bytes.
+    held.body.discard();
+    const page = entry.page;
+    entry.page = null;
+    if (!decided || page === null || sink?.view === undefined) {
+      telemetry.add('repliesWithheld');
+      telemetry.add('replyBytesWithheld', held.bytes);
+      return;
+    }
+    telemetry.add('repliesDelivered');
+    callSink(telemetry, () => sink.view?.(page));
+    return;
+  }
+  if (!decided || sink?.reply === undefined) {
     held.body.discard();
     telemetry.add('repliesWithheld');
     telemetry.add('replyBytesWithheld', held.bytes);
@@ -173,13 +261,99 @@ export function releaseReply(
   }
   telemetry.add('repliesDelivered');
   const { status, reason, revision } = held.reply;
-  try {
-    const pending = sink.reply({ status, reason, revision, body: held.body });
-    void Promise.resolve(pending).catch(() => held.body.discard());
-  } catch {
-    held.body.discard();
+  callSink(
+    telemetry,
+    () => sink.reply?.({ status, reason, revision, body: held.body }),
+    () => held.body.discard()
+  );
+}
+
+/**
+ * Calls a host sink. Delivery never waits for it. A throw, or a returned promise that rejects,
+ * counts once in `sinkFailures` and never escapes as an unhandled rejection.
+ */
+export function callSink(
+  telemetry: SupervisorTelemetry,
+  call: () => unknown,
+  onFailure: () => void = () => undefined
+): void {
+  const failed = (): void => {
     telemetry.add('sinkFailures');
+    try {
+      onFailure();
+    } catch {
+      // The cleanup of a failed delivery has no other reader.
+    }
+  };
+  let result: unknown;
+  try {
+    result = call();
+  } catch {
+    failed();
+    return;
   }
+  if (result !== null && (typeof result === 'object' || typeof result === 'function'))
+    void Promise.resolve(result).then(undefined, failed);
+}
+
+/**
+ * The admission report of an operation that ended without a loss (the loss path ends the others).
+ * One that never began ends `cancelled`, or `failed` after a begin refusal, and says so.
+ */
+export function finishReport(result: OperationResult): FinishReport {
+  const end = result.end === 'killed' || result.end === 'worker-lost' ? 'failed' : result.end;
+  if (end !== 'not-started') {
+    // Both clocks must leave time. A final executor sample can reach the limit before a tick.
+    const { record } = result;
+    return {
+      outcome: end,
+      cpuMicros: chargedCpuMicros(record),
+      ...(record && record.elapsedMs >= record.elapsedBudgetMs && { elapsedExhausted: true }),
+    };
+  }
+  const gated = result.beginRefusal === null;
+  return { outcome: gated ? 'cancelled' : 'failed', cpuMicros: 0, notStarted: gated };
+}
+
+/** An owner of `ownerForgotten`, read once. `null`: not an object of positive ordinals. */
+function ownerRef(owner: unknown): OwnerRef | null {
+  try {
+    if (owner === null || typeof owner !== 'object') return null;
+    const { tenant, workbook } = owner as Record<string, unknown>;
+    if (!isPositiveId(tenant) || (workbook !== undefined && !isPositiveId(workbook))) return null;
+    return workbook === undefined ? { tenant } : { tenant, workbook };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * `WorkbookSupervisor.ownerForgotten`: true only when nothing can affect the owner (`workbook`
+ * absent: the tenant itself). No resident, no job, no first-load count, no residency record in
+ * any phase (so no retained storage or loss count), and nothing in admission, which then drops the
+ * owner's ledgers. A bad owner, or a throw while reading it, answers false.
+ */
+export function forgetOwner(
+  owner: unknown,
+  residents: ReadonlyMap<number, Resident>,
+  workbooks: { holdsOwner(owner: OwnerRef): boolean },
+  residency: { holdsOwner(owner: OwnerRef): boolean },
+  admission: { ownerForgotten(tenant: number, workbook: number | undefined): boolean }
+): boolean {
+  const ref = ownerRef(owner);
+  if (ref === null) return false;
+  const held = (r: Resident) =>
+    r.tenant === ref.tenant && (ref.workbook === undefined || r.workbook === ref.workbook);
+  // A job holds its resident, and a resident (also a lost one) its residency record.
+  for (const resident of residents.values()) if (held(resident)) return false;
+  if (workbooks.holdsOwner(ref) || residency.holdsOwner(ref)) return false;
+  return admission.ownerForgotten(ref.tenant, ref.workbook);
+}
+
+export interface OwnerRef {
+  readonly tenant: number;
+  /** Absent for the tenant itself. */
+  readonly workbook?: number;
 }
 
 /** Removes queued resume effects of a session whose intake paused again after them. */
@@ -190,11 +364,34 @@ export function dropResumes(effects: AdmissionEffect[], session: number): void {
   }
 }
 
+/**
+ * True when a queued effect stops the job or its worker. A host gate runs while effects apply,
+ * so a cancel or a close that it causes waits in the queue: the job must not begin meanwhile.
+ */
+export function stopQueued(effects: readonly AdmissionEffect[], job: number, worker: number) {
+  return effects.some((e) =>
+    e.kind === 'terminate'
+      ? e.worker === worker
+      : (e.kind === 'cancel' || e.kind === 'ended') && e.job === job
+  );
+}
+
 /** Copies the three key fields once. Residency validates the values. */
 export function snapshotKey(key: SessionKeyInput): SessionKeyInput {
   if (key === null || typeof key !== 'object') return key;
-  return { tenant: key.tenant, workbook: key.workbook, session: key.session };
+  try {
+    return { tenant: key.tenant, workbook: key.workbook, session: key.session };
+  } catch {
+    return KEY_THREW;
+  }
 }
+
+/** The snapshot of a key whose getter threw: `keyRefusal` answers `invalid-command`. */
+const KEY_THREW: SessionKeyInput = Object.freeze({
+  tenant: undefined,
+  workbook: undefined,
+  session: undefined,
+}) as unknown as SessionKeyInput;
 
 /**
  * Waits, within `firstSampleMs`, for the first outside memory reading of a new worker. `observe`
@@ -232,24 +429,105 @@ export function guardedHandoff(
 }
 
 /**
- * Reads every field of a client command once. The supervisor checks and uses only this copy, so
- * an object whose fields change (or a getter) cannot pass the checks with one key and reach
- * admission with another. Returns null for a value that is not an object.
+ * Reads every field of a client command once, inside a guard. The supervisor checks and uses only
+ * this copy, so an object whose fields change (or a getter) cannot pass the checks with one key
+ * and reach admission with another, and a getter that throws gives `null` (`invalid-command`).
+ * The sink methods and the query fields are read once too: the copy calls only the methods read
+ * here. Returns null for a value that is not an object.
  */
 export function snapshotCommand(input: SupervisorCommand): SupervisorCommand | null {
-  if (input === null || typeof input !== 'object') return null;
-  const { kind, tenant, workbook, session, request, revision, body, sink } = input;
+  try {
+    if (input === null || typeof input !== 'object') return null;
+    const { kind, tenant, workbook, session, request, revision, body, query, sink } = input;
+    const check: unknown = input.checkExecution;
+    if (check !== undefined && typeof check !== 'function') return null;
+    const own = snapshotSink(sink);
+    if (own === null) return null;
+    return Object.freeze({
+      kind,
+      tenant,
+      workbook,
+      session,
+      request,
+      revision,
+      ...(body === undefined ? {} : { body }),
+      ...(query === undefined ? {} : { query: copyQuery(query) as ViewQuery }),
+      sink: own,
+      ...(check === undefined ? {} : { checkExecution: check as () => boolean }),
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** The sink methods, read once. `ended` is required; the others are kept only as functions. */
+function snapshotSink(sink: unknown): CommandSink | null {
+  if (sink === null || typeof sink !== 'object') return null;
+  const { ended, view, reply } = sink as Record<string, unknown>;
+  if (typeof ended !== 'function') return null;
+  const call =
+    (method: unknown) =>
+    (value: unknown): unknown =>
+      Reflect.apply(method as (value: unknown) => unknown, sink, [value]);
   return Object.freeze({
-    kind,
-    tenant,
-    workbook,
-    session,
-    request,
-    revision,
-    ...(body === undefined ? {} : { body }),
-    sink,
+    ended: call(ended) as CommandSink['ended'],
+    ...(typeof view === 'function' ? { view: call(view) as CommandSink['view'] } : {}),
+    ...(typeof reply === 'function' ? { reply: call(reply) as CommandSink['reply'] } : {}),
   });
 }
+
+function copyArea(area: unknown): unknown {
+  if (area === null || typeof area !== 'object') return area;
+  const { r0, c0, r1, c1 } = area as CellArea;
+  return { r0, c0, r1, c1 };
+}
+
+/** A plain copy of a query with each field read once. `isViewQuery` then checks the copy. */
+export function copyQuery(query: unknown): unknown {
+  if (query === null || typeof query !== 'object') return query;
+  const { revision, generation, sheet, area, maxCells, after } = query as ViewQuery;
+  let cursor: unknown = after;
+  if (after !== null && typeof after === 'object') {
+    const { revision: r, generation: g, sheet: s, area: a, row, col, sequence } = after;
+    cursor = { revision: r, generation: g, sheet: s, area: copyArea(a), row, col, sequence };
+  }
+  return { revision, generation, sheet, area: copyArea(area), maxCells, after: cursor };
+}
+
+/**
+ * A host gate (`checkExecution`) as a check that fails closed: only a return of `true` allows, a
+ * throw denies. `still` then checks the supervisor's own state again, because the gate may have
+ * closed, cancelled or shut down meanwhile. `undefined` when the host gave no gate.
+ */
+export function executionGate(
+  check: (() => boolean) | undefined,
+  still: () => boolean
+): (() => boolean) | undefined {
+  if (check === undefined) return undefined;
+  return () => gateAllows(check) && still();
+}
+
+/**
+ * Calls a host gate once and fails closed: only a return of `true` allows, a throw denies. A
+ * returned promise denies too, and its rejection is observed, so it never stays unhandled.
+ */
+export function gateAllows(check: () => boolean): boolean {
+  let result: unknown;
+  try {
+    result = Reflect.apply(check, undefined, []);
+    // A thenable (also a promise of another realm) is observed through its own `then`.
+    if (result instanceof Promise) Reflect.apply(Promise.prototype.then, result, [null, noop]);
+    else if (result !== null && (typeof result === 'object' || typeof result === 'function')) {
+      const then: unknown = Reflect.get(result, 'then');
+      if (typeof then === 'function') Reflect.apply(then, result, [null, noop]);
+    }
+  } catch {
+    return false;
+  }
+  return result === true;
+}
+
+const noop = (): void => undefined;
 
 /**
  * Delivers host diagnostics after the current call stack, in order. A host callback then never
@@ -327,7 +605,8 @@ export function releaseLease(lease: Lease, transitions: Transitions): void {
 export function keyRefusal(
   admission: Pick<AdmissionController, 'sessionStatus'>,
   key: SessionKeyInput
-): 'key-mismatch' | 'session-expired' | null {
+): 'invalid-command' | 'key-mismatch' | 'session-expired' | null {
+  if (key === KEY_THREW) return 'invalid-command';
   if (key === null || typeof key !== 'object') return null;
   if (!isPositiveId(key.session) || !isPositiveId(key.tenant) || !isPositiveId(key.workbook))
     return null;
@@ -337,4 +616,14 @@ export function keyRefusal(
     : status === 'request-expired'
       ? 'session-expired'
       : null;
+}
+
+/** The dependencies of a maintenance operation (open, checkpoint, restore) on one worker. */
+export function maintenanceDeps(
+  resident: Resident,
+  limits: SupervisorLimits,
+  ended: MaintenanceDeps['ended']
+): MaintenanceDeps {
+  const runner = resident.runner as OperationRunner;
+  return { runner, limits, ioChunkBytes: limits.residency.ioChunkBytes, ended };
 }

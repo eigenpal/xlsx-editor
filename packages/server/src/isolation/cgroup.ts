@@ -110,6 +110,18 @@ export const CPU_STAT_KEYS = [
   'nr_throttled',
 ] as const;
 export const PIDS_EVENT_KEYS = ['max'] as const;
+/**
+ * The two fault counters of `memory.stat`: all page faults and major page faults charged to the
+ * group and its descendants since the group was created. The other keys are skipped unparsed
+ * beyond the strict line check of `parseFlatKeyed`.
+ */
+export const MEMORY_FAULT_KEYS = ['pgfault', 'pgmajfault'] as const;
+
+/** Cumulative fault counters of one group at one reading. */
+export interface MemoryFaults {
+  readonly faults: number;
+  readonly majorFaults: number;
+}
 
 export interface GroupLimits {
   readonly memoryMax: MaxValue | null;
@@ -200,6 +212,23 @@ export class CgroupReader {
   async pidsMaxEvents(dir: string): Promise<number | null> {
     const t = await this.text(`${dir}/pids.events`);
     return t === null ? null : (parseFlatKeyed(t, PIDS_EVENT_KEYS)?.max ?? null);
+  }
+
+  /**
+   * The fault counters of a group from one bounded read of `memory.stat`, or `null` when the file
+   * is missing, larger than `MAX_CGROUP_FILE_BYTES`, malformed, or lacks a key. A diagnostic
+   * reading only: it never enforces a limit.
+   */
+  async memoryFaults(dir: string): Promise<MemoryFaults | null> {
+    const t = await this.text(`${dir}/memory.stat`);
+    const st = t === null ? null : parseFlatKeyed(t, MEMORY_FAULT_KEYS);
+    return st === null ? null : { faults: st.pgfault, majorFaults: st.pgmajfault };
+  }
+
+  /** `memory.peak` of a group, in bytes: its exact high-water since creation, or `null`. */
+  async memoryPeak(dir: string): Promise<number | null> {
+    const t = await this.text(`${dir}/memory.peak`);
+    return t === null ? null : parseCounter(t);
   }
 
   /** Current and peak memory of a group, in bytes, each `null` when unreadable. */

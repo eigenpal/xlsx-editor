@@ -24,12 +24,16 @@ export type Result<T, R extends string> =
  * - `compute`: a calculation-lane job without a body. The worker runs its trusted `compute`
  *   callback. No workbook feature exists yet.
  * - `checkpoint`, `restore`: maintenance operations. Only residency hooks start them.
+ * - `open`: a maintenance operation of a workbook session. The launch hook streams the stored
+ *   input (checkpoint revision 1) to the worker, which opens it without evaluation.
+ * - `view`: an edit-lane read of stored values. Its body is one fixed `ViewQuery`, which the
+ *   supervisor encodes from typed fields, and its reply is one checked `ViewPage`.
  */
-export const COMMAND_KINDS = ['echo', 'compute', 'checkpoint', 'restore'] as const;
+export const COMMAND_KINDS = ['echo', 'compute', 'checkpoint', 'restore', 'open', 'view'] as const;
 export type CommandKind = (typeof COMMAND_KINDS)[number];
 
 /** Commands that a client can submit. */
-export type ClientCommandKind = Extract<CommandKind, 'echo' | 'compute'>;
+export type ClientCommandKind = Extract<CommandKind, 'echo' | 'compute' | 'view'>;
 
 /** Why the supervisor refused a request or an activation. */
 export const SUPERVISOR_REFUSALS = [
@@ -42,6 +46,33 @@ export const SUPERVISOR_REFUSALS = [
   'session-expired',
   'body-too-large',
   'work-limit',
+  'input-required',
+  'input-not-allowed',
+  'input-too-large',
+  'input-incomplete',
+  'input-storage',
+  /**
+   * The verified input bytes failed their first load (a lost worker, or a load past its budgets)
+   * as often as residency allows losses of one revision. No worker starts for them. Other bytes
+   * for the same workbook can open; a load of these bytes that succeeds clears the count.
+   */
+  'input-quarantined',
+  'revision-mismatch',
+  /**
+   * The host aborted the open through `OpenRequest.signal`. Nothing stays for the host to close,
+   * unless the close of a session that the open made resident was refused (a failed handoff):
+   * the answer then names that residency reason, and the session stays until a later close.
+   */
+  'aborted',
+  /** The host gate `checkExecution` threw or did not return true before a launch. */
+  'execution-denied',
+  /**
+   * The worker loaded the stored state (a first load, a restore or a recovery) past a maintenance
+   * CPU or elapsed budget: its final reading reached the budget. The load counts as a loss of the
+   * revision (a first load: of its verified input bytes), toward quarantine. The answer names
+   * residency `launch-failed`.
+   */
+  'maintenance-budget',
   'admission',
   'residency',
 ] as const;

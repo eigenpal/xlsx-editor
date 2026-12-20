@@ -185,7 +185,8 @@ export function rangeReader(options: RangeReadOptions): RangeReader {
     col: number,
     prefix?: string
   ): OperandValue | Unsupported => {
-    counter.step();
+    // One step for the read, and one for each code unit that the source processes for it.
+    counter.step(1 + (source.pendingCodeUnits?.(sheet, row, col) ?? 0));
     work.cellReads += 1;
     return inputOf(sheet, row, col, source.cell(sheet, row, col), prefix);
   };
@@ -323,9 +324,10 @@ export function rangeReader(options: RangeReadOptions): RangeReader {
       counter.step();
       work.areas += 1;
       for (const position of source.cells(value.sheet, area)) {
-        counter.step();
+        const { row, col } = position;
+        counter.step(1 + (source.pendingCodeUnits?.(value.sheet, row, col) ?? 0));
         work.positions += 1;
-        const { row, col, input } = position;
+        const input = position.input;
         const v = inputOf(value.sheet, row, col, input, area.prefix);
         if (v.kind === 'unsupported') return v;
         // A visit that gives `false` stops the read: no later position is taken.

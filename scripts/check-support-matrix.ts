@@ -45,6 +45,7 @@ import { FAILURE_KINDS, KNOWN_GAPS, type FailureKind } from './fidelity/threshol
 import { FIXTURES } from './fixtures/catalog.ts';
 import { FILE_FIXTURES } from './fixtures/file-catalog.ts';
 import { DRAWING_FIXTURES } from './fixtures/drawing-catalog.ts';
+import { ITEMS_FIXTURES } from './fixtures/items-catalog.ts';
 import { PIVOT_FIXTURES } from './fixtures/pivot-catalog.ts';
 import { recordProblems } from './save-check/records.ts';
 import {
@@ -319,10 +320,15 @@ export async function repositoryContext(): Promise<MatrixContext> {
   // The list of each raster toolchain of each font environment.
   const gapLists = Object.values(KNOWN_GAPS).flatMap((lists) => lists ?? []);
   return {
-    // The rendered fixtures, and the generated workbooks, pivot reports, and drawing fixtures that
-    // the save check opens.
+    // Include all rendered and save-only workbooks.
     fixtures: new Set(
-      [...FIXTURES, ...FILE_FIXTURES, ...PIVOT_FIXTURES, ...DRAWING_FIXTURES].map((f) => f.name)
+      [
+        ...FIXTURES,
+        ...FILE_FIXTURES,
+        ...PIVOT_FIXTURES,
+        ...DRAWING_FIXTURES,
+        ...ITEMS_FIXTURES,
+      ].map((f) => f.name)
     ),
     saveProblems: (name) => recordProblems(name),
     referenceProblems: (name) => referenceProblems(name),

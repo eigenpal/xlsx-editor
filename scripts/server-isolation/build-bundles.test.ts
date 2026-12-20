@@ -138,9 +138,16 @@ describe('the bundle builder', () => {
       expect(parseStudyBuildArgs(bad)).toMatchObject({ ok: false });
   });
 
-  test('builds both study bundles and refuses unknown kinds before writing', async () => {
+  test('builds the study bundles and refuses unknown kinds before writing', async () => {
     const base = mkdtempSync(join(tmpdir(), 'isolation-bundles-'));
     try {
+      const workbook = await buildStudyBundles(join(base, 'workbook'), 'workbook');
+      expect(Object.keys(workbook).sort()).toEqual(['gate', 'payload', 'study']);
+      // Only synchronous ZIP operations run in this worker. A platform loader or a nested
+      // worker would need capabilities outside the capsule.
+      const payload = readFileSync(workbook.payload.file, 'utf8');
+      expect(payload).toContain('snapshotReader');
+      expect(payload).not.toMatch(/createRequire|worker_threads|new\s+Worker\s*\(/);
       const formula = await buildStudyBundles(join(base, 'formula'), 'formula');
       expect(Object.keys(formula).sort()).toEqual(['gate', 'payload', 'study']);
       expect(readFileSync(formula.gate.file, 'utf8')).toContain('createGateMeter');

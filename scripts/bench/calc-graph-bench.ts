@@ -21,7 +21,7 @@
 // caps and never starts the study.
 //
 // Exit codes: 0 pass, 1 gap or failure, 2 usage.
-import { spawnSync } from 'node:child_process';
+import { checkout, type Checkout } from '../server-isolation/checkout';
 import { MAX_STUDY_EVIDENCE_BYTES } from '../server-isolation/study-envelope';
 import type { Gap as LauncherGap } from '../server-limits/cases';
 import { own, readBoundedJson, rec } from '../server-limits/json';
@@ -128,10 +128,7 @@ export function formulaReportGaps(
   return reportGaps(rec(report), header, 'formula');
 }
 
-export interface Checkout {
-  readonly commit: string | null;
-  readonly dirty: boolean;
-}
+export type { Checkout } from '../server-isolation/checkout';
 
 export type AcceptGap =
   | Gap
@@ -164,16 +161,6 @@ export function acceptBench(
   const check = checkBenchEvidence(evidence, reportPins);
   gaps.push(...check.gaps);
   return { accepted: gaps.length === 0 && check.accepted, gaps, check };
-}
-
-function checkout(): Checkout {
-  const git = (args: string[]) =>
-    spawnSync('git', args, { encoding: 'utf8', timeout: 30_000, maxBuffer: 1024 * 1024 });
-  const head = git(['rev-parse', '--verify', 'HEAD']);
-  const commit =
-    head.status === 0 && /^[0-9a-f]{40}\n?$/.test(head.stdout) ? head.stdout.trim() : null;
-  const status = git(['status', '--porcelain', '--untracked-files=normal']);
-  return { commit, dirty: status.status !== 0 || status.stdout.trim() !== '' };
 }
 
 if (import.meta.main) {

@@ -50,7 +50,30 @@ export interface AdmissionRequest {
    * scope join one run. Edits use one scope for every batch.
    */
   readonly scope: number;
+  /**
+   * The canonical request content, when the fixed body size and scope do not show it (for example
+   * a read query). A request identity names one content: a duplicate, a live one or a retry after
+   * a failure, with another content is `request-reused`. At most `MAX_CONTENT_CHARS` characters.
+   */
+  readonly content?: string | undefined;
+  /**
+   * The request changes nothing durable (a read). Its queue and priority stay the same. A success
+   * that ends after a stop request (a client cancel, a budget or a deadline) is `cancelled`, as a
+   * calculation, so its result is never delivered and an exact retry may run again.
+   */
+  readonly readOnly?: boolean | undefined;
+  /**
+   * The identity of the verified stored bytes that the session opened its revision from: the
+   * lowercase hexadecimal SHA-256 of the checkpoint that residency verified, never a caller value.
+   * Absent: no stored bytes (the empty tag). Revisions restart for each stored input, so the same
+   * revision of other bytes is another input with its own budget, attempts and failures, while the
+   * same bytes find their input again. Kept only inside the workbook ledger: never in a record.
+   */
+  readonly inputTag?: string | undefined;
 }
+
+/** The longest `AdmissionRequest.content`: the ledger keeps it for each request identity. */
+export const MAX_CONTENT_CHARS = 256;
 
 export type Intake = 'open' | 'paused';
 
@@ -115,6 +138,8 @@ export type AdmissionEffect =
       /** Every request that this job served. Each one ends with this cause. */
       readonly requests: readonly number[];
       readonly cause: EndCause;
+      /** Why admission stopped the job, when it asked (`JobRecord.cancelReason`). */
+      readonly cancelReason?: CancelReason;
       /** A calculation that did not run keeps its invalidations for the next run. */
       readonly invalidationsRetained: boolean;
     }
@@ -144,8 +169,16 @@ export type FinishOutcome = 'completed' | 'refused' | 'failed' | 'cancelled';
 
 export interface FinishReport {
   readonly outcome: FinishOutcome;
+  /** The executor measured the full elapsed allowance before the host's next clock tick. */
+  readonly elapsedExhausted?: true;
   /** Final CPU of this attempt, from the process-group reading. */
   readonly cpuMicros: number;
+  /**
+   * The operation never began: a host gate denied it, or it stopped before its begin. Without an
+   * earlier stop reason (a budget or a cancel), the job ends as a client cancellation: its attempt
+   * is withdrawn, so later requests of the same input are not refused for attempts.
+   */
+  readonly notStarted?: boolean | undefined;
 }
 
 /** One ended job, without identifiers or request values. */

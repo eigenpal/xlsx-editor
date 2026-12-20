@@ -145,6 +145,7 @@ const EVERY_FIXTURE = [
   'drawing-chart-fallback',
   'drawing-unknown-extension',
   'drawing-diagram',
+  'items-manual',
 ] as const;
 const FORMAT_EDIT_TESTS = [
   `${CORE}/store/__tests__/format-ops.test.ts`,

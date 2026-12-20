@@ -448,6 +448,10 @@ export function studyPlan(args: StudyArgs, pre: StudyPreflight): HostRunPlan {
               });
         report.evidence = verdict.ok ? 'read' : verdict.reason;
         evidenceOk = verdict.ok;
+        // Two runs of the same build can have identical pins. Associate the cleanup and
+        // resource checks with exactly the bytes collected during this run.
+        if (verdict.ok && args.kind === 'workbook')
+          report.evidenceSha256 = createHash('sha256').update(ev.bytes).digest('hex');
       }
       const storeRemoved = !port.exists(out.store);
       report.storeRemoved = storeRemoved;

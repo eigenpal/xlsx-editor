@@ -106,6 +106,26 @@ interface Container {
   kill?: () => void;
 }
 
+/**
+ * A synthetic `memory.stat` with the two fault counters among other keys, as a cgroup v2 group
+ * shows them: one `key value` line each.
+ */
+export function memoryStat(faults: number, majorFaults: number): string {
+  return [
+    'anon 0',
+    'file 0',
+    'kernel_stack 0',
+    `pgfault ${faults}`,
+    `pgmajfault ${majorFaults}`,
+    'pgrefill 0',
+    'thp_fault_alloc 0',
+    '',
+  ].join('\n');
+}
+
+/** The `memory.current` of a new worker group in this fake: a small, credible live value. */
+export const WORKER_CURRENT_BYTES = 4096;
+
 export class FakeWorld {
   readonly files = new Map<string, string>();
   readonly dirs = new Set<string>();
@@ -115,6 +135,8 @@ export class FakeWorld {
   readonly released: string[] = [];
   readonly hostCalls: string[] = [];
   faults: Faults = {};
+  /** How many reads of any `memory.stat` file the supervisor made. */
+  memoryStatReads = 0;
   supervisorGroup = SUP.slice(MOUNT.length);
   #next = 1;
 
@@ -147,6 +169,7 @@ export class FakeWorld {
     );
     this.files.set(`${dir}/pids.peak`, '0\n');
     this.files.set(`${dir}/pids.events`, 'max 0\n');
+    this.files.set(`${dir}/memory.stat`, memoryStat(0, 0));
   }
 
   removeGroup(dir: string): void {
@@ -173,6 +196,7 @@ export class FakeWorld {
           return { kind: 'text', text: `0::${this.scopeDir(c).slice(MOUNT.length)}\n` };
         }
         const dir = path.slice(0, path.lastIndexOf('/'));
+        if (path.endsWith('/memory.stat')) this.memoryStatReads += 1;
         if (!this.dirs.has(dir) || !this.files.has(path)) return { kind: 'missing' };
         return { kind: 'text', text: this.files.get(path) ?? '' };
       },
@@ -296,6 +320,10 @@ export class FakeWorld {
               `${op.limits.cpuQuotaMicros} 100000`,
               op.limits.tasks
             );
+            // A running worker group always holds memory: zero is not a credible reading. The
+            // peak is never below the current value.
+            this.files.set(`${this.sliceDir(n)}/memory.current`, `${WORKER_CURRENT_BYTES}\n`);
+            this.files.set(`${this.sliceDir(n)}/memory.peak`, `${WORKER_CURRENT_BYTES}\n`);
             for (const [k, v] of Object.entries(this.faults.sliceFile ?? {}))
               this.files.set(`${this.sliceDir(n)}/${k}`, v);
             return out('o "/org/freedesktop/systemd1/job/1"\n');

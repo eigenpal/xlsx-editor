@@ -39,6 +39,8 @@ export interface ProductionSupervisorOptions {
   readonly store: RegionStore;
   /** Trusted lower limits. Transport limits and the payload mode are fixed by the capsule. */
   readonly limits?: Omit<SupervisorLimitsInput, 'transport'>;
+  readonly sessionFormat?: SupervisorOptions['sessionFormat'];
+  readonly measureWorkbookOpen?: boolean;
   readonly handoff?: SupervisorOptions['handoff'];
   readonly onIntakeOpen?: SupervisorOptions['onIntakeOpen'];
   readonly onEvent?: SupervisorOptions['onEvent'];
@@ -61,9 +63,11 @@ export function createProductionSupervisor(
   if (mode !== undefined && mode !== CAPSULE_MODE) return { ok: false, reason: 'options-invalid' };
   return WorkbookSupervisor.create({
     executor: linuxExecutorPort(options.executor),
+    measureWorkbookOpen: options.measureWorkbookOpen === true,
     store: options.store,
     clock: systemClock(),
     limits: { ...limits, transport: CAPSULE_TRANSPORT_LIMITS },
+    ...(options.sessionFormat === undefined ? {} : { sessionFormat: options.sessionFormat }),
     ...(options.handoff === undefined ? {} : { handoff: options.handoff }),
     ...(options.onIntakeOpen === undefined ? {} : { onIntakeOpen: options.onIntakeOpen }),
     ...(options.onEvent === undefined ? {} : { onEvent: options.onEvent }),

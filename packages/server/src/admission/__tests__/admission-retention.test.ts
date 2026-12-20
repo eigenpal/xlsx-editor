@@ -174,6 +174,7 @@ describe('moveInput and settleProvisional', () => {
   const entry = (revision: number): InputEntry => ({
     queue: 'calculation',
     revision,
+    tag: '',
     cpuMicros: 0,
     elapsedMs: 0,
     chargedThroughMs: 0,

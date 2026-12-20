@@ -55,6 +55,11 @@ export interface OperationRequest {
    * never given here: it is returned held in the result.
    */
   readonly onReply: (reply: ReplyMetadata, body: IncomingBody) => void | Promise<void>;
+  /**
+   * Called immediately before the operation begins, also after a wait in this runner. False ends
+   * it `not-started` with no begin refusal. It must not throw (see `executionGate`).
+   */
+  readonly gate?: () => boolean;
 }
 
 export interface OperationResult {
@@ -79,6 +84,8 @@ export interface HeldReply {
   readonly reply: ReplyMetadata;
   readonly body: IncomingBody;
   readonly bytes: number;
+  /** The held pages, for a check before release. Never changed after the hold. */
+  readonly pages: readonly Uint8Array[];
 }
 
 export interface OperationTicket {
@@ -97,6 +104,7 @@ interface Ticket extends OperationTicket {
 }
 
 export interface RunnerDeps {
+  readonly measureWorkbookOpen?: boolean;
   readonly handle: ResidentWorkerPort;
   readonly connection: TransportConnection;
   readonly clock: TransportClock;
@@ -232,22 +240,33 @@ export class OperationRunner {
     if (request.job === 0 || reply === null || held === null) return null;
     if (end !== 'completed' && end !== 'refused') return null;
     const body = replayBody(held.body.channel, held.body.metadata, held.pages);
-    return { reply, body, bytes: body.declaredMaxBytes };
+    return { reply, body, bytes: body.declaredMaxBytes, pages: held.pages };
   }
 
   async #run(ticket: Ticket): Promise<OperationResult> {
     const deps = this.#deps;
     const request = ticket.request;
+    // The gate may cancel this ticket itself: a cancelled ticket never begins either.
+    if (request.gate !== undefined && (!request.gate() || ticket.cancelled))
+      return notStarted(null, deps.clock.now() - ticket.queuedAtMs);
+    // The clock is read after the gate, which is caller code and can take time. An operation
+    // with no time left never begins; admission then charges its elapsed budget.
     const now = deps.clock.now();
     const waitMs = now - ticket.queuedAtMs;
-    const op = deps.nextOp();
     const left =
       request.deadlineMs === undefined ? Number.POSITIVE_INFINITY : request.deadlineMs - now;
+    // The begin message counts whole milliseconds: less than one left (also a fraction) never begins.
+    const elapsedRemainingMs = Math.max(0, Math.floor(Math.min(request.elapsedRemainingMs, left)));
+    if (elapsedRemainingMs <= 0) return notStarted(null, waitMs);
+    const op = deps.nextOp();
     const begun = await deps.handle.begin({
       job: op,
+      ...(request.command === 'open' && deps.measureWorkbookOpen
+        ? { boundaryDiagnostics: true }
+        : {}),
       attempt: request.attempt,
       cpuRemainingMicros: request.cpuRemainingMicros,
-      elapsedRemainingMs: Math.max(0, Math.floor(Math.min(request.elapsedRemainingMs, left))),
+      elapsedRemainingMs,
     });
     if (!begun.ok) return { ...notStarted(begun.reason, waitMs), op };
     const scope = begun.value;

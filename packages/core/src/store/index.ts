@@ -39,10 +39,25 @@ export type {
 export * from './formula/format.ts';
 export * from './formula/grammar.ts';
 export { sharedFormulaText } from './store/shared-formulas.ts';
-export { arrayFormulaIn, arrayRangeCount, cellChildBlocker, isIsoDate } from './store/cells.ts';
+export {
+  arrayFormulaIn,
+  arrayRangeCount,
+  cellChildBlocker,
+  holdsWrappedValue,
+  isIsoDate,
+} from './store/cells.ts';
 // Internal to the engine lanes: these take and give tree types (`XmlPart`, `Element`).
 export { sheetMayHoldFormula } from './store/calc.ts';
-export { cellHasFormula, wrappedFormula } from './workbook/cell-formula.ts';
+export {
+  cellHasFormula,
+  wrappedFormula,
+  wrappedFormulas,
+  wrappedValue,
+} from './workbook/cell-formula.ts';
+// Whether the order of the shared string items is proven, so an index names one item.
+export { sharedStringOrder, type SharedStringOrder } from './workbook/shared-string-order.ts';
+// The Table Definition part type tests, for a read-only reader of table names on the server.
+export { TABLE_REL, tableContentTypeTest } from './workbook/table-types.ts';
 export { STRUCTURE_SUBJECT_KINDS } from './store/ops.ts';
 export type {
   CellInput,

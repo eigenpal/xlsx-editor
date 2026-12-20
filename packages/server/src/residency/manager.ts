@@ -28,7 +28,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 //
 // Enforcement uses the ledger and slot state only. Counters and events are observations. An event
 // sink that throws is counted and ignored, so diagnostics cannot delay a release.
-import type { ExitOutcome, LaunchContext, ResidencyHooks } from './hooks.ts';
+import type { CheckpointOutcome, ExitOutcome, LaunchContext, ResidencyHooks } from './hooks.ts';
 import type { ResidencyProfile } from './limits.ts';
 import { verifyCheckpoint } from './checkpoint.ts';
 import { EventGate } from './event-gate.ts';
@@ -44,7 +44,11 @@ import type {
 import { SaveSlot } from './save-slot.ts';
 import {
   PHASES,
+  countLoss,
   lostOf,
+  newSessionRecord,
+  ownedBy,
+  quarantined,
   sizeOf,
   type ReclaimTarget,
   type SessionRecord,
@@ -187,6 +191,9 @@ export class ResidencyManager {
     const checkpoint = rec.checkpoint;
     if (rec.idle === null || checkpoint === null)
       return this.#refuse(action, 'checkpoint-invalid', rec);
+    // Losses while a worker loads this checkpoint count, as in `#recover`.
+    if (quarantined(rec, checkpoint.revision, this.profile.maxLossesPerRevision))
+      return this.#refuse(action, 'quarantined', rec);
     rec.phase = 'restoring';
     const make = await this.#makeRoom(action, { needActive: true, needSlot: true });
     if (make !== null) {
@@ -258,14 +265,32 @@ export class ResidencyManager {
     rec.launch = ++this.#launchSeq;
     this.#emit(action, 'launch-begin', rec);
     this.#c.launches++;
+    // A new session may adopt its streamed input as its first checkpoint, once, inside the hook.
+    let adoptable = mode === 'new' && rec.checkpoint === null;
+    const adoptInput = async (record: CheckpointOutcome, stop?: () => boolean) => {
+      if (!adoptable || rec.active === null) return 'checkpoint-invalid';
+      adoptable = false;
+      const verified = await verifyCheckpoint(
+        this.#ledger,
+        rec.active,
+        this.profile.activeStorageBytes,
+        record,
+        stop
+      );
+      if (!verified.ok) return verified.reason;
+      rec.checkpoint = verified.value;
+      return null;
+    };
     const outcome = await this.#withAccess(rec.active, rec, (storage) =>
       this.#hooks.launch({
         ...this.#context(action, rec),
         mode,
         storage,
         checkpoint: rec.checkpoint,
+        ...(mode === 'new' ? { adoptInput } : {}),
       })
     );
+    adoptable = false;
     const fallback: ReclaimTarget =
       mode === 'new' ? 'removed' : mode === 'restore' ? 'stored' : 'detached';
     const lost = lostOf(rec);
@@ -286,6 +311,13 @@ export class ResidencyManager {
     // A hook that threw leaves the process state unknown, so the slot stays until reclamation.
     const reclaimed =
       lost !== null ? lost.reclaimed : outcome?.kind === 'failed' && outcome.reclaimed === true;
+    // A load past its budgets fails each time at the same revision: count it, or each read starts
+    // one more worker. A restore counts at its checkpoint revision, a recovery with the loss before
+    // it. A new session has no record after the failure (the supervisor counts its input bytes),
+    // and a reported loss counted already.
+    const overBudget = outcome?.kind === 'failed' && outcome.overBudget === true;
+    if (lost === null && mode !== 'new' && overBudget)
+      countLoss(rec, mode === 'restore' ? rec.checkpoint?.revision : rec.lossRevision);
     await this.#afterWorker(action, rec, reclaimed, fallback);
     return lost !== null ? 'worker-lost' : 'launch-failed';
   }
@@ -543,12 +575,7 @@ export class ResidencyManager {
       rec.incarnation = ++this.#incarnation;
     }
     this.#c.workerLosses++;
-    const revision = revisionId(report.revision) ?? 0;
-    if (revision !== rec.lossRevision) {
-      rec.lossRevision = revision;
-      rec.lossCount = 0;
-    }
-    rec.lossCount++;
+    countLoss(rec, report.revision);
     this.#emit(action, 'worker-lost', rec);
     if (!resident) {
       // A flow is waiting on a hook. It observes the loss when the hook settles.
@@ -778,6 +805,12 @@ export class ResidencyManager {
 
   // ---------------------------------------------------------------- observation
 
+  /** True while a record of the owner remains, in any phase: it can hold storage or losses. */
+  holdsOwner(owner: { readonly tenant: number; readonly workbook?: number }): boolean {
+    for (const rec of this.#sessions.values()) if (ownedBy(rec, owner)) return true;
+    return false;
+  }
+
   inspect(session: unknown): SessionView | null {
     const rec = this.#find(session);
     if (rec === null) return null;
@@ -813,29 +846,7 @@ export class ResidencyManager {
   // ---------------------------------------------------------------- internals
 
   #newRecord(key: SessionKey): SessionRecord {
-    const rec: SessionRecord = {
-      key: Object.freeze({ ...key }),
-      phase: 'activating',
-      slot: false,
-      active: null,
-      idle: null,
-      checkpoint: null,
-      incarnation: ++this.#incarnation,
-      work: 0,
-      pins: new Map(),
-      lastUsedMs: this.#now(),
-      worker: false,
-      launch: 0,
-      reclaimLaunch: 0,
-      releasingSave: null,
-      lost: null,
-      reclaimTarget: null,
-      lossRevision: 0,
-      lossCount: 0,
-      lastStep: 'activate-begin',
-      handles: new Set(),
-      save: null,
-    };
+    const rec = newSessionRecord(key, ++this.#incarnation, this.#now());
     this.#sessions.set(key.session, rec);
     return rec;
   }

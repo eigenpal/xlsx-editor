@@ -232,6 +232,8 @@ export class AuthorityCore {
     );
     const handle: AccessDecision = Object.freeze({
       id,
+      tenant: grant.tenant,
+      principal: grant.principal,
       document: request.document,
       operation: request.operation,
       snapshots: Object.freeze(snapshots),

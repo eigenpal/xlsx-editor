@@ -777,7 +777,10 @@ interface SheetProblem {
     readonly at?: string;
     // (undocumented)
     readonly code: 'bad-row-number' | 'row-out-of-order' | 'bad-cell-reference' | 'cell-in-wrong-row' | 'cell-out-of-order' | 'duplicate-cell'
-    /** Rows or cells inside a markup-compatibility wrapper: kept verbatim, not indexed. */
+    /**
+    * Rows or cells inside a markup-compatibility wrapper, or inside an element of another
+    * namespace that a reader can unwrap: kept verbatim, not indexed.
+    */
     | 'wrapped-content';
 }
 

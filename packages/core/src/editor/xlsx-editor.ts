@@ -6,7 +6,7 @@
 // and window from the host element at use time (`host-realm.ts`), also in a pop-out or an iframe.
 
 import type { GridPoint, GridSelection } from '../contracts/index.ts';
-import { saveXlsx, sheetIndex, workbookIndex, type WorkbookDocumentStore } from '../store/index.ts';
+import { sheetIndex, workbookIndex, type WorkbookDocumentStore } from '../store/index.ts';
 import { xmlPartOf } from '../store/index.ts';
 import { EN_US, sameNumberLocale, type NumberLocale } from '../cascade/index.ts';
 import { mergedRanges, zoomProfile, type SheetLayout } from '../layout/index.ts';
@@ -42,7 +42,7 @@ import {
 } from './selection.ts';
 import type { CellEditMode, EditMove, EditTextOptions } from './cell-editor.ts';
 import { goTo } from './go-to.ts';
-import { saveInSlices } from './editor-save.ts';
+import { saveAtOnce, saveInSlices } from './editor-save.ts';
 import { LivePreviews, type SheetPreviewOptions } from './sheet-preview.ts';
 import { openedStore, readError, readWorkbookForLoad, registerPickedLoad } from './load-steps.ts';
 import type { LoadRequest, LoadSource } from './load-steps.ts';
@@ -328,7 +328,7 @@ export class Editor implements XlsxEditorInstance {
       this.failLoad(read.ok ? { code: 'no-worksheet' } : read.failure, kept);
       return this.state;
     }
-    const { index, sheets, first, openedParts } = read;
+    const { pkg, index, sheets, first, facts } = read;
     if (kept) this.edits.drop();
     this.edits.settleLoad();
     this.release();
@@ -337,7 +337,7 @@ export class Editor implements XlsxEditorInstance {
     this.offPictures = pictures.onReady(this.repaint);
     const store = openedStore(read.pkg, keep);
     this.offStore = store.subscribe((change) => this.onStoreChange(store, change));
-    this.opened = { store, pkg: read.pkg, index, sheets, pictures, views: new Map(), openedParts };
+    this.opened = { ...facts, store, pkg, index, sheets, pictures, views: new Map() };
     if (first < 0) {
       this.active = -1;
       this.fail({ code: 'no-worksheet' });
@@ -709,7 +709,7 @@ export class Editor implements XlsxEditorInstance {
     if (!this.opened || this.state.status !== 'ready') return this.edits.refuseSave(null);
     const open = this.edits.commitOpenEdit();
     if (!open.ok) return this.edits.refuseSave(open.refusal);
-    return this.edits.saved(saveXlsx(this.opened.store.package));
+    return saveAtOnce(this.opened.store, this.edits);
   }
 
   saveInTasks(): Promise<SavedWorkbook | null> {

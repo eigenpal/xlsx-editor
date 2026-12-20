@@ -135,6 +135,34 @@ const enJson: {
         viewWaitsShort: string;
         conditionalHidden: string;
         conditionalHiddenShort: string;
+        pivot: {
+            named: string;
+            unnamed: string;
+            stored: string;
+            stale: string;
+            missing: string;
+            unavailable: string;
+            reason: {
+                sourceEdited: string;
+                sourceSheetEdited: string;
+                sourceFormula: string;
+                outputEdited: string;
+                cacheInvalid: string;
+            };
+            otherStale: string;
+            more: {
+                stale: string;
+                unavailable: string;
+                missing: string;
+                stored: string;
+            };
+            brief: {
+                stale: string;
+                unavailable: string;
+                missing: string;
+                stored: string;
+            };
+        };
         failed: {
             package: string;
             fonts: string;

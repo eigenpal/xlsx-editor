@@ -12,6 +12,7 @@ import {
   toolbarRowsState,
   type ToolbarHost,
 } from './toolbar-commands.ts';
+import { pivotNoticeText } from './pivot-feedback.ts';
 
 /** Whether two slices hold the same values, key by key. @internal */
 export function sameSlice<T extends object>(a: T, b: T): boolean {
@@ -33,6 +34,13 @@ export const statusSlice = (s: EditorSnapshot) => ({
   editDropped: s.editDropped,
   numberLocale: s.numberLocale,
   stale: s.stale,
+  // The fields of the pivot table notice, so an equal notice in a new object changes nothing.
+  pivotKind: s.pivotNotice?.kind ?? null,
+  pivotName: s.pivotNotice?.name ?? '',
+  pivotSheet: s.pivotNotice?.sheet ?? '',
+  pivotCount: s.pivotNotice?.count ?? 0,
+  pivotReason: s.pivotNotice?.reason ?? null,
+  pivotOtherStale: s.pivotNotice?.otherStale ?? 0,
   protected: s.protection !== null,
   conditionalHidden: s.conditionalHidden,
 });
@@ -264,7 +272,7 @@ export function slotWords(
  * the brief text in its place, visually only. @internal
  */
 export interface StatusNotice {
-  readonly id: 'stale' | 'protected' | 'conditionalHidden' | 'pastLimit' | 'viewWaits';
+  readonly id: 'stale' | 'pivot' | 'protected' | 'conditionalHidden' | 'pastLimit' | 'viewWaits';
   readonly on: boolean;
   readonly short: boolean;
   readonly text: string;
@@ -306,9 +314,23 @@ export function statusView(
   if (snap.status === 'ready') {
     const refusal = snap.refusal ? refusalText(snap.refusal, t, snap.numberLocale) : null;
     const pastLimit = snap.partsPastLimit.length > 0;
+    const pivot = snap.pivotKind
+      ? pivotNoticeText(
+          {
+            kind: snap.pivotKind,
+            name: snap.pivotName,
+            sheet: snap.pivotSheet,
+            count: snap.pivotCount,
+            reason: snap.pivotReason,
+            otherStale: snap.pivotOtherStale,
+          },
+          t
+        )
+      : null;
     const shown = [
       refusal !== null,
       snap.stale,
+      pivot !== null,
       snap.protected,
       snap.conditionalHidden,
       pastLimit,
@@ -325,30 +347,37 @@ export function statusView(
         brief: t('status.staleShort'),
       },
       {
+        id: 'pivot',
+        on: pivot !== null,
+        short: before(2),
+        text: pivot?.text ?? '',
+        brief: pivot?.brief ?? '',
+      },
+      {
         id: 'protected',
         on: snap.protected,
-        short: before(2),
+        short: before(3),
         text: t('status.protected'),
         brief: t('status.protectedShort'),
       },
       {
         id: 'conditionalHidden',
         on: snap.conditionalHidden,
-        short: before(3),
+        short: before(4),
         text: t('status.conditionalHidden'),
         brief: t('status.conditionalHiddenShort'),
       },
       {
         id: 'pastLimit',
         on: pastLimit,
-        short: before(4),
+        short: before(5),
         text: pastLimitText(snap.partsPastLimit, t),
         brief: t('status.pastLimit.short'),
       },
       {
         id: 'viewWaits',
         on: modeWaits,
-        short: before(5),
+        short: before(6),
         text: t('status.viewWaits'),
         brief: t('status.viewWaitsShort'),
       },

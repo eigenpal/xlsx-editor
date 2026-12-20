@@ -25,7 +25,8 @@ The file session of `@xlsx-editor.dev/core/editor` opens and saves workbooks for
 The variant of a package that opens is `workbook`, `template`, `macroWorkbook`, or `macroTemplate`. The inventory also lists the content that a save keeps without support:
 
 - Macros, external links, data connections, query tables, embedded objects, controls, and custom XML stay inert. The engine never runs, loads, or refreshes them.
-- Tables, pivot tables, charts, comments, and drawings stay as they are.
+- Tables, charts, comments, and drawings stay as they are.
+- The editor shows stored pivot table values. It does not refresh them. If an edit or a template reset can change source values, the save copy marks the cache for refresh.
 - A digital signature does not survive a save. The inventory then gives `saveRefusal: 'signed-package'`, and the session refuses a save over the signed file.
 
 ## Start a session

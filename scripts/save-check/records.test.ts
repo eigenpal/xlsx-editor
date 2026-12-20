@@ -36,9 +36,9 @@ describe('save-verified records', () => {
     expect(files.filter((f) => !names.has(join(dir, f)))).toEqual([]);
   });
 
-  test('every generated workbook has a save check', () => {
+  test.each(['files', 'pivot'])('every workbook in fixtures/%s has a save check', (folder) => {
     const names = new Set(SAVE_FIXTURES.map((f) => fixtureSource(f.name)));
-    const dir = join('fixtures', 'files');
+    const dir = join('fixtures', folder);
     const files = readdirSync(join(import.meta.dir, '..', '..', dir)).filter((f) =>
       /\.xls[xm]$/.test(f)
     );

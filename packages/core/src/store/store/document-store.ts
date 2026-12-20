@@ -32,6 +32,12 @@
 //   stale flag and the dropped calculation chain) are not separate transactions: `applyOps`
 //   adds them to the transaction that needs them, with no inverse, so one user command is one
 //   revision and one undo step, and undo never brings the stale chain back or clears the flag.
+// - The package that a save writes is the save copy (`saveCopy`): the current package with the
+//   save copy ops applied (`pivot-invalidation.ts`), never a transaction. It keeps a source edit
+//   of the session in the file as `@invalid` on the pivot caches that the edit can make out of
+//   date (ECMA-376 Part 1, 18.10.1.67), and leaves the live package, the revision, and the history
+//   as they were. To compare content with the opened workbook, the store keeps the opened package
+//   only when it holds a pivot cache definition part.
 // The store holds no session state in the tree: history lives here, and so do the part names of
 // the package that the store opened. A sheet whose part is not among them is a sheet that an add
 // op of the session made, which the sheet ops can rename and delete in a workbook whose content
@@ -49,6 +55,7 @@ import { sameNode } from './calc.ts';
 import { carryRowFacts } from './row-fact-carry.ts';
 import { sheetByName, sheetNameKey, workbookIndex } from '../workbook/workbook-index.ts';
 import type { RangeBox } from './clear-range.ts';
+import { holdsPivotCache, pivotSaveCopy } from '../pivot/pivot-invalidation.ts';
 
 /** What made a transaction. */
 export type TransactOrigin = 'user' | 'undo' | 'redo' | 'system';
@@ -280,6 +287,10 @@ export function changedParts(a: XlsxPackage, b: XlsxPackage): string[] {
 export class WorkbookDocumentStore {
   #pkg: XlsxPackage;
   readonly #openedParts: ReadonlySet<string>;
+  /** The opened package, kept only when it holds a pivot cache definition part. */
+  readonly #opened: XlsxPackage | undefined;
+  /** The save copy of the current package, cleared at each package replacement. */
+  #saveCopy: { readonly from: XlsxPackage; readonly copy: XlsxPackage } | undefined;
   #revision = 0;
   #undo: HistoryEntry[] = [];
   #redo: HistoryEntry[] = [];
@@ -291,11 +302,32 @@ export class WorkbookDocumentStore {
   constructor(pkg: XlsxPackage) {
     this.#pkg = pkg;
     this.#openedParts = partNamesOf(pkg);
+    this.#opened = holdsPivotCache(pkg) ? pkg : undefined;
   }
 
   /** The current package. Reference-stable until the next commit. */
   get package(): XlsxPackage {
     return this.#pkg;
+  }
+
+  /**
+   * The package that a save writes: the current package, with `@invalid="1"` on each pivot cache
+   * whose source an edit of the session can have changed (`x:pivotCacheDefinition`,
+   * `CT_PivotCacheDefinition`, ECMA-376 Part 1, 18.10.1.67). The same object as {@link package}
+   * when there is nothing to flag: a workbook with no pivot cache, a package with the content
+   * that the store opened, or a cache that is already flagged. The live package, the revision,
+   * and the history do not change, and the copy is kept until the next commit.
+   *
+   * Throws when a cache that needs the flag cannot be written and checked, so a save writes
+   * nothing rather than a part that it could not check.
+   */
+  saveCopy(): XlsxPackage {
+    const pkg = this.#pkg;
+    if (!this.#opened || pkg === this.#opened) return pkg;
+    if (this.#saveCopy?.from === pkg) return this.#saveCopy.copy;
+    const copy = pivotSaveCopy(pkg, this.#opened);
+    this.#saveCopy = { from: pkg, copy };
+    return copy;
   }
 
   /** Monotonic revision, bumped by every commit (including undo and redo). */
@@ -492,11 +524,20 @@ export class WorkbookDocumentStore {
     // and no listener runs, because nothing that a listener reads has changed.
     if (sameParts(this.#pkg, r.pkg, r.parts)) {
       carryRowFacts(r.pkg, r.parts);
-      this.#pkg = r.pkg;
+      this.#replacePackage(r.pkg);
       return { ok: true, revision: this.#revision };
     }
     this.#countReferenceEdit(entry.references);
     return this.#publish(r.pkg, origin, r.parts, [...entry.inverse, ...r.effects], entry.label);
+  }
+
+  /**
+   * Replace the current package. The save copy of the previous package is dropped here, so a
+   * later commit does not keep it, its source package, or its written cache parts alive.
+   */
+  #replacePackage(pkg: XlsxPackage): void {
+    this.#pkg = pkg;
+    this.#saveCopy = undefined;
   }
 
   /** Subscribe to committed changes. Returns the unsubscribe function. */
@@ -515,7 +556,7 @@ export class WorkbookDocumentStore {
     const fromRevision = this.#revision;
     // The facts of the changed rows, while the row deltas still reach the previous revision.
     carryRowFacts(pkg, parts);
-    this.#pkg = pkg;
+    this.#replacePackage(pkg);
     this.#revision += 1;
     const change: StoreChange = {
       fromRevision,

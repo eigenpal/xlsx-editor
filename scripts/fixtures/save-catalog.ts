@@ -6,6 +6,7 @@ import { buildXlsx } from './builder.ts';
 import { CALC_FIXTURE, CALC_FIXTURE_PATH, calcWorkbook } from './calc-catalog.ts';
 import { FIXTURES, fixtureFile, type Fixture } from './catalog.ts';
 import { FILE_FIXTURE_DIR, FILE_FIXTURES } from './file-catalog.ts';
+import { PIVOT_FIXTURE_DIR, PIVOT_FIXTURES } from './pivot-catalog.ts';
 
 /**
  * A save fixture whose bytes an engine function generates, in place of a builder spec
@@ -38,6 +39,7 @@ export const SAVE_FIXTURES: readonly SaveFixture[] = [
     edits: [{ sheet: 'Ops', ref: 'D9', value: 6924 }],
   },
   ...FILE_FIXTURES,
+  ...PIVOT_FIXTURES,
 ];
 
 /** The bytes of a fixture as `scripts/fixtures/build.ts` writes them. */
@@ -49,5 +51,7 @@ export function fixtureBytes(fixture: SaveFixture): Uint8Array {
 export function fixtureSource(name: string): string {
   if (name === CALC_FIXTURE) return CALC_FIXTURE_PATH;
   if (FILE_FIXTURES.some((f) => f.name === name)) return join(FILE_FIXTURE_DIR, fixtureFile(name));
+  if (PIVOT_FIXTURES.some((f) => f.name === name))
+    return join(PIVOT_FIXTURE_DIR, fixtureFile(name));
   return join('fixtures', fixtureFile(name));
 }

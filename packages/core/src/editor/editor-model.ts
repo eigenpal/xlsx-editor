@@ -3,6 +3,7 @@
 // active cell.
 
 import type { SubstituteFontFailure } from './substitute-fonts.ts';
+import { pivotNotice, type PivotNotice, type PivotNoticeSource } from './pivot-feedback.ts';
 import type { GridPoint, GridSelection } from '../contracts/index.ts';
 import {
   attr,
@@ -410,6 +411,16 @@ export interface EditorSnapshot {
    */
   readonly partsPastLimit: readonly PartPastLimit[];
   /**
+   * The pivot table notice of the shown sheet, or null when no pivot table applies. A report of
+   * the shown sheet applies, and a report of another sheet that a source edit marks stale when
+   * the shown sheet can hold its source. The notice says that the output is stored, missing, unreadable, or can be
+   * out of date. The editor never refreshes a pivot table, so no notice says that one is
+   * current. An undo that restores the source cells removes the stale state when the source is
+   * one known range; with an uncertain cache or source, the state stays stale. A new snapshot can
+   * give an equal notice in a new object: compare its fields.
+   */
+  readonly pivotNotice: PivotNotice | null;
+  /**
    * The color scheme of the workbook theme as `RRGGBB`, in theme index order: `lt1`, `dk1`,
    * `lt2`, `dk2`, then the six accents (`a:clrScheme`, `CT_ColorScheme`, ECMA-376 Part 1,
    * 20.1.6.2). An entry that the theme lacks is undefined. The list is empty with no workbook
@@ -554,6 +565,7 @@ export const EMPTY_SNAPSHOT: EditorSnapshot = Object.freeze({
   macroEnabled: false,
   themeColors: [],
   partsPastLimit: [],
+  pivotNotice: null,
 });
 
 /** The zoom limits of `x:sheetView/@zoomScale` (10 to 400%). */
@@ -700,6 +712,7 @@ export type SheetState = Pick<
   | 'selectionMerged'
   | 'selectionSingle'
   | 'selectionDropsValuesAt'
+  | 'pivotNotice'
 >;
 
 /** The sheet state with no sheet shown. */
@@ -724,6 +737,7 @@ export const NO_SHEET_STATE: SheetState = Object.freeze({
   selectionMerged: false,
   selectionSingle: false,
   selectionDropsValuesAt: null,
+  pivotNotice: null,
 });
 
 /** The range that holds the active cell, in the store's range shape. */
@@ -731,13 +745,14 @@ const boxOf = (selection: GridSelection): RangeBox => boxOfRange(selection.range
 
 /** The snapshot state of the shown sheet: the active cell, its format, and the refusals. */
 export function sheetState(
-  { pkg, index }: { readonly pkg: XlsxPackage; readonly index: WorkbookIndex },
+  opened: { readonly pkg: XlsxPackage; readonly index: WorkbookIndex } & Partial<PivotNoticeSource>,
   entry: { readonly name: string; readonly partName: string | undefined },
   selection: GridSelection,
   locale: NumberLocale,
   edit: CellOverride | null = null,
   shown?: ShownGeneralText
 ): SheetState {
+  const { pkg, index } = opened;
   const at = selection.active;
   const part = xmlPartOf(pkg, entry.partName);
   const protection = part ? readSheetProtection(part.root) : null;
@@ -808,6 +823,8 @@ export function sheetState(
       part && !multi && !merged && !isOneCell(selection)
         ? (firstValueLost(part, boxOf(selection), edit ?? undefined) ?? null)
         : null,
+    // The report preview of the store; a workbook with no pivot table reads none.
+    pivotNotice: pivotNotice(opened, entry.name),
   };
 }
 

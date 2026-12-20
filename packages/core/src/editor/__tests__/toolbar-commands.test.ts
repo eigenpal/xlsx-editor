@@ -112,6 +112,7 @@ const readySnapshot = (): EditorSnapshot => ({
   status: 'ready',
   failure: null,
   partsPastLimit: [],
+  pivotNotice: null,
   themeColors: [],
   sheets: [],
   activeSheet: 0,

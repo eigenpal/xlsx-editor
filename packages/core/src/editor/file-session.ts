@@ -394,9 +394,11 @@ export function createWorkbookFileSession(
           // A save never commits a draft: the edit, its text, and the history stay.
           if (snapshot.editing) return { refused: 'edit-open' };
           const revision = store.revision;
-          // The bytes of the bound store, whatever the editor shows when the write ends.
+          // Capture the same save copy as editor.save(), also for recovery. A changed
+          // source can require x:pivotCacheDefinition/@invalid on that copy only
+          // (CT_PivotCacheDefinition, ECMA-376 Part 1, 18.10.1.67).
           const bytes = await runStepsInSlices(
-            saveXlsxSteps(store.package),
+            saveXlsxSteps(store.saveCopy()),
             hostElementOfEditor(editor)
           );
           // Made for this save and given away: the session takes it without another copy. A

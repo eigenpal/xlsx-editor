@@ -96,6 +96,8 @@ export {
   type WorkbookKind,
   type XlsxEditorOptions,
 } from './editor-model.ts';
+export type { PivotNotice } from './pivot-feedback.ts';
+export type { PivotStaleReason } from '../store/index.ts';
 export {
   loadSubstituteFonts,
   reportFontError,

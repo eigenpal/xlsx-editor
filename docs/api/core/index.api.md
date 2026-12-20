@@ -933,6 +933,7 @@ export interface EditorSnapshot {
     readonly modeRequests: number;
     readonly numberLocale: NumberLocale;
     readonly partsPastLimit: readonly PartPastLimit[];
+    readonly pivotNotice: PivotNotice | null;
     readonly protection: SheetProtection | null;
     readonly refusal: EditRefusal | null;
     readonly revision: number;
@@ -1825,6 +1826,19 @@ export type PatchHorizontal = (typeof PATCH_HORIZONTAL)[number];
 export type PatchVertical = (typeof PATCH_VERTICAL)[number];
 
 // @public
+export interface PivotNotice {
+    readonly count: number;
+    readonly kind: 'stale' | 'unavailable' | 'missing' | 'stored';
+    readonly name: string;
+    readonly otherStale: number;
+    readonly reason: PivotStaleReason | 'source-sheet-edited' | null;
+    readonly sheet: string;
+}
+
+// @public
+export type PivotStaleReason = 'cache-invalid' | 'source-edited' | 'source-formula' | 'output-edited';
+
+// @public
 export const pixelsToPoints: (pixels: number) => number;
 
 // @internal
@@ -2155,7 +2169,7 @@ export interface StatusNotice {
     // (undocumented)
     readonly brief: string;
     // (undocumented)
-    readonly id: 'stale' | 'protected' | 'conditionalHidden' | 'pastLimit' | 'viewWaits';
+    readonly id: 'stale' | 'pivot' | 'protected' | 'conditionalHidden' | 'pastLimit' | 'viewWaits';
     // (undocumented)
     readonly on: boolean;
     // (undocumented)
@@ -2175,6 +2189,12 @@ export const statusSlice: (s: EditorSnapshot) => {
     editDropped: boolean;
     numberLocale: NumberLocale;
     stale: boolean;
+    pivotKind: "missing" | "stale" | "stored" | "unavailable" | null;
+    pivotName: string;
+    pivotSheet: string;
+    pivotCount: number;
+    pivotReason: "source-sheet-edited" | PivotStaleReason | null;
+    pivotOtherStale: number;
     protected: boolean;
     conditionalHidden: boolean;
 };

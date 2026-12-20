@@ -303,12 +303,12 @@ export async function runAdapter(adapter: DialogAdapter): Promise<RunRow[]> {
 
 if (import.meta.main) {
   const argv = process.argv.slice(2);
-  const adapter = argv[0] === '--adapter' ? argv[1] : undefined;
-  if (argv.length !== 2 || !ADAPTERS.includes(adapter as DialogAdapter)) {
+  const adapter = ADAPTERS.find((name) => name === argv[1]);
+  if (argv.length !== 2 || argv[0] !== '--adapter' || adapter === undefined) {
     process.stderr.write('format-dialog: bad arguments\n');
     process.exit(2);
   }
-  runAdapter(adapter as DialogAdapter).then(
+  runAdapter(adapter).then(
     (rows) => {
       process.stdout.write(`${JSON.stringify({ schema: RUN_SCHEMA, adapter, rows })}\n`);
       process.exit(rows.some((r) => r.error !== null) ? 1 : 0);

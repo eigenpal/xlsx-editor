@@ -109,6 +109,18 @@ const FORMULA_CELL =
   'cell that holds a formula, and write the cells around an array formula or data table range ' +
   'in ranges that do not meet it.';
 
+/**
+ * The hint of `edit.unsupported-content`, which three store reasons give: a part that cannot be
+ * read (`unsupported-package`), a header cell of a table that would no longer store the name of
+ * its column (`table-header`; `x:tableColumn/@name`, `CT_TableColumn`, ECMA-376 Part 1,
+ * 18.5.1.3), and a table that the store cannot verify (`table-unverified`), such as a table list
+ * in an alternate form (ECMA-376 Part 3, 7.5).
+ */
+const UNSUPPORTED_CONTENT =
+  'The workbook holds content that this API cannot change, such as a part that cannot be ' +
+  'read, or the header row of a table, whose cells store the names of its columns. Leave that ' +
+  'content out of the write.';
+
 /** The hint of each open diagnostic. An open diagnostic is its own host detail. */
 const OPEN_HINTS: Readonly<Record<WorkbookOpenDiagnosticCode, string>> = {
   'open.zip-corrupt':
@@ -340,11 +352,9 @@ const DIAGNOSTICS: ReadonlyMap<string, XlsxEditorDiagnostic> = new Map(
         'edit.alternate-content',
         'The cell holds content in an alternate form that this API cannot rewrite.',
       ],
-      [
-        'unsupported-package',
-        'edit.unsupported-content',
-        'The workbook holds content that this API cannot change, such as a part that cannot be read.',
-      ],
+      ['unsupported-package', 'edit.unsupported-content', UNSUPPORTED_CONTENT],
+      ['table-header', 'edit.unsupported-content', UNSUPPORTED_CONTENT],
+      ['table-unverified', 'edit.unsupported-content', UNSUPPORTED_CONTENT],
       ...Object.entries(OPEN_HINTS).map(([code, hint]) => [code, code, hint] as const),
     ] as const
   ).map(([detail, code, hint]) => [detail, Object.freeze({ code, hint })])

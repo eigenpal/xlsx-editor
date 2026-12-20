@@ -129,6 +129,8 @@ const STORE_CODES: ReadonlyMap<string, XlsxEditorErrorCode> = new Map([
   ['shared-formula', 'NotSupported'],
   ['cell-alternate-content', 'NotSupported'],
   ['unsupported-package', 'NotSupported'],
+  ['table-header', 'NotSupported'],
+  ['table-unverified', 'NotSupported'],
   ['range-too-large', 'ResourceLimitExceeded'],
   ['history-limit', 'ResourceLimitExceeded'],
   ['stale-revision', 'StaleDocument'],

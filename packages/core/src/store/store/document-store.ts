@@ -78,6 +78,7 @@ import {
 } from './history-record.ts';
 import { partNamesOf } from '../structure/blockers.ts';
 import { touchedPartViolation } from './part-checks.ts';
+import { tableGuardRejection } from '../table-edit/header-guard.ts';
 import { reportListenerError } from './listener-error.ts';
 import { sameNode } from './calc.ts';
 import { carryRowFacts } from './row-fact-carry.ts';
@@ -671,6 +672,8 @@ export class WorkbookDocumentStore {
     const parts = changedParts(this.#pkg, r.pkg);
     const violation = touchedPartViolation(this.#pkg, r.pkg, parts, history);
     if (violation) return { ok: false, rejection: { code: 'invalid-part', detail: violation } };
+    const table = history ? undefined : tableGuardRejection(this.#pkg, r.pkg, parts);
+    if (table) return { ok: false, rejection: table };
     return { ok: true, pkg: r.pkg, parts, inverse: r.inverse, effects: r.effects };
   }
 

@@ -14,6 +14,17 @@
 // with only text has one reading: its text. The readings are built from the elements that exist,
 // with a depth limit and a limit on their number; past a limit the carrier has no readings, and
 // the check refuses it as text that it cannot read.
+//
+// One reader has one application configuration: the set of namespaces that it understands
+// (9.3). A `mc:Choice` is selected when each namespace that its `Requires` names (7.6) is in the
+// configuration and no `mc:Choice` before it is selected; the `mc:Fallback` (7.7) is selected
+// when no `mc:Choice` is. So each reading carries the condition on the configuration that gives
+// it, and two fragments join only when their conditions agree: two alternates that require one
+// namespace give the branches of one configuration, not every pair. A prefix resolves by the
+// declarations inside the carrier; a prefix that the carrier does not declare names the one
+// declaration in scope above it, so the prefix itself stands for it. Two such prefixes that
+// name one namespace count as two namespaces, which gives more readings and refuses more, never
+// fewer. An element of another namespace is read both ways: removed, or replaced by its content.
 
 import { NS } from '../package/namespaces.ts';
 import type { Element } from '../package/tree.ts';
@@ -22,52 +33,165 @@ import type { Element } from '../package/tree.ts';
 export const MAX_CARRIER_READINGS = 16;
 const MAX_DEPTH = 8;
 
-/** Each text of `options` after each text of `acc`, or undefined past the limit. */
-function joined(acc: readonly string[], options: readonly string[]): string[] | undefined {
-  const out: string[] = [];
-  for (const a of acc)
-    for (const o of options) {
-      const text = a + o;
-      if (out.includes(text)) continue;
-      if (out.length === MAX_CARRIER_READINGS) return undefined;
-      out.push(text);
-    }
+/** A condition on the configuration: each namespace key, and whether it is understood. */
+type When = ReadonlyMap<string, boolean>;
+const ALWAYS: When = new Map();
+
+/** One text that a reader takes, and the condition under which it takes it. */
+interface Reading {
+  readonly text: string;
+  readonly when: When;
+}
+
+/** The condition of both `a` and `b`, or undefined when they disagree. */
+function both(a: When, b: When): When | undefined {
+  if (a.size === 0) return b;
+  if (b.size === 0) return a;
+  const out = new Map(a);
+  for (const [key, understood] of b) {
+    const had = out.get(key);
+    if (had === undefined) out.set(key, understood);
+    else if (had !== understood) return undefined;
+  }
   return out;
 }
 
-/** The readings of the content of `el`, or undefined past a limit. */
-function readingsOf(el: Element, depth: number): string[] | undefined {
-  let acc: string[] = [''];
-  for (const n of el.children) {
-    let options: string[] | undefined;
-    if (n.type === 'text') options = [n.value];
-    else if (depth >= MAX_DEPTH) return undefined;
-    else if (n.ns === NS.mc && n.local === 'AlternateContent') {
-      // One branch. The `mc:Fallback` is selected when no `mc:Choice` is (9.3), so only an
-      // `mc:AlternateContent` with no `mc:Fallback` can give nothing.
-      options = [];
-      let fallback = false;
-      for (const b of n.children) {
-        if (b.type !== 'element' || b.ns !== NS.mc) continue;
-        if (b.local !== 'Choice' && b.local !== 'Fallback') continue;
-        if (b.local === 'Fallback') fallback = true;
-        const inner = readingsOf(b, depth + 1);
-        if (!inner) return undefined;
-        options = [...new Set([...options, ...inner])];
-        if (options.length > MAX_CARRIER_READINGS) return undefined;
-      }
-      if (!fallback && !options.includes('')) options.push('');
+/** Distinct readings, at most {@link MAX_CARRIER_READINGS}. */
+class Readings {
+  readonly list: Reading[] = [];
+  private readonly seen = new Set<string>();
+  /** Adds `r`; false past the limit. */
+  add(r: Reading): boolean {
+    const id = `${r.text}\u0000${[...r.when]
+      .map(([k, v]) => `${v ? '+' : '-'}${k}`)
+      .sort()
+      .join('\u0000')}`;
+    if (this.seen.has(id)) return true;
+    if (this.list.length === MAX_CARRIER_READINGS) return false;
+    this.seen.add(id);
+    this.list.push(r);
+    return true;
+  }
+}
+
+/** The prefixes in scope inside `el`: each one's namespace key. */
+function scopeOf(el: Element, scope: ReadonlyMap<string, string>): ReadonlyMap<string, string> {
+  if (el.nsDecls.length === 0) return scope;
+  const out = new Map(scope);
+  for (const d of el.nsDecls) out.set(d.prefix, `namespace ${d.uri}`);
+  return out;
+}
+
+/** The namespace keys that the `Requires` of a `mc:Choice` names, or undefined for none. */
+function requires(choice: Element, scope: ReadonlyMap<string, string>): string[] | undefined {
+  const value = choice.attrs.find((a) => a.ns === '' && a.local === 'Requires')?.value;
+  const prefixes = value?.split(/[ \t\r\n]+/).filter(Boolean) ?? [];
+  if (prefixes.length === 0) return undefined;
+  return prefixes.map((p) => scope.get(p) ?? `prefix ${p}`);
+}
+
+/**
+ * The conditions of `none`, under which no earlier `mc:Choice` is selected, narrowed by one more
+ * `mc:Choice` that requires `keys`: some namespace of `keys` is not understood. Undefined past
+ * the limit.
+ */
+function narrowed(none: readonly When[], keys: readonly string[]): When[] | undefined {
+  const next = new Readings();
+  for (const w of none)
+    for (const key of keys) {
+      const when = both(w, new Map([[key, false]]));
+      if (when && !next.add({ text: '', when })) return undefined;
+    }
+  return next.list.map((r) => r.when);
+}
+
+/** The conditions of `none` that also understand each namespace of `keys`. */
+function selecting(none: readonly When[], keys: readonly string[]): When[] {
+  const need: When = new Map(keys.map((k) => [k, true]));
+  const out: When[] = [];
+  for (const w of none) {
+    const when = both(w, need);
+    if (when) out.push(when);
+  }
+  return out;
+}
+
+/**
+ * The readings of an `mc:AlternateContent`, or undefined past a limit. One running list holds
+ * the conditions under which no `mc:Choice` so far is selected, narrowed once for each
+ * `mc:Choice`, so the work for each branch is bounded by the limit on readings. A branch that no
+ * condition selects (a repeat of an earlier `mc:Choice`) is skipped, with its content unread.
+ */
+function alternateReadings(
+  alt: Element,
+  depth: number,
+  outer: ReadonlyMap<string, string>
+): Reading[] | undefined {
+  const scope = scopeOf(alt, outer);
+  const out = new Readings();
+  let none: When[] = [ALWAYS];
+  let fallback = false;
+  for (const b of alt.children) {
+    if (b.type !== 'element' || b.ns !== NS.mc) continue;
+    if (b.local !== 'Choice' && b.local !== 'Fallback') continue;
+    const inner = scopeOf(b, scope);
+    let conditions: When[];
+    let keys: string[] | undefined;
+    if (b.local === 'Choice') {
+      keys = requires(b, inner);
+      if (!keys) return undefined;
+      conditions = selecting(none, keys);
     } else {
+      fallback = true;
+      conditions = none;
+    }
+    if (conditions.length > 0) {
+      const content = readingsOf(b, depth + 1, inner);
+      if (!content) return undefined;
+      for (const c of conditions)
+        for (const r of content) {
+          const when = both(c, r.when);
+          if (when && !out.add({ text: r.text, when })) return undefined;
+        }
+      if (keys) {
+        const next = narrowed(none, keys);
+        if (!next) return undefined;
+        none = next;
+      }
+    }
+  }
+  // With no `mc:Fallback`, a reader that selects no `mc:Choice` takes nothing.
+  if (!fallback) for (const when of none) if (!out.add({ text: '', when })) return undefined;
+  return out.list;
+}
+
+/** The readings of the content of `el`, or undefined past a limit. */
+function readingsOf(
+  el: Element,
+  depth: number,
+  scope: ReadonlyMap<string, string>
+): Reading[] | undefined {
+  let acc: Reading[] = [{ text: '', when: ALWAYS }];
+  for (const n of el.children) {
+    let options: Reading[] | undefined;
+    if (n.type === 'text') options = [{ text: n.value, when: ALWAYS }];
+    else if (depth >= MAX_DEPTH) return undefined;
+    else if (n.ns === NS.mc && n.local === 'AlternateContent')
+      options = alternateReadings(n, depth, scope);
+    else {
       // An element in another namespace, removed or unwrapped. An element in SpreadsheetML is
       // not valid here; it is read both ways too, so that no text of it is lost.
-      const inner = readingsOf(n, depth + 1);
-      if (!inner) return undefined;
-      options = [...new Set(['', ...inner])];
+      const inner = readingsOf(n, depth + 1, scopeOf(n, scope));
+      options = inner && [{ text: '', when: ALWAYS }, ...inner];
     }
-    if (options.length > MAX_CARRIER_READINGS) return undefined;
-    const next = joined(acc, options);
-    if (!next) return undefined;
-    acc = next;
+    if (!options) return undefined;
+    const next = new Readings();
+    for (const a of acc)
+      for (const o of options) {
+        const when = both(a.when, o.when);
+        if (when && !next.add({ text: a.text + o.text, when })) return undefined;
+      }
+    acc = next.list;
   }
   return acc;
 }
@@ -80,7 +204,12 @@ function readingsOf(el: Element, depth: number): string[] | undefined {
 export function carrierReadings(el: Element): readonly string[] | undefined {
   let text = '';
   for (const n of el.children) {
-    if (n.type !== 'text') return readingsOf(el, 0);
+    if (n.type !== 'text') {
+      const readings = readingsOf(el, 0, scopeOf(el, new Map()));
+      if (!readings) return undefined;
+      const texts = [...new Set(readings.map((r) => r.text))];
+      return texts.length > MAX_CARRIER_READINGS ? undefined : texts;
+    }
     text += n.value;
   }
   return [text];

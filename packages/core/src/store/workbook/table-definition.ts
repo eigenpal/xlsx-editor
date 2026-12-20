@@ -27,6 +27,7 @@ import { NS } from '../package/namespaces.ts';
 import { decodeXstring } from './xstring.ts';
 import { countTableWork } from './table-work.ts';
 import { BoundedWeakCache } from './table-cache.ts';
+import { listAmbiguity } from '../table-edit/list-children.ts';
 import type {
   FilterColumnInfo,
   FilterCriterion,
@@ -652,6 +653,50 @@ export function tablePartNames(part: PackagePart): readonly string[] {
 }
 
 /**
+ * Where a table part puts its table: the range, the zero-based row of its header row (the last
+ * row of `@headerRowCount` rows, the one that shows the column names, `CT_TableColumn`, 18.5.1.3),
+ * and its `@displayName`. Kept weakly with the part object as the names are, so the table guard of
+ * the store (`table-edit/header-guard.ts`) finds the header rows of a sheet after an edit without
+ * a definition read, also past the capacity of the cache. Each place is a few numbers and the
+ * display name, so it never holds more than the part bytes.
+ */
+export interface TablePlace {
+  readonly displayName: string;
+  readonly range: TableRange;
+  readonly headerRow: number | undefined;
+  /** `@id` (unique among the tables of the workbook), when valid. */
+  readonly id: number | undefined;
+  /**
+   * Why the columns of the table can depend on the consumer: Markup Compatibility content among
+   * the children of `x:table` or `x:tableColumns` (`listAmbiguity`). The index reads only the
+   * plain `x:tableColumn` children, so a guard cannot compare such a header row.
+   */
+  readonly ambiguous: string | undefined;
+}
+
+const places = new WeakMap<object, TablePlace | null>();
+
+function placeOf(d: TableDefinition, root: Element | undefined): TablePlace | null {
+  if (!d.table || !root) return null;
+  const columns = child(root, 'x:tableColumns');
+  return Object.freeze({
+    displayName: d.table.displayName,
+    range: d.table.range,
+    headerRow: d.table.headerRows?.[1],
+    id: d.table.id,
+    ambiguous: listAmbiguity(root) ?? (columns ? listAmbiguity(columns) : undefined),
+  });
+}
+
+/** The place of the table of a table part, read once for each part object; null: no table. */
+export function tablePartPlace(part: PackagePart): TablePlace | null {
+  const hit = places.get(part);
+  if (hit !== undefined) return hit;
+  tableDefinition(part);
+  return places.get(part) ?? null;
+}
+
+/**
  * The definition of a table part. A part that does not parse, passes a limit of the XML reader,
  * or has a root other than `x:table` in the SpreadsheetML namespace is `unreadable-part`.
  *
@@ -679,6 +724,7 @@ export function tableDefinition(part: PackagePart): TableDefinition {
       : UNREADABLE;
   cache.set(key, definition, definition.charge);
   names.set(key, definition.rawNames);
+  places.set(key, placeOf(definition, root));
   return definition;
 }
 

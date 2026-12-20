@@ -117,6 +117,10 @@ export async function inspectReads(root: string, options: Options) {
     const calcFlagChecks = await calcFlag(head, browser);
     evidence.push(...calcFlagChecks.records);
     errors.push(...calcFlagChecks.errors);
+    const { runChecks: tableOps } = await import('../action-owners/table-ops/index.ts');
+    const tableOpChecks = await tableOps(head, browser);
+    evidence.push(...tableOpChecks.records);
+    errors.push(...tableOpChecks.errors);
     // The number format dialog routes run in a browser, one adapter at a time, before the route
     // suite starts its own page servers on the same ports.
     const { runChecks: formatDialog } = await import('../action-owners/format-dialog/index.ts');
@@ -138,6 +142,14 @@ export async function inspectReads(root: string, options: Options) {
     const clipboardChecks = await clipboard(head, browser);
     evidence.push(...clipboardChecks.records);
     errors.push(...clipboardChecks.errors);
+    // The cell text changes: the stored value and the string item of a cell, the number format
+    // dialog preview, and the cell editor dispose. A group of its own, as the clipboard group is:
+    // its core checks run on every call, and its adapter hosts only with `browser`, each in a
+    // child process with its own DOM.
+    const { runChecks: cellText } = await import('../action-owners/cell-text/index.ts');
+    const cellTextChecks = await cellText(head, browser);
+    evidence.push(...cellTextChecks.records);
+    errors.push(...cellTextChecks.errors);
   }
   if (browser) {
     const { browserEvidence } = await import('./browser-evidence.ts');

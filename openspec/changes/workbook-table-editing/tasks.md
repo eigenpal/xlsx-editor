@@ -5,7 +5,7 @@
 
 ## 2. Basic editing
 
-- [ ] 2.1 Add create, resize, append, rename, delete and conversion operations with structural blockers.
+- [x] 2.1 Add create, resize, append, rename, delete and conversion operations with structural blockers.
 - [ ] 2.2 Add multi-key sorting and typed movement of whole records.
 - [ ] 2.3 Add filters, distinct menus, visibility reasons, clear and reapply.
 - [ ] 2.4 Connect validation, calculated columns, totals, chart invalidation and conditional formatting.

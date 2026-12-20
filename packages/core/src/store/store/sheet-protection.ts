@@ -65,6 +65,7 @@ import { formatCellRef } from '../cell-ref.ts';
 import { clearsValue, rangeBounds, type RangeBox } from './clear-range.ts';
 import type { HistoryOp, OpRejection, StructuralOpName, WorkbookOp } from './ops.ts';
 import { countRefusedWrite } from '../structure/move-work.ts';
+import { isTableOp } from '../table-edit/table-op-names.ts';
 
 // Defined as `true` in the package build, so each work count below is dead code there
 // (`work-probe.ts`).
@@ -432,6 +433,9 @@ function refusalOf(pkg: XlsxPackage, op: WorkbookOp, reads: ProtectionReads): Op
   const protection = reads.protection(part);
   if (!protection) return null;
   const name = entry!.name;
+  // A table op changes what owns the cells of the sheet (`table-edit/apply.ts`), so no
+  // permission of `x:sheetProtection` allows it on a protected sheet.
+  if (isTableOp(op)) return locked(name, `${op.op} is not allowed`, 'structure');
   const permit = Object.hasOwn(STRUCTURE_PERMIT, op.op)
     ? STRUCTURE_PERMIT[op.op as StructuralOpName]
     : undefined;

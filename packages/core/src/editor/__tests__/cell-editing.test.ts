@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { Window } from 'happy-dom';
 import { strFromU8, unzipSync, zipSync } from 'fflate';
 import { buildXlsx, c, row } from '../../../../../scripts/fixtures/builder.ts';
+import { fruitWorkbook } from '../../store/__tests__/table-edit-helpers.ts';
 import { fixtureFile } from '../../../../../scripts/fixtures/catalog.ts';
 import {
   createXlsxEditor,
@@ -490,9 +491,16 @@ describe('the cell editor', () => {
     expect(input.value).toBe('=SUM(A1');
     expect(snap.refusal?.code).toBe('unreadable-formula');
     expect(live.textContent).toBe('editing.refused.unreadable-formula');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    const reason = input.getAttribute('aria-describedby')!;
+    expect(input.ownerDocument.getElementById(reason)?.textContent).toBe(live.textContent);
     expect(snap.canUndo).toBe(false);
     expect(content(viewer)).toBe('1');
     input.value = '=SUM(A1)';
+    input.dispatchEvent(new input.ownerDocument.defaultView!.Event('input'));
+    expect(input.hasAttribute('aria-invalid')).toBe(false);
+    expect(input.hasAttribute('aria-describedby')).toBe(false);
+    expect(input.ownerDocument.getElementById(reason)).toBeNull();
     key(input, 'Enter');
     expect(viewer.snapshot().refusal).toBeNull();
     expect(viewer.snapshot().editing).toBe(false);
@@ -707,6 +715,34 @@ describe('the content revision and the workbook kind', () => {
     viewer.setNumberLocale({ decimal: ',', group: '.' });
     expect(viewer.enterValue('2,5').ok).toBe(true);
     expect(content(viewer)).toBe('2,5');
+  });
+
+  test('a save with a pending table header edit explains how to recover', async () => {
+    const { viewer, live } = await mount(buildXlsx(fruitWorkbook()));
+    viewer.select({ row: 0, col: 1 });
+    expect(viewer.beginEdit('Stock', 'enter').ok).toBe(true);
+    expect(await viewer.saveInTasks()).toBeNull();
+    expect(viewer.snapshot()).toMatchObject({
+      editing: true,
+      refusal: { code: 'table-header', command: 'save' },
+    });
+    expect(live.textContent).toBe('editing.saveRefused.table-header');
+    viewer.cancelEdit();
+    expect(content(viewer)).toBe('Qty');
+    expect(viewer.save()).not.toBeNull();
+  });
+
+  test('an ambiguous table list keeps the draft and explains the failed save', async () => {
+    const list = '<tableParts count="1"><tablePart r:id="rIdT1"/></tableParts>';
+    const tableParts = `<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:u="urn:optional"><mc:Choice Requires="u">${list}</mc:Choice><mc:Fallback>${list}</mc:Fallback></mc:AlternateContent>`;
+    const { viewer, live } = await mount(buildXlsx(fruitWorkbook({ tableParts })));
+    viewer.select({ row: 0, col: 1 });
+    expect(viewer.beginEdit('Stock', 'enter').ok).toBe(true);
+    expect(viewer.save()).toBeNull();
+    expect(live.textContent).toBe('editing.saveRefused.table-unverified');
+    expect(viewer.snapshot()).toMatchObject({ editing: true, editText: 'Stock' });
+    viewer.cancelEdit();
+    expect(content(viewer)).toBe('Qty');
   });
 
   test('a good save clears an older refusal from the snapshot and the strip', async () => {

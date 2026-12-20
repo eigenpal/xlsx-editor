@@ -7,9 +7,10 @@
 // structural ops of design D4 (insert and delete of rows and columns) against that range, at five
 // insert places and seven delete places (nine named places in all); the ops that a paste, a copy,
 // a cut and a clear write (`setCellValue`, `clearValues`, `clearFormats`, `setCellFormatIndex`);
-// a merge; and undo and redo. The typed ops of the store have no sort, no table resize, no fill,
-// no range move and no cut that carries metadata. The map lists them as absent, runs nothing for
-// them and claims nothing about them.
+// a merge; and undo and redo. The typed ops of the store have no sort, no fill, no range move
+// and no cut that carries metadata. The map lists them as absent, runs nothing for them and
+// claims nothing about them. A table resize is a typed table op (`table-edit/apply.ts`) that
+// moves no row or column; its own tests cover it.
 //
 // Elements and parts (ECMA-376 Part 1): `x:table` (`CT_Table`, 18.5.1.2) with `x:tableColumn`
 // (`CT_TableColumn`, 18.5.1.3), through `x:tablePart` (`CT_TablePart`, 18.3.1.94); `x:autoFilter` (`CT_AutoFilter`, 18.3.1.2); `x:sortState` (`CT_SortState`,
@@ -187,13 +188,7 @@ export const MOVED_CORNERS: Readonly<Record<'insert' | 'delete', Partial<Record<
  * The movements that no typed op of the store performs. No name here is a `WorkbookOp` (a type
  * check in the test), and the map runs nothing for them.
  */
-export const ABSENT_MOVEMENTS = [
-  'sort',
-  'resizeTable',
-  'fill',
-  'cutWithMetadata',
-  'moveRange',
-] as const;
+export const ABSENT_MOVEMENTS = ['sort', 'fill', 'cutWithMetadata', 'moveRange'] as const;
 
 // ---------------------------------------------------------------- metadata
 

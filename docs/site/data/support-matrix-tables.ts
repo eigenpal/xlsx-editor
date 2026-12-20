@@ -32,6 +32,28 @@ export const TABLE_FEATURES: readonly SupportFeature[] = [
     },
   },
   {
+    id: 'editing.table-operations',
+    name: 'Table operations in the workbook store',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'A host can create a table with headers, resize it, append empty rows or rename the table or a column. Conversion keeps the cells. Deletion requires confirmation and clears the values. The store refuses a direct header edit and changes that can alter unresolved references. These operations have no connected session command or toolbar control.',
+    docsLink: '/docs/table-editing',
+    evidence: {
+      tests: [
+        `${CORE}/store/__tests__/table-edit-ops.test.ts`,
+        `${CORE}/store/__tests__/table-edit-preserve.test.ts`,
+        `${CORE}/store/__tests__/table-edit-guard.test.ts`,
+        `${CORE}/store/__tests__/table-edit-validate-headers.test.ts`,
+        `${CORE}/store/__tests__/table-edit-reference-moves.test.ts`,
+        `${CORE}/store/__tests__/table-edit-reference-groups.test.ts`,
+        `${CORE}/store/__tests__/table-edit-wrapped-carriers.test.ts`,
+        `${CORE}/store/__tests__/table-edit-header-formats.test.ts`,
+        'packages/server/src/workbook-command/__tests__/decode.test.ts',
+      ],
+    },
+  },
+  {
     id: 'save.pivot-tables',
     name: 'Pivot tables',
     category: 'save',

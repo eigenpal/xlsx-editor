@@ -322,7 +322,7 @@ function sameParts(pkg: XlsxPackage, hit: CacheEntry): boolean {
  * spaces, a run of spaces is one space, and the ends have none. The `@Id` of a `Relationship` is
  * an `xsd:ID` (ECMA-376 Part 2, 6.5.3.4), so `" rIdT1 "` is the id `rIdT1`.
  */
-function collapseId(raw: string): string {
+export function collapseId(raw: string): string {
   let out = '';
   let space = false;
   for (let k = 0; k < raw.length; k += 1) {

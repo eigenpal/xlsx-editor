@@ -10,9 +10,9 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // A formula is an `x:f` (`CT_CellFormula`, ECMA-376 Part 1, 18.3.1.40) of a cell (`x:c`,
 // `CT_Cell`, 18.3.1.4) in a row (`x:row`, 18.3.1.73) of `x:sheetData` (18.3.1.80). The source
 // reads the cells of the sheet index of the snapshot (`sheetIndexOf`), and only those: it gives
-// the direct `x:f` of each indexed cell, and the `x:f` of each branch of an `mc:AlternateContent`
-// child of the cell (`wrappedFormulas` of core; Part 3, 7.5). Any other `x:f` of the part is a
-// formula that the source cannot see:
+// the first direct `x:f` of each indexed cell. Otherwise it reads the first available
+// `mc:AlternateContent` branch (`wrappedFormula` of core, Part 3, 7.5). Other formula
+// elements still block a claim of completeness. These include
 // - one in a cell or a row that the index skips, such as a row whose `r` the index does not
 //   read (`CT_Row/@r` is an `xsd:unsignedInt`, which admits leading zeros; the index reads
 //   seven digits at most);
@@ -26,7 +26,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // at most once while it does not change. It reads only elements that the bounded parse made.
 import {
   NS,
-  wrappedFormulas,
+  wrappedFormula,
   xmlPartOf,
   type Element,
   type SheetIndex,
@@ -57,14 +57,16 @@ function* unseenSteps(root: Element, index: SheetIndex | undefined): Generator<v
   if (index && index.root === root)
     for (const { el } of index.cells.values()) {
       yield;
+      let source: Element | undefined;
       for (const f of el.children) {
         yield;
-        if (isSml(f, 'f')) seen.add(f);
+        if (isSml(f, 'f')) {
+          source = f;
+          break;
+        }
       }
-      for (const f of wrappedFormulas(el)) {
-        yield;
-        seen.add(f);
-      }
+      source ??= wrappedFormula(el);
+      if (source) seen.add(source);
     }
   let unseen = false;
   const stack: Element[] = [root];

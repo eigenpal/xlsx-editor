@@ -9,9 +9,12 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 import { describe, expect, spyOn, test } from 'bun:test';
 import { zipSync } from 'fflate';
 import { buildXlsx, c, row } from '../../../../scripts/fixtures/builder.ts';
+import { TABLE_CONTENT_TYPE } from '../../../../scripts/fixtures/table-cases.ts';
 import { XlsxEditor, type XlsxEditorServerRuntime } from '../index.ts';
 import { resetDevWarnings } from '../runtime/dev-warnings.ts';
 import { expectNoEcho, expectRefusal, expectThrows, sampleWorkbook } from './support.ts';
+
+const TABLE_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/table';
 
 async function open(bytes = sampleWorkbook()): Promise<XlsxEditorServerRuntime> {
   return XlsxEditor.createServer(bytes);
@@ -231,6 +234,75 @@ describe('writing', () => {
       'InvalidArgument',
       'write.text-too-long'
     );
+  });
+
+  test('a write that changes a header cell of a table is refused', async () => {
+    const MC = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
+    const list = '<tableParts count="1"><tablePart r:id="rIdT1"/></tableParts>';
+    const tableXml =
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+      '<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="1" ' +
+      'name="Fruit" displayName="Fruit" ref="A1:B3"><autoFilter ref="A1:B3"/>' +
+      '<tableColumns count="2"><tableColumn id="1" name="Item"/><tableColumn id="2" name="Qty"/>' +
+      '</tableColumns></table>';
+    const withTable = (tableParts: string) =>
+      open(
+        buildXlsx({
+          sheets: [
+            {
+              name: 'Data',
+              rows:
+                row(1, [c('A1', 'Item'), c('B1', 'Qty')]) +
+                row(2, [c('A2', 'Apples'), c('B2', 3)]) +
+                row(3, [c('A3', 'Pears'), c('B3', 5)]),
+              afterPageSetup: tableParts,
+              rels: [['rIdT1', TABLE_REL, '../tables/table1.xml']],
+            },
+          ],
+          extraParts: [
+            ['xl/tables/table1.xml', TABLE_CONTENT_TYPE, new TextEncoder().encode(tableXml)],
+          ],
+        })
+      );
+    // A header cell shows the name of its column (`x:tableColumn/@name`, ECMA-376 Part 1,
+    // 18.5.1.3), and this API does not rename columns.
+    const plain = await withTable(list);
+    await expectRefusal(
+      edit(plain, 'A1:B1', (range) => {
+        range.values = [['Name', null]];
+      }),
+      'NotSupported',
+      'edit.unsupported-content'
+    );
+    expect(await valuesOf(plain, 'Data', 'A1:B3')).toEqual([
+      ['Item', 'Qty'],
+      ['Apples', 3],
+      ['Pears', 5],
+    ]);
+    await edit(plain, 'B2', (range) => {
+      range.values = [[4]];
+    });
+    expect(await valuesOf(plain, 'Data', 'B2')).toEqual([[4]]);
+    // A table list in an alternate form (ECMA-376 Part 3, 7.5) cannot be verified, so a write
+    // to a header cell of its table is refused, and a write of records passes.
+    const wrapped = await withTable(
+      `<mc:AlternateContent xmlns:mc="${MC}"><mc:Fallback>${list}</mc:Fallback></mc:AlternateContent>`
+    );
+    await expectRefusal(
+      edit(wrapped, 'A1', (range) => {
+        range.values = [['Name']];
+      }),
+      'NotSupported',
+      'edit.unsupported-content'
+    );
+    await edit(wrapped, 'B3', (range) => {
+      range.values = [[6]];
+    });
+    expect(await valuesOf(wrapped, 'Data', 'A1:B3')).toEqual([
+      ['Item', 'Qty'],
+      ['Apples', 3],
+      ['Pears', 6],
+    ]);
   });
 
   test('a write after another run changed the workbook refuses with StaleDocument', async () => {

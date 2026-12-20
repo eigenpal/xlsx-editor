@@ -82,6 +82,8 @@ A write back of loaded values can be refused. A read gives stored text as a stri
 
 A write to a cell that the worksheet protection (`x:sheetProtection`, ECMA-376 Part 1, 18.3.1.85) locks is refused with `NotSupported` and `edit.locked`.
 
+A table (`x:table`, ECMA-376 Part 1, 18.5.1.2) shows the name of each column in its header row (`x:tableColumn/@name`, 18.5.1.3). A write that changes a header cell to other text is refused with `NotSupported` and `edit.unsupported-content`, because the API does not rename table columns. A write to a header cell of a table that the editor cannot verify, such as a table list in an alternate form (ECMA-376 Part 3, 7.5), is refused the same way. Leave the header cells out of the write, or give `null` for them.
+
 A merged range (`x:mergeCell`, ECMA-376 Part 1, 18.3.1.54) shows only its top-left cell. A write of a value to another cell of a merged range is refused with `NotSupported` and `write.merged-cell`, because the merge hides that cell. Write the value to the top-left cell, and give `null` or `""` for the other cells.
 
 A set makes the loaded value of that property out of date. Until the next load and sync, a read of it throws `PropertyNotLoaded`.

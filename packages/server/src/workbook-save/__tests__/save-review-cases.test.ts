@@ -22,6 +22,7 @@ import { buildXlsx, row } from '../../../../../scripts/fixtures/builder.ts';
 import { createResultLedger } from '../../workbook-results/ledger';
 import type { ResultLedger } from '../../workbook-results/ledger';
 import type { SuppliedResult } from '../../workbook-results/types';
+import { snapshotCellSource } from '../../workbook-source/sheet-reader';
 import { readStoredPage } from '../../workbook-source/read-pages';
 import { openWorkbookSnapshot } from '../../workbook-source/snapshot';
 import {
@@ -173,6 +174,32 @@ describe('a formula that the source does not give', () => {
         snapshot: { calc: { fullCalcOnLoad: true, calcCompleted: false } },
       });
     });
+
+  test('an additional formula in a wrapper keeps the sheet incomplete', () => {
+    const extra = processed('<f>A3+7</f>');
+    const { w, l } = edited(inputs(B1.replace('</c>', extra + '</c>')));
+    expect(l.saveFacts().pending).toBe(true);
+    // The competing formula prevents the reader from proving either source.
+    const g = calculate(l, []);
+    expect(g.sheets[0]!.complete).toBe(false);
+    const copy = saveWorkbookCopy(w, l, stale);
+    expect(saved(copy)).toMatchObject({ incomplete: true });
+    expect(part(copy, '/xl/worksheets/sheet1.xml')).toContain('<f>A3+7</f>');
+  });
+
+  test('a snapshot cannot pair a choice formula with the value of a processed fallback', () => {
+    const choice = '<mc:Choice Requires="u"><f>40+2</f><v>42</v></mc:Choice>';
+    const fallback = processed('<f>2+3</f><v>5</v>');
+    const body = `<mc:AlternateContent ${mc}>${choice}<mc:Fallback>${fallback}</mc:Fallback></mc:AlternateContent>`;
+    const { w, l } = edited(inputs(`<c r="B1">${body}</c>`));
+    const s = w.view()!.snapshot!;
+    expect(snapshotCellSource(s)!.cell('Inputs', 0, 1)?.kind).not.toBe('formula');
+    expect(l.saveFacts().pending).toBe(true);
+    const copy = saveWorkbookCopy(w, l, stale);
+    expect(saved(copy)).toMatchObject({ incomplete: true });
+    for (const result of ['<f>2+3</f><v>5</v>', '<f>40+2</f><v>42</v>'])
+      expect(part(copy, '/xl/worksheets/sheet1.xml')).toContain(result);
+  });
 
   test('an unattended plain save asks for a calculation', () => {
     const { w, l } = edited(inputs(`<c r="B1">${processed('<f>A3+1</f>')}<v>1</v></c>`));

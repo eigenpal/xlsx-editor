@@ -199,6 +199,17 @@ export const EDIT_REFUSAL_CODES = [
   'go-to-reference',
   'go-to-name',
   'go-to-sheet',
+  'table-name-invalid',
+  'table-name-taken',
+  'table-headers-invalid',
+  'table-header',
+  'table-overlap',
+  'table-range-invalid',
+  'table-unknown',
+  'table-unverified',
+  'table-reference',
+  'table-destructive',
+  'unsupported-op',
 ] as const;
 
 /**
@@ -397,6 +408,8 @@ export const SAVE_REFUSAL_CODES = [
   'stale-revision',
   'history-limit',
   'save-failed',
+  'table-header',
+  'table-unverified',
 ] as const satisfies readonly EditRefusalCode[];
 
 const SAVE_CODES: ReadonlySet<EditRefusalCode> = new Set(SAVE_REFUSAL_CODES);

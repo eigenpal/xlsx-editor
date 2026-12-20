@@ -38,6 +38,13 @@ const CLASSES: { readonly [K in HistoryOp['op']]: OperationClass } = {
   deleteRows: 'unsupported',
   insertColumns: 'unsupported',
   deleteColumns: 'unsupported',
+  createTable: 'unsupported',
+  resizeTable: 'unsupported',
+  appendTableRows: 'unsupported',
+  renameTable: 'unsupported',
+  renameTableColumn: 'unsupported',
+  convertTableToRange: 'unsupported',
+  deleteTable: 'unsupported',
   // Inverse operations: the store builds them for its own history.
   restoreRow: 'internal',
   restoreStyles: 'internal',

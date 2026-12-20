@@ -6,7 +6,7 @@ import type { Owner, Phase, Unit } from '../action/schema';
 import type { Variant } from './session';
 
 // Counter name, owner, caller, phase and unit are fixed before the first observation.
-const metrics = {
+export const metrics = {
   drafts: ['editor', 'grid.input', 'draft', 'call'],
   commands: ['editor', 'grid.enter', 'dispatch', 'call'],
   'pending-layouts': ['editor', 'grid.pending', 'paint', 'call'],
@@ -37,9 +37,12 @@ const metrics = {
   'send-bytes': ['editor', 'transport.send', 'transfer', 'byte'],
 } as const satisfies Record<string, readonly [Owner, string, Phase, Unit]>;
 
-export function sample(variant: Variant, digest: string) {
+export function sample(variant: Variant, digest: string, clock: () => number) {
   const name = 'input.connected';
+  // Timestamp the work and its lifecycle transition at the same boundary.
+  let stamp: number | undefined;
   const collector = createActionCollector({
+    clock: () => stamp ?? clock(),
     maxEvents: 512,
     maxBytes: 64 * 1024,
     run: {
@@ -57,15 +60,10 @@ export function sample(variant: Variant, digest: string) {
   const root = collector.startAction(name);
   const generations = new Map<number, number>();
   const callers = new Set<string>();
-  function work(
-    action: number,
-    counter: keyof typeof metrics,
-    count: number,
-    durationMs?: number,
-    cause?: number
-  ) {
+  function begin(action: number, counter: keyof typeof metrics, cause?: number) {
     const [owner, caller, phase, unit] = metrics[counter];
     callers.add(caller);
+    const at = (stamp = clock());
     const span = collector.openSpan(action, {
       owner,
       generation: generations.get(action) ?? 0,
@@ -74,9 +72,21 @@ export function sample(variant: Variant, digest: string) {
       mode: phase === 'draft' ? 'draft' : 'committed',
       causes: cause === undefined ? [] : [cause],
     });
-    collector.work(span, counter, unit, count, { durationMs });
-    collector.closeSpan(span);
-    return span;
+    stamp = undefined;
+    return {
+      span,
+      end(count = 1, timed = true) {
+        stamp = clock();
+        const durationMs = timed ? stamp - at : undefined;
+        collector.work(span, counter, unit, count, { durationMs });
+        collector.closeSpan(span);
+        stamp = undefined;
+        return span;
+      },
+    };
+  }
+  function work(action: number, counter: keyof typeof metrics, count: number) {
+    return begin(action, counter).end(count, false);
   }
   function finish() {
     collector.endAction(root, 'completed');
@@ -106,6 +116,7 @@ export function sample(variant: Variant, digest: string) {
   }
   return {
     root,
+    begin,
     work,
     finish,
     start: (kind: string, revision: number, contributor?: number) => {

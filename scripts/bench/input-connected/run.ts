@@ -12,11 +12,50 @@ import { hostMessage } from '../../../packages/core/src/editor/connection/valida
 import type { PageMessage } from '../../../packages/core/src/editor/connection/types';
 import { ActionHarness, measureAction } from '../action-cases/harness';
 import { sample } from './report';
+import { Trace } from './trace';
+import { checkJoined } from './check';
 import { distant, session, type Variant } from './session';
 
 type Session = Awaited<ReturnType<typeof session>>;
 type Sample = ReturnType<typeof sample>;
-const now = () => performance.now();
+// Each handoff closes its own span before the next one opens. An input may arrive
+// between these handoffs. Recording all spans at the final paint would lose that order.
+function manualSpans(
+  report: Sample,
+  action: number,
+  paused: boolean
+): NonNullable<Trace['boundary']> {
+  const next = report.begin;
+  let span = next(action, 'requests');
+  const expected = [
+    'arrive',
+    'admit',
+    'execute',
+    'publish',
+    'reply',
+    'current',
+    'encode',
+    'decode',
+    'layout',
+  ];
+  return (step, count) => {
+    assert.equal(step, expected.shift(), 'calculation handoff');
+    if (step === 'admit' && !paused) return;
+    const cause = span.end(count);
+    if (step === 'layout') return;
+    const counters = {
+      arrive: 'attempts',
+      admit: 'holds',
+      execute: 'evaluations',
+      publish: 'publications',
+      reply: 'replies',
+      current: 'views',
+      encode: 'decoded-pages',
+      decode: 'result-layouts',
+    } as const;
+    span = next(action, counters[step], cause);
+  };
+}
 
 // The same observer checks the real delayed page and the small faulty reader in the test.
 export async function checkLate(probe: {
@@ -33,9 +72,15 @@ export async function checkLate(probe: {
   assert(!probe.acknowledged(), 'stale acknowledgement');
 }
 
-async function exercise(h: ActionHarness, s: Session, report: Sample, variant: Variant) {
+async function exercise(
+  h: ActionHarness,
+  s: Session,
+  report: Sample,
+  variant: Variant,
+  trace: Trace
+) {
   const { editor } = h;
-  const { phase, wire, transfer, host } = s;
+  const { phase, wire, host } = s;
   const cell = (ref: string) => h.host.querySelector('[data-cell="' + ref + '"]');
   const current = (ref: string, text: string) =>
     cell(ref)?.textContent === text && !cell(ref)?.hasAttribute('data-stale');
@@ -47,7 +92,10 @@ async function exercise(h: ActionHarness, s: Session, report: Sample, variant: V
     );
   const results = () => connectedResultsOf(editor);
   const acks = new Set<number>();
-  const t = { sent: 0, receipt: 0, accepted: 0, current: 0, encoded: 0, decoded: 0, layout: 0 };
+  type Span = ReturnType<Sample['begin']>;
+  let active = report.root;
+  let command: Span | undefined, receipt: Span | undefined, pending: Span | undefined;
+  let heldPage: Span | undefined;
   const counts = {
     views: 0,
     pages: 0,
@@ -60,7 +108,6 @@ async function exercise(h: ActionHarness, s: Session, report: Sample, variant: V
   };
   const held: PageMessage[] = [];
   let hold = false;
-  let heldAt = 0;
   await h.warm();
   const open = await h.open(s.workbook);
   assert.equal(open.cellsIndexed, 14);
@@ -70,6 +117,7 @@ async function exercise(h: ActionHarness, s: Session, report: Sample, variant: V
     followViewport: true,
     transport: {
       send(m) {
+        trace.send(m, active);
         if (m.kind === 'view') {
           counts.views++;
           const r = m.range;
@@ -82,7 +130,11 @@ async function exercise(h: ActionHarness, s: Session, report: Sample, variant: V
         if (m.kind === 'release-view') counts.releases++;
         if (m.kind === 'command') {
           counts.commands++;
-          t.sent = now();
+          assert(command, 'unexpected command');
+          const sent = command.end();
+          command = undefined;
+          receipt = report.begin(active, 'receipts', sent);
+          pending = report.begin(active, 'pending-layouts', sent);
         }
         if (m.kind === 'calculate') counts.requests++;
         wire.send(m);
@@ -95,6 +147,7 @@ async function exercise(h: ActionHarness, s: Session, report: Sample, variant: V
   const until = async (ready: () => boolean) => {
     for (let i = 0; i < 32; i++) {
       await host.exec.flush();
+      trace.check();
       if (ready()) return;
     }
     throw Error('missing delivery');
@@ -103,53 +156,61 @@ async function exercise(h: ActionHarness, s: Session, report: Sample, variant: V
     channelUp: () => conn.channelUp(),
     channelDown: () => conn.channelDown(),
     receive(raw) {
-      const decoded = now();
-      const m = hostMessage(raw);
-      if (!m) {
-        counts.errors++;
-        return;
-      }
-      if (m.kind === 'receipt') {
-        t.receipt = decoded;
-        counts.receipts++;
-        if (
-          m.duplicate ||
-          m.receipt.outcome !== 'accepted' ||
-          m.receipt.requestId !== counts.receipts ||
-          m.receipt.baseRevision !== counts.receipts ||
-          m.receipt.revision !== counts.receipts + 1
-        )
+      trace.capture(() => {
+        const m = hostMessage(raw);
+        if (!m) {
           counts.errors++;
-      }
-      if (m.kind === 'page') {
-        counts.pages++;
-        counts.cells += m.cells.length;
-        if (!m.last || m.sequence !== 0 || m.viewId !== counts.views) counts.errors++;
-        if (hold) {
-          heldAt = decoded;
-          held.push(m);
           return;
         }
-        t.encoded = transfer.encodedAt;
-        t.decoded = decoded;
-      }
-      if (m.kind === 'refused' || m.kind === 'denied' || m.kind === 'view-refused') counts.errors++;
-      conn.receive(raw);
-      if (m.kind === 'receipt') {
-        h.paint();
-        t.accepted = now();
-        if (!stale() || results()?.current || !current('B2', counts.receipts === 1 ? '4' : '6'))
+        trace.receive(m);
+        if (m.kind === 'receipt') {
+          counts.receipts++;
+          if (
+            m.duplicate ||
+            m.receipt.outcome !== 'accepted' ||
+            m.receipt.requestId !== counts.receipts ||
+            m.receipt.baseRevision !== counts.receipts ||
+            m.receipt.revision !== counts.receipts + 1
+          )
+            counts.errors++;
+        }
+        if (m.kind === 'page') {
+          counts.pages++;
+          counts.cells += m.cells.length;
+          if (!m.last || m.sequence !== 0 || m.viewId !== counts.views) counts.errors++;
+          if (hold) {
+            heldPage = report.begin(active, 'held-pages');
+            trace.delivery({ kind: 'held', view: m.viewId, run: m.runId, sequence: m.sequence });
+            held.push(m);
+            return;
+          }
+          trace.boundary?.('decode');
+        }
+        if (m.kind === 'refused' || m.kind === 'denied' || m.kind === 'view-refused')
           counts.errors++;
-      }
-      if (m.kind === 'calculation' && m.state === 'current') {
-        t.current = decoded;
-        h.paint();
-        if (!stale() || results()?.current) counts.errors++;
-      }
-      if (m.kind === 'page') {
-        h.paint();
-        t.layout = now();
-      }
+        let accepted: Span | undefined;
+        if (m.kind === 'receipt') {
+          assert(receipt, 'unmatched receipt');
+          accepted = report.begin(active, 'accepted-layouts', receipt.end());
+          receipt = undefined;
+        }
+        if (m.kind === 'calculation' && m.state === 'current') trace.boundary?.('current');
+        conn.receive(raw);
+        if (m.kind === 'receipt') {
+          h.paint();
+          accepted!.end();
+          if (!stale() || results()?.current || !current('B2', counts.receipts === 1 ? '4' : '6'))
+            counts.errors++;
+        }
+        if (m.kind === 'calculation' && m.state === 'current') {
+          h.paint();
+          if (!stale() || results()?.current) counts.errors++;
+        }
+        if (m.kind === 'page') {
+          h.paint();
+          trace.boundary?.('layout');
+        }
+      });
     },
   });
   h.paint();
@@ -159,13 +220,13 @@ async function exercise(h: ActionHarness, s: Session, report: Sample, variant: V
   const edit = async (revision: number, value: string, previous: string) => {
     const action = report.start('keyboard.enter', revision - 1);
     editor.select({ row: 1, col: 1 });
-    const start = now();
+    active = action;
+    const draft = report.begin(action, 'drafts');
     h.key(h.scroller, value);
     const input = h.input;
     input.value = value;
     input.dispatchEvent(new h.win.Event('input', { bubbles: true }) as unknown as Event);
     h.paint();
-    const draft = now();
     assert(
       editor.snapshot().editText === value &&
         input.value === value &&
@@ -174,26 +235,23 @@ async function exercise(h: ActionHarness, s: Session, report: Sample, variant: V
         input.ownerDocument.activeElement === input,
       'draft'
     );
-    const cause = report.work(action, 'drafts', 1, draft - start);
-    const enter = now();
+    command = report.begin(action, 'commands', draft.end());
     h.key(input, 'Enter');
     h.paint();
-    const pending = now();
+    assert(pending, 'missing send');
+    pending.end();
+    pending = undefined;
     assert(
-      t.sent >= enter &&
-        t.sent <= pending &&
-        current('B2', previous) &&
+      current('B2', previous) &&
         stale() &&
         state().pending === 1 &&
         conn.state().mirrorRevision === revision - 1 &&
         !results()?.current,
       'pending layout'
     );
-    const send = report.work(action, 'commands', 1, t.sent - enter, cause);
-    report.work(action, 'pending-layouts', 1, pending - enter, send);
     await until(() => state().revision === revision && state().view === 'current');
     assert(
-      t.receipt >= pending &&
+      !receipt &&
         current('B2', value) &&
         stale() &&
         state().pending === 0 &&
@@ -203,28 +261,29 @@ async function exercise(h: ActionHarness, s: Session, report: Sample, variant: V
         host.workers[0].counters().confirms === revision - 1,
       'receipt'
     );
-    const receipt = report.work(action, 'receipts', 1, t.receipt - t.sent, send);
-    report.work(action, 'accepted-layouts', 1, t.accepted - t.receipt, receipt);
+    active = report.root;
     report.end(action);
     return action;
   };
   async function calculate(revision: number, line: string, total: string, edit?: number) {
     const action = report.start('calculate.manual', revision, edit);
     const prior = phase.evaluations;
-    const start = now();
+    active = action;
+    trace.boundary = manualSpans(report, action, revision === 2);
     assert(conn.calculate().ok, 'calculate');
     if (revision === 2) {
       await until(() => phase.waiting && state().calculation === 'calculating');
       assert(stale() && editor.snapshot().activeCell?.ref === 'B3', 'before key');
       report.next(action);
       const key = report.start('keyboard.next', revision);
-      const dispatch = now();
+      const keySpan = report.begin(key, 'keys');
       h.key(h.scroller, 'ArrowRight');
       h.paint();
-      const shown = now();
       assert(editor.snapshot().activeCell?.ref === 'C3' && phase.waiting && stale(), 'next key');
-      report.work(key, 'keys', 1, shown - dispatch);
+      keySpan.end();
       report.end(key);
+      // A test clock holds the second worker, without delaying the browser or queuing the key.
+      await host.advance(17);
       s.resume();
     }
     await until(() => results()?.current === true && results()?.revision === revision);
@@ -242,23 +301,8 @@ async function exercise(h: ActionHarness, s: Session, report: Sample, variant: V
     );
     const evaluations = phase.evaluations - prior;
     assert.equal(evaluations, revision === 1 ? 3 : 2);
-    const hold = revision === 2 ? phase.began - phase.hold : 0;
-    const request = report.work(action, 'requests', 1, phase.arrived - start);
-    const admitted = revision === 2 ? phase.hold : phase.began;
-    const wait = report.work(action, 'attempts', 1, admitted - phase.arrived, request);
-    const began = revision === 2 ? report.work(action, 'holds', 1, hold, wait) : wait;
-    const run = report.work(action, 'evaluations', evaluations, phase.handlerMs, began);
-    const publication = report.work(
-      action,
-      'publications',
-      1,
-      phase.published - phase.began - phase.handlerMs,
-      run
-    );
-    const notify = report.work(action, 'replies', 1, t.current - phase.published, publication);
-    const view = report.work(action, 'views', 1, t.encoded - t.current, notify);
-    const delivery = report.work(action, 'decoded-pages', 1, t.decoded - t.encoded, view);
-    report.work(action, 'result-layouts', 1, t.layout - t.decoded, delivery);
+    trace.boundary = undefined;
+    active = report.root;
     report.end(action);
     return action;
   }
@@ -273,6 +317,7 @@ async function exercise(h: ActionHarness, s: Session, report: Sample, variant: V
   assert.equal(phase.attempts, 2);
   // Delay one actual decoded result at the client boundary. The transport remains ordered.
   const delayed = report.start('viewport.return', 2, earlier);
+  active = delayed;
   hold = true;
   editor.select({ row: 1, col: 1 });
   h.paint();
@@ -289,28 +334,34 @@ async function exercise(h: ActionHarness, s: Session, report: Sample, variant: V
     'held result'
   );
   await calculate(3, '30', '51', await edit(3, '6', '4'));
-  const heldSpan = report.work(delayed, 'held-pages', 1, now() - heldAt);
+  assert(heldPage, 'no held result');
+  const heldSpan = heldPage.end();
   let notifications = 0;
   const stop = conn.subscribe(() => notifications++);
-  let elapsed = 0;
+  const rejection = report.begin(delayed, 'rejected-pages', heldSpan);
   try {
     await checkLate({
       identity: () => results()?.identity,
       current: () => results()?.current === true && current('D4', '51'),
       acknowledged: () => acks.has(page.viewId),
       async deliver() {
-        const released = now();
         conn.receive(page);
         h.paint();
-        elapsed = now() - released;
+        trace.delivery({
+          kind: 'rejected',
+          view: page.viewId,
+          run: page.runId,
+          sequence: page.sequence,
+        });
+        rejection.end();
         await host.exec.flush();
       },
     });
   } finally {
     stop();
   }
+  trace.check();
   assert.equal(notifications, 0);
-  report.work(delayed, 'rejected-pages', 1, elapsed, heldSpan);
   report.end(delayed);
   assert(
     state().phase === 'online' &&
@@ -369,14 +420,15 @@ async function exercise(h: ActionHarness, s: Session, report: Sample, variant: V
   conn.disconnect();
 }
 
-export async function runConnected(variant: Variant = 'sparse') {
-  const s = await session(variant);
-  const report = sample(variant, s.digest);
+export async function runJoined(variant: Variant = 'sparse') {
+  const trace = new Trace();
+  const s = await session(variant, undefined, trace);
+  const report = sample(variant, s.digest, trace.clock);
   try {
     try {
       const h = await ActionHarness.create();
       try {
-        await exercise(h, s, report, variant);
+        await exercise(h, s, report, variant, trace);
       } finally {
         await h.close();
       }
@@ -391,19 +443,31 @@ export async function runConnected(variant: Variant = 'sparse') {
         !c.overflows &&
         c.delivered === 20 &&
         !s.transfer.pending &&
+        !s.transfer.held &&
         s.transfer.sendBytes > 0 &&
         s.transfer.replyBytes > 0,
       'transport'
     );
     report.work(report.root, 'reply-bytes', s.transfer.replyBytes);
     report.work(report.root, 'send-bytes', s.transfer.sendBytes);
-    return report.finish();
+    const record = {
+      report: report.finish(),
+      trace: trace.finish(s.host.events, s.host.supervisor.records()),
+    };
+    checkJoined(record);
+    return record;
   } finally {
     report.dispose();
   }
 }
 
+export async function runConnected(variant: Variant = 'sparse') {
+  return (await runJoined(variant)).report;
+}
+
 if (import.meta.main) {
-  if (process.argv.length !== 2) throw Error('unexpected arguments');
-  console.log(JSON.stringify(await runConnected()));
+  const joined = process.argv[2] === '--joined';
+  if (process.argv.length !== (joined ? 3 : 2)) throw Error('unexpected arguments');
+  const result = await runJoined();
+  console.log(JSON.stringify(joined ? result : result.report));
 }

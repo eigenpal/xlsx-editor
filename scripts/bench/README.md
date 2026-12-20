@@ -67,6 +67,10 @@ A shipped build holds no work counter, no state of a test recorder and no stack 
 
 The browser cases dispatch bold, undo, redo and save in five editor states. The report lists untested routes and states, including cases that need a connected session or an optional module. A known gap gives no evidence of support. A warning about a loop needs a measured caller before it establishes a regression. Use the [diagnostic contract](../../openspec/changes/workbook-action-performance/diagnostics.md) when adding a case.
 
+### Connected input
+
+Run `bun run bench:connected --joined` to follow an edit across the mounted editor, transport, supervisor and writer. The [connected input check](../server-connected/README.md#measure-connected-input) explains the clocks and frame limits.
+
 ## Edit bench
 
 The edit bench opens each workbook in the editor under happy-dom, with the production text measurer. It times six steps: `open`, `keystroke`, `commit` (a committed number), `commit-text` (a committed new text), `scroll`, and `sheet-switch` (on the `sheets` workbook only, between sheets that the grid showed before). The pins name each step with its workbook, for example `commit grid`, and the table and a failure line give the step and the workbook. Each time holds the layout and the DOM of the grid, but no canvas paint: happy-dom has no canvas. The browser benches time the paint. The edit bench also counts the work of each step:

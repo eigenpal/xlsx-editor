@@ -15,6 +15,14 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 
 import type { DocumentId } from '../authority/identity.ts';
 import type { AuthorityStage, RefusalCode } from '../authority/types.ts';
+import type { CalculationRequest } from '../workbook-calculation/request/types.ts';
+import type {
+  CalculationCounts,
+  CalculationDiagnostic,
+  CalculationFailureCode,
+  CalculationReplySuccess,
+  CalculationRunKind,
+} from '../workbook-wire/calculation-reply.ts';
 import type { OwnerKey } from './ordinals.ts';
 
 export type { OwnerKey } from './ordinals.ts';
@@ -143,6 +151,8 @@ export interface WorkbookReadBackend<Summary, Request, Page> {
     signal: AbortSignal,
     checkExecution?: () => boolean
   ): Promise<BackendReadResult<Page>>;
+  /** Final synchronous publication check for backends that can replace the result of a revision. */
+  pageCurrent?(key: BackendKey, page: Page): boolean;
   /** Releases a page that the facade did not deliver. */
   discard?(page: Page): void;
   /**
@@ -257,6 +267,11 @@ export const ACCESS_FAILURES = [
   'delivery-expired',
   /** The delivered bytes do not match the saved header, or the copy failed during delivery. */
   'delivery-failed',
+  // Calculations (`calculations.ts`).
+  /** The worker refused the calculation request: the refusal names the exact `calculation`. */
+  'calculation-refused',
+  /** A write of the session stopped the calculation. Nothing was published for it. */
+  'preempted',
 ] as const;
 export type AccessFailure = (typeof ACCESS_FAILURES)[number] | RefusalCode;
 
@@ -356,6 +371,22 @@ export interface WorkbookSaveBackend<Summary, Request, Page, Answer> extends Wor
   Page,
   Answer
 > {
+  /**
+   * Optional: runs one calculation (`calculations.ts`). Without it the facade refuses each
+   * calculation with `calculation-unavailable`. Call `checkExecution` right before each step of
+   * execution work. A write of the session can arrive while it runs: the backend then stops the
+   * calculation and gives `preempted`. `signal` stops this calculation; `session` aborts only when
+   * the session closes, so a restore of the session uses it, as a save does (`SaveChecks`).
+   */
+  calculate?(
+    key: BackendKey,
+    request: BackendCalculateRequest,
+    signal: AbortSignal,
+    checkExecution: () => boolean,
+    session: AbortSignal
+  ): Promise<BackendCalculateResult>;
+  /** Verify the current writer and sequence at delivery, after the last authority check. */
+  calculationCurrent?(key: BackendKey, answer: CalculationReplySuccess): boolean;
   save(
     key: BackendKey,
     request: BackendSaveRequest,
@@ -420,3 +451,68 @@ export interface DeliveredWrite<Answer, Summary> {
   readonly answer: Answer;
   readonly summary: Summary;
 }
+
+/** One calculation as the backend receives it (server task 3.7). The facade validated a copy. */
+export interface BackendCalculateRequest {
+  /** The handle generation: the writer generation of the open. */
+  readonly generation: string;
+  /** The session revision that the facade delivered last. The request pins it. */
+  readonly revision: number;
+  readonly calculation: CalculationRequest;
+}
+
+/** The calculation failures that a backend can give in addition to `BackendFailure`. */
+export const CALCULATE_BACKEND_FAILURES = [
+  'stale-revision',
+  'lease-lost',
+  'preempted',
+  'calculation-refused',
+  'calculation-failed',
+  'calculation-unavailable',
+] as const;
+export type CalculateBackendFailure = BackendFailure | (typeof CALCULATE_BACKEND_FAILURES)[number];
+
+export type BackendCalculateResult =
+  | {
+      readonly ok: true;
+      readonly epoch: number;
+      /**
+       * The fixed reply of the worker. The supervisor and facade both check it.
+       * The host binds the next read to the launch. The client never receives a lease.
+       */
+      readonly reply: CalculationReplySuccess;
+      /** The caller joined a run of the same request in flight: no extra evaluation. */
+      readonly joined: boolean;
+    }
+  | {
+      readonly ok: false;
+      readonly failure: CalculateBackendFailure;
+      /** The exact code of the worker reply, when there is one. */
+      readonly calculation?: CalculationFailureCode;
+    };
+
+/**
+ * A delivered calculation: revisions, codes and aggregate counts only, never a value, a formula
+ * or an address. The result is current for `revision` and the writer `generation` of the handle.
+ */
+export interface DeliveredCalculation {
+  /** The private host must bind each calculated page to this worker launch. */
+  readonly writerToken: number;
+  readonly revision: number;
+  /** The sequence of the published result of the writer. */
+  readonly resultSequence: number;
+  readonly generation: string;
+  readonly run: CalculationRunKind;
+  readonly counts: CalculationCounts;
+  readonly diagnostic: CalculationDiagnostic | null;
+  readonly joined: boolean;
+}
+
+export type CalculationAccessResult =
+  | { readonly ok: true; readonly value: DeliveredCalculation }
+  | {
+      readonly ok: false;
+      readonly failure: AccessFailure;
+      readonly stage: AuthorityStage;
+      readonly calculation?: CalculationFailureCode;
+    };

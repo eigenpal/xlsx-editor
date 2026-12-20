@@ -18,7 +18,7 @@ import { gateAllows } from './wiring';
 
 export interface SavePort {
   submitSave(command: SupervisorCommand<'save'>, intent: SaveIntent): SubmitResult;
-  cancel(session: number, request: number): void;
+  cancel(session: number, request: number, reason?: 'client' | 'preempted'): void;
 }
 
 type End = Parameters<CommandSink['ended']>[0];

@@ -9,11 +9,12 @@ import { buildInventory, workingTree, type Inventory } from '../../action-invent
 import { inputDigest } from '../supervisor/observe.ts';
 import { ADDED_HARNESS_FILES, changedAddedFamilies, currentAddedDigests } from './added-harness.ts';
 import { EDIT_CASES, EDIT_IDENTITY } from './edit-checks.ts';
+import { signalFaults } from './calculation-checks.ts';
 import { editFaultControls } from './edit-faults.ts';
 import { harnessDigest } from '../supervisor/harness.ts';
 import { HARNESS_FILES, type Family } from './harness.ts';
 import { faultControls } from './faults.ts';
-import { faultRuns, runChecks, type CheckResult } from './index.ts';
+import { faultRuns, runChecks, type CheckResult } from './session-checks.ts';
 import { ACCESS_RELEASE, FIXED_SUBJECTS, OPEN_FACTORY, OWNER_FORGOTTEN } from './subjects.ts';
 
 const ROOT = resolve(import.meta.dir, '../../../..');
@@ -89,6 +90,7 @@ describe('edit facade records', () => {
     expect(names(runs)).toEqual([
       ...names(await faultControls()),
       ...names(await editFaultControls()),
+      ...names(await signalFaults()),
     ]);
     expect(runs.filter((r) => !r.detected)).toEqual([]);
   });

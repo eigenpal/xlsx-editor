@@ -93,7 +93,7 @@ function parseRead(
   current: number
 ): ViewQuery | null {
   if (input === null || typeof input !== 'object') return null;
-  const { revision, generation, sheet, area, maxCells, after } = input as ViewQuery;
+  const { revision, generation, writerToken, sheet, area, maxCells, after } = input as ViewQuery;
   // A read-only session can contain only the imported revision, an editable one only the
   // revision that the facade delivered last. Reject a different revision before the first
   // submit so an obsolete request cannot start a recovery.
@@ -104,6 +104,7 @@ function parseRead(
   const query = {
     revision,
     generation,
+    ...(writerToken === undefined ? {} : { writerToken }),
     sheet,
     area: areaOf(area),
     maxCells,
@@ -113,6 +114,7 @@ function parseRead(
         : Object.freeze({
             revision: after.revision,
             generation: after.generation,
+            ...(after.writerToken === undefined ? {} : { writerToken: after.writerToken }),
             sheet: after.sheet,
             area: areaOf(after.area),
             row: after.row,
@@ -222,7 +224,11 @@ export function supervisedPort(supervisor: WorkbookSupervisor, editable: boolean
   // session, as for `generations`.
   const stopped = new Set<number>();
   const usable = (key: BackendKey): boolean => !stopped.has(key.session);
-  function delivered(key: BackendKey, result: ReadResult): ReadResult {
+  // A read can wait for its last delivery callback after the worker sent the page.
+  // Capture the interval before dispatch, including on the retry after restoration.
+  const epochs = new WeakMap<object, object>();
+  function delivered(key: BackendKey, result: ReadResult, epoch: object | null): ReadResult {
+    if (epoch && result.ok) epochs.set(result.page, epoch);
     if (result.ok && result.page.ok && result.page.next) {
       const cursor = result.page.next;
       Object.freeze(cursor.area);
@@ -277,13 +283,28 @@ export function supervisedPort(supervisor: WorkbookSupervisor, editable: boolean
       generations.set(key.session, generation);
       return { ok: true, epoch: key.session, revision: summary.revision, summary, generation };
     },
+    pageCurrent(key, page) {
+      if (!editable) return true;
+      const epoch = epochs.get(page);
+      epochs.delete(page);
+      if (epoch === undefined) return false;
+      if (supervisor.viewEpoch(key.session) === epoch) return true;
+      // A settled retry can prove the exact same result again. Stored values and refusals
+      // have no such proof. Neither does a run whose reply might have been lost.
+      return (
+        page.ok &&
+        page.generation > 0 &&
+        supervisor.servesResult(key.session, page.revision, page.generation, page.writerToken)
+      );
+    },
     async read(key, query, signal, checkExecution) {
       if (!checkExecution) return cancelled;
       if (!usable(key)) return { ok: false, failure: 'refused' };
       const request = nextRequest();
       if (request === null) return { ok: false, failure: 'limits' };
+      const epoch = editable ? supervisor.viewEpoch(key.session) : null;
       const outcome = await submitView(supervisor, key, request, query, signal, checkExecution);
-      if (outcome !== 'not-resident') return delivered(key, outcome);
+      if (outcome !== 'not-resident') return delivered(key, outcome, epoch);
       if (signal.aborted || !checkExecution()) return cancelled;
       // The first submit never reached admission. Restore the original checkpoint at most
       // once, at the exact revision of the read.
@@ -292,8 +313,11 @@ export function supervisedPort(supervisor: WorkbookSupervisor, editable: boolean
       if (activated.workbook?.revision !== query.revision) return { ok: false, failure: 'refused' };
       if (signal.aborted || !checkExecution()) return cancelled;
       if (!usable(key)) return { ok: false, failure: 'refused' };
+      const restoredEpoch = editable ? supervisor.viewEpoch(key.session) : null;
       const page = await submitView(supervisor, key, request, query, signal, checkExecution);
-      return page === 'not-resident' ? { ok: false, failure: 'worker' } : delivered(key, page);
+      return page === 'not-resident'
+        ? { ok: false, failure: 'worker' }
+        : delivered(key, page, restoredEpoch);
     },
     ownerForgotten: (owner) => supervisor.ownerForgotten(owner),
     isReleased(key) {

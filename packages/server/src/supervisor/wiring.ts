@@ -489,13 +489,39 @@ function copyArea(area: unknown): unknown {
 /** A plain copy of a query with each field read once. `isViewQuery` then checks the copy. */
 export function copyQuery(query: unknown): unknown {
   if (query === null || typeof query !== 'object') return query;
-  const { revision, generation, sheet, area, maxCells, after } = query as ViewQuery;
+  const { revision, generation, writerToken, sheet, area, maxCells, after } = query as ViewQuery;
   let cursor: unknown = after;
   if (after !== null && typeof after === 'object') {
-    const { revision: r, generation: g, sheet: s, area: a, row, col, sequence } = after;
-    cursor = { revision: r, generation: g, sheet: s, area: copyArea(a), row, col, sequence };
+    const {
+      revision: r,
+      generation: g,
+      writerToken: t,
+      sheet: s,
+      area: a,
+      row,
+      col,
+      sequence,
+    } = after;
+    cursor = {
+      revision: r,
+      generation: g,
+      ...(t === undefined ? {} : { writerToken: t }),
+      sheet: s,
+      area: copyArea(a),
+      row,
+      col,
+      sequence,
+    };
   }
-  return { revision, generation, sheet, area: copyArea(area), maxCells, after: cursor };
+  return {
+    revision,
+    generation,
+    ...(writerToken === undefined ? {} : { writerToken }),
+    sheet,
+    area: copyArea(area),
+    maxCells,
+    after: cursor,
+  };
 }
 
 /**

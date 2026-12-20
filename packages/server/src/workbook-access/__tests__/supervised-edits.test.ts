@@ -65,6 +65,9 @@ type Opened = SessionResult<OpenedSession>;
 
 /** The supervisor members that the adapter uses, with a scripted write. */
 class FakeSupervisor {
+  viewEpoch() {
+    return this.resident ? this : null;
+  }
   revision = 1;
   resident = true;
   generation: string | undefined = GENERATION;

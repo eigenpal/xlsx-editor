@@ -51,6 +51,7 @@ import {
   type AddedFamily,
 } from './added-harness.ts';
 import { addedFaultControls } from './added-faults.ts';
+import { withoutCalculationJoin } from '../workbook-read/calculation-sites.ts';
 import { withoutSavePath } from '../workbook-save/subjects.ts';
 import { supervisorSubjectProblems } from './writer-subjects.ts';
 import { WRITER_HARNESS_FILES } from './writer-harness.ts';
@@ -92,7 +93,7 @@ function scopeInventory(path: string, edit: (text: string) => string): Inventory
 describe('fixed subjects', () => {
   test('the fixed lists equal the inventory subjects of the scope', () => {
     // The abort listeners of a supervised save belong to the workbook save owner.
-    const own = withoutSavePath(head);
+    const own = withoutCalculationJoin(withoutSavePath(head));
     expect(supervisorSubjectProblems(own)).toEqual([]);
     // The earlier lists alone leave only the write preparation listener uncovered.
     expect(allSubjectProblems(own)).toEqual([{ code: 'uncovered', index: -1 }]);

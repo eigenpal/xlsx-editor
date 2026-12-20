@@ -49,10 +49,13 @@ export const COMMAND_KINDS = [
 ] as const;
 export type CommandKind = (typeof COMMAND_KINDS)[number];
 
-/** Commands that a client can submit. */
+/**
+ * Commands that admission schedules for a client. A write, a save and a calculation come only
+ * from their coordinator, which holds the session and its lease.
+ */
 export type ClientCommandKind = Extract<
   CommandKind,
-  'echo' | 'compute' | 'view' | 'write' | 'save'
+  'echo' | 'compute' | 'view' | 'write' | 'save' | 'calculate'
 >;
 
 /** Why the supervisor refused a request or an activation. */

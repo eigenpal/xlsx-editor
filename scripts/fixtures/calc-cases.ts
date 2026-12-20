@@ -72,10 +72,10 @@ export const FUNCTION_TASKS: ReadonlyMap<string, string> = new Map([
 ]);
 
 /** The SHA-256 of the fixture that the measured differences were measured on. */
-export const MEASURED_WORKBOOK = '7b784a4bb36123002835d353181f6a5d38878cddc4849c4e89ff55ff9705a595';
+export const MEASURED_WORKBOOK = 'bdf6ac0c56228183a4c9e1bcbed31ea0d684f55c54890e84087058f2229e49ab';
 
 /** The function group tasks that have landed. Each task of section 6 adds itself. */
-export const LANDED_TASKS: ReadonlySet<string> = new Set<string>();
+export const LANDED_TASKS: ReadonlySet<string> = new Set<string>(['6.1', '6.2', '6.3']);
 
 const n = (v: string): CalculatedCell => ({ t: 'n', v });
 const s = (v: string): CalculatedCell => ({ t: 'str', v });
@@ -524,7 +524,7 @@ export const CALC_CASES: ReadonlyMap<string, CalcCase> = new Map<string, CalcCas
       expect: differs(
         'Designs D1 and D5: NOW is the now that the caller injects, one for each run',
         'now',
-        n('46375.8788445125'),
+        n('46375.9859007099'),
         'The engine gives every NOW of a run the one now that the caller injects (D1 and D5), here the now of the record, read from Time!A1. The measured cell holds a later instant.'
       ),
     },
@@ -554,6 +554,109 @@ export const CALC_CASES: ReadonlyMap<string, CalcCase> = new Map<string, CalcCas
       calls: ['SUM'],
       expect: no('unknown-input', 'A2'),
     },
+  ],
+  // A subclause whose example conflicts with its own text: the record decides (design D5). The
+  // record counts each value of an array, text included (5, 7, and 3), not the 15 of the example
+  // of 18.17.7.53. It includes the cell with 0 in MAX and MIN (0 and 0), not the -10 and 10 of
+  // the examples of 18.17.7.205 and 18.17.7.212.
+  [
+    'CountaArray!A1',
+    decided('6.1', 'D5, COUNTA of an array and its example (18.17.7.53)', ['COUNTA']),
+  ],
+  [
+    'CountaArrayArgs!A1',
+    decided('6.1', 'D5, COUNTA of an array and values and its example (18.17.7.53)', ['COUNTA']),
+  ],
+  [
+    'CountaArrayText!A1',
+    decided('6.1', 'D5, COUNTA and text in an array (18.17.7.53)', ['COUNTA']),
+  ],
+  [
+    'MaxZeroCell!A1',
+    decided('6.1', 'D5, MAX of a cell with 0 and its example (18.17.7.205)', ['MAX']),
+  ],
+  [
+    'MinZeroCell!A1',
+    decided('6.1', 'D5, MIN of a cell with 0 and its example (18.17.7.212)', ['MIN']),
+  ],
+  // Task 6.4: lookup cases where 18.17.7.166, 18.17.7.204, or 18.17.7.343 is silent or unclear.
+  // The record decides each one (design D5). The record gives:
+  // - INDEX: a position in one row is the column (8). A whole row or column is read by implicit
+  //   intersection: 20 in B9, 2 in row 2, and #VALUE! where none meets the cell. A negative
+  //   position is #VALUE!, -0.5 is 0, and an empty row-number is 0. A row of an array in G1 is
+  //   3.
+  // - MATCH: match-type 2 and a 2-D range give #VALUE!, outside the readings that the standard
+  //   suggests (#NUM! and #N/A). 0.5 and -0.5 give 2. Match-type -1 over descending values gives
+  //   2 and 1. A tilde at the end is a literal tilde (1), and a tilde before a letter is dropped
+  //   (1).
+  // - VLOOKUP: an empty flag is an exact match (20, then #N/A for 2.5). col-index-num is
+  //   truncated (20, then #VALUE! for 0.5). An empty lookup value over text keys gives "". Logical
+  //   keys match exactly (2).
+  ...(
+    [
+      ['IndexOneRow!G1', 'INDEX', 'INDEX of one row with one position (18.17.7.166)'],
+      ['IndexRowOnly2!G2', 'INDEX', 'INDEX of a 2-D area with a row only (18.17.7.166)'],
+      ['IndexRowOnly9!G9', 'INDEX', 'INDEX of a 2-D area with a row only (18.17.7.166)'],
+      ['IndexRowOnlyB9!B9', 'INDEX', 'INDEX of a 2-D area with a row only (18.17.7.166)'],
+      ['IndexZero2!G2', 'INDEX', 'INDEX with row 0 (18.17.7.166)'],
+      ['IndexZero9!G9', 'INDEX', 'INDEX with row 0 (18.17.7.166)'],
+      ['IndexZeroCol2!G2', 'INDEX', 'INDEX with row 0 and column 1 (18.17.7.166)'],
+      ['IndexZeroCol9!G9', 'INDEX', 'INDEX with row 0 and column 1 (18.17.7.166)'],
+      ['IndexNegative!G2', 'INDEX', 'INDEX with a negative position (18.17.7.166)'],
+      ['IndexNegativeFraction!G2', 'INDEX', 'INDEX with a position of -0.5 (18.17.7.166)'],
+      ['IndexEmptyColumn!G2', 'INDEX', 'INDEX with an empty column-number (18.17.7.166)'],
+      ['IndexEmptyRow!G2', 'INDEX', 'INDEX with an empty row-number (18.17.7.166)'],
+      ['IndexArrayRow!G1', 'INDEX', 'INDEX of a 2-D array with a row only (18.17.7.166)'],
+      ['MatchTypeTwo!G1', 'MATCH', 'MATCH with match-type 2 (18.17.7.204)'],
+      ['MatchTypeHalf!G1', 'MATCH', 'MATCH with match-type 0.5 (18.17.7.204)'],
+      ['MatchTypeNegativeHalf!G1', 'MATCH', 'MATCH with match-type -0.5 (18.17.7.204)'],
+      ['MatchDescending!G1', 'MATCH', 'MATCH with match-type -1 (18.17.7.204)'],
+      ['MatchDescendingBetween!G1', 'MATCH', 'MATCH with match-type -1 (18.17.7.204)'],
+      ['MatchTwoDimensions!G1', 'MATCH', 'MATCH over a 2-D lookup-array (18.17.7.204)'],
+      ['MatchTildeEnd!G1', 'MATCH', 'MATCH with a tilde at the end (18.17.7.204)'],
+      ['MatchTildePlain!G1', 'MATCH', 'MATCH with a tilde before a letter (18.17.7.204)'],
+      ['VlookupEmptyFlag!G1', 'VLOOKUP', 'VLOOKUP with an empty flag (18.17.7.343)'],
+      ['VlookupEmptyFlagBetween!G1', 'VLOOKUP', 'VLOOKUP with an empty flag (18.17.7.343)'],
+      ['VlookupColumnFraction!G1', 'VLOOKUP', 'VLOOKUP, col-index-num 2.7 (18.17.7.343)'],
+      ['VlookupColumnBelowOne!G1', 'VLOOKUP', 'VLOOKUP, col-index-num 0.5 (18.17.7.343)'],
+      ['VlookupEmptyTextRow!G1', 'VLOOKUP', 'VLOOKUP of an empty value, text keys (18.17.7.343)'],
+      [
+        'VlookupEmptyTextColumn!G1',
+        'VLOOKUP',
+        'VLOOKUP of an empty value, text keys (18.17.7.343)',
+      ],
+      ['VlookupLogicalKeys!G1', 'VLOOKUP', 'VLOOKUP of logical keys, exact (18.17.7.343)'],
+    ] as const
+  ).map(([key, name, rule]) => [key, decided('6.4', `D5, ${rule}`, [name])] as const),
+  // Task 6.2: an empty value or fallback of IFERROR (18.17.7.148) inside COUNT and AVERAGE, and a
+  // range fallback inside SUM. The record decides each one (design D5). The record gives 0 for
+  // both COUNT cases and #DIV/0! for both AVERAGE cases, so the empty result is not counted as a
+  // number, and 7 for the range fallback in SUM.
+  [
+    'CountIferrorValue!A1',
+    decided('6.2', 'D5, an empty value of IFERROR in COUNT (18.17.7.148)', ['COUNT', 'IFERROR']),
+  ],
+  [
+    'CountIferrorFallback!A1',
+    decided('6.2', 'D5, an empty fallback of IFERROR in COUNT (18.17.7.148)', ['COUNT', 'IFERROR']),
+  ],
+  [
+    'AverageIferrorValue!A1',
+    decided('6.2', 'D5, an empty value of IFERROR in AVERAGE (18.17.7.148)', [
+      'AVERAGE',
+      'IFERROR',
+    ]),
+  ],
+  [
+    'AverageIferrorFallback!A1',
+    decided('6.2', 'D5, an empty fallback of IFERROR in AVERAGE (18.17.7.148)', [
+      'AVERAGE',
+      'IFERROR',
+    ]),
+  ],
+  [
+    'SumIferrorFallbackRange!C2',
+    decided('6.2', 'D5, a range fallback of IFERROR in SUM', ['SUM', 'IFERROR']),
   ],
 ]);
 

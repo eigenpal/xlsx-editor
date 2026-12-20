@@ -91,6 +91,19 @@ function cellsReader(
       calls.push(`sheet ${node.sheet!.raw}`);
       return { kind: 'error', code: '#REF!' };
     },
+    values(value, visit) {
+      // The values of an array or one value; a reference is the work of task 4.1.
+      calls.push('values');
+      if (value.kind === 'unsupported') return value;
+      if (value.kind === 'reference') throw new Error('task 4.1');
+      if (value.kind !== 'array') visit(value);
+      else
+        for (const item of value.items) {
+          counter.step();
+          if (visit(item) === false) break;
+        }
+      return undefined;
+    },
   };
   return { reader, calls, reads };
 }
@@ -264,9 +277,9 @@ describe('operators (18.17.2.2) and values (design D3)', () => {
     expect(value('{"a";"b"}')).toEqual({ kind: 'string', text: 'a' });
   });
 
-  test('a function call and `&` are unsupported until their tasks land, and read no operand', () => {
-    expect(run('SUM(1/0,2)')).toMatchObject({
-      result: { kind: 'unsupported', reason: 'function-not-calculated', subject: 'SUM' },
+  test('a function outside the table is unsupported, and reads no operand', () => {
+    expect(run('SIGN(1/0,2)')).toMatchObject({
+      result: { kind: 'unsupported', reason: 'function-not-calculated', subject: 'SIGN' },
       steps: 1,
     });
     expect(value('_xlfn.CONCAT(1)')).toEqual({
@@ -276,11 +289,6 @@ describe('operators (18.17.2.2) and values (design D3)', () => {
     });
     const long = `F${'X'.repeat(200)}(1)`;
     expect(value(long)).toMatchObject({ subject: `F${'X'.repeat(63)}` });
-    expect(run('1&A1')).toMatchObject({
-      result: { kind: 'unsupported', reason: 'function-not-calculated', subject: '&' },
-      steps: 1,
-      calls: [],
-    });
   });
 
   test('an error literal outside 18.17.3 is unreadable-formula, in each place', () => {

@@ -174,16 +174,25 @@ const TEXT_INTEGER_LIMIT = 1e15;
  * other number, and each logical value, has a text that depends on the locale:
  * `text-conversion`. An error stops.
  */
-export function toText(value: OperandValue): string | Stop {
+export function toText(
+  value: OperandValue,
+  counter?: { step(units: number): void }
+): string | Stop {
   switch (value.kind) {
     case 'string':
       return value.text;
     case 'empty':
       return '';
-    case 'number':
-      return Number.isInteger(value.value) && Math.abs(value.value) < TEXT_INTEGER_LIMIT
-        ? String(value.value === 0 ? 0 : value.value)
-        : unsupported('text-conversion');
+    case 'number': {
+      const n = Math.abs(value.value);
+      if (!Number.isInteger(n) || n >= TEXT_INTEGER_LIMIT) return unsupported('text-conversion');
+      // Reserve the sign and digits before conversion. Exact powers of ten avoid rounding
+      // near a digit boundary. The magnitude limit above permits at most 15 digits.
+      let units = value.value < 0 ? 2 : 1;
+      for (let power = 10; power <= n; power *= 10) units += 1;
+      counter?.step(units);
+      return String(value.value === 0 ? 0 : value.value);
+    }
     case 'boolean':
       return unsupported('text-conversion');
     case 'error':

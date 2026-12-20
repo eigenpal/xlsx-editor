@@ -81,6 +81,22 @@ const one = (name: string, formula: string, decides?: string): CalcSheet => ({
 /** A column of values from `A1` down. */
 const column = (col: string, values: readonly (number | string | boolean)[]): CalcCell[] =>
   values.map((value, i) => v(`${col}${i + 1}`, value));
+/**
+ * A lookup case of task 6.4: A1:A3 = 1, 2, 3, B1:B3 = 10, 20, 30, C1:E1 = 7, 8, 9, and one
+ * formula cell.
+ */
+const lookup = (name: string, ref: string, formula: string, decides: string): CalcSheet => ({
+  name,
+  decides,
+  cells: [
+    ...column('A', [1, 2, 3]),
+    ...column('B', [10, 20, 30]),
+    v('C1', 7),
+    v('D1', 8),
+    v('E1', 9),
+    f(ref, formula),
+  ],
+});
 
 /** The worksheets, in order. Sheet names fold to distinct keys. */
 export const CALC_SHEETS: readonly CalcSheet[] = [
@@ -454,6 +470,209 @@ export const CALC_SHEETS: readonly CalcSheet[] = [
     // them as `unknown`, so B1 reads no 0 there.
     name: 'ArrayRange',
     cells: [{ ref: 'A1', formula: '{1;2;3}', array: 'A1:A3' }, f('B1', 'SUM(A2:A3)')],
+  },
+  // Subclauses of 18.17.7 whose examples conflict with their own text (task 6.1 and D5). The
+  // record decides each case.
+  // COUNTA (18.17.7.53) counts each value of an array, so 5, but its example gives 15.
+  one('CountaArray', 'COUNTA({1,2,3,4,5})', 'readings: 5 (each value) or 15 (its example)'),
+  // The next example of 18.17.7.53 gives 7: 5 for the array. With 15 for the array, 17.
+  one(
+    'CountaArrayArgs',
+    'COUNTA({1,2,3,4,5},6,"7")',
+    'readings: 7 (each value, its example) or 17 (15 for the array)'
+  ),
+  // 18.17.7.53 counts values of any type, and also ignores text in an array.
+  one('CountaArrayText', 'COUNTA({1,"x",3})', 'readings: 3 (text counted) or 2 (text ignored)'),
+  {
+    // MAX (18.17.7.205) includes a cell with the value 0, so 0, but its example with B3 = 0
+    // gives -10.
+    name: 'MaxZeroCell',
+    decides: 'readings: 0 (the 0 cell included) or -10 (its example)',
+    cells: [v('B3', 0), f('A1', 'MAX(-10,-12,-15,B3)')],
+  },
+  {
+    // MIN (18.17.7.212) includes a cell with the value 0, so 0, but its example with B3 = 0
+    // gives 10.
+    name: 'MinZeroCell',
+    decides: 'readings: 0 (the 0 cell included) or 10 (its example)',
+    cells: [v('B3', 0), f('A1', 'MIN(10,12,15,B3)')],
+  },
+  // Task 6.4: lookup cases where INDEX (18.17.7.166), MATCH (18.17.7.204), or VLOOKUP
+  // (18.17.7.343) is silent or unclear. Each sheet holds A1:A3 = 1, 2, 3, B1:B3 = 10, 20, 30, and
+  // C1:E1 = 7, 8, 9, and one formula cell. A cell in row 2 or 9 checks the implicit intersection
+  // of a whole row or column (18.17.2.4).
+  // 18.17.7.166: with one row, row-number is optional.
+  lookup('IndexOneRow', 'G1', 'INDEX(C1:E1,2)', 'readings: 8 (the column) or #REF! (row 2)'),
+  // 18.17.7.166: a row-number alone in a 2-D area gives the whole row. Its implicit intersection
+  // is by column, so column G meets no column of it, and B9 meets column B.
+  lookup(
+    'IndexRowOnly2',
+    'G2',
+    'INDEX(A1:B3,2)',
+    'readings: 2 (first value), #VALUE! (intersection), or #REF!'
+  ),
+  lookup(
+    'IndexRowOnly9',
+    'G9',
+    'INDEX(A1:B3,2)',
+    'readings: 2 (first value), #VALUE! (intersection), or #REF!'
+  ),
+  lookup(
+    'IndexRowOnlyB9',
+    'B9',
+    'INDEX(A1:B3,2)',
+    'readings: 20 (intersection), 2 (first value), #VALUE!, or #REF!'
+  ),
+  // 18.17.7.166: a row-number of 0 gives the whole column.
+  lookup(
+    'IndexZero2',
+    'G2',
+    'INDEX(A1:A3,0)',
+    'readings: 2 (intersection), 1 (first value), or an error'
+  ),
+  lookup(
+    'IndexZero9',
+    'G9',
+    'INDEX(A1:A3,0)',
+    'readings: 1 (first value), #VALUE! (intersection), or another error'
+  ),
+  lookup(
+    'IndexZeroCol2',
+    'G2',
+    'INDEX(A1:A3,0,1)',
+    'readings: 2 (intersection), 1 (first value), or an error'
+  ),
+  lookup(
+    'IndexZeroCol9',
+    'G9',
+    'INDEX(A1:A3,0,1)',
+    'readings: 1 (first value), #VALUE! (intersection), or another error'
+  ),
+  // 18.17.7.166 gives #REF! outside the bounds and no rule for a negative position. In row 2, a
+  // position of 0 gives 2 by the intersection.
+  lookup('IndexNegative', 'G2', 'INDEX(A1:A3,-1)', 'readings: #VALUE! or #REF!'),
+  lookup(
+    'IndexNegativeFraction',
+    'G2',
+    'INDEX(A1:A3,-0.5)',
+    'readings: 2 (truncated to 0), #VALUE!, or #REF!'
+  ),
+  // Empty arguments of INDEX (18.17.7.166): omitted, or 0.
+  lookup('IndexEmptyColumn', 'G2', 'INDEX(A1:A3,2,)', 'readings: 2, #VALUE!, or #REF!'),
+  lookup(
+    'IndexEmptyRow',
+    'G2',
+    'INDEX(A1:A3,,1)',
+    'readings: 2 (whole column, intersection), 1, #VALUE!, or #REF!'
+  ),
+  // 18.17.7.166: an array with two rows and a row-number alone gives its whole row.
+  lookup(
+    'IndexArrayRow',
+    'G1',
+    'INDEX({1,2;3,4},2)',
+    'readings: 3 (first value), #VALUE!, or #REF!'
+  ),
+  // 18.17.7.204 gives #NUM! for a match-type out of bounds and lists only -1, 0, and 1.
+  lookup('MatchTypeTwo', 'G1', 'MATCH(2,{1,2,3},2)', 'readings: 2 (by its sign, as 1) or #NUM!'),
+  lookup(
+    'MatchTypeHalf',
+    'G1',
+    'MATCH(2,{1,2,3},0.5)',
+    'readings: 2 (by its sign or as 0) or #NUM!'
+  ),
+  lookup(
+    'MatchTypeNegativeHalf',
+    'G1',
+    'MATCH(2,{1,2,3},-0.5)',
+    'readings: 2 (as 0), #N/A (as -1 over ascending values), or #NUM!'
+  ),
+  // 18.17.7.204, match-type -1 over descending values.
+  lookup('MatchDescending', 'G1', 'MATCH(2,{3,2,1},-1)', 'readings: 2, #N/A, or #NUM!'),
+  lookup(
+    'MatchDescendingBetween',
+    'G1',
+    'MATCH(2.5,{3,2,1},-1)',
+    'readings: 1 (the smallest value at least 2.5), #N/A, or #NUM!'
+  ),
+  // 18.17.7.204: lookup-array is a contiguous range; A1:B3 has two rows and two columns.
+  lookup('MatchTwoDimensions', 'G1', 'MATCH(2,A1:B3,0)', 'readings: 2 or #N/A'),
+  // 18.17.7.204: a tilde before ? or * finds that character. It gives no rule for a tilde at the
+  // end or before another character.
+  lookup(
+    'MatchTildeEnd',
+    'G1',
+    'MATCH("a~",{"a~","a"},0)',
+    'readings: 1 (a literal tilde), 2 (tilde dropped), or #N/A'
+  ),
+  lookup(
+    'MatchTildePlain',
+    'G1',
+    'MATCH("~x",{"x","~x"},0)',
+    'readings: 1 (tilde dropped), 2 (a literal tilde), or #N/A'
+  ),
+  // 18.17.7.343: range-lookup-flag "TRUE or omitted" is approximate. An empty flag after a comma
+  // can be omitted or FALSE. With the key 2, both give 20; with 2.5, 20 or #N/A.
+  lookup('VlookupEmptyFlag', 'G1', 'VLOOKUP(2,A1:B3,2,)', 'readings: 20 or #N/A'),
+  lookup(
+    'VlookupEmptyFlagBetween',
+    'G1',
+    'VLOOKUP(2.5,A1:B3,2,)',
+    'readings: 20 (approximate) or #N/A (exact)'
+  ),
+  // 18.17.7.343 gives no rule for a col-index-num with a fraction (design D5).
+  lookup(
+    'VlookupColumnFraction',
+    'G1',
+    'VLOOKUP(2,A1:B3,2.7)',
+    'readings: 20 (truncate) or #REF! (round)'
+  ),
+  lookup(
+    'VlookupColumnBelowOne',
+    'G1',
+    'VLOOKUP(2,A1:B3,0.5)',
+    'readings: #VALUE! (truncate) or 2 (round)'
+  ),
+  // An empty lookup value with text keys, approximate (design D5). {"","a"} is one row, so its
+  // left column holds "" only; {"";"a"} is one column.
+  lookup(
+    'VlookupEmptyTextRow',
+    'G1',
+    'VLOOKUP(A9,{"","a"},1,TRUE)',
+    'readings: "" (empty is ""), #N/A, or another value'
+  ),
+  lookup(
+    'VlookupEmptyTextColumn',
+    'G1',
+    'VLOOKUP(A9,{"";"a"},1,TRUE)',
+    'readings: "" (empty is ""), #N/A, or another value'
+  ),
+  // 18.17.7.343: the left column can hold logical values.
+  lookup(
+    'VlookupLogicalKeys',
+    'G1',
+    'VLOOKUP(TRUE,{FALSE,1;TRUE,2},2,FALSE)',
+    'readings: 2 or #N/A'
+  ),
+  // Task 6.2: IFERROR (18.17.7.148) reads an empty A9 as "", D3 as 0. Inside COUNT (18.17.7.52)
+  // and AVERAGE (18.17.7.18), "" and 0 give different results.
+  one('CountIferrorValue', 'COUNT(IFERROR(A9,1))', 'readings: 0 ("") or 1 (0)'),
+  one('CountIferrorFallback', 'COUNT(IFERROR(1/0,A9))', 'readings: 0 ("") or 1 (0)'),
+  one(
+    'AverageIferrorValue',
+    'AVERAGE(IFERROR(A9,1))',
+    'readings: #VALUE! (""), #DIV/0! (ignored), or 0 (0)'
+  ),
+  one(
+    'AverageIferrorFallback',
+    'AVERAGE(IFERROR(1/0,A9))',
+    'readings: #VALUE! (""), #DIV/0! (ignored), or 0 (0)'
+  ),
+  {
+    // IFERROR returns its range fallback in the parameter kind of SUM: 7. Implicit intersection
+    // in row 2: 2. First value: 1.
+    name: 'SumIferrorFallbackRange',
+    decides: 'readings: 7 (the range), 2 (implicit intersection), or 1 (first value)',
+    cells: [...column('A', [1, 2, 4]), f('C2', 'SUM(IFERROR(1/0,A1:A3))')],
   },
 ];
 

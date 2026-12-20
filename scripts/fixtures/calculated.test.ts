@@ -295,10 +295,10 @@ describe('the calculation cases', () => {
   });
 
   test('a case whose function group has not landed expects function-not-calculated', () => {
-    expect(LANDED_TASKS.size).toBe(0);
+    expect([...LANDED_TASKS]).toEqual(['6.1', '6.2', '6.3']);
     const at = (key: string, landed?: ReadonlySet<string>) =>
       currentExpect(CALC_CASES.get(key)!, landed);
-    expect(at('SumIfRange!C2')).toEqual({
+    expect(at('SumIfRange!C2', new Set())).toEqual({
       kind: 'unsupported',
       reason: 'function-not-calculated',
       subject: 'SUM',
@@ -310,7 +310,8 @@ describe('the calculation cases', () => {
     });
     expect(at('SumIfRange!C2', new Set(['6.1', '6.2']))).toEqual({ kind: 'record' });
     expect(at('Ops!A1')).toEqual({ kind: 'record' });
-    expect(at('Ops!A10')).toEqual({ kind: 'pending', task: '6.3' });
+    expect(at('Ops!A10')).toEqual({ kind: 'record' });
+    expect(at('Ops!A10', new Set(['6.1', '6.2']))).toEqual({ kind: 'pending', task: '6.3' });
     expect(at('Functions!C29')).toEqual({
       kind: 'unsupported',
       reason: 'function-not-calculated',

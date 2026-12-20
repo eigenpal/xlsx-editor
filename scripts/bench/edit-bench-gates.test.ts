@@ -163,7 +163,7 @@ test('the gate names a step that measures rows or builds an index', () => {
     workbook: 'grid',
     cells: 1,
     workbookSha256: 'a',
-    total: { medianMs: 0, p95Ms: 0 },
+    total: { medianMs: 0, p95Ms: 0, samples: 20 },
     perOperation: w,
   });
   expect(
@@ -195,7 +195,7 @@ test('--compare gives the change of each step, and refuses a report of other siz
     workbook: 'grid',
     cells: 1,
     workbookSha256,
-    total: { medianMs, p95Ms: medianMs },
+    total: { medianMs, p95Ms: medianMs, samples: 20 },
     perOperation: w,
   });
   const before = { schema: 1 as const, args: SMALL, results: [step(10, work(2, 9, 1, 10))] };

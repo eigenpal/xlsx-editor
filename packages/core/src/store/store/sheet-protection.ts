@@ -66,7 +66,8 @@ import { clearsValue, rangeBounds, type RangeBox } from './clear-range.ts';
 import type { HistoryOp, OpRejection, StructuralOpName, WorkbookOp } from './ops.ts';
 import { countRefusedWrite } from '../structure/move-work.ts';
 
-// Defined as `true` in the package build, so the count below is dead code there.
+// Defined as `true` in the package build, so each work count below is dead code there
+// (`work-probe.ts`).
 declare const __XLSX_SHIPPING__: true | undefined;
 
 /**
@@ -180,7 +181,7 @@ export function protectionWorkTestRecorder(): Readonly<typeof work> & { reset():
  * (`CT_SheetProtection`, ECMA-376 Part 1, 18.3.1.85).
  */
 export function readSheetProtection(root: Element | undefined): SheetProtection | null {
-  work.protectionReads += 1;
+  if (typeof __XLSX_SHIPPING__ === 'undefined') work.protectionReads += 1;
   const el = child(root, 'x:sheetProtection');
   if (boolAttr(el, 'sheet') !== true) return null;
   // An attribute that is true, or absent (its default), locks its action.
@@ -213,7 +214,7 @@ function lockReaderOf(lists: StyleLists) {
   const byStyle = new Map<number, Element | undefined>();
   const styleProtection = (xfId: number): Element | undefined => {
     if (byStyle.has(xfId)) return byStyle.get(xfId);
-    work.styleReads += 1;
+    if (typeof __XLSX_SHIPPING__ === 'undefined') work.styleReads += 1;
     const el = child(styleXfs[xfId], 'x:protection');
     byStyle.set(xfId, el);
     return el;
@@ -222,7 +223,7 @@ function lockReaderOf(lists: StyleLists) {
   // cell style (`@xfId`).
   const protection = (s: number): Element | undefined => {
     if (byFormat.has(s)) return byFormat.get(s);
-    work.formatReads += 1;
+    if (typeof __XLSX_SHIPPING__ === 'undefined') work.formatReads += 1;
     const xf = xfs[s] ?? xfs[0];
     const own = child(xf, 'x:protection');
     const el =
@@ -365,7 +366,7 @@ export function protectionChecks(): (pkg: XlsxPackage, op: WorkbookOp) => OpReje
       if (!names || names.main !== main || names.rels !== rels)
         names = { main, rels, byName: new Map() };
       if (names.byName.has(name)) return names.byName.get(name);
-      work.sheetResolves += 1;
+      if (typeof __XLSX_SHIPPING__ === 'undefined') work.sheetResolves += 1;
       const entry = sheetByName(index, name);
       names.byName.set(name, entry);
       return entry;

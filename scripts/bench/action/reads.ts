@@ -305,6 +305,16 @@ const rowAxisCopy = probeRead(
   'layout',
   'packages/core/src/layout/axis.ts#axisWithSizes'
 );
+const historyCharge = probeRead(
+  'store.history-charge',
+  'store',
+  'packages/core/src/store/store/history-charge.ts#inverseCharge'
+);
+const historyFit = probeRead(
+  'store.history-fit',
+  'store',
+  'packages/core/src/store/store/history-record.ts#noteHistory'
+);
 const childCopy = probeRead(
   'store.child-list-copy',
   'store',
@@ -376,6 +386,9 @@ export const WORK_PROBE_COUNTERS: Readonly<Record<WorkCounter, WorkProbeRead>> =
   rowAxisBlocksCopied: rowAxisCopy('range'),
   rowAxisSegmentsCopied: rowAxisCopy('item'),
   rowAxisReferencesCopied: rowAxisCopy('entry'),
+  historyChargeNodes: historyCharge('node'),
+  historyChargeSlots: historyCharge('item'),
+  historyEvictions: historyFit('entry'),
 };
 
 /** The reads of the work probe, grouped from `WORK_PROBE_COUNTERS`, with no sample yet. */

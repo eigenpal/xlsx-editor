@@ -200,6 +200,7 @@ const enJson: {
             "sheet-range-blocked": string;
             "grid-full": string;
             "stale-revision": string;
+            "history-limit": string;
             "save-failed": string;
             "open-failed": string;
             "sheet-name-invalid": string;
@@ -382,6 +383,7 @@ const enJson: {
             "invalid-part": string;
             locked: string;
             "stale-revision": string;
+            "history-limit": string;
             other: string;
         };
         saveRefusedUnnamed: {

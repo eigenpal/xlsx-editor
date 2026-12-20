@@ -44,6 +44,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 
+import { MIN_SAMPLES } from './action-report/limits.ts';
 import { stopOnUsageError, UsageError } from './args.ts';
 import type { Report } from './edit-bench.ts';
 
@@ -73,13 +74,16 @@ const USAGE =
   'Usage: bun scripts/bench/edit-bench-comment.ts --head <report> [--head <report>] ' +
   '[--base <report> ...] --out <comment.md>';
 
-/** One step of one side: the mean of the medians and p95 values of its rounds. */
+/**
+ * One step of one side: the mean of the medians and p95 values of its rounds. The p95 is null
+ * when a round has too few samples for one (20, `MIN_SAMPLES` in `action-report/limits.ts`).
+ */
 interface Step {
   name: string;
   workbook: string;
   workbookSha256: string;
   medianMs: number;
-  p95Ms: number;
+  p95Ms: number | null;
   /** The spread of the round medians, in percent of their mean; 0 for one round. */
   spreadPct: number;
   /** The work counters of the step: each numeric value of `perOperation`. */
@@ -108,7 +112,17 @@ function countersOf(r: Result): Map<string, number> {
   return out;
 }
 
-/** The report in `file`, or an error that names the file. */
+/**
+ * The timed samples of a step of a round: one for `open`, which runs once in each round, and
+ * `--runs` for each other step. A report that gives another count is not a report of this bench.
+ */
+const samplesOf = (r: Result, runs: number): number => (r.name === 'open' ? 1 : runs);
+
+/**
+ * The report in `file`, or an error that names the file. A report whose step gives another
+ * sample count than the bench takes is refused; a report without a sample count takes the known
+ * one. `foldRuns` reads a p95 of fewer than `MIN_SAMPLES.p95` samples as insufficient.
+ */
 export function readReport(file: string): Report {
   let report: Report;
   try {
@@ -127,7 +141,7 @@ export function readReport(file: string): Report {
         typeof r.workbook === 'string' &&
         typeof r.workbookSha256 === 'string' &&
         Number.isFinite(r.total?.medianMs) &&
-        Number.isFinite(r.total?.p95Ms) &&
+        (r.total?.p95Ms === null || Number.isFinite(r.total?.p95Ms)) &&
         typeof r.perOperation === 'object' &&
         r.perOperation !== null
     ) &&
@@ -136,8 +150,17 @@ export function readReport(file: string): Report {
     Array.isArray(args.workbooks) &&
     (['rows', 'sheets', 'strings', 'runs', 'warmup'] as const).every((k) =>
       Number.isInteger(args[k])
-    );
+    ) &&
+    args.runs > 0;
   if (!ok) throw new Error(`${file}: not a report of bench:edit -- --json`);
+  for (const r of report.results) {
+    const given = (r.total as { samples?: unknown }).samples;
+    const known = samplesOf(r, args.runs);
+    if (given !== undefined && given !== known)
+      throw new Error(
+        `${file}: the ${r.name} step gives ${String(given)} samples, and the bench takes ${known}`
+      );
+  }
   return report;
 }
 
@@ -166,9 +189,15 @@ export function foldRuns(reports: readonly Report[]): Side {
   });
   const steps = new Map<string, Step>();
   for (const result of first.results) {
-    const same = rounds
-      .map((r) => r.results.find((x) => keyOf(x) === keyOf(result)))
-      .filter((x): x is Result => x !== undefined);
+    const found = rounds.flatMap((r) => {
+      const x = r.results.find((y) => keyOf(y) === keyOf(result));
+      return x ? [{ x, runs: r.args.runs }] : [];
+    });
+    const same = found.map((f) => f.x);
+    // A p95 needs `MIN_SAMPLES.p95` samples in each round, by the count that the bench takes.
+    const p95s = found.map(({ x, runs }) =>
+      samplesOf(x, runs) < MIN_SAMPLES.p95 ? null : x.total.p95Ms
+    );
     const medians = same.map((x) => x.total.medianMs);
     const medianMs = mean(medians);
     steps.set(keyOf(result), {
@@ -176,7 +205,7 @@ export function foldRuns(reports: readonly Report[]): Side {
       workbook: result.workbook,
       workbookSha256: result.workbookSha256,
       medianMs,
-      p95Ms: mean(same.map((x) => x.total.p95Ms)),
+      p95Ms: p95s.some((x) => x === null) ? null : mean(p95s as number[]),
       // All medians 0 is no spread, not 0 / 0.
       spreadPct:
         medians.length > 1 && medianMs > 0
@@ -189,6 +218,8 @@ export function foldRuns(reports: readonly Report[]): Side {
 }
 
 const ms = (x: number) => `${x.toFixed(2)} ms`;
+/** A p95, or the label of a round with too few samples for one. */
+const p95Text = (x: number | null) => (x === null ? 'insufficient samples' : ms(x));
 
 /**
  * The change from `base` to `head`, in words. The percent is rounded to one decimal before the
@@ -237,12 +268,21 @@ function counterChanges(key: string, base: Step, head: Step): string[] {
   return out;
 }
 
+/** The note on a p95 that a round has too few samples for. */
+function p95Note(side: Side): string[] {
+  if (![...side.steps.values()].some((s) => s.p95Ms === null)) return [];
+  return [
+    'A p95 needs 20 samples in each round. A step with fewer shows insufficient samples, not a ' +
+      'p95 of too few samples.',
+  ];
+}
+
 /** The note on the open step, which runs once in each round. */
 function openNote(side: Side): string[] {
   if (![...side.steps.values()].some((s) => s.name === 'open')) return [];
   return [
     'The `open` step runs once in each round, so its value is the mean of one sample from each ' +
-      'round, and its p95 equals its median.',
+      'round, and it has no p95.',
   ];
 }
 
@@ -261,11 +301,12 @@ export function renderComment(head: Side, base?: Side): string {
   if (note !== undefined || !base) {
     lines.push(`> ${note}`, '', '| Step | Workbook | Median | p95 |', '| --- | --- | --: | --: |');
     for (const s of head.steps.values())
-      lines.push(`| ${s.name} | ${s.workbook} | ${ms(s.medianMs)} | ${ms(s.p95Ms)} |`);
+      lines.push(`| ${s.name} | ${s.workbook} | ${ms(s.medianMs)} | ${p95Text(s.p95Ms)} |`);
     lines.push(
       '',
       `Rounds: ${head.rounds}. Each round: ${head.setup}.`,
       ...openNote(head),
+      ...p95Note(head),
       ARTIFACT_NOTE
     );
     return `${lines.join('\n')}\n`;
@@ -278,13 +319,15 @@ export function renderComment(head: Side, base?: Side): string {
   for (const [key, s] of head.steps) {
     const b = base.steps.get(key);
     if (!b) {
-      lines.push(`| ${s.name} | ${s.workbook} | — | ${ms(s.medianMs)} | n/a | ${ms(s.p95Ms)} |`);
+      lines.push(
+        `| ${s.name} | ${s.workbook} | — | ${ms(s.medianMs)} | n/a | ${p95Text(s.p95Ms)} |`
+      );
       continue;
     }
     const floor = Math.max(s.spreadPct, b.spreadPct);
     lines.push(
       `| ${s.name} | ${s.workbook} | ${ms(b.medianMs)} | ${ms(s.medianMs)} | ` +
-        `${change(b.medianMs, s.medianMs, floor)} | ${ms(s.p95Ms)} |`
+        `${change(b.medianMs, s.medianMs, floor)} | ${p95Text(s.p95Ms)} |`
     );
     counterLines.push(...counterChanges(key, b, s));
   }
@@ -300,6 +343,7 @@ export function renderComment(head: Side, base?: Side): string {
       `A change inside ${NOISE_PCT}%, or inside the spread of the round medians of its step ` +
       `(at most ${Math.max(0, ...spreads).toFixed(1)}%), is within noise.`,
     ...openNote(head),
+    ...p95Note(head),
     ARTIFACT_NOTE,
     ''
   );

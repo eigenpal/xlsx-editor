@@ -188,6 +188,7 @@
       "sheet-range-blocked": "The editor blocked this edit because {subject} refers to a range of sheets that the edit can change. Change that reference first.",
       "grid-full": "The edit was not applied: {subject} would move past the last row or column of the sheet.",
       "stale-revision": "The edit was not applied: the workbook changed while the edit was prepared. Try the edit again.",
+      "history-limit": "The edit was not applied: its undo or redo step needs more memory than the undo history keeps. Edit a smaller range.",
       "save-failed": "The workbook was not saved: the editor could not build the saved workbook. Your edits stay on this page.",
       "open-failed": "The file was not opened: the editor cannot open it as a workbook. The open workbook and its edits stay on this page.",
       "sheet-name-invalid": "The sheet name was not applied. Use 1 to 31 characters. Do not use [ ] : * ? / \\ or a control character such as a tab or a line break. Do not use a character that a workbook cannot store, or an escape sequence such as _x0041_. Do not start or end the name with an apostrophe.",
@@ -370,6 +371,7 @@
       "invalid-part": "The workbook was not saved: the cell edit would leave the workbook invalid.",
       "locked": "The workbook was not saved: the sheet is protected, and the cell of the cell edit is locked.",
       "stale-revision": "The workbook was not saved: the workbook changed while the cell edit was prepared. Try again.",
+      "history-limit": "The workbook was not saved: the cell edit needs more undo memory than the history keeps.",
       "other": "The workbook was not saved: the open cell edit cannot be stored."
     },
     "saveRefusedUnnamed": {

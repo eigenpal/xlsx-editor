@@ -81,6 +81,9 @@ import { MANY_RUNS, SharedCellTexts } from './shared-cell-text.ts';
 import { fitNumber } from './number-fit.ts';
 import { drawingBounds, drawingPartOf, type DrawingLayout, sheetDrawings } from './drawings.ts';
 import type { TextMeasurer } from './text/measurer.ts';
+// Defined as `true` in the package build, so each work count below is dead code there
+// (`work-probe.ts`).
+declare const __XLSX_SHIPPING__: true | undefined;
 
 /** The visible area, in points, and the scroll position of the scrolling pane. */
 export interface Viewport {
@@ -214,9 +217,9 @@ interface SheetContext {
 function lowerBound(keys: Int32Array, key: number): number {
   let lo = 0;
   let hi = keys.length;
-  work.searches += 1;
+  if (typeof __XLSX_SHIPPING__ === 'undefined') work.searches += 1;
   while (lo < hi) {
-    work.searchSteps += 1;
+    if (typeof __XLSX_SHIPPING__ === 'undefined') work.searchSteps += 1;
     const mid = (lo + hi) >> 1;
     if (keys[mid]! < key) lo = mid + 1;
     else hi = mid;
@@ -311,7 +314,7 @@ function conditionalWithin(
   value: CellValue,
   format: ResolvedCellFormat
 ): ResolvedCellFormat {
-  work.ruleChecks += 1;
+  if (typeof __XLSX_SHIPPING__ === 'undefined') work.ruleChecks += 1;
   const before = ctx.checks.left;
   const shown = conditionalFormat(
     ctx.pkg,
@@ -329,7 +332,7 @@ function conditionalWithin(
 
 /** {@link rowHasShownRules} under the budget of the layout. */
 function rowHasShownRulesWithin(ctx: SheetContext, row: number): boolean {
-  work.ruleChecks += 1;
+  if (typeof __XLSX_SHIPPING__ === 'undefined') work.ruleChecks += 1;
   const before = ctx.checks.left;
   const meets = rowHasShownRules(ctx.sheet.root, row, ctx.checks);
   if (before > 0 && ctx.checks.left <= 0) record(ctx, { code: 'conditional-budget' });
@@ -370,10 +373,10 @@ export function layoutWorkTestRecorder(): Readonly<typeof work> & { reset(): voi
 }
 
 function resolveCell(ctx: SheetContext, row: number, col: number): Resolved | undefined {
-  work.looked += 1;
+  if (typeof __XLSX_SHIPPING__ === 'undefined') work.looked += 1;
   const entry = ctx.sheet.cells.get(cellKey(row, col));
   if (!entry) return undefined;
-  work.resolved += 1;
+  if (typeof __XLSX_SHIPPING__ === 'undefined') work.resolved += 1;
   const value = cellValue(ctx.pkg, ctx.index, entry.el, ctx.stale);
   const format = cellFormat(ctx.pkg, ctx.index, attr(entry.el, 's'));
   if (value.problem) record(ctx, { ...value.problem, row, col });
@@ -553,7 +556,12 @@ function layoutPane(
     firstCol: Math.max(0, span.firstCol - OVERFLOW_REACH),
     lastCol: Math.min(g.columns.count - 1, lastCol + OVERFLOW_REACH),
   };
-  const inBand = mergesIn(merges, band, work);
+  // The counters go only to a development build: a shipped build keeps no work counter.
+  const inBand = mergesIn(
+    merges,
+    band,
+    typeof __XLSX_SHIPPING__ === 'undefined' ? work : undefined
+  );
   const inPane = inBand.filter((m) => m.firstCol <= lastCol && m.lastCol >= span.firstCol);
   // Rows go in ascending order, so one coverage sweep serves the pane.
   const isCovered = mergeCoverage(inBand);
@@ -704,7 +712,7 @@ function layoutPane(
     const begin = lowerBound(keys, span.firstCol);
     const end = lowerBound(keys, lastCol + 1);
     for (let i = begin - 1; i >= 0; i -= 1) {
-      work.keySteps += 1;
+      if (typeof __XLSX_SHIPPING__ === 'undefined') work.keySteps += 1;
       const c = keys[i]!;
       if (c < band.firstCol) break;
       const covered = isCovered(r, c);
@@ -742,7 +750,7 @@ function layoutPane(
       });
     }
     for (let i = begin; i < end; i += 1) {
-      work.keySteps += 1;
+      if (typeof __XLSX_SHIPPING__ === 'undefined') work.keySteps += 1;
       const c = keys[i]!;
       if (g.columns.sizeOf(c) === 0 || isCovered(r, c)) continue;
       const cell = resolveCell(ctx, r, c);
@@ -759,7 +767,7 @@ function layoutPane(
       addText(r, c, cell, rect, true);
     }
     for (let i = end; i < keys.length; i += 1) {
-      work.keySteps += 1;
+      if (typeof __XLSX_SHIPPING__ === 'undefined') work.keySteps += 1;
       const c = keys[i]!;
       if (c > band.lastCol) break;
       const covered = isCovered(r, c);
@@ -774,7 +782,7 @@ function layoutPane(
   // Closed intervals: a straight connector has no height or width, and still shows.
   const visibleDrawings = drawings
     .filter((d) => {
-      work.drawingsRead += 1;
+      if (typeof __XLSX_SHIPPING__ === 'undefined') work.drawingsRead += 1;
       const b = drawingBounds(d);
       return (
         b.x <= sheetClip.x + sheetClip.width &&

@@ -388,6 +388,12 @@ export interface GrammarProblem {
 }
 
 // @public
+export const HISTORY_BYTES_CONNECTED: number;
+
+// @public
+export const HISTORY_BYTES_STANDALONE: number;
+
+// @public
 export interface HistoryCell {
     // (undocumented)
     readonly col: number;
@@ -714,6 +720,12 @@ export interface OpRejection {
     | 'grid-full'
     /** The ops were prepared against a revision that is no longer the current one. */
     | 'stale-revision'
+    /**
+    * Only a new transaction can return this refusal. Its estimated entry charge exceeds
+    * `historyByteLimit` for the initial write or a future undo or redo of that write.
+    * The workbook and previous history stay unchanged.
+    */
+    | 'history-limit'
     /** A sheet name that is empty, too long, or holds a character that a sheet name cannot. */
     | 'sheet-name-invalid'
     /** A sheet name that another sheet has, compared without case. */
@@ -1450,7 +1462,7 @@ export interface WorkbookDestination {
 
 // @public
 export class WorkbookDocumentStore {
-    constructor(pkg: XlsxPackage);
+    constructor(pkg: XlsxPackage, options?: WorkbookDocumentStoreOptions);
     // (undocumented)
     get canRedo(): boolean;
     // (undocumented)
@@ -1470,6 +1482,11 @@ export class WorkbookDocumentStore {
     subscribe(listener: (change: StoreChange) => void): () => void;
     transact(ops: readonly WorkbookOp[], options?: TransactOptions): TransactResult;
     undo(): TransactResult;
+}
+
+// @public
+export interface WorkbookDocumentStoreOptions {
+    readonly historyByteLimit?: number;
 }
 
 // @public

@@ -158,6 +158,7 @@ export const EDIT_REFUSAL_CODES = [
   'sheet-range-blocked',
   'grid-full',
   'stale-revision',
+  'history-limit',
   'save-failed',
   'open-failed',
   'sheet-name-invalid',
@@ -391,6 +392,7 @@ export const SAVE_REFUSAL_CODES = [
   'invalid-part',
   'locked',
   'stale-revision',
+  'history-limit',
   'save-failed',
 ] as const satisfies readonly EditRefusalCode[];
 

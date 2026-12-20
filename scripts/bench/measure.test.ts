@@ -11,6 +11,7 @@ import {
   MEMORY_WARMUP_COMMITS,
   p95,
   valuesOf,
+  valueText,
   windowsOf,
   type Reading,
 } from './measure.ts';
@@ -22,7 +23,9 @@ describe('the statistics of the browser bench', () => {
     expect(p95([...Array(20).keys()])).toBe(18);
     expect(p95([...Array(60).keys()])).toBe(56);
     expect(p95([...Array(100).keys()])).toBe(94);
-    expect(p95([7])).toBe(7);
+    // Fewer than 20 samples give no p95: the sample is insufficient.
+    expect(p95([7])).toBeNull();
+    expect(p95([...Array(19).keys()])).toBeNull();
   });
 
   test('a steady rise is growth', () => {
@@ -166,6 +169,25 @@ describe('the leaks of the memory mode', () => {
       ['commit last 10 median ms', 16],
       ['peak MiB', 9],
     ]);
+  });
+
+  test('a step with fewer than 20 samples labels its p95 insufficient', () => {
+    const row = {
+      workbook: 'grid' as const,
+      workbookSha256: 'a',
+      cells: 1,
+      samples: { open: [40] },
+      longestTaskMs: 0,
+      peakMiB: 9,
+    };
+    const values = valuesOf('edit', row);
+    expect(values.map((m) => [m.metric, m.value])).toEqual([
+      ['open median ms', 40],
+      ['open p95 ms', null],
+      ['open max ms', 40],
+      ['peak MiB', 9],
+    ]);
+    expect(values.map(valueText)).toEqual(['40', 'insufficient (1 of 20 samples)', '40', '9']);
   });
 });
 

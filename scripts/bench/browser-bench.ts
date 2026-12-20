@@ -127,6 +127,7 @@ import {
   MEMORY_WARMUP_COMMITS,
   RESOURCES,
   valuesOf,
+  valueText,
   type Mode,
   type Reading,
   type Row,
@@ -839,10 +840,9 @@ function report(
     '| Workbook | Cells | Metric | Value |',
     '| --- | --: | --- | --: |',
   ];
-  const round = (n: number) => Math.round(n * 10) / 10;
   for (const row of rows)
     for (const v of valuesOf(mode, row))
-      lines.push(`| ${row.workbook} | ${row.cells} | ${v.metric} | ${round(v.value)} |`);
+      lines.push(`| ${row.workbook} | ${row.cells} | ${v.metric} | ${valueText(v)} |`);
   lines.push('', about);
   for (const row of rows) lines.push(`Longest task on ${row.workbook}: ${row.longestTaskMs} ms.`);
   lines.push(...leaks.lines, '');

@@ -32,6 +32,14 @@ Use `followViewport` to request bounded pages as the selection moves or the grid
 
 Use the grid or formula bar. The editor sends cell writes, range clears, undo and redo to the writer. The writer checks the revision before applying a change. The editor applies the change after confirmation. Other changes, including formatting, can return `connected-unsupported`. Disconnect before replacing a workbook.
 
+### Read calculation notices
+
+A pending notice means the editor has sent an edit or queued it for confirmation. After confirmation, calculate to update the results. The status strip distinguishes calculation from receipt of the results for the selected view.
+
+The editor confirms the sheet only when a matching view covers all its formulas. A partial view can show confirmed values without confirming other cells. A formula error in the view has a separate notice. After cancellation or a failed calculation, check the inputs and calculate again.
+
+Both adapters use the `status.connection` messages in the locale catalog. Supply the full and short messages together. The status strip shows the short message when another notice takes space. A screen reader receives the full message.
+
 ### Calculate and save
 
 Call `connection.calculate()` for a workbook calculation. Check the returned admission status and then wait for the calculation state. An accepted edit can make earlier results stale. A calculation can also leave individual formulas unresolved. Read each cell state before displaying its text. A stored result can be out of date.

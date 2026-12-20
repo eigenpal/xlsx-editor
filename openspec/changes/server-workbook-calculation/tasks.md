@@ -44,8 +44,8 @@ Follow the [cross-change order](../workbook-pro-modules/sequence.md). Complete p
 - [ ] 5.2 Test batch order and manual calculation against the registry. List only verified members and modes in the compatibility manifest. Refuse unavailable modes.
 - [ ] 5.3 Connect formula entry, validation, conditional formatting, tables, totals, charts and drawing labels to one result generation.
 - [ ] 5.4 Connect authorized audit traces, watches and diagnostic details in both adapters. Keep static entry hints in core.
-- [ ] 5.5 Test stale replies, undo during calculation, offline input, reconnect, permission failures and slow readers in both adapters.
-- [ ] 5.6 Add localized pending, stale, current, error and cancellation states. Repeat the manual quantity case through both adapters.
+- [x] 5.5 Test stale replies, undo during calculation, offline input, reconnect, permission failures and slow readers in both adapters.
+- [x] 5.6 Add localized pending, stale, current, error and cancellation states. Repeat the manual quantity case through both adapters.
 
 ## 6. Large workbooks and release checks
 

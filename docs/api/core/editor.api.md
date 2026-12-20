@@ -867,6 +867,9 @@ export type ConnectionInvalidation = {
     }[];
 };
 
+// @internal
+export type ConnectionNotice = 'waiting' | 'stale' | 'calculating' | 'receiving' | 'unconfirmed' | 'visible' | 'current' | 'incomplete' | 'error' | 'cancelled' | 'failed' | 'offline' | 'unauthorized' | 'retry';
+
 // @public
 export type ConnectionOp = {
     readonly op: 'setCellValue';
@@ -1207,6 +1210,8 @@ export interface EditorSnapshot {
     readonly composing: boolean;
     readonly conditionalFormat: ActiveCellFormat | null;
     readonly conditionalHidden: boolean;
+    // @internal
+    readonly connectionNotice?: ConnectionNotice;
     readonly decimalSteps: DecimalSteps;
     readonly editChanged: boolean;
     readonly editDropped: boolean;
@@ -2611,13 +2616,15 @@ export interface StatusNotice {
     // (undocumented)
     readonly brief: string;
     // (undocumented)
-    readonly id: 'stale' | 'pivot' | 'protected' | 'conditionalHidden' | 'pastLimit' | 'viewWaits';
+    readonly id: 'connection' | 'stale' | 'pivot' | 'protected' | 'conditionalHidden' | 'pastLimit' | 'viewWaits';
     // (undocumented)
     readonly on: boolean;
     // (undocumented)
     readonly short: boolean;
     // (undocumented)
     readonly text: string;
+    // (undocumented)
+    readonly tone?: 'info' | 'success' | 'error';
 }
 
 // @internal
@@ -2632,6 +2639,7 @@ export const statusSlice: (s: EditorSnapshot) => {
     numberLocale: NumberLocale;
     stale: boolean;
     resultsWithheld: boolean | undefined;
+    connectionNotice: ConnectionNotice | undefined;
     pivotKind: "missing" | "stale" | "stored" | "unavailable" | null;
     pivotName: string;
     pivotSheet: string;

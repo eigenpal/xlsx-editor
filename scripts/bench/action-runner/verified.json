@@ -13513,7 +13513,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
+      "fingerprint": "d07993cef120902f378d5feee31557534dab02925a5fd6a5d160d0014ac8c360",
       "check": "files.react.last-edit.active",
       "adapter": "react",
       "state": "active",
@@ -13526,7 +13526,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
+      "fingerprint": "d07993cef120902f378d5feee31557534dab02925a5fd6a5d160d0014ac8c360",
       "check": "files.react.last-edit.disposed",
       "adapter": "react",
       "state": "disposed",
@@ -13552,7 +13552,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
+      "fingerprint": "d07993cef120902f378d5feee31557534dab02925a5fd6a5d160d0014ac8c360",
       "check": "files.vue.last-edit.active",
       "adapter": "vue",
       "state": "active",
@@ -13565,7 +13565,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
+      "fingerprint": "d07993cef120902f378d5feee31557534dab02925a5fd6a5d160d0014ac8c360",
       "check": "files.vue.last-edit.disposed",
       "adapter": "vue",
       "state": "disposed",
@@ -14033,7 +14033,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/xlsx-editor.ts#Editor.onStoreChange:store.workbookIndex:1"
       },
-      "fingerprint": "58a8d470afbbaac77fc8e27dfd43d5832278cbc5ed245c9d690403dbd94bea5a",
+      "fingerprint": "55f5ab6e4b8d8ef0bf4e77fcd6c5d273c960a153ff558961d993ec45e7e5101c",
       "check": "commands.core.store-change.sheet-shows",
       "adapter": "core",
       "state": "active",
@@ -16776,7 +16776,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
+      "fingerprint": "d07993cef120902f378d5feee31557534dab02925a5fd6a5d160d0014ac8c360",
       "check": "commands.react.destroy.direct-saves-last-edit",
       "adapter": "react",
       "state": "active",
@@ -16789,7 +16789,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
+      "fingerprint": "d07993cef120902f378d5feee31557534dab02925a5fd6a5d160d0014ac8c360",
       "check": "commands.react.destroy.direct-drops-composing",
       "adapter": "react",
       "state": "active",
@@ -16802,7 +16802,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
+      "fingerprint": "d07993cef120902f378d5feee31557534dab02925a5fd6a5d160d0014ac8c360",
       "check": "commands.react.destroy.direct-no-edit-silent",
       "adapter": "react",
       "state": "active",
@@ -16815,7 +16815,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
+      "fingerprint": "d07993cef120902f378d5feee31557534dab02925a5fd6a5d160d0014ac8c360",
       "check": "commands.react.destroy.unmount-saves-last-edit",
       "adapter": "react",
       "state": "disposed",
@@ -16828,7 +16828,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
+      "fingerprint": "d07993cef120902f378d5feee31557534dab02925a5fd6a5d160d0014ac8c360",
       "check": "commands.react.destroy.load-after-destroy-opens-nothing",
       "adapter": "react",
       "state": "disposed",
@@ -19181,7 +19181,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
+      "fingerprint": "d07993cef120902f378d5feee31557534dab02925a5fd6a5d160d0014ac8c360",
       "check": "commands.vue.destroy.direct-saves-last-edit",
       "adapter": "vue",
       "state": "active",
@@ -19194,7 +19194,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
+      "fingerprint": "d07993cef120902f378d5feee31557534dab02925a5fd6a5d160d0014ac8c360",
       "check": "commands.vue.destroy.direct-drops-composing",
       "adapter": "vue",
       "state": "active",
@@ -19207,7 +19207,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
+      "fingerprint": "d07993cef120902f378d5feee31557534dab02925a5fd6a5d160d0014ac8c360",
       "check": "commands.vue.destroy.direct-no-edit-silent",
       "adapter": "vue",
       "state": "active",
@@ -19220,7 +19220,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
+      "fingerprint": "d07993cef120902f378d5feee31557534dab02925a5fd6a5d160d0014ac8c360",
       "check": "commands.vue.destroy.unmount-saves-last-edit",
       "adapter": "vue",
       "state": "disposed",
@@ -19233,7 +19233,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
+      "fingerprint": "d07993cef120902f378d5feee31557534dab02925a5fd6a5d160d0014ac8c360",
       "check": "commands.vue.destroy.load-after-destroy-opens-nothing",
       "adapter": "vue",
       "state": "disposed",
@@ -26357,7 +26357,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/workbook-state.ts#connectedStale:store.sheetIndex:1"
       },
-      "fingerprint": "cfc40575cce06314fea369d69eee6cad6ef72de15abc5b5bc74c6e7b6d3d025d",
+      "fingerprint": "0443864bae1c1294596b9f770eafe788c2301b16637fe8b862136b1709a64591",
       "check": "connection-reads.stale.active.first",
       "adapter": "core",
       "state": "active",
@@ -26370,7 +26370,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/workbook-state.ts#connectedStale:store.sheetIndex:1"
       },
-      "fingerprint": "cfc40575cce06314fea369d69eee6cad6ef72de15abc5b5bc74c6e7b6d3d025d",
+      "fingerprint": "0443864bae1c1294596b9f770eafe788c2301b16637fe8b862136b1709a64591",
       "check": "connection-reads.stale.active.alternate",
       "adapter": "core",
       "state": "active",
@@ -26643,7 +26643,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:close>Editor.close"
       },
-      "fingerprint": "2e5da16eefed23d7a8eab2d96d0facf7389914deab246766fe95365505eecf39",
+      "fingerprint": "dca432fa494e62a48ee076e2207b2f88be4ef64b91f78d4d920a5459ab6c71c9",
       "check": "connection-lifecycle.react.editor.release.active",
       "adapter": "react",
       "state": "active",
@@ -26734,7 +26734,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:close>Editor.close"
       },
-      "fingerprint": "2e5da16eefed23d7a8eab2d96d0facf7389914deab246766fe95365505eecf39",
+      "fingerprint": "dca432fa494e62a48ee076e2207b2f88be4ef64b91f78d4d920a5459ab6c71c9",
       "check": "connection-lifecycle.react.editor.release.disposed",
       "adapter": "react",
       "state": "disposed",
@@ -26812,7 +26812,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:close>Editor.close"
       },
-      "fingerprint": "2e5da16eefed23d7a8eab2d96d0facf7389914deab246766fe95365505eecf39",
+      "fingerprint": "dca432fa494e62a48ee076e2207b2f88be4ef64b91f78d4d920a5459ab6c71c9",
       "check": "connection-lifecycle.vue.editor.release.active",
       "adapter": "vue",
       "state": "active",
@@ -26903,7 +26903,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:close>Editor.close"
       },
-      "fingerprint": "2e5da16eefed23d7a8eab2d96d0facf7389914deab246766fe95365505eecf39",
+      "fingerprint": "dca432fa494e62a48ee076e2207b2f88be4ef64b91f78d4d920a5459ab6c71c9",
       "check": "connection-lifecycle.vue.editor.release.disposed",
       "adapter": "vue",
       "state": "disposed",

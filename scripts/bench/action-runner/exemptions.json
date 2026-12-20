@@ -1,13 +1,4 @@
 {
   "schema": 1,
-  "exemptions": [
-    {
-      "scope": "lifecycle:react/XlsxEditorRoot:useEffect@cleanup>inline",
-      "allows": "changed-expectation",
-      "reason": "files.react.root.disposed now returns empty after destroy. Remove when the base records the new answer.",
-      "owner": "editor team",
-      "reviewBy": "2027-01-15",
-      "fingerprint": "28ca528ce8d5664b0b1f66dead5084b0757f28a2ffb7fa70b5a74a679c1ffcd2"
-    }
-  ]
+  "exemptions": []
 }

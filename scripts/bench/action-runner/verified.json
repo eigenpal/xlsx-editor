@@ -2112,7 +2112,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/shared-formulas.ts#unshareChildren:store.sheetIndex:1"
       },
-      "fingerprint": "8d84f1627630fd85536a861a69df1b6be67435fac0768e3077d87f0ed2abad17",
+      "fingerprint": "fc7505ed00a9302f31c1b0664f107809fb14ec394b18776deb1ffe5ff66ccab7",
       "check": "store.edit.value.shared-master",
       "adapter": "core",
       "state": "active",
@@ -2125,7 +2125,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/shared-formulas.ts#unshareChildren:store.sheetIndex:2"
       },
-      "fingerprint": "559fc57ddd558fcc897c99b4a11413d660476dc0993226e11e16e5e6dd16ba12",
+      "fingerprint": "a1724655ace5d5b7d27f4a9db3f7b0e470e441815774ad5fa668de78f4a0fd38",
       "check": "store.edit.value.shared-master",
       "adapter": "core",
       "state": "active",
@@ -2138,7 +2138,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/shared-formulas.ts#unshareChildren:store.sheetIndex:1"
       },
-      "fingerprint": "8d84f1627630fd85536a861a69df1b6be67435fac0768e3077d87f0ed2abad17",
+      "fingerprint": "fc7505ed00a9302f31c1b0664f107809fb14ec394b18776deb1ffe5ff66ccab7",
       "check": "store.edit.value.child-leaves-grid",
       "adapter": "core",
       "state": "active",
@@ -2151,7 +2151,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/shared-formulas.ts#unshareChildren:store.sheetIndex:2"
       },
-      "fingerprint": "559fc57ddd558fcc897c99b4a11413d660476dc0993226e11e16e5e6dd16ba12",
+      "fingerprint": "a1724655ace5d5b7d27f4a9db3f7b0e470e441815774ad5fa668de78f4a0fd38",
       "check": "store.edit.value.child-leaves-grid",
       "adapter": "core",
       "state": "active",
@@ -2203,7 +2203,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/structure/sheet-cells.ts#moveSheetCells:store.sheetIndex:1"
       },
-      "fingerprint": "101407d8ca833a764e02550ba6fece2d3c29e98f9cf2a82bf023bbb9db6ad2d0",
+      "fingerprint": "c68cfe37ab8e64d4f0476f2e97e1568b91485aa9f0ef14b06de5c0c12ed48889",
       "check": "store.edit.structure.insert-row-2",
       "adapter": "core",
       "state": "active",
@@ -2216,7 +2216,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/structure/sheet-cells.ts#moveSheetCells:store.sheetIndex:2"
       },
-      "fingerprint": "aad29ec93c25796a9ecd93dc7a394537102253c16cf66c8966115b3b7d763d2f",
+      "fingerprint": "18ae38b1e3ad37e45d867e33f0e316dca5647b4337ed1ba1f746d3f625e30cdd",
       "check": "store.edit.structure.insert-row-2",
       "adapter": "core",
       "state": "active",
@@ -2229,7 +2229,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/structure/sheet-cells.ts#moveSheetCells:store.sheetIndex:1"
       },
-      "fingerprint": "101407d8ca833a764e02550ba6fece2d3c29e98f9cf2a82bf023bbb9db6ad2d0",
+      "fingerprint": "c68cfe37ab8e64d4f0476f2e97e1568b91485aa9f0ef14b06de5c0c12ed48889",
       "check": "store.edit.structure.insert-row-3",
       "adapter": "core",
       "state": "active",
@@ -2242,7 +2242,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/structure/sheet-cells.ts#moveSheetCells:store.sheetIndex:2"
       },
-      "fingerprint": "aad29ec93c25796a9ecd93dc7a394537102253c16cf66c8966115b3b7d763d2f",
+      "fingerprint": "18ae38b1e3ad37e45d867e33f0e316dca5647b4337ed1ba1f746d3f625e30cdd",
       "check": "store.edit.structure.insert-row-3",
       "adapter": "core",
       "state": "active",
@@ -19955,6 +19955,266 @@
       "inputDigest": "ee4fb7b6535e656e8a68d6332c4feb478166b25714260a1c7843ebf8f7305794",
       "expected": "v-b5dde6bf9d9e925a0296dde3c63dd89942ea12a0",
       "actual": "v-b5dde6bf9d9e925a0296dde3c63dd89942ea12a0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/shared-formulas.ts#sharedGroups:store.sheetIndex:1"
+      },
+      "fingerprint": "2bf99cd3642cef52094f3eb173193937868469e75ff43bfac7d97581f707a1a0",
+      "check": "store.shared.display.child",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "870701f383ccc11351a908c21fbe09b8c0844b6ee827df76c9a9e4ad262be0c1",
+      "expected": "v-f009b272034babeb224e98dd9aaf1aa5b18f4708",
+      "actual": "v-f009b272034babeb224e98dd9aaf1aa5b18f4708"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/shared-formulas.ts#sharedFormulaText:store.sheetIndex:1"
+      },
+      "fingerprint": "adaed82c50cd912ea120dfa962c32c6db425127b4ee759b3129f5f8a5e132003",
+      "check": "store.shared.display.child",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "870701f383ccc11351a908c21fbe09b8c0844b6ee827df76c9a9e4ad262be0c1",
+      "expected": "v-f009b272034babeb224e98dd9aaf1aa5b18f4708",
+      "actual": "v-f009b272034babeb224e98dd9aaf1aa5b18f4708"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/shared-formulas.ts#sharedGroups:store.sheetIndex:1"
+      },
+      "fingerprint": "2bf99cd3642cef52094f3eb173193937868469e75ff43bfac7d97581f707a1a0",
+      "check": "store.shared.display.duplicate",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3fee03f66654101bc9ab179b5f1384e0e21e484db42589eb293c658dafbab51e",
+      "expected": "v-965ced1835f89a03c3369216d09ce8b95e75e068",
+      "actual": "v-965ced1835f89a03c3369216d09ce8b95e75e068"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/shared-formulas.ts#sharedFormulaText:store.sheetIndex:1"
+      },
+      "fingerprint": "adaed82c50cd912ea120dfa962c32c6db425127b4ee759b3129f5f8a5e132003",
+      "check": "store.shared.display.duplicate",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3fee03f66654101bc9ab179b5f1384e0e21e484db42589eb293c658dafbab51e",
+      "expected": "v-965ced1835f89a03c3369216d09ce8b95e75e068",
+      "actual": "v-965ced1835f89a03c3369216d09ce8b95e75e068"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/shared-formulas.ts#sharedGroups:store.sheetIndex:1"
+      },
+      "fingerprint": "2bf99cd3642cef52094f3eb173193937868469e75ff43bfac7d97581f707a1a0",
+      "check": "store.shared.clear.master",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "4c11da254d4684d279ddc803aaee0465c6f0e39bfda66a4ea9ba988cdeb04f5e",
+      "expected": "v-9e0032ac2926c0a9e103fdc049332d5b6b9dbcdb",
+      "actual": "v-9e0032ac2926c0a9e103fdc049332d5b6b9dbcdb"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/shared-formulas.ts#readMasters:store.sheetIndex:1"
+      },
+      "fingerprint": "dea6cc1c599ef25f3cfbd205d538e193371ccb14cc872de7a7311bce2831696f",
+      "check": "store.shared.clear.master",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "4c11da254d4684d279ddc803aaee0465c6f0e39bfda66a4ea9ba988cdeb04f5e",
+      "expected": "v-9e0032ac2926c0a9e103fdc049332d5b6b9dbcdb",
+      "actual": "v-9e0032ac2926c0a9e103fdc049332d5b6b9dbcdb"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/shared-formulas.ts#unshareBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "c6ad104647396748d158b12183e111e7901f3c0a38e53865b48a34326852dd39",
+      "check": "store.shared.clear.master",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "4c11da254d4684d279ddc803aaee0465c6f0e39bfda66a4ea9ba988cdeb04f5e",
+      "expected": "v-9e0032ac2926c0a9e103fdc049332d5b6b9dbcdb",
+      "actual": "v-9e0032ac2926c0a9e103fdc049332d5b6b9dbcdb"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/shared-formulas.ts#sharedGroups:store.sheetIndex:1"
+      },
+      "fingerprint": "2bf99cd3642cef52094f3eb173193937868469e75ff43bfac7d97581f707a1a0",
+      "check": "store.shared.clear.duplicate",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "b38d0f39c11500e7d7c86fcf48e53ecba8fff74feb2a62371206cfeb1962c1eb",
+      "expected": "v-357631e28be47a216ddd492775547a718e6ed1ce",
+      "actual": "v-357631e28be47a216ddd492775547a718e6ed1ce"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/shared-formulas.ts#readMasters:store.sheetIndex:1"
+      },
+      "fingerprint": "dea6cc1c599ef25f3cfbd205d538e193371ccb14cc872de7a7311bce2831696f",
+      "check": "store.shared.clear.duplicate",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "b38d0f39c11500e7d7c86fcf48e53ecba8fff74feb2a62371206cfeb1962c1eb",
+      "expected": "v-357631e28be47a216ddd492775547a718e6ed1ce",
+      "actual": "v-357631e28be47a216ddd492775547a718e6ed1ce"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/shared-formulas.ts#unshareBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "c6ad104647396748d158b12183e111e7901f3c0a38e53865b48a34326852dd39",
+      "check": "store.shared.clear.duplicate",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "b38d0f39c11500e7d7c86fcf48e53ecba8fff74feb2a62371206cfeb1962c1eb",
+      "expected": "v-357631e28be47a216ddd492775547a718e6ed1ce",
+      "actual": "v-357631e28be47a216ddd492775547a718e6ed1ce"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.sheetIndex:1"
+      },
+      "fingerprint": "fe14365ac6f28678f761d359cf8b8a2fd0b45b4888137a0ad2c555be527244f9",
+      "check": "store.shared.copy.master",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "181a4b360bb793a7ac1bd6d386277d7c3dda92c958da5d864d7fae2af9b173f2",
+      "expected": "v-6fcd76d6373d772196bafe9e992bc9f84180bcda",
+      "actual": "v-6fcd76d6373d772196bafe9e992bc9f84180bcda"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.styleLists:1"
+      },
+      "fingerprint": "f8516f3a09301c3cec5fdfc08cfe33641f72ccaf63e366f7a9444f6d85859649",
+      "check": "store.shared.copy.master",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "181a4b360bb793a7ac1bd6d386277d7c3dda92c958da5d864d7fae2af9b173f2",
+      "expected": "v-6fcd76d6373d772196bafe9e992bc9f84180bcda",
+      "actual": "v-6fcd76d6373d772196bafe9e992bc9f84180bcda"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.sheetIndex:1"
+      },
+      "fingerprint": "fe14365ac6f28678f761d359cf8b8a2fd0b45b4888137a0ad2c555be527244f9",
+      "check": "store.shared.copy.child",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8fcfddc04467b46995e2218c80729afd9a29e37b3b18950c6f308844a97cd02b",
+      "expected": "v-48886bd427972ff530b15be1369f796f9861172d",
+      "actual": "v-48886bd427972ff530b15be1369f796f9861172d"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.styleLists:1"
+      },
+      "fingerprint": "f8516f3a09301c3cec5fdfc08cfe33641f72ccaf63e366f7a9444f6d85859649",
+      "check": "store.shared.copy.child",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8fcfddc04467b46995e2218c80729afd9a29e37b3b18950c6f308844a97cd02b",
+      "expected": "v-48886bd427972ff530b15be1369f796f9861172d",
+      "actual": "v-48886bd427972ff530b15be1369f796f9861172d"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.sheetIndex:1"
+      },
+      "fingerprint": "fe14365ac6f28678f761d359cf8b8a2fd0b45b4888137a0ad2c555be527244f9",
+      "check": "store.shared.copy.missing-format",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "7f6700a6418747843df437d23ac7fd771cc43bba58f1595a7c2186821dc532f8",
+      "expected": "v-d45e6f74c1ebf16b457a2f8109c447211bac02d7",
+      "actual": "v-d45e6f74c1ebf16b457a2f8109c447211bac02d7"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.styleLists:1"
+      },
+      "fingerprint": "f8516f3a09301c3cec5fdfc08cfe33641f72ccaf63e366f7a9444f6d85859649",
+      "check": "store.shared.copy.missing-format",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "7f6700a6418747843df437d23ac7fd771cc43bba58f1595a7c2186821dc532f8",
+      "expected": "v-d45e6f74c1ebf16b457a2f8109c447211bac02d7",
+      "actual": "v-d45e6f74c1ebf16b457a2f8109c447211bac02d7"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.sheetIndex:1"
+      },
+      "fingerprint": "fe14365ac6f28678f761d359cf8b8a2fd0b45b4888137a0ad2c555be527244f9",
+      "check": "store.shared.copy.duplicate",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "2d0de0c789b1421cda2d1e0be6ec33d2ca5115532a0de9a1a23b0f7bd5881185",
+      "expected": "v-fbe311d835c7e27c78fce1587f933a28a4062d52",
+      "actual": "v-fbe311d835c7e27c78fce1587f933a28a4062d52"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.sheetIndex:1"
+      },
+      "fingerprint": "fe14365ac6f28678f761d359cf8b8a2fd0b45b4888137a0ad2c555be527244f9",
+      "check": "store.shared.copy.unrelated",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "925b41fd5cfee128a22f61db6992f23979df0ab8683805228ef527bffa327ce3",
+      "expected": "v-0379c44a5e66ebfa4530809fdba1d6dd2a99ceed",
+      "actual": "v-0379c44a5e66ebfa4530809fdba1d6dd2a99ceed"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.styleLists:1"
+      },
+      "fingerprint": "f8516f3a09301c3cec5fdfc08cfe33641f72ccaf63e366f7a9444f6d85859649",
+      "check": "store.shared.copy.unrelated",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "925b41fd5cfee128a22f61db6992f23979df0ab8683805228ef527bffa327ce3",
+      "expected": "v-0379c44a5e66ebfa4530809fdba1d6dd2a99ceed",
+      "actual": "v-0379c44a5e66ebfa4530809fdba1d6dd2a99ceed"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.sheetIndex:1"
+      },
+      "fingerprint": "fe14365ac6f28678f761d359cf8b8a2fd0b45b4888137a0ad2c555be527244f9",
+      "check": "store.shared.copy.expired",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "7b1c15b0b77dca5265916bbbff63995ff2ad4398ace385b0ae34b7ee972f3f3c",
+      "expected": "v-94b15ecbead9b8be6ee5519a700a0526be27824e",
+      "actual": "v-94b15ecbead9b8be6ee5519a700a0526be27824e"
     }
   ]
 }

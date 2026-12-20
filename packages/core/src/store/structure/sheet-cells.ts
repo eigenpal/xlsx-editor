@@ -23,6 +23,13 @@
 //   formula master, when a wrapped data table formula is on the sheet, and when it moves or
 //   deletes a cell of a shared formula that has a wrapped member. A cell whose wrapped formulas
 //   the edit leaves as they are moves as it is, and a cell that the edit deletes goes with them.
+// - A shared formula group is keyed by the number of `@si` (`sharedIndexKey`, 18.3.1.40:
+//   `unsignedInt`), so `0` and `00` are one group. A shared formula whose `@si` does not read is
+//   refused, as its group is not known.
+// - An `x:f` that holds an element (Markup Compatibility content inside `ST_Formula`, 18.18.35;
+//   ECMA-376 Part 3, 7.3 and 7.5): the edit keeps it as it is, and is refused when it would
+//   change any text that a reader can take from it (`carrier-text.ts`), or would rewrite it as
+//   a shared formula master or child.
 
 import type { Element, Node, XmlPart } from '../package/tree.ts';
 import { attr, child, textOf } from '../package/query.ts';
@@ -34,7 +41,12 @@ import { IdSource, textNode, withAttr } from '../store/tree-edit.ts';
 import type { OpRejection, StructureSubject } from '../store/ops.ts';
 import { cutsPart, movePosition, moveSpan, pushedOut, splits } from './axis.ts';
 import { moveReferences, moveTokens, type MovedText, type ReferenceContext } from './references.ts';
+// Read x:f as ST_Formula (ECMA-376 Part 1, 18.18.35) and encode the
+// moved text once on output (ST_Xstring, 22.9.2.19).
+import { decodeXstring, encodeXstring } from '../workbook/xstring.ts';
 import { wrappedFormulas } from '../workbook/cell-formula.ts';
+import { formulaHoldsElement, sharedIndexKey } from '../workbook/shared-index.ts';
+import { carrierReadings } from '../table-edit/carrier-text.ts';
 import { wrappedTextProblem } from './wrapped-formulas.ts';
 import { countMoveWork } from './move-work.ts';
 // Defined as `true` in the package build, so each work probe below is dead code there
@@ -132,8 +144,27 @@ function rewriteFormula(
     attrs: f.attrs.filter((a) => !(a.ns === '' && drop.includes(a.local))),
   };
   for (const [name, value] of set) out = withAttr(out, name, value);
-  if (text !== undefined) out = { ...out, children: [textNode(ids, text)] };
+  if (text !== undefined) out = { ...out, children: [textNode(ids, encodeXstring(text))] };
   return out;
+}
+
+/**
+ * Why the edit cannot keep an `x:f` that holds an element as it is: a text that a reader can take
+ * from it (`carrierReadings`) whose references the edit moves or cannot read, or more readings
+ * than the limit. Undefined when every reading stays as it is.
+ */
+function heldTextProblem(f: Element, ctx: ReferenceContext): string | undefined {
+  const readings = carrierReadings(f);
+  if (!readings)
+    return 'a formula holds markup compatibility content with more readings than the edit reads';
+  for (const stored of readings) {
+    const text = decodeXstring(stored);
+    if (text === '') continue;
+    const m = moveReferences(text, ctx);
+    if (!m.ok || m.changed)
+      return 'the edit changes a formula whose text is inside markup compatibility content';
+  }
+  return undefined;
 }
 
 /** The worksheet part after the edit, or the refusal. `target` is the edited sheet. */
@@ -173,17 +204,25 @@ export function moveSheetCells(
       continue;
     }
     if (t === 'shared' && si !== undefined) {
+      const key = sharedIndexKey(si);
+      if (key === undefined)
+        return cellBlocked(at(entry), 'the group index of a shared formula cannot be read');
       if (attr(f, 'ref') !== undefined) {
-        if (masters.has(si)) return cellBlocked(at(entry), `two masters of shared formula ${si}`);
-        masters.set(si, entry);
+        if (masters.has(key)) return cellBlocked(at(entry), `two masters of shared formula ${key}`);
+        masters.set(key, entry);
       } else {
-        let list = shared.get(si);
-        if (!list) shared.set(si, (list = []));
+        let list = shared.get(key);
+        if (!list) shared.set(key, (list = []));
         list.push(entry);
       }
       continue;
     }
-    const text = textOf(f);
+    const held = formulaHoldsElement(f);
+    if (held) {
+      const problem = heldTextProblem(f, ctx);
+      if (problem) return cellBlocked(at(entry), problem);
+    }
+    const text = held ? '' : decodeXstring(textOf(f));
     let ref: string | undefined;
     const fRef = attr(f, 'ref');
     if (t === 'array' && fRef !== undefined && target) {
@@ -255,15 +294,26 @@ function wrappedBlocker(
           at(entry),
           'a data table formula inside mc:AlternateContent refers to input cells'
         );
+      if (formulaHoldsElement(f))
+        return wrappedBlocked(
+          at(entry),
+          'a formula inside mc:AlternateContent holds markup compatibility content in its text'
+        );
       if (t === 'shared' && si !== undefined) {
-        let list = groups.get(si);
-        if (!list) groups.set(si, (list = []));
+        const key = sharedIndexKey(si);
+        if (key === undefined)
+          return wrappedBlocked(
+            at(entry),
+            'the group index of a shared formula inside mc:AlternateContent cannot be read'
+          );
+        let list = groups.get(key);
+        if (!list) groups.set(key, (list = []));
         // The cells come in order, so a cell with two such copies is the last one listed.
         if (list[list.length - 1] !== entry) list.push(entry);
         if (fRef !== undefined) {
-          let own = copies.get(si);
-          if (!own) copies.set(si, (own = []));
-          own.push({ entry, text: textOf(f) });
+          let own = copies.get(key);
+          if (!own) copies.set(key, (own = []));
+          own.push({ entry, text: decodeXstring(textOf(f)) });
         }
       }
       // An array or shared formula master: its range keeps its text only when it stays.
@@ -276,7 +326,7 @@ function wrappedBlocker(
             `the edit changes the range ${fRef} of a formula inside mc:AlternateContent`
           );
       }
-      const problem = gone ? undefined : wrappedTextProblem(textOf(f), move);
+      const problem = gone ? undefined : wrappedTextProblem(decodeXstring(textOf(f)), move);
       if (problem) return wrappedBlocked(at(entry), problem.reason);
     }
   }
@@ -328,7 +378,7 @@ function sharedGroupProblem(
 ): { readonly entry: CellEntry; readonly reason: string } | undefined {
   let origin = master;
   const texts = new Set<string>();
-  if (master) texts.add(textOf(child(master.el, 'x:f')!));
+  if (master) texts.add(decodeXstring(textOf(child(master.el, 'x:f')!)));
   for (const { entry, text } of copies) {
     if (origin && origin !== entry) return { entry, reason: `two masters of shared formula ${si}` };
     origin = entry;
@@ -395,7 +445,12 @@ function moveShared(
   const out = new Map<Element, Element>();
   const at = (entry: CellEntry) => `${name}!${formatCellRef(entry)}`;
   const f = child(master.el, 'x:f')!;
-  const text = textOf(f);
+  if (formulaHoldsElement(f))
+    return cellBlocked(
+      at(master),
+      'the shared formula text is inside markup compatibility content, so it is not one formula'
+    );
+  const text = decodeXstring(textOf(f));
   const read = tokenizeFormula(text);
   if (!read.ok)
     return cellBlocked(at(master), `the shared formula text cannot be read (${read.problem})`);
@@ -427,6 +482,11 @@ function moveShared(
       }
     }
     const cf = child(entry.el, 'x:f')!;
+    if (formulaHoldsElement(cf))
+      return cellBlocked(
+        at(entry),
+        'the shared formula child holds markup compatibility content that a rewrite would drop'
+      );
     out.set(entry.el, rewriteFormula(ids, cf, ownMoved.text, ['t', 'si', 'ref']));
   }
   if (!masterTo) return out;

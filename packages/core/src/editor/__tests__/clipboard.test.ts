@@ -130,6 +130,22 @@ describe('clipboard text export', () => {
 });
 
 describe('internal paste', () => {
+  test('a shared formula moves the decoded address and preserves a literal escape', async () => {
+    const v = await mount({
+      rows: row(1, [
+        c('A1', 2),
+        c('B1', 4),
+        '<c r="C1"><f t="shared" si="7" ref="C1:D1">_x0041_1&amp;"_x005F_x0041_"</f><v>4</v></c>',
+        '<c r="D1"><f t="shared" si="07">99</f><v>8</v></c>',
+      ]),
+    });
+    expect(at(v, 0, 3).content).toBe('=B1&"_x0041_"');
+    v.select({ row: 0, col: 3 });
+    const content = copied(v);
+    v.select({ row: 2, col: 3 });
+    expect(v.paste({ token: content.token }).ok).toBe(true);
+    expect(at(v, 2, 3).content).toBe('=B3&"_x0041_"');
+  });
   test('a relative formula moves by the offset, and the cell format comes with it', async () => {
     const v = await mount({ rows: row(1, [c('A1', 1), c('B1', 1, { f: 'A1', s: 1 })]) });
     v.select({ row: 0, col: 1 });

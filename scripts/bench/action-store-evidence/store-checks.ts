@@ -68,6 +68,8 @@ import {
 import { TABLE_CASES, TABLE_CONSUMERS } from './table-checks.ts';
 import { CLEAR_CASES, CLEAR_CONSUMERS } from './clear-checks.ts';
 import { EDIT_CASES, EDIT_CONSUMERS } from './edit-checks.ts';
+import { SHARED_CASES, SHARED_CONSUMERS } from './shared-checks.ts';
+import { COPY_CASES, COPY_CONSUMERS } from './copy-checks.ts';
 import { SAVE_CASES, SAVE_CONSUMERS } from './save-checks.ts';
 import { LAYOUT_CASES, LAYOUT_CONSUMERS } from './layout-checks.ts';
 import { GEOMETRY_CASES, GEOMETRY_CONSUMERS } from './geometry-checks.ts';
@@ -151,6 +153,8 @@ export const STORE_CONSUMERS: Readonly<Record<string, readonly string[]>> = {
   ...TABLE_CONSUMERS,
   ...CLEAR_CONSUMERS,
   ...EDIT_CONSUMERS,
+  ...SHARED_CONSUMERS,
+  ...COPY_CONSUMERS,
   ...SAVE_CONSUMERS,
   ...LAYOUT_CONSUMERS,
   ...GEOMETRY_CONSUMERS,
@@ -500,6 +504,8 @@ export const STORE_CASES: readonly StoreCase[] = [
   ...TABLE_CASES,
   ...CLEAR_CASES,
   ...EDIT_CASES,
+  ...SHARED_CASES,
+  ...COPY_CASES,
   ...SAVE_CASES,
   ...LAYOUT_CASES,
   ...GEOMETRY_CASES,

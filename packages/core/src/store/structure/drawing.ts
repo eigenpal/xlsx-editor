@@ -41,6 +41,7 @@ import { IdSource, textNode } from '../store/tree-edit.ts';
 import type { OpRejection } from '../store/ops.ts';
 import { axisLimit, movePosition, type AxisEdit } from './axis.ts';
 import { blocked, gridFull } from './sheet-cells.ts';
+import { countMoveWork } from './move-work.ts';
 import { isLocation, writtenRelationships } from './drawing-links.ts';
 import { writtenTarget, writtenTargetName } from '../drawing-preview/written-relationships.ts';
 
@@ -89,6 +90,8 @@ function movePoint(ids: IdSource, e: AxisEdit, point: Element, subject: string):
     q = e.at;
     reset = true;
   }
+  if (typeof __XLSX_SHIPPING__ === 'undefined')
+    countMoveWork(q === p && !reset ? 'untouchedReferences' : 'movedReferences');
   if (q === p && !reset) return point;
   const offEl = child(point, `xdr:${key}Off`);
   return {

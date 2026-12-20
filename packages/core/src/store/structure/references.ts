@@ -27,6 +27,10 @@ import {
 } from '../formula/tokenizer.ts';
 import { sheetNameKey } from '../workbook/workbook-index.ts';
 import { moveSpan, movePosition, type AxisEdit } from './axis.ts';
+import { countMoveWork } from './move-work.ts';
+// Defined as `true` in the package build, so each work probe below is dead code there
+// (`move-work.ts`).
+declare const __XLSX_SHIPPING__: true | undefined;
 
 /** Where formula text lives, for a structural edit. Sheet names are folded (`sheetNameKey`). */
 export interface ReferenceContext {
@@ -134,7 +138,13 @@ function movedPair(a: ReferenceToken, b: ReferenceToken, e: AxisEdit): [string, 
   return [text(a, ends[0]), text(b, ends[1])];
 }
 
-/** Move the references of tokens. The text is the text the tokens were read from. */
+/**
+ * Move the references of tokens. The text is the text the tokens were read from. The work
+ * counters of the metadata movement checks (`move-work.ts`) count each reference of the text,
+ * and each range that `:` joins from two cells, once: moved when its text changes, else
+ * untouched. A text without a reference counts nothing. A refused text counts the references
+ * that it read before the refusal; the store then counts the refused op (`refusedWrites`).
+ */
 export function moveTokens(
   text: string,
   tokens: readonly FormulaToken[],
@@ -169,18 +179,29 @@ export function moveTokens(
         if (into) {
           const [x, y] = movedPair(token, other, ctx.edit);
           const end = other.start + other.text.length;
+          if (typeof __XLSX_SHIPPING__ === 'undefined')
+            countMoveWork(
+              y === '' || x !== token.text || y !== other.text
+                ? 'movedReferences'
+                : 'untouchedReferences'
+            );
           if (y === '') put(token.start, end, x);
           else {
             if (x !== token.text) put(token.start, token.start + token.text.length, x);
             if (y !== other.text) put(other.start, end, y);
           }
-        }
+        } else if (typeof __XLSX_SHIPPING__ === 'undefined') countMoveWork('untouchedReferences');
         k = m;
         continue;
       }
     }
-    if (!into) continue;
+    if (!into) {
+      if (typeof __XLSX_SHIPPING__ === 'undefined') countMoveWork('untouchedReferences');
+      continue;
+    }
     const moved = movedReferenceText(token, ctx.edit);
+    if (typeof __XLSX_SHIPPING__ === 'undefined')
+      countMoveWork(moved === token.text ? 'untouchedReferences' : 'movedReferences');
     if (moved === token.text) continue;
     // One end of a range that the operator builds from other operands (`INDEX(A:A,1):A10`):
     // when the edit deletes it, the range cannot shrink with certainty.

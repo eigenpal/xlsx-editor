@@ -246,8 +246,12 @@ const CONSTANT_TOKENS: ReadonlySet<string> = new Set([
   'space',
 ]);
 
-/** The static references of the formulas of one build. */
-function staticReader(source: CellSource, counter: BuildCounter) {
+/** Bind references for a single source. The connected index and the
+ * isolated run use the same name, range and reference operator rules. */
+export function referenceBinder(
+  source: Pick<CellSource, 'name' | 'sheet'>,
+  counter: Pick<BuildCounter, 'charge'>
+) {
   /**
    * The sheet of a prefix: its id, `undefined` for a prefix that names no sheet of the workbook,
    * or null for an external workbook, a sheet range, or an unavailable sheet.
@@ -546,7 +550,7 @@ export function buildFormulaGraph(
 ): { status: 'done'; graph: FormulaGraph; work: EngineWork } | Limit {
   const counter = new BuildCounter(resolveEngineLimits(limits));
   try {
-    const reader = staticReader(source, counter);
+    const reader = referenceBinder(source, counter);
     const formulas: GraphFormula[] = [];
     const positions = new Map<SheetId, Map<number, number>>();
     const lists = new Map<SheetId, Omit<SheetEntries, 'rangeIndex' | 'spanIndex'>>();

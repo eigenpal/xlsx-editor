@@ -94,6 +94,8 @@ export interface CellSource {
   ): Iterable<{ readonly row: number; readonly col: number; readonly input: SourceCell }>;
   name(key: string, scope: SheetId | null): NameInput | undefined;
   formulas(): Iterable<FormulaCell>;
+  /** A connected build also counts work before or between positions, including excluded cells. */
+  formulaSteps?(): Iterable<FormulaCell | undefined>;
   /**
    * The code units that the next read of a cell processes before it gives the cell: the text of
    * a formula that the source makes on that read, such as the master formula that it moves to a

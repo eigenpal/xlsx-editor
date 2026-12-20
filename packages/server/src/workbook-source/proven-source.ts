@@ -292,20 +292,25 @@ export function provenCellSource(
     return { row: at.row, col: at.col, input: UNKNOWN };
   };
 
+  function allowed(place: FormulaCell): boolean {
+    const { sheet, row, col } = place;
+    if (place.available && (rules.owned(sheet, row, col) || rules.ambiguous(sheet, row, col))) {
+      work.blockedFormulas += 1;
+      return false;
+    }
+    return true;
+  }
   const source: CellSource = {
     sheet: (key) => base.sheet(key),
     // Each read goes through the snapshot source, so its pending work is the same.
     pendingCodeUnits: (sheet, row, col) => base.pendingCodeUnits?.(sheet, row, col) ?? 0,
     name: (key, scope) => base.name(key, scope),
-    *formulas(): Iterable<FormulaCell> {
-      for (const place of base.formulas()) {
-        const { sheet, row, col } = place;
-        if (place.available && (rules.owned(sheet, row, col) || rules.ambiguous(sheet, row, col))) {
-          work.blockedFormulas += 1;
-          continue;
-        }
-        yield place;
-      }
+    *formulas() {
+      for (const place of base.formulas()) if (allowed(place)) yield place;
+    },
+    *formulaSteps() {
+      for (const place of base.formulaSteps?.() ?? base.formulas())
+        yield place && allowed(place) ? place : undefined;
     },
     cell: (sheet, row, col) => resolve(sheet, row, col, base.cell(sheet, row, col)),
     *cells(sheet: SheetId, area: CellArea) {

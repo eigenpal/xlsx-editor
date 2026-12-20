@@ -113,7 +113,7 @@ export type ScheduledCommand = SupervisorCommand<ClientCommandKind>;
  *   token.
  */
 export interface SupervisorCommand<
-  K extends ClientCommandKind = Exclude<ClientCommandKind, 'write' | 'save'>,
+  K extends ClientCommandKind = Exclude<ClientCommandKind, 'write' | 'save' | 'calculate'>,
 > {
   readonly kind: K;
   readonly tenant: number;
@@ -263,6 +263,10 @@ export interface Resident {
   /** The tenant and workbook that residency activated this worker for. Every request matches. */
   readonly tenant: number;
   readonly workbook: number;
+  /** Opaque identity of the interval between two jobs that can publish calculated values. */
+  viewEpoch?: object;
+  /** A submitted calculation might publish before the supervisor sees its reply. */
+  publicationUnconfirmed?: boolean;
   /** The residency launch number of this worker. Late reports of another launch are stale. */
   readonly launch: number;
   readonly handle: ResidentWorkerPort;
@@ -334,6 +338,7 @@ export const SCOPE: Readonly<Record<ClientCommandKind, number>> = {
   view: 3,
   write: 4,
   save: 5,
+  calculate: 6,
 };
 
 /**
@@ -345,7 +350,7 @@ export const SCOPE: Readonly<Record<ClientCommandKind, number>> = {
 export function progressPhase(record: ResidentRecord, command: CommandKind): JobPhase {
   if (record.operationPhase === 'none') return 'staging';
   if (record.operationPhase === 'finishing') return 'serializing';
-  return command === 'compute' ? 'calculating' : 'validating';
+  return command === 'compute' || command === 'calculate' ? 'calculating' : 'validating';
 }
 
 /**

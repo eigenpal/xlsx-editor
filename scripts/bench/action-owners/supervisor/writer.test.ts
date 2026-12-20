@@ -14,6 +14,7 @@ import {
 import { ADDED_HARNESS_FILES, currentAddedDigests } from './added-harness.ts';
 import { ALL_SUBJECTS } from './added-subjects.ts';
 import { currentDigests, HARNESS_FILES } from './harness.ts';
+import { withoutCalculationJoin } from '../workbook-read/calculation-sites.ts';
 import { withoutSavePath } from '../workbook-save/subjects.ts';
 import { runChecks, type CheckResult } from './index.ts';
 import { inputDigest } from './observe.ts';
@@ -55,7 +56,7 @@ describe('writer subjects', () => {
   test('the writer subjects follow the earlier lists, which keep their order', () => {
     expect(SUPERVISOR_SUBJECTS.slice(0, ALL_SUBJECTS.length)).toEqual([...ALL_SUBJECTS]);
     expect(SUPERVISOR_SUBJECTS.slice(ALL_SUBJECTS.length)).toEqual([...WRITER_SUBJECTS]);
-    expect(supervisorSubjectProblems(withoutSavePath(head))).toEqual([]);
+    expect(supervisorSubjectProblems(withoutCalculationJoin(withoutSavePath(head)))).toEqual([]);
   });
 
   test('a removed preparation listener and a new one each fail the list', () => {

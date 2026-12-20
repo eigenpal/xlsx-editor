@@ -60,6 +60,8 @@ import {
 import { Ordinals, OwnerTable, type OwnerKey } from './ordinals.ts';
 import { guardUpload, type UploadRefusal } from './upload.ts';
 import { createSavePath, type SaveSession } from './saves.ts';
+import { createCalculationPath } from './calculations.ts';
+import { ReadSlots } from './read-slots.ts';
 import { WRITE_OPERATIONS, createWritePath, type Grant } from './writes.ts';
 import type {
   AccessFailure,
@@ -89,20 +91,10 @@ type CloseAttempt = Promise<boolean>;
 
 interface SessionState extends SaveSession {
   readonly id: string;
-  readonly key: BackendKey;
-  readonly tenant: string;
-  readonly principal: string;
-  readonly document: DocumentId;
-  readonly controller: AbortController;
-  /** The open and the reads in flight. Each settles after its work ends, never rejects. */
-  readonly work: Set<Promise<void>>;
   phase: Phase;
   epoch: number;
-  revision: number;
   /** Set when the handle is issued. */
   generation: string;
-  pending: number;
-  uncertain: boolean;
   backendStarted: boolean;
   backendClosed: boolean;
   /** The close attempt in flight, or `null`. */
@@ -224,7 +216,7 @@ function createWorkbookReadAccess<Summary, Request, Page, Answer>(
   editLimits: WorkbookEditLimits | null,
   saveLimits: WorkbookSaveLimits | null = null
 ): WorkbookEditAccess<Summary, Page, Answer> &
-  Partial<Pick<WorkbookSaveAccess<Summary, Page, Answer>, 'save'>> {
+  Partial<Pick<WorkbookSaveAccess<Summary, Page, Answer>, 'save' | 'calculate'>> {
   const { backend } = options;
   const gate = options.host.gate;
   const limits = resolveAccessLimits(options.limits);
@@ -286,7 +278,8 @@ function createWorkbookReadAccess<Summary, Request, Page, Answer>(
     new Ordinals(),
     ownerForgotten
   );
-  let readsInFlight = 0;
+  // The `maxReadsTotal` slots that reads and calculations share (`read-slots.ts`).
+  const slots = new ReadSlots(limits.maxReadsTotal);
   let disposed = false;
 
   const refused = <T>(failure: AccessFailure, stage: AuthorityStage): AccessResult<T> => {
@@ -795,6 +788,9 @@ function createWorkbookReadAccess<Summary, Request, Page, Answer>(
       if (mismatch !== null) return refused(mismatch, 'admission');
       const execution = checkpoint(state, decision, 'execution', 'open');
       if (execution !== null) return refused(execution.failure, execution.stage);
+      // A calculation can change the visible result without changing the edit revision.
+      // Compare the publication again after the last delivery check, even for the first run.
+      const publication = calculations?.publication(state);
       counters.backendReads += 1;
       // The backend calls this right before each retry after a recovery. It is valid only while
       // this read is in flight. The first refusal it sees is the one the host gets.
@@ -836,6 +832,17 @@ function createWorkbookReadAccess<Summary, Request, Page, Answer>(
           return refused(denied.failure, denied.stage);
         }
       }
+      let current = false;
+      try {
+        current = backend.pageCurrent?.(state.key, result.value) ?? true;
+      } catch {
+        discard(result.value);
+        return refused('backend-failed', 'publication');
+      }
+      if (!current || publication !== calculations?.publication(state)) {
+        discard(result.value);
+        return refused('stale-revision', 'publication');
+      }
       counters.pagesDelivered += 1;
       return { ok: true, value: Object.freeze({ revision: result.revision, page: result.value }) };
     } finally {
@@ -860,16 +867,11 @@ function createWorkbookReadAccess<Summary, Request, Page, Answer>(
       counters.readsRefused += 1;
       return refused('uncertain', 'admission');
     }
-    if (
-      state.pending > 0 ||
-      state.work.size >= limits.maxReadsPerSession ||
-      readsInFlight >= limits.maxReadsTotal
-    ) {
+    if (state.pending > 0 || state.work.size >= limits.maxReadsPerSession || !slots.take()) {
       counters.readsRefused += 1;
       return refused('busy', 'admission');
     }
     // Recorded before any callback: a nested read sees the slot taken, and a close waits.
-    readsInFlight += 1;
     const work = tracker();
     state.work.add(work.promise);
     let result: AccessResult<DeliveredPage<Page>>;
@@ -879,7 +881,7 @@ function createWorkbookReadAccess<Summary, Request, Page, Answer>(
       result = refused('host-failed', 'execution');
     } finally {
       state.work.delete(work.promise);
-      readsInFlight -= 1;
+      slots.give();
       work.settle();
     }
     if (!result.ok) counters.readsRefused += 1;
@@ -912,38 +914,46 @@ function createWorkbookReadAccess<Summary, Request, Page, Answer>(
     return Object.freeze({ retained: results.filter((gone) => !gone).length });
   }
 
+  /** The members that the write, save and calculation paths share with the reads. */
+  const kernel = {
+    sweep,
+    lookup,
+    live: (state: SessionState) => live(state, 'open'),
+    admit,
+    release,
+    ownerMismatch,
+    checkpoint: (state: SessionState, grant: Grant, stage: AuthorityStage) =>
+      checkpoint(state, grant, stage, 'open'),
+    refused,
+    // A write does not wait for a calculation: the backend preempts it.
+    preempted: (work: Promise<void>): boolean => calculations?.isCalculation(work) === true,
+  };
   const editCounters = emptyEditCounters();
   const writes = createWritePath<SessionState, Summary, Answer>({
     limits: editLimits ?? resolveEditLimits(undefined),
     counters: editCounters,
     backend: backend as unknown as WorkbookEditBackend<Summary, unknown, unknown, Answer>,
-    sweep,
-    lookup,
-    live: (state) => live(state, 'open'),
-    admit,
-    release,
-    ownerMismatch,
-    checkpoint: (state, grant, stage) => checkpoint(state, grant, stage, 'open'),
-    refused,
+    ...kernel,
   });
 
   const saveCounters = emptySaveCounters();
-  const saves =
-    editLimits === null || saveLimits === null
-      ? null
-      : createSavePath<SessionState, Summary, Answer>({
-          limits: saveLimits,
-          counters: saveCounters,
-          backend: backend as unknown as WorkbookSaveBackend<Summary, unknown, unknown, Answer>,
-          sweep,
-          lookup,
-          live: (state) => live(state, 'open'),
-          admit,
-          release,
-          ownerMismatch,
-          checkpoint: (state, grant, stage) => checkpoint(state, grant, stage, 'open'),
-          refused,
-        });
+  const supervised = editLimits !== null && saveLimits !== null;
+  const saves = !supervised
+    ? null
+    : createSavePath<SessionState, Summary, Answer>({
+        limits: saveLimits,
+        counters: saveCounters,
+        backend: backend as unknown as WorkbookSaveBackend<Summary, unknown, unknown, Answer>,
+        ...kernel,
+      });
+  const calculations = !supervised
+    ? null
+    : createCalculationPath<SessionState>({
+        limits,
+        slots,
+        backend: backend as unknown as WorkbookSaveBackend<unknown, unknown, unknown, unknown>,
+        ...kernel,
+      });
 
   return Object.freeze({
     open,
@@ -952,6 +962,7 @@ function createWorkbookReadAccess<Summary, Request, Page, Answer>(
     dispose,
     write: writes.write,
     ...(saves === null ? {} : { save: saves.save }),
+    ...(calculations === null ? {} : { calculate: calculations.calculate }),
     counters(): WorkbookAccessCounters {
       sweep();
       let retained = 0;
@@ -968,7 +979,7 @@ function createWorkbookReadAccess<Summary, Request, Page, Answer>(
         ownersForgotten: owners.forgotten,
         ownerChecks: owners.checks,
         ownerDocumentsIdle: owners.idleTotal,
-        readsInFlight,
+        readsInFlight: slots.used,
         ...(editable
           ? { edits: Object.freeze({ ...editCounters, writesPending: writes.pending() }) }
           : {}),

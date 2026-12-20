@@ -90,6 +90,11 @@ export interface WriteKernel<State extends WriteSession, Summary, Answer> {
   ownerMismatch(grant: Grant, owner: State): AccessFailure | null;
   checkpoint(state: State, grant: Grant, stage: AuthorityStage): UploadRefusal | null;
   refused<T>(failure: AccessFailure, stage: AuthorityStage): AccessResult<T>;
+  /**
+   * Optional: work that a write does not wait for. A calculation is such work: the backend
+   * preempts it for the write (`calculations.ts`).
+   */
+  preempted?(work: Promise<void>): boolean;
 }
 
 export type WriteCall<Summary, Answer> = (
@@ -251,7 +256,7 @@ export function createWritePath<State extends WriteSession, Summary, Answer>(
     // Recorded before the first await: a later read sees the queue, a later write waits for this
     // one, and a close waits for it. The work before it is the reads in flight and the earlier
     // writes, so the writes of a session leave the queue in arrival order.
-    const ahead = [...state.work];
+    const ahead = [...state.work].filter((work) => kernel.preempted?.(work) !== true);
     const work = tracker();
     state.work.add(work.promise);
     state.pending += 1;

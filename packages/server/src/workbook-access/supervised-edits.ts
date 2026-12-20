@@ -20,8 +20,14 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * checks. It carries no token, grant or handle. A save that finds no resident session restores it
  * once, as a write does, and only at the revision of the save. The copy reaches the facade as the
  * supervisor lends it; the facade checks its header and every read (`saves.ts`).
+ *
+ * A calculation (task 3.7) goes to `supervisor.calculate` with the writer generation and the
+ * validated request, which pins the revision that the facade delivered last. The supervisor joins
+ * identical requests in flight, and a write preempts the run (`calculations.ts`). A calculation
+ * that finds no resident session restores it once, as a save does, at the revision of the request.
  */
 import type { HostAuthority } from '../authority/authority';
+import type { CalculateResult } from '../supervisor/calculation-types';
 import type { SaveResult } from '../supervisor/save-types';
 import type { WorkbookSupervisor } from '../supervisor/supervisor';
 import type { WriteResult, WriterAnswer } from '../supervisor/writer-types';
@@ -32,6 +38,8 @@ import { attached, cancelled, failure, supervisedPort } from './supervised-reads
 import { isResourceFailure } from './types';
 import { SAVE_FAILURES } from './types';
 import type {
+  BackendCalculateRequest,
+  BackendCalculateResult,
   BackendKey,
   BackendSaveRequest,
   BackendSaveResult,
@@ -86,6 +94,33 @@ function saveFailure(result: Extract<SaveResult, { ok: false }>): SaveBackendFai
       return isResourceFailure(result.admission)
         ? result.admission
         : failure(reason as Parameters<typeof failure>[0]);
+  }
+}
+
+/** The calculation codes pass through; the others map as for a write. */
+function calculateFailure(
+  result: Extract<CalculateResult, { ok: false }>
+): Extract<BackendCalculateResult, { ok: false }> {
+  const code = result.calculation;
+  const out = (failure: Extract<BackendCalculateResult, { ok: false }>['failure']) =>
+    code === undefined
+      ? { ok: false as const, failure }
+      : { ok: false as const, failure, calculation: code };
+  switch (result.reason) {
+    case 'revision-mismatch':
+      return out('stale-revision');
+    case 'calculation-failed':
+      return out(code === 'unavailable' ? 'calculation-unavailable' : 'calculation-failed');
+    case 'lease-lost':
+    case 'preempted':
+    case 'calculation-refused':
+    case 'cpu-budget':
+    case 'elapsed-budget':
+    case 'cpu-limit':
+    case 'memory-limit':
+      return out(result.reason);
+    default:
+      return out(isResourceFailure(result.admission) ? result.admission : failure(result.reason));
   }
 }
 
@@ -246,10 +281,58 @@ export function attachWorkbookEdits(
     return { ok: true, epoch: key.session, header: result.header, delivery: result.delivery };
   }
 
+  async function calculate(
+    key: BackendKey,
+    request: BackendCalculateRequest,
+    signal: AbortSignal,
+    checkExecution: () => boolean,
+    session: AbortSignal
+  ): Promise<BackendCalculateResult> {
+    // As for a write: a session that a restore found with another writer generation takes none.
+    if (!port.usable(key)) return { ok: false, failure: 'refused' };
+    const transport = port.nextRequest();
+    if (transport === null) return { ok: false, failure: 'limits' };
+    const send = () =>
+      supervisor.calculate({
+        tenant: key.tenant,
+        workbook: key.workbook,
+        session: key.session,
+        request: transport,
+        generation: request.generation,
+        calculation: request.calculation,
+        signal,
+        checkExecution,
+      });
+    let result = await send();
+    if (!result.ok && result.reason === 'not-resident') {
+      if (signal.aborted || !checkExecution()) return cancelled;
+      // Restore at most once, and only at the revision of the request. As for a save, only the
+      // session close cancels the activation: a cancelled calculation can retry with the handle.
+      const restored = await port.restore(key, session, checkExecution);
+      if (typeof restored === 'string') return { ok: false, failure: restored };
+      if (restored.workbook?.revision !== request.revision)
+        return { ok: false, failure: 'refused' };
+      if (signal.aborted || !checkExecution()) return cancelled;
+      if (!port.usable(key)) return { ok: false, failure: 'refused' };
+      result = await send();
+      if (!result.ok && result.reason === 'not-resident') return { ok: false, failure: 'worker' };
+    }
+    if (!result.ok) return calculateFailure(result);
+    return { ok: true, epoch: key.session, reply: result.reply, joined: result.joined };
+  }
+
   const backend: WorkbookSaveBackend<OpenSummary, ViewQuery, ViewPage, WriterAnswer> = {
     ...port.backend,
+    calculationCurrent: (key, answer) =>
+      supervisor.servesResult(
+        key.session,
+        answer.revision,
+        answer.resultSequence,
+        answer.writerToken
+      ),
     write,
     save,
+    calculate,
   };
   const access = createWorkbookSaveAccess({ host, backend, saveLimits: options.saveLimits });
   attached.add(supervisor);

@@ -18,6 +18,7 @@ import type {
 } from './limits.ts';
 import type {
   AccessResult,
+  CalculationAccessResult,
   DeliveredPage,
   DeliveredWrite,
   OpenReadInput,
@@ -106,4 +107,16 @@ export interface WorkbookSaveAccess<Summary, Page, Answer> extends WorkbookEditA
    * `workbook.calculate` for `calculate-and-save`. See `saves.ts` and `copy-types.ts`.
    */
   save(handle: ReadSessionHandle, token: string, input: unknown): Promise<SaveAccessResult>;
+  /**
+   * Runs one explicit calculation of the revision that the session delivered last, under `token`,
+   * which must be a grant of the session owner with `workbook.calculate` and `workbook.read` on
+   * the document. `input` is `{ revision, job: 'explicit', mode, scope, signal? }`, as a
+   * calculation request. The answer holds revisions, the private writer token, codes and aggregate counts. See
+   * `calculations.ts`.
+   */
+  calculate(
+    handle: ReadSessionHandle,
+    token: string,
+    input: unknown
+  ): Promise<CalculationAccessResult>;
 }

@@ -18,6 +18,7 @@ import { changedFamilies, currentDigests, type Family } from './harness.ts';
 import type { Observation } from './observe.ts';
 import { readScope, scopeFingerprints } from './source.ts';
 import { changedAddedFamilies, currentAddedDigests, type AddedFamily } from './added-harness.ts';
+import { withoutCalculationJoin } from '../workbook-read/calculation-sites.ts';
 import { withoutSavePath } from '../workbook-save/subjects.ts';
 import { SUPERVISOR_SUBJECTS, supervisorSubjectProblems } from './writer-subjects.ts';
 import {
@@ -99,7 +100,7 @@ async function observe(browser: boolean): Promise<{
 export async function runChecks(head: Inventory, browser: boolean): Promise<CheckResult> {
   const errors: string[] = [];
   // The abort listeners of a supervised save belong to the workbook save owner.
-  for (const p of supervisorSubjectProblems(withoutSavePath(head)))
+  for (const p of supervisorSubjectProblems(withoutCalculationJoin(withoutSavePath(head))))
     errors.push(`supervisor.subject-${p.code}${p.index >= 0 ? `.${p.index}` : ''}`);
 
   let before: ReturnType<typeof readScope>;

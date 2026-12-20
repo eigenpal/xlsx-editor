@@ -13,6 +13,8 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 import type { ResidencyManager } from '../residency/manager';
 import { isRevision } from '../workbook/protocol';
 import { WRITE_INPUT_MAX_BYTES } from '../workbook-wire/write';
+import { CalculationCoordinator, type CalculationPort } from './calculation-coordinator';
+import type { CalculateRequest, CalculateResult } from './calculation-types';
 import { isPositiveId } from './codes';
 import type { MaintenanceDeps } from './maintenance';
 import { SaveCoordinator, type SaveServices } from './save-coordinator';
@@ -29,7 +31,7 @@ import { type PreparePort, prepareWrite } from './writer-prepare';
 import type { WriterStorage } from './writer-storage';
 import type { WriteRequest, WriteResult } from './writer-types';
 
-export interface WriterPort extends PreparePort, SaveServices {
+export interface WriterPort extends PreparePort, SaveServices, CalculationPort {
   readonly residency: ResidencyManager;
   readonly transitions: Transitions;
   readonly storage: WriterStorage;
@@ -59,14 +61,32 @@ export class WriterCoordinator {
   #action = 0;
   readonly #saves: SaveCoordinator;
   readonly #running = new Map<number, Promise<WriteResult>>();
+  readonly #calcs: CalculationCoordinator;
 
   constructor(port: WriterPort) {
     this.#saves = new SaveCoordinator(port);
     this.#p = port;
+    this.#calcs = new CalculationCoordinator(
+      port,
+      (session) => this.#running.has(session) || this.#saves.busy(session)
+    );
+  }
+
+  /** One calculation run of the session (`calculation-coordinator.ts`). */
+  calculate(input: CalculateRequest): Promise<CalculateResult> {
+    return this.#calcs.calculate(input);
+  }
+
+  servesResult(session: number, revision: number, sequence: number, writerToken?: number): boolean {
+    return this.#calcs.servesResult(session, revision, sequence, writerToken);
   }
 
   busy(session: number): boolean {
     return this.#running.has(session) || this.#saves.busy(session);
+  }
+
+  blocksRead(session: number): boolean {
+    return this.busy(session) || this.#calcs.busy(session);
   }
 
   /** The save of `supervisor.save`, with one `save-ended` event when it ends. */
@@ -95,9 +115,10 @@ export class WriterCoordinator {
         );
       },
     };
+    // A calculation run holds the worker: a save of the session waits for its end.
     const result = await this.#saves.save(
       input,
-      (session) => this.#running.has(session),
+      (session) => this.#running.has(session) || this.#calcs.busy(session),
       observation
     );
     published = result.ok;
@@ -141,6 +162,7 @@ export class WriterCoordinator {
   async idle(session?: number): Promise<void> {
     if (session === undefined) await Promise.all(this.#running.values());
     else await this.#running.get(session);
+    await this.#calcs.idle(session);
     await this.#saves.idle(session);
   }
 
@@ -199,6 +221,29 @@ export class WriterCoordinator {
     } catch {
       return invalid;
     }
+    const { session } = input;
+    // A write for an obsolete open cannot interrupt the current calculation.
+    // The locked path checks once more after any suspension.
+    const current = this.#p.resident(session);
+    if (
+      current?.state === 'live' &&
+      (current.tenant !== input.tenant ||
+        current.workbook !== input.workbook ||
+        current.writerGeneration !== input.generation)
+    )
+      return { ok: false, reason: 'key-mismatch' };
+    // An edit preempts the calculation run of its session, and keeps new runs out until it ends.
+    const release = this.#calcs.hold(session);
+    try {
+      // Without a run the write takes the writer in this turn, as before.
+      if (this.#calcs.busy(session)) await this.#calcs.preempt(session);
+      return await this.#locked(input, trace);
+    } finally {
+      release();
+    }
+  }
+
+  async #locked(input: WriteRequest, trace: WriteObservation): Promise<WriteResult> {
     const { session } = input;
     const port = this.#p;
     trace.writer = port.storage.observations(session);

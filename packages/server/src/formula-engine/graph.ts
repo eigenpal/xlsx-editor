@@ -17,8 +17,8 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 //   (`CT_DefinedName`, 18.2.5), with the scope rules of `names.ts` (design D4). The references
 //   inside a function argument are entries too, whether or not an evaluation reads them, so a
 //   function task adds evaluation only. A range with a function result as an operand, such as
-//   `A1:INDEX(C:C,1)`, can span cells that no entry holds: the build marks it, and a run refuses
-//   it. A reference that names no cells of this workbook (an external workbook, a sheet range,
+//   `A1:INDEX(C:C,1)`, can span cells that no entry holds: the build marks it. The evaluator refuses
+//   that range only if it opens the node (18.17.7.147 and 18.17.7.148). A reference that names no cells of this workbook (an external workbook, a sheet range,
 //   an undefined or unavailable sheet, an undefined name, or a name whose text holds constants
 //   only) is no entry: its result does not depend on a cell. A name or a structured reference
 //   whose cells the build cannot know is no entry either, but it makes its formula a reader of
@@ -130,11 +130,10 @@ export interface GraphFormula {
   /** The inputs in the order of the formula text. */
   readonly inputs: readonly FormulaInput[];
   /**
-   * Whether a range operator of the formula takes a function result as an operand, such as
-   * `A1:INDEX(C:C,1)`. The span of such a range is not in the graph, so a run refuses the formula
-   * (`dynamic-range`, design D4).
+   * Marks reference operators over a dynamic range such as `A1:INDEX(C:C,1)`. The evaluator
+   * checks the mark on each range it visits. A skipped branch still has its graph entries.
    */
-  readonly dynamicRange: boolean;
+  readonly dynamicRanges: Uint8Array | undefined;
 }
 
 /** An entry of an interval list: an area and the formula that reads it. */
@@ -430,7 +429,12 @@ function staticReader(source: CellSource, counter: BuildCounter) {
   const inputsOf = (
     tree: FormulaTree,
     sheet: SheetId
-  ): { inputs: FormulaInput[]; dynamicRange: boolean; spans: SheetSpan[]; anywhere: boolean } => {
+  ): {
+    inputs: FormulaInput[];
+    dynamicRanges: Uint8Array | undefined;
+    spans: SheetSpan[];
+    anywhere: boolean;
+  } => {
     const n = tree.nodes.length;
     const values: Static[] = [];
     const first: number[] = [];
@@ -510,7 +514,12 @@ function staticReader(source: CellSource, counter: BuildCounter) {
       dynamicRange || calls
         ? spansOf(tree, values, parent, spanning)
         : { spans: [], anywhere: false };
-    return { inputs, dynamicRange, spans, anywhere: anywhere || opaque };
+    return {
+      inputs,
+      dynamicRanges: dynamicRange ? spanning : undefined,
+      spans,
+      anywhere: anywhere || opaque,
+    };
   };
 
   return { inputsOf };
@@ -551,7 +560,7 @@ export function buildFormulaGraph(
           type: null,
           tree: null,
           inputs: [],
-          dynamicRange: false,
+          dynamicRanges: undefined,
         });
         continue;
       }
@@ -563,7 +572,7 @@ export function buildFormulaGraph(
           type: null,
           tree: null,
           inputs: [],
-          dynamicRange: false,
+          dynamicRanges: undefined,
         });
         continue;
       }
@@ -572,12 +581,12 @@ export function buildFormulaGraph(
       const tree = read.ok ? read.tree : null;
       const {
         inputs,
-        dynamicRange,
+        dynamicRanges,
         spans,
         anywhere: everyCell,
       } = tree
         ? reader.inputsOf(tree, ref.sheet)
-        : { inputs: [], dynamicRange: false, spans: [], anywhere: false };
+        : { inputs: [], dynamicRanges: undefined, spans: [], anywhere: false };
       for (const input of inputs) {
         const target = sheetEntries(input.sheet);
         for (const area of input.areas) {
@@ -604,7 +613,7 @@ export function buildFormulaGraph(
         counter.charge('graph-references', 1);
         anywhere.push(id);
       }
-      formulas.push({ ref, available: true, type: cell.type, tree, inputs, dynamicRange });
+      formulas.push({ ref, available: true, type: cell.type, tree, inputs, dynamicRanges });
     }
     // Each interval list sorted, with its skip index. Each inner node counts before the index
     // allocates it.

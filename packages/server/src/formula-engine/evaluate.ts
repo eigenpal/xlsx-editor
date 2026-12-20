@@ -16,11 +16,12 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 //
 // The references and names of the tree (cell references, names, structured references, the
 // reference operators, and a sheet-qualified `#REF!`) go to a `ReferenceReader`, which task 4.1
-// adds with the range reads of design D4. Until task 6.1, each function call gives
+// adds with the range reads of design D4. A function call goes to the function table of design
+// D5 (`functions/`): the walk evaluates the arguments that the function asks for, in its order,
+// each with the kind of its parameter, and a function outside the table gives
 // `function-not-calculated`, with the function name as its subject (design D7). The `&`
-// operator is in the text group of task 6.3, with the text step count and the text cap (design
-// D5), so until then it gives `function-not-calculated` with the subject `&`: an unsupported
-// result, never a value. The case file expects these cases as `pending` (`calc-cases.ts`).
+// operator converts with the text group of task 6.3 (`functions/text.ts`), which counts each
+// code unit that it writes as a step (design D5, D6).
 import {
   parseFormulaText,
   type ArrayItem,
@@ -43,7 +44,14 @@ import {
   type Unsupported,
 } from '../formula/formula-values';
 import { CapReached, type Limit, type RunCounter } from './engine-limits';
-import { subjectText } from './reasons';
+import {
+  callEntry,
+  type ArgumentKind,
+  type FunctionCall,
+  type FunctionContext,
+  type FunctionEntry,
+} from './functions';
+import { joinText } from './functions/text';
 import { ARRAY_OPERATION, isMultiValue, type ParameterKind } from './range-reads';
 import type { CellArea, SheetId } from './source';
 
@@ -83,6 +91,12 @@ export type ReferenceNode = Extract<
  */
 export interface ReferenceReader {
   node(node: ReferenceNode, operands: readonly StackValue[]): StackValue;
+  /**
+   * Visit each value of a value: each existing cell of a reference in sheet order, each item of
+   * an array, or the value itself, one step each. A visit that gives `false` stops the walk.
+   * Stops at the first unsupported input and gives it.
+   */
+  values(value: StackValue, visit: (value: OperandValue) => unknown): Unsupported | undefined;
   scalar(reference: Reference): OperandValue | Unsupported;
   sheetError(node: Extract<FormulaNode, { kind: 'error' }>): OperandValue | Unsupported;
 }
@@ -94,10 +108,12 @@ export interface EvalContext {
   readonly col: number;
   readonly counter: RunCounter;
   readonly references: ReferenceReader;
+  /** Range nodes that require a dynamic endpoint. A lazy branch may never open them. */
+  readonly dynamicRanges?: Uint8Array | undefined;
 }
 
 /** Whether a node is a value operator of two operands: it reads one value of each, in order. */
-const readsLeftFirst = (node: FormulaNode): boolean => node.kind === 'binary' && node.op !== '&';
+const readsLeftFirst = (node: FormulaNode): boolean => node.kind === 'binary';
 
 /** Each comparison operator of 18.17.2.2. */
 const COMPARISONS: ReadonlySet<string> = new Set(['=', '<>', '<', '<=', '>', '>=']);
@@ -109,8 +125,7 @@ function childrenOf(node: FormulaNode): readonly number[] {
     case 'percent':
       return [node.operand];
     case 'binary':
-      // `&` reads no operand until task 6.3.
-      return node.op === '&' ? [] : [node.left, node.right];
+      return [node.left, node.right];
     case 'range':
     case 'intersect':
     case 'union':
@@ -136,6 +151,30 @@ function scalarOf(value: StackValue, context: EvalContext): OperandValue | Unsup
 function operandOf(value: StackValue, kind: ParameterKind, context: EvalContext) {
   if (kind === 'many' && isMultiValue(value)) return ARRAY_OPERATION;
   return scalarOf(value, context);
+}
+
+/**
+ * The value of a function argument by the kind of its parameter (`functions/table.ts`), in an
+ * argument of `kind`.
+ */
+function argumentOf(
+  value: StackValue,
+  parameter: ArgumentKind,
+  kind: ParameterKind,
+  context: EvalContext
+): StackValue {
+  switch (parameter) {
+    case 'many':
+      return value;
+    case 'own':
+      return kind === 'many' ? value : scalarOf(value, context);
+    case 'cell':
+      return value.kind === 'reference'
+        ? scalarOf(value, context)
+        : operandOf(value, kind, context);
+    case 'one':
+      return operandOf(value, kind, context);
+  }
 }
 
 /** An item of an array constant as a value. Each error item is one of 18.17.3, as `apply` checks. */
@@ -206,7 +245,8 @@ function apply(
       return { kind: 'array', rows: node.rows, cols: node.cols, items };
     }
     case 'call':
-      return unsupported('function-not-calculated', subjectText(node.name));
+      // A call never reaches here: `open` gives a call its own frame, or its value (D5, D7).
+      throw new Error('a call has no operator value');
     case 'reference':
     case 'name':
     case 'structured':
@@ -228,9 +268,10 @@ function apply(
       return numberResult(node.kind === 'percent' ? n / 100 : -n);
     }
     case 'binary': {
-      if (node.op === '&') return unsupported('function-not-calculated', '&');
       const left = operandOf(operands[0]!, kind, context);
       const right = operandOf(operands[1]!, kind, context);
+      // `&` converts each operand to text (18.17.2.2), with the text group (task 6.3).
+      if (node.op === '&') return joinText(left, right, context.counter);
       if (COMPARISONS.has(node.op)) {
         // A text compares with a text, or with an empty operand read as "" (design D3): each
         // code unit that the comparison reads is a step, before it reads them.
@@ -263,6 +304,17 @@ interface Frame {
   readonly kind: ParameterKind;
   readonly children: readonly number[];
   next: number;
+  /** The state of a call that the function table calculates. */
+  readonly call?: CallState;
+}
+
+/** A call in progress: its entry, the call that takes its arguments, and the one being evaluated. */
+interface CallState {
+  readonly entry: FunctionEntry;
+  readonly args: readonly (number | null)[];
+  readonly call: FunctionCall;
+  /** The argument being evaluated, or -1. */
+  pending: number;
 }
 
 /**
@@ -283,11 +335,71 @@ export function evaluateValue(
     // node more (design D6).
     context.counter.step();
     const node = tree.nodes[at]!;
+    // Check here, before either endpoint, so IF and IFERROR can skip the entire range
+    // (ECMA-376 Part 1, 18.17.2.2, 18.17.7.147 and 18.17.7.148).
+    if (node.kind === 'range' && context.dynamicRanges?.[at] === 1) {
+      values.push(unsupported('outside-subset', 'dynamic-range'));
+      return;
+    }
+    if (node.kind === 'call') {
+      const entry = callEntry(node);
+      // A call that the engine does not calculate has its value now, and reads no argument.
+      if (!('start' in entry)) {
+        values.push(entry);
+        return;
+      }
+      const references = context.references;
+      const functionContext: FunctionContext = {
+        counter: context.counter,
+        values: (value, visit) => references.values(value, visit),
+        kind: argument,
+      };
+      const call = entry.start(node.args.length, functionContext);
+      frames.push({
+        node,
+        kind: argument,
+        children: [],
+        next: 0,
+        call: { entry, args: node.args, call, pending: -1 },
+      });
+      return;
+    }
     frames.push({ node, kind: argument, children: childrenOf(node), next: 0 });
   };
   open(index, kind);
   while (frames.length > 0) {
     const frame = frames[frames.length - 1]!;
+    const call = frame.call;
+    if (call) {
+      // An argument that takes one value reads it as it finishes, so the inputs are read in the
+      // order of the formula text; in an argument that takes several values, a value of several
+      // cells there is `array-operation` (design D4). The call takes each argument before the
+      // walk opens the next one, so it reads the cells of a reference argument in that order
+      // too, and the walk evaluates no argument after the value that stops it (design D6).
+      if (call.pending >= 0) {
+        const raw = values.pop()!;
+        call.call.take(
+          call.pending,
+          argumentOf(raw, call.entry.kind(call.pending), frame.kind, context)
+        );
+        call.pending = -1;
+      }
+      const next = call.call.next();
+      if (next !== undefined) {
+        const arg = call.args[next]!;
+        // An empty argument has no node: the entry takes it as `null`, with no step.
+        if (arg === null) {
+          call.call.take(next, null);
+          continue;
+        }
+        call.pending = next;
+        open(arg, call.entry.kind(next) === 'many' ? 'many' : frame.kind);
+        continue;
+      }
+      frames.pop();
+      values.push(call.call.value());
+      continue;
+    }
     if (frame.next < frame.children.length) {
       // A value operator reads its left operand before it walks its right one, so the inputs
       // are read in the order of the formula text (design D6, "Inputs").

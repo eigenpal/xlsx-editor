@@ -429,7 +429,12 @@ describe('a range with a function result as an operand (design D4)', () => {
         },
       },
     ]);
-    expect(graph.formulas.map((x) => x.dynamicRange)).toEqual([true, true, false, false]);
+    expect(graph.formulas.map((x) => x.dynamicRanges !== undefined)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
     expect(entriesOf(graph)).toEqual([
       'S!B1 <- S!A1 S!A1 S!A2 S!A3',
       'S!B1:C1 <- S!A4',

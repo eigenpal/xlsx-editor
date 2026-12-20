@@ -332,15 +332,28 @@ describe('function calls (18.17.2.4)', () => {
   });
 
   test('an empty argument is null, and no argument is an empty list', () => {
-    expect(root('IF(A1,,1)')).toMatchObject({ kind: 'call', args: [0, null, 1] });
+    expect(root('IF(A1,,1)')).toMatchObject({ kind: 'call', args: [0, null, 1], omitted: 1 });
     expect(root('NOW()')).toEqual({
       kind: 'call',
       name: 'NOW',
       written: 'NOW',
       args: [],
+      omitted: -1,
       start: 0,
     });
-    expect(root('F(,)')).toMatchObject({ args: [null, null] });
+    expect(root('F(,)')).toMatchObject({ args: [null, null], omitted: 0 });
+  });
+
+  test('the first empty argument is recorded as the parser reads it', () => {
+    expect(root('F(1,2)')).toMatchObject({ omitted: -1 });
+    expect(root('F(1,2,)')).toMatchObject({ args: [0, 1, null], omitted: 2 });
+    expect(root('F(1,,2,)')).toMatchObject({ omitted: 1 });
+    // A call inside an empty-argument call has its own record.
+    expect(root('F(,G(1))')).toMatchObject({ omitted: 0 });
+    const read = parseFormulaText('F(,G(1))');
+    if (!read.ok) throw new Error('parse');
+    const inner = read.tree.nodes.find((n) => n.kind === 'call' && n.name === 'G');
+    expect(inner).toMatchObject({ omitted: -1 });
   });
 
   test('the prefixes of a function name (design D2)', () => {

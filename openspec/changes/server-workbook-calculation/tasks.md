@@ -28,7 +28,7 @@ Follow the [cross-change order](../workbook-pro-modules/sequence.md). Complete p
 
 ## 4. Function coverage
 
-- [ ] 4.1 Create the versioned registry from [the inventory](functions.md). Add coverage reporting and evidence checks before expanding it.
+- [x] 4.1 Create the versioned registry from [the inventory](functions.md). Add coverage reporting and evidence checks before expanding it.
 - [ ] 4.2 Implement criteria, database, lookup, reference, information and aggregate families. Test blanks, error order and filtered data.
 - [ ] 4.3 Implement numeric, engineering, date, time and text families. Cover precision, calendars, encoding and regional conversions.
 - [ ] 4.4 Implement statistical, forecasting, matrix and financial families. Verify numerical accuracy, convergence and CPU budgets.

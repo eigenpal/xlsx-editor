@@ -84,6 +84,7 @@ Base features come first. Collaboration starts in its own change after core edit
    bun run check:consumer-types
    bun run check:package-artifacts
    bun run check:server-boundaries
+   bun run check:server-functions
    bun run test:server-calculation --mode pure
    bun run test:server-writer --mode pure
    bun run test:server-quantity --mode pure

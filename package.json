@@ -27,6 +27,7 @@
     "test:serial": "bun test --path-ignore-patterns='examples/vite/src/__tests__/**' packages/core packages/ooxml-core packages/editor-api packages/server packages/i18n scripts examples docs && bun test --preload ./scripts/test/preload-dom.ts packages/react packages/vue examples/vite/src/__tests__",
     "test:changed": "bun scripts/test/changed.mjs",
     "test:docx-shared": "bun scripts/shared/docx-module-tests.ts",
+    "check:server-functions": "bun scripts/function-register/check.ts",
     "check:security": "bun scripts/check-security-grep.mjs",
     "check:css-scope": "bun scripts/check-css-scope.mjs",
     "check:terminology": "bun scripts/check-public-terminology.mjs",

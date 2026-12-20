@@ -1,0 +1,32 @@
+# Connected workbook example
+
+This example starts a temporary server and one client on the loopback interface. The writer and calculation worker use the EigenPal Pro License. The example only opens the synthetic Items workbook. It does not accept uploads.
+
+Use a clean checkout. Install the pinned workspace dependencies and build the packages. The [host checks](../server-isolation/live-probe.ts) require delegated cgroup v2 controllers, a user service manager and a rootless container runtime. Use the runtime version specified by the host checks. Supply the approved system call profile, its expected digest and the expected worker profile digest from the operator. Keep the profiles and approval records outside the browser.
+
+```sh
+bun install --frozen-lockfile
+bun run build:packages
+bun run demo:connected \
+  --seccomp "$WORKER_PROFILE" \
+  --seccomp-sha256 "$WORKER_PROFILE_SHA256" \
+  --profile-sha256 "$CONNECTED_PROFILE_SHA256"
+```
+
+Open one of the two printed addresses. The client uses port 5348. The server uses port 5349. The session expires after ten minutes. Select **End session** to stop it earlier. Wait for cleanup before starting another run. If startup fails, check the ports and the host prerequisites.
+
+1. Check that D4 shows the stored total of 31. Change B2 from 2 to 4.
+2. Wait for confirmation. The previous total disappears. Select **Calculate** twice. Both runs show 41.
+3. Enter `=B2*11` in H10000 and `=H10000+1` in D500000. Select **Calculate**.
+4. Check that D500000 shows 45. The watched total should still show 41.
+5. Clear B2:C2 and calculate. The total becomes 21. Undo and calculate. The total returns to 41.
+6. Select **Save copy**. Open the copy separately and verify the edited cells and their results.
+7. End the session. Repeat with the other client.
+
+The editor does not evaluate formulas when it opens a workbook. A supported formula can depend on an unresolved formula. In that case the example hides the total and warns before an incomplete save. Save the incomplete copy separately. The original workbook can still contain an older stored value.
+
+For the transport and display checks without a live worker, run `bun test ./scripts/server-connected`.
+
+## Measure connected input
+
+Run `bun run bench:connected` for a JSON report from a mounted editor with an in-memory executor. The report separates pending layout, edit confirmation, calculation, transfer, result layout and the next input. The test holds an old page until a later result appears. It checks that the editor discards the old page without changing the displayed value. Layout times do not measure screen presentation. Use the live example to check the displayed results in each adapter.

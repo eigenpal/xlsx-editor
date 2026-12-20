@@ -21,7 +21,7 @@ export type OperationClass =
 
 const CLASSES: { readonly [K in HistoryOp['op']]: OperationClass } = {
   setCellValue: 'accept',
-  clearValues: 'unsupported',
+  clearValues: 'accept',
   applyFormat: 'unsupported',
   clearFormats: 'unsupported',
   addSheet: 'unsupported',

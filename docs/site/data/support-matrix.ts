@@ -268,10 +268,10 @@ export const supportFeatures: readonly SupportFeature[] = [
   },
   {
     id: 'values.formula-evaluation',
-    name: 'Formula calculation',
+    name: 'Standalone formula calculation',
     category: 'values',
     status: 'unsupported',
-    notes: 'The engine never evaluates a formula. It shows the cached value.',
+    notes: 'The standalone editor shows stored results. It does not evaluate formulas.',
     evidence: {
       tests: [
         `${CORE}/store/__tests__/security.test.ts`,
@@ -630,6 +630,22 @@ export const supportFeatures: readonly SupportFeature[] = [
   ...CUSTOMIZATION_FEATURES,
   ...LIMIT_FEATURES,
   // --- Editing ----------------------------------------------------------------
+  {
+    id: 'editing.connected-editing',
+    name: 'Connected cell edits and calculation',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'Connect an unedited workbook to an authorized writer under the EigenPal Pro License. Send cell values, formulas, clears, undo and redo. Request a calculation and read a bounded view or a watched range. Other edits are refused. A saved copy can contain old values for unresolved formulas.',
+    evidence: {
+      tests: [
+        `${CORE}/editor/__tests__/connected-editor.test.ts`,
+        `${CORE}/editor/connection/watches/__tests__/client.test.ts`,
+        'packages/server/src/workbook-connection/__tests__/bridge-watches.test.ts',
+        'scripts/server-connected/result.test.ts',
+      ],
+    },
+  },
   {
     id: 'editing.cell-values',
     name: 'Edit numbers, dates, text, and booleans',

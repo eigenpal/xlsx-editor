@@ -25,6 +25,7 @@ import {
   MAX_STORED_SHEET_NAME,
   isIsoDate,
   parseCellRef,
+  rangeBounds,
 } from '@xlsx-editor.dev/core/store';
 import type { RangeBox } from '@xlsx-editor.dev/core/store';
 import { encodeCommand, recordOverheadBytes } from './encode';
@@ -210,6 +211,15 @@ function operation(input: unknown): ClientOp {
   if (kind === 'internal') return fail('internal-operation', 'op');
   if (kind === 'unsupported') return fail('unsupported-operation', 'op');
   if (kind !== 'accept') return fail('malformed', 'op');
+  if (name === 'clearValues') {
+    // At most two ST_CellRef endpoints (XFD1048576) and a colon. Reject oversized
+    // text before splitting the ST_Ref (ECMA-376 Part 1, 18.18.7 and 18.18.62).
+    const bag = exactObject(input, ['op', 'sheet', 'ref']) ?? fail('malformed', 'op');
+    const ref = bag.ref;
+    if (typeof ref !== 'string' || ref.length > 21 || !rangeBounds(ref))
+      return fail('malformed', 'ref');
+    return Object.freeze({ op: name, sheet: sheetName(bag.sheet, 'sheet'), ref });
+  }
   const bag = exactObject(input, ['op', 'sheet', 'ref', 'value']) ?? fail('malformed', 'op');
   return Object.freeze({
     op: 'setCellValue',

@@ -38,7 +38,7 @@ import type { LiveAnnouncer } from './live-announcer.ts';
 import { handleGridKey, type GridKeyHost } from './grid-keys.ts';
 import { GridExit } from './grid-exit.ts';
 import { bindGridContextMenu, type GridContextMenuInput } from './grid-context-menu.ts';
-import { scrollToTopLeft, type ViewState } from './view-map.ts';
+import { resultScrollY, scrollToTopLeft, viewStateOf, type ViewState } from './view-map.ts';
 import { editorCommand } from './command-boundary.ts';
 
 /** The view state of one sheet: zoom, scroll in points, and selection. */
@@ -52,6 +52,8 @@ export interface SheetView {
   headings: boolean;
   /** The opening scroll is applied at the first paint. */
   pendingTopLeft: GridPoint | null;
+  /** The previous paint fitted the rows of a connected view. */
+  fittedResults?: boolean;
 }
 
 /** The view of a sheet when it first shows: what the file states, and its first selection. */
@@ -74,6 +76,9 @@ export interface WindowInput {
   readonly sheetName: string;
   /** The layout of the previous paint, for a pending top-left cell. */
   readonly previous: SheetLayout | null;
+  /** The connected status can change the grid height in the same frame as the results. */
+  readonly connectedBox?: StageBox | null;
+  readonly resultAt?: import('../layout/formula-result.ts').FormulaResultReader | undefined;
   /** The row heading width of the previous paint. */
   readonly headWidth: number | undefined;
   /** The size of the scroll container, in CSS pixels. */
@@ -99,7 +104,12 @@ export function layoutWindow(
   let headWidth = view.headings ? (input.headWidth ?? rowHeadWidth(0, zoom)) : 0;
   let previous = input.previous;
   let layout: SheetLayout | undefined;
-  for (let pass = 0; pass < 2; pass += 1) {
+  // At most one extra pass for a result height change, before sizing the headings.
+  const fitting = !!input.resultAt?.rows;
+  const prior = input.connectedBox;
+  const adjust = fitting || view.fittedResults || (prior && prior.height !== height);
+  let headings = 0;
+  for (let pass = 0; pass < 3; pass += 1) {
     const gridW = Math.max(0, width - headWidth) / scale;
     const gridH = Math.max(0, height - headHeight) / scale;
     if (view.pendingTopLeft && previous) {
@@ -110,11 +120,34 @@ export function layoutWindow(
       input.pkg,
       input.sheetName,
       { width: gridW, height: gridH, scrollX: view.scrollX, scrollY: view.scrollY },
-      { measurer: input.measurer, profile: input.profile, locale: input.locale }
+      {
+        measurer: input.measurer,
+        profile: input.profile,
+        locale: input.locale,
+        resultAt: input.resultAt,
+      }
     );
     if (!layout) return null;
+    view.fittedResults = fitting;
+    if (
+      pass === 0 &&
+      adjust &&
+      previous?.sheet === layout.sheet &&
+      (previous.geometry.rows !== layout.geometry.rows || (prior && prior.height !== height))
+    ) {
+      const oldWidth = prior ? (prior.width - prior.headWidth) / prior.scale : gridW;
+      const oldHeight = prior ? (prior.height - prior.headHeight) / prior.scale : gridH;
+      const before = viewStateOf(previous, view, oldWidth, oldHeight);
+      const after = viewStateOf(layout, view, gridW, gridH);
+      const y = resultScrollY(before, after, view.focus);
+      if (y !== view.scrollY) {
+        view.scrollY = y;
+        previous = layout;
+        continue;
+      }
+    }
     previous = layout;
-    if (!view.headings) break;
+    if (!view.headings || ++headings >= 2) break;
     let lastRow = 0;
     for (const p of layout.panes) for (const r of p.rows) lastRow = Math.max(lastRow, r.index);
     const need = rowHeadWidth(lastRow, zoom);

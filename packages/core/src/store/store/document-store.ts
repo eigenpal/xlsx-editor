@@ -84,6 +84,7 @@ import { sameNode } from './calc.ts';
 import { carryRowFacts } from './row-fact-carry.ts';
 import { sheetByName, sheetNameKey, workbookIndex } from '../workbook/workbook-index.ts';
 import type { RangeBox } from './clear-range.ts';
+import { setHistoryDepthReader } from './history-depth.ts';
 import { holdsPivotCache, pivotSaveCopy } from '../pivot/pivot-invalidation.ts';
 import {
   applyCachedResults,
@@ -593,6 +594,15 @@ export class WorkbookDocumentStore {
     if (edit.order) this.#orderEdits += 1;
     for (const name of new Set(edit.sheets.map(sheetNameKey)))
       this.#sheetEdits.set(name, (this.#sheetEdits.get(name) ?? 0) + 1);
+  }
+
+  static {
+    // The depths for the connected editor, read through a module that no entry exports.
+    setHistoryDepthReader((store) => ({
+      undo: store.#undo.length,
+      redo: store.#redo.length,
+      limit: HISTORY_LIMIT,
+    }));
   }
 
   get canUndo(): boolean {

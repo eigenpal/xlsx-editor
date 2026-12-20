@@ -77,6 +77,7 @@ describe('the study kinds', () => {
       'formula',
       'workbook',
       'writer',
+      'connected',
       'quantity',
     ]);
     expect(
@@ -97,6 +98,14 @@ describe('the study kinds', () => {
       testMeter: false,
     });
     expect(Object.isFrozen(STUDY_KINDS.writer.cases)).toBe(true);
+    expect(availableKind('connected')).toMatchObject({
+      cases: ['connected-manual'],
+      completeCases: true,
+      testMeter: false,
+      supervisor: 'scripts/server-connected/study.ts',
+      payload: 'packages/server/src/supervisor/payload-writer.ts',
+      evidenceSchema: 'server-connected-session/1',
+    });
     expect(availableKind('quantity')).toMatchObject({
       payload: STUDY_KINDS.writer.payload,
       profileModule: STUDY_KINDS.writer.profileModule,

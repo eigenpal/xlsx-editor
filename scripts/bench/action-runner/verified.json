@@ -2307,7 +2307,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#sheetContext:layout.sortedKeys:1"
       },
-      "fingerprint": "c278c6981e9d76d03c0eed3b42eb2e0053166be53f381186cf1bd2e68dd2b93b",
+      "fingerprint": "10099cd2255bdaf8e1d46a8fc8abe88af2e3a9ec05ed23d3a7eefe9a595ae45a",
       "check": "layout.sheet.wide-column",
       "adapter": "core",
       "state": "active",
@@ -2320,7 +2320,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#sheetContext:store.sharedStringItems:1"
       },
-      "fingerprint": "e7453c1d1426a97d9d2bcbb7cbaf510dec4556eaa33b3817e336004038ace344",
+      "fingerprint": "5e8dbae5f28135f4bfc5b4c5d6c49828762f9a34f3f2fc60ba5b5790f0e6f995",
       "check": "layout.sheet.wide-column",
       "adapter": "core",
       "state": "active",
@@ -2333,7 +2333,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#sheetContext:store.sheetIndex:1"
       },
-      "fingerprint": "279802b4ca7837f27c125360ea1a2b32d6ae0d30d0b430d15f0980d72772a031",
+      "fingerprint": "1577cd1007e9e42a00d9562d0248ec2b48d90cc34a1d5690352c1675e0a5f02a",
       "check": "layout.sheet.wide-column",
       "adapter": "core",
       "state": "active",
@@ -2346,7 +2346,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#sheetContext:store.styleLists:1"
       },
-      "fingerprint": "b95f9e6a07c1b4b9e2bcc4be2b421e52cc81d3c781a15a96b4a3b9850ec026ec",
+      "fingerprint": "920be3f9a93fcad84a58bd07df728fd2980ae4f391a6ce3df283ab86fd8441bb",
       "check": "layout.sheet.wide-column",
       "adapter": "core",
       "state": "active",
@@ -2359,7 +2359,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#sheetContext:store.workbookIndex:1"
       },
-      "fingerprint": "56b379f5693b2d4ba4820556782a91fd81a1f63680c86d4a6a95d25861f875c0",
+      "fingerprint": "522ded1bdf016f96a33e57bd6b956bca3ac2ef8106bbcdb28c7387cb0b41c0b7",
       "check": "layout.sheet.wide-column",
       "adapter": "core",
       "state": "active",
@@ -2372,7 +2372,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#layoutSheet:layout.sortedKeys:1"
       },
-      "fingerprint": "b376477c08cd0f1cf77159c1e1f44aa69ba02c516776c91bdae7cf20a19183e4",
+      "fingerprint": "6dae04029a4a9c2b96b361fd0395caa2683a60b9e38809ad15364b008b8bbccc",
       "check": "layout.sheet.wide-column",
       "adapter": "core",
       "state": "active",
@@ -2385,7 +2385,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#layoutSheet:store.sharedStringItems:1"
       },
-      "fingerprint": "01f095daf73dc6fd0376ed20f53761b4c852af036b87945e99b30d6271356835",
+      "fingerprint": "6d72ba516459e7f5a7a083c4df406761bb03f403fb588caf4a36680bdf0cfd7b",
       "check": "layout.sheet.wide-column",
       "adapter": "core",
       "state": "active",
@@ -2398,7 +2398,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#layoutSheet:store.sheetIndex:1"
       },
-      "fingerprint": "e8646348dd7e4dd6c97ceb6eb6f4c0ca09d54a28a69a77d92fc593ec1bfdb603",
+      "fingerprint": "e88cd0ee12781ead3da6a8edbe5b534183a592cf54b8379a6699a9ba38ab096d",
       "check": "layout.sheet.wide-column",
       "adapter": "core",
       "state": "active",
@@ -2411,7 +2411,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#layoutSheet:store.styleLists:1"
       },
-      "fingerprint": "8b06aa8a148a497037c5437603eccd2af9e9c9a4b07c7af13d0d7aecd9c2063a",
+      "fingerprint": "bc11741c9653bc3555a716e4261d22b63f43fc45d8b6853b17134a8c0a62b9a2",
       "check": "layout.sheet.wide-column",
       "adapter": "core",
       "state": "active",
@@ -2424,7 +2424,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#layoutSheet:store.workbookIndex:1"
       },
-      "fingerprint": "9600e5ddd9a21833d2d6bb3f010dbae2b0f43bb93968f937cf3f313efaf41e01",
+      "fingerprint": "1eb0e1b5220c123400f0e666ecb53e5497b476535d938c9f9fd8c4de43cb3c01",
       "check": "layout.sheet.wide-column",
       "adapter": "core",
       "state": "active",
@@ -2437,7 +2437,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#sheetContext:layout.sortedKeys:1"
       },
-      "fingerprint": "c278c6981e9d76d03c0eed3b42eb2e0053166be53f381186cf1bd2e68dd2b93b",
+      "fingerprint": "10099cd2255bdaf8e1d46a8fc8abe88af2e3a9ec05ed23d3a7eefe9a595ae45a",
       "check": "layout.sheet.narrow-column",
       "adapter": "core",
       "state": "active",
@@ -2450,7 +2450,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#sheetContext:store.sharedStringItems:1"
       },
-      "fingerprint": "e7453c1d1426a97d9d2bcbb7cbaf510dec4556eaa33b3817e336004038ace344",
+      "fingerprint": "5e8dbae5f28135f4bfc5b4c5d6c49828762f9a34f3f2fc60ba5b5790f0e6f995",
       "check": "layout.sheet.narrow-column",
       "adapter": "core",
       "state": "active",
@@ -2463,7 +2463,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#sheetContext:store.sheetIndex:1"
       },
-      "fingerprint": "279802b4ca7837f27c125360ea1a2b32d6ae0d30d0b430d15f0980d72772a031",
+      "fingerprint": "1577cd1007e9e42a00d9562d0248ec2b48d90cc34a1d5690352c1675e0a5f02a",
       "check": "layout.sheet.narrow-column",
       "adapter": "core",
       "state": "active",
@@ -2476,7 +2476,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#sheetContext:store.styleLists:1"
       },
-      "fingerprint": "b95f9e6a07c1b4b9e2bcc4be2b421e52cc81d3c781a15a96b4a3b9850ec026ec",
+      "fingerprint": "920be3f9a93fcad84a58bd07df728fd2980ae4f391a6ce3df283ab86fd8441bb",
       "check": "layout.sheet.narrow-column",
       "adapter": "core",
       "state": "active",
@@ -2489,7 +2489,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#sheetContext:store.workbookIndex:1"
       },
-      "fingerprint": "56b379f5693b2d4ba4820556782a91fd81a1f63680c86d4a6a95d25861f875c0",
+      "fingerprint": "522ded1bdf016f96a33e57bd6b956bca3ac2ef8106bbcdb28c7387cb0b41c0b7",
       "check": "layout.sheet.narrow-column",
       "adapter": "core",
       "state": "active",
@@ -2502,7 +2502,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#layoutSheet:layout.sortedKeys:1"
       },
-      "fingerprint": "b376477c08cd0f1cf77159c1e1f44aa69ba02c516776c91bdae7cf20a19183e4",
+      "fingerprint": "6dae04029a4a9c2b96b361fd0395caa2683a60b9e38809ad15364b008b8bbccc",
       "check": "layout.sheet.narrow-column",
       "adapter": "core",
       "state": "active",
@@ -2515,7 +2515,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#layoutSheet:store.sharedStringItems:1"
       },
-      "fingerprint": "01f095daf73dc6fd0376ed20f53761b4c852af036b87945e99b30d6271356835",
+      "fingerprint": "6d72ba516459e7f5a7a083c4df406761bb03f403fb588caf4a36680bdf0cfd7b",
       "check": "layout.sheet.narrow-column",
       "adapter": "core",
       "state": "active",
@@ -2528,7 +2528,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#layoutSheet:store.sheetIndex:1"
       },
-      "fingerprint": "e8646348dd7e4dd6c97ceb6eb6f4c0ca09d54a28a69a77d92fc593ec1bfdb603",
+      "fingerprint": "e88cd0ee12781ead3da6a8edbe5b534183a592cf54b8379a6699a9ba38ab096d",
       "check": "layout.sheet.narrow-column",
       "adapter": "core",
       "state": "active",
@@ -2541,7 +2541,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#layoutSheet:store.styleLists:1"
       },
-      "fingerprint": "8b06aa8a148a497037c5437603eccd2af9e9c9a4b07c7af13d0d7aecd9c2063a",
+      "fingerprint": "bc11741c9653bc3555a716e4261d22b63f43fc45d8b6853b17134a8c0a62b9a2",
       "check": "layout.sheet.narrow-column",
       "adapter": "core",
       "state": "active",
@@ -2554,7 +2554,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#layoutSheet:store.workbookIndex:1"
       },
-      "fingerprint": "9600e5ddd9a21833d2d6bb3f010dbae2b0f43bb93968f937cf3f313efaf41e01",
+      "fingerprint": "1eb0e1b5220c123400f0e666ecb53e5497b476535d938c9f9fd8c4de43cb3c01",
       "check": "layout.sheet.narrow-column",
       "adapter": "core",
       "state": "active",
@@ -2567,7 +2567,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#shownGeneralReader:layout.sortedKeys:1"
       },
-      "fingerprint": "b712dabb0f2a0997737757163d5a6e2a83339efdb4773a9587866690668740a3",
+      "fingerprint": "7b6d03df677cf32dbc7f94ffdc496809262de75270e145d98d38256c9a0f821b",
       "check": "layout.general.wide-column",
       "adapter": "core",
       "state": "active",
@@ -2580,7 +2580,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#shownGeneralReader:store.sharedStringItems:1"
       },
-      "fingerprint": "982886d7b07f49682d25ee45b41267f6b4ad8bd8b9df9c8a31a0a581d73e9500",
+      "fingerprint": "8f8abea8cb18519a751649bdc92316f16b7a7dafa1ac20b147de71b9d16b0368",
       "check": "layout.general.wide-column",
       "adapter": "core",
       "state": "active",
@@ -2593,7 +2593,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#shownGeneralReader:store.sheetIndex:1"
       },
-      "fingerprint": "be1a5f64d8ebec1f542db8ad69c3bf594cc3cce7730c964949a920b8e431e971",
+      "fingerprint": "fa63305aa920f600ecaf9c75363df0d6df0a9fce33a78aa763927dabd18be2e6",
       "check": "layout.general.wide-column",
       "adapter": "core",
       "state": "active",
@@ -2606,7 +2606,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#shownGeneralReader:store.styleLists:1"
       },
-      "fingerprint": "2862772584c91164880064ee4f8c1d502f9497417d304a8b82fe6c37dc234547",
+      "fingerprint": "83a59f2d95858050033a33208de08c23e2f9fd13aa3c6198052b9855165aa4db",
       "check": "layout.general.wide-column",
       "adapter": "core",
       "state": "active",
@@ -2619,7 +2619,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#shownGeneralReader:store.workbookIndex:1"
       },
-      "fingerprint": "346ea5d3ede9b7bb7ea14bff0a798fccb785c9e0b8b523eaf7516e9af3b59fe9",
+      "fingerprint": "64937dee3d2177d6e903a4617b5b37eaf8c76ece566d2ff7e5e2df0596b0e9d9",
       "check": "layout.general.wide-column",
       "adapter": "core",
       "state": "active",
@@ -2632,7 +2632,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#shownGeneralReader:layout.sortedKeys:1"
       },
-      "fingerprint": "b712dabb0f2a0997737757163d5a6e2a83339efdb4773a9587866690668740a3",
+      "fingerprint": "7b6d03df677cf32dbc7f94ffdc496809262de75270e145d98d38256c9a0f821b",
       "check": "layout.general.narrow-column",
       "adapter": "core",
       "state": "active",
@@ -2645,7 +2645,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#shownGeneralReader:store.sharedStringItems:1"
       },
-      "fingerprint": "982886d7b07f49682d25ee45b41267f6b4ad8bd8b9df9c8a31a0a581d73e9500",
+      "fingerprint": "8f8abea8cb18519a751649bdc92316f16b7a7dafa1ac20b147de71b9d16b0368",
       "check": "layout.general.narrow-column",
       "adapter": "core",
       "state": "active",
@@ -2658,7 +2658,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#shownGeneralReader:store.sheetIndex:1"
       },
-      "fingerprint": "be1a5f64d8ebec1f542db8ad69c3bf594cc3cce7730c964949a920b8e431e971",
+      "fingerprint": "fa63305aa920f600ecaf9c75363df0d6df0a9fce33a78aa763927dabd18be2e6",
       "check": "layout.general.narrow-column",
       "adapter": "core",
       "state": "active",
@@ -2671,7 +2671,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#shownGeneralReader:store.styleLists:1"
       },
-      "fingerprint": "2862772584c91164880064ee4f8c1d502f9497417d304a8b82fe6c37dc234547",
+      "fingerprint": "83a59f2d95858050033a33208de08c23e2f9fd13aa3c6198052b9855165aa4db",
       "check": "layout.general.narrow-column",
       "adapter": "core",
       "state": "active",
@@ -2684,7 +2684,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/sheet-layout.ts#shownGeneralReader:store.workbookIndex:1"
       },
-      "fingerprint": "346ea5d3ede9b7bb7ea14bff0a798fccb785c9e0b8b523eaf7516e9af3b59fe9",
+      "fingerprint": "64937dee3d2177d6e903a4617b5b37eaf8c76ece566d2ff7e5e2df0596b0e9d9",
       "check": "layout.general.narrow-column",
       "adapter": "core",
       "state": "active",
@@ -4803,7 +4803,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/row-height.ts#rowAutoHeight:store.styleLists:1"
       },
-      "fingerprint": "d80616a1672796e6dc5ae92c476b718b8959ff85df28dd8d7d4ca9d132f24bfa",
+      "fingerprint": "087295875bc86b1b56750404732234b15bffa98256e8041f454e8ab3ab49938e",
       "check": "layout.geometry.cold",
       "adapter": "core",
       "state": "active",
@@ -4868,7 +4868,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/row-height.ts#rowAutoHeight:store.styleLists:1"
       },
-      "fingerprint": "d80616a1672796e6dc5ae92c476b718b8959ff85df28dd8d7d4ca9d132f24bfa",
+      "fingerprint": "087295875bc86b1b56750404732234b15bffa98256e8041f454e8ab3ab49938e",
       "check": "layout.geometry.derived-number",
       "adapter": "core",
       "state": "active",
@@ -4933,7 +4933,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/row-height.ts#rowAutoHeight:store.styleLists:1"
       },
-      "fingerprint": "d80616a1672796e6dc5ae92c476b718b8959ff85df28dd8d7d4ca9d132f24bfa",
+      "fingerprint": "087295875bc86b1b56750404732234b15bffa98256e8041f454e8ab3ab49938e",
       "check": "layout.geometry.derived-string",
       "adapter": "core",
       "state": "active",
@@ -4998,7 +4998,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/layout/row-height.ts#rowAutoHeight:store.styleLists:1"
       },
-      "fingerprint": "d80616a1672796e6dc5ae92c476b718b8959ff85df28dd8d7d4ca9d132f24bfa",
+      "fingerprint": "087295875bc86b1b56750404732234b15bffa98256e8041f454e8ab3ab49938e",
       "check": "layout.geometry.font-rebuild",
       "adapter": "core",
       "state": "active",
@@ -7468,7 +7468,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/editor-model.ts#sheetState:store.sheetIndex:1"
       },
-      "fingerprint": "1a8281885cd1ec1e9e9dcf29605427725bae192494e9d12a35793032ea366278",
+      "fingerprint": "f36af9d5a609e3dc74086ce86c98426e157b42c9edb09840006454a23a631fdf",
       "check": "reports.state.stored",
       "adapter": "core",
       "state": "active",
@@ -7481,7 +7481,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/editor-model.ts#sheetState:store.sheetIndex:1"
       },
-      "fingerprint": "1a8281885cd1ec1e9e9dcf29605427725bae192494e9d12a35793032ea366278",
+      "fingerprint": "f36af9d5a609e3dc74086ce86c98426e157b42c9edb09840006454a23a631fdf",
       "check": "reports.state.wrapped",
       "adapter": "core",
       "state": "active",
@@ -7494,7 +7494,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/editor-model.ts#sheetState:store.sheetIndex:1"
       },
-      "fingerprint": "1a8281885cd1ec1e9e9dcf29605427725bae192494e9d12a35793032ea366278",
+      "fingerprint": "f36af9d5a609e3dc74086ce86c98426e157b42c9edb09840006454a23a631fdf",
       "check": "reports.state.single-id",
       "adapter": "core",
       "state": "active",
@@ -7507,7 +7507,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/editor-model.ts#sheetState:store.sheetIndex:1"
       },
-      "fingerprint": "1a8281885cd1ec1e9e9dcf29605427725bae192494e9d12a35793032ea366278",
+      "fingerprint": "f36af9d5a609e3dc74086ce86c98426e157b42c9edb09840006454a23a631fdf",
       "check": "reports.state.alias-ids",
       "adapter": "core",
       "state": "active",
@@ -7520,7 +7520,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/editor-model.ts#sheetState:store.sheetIndex:1"
       },
-      "fingerprint": "1a8281885cd1ec1e9e9dcf29605427725bae192494e9d12a35793032ea366278",
+      "fingerprint": "f36af9d5a609e3dc74086ce86c98426e157b42c9edb09840006454a23a631fdf",
       "check": "reports.state.stale-formula",
       "adapter": "core",
       "state": "active",
@@ -7533,7 +7533,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/editor-model.ts#sheetState:store.sheetIndex:1"
       },
-      "fingerprint": "1a8281885cd1ec1e9e9dcf29605427725bae192494e9d12a35793032ea366278",
+      "fingerprint": "f36af9d5a609e3dc74086ce86c98426e157b42c9edb09840006454a23a631fdf",
       "check": "reports.state.stale-plain",
       "adapter": "core",
       "state": "active",
@@ -7546,7 +7546,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/editor-model.ts#sheetState:store.sheetIndex:2"
       },
-      "fingerprint": "205c3b4c8ab9fc33fcdcd359be9194acbdca939c536665c5269992d51af34557",
+      "fingerprint": "4ee389f2d397a1bffdbb82a804840f6ca8d0f3832c212312b54f05a24a5bbba2",
       "check": "reports.state.locked",
       "adapter": "core",
       "state": "active",
@@ -7559,7 +7559,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/editor-model.ts#sheetState:store.styleLists:1"
       },
-      "fingerprint": "ece31e866883c5da262902e23d2bb11a835bddbf0abfab3fd90285759b98f12e",
+      "fingerprint": "2e78a4886d9228dc967dfe2d52aeead806320124746516eb7d81ceee8810b336",
       "check": "reports.state.locked",
       "adapter": "core",
       "state": "active",
@@ -7572,7 +7572,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/editor-model.ts#sheetState:store.sheetIndex:2"
       },
-      "fingerprint": "205c3b4c8ab9fc33fcdcd359be9194acbdca939c536665c5269992d51af34557",
+      "fingerprint": "4ee389f2d397a1bffdbb82a804840f6ca8d0f3832c212312b54f05a24a5bbba2",
       "check": "reports.state.unlocked",
       "adapter": "core",
       "state": "active",
@@ -7585,7 +7585,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/editor-model.ts#sheetState:store.styleLists:1"
       },
-      "fingerprint": "ece31e866883c5da262902e23d2bb11a835bddbf0abfab3fd90285759b98f12e",
+      "fingerprint": "2e78a4886d9228dc967dfe2d52aeead806320124746516eb7d81ceee8810b336",
       "check": "reports.state.unlocked",
       "adapter": "core",
       "state": "active",
@@ -8703,7 +8703,7 @@
         "kind": "route",
         "id": "pointer:react/NumberFormatDialog:click@button.xlsx-dialog__button>apply"
       },
-      "fingerprint": "92ab0d379879ddd4df8d8aa7944ccb2c236a0364faf50532669c993fe71880f7",
+      "fingerprint": "04fe4159ffcaf2078bbf46953a7b5d85b7a702029bc8ce6b17e27809cc134f5a",
       "check": "format-dialog.apply.editable",
       "adapter": "react",
       "state": "editable",
@@ -8716,7 +8716,7 @@
         "kind": "route",
         "id": "pointer:react/NumberFormatDialog:click@button.xlsx-dialog__button>apply"
       },
-      "fingerprint": "92ab0d379879ddd4df8d8aa7944ccb2c236a0364faf50532669c993fe71880f7",
+      "fingerprint": "04fe4159ffcaf2078bbf46953a7b5d85b7a702029bc8ce6b17e27809cc134f5a",
       "check": "format-dialog.apply.read-only",
       "adapter": "react",
       "state": "read-only",
@@ -8729,7 +8729,7 @@
         "kind": "route",
         "id": "pointer:react/NumberFormatDialog:dblclick@select.xlsx-dialog__list>inline"
       },
-      "fingerprint": "e838a55cb2c41ac4ed44de6f1c159e6e7d3ca5865b9d4cd0fb992b0e8f6903f3",
+      "fingerprint": "900d05ea7d304a4b7e5b35010be510b79a4242e65b233fa44ed981924bad9b6d",
       "check": "format-dialog.list.editable",
       "adapter": "react",
       "state": "editable",
@@ -8742,7 +8742,7 @@
         "kind": "route",
         "id": "pointer:react/NumberFormatDialog:dblclick@select.xlsx-dialog__list>inline"
       },
-      "fingerprint": "e838a55cb2c41ac4ed44de6f1c159e6e7d3ca5865b9d4cd0fb992b0e8f6903f3",
+      "fingerprint": "900d05ea7d304a4b7e5b35010be510b79a4242e65b233fa44ed981924bad9b6d",
       "check": "format-dialog.list.read-only",
       "adapter": "react",
       "state": "read-only",
@@ -8755,7 +8755,7 @@
         "kind": "route",
         "id": "pointer:vue/NumberFormatDialog:click@button.xlsx-dialog__button>apply"
       },
-      "fingerprint": "1a9aca2a5d36c5e1611511254769f90470f1485e914e4eec2aa7130cb35b964b",
+      "fingerprint": "44b0720a8fc4c07c5dbdc5b35716b3fe601927ab1fadbb34087aca93ff5af69b",
       "check": "format-dialog.apply.editable",
       "adapter": "vue",
       "state": "editable",
@@ -8768,7 +8768,7 @@
         "kind": "route",
         "id": "pointer:vue/NumberFormatDialog:click@button.xlsx-dialog__button>apply"
       },
-      "fingerprint": "1a9aca2a5d36c5e1611511254769f90470f1485e914e4eec2aa7130cb35b964b",
+      "fingerprint": "44b0720a8fc4c07c5dbdc5b35716b3fe601927ab1fadbb34087aca93ff5af69b",
       "check": "format-dialog.apply.read-only",
       "adapter": "vue",
       "state": "read-only",
@@ -8781,7 +8781,7 @@
         "kind": "route",
         "id": "pointer:vue/NumberFormatDialog:dblclick@select.xlsx-dialog__list>inline"
       },
-      "fingerprint": "602f68cfcc89cf8357e5d0cd18b8121f2a8fe74bac78455ea591236fccc18301",
+      "fingerprint": "2d5ff101edaedafcf2d321112a7a35befb5afa370c16ce15b5a1137fb06857aa",
       "check": "format-dialog.list.editable",
       "adapter": "vue",
       "state": "editable",
@@ -8794,7 +8794,7 @@
         "kind": "route",
         "id": "pointer:vue/NumberFormatDialog:dblclick@select.xlsx-dialog__list>inline"
       },
-      "fingerprint": "602f68cfcc89cf8357e5d0cd18b8121f2a8fe74bac78455ea591236fccc18301",
+      "fingerprint": "2d5ff101edaedafcf2d321112a7a35befb5afa370c16ce15b5a1137fb06857aa",
       "check": "format-dialog.list.read-only",
       "adapter": "vue",
       "state": "read-only",
@@ -13539,7 +13539,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "1b9d4b512c16df6b1a6f2d3f9f6a31b4e49a6cb4b92259ac128c5c19003b50a4",
+      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
       "check": "files.react.last-edit.active",
       "adapter": "react",
       "state": "active",
@@ -13552,7 +13552,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "1b9d4b512c16df6b1a6f2d3f9f6a31b4e49a6cb4b92259ac128c5c19003b50a4",
+      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
       "check": "files.react.last-edit.disposed",
       "adapter": "react",
       "state": "disposed",
@@ -13578,7 +13578,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "1b9d4b512c16df6b1a6f2d3f9f6a31b4e49a6cb4b92259ac128c5c19003b50a4",
+      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
       "check": "files.vue.last-edit.active",
       "adapter": "vue",
       "state": "active",
@@ -13591,7 +13591,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "1b9d4b512c16df6b1a6f2d3f9f6a31b4e49a6cb4b92259ac128c5c19003b50a4",
+      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
       "check": "files.vue.last-edit.disposed",
       "adapter": "vue",
       "state": "disposed",
@@ -16802,7 +16802,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "1b9d4b512c16df6b1a6f2d3f9f6a31b4e49a6cb4b92259ac128c5c19003b50a4",
+      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
       "check": "commands.react.destroy.direct-saves-last-edit",
       "adapter": "react",
       "state": "active",
@@ -16815,7 +16815,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "1b9d4b512c16df6b1a6f2d3f9f6a31b4e49a6cb4b92259ac128c5c19003b50a4",
+      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
       "check": "commands.react.destroy.direct-drops-composing",
       "adapter": "react",
       "state": "active",
@@ -16828,7 +16828,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "1b9d4b512c16df6b1a6f2d3f9f6a31b4e49a6cb4b92259ac128c5c19003b50a4",
+      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
       "check": "commands.react.destroy.direct-no-edit-silent",
       "adapter": "react",
       "state": "active",
@@ -16841,7 +16841,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "1b9d4b512c16df6b1a6f2d3f9f6a31b4e49a6cb4b92259ac128c5c19003b50a4",
+      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
       "check": "commands.react.destroy.unmount-saves-last-edit",
       "adapter": "react",
       "state": "disposed",
@@ -16854,7 +16854,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "1b9d4b512c16df6b1a6f2d3f9f6a31b4e49a6cb4b92259ac128c5c19003b50a4",
+      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
       "check": "commands.react.destroy.load-after-destroy-opens-nothing",
       "adapter": "react",
       "state": "disposed",
@@ -19207,7 +19207,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "1b9d4b512c16df6b1a6f2d3f9f6a31b4e49a6cb4b92259ac128c5c19003b50a4",
+      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
       "check": "commands.vue.destroy.direct-saves-last-edit",
       "adapter": "vue",
       "state": "active",
@@ -19220,7 +19220,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "1b9d4b512c16df6b1a6f2d3f9f6a31b4e49a6cb4b92259ac128c5c19003b50a4",
+      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
       "check": "commands.vue.destroy.direct-drops-composing",
       "adapter": "vue",
       "state": "active",
@@ -19233,7 +19233,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "1b9d4b512c16df6b1a6f2d3f9f6a31b4e49a6cb4b92259ac128c5c19003b50a4",
+      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
       "check": "commands.vue.destroy.direct-no-edit-silent",
       "adapter": "vue",
       "state": "active",
@@ -19246,7 +19246,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "1b9d4b512c16df6b1a6f2d3f9f6a31b4e49a6cb4b92259ac128c5c19003b50a4",
+      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
       "check": "commands.vue.destroy.unmount-saves-last-edit",
       "adapter": "vue",
       "state": "disposed",
@@ -19259,7 +19259,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:destroy>Editor.destroy"
       },
-      "fingerprint": "1b9d4b512c16df6b1a6f2d3f9f6a31b4e49a6cb4b92259ac128c5c19003b50a4",
+      "fingerprint": "53b5381b95633a85628cc843334478a1c0bf26f0b4ed2a9d31225777c206620a",
       "check": "commands.vue.destroy.load-after-destroy-opens-nothing",
       "adapter": "vue",
       "state": "disposed",
@@ -20117,7 +20117,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.sheetIndex:1"
       },
-      "fingerprint": "6355d4c0f6d35dbd59b79a265bad459fe60368efb774fe8f2171955c930322d1",
+      "fingerprint": "f85483b04eb8e4f0bb16283240a65472333c4c113462132d39449953bbae8ec0",
       "check": "store.shared.copy.master",
       "adapter": "core",
       "state": "active",
@@ -20130,7 +20130,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.styleLists:1"
       },
-      "fingerprint": "42870918e34bbe4aed7a6ed380ba194ccb7acbf92794f218415fee4193e959f9",
+      "fingerprint": "5f7d1ea37fb9dd13451bc286a17bf955be8602b316d40487a5cafc60e3f7eae5",
       "check": "store.shared.copy.master",
       "adapter": "core",
       "state": "active",
@@ -20143,7 +20143,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.sheetIndex:1"
       },
-      "fingerprint": "6355d4c0f6d35dbd59b79a265bad459fe60368efb774fe8f2171955c930322d1",
+      "fingerprint": "f85483b04eb8e4f0bb16283240a65472333c4c113462132d39449953bbae8ec0",
       "check": "store.shared.copy.child",
       "adapter": "core",
       "state": "active",
@@ -20156,7 +20156,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.styleLists:1"
       },
-      "fingerprint": "42870918e34bbe4aed7a6ed380ba194ccb7acbf92794f218415fee4193e959f9",
+      "fingerprint": "5f7d1ea37fb9dd13451bc286a17bf955be8602b316d40487a5cafc60e3f7eae5",
       "check": "store.shared.copy.child",
       "adapter": "core",
       "state": "active",
@@ -20169,7 +20169,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.sheetIndex:1"
       },
-      "fingerprint": "6355d4c0f6d35dbd59b79a265bad459fe60368efb774fe8f2171955c930322d1",
+      "fingerprint": "f85483b04eb8e4f0bb16283240a65472333c4c113462132d39449953bbae8ec0",
       "check": "store.shared.copy.missing-format",
       "adapter": "core",
       "state": "active",
@@ -20182,7 +20182,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.styleLists:1"
       },
-      "fingerprint": "42870918e34bbe4aed7a6ed380ba194ccb7acbf92794f218415fee4193e959f9",
+      "fingerprint": "5f7d1ea37fb9dd13451bc286a17bf955be8602b316d40487a5cafc60e3f7eae5",
       "check": "store.shared.copy.missing-format",
       "adapter": "core",
       "state": "active",
@@ -20195,7 +20195,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.sheetIndex:1"
       },
-      "fingerprint": "6355d4c0f6d35dbd59b79a265bad459fe60368efb774fe8f2171955c930322d1",
+      "fingerprint": "f85483b04eb8e4f0bb16283240a65472333c4c113462132d39449953bbae8ec0",
       "check": "store.shared.copy.duplicate",
       "adapter": "core",
       "state": "active",
@@ -20208,7 +20208,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.sheetIndex:1"
       },
-      "fingerprint": "6355d4c0f6d35dbd59b79a265bad459fe60368efb774fe8f2171955c930322d1",
+      "fingerprint": "f85483b04eb8e4f0bb16283240a65472333c4c113462132d39449953bbae8ec0",
       "check": "store.shared.copy.unrelated",
       "adapter": "core",
       "state": "active",
@@ -20221,7 +20221,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.styleLists:1"
       },
-      "fingerprint": "42870918e34bbe4aed7a6ed380ba194ccb7acbf92794f218415fee4193e959f9",
+      "fingerprint": "5f7d1ea37fb9dd13451bc286a17bf955be8602b316d40487a5cafc60e3f7eae5",
       "check": "store.shared.copy.unrelated",
       "adapter": "core",
       "state": "active",
@@ -20234,7 +20234,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.sheetIndex:1"
       },
-      "fingerprint": "6355d4c0f6d35dbd59b79a265bad459fe60368efb774fe8f2171955c930322d1",
+      "fingerprint": "f85483b04eb8e4f0bb16283240a65472333c4c113462132d39449953bbae8ec0",
       "check": "store.shared.copy.expired",
       "adapter": "core",
       "state": "active",
@@ -25785,7 +25785,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sharedStringItems:1"
       },
-      "fingerprint": "5a0eeea08148de78b81b03f25419fe4a56bbc5788b766580b37cac78efda46a2",
+      "fingerprint": "00f7381c84f8cab95d28309e8cdac6d354e8f0edbf0905633db8db25cb3527ad",
       "check": "cell-text.react.dialog-react.active.stored",
       "adapter": "react",
       "state": "active",
@@ -25798,7 +25798,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sharedStringItems:1"
       },
-      "fingerprint": "5a0eeea08148de78b81b03f25419fe4a56bbc5788b766580b37cac78efda46a2",
+      "fingerprint": "00f7381c84f8cab95d28309e8cdac6d354e8f0edbf0905633db8db25cb3527ad",
       "check": "cell-text.react.dialog-react.active.processed-formula",
       "adapter": "react",
       "state": "active",
@@ -25811,7 +25811,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sharedStringItems:1"
       },
-      "fingerprint": "5a0eeea08148de78b81b03f25419fe4a56bbc5788b766580b37cac78efda46a2",
+      "fingerprint": "00f7381c84f8cab95d28309e8cdac6d354e8f0edbf0905633db8db25cb3527ad",
       "check": "cell-text.react.dialog-react.active.out-of-range",
       "adapter": "react",
       "state": "active",
@@ -25824,7 +25824,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sharedStringItems:1"
       },
-      "fingerprint": "5a0eeea08148de78b81b03f25419fe4a56bbc5788b766580b37cac78efda46a2",
+      "fingerprint": "00f7381c84f8cab95d28309e8cdac6d354e8f0edbf0905633db8db25cb3527ad",
       "check": "cell-text.react.dialog-react.inactive.replaced-closes",
       "adapter": "react",
       "state": "inactive",
@@ -25837,7 +25837,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sharedStringItems:1"
       },
-      "fingerprint": "5a0eeea08148de78b81b03f25419fe4a56bbc5788b766580b37cac78efda46a2",
+      "fingerprint": "00f7381c84f8cab95d28309e8cdac6d354e8f0edbf0905633db8db25cb3527ad",
       "check": "cell-text.react.dialog-react.inactive.replaced-reads-new",
       "adapter": "react",
       "state": "inactive",
@@ -25902,7 +25902,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sharedStringItems:1"
       },
-      "fingerprint": "93380549ed57fa177d89ee85c987d28a16acc89db83c5cdacf1a1da98e2d8678",
+      "fingerprint": "a41f185173f68fa00d17123dfab1049dbbd0364a01766d60151e7655b6c61292",
       "check": "cell-text.vue.dialog-vue.active.stored",
       "adapter": "vue",
       "state": "active",
@@ -25915,7 +25915,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sharedStringItems:1"
       },
-      "fingerprint": "93380549ed57fa177d89ee85c987d28a16acc89db83c5cdacf1a1da98e2d8678",
+      "fingerprint": "a41f185173f68fa00d17123dfab1049dbbd0364a01766d60151e7655b6c61292",
       "check": "cell-text.vue.dialog-vue.active.processed-formula",
       "adapter": "vue",
       "state": "active",
@@ -25928,7 +25928,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sharedStringItems:1"
       },
-      "fingerprint": "93380549ed57fa177d89ee85c987d28a16acc89db83c5cdacf1a1da98e2d8678",
+      "fingerprint": "a41f185173f68fa00d17123dfab1049dbbd0364a01766d60151e7655b6c61292",
       "check": "cell-text.vue.dialog-vue.active.out-of-range",
       "adapter": "vue",
       "state": "active",
@@ -25941,7 +25941,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sharedStringItems:1"
       },
-      "fingerprint": "93380549ed57fa177d89ee85c987d28a16acc89db83c5cdacf1a1da98e2d8678",
+      "fingerprint": "a41f185173f68fa00d17123dfab1049dbbd0364a01766d60151e7655b6c61292",
       "check": "cell-text.vue.dialog-vue.inactive.replaced-closes",
       "adapter": "vue",
       "state": "inactive",
@@ -25954,7 +25954,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sharedStringItems:1"
       },
-      "fingerprint": "93380549ed57fa177d89ee85c987d28a16acc89db83c5cdacf1a1da98e2d8678",
+      "fingerprint": "a41f185173f68fa00d17123dfab1049dbbd0364a01766d60151e7655b6c61292",
       "check": "cell-text.vue.dialog-vue.inactive.replaced-reads-new",
       "adapter": "vue",
       "state": "inactive",
@@ -26013,6 +26013,1826 @@
       "inputDigest": "ca56fb89e89fc075df4a2daaabc3b140dbaba044a9e10309447dd9e24454d48c",
       "expected": "v-c8047c290a2d795b76c3c90d4a88b5d71421c7cc",
       "actual": "v-c8047c290a2d795b76c3c90d4a88b5d71421c7cc"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/cell-announcement.ts#cellAnnouncement:store.sheetIndex:1"
+      },
+      "fingerprint": "678654f6b4202f508b8dc9082392a4248a9d6f9b0336bdaba71a7fb07a937ad7",
+      "check": "connection-reads.announce.active.first",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3d31079237a1cdf881703f35036a3d314d737e8292912c3c75844cccf21dedbe",
+      "expected": "v-2d3528303d90dd327f64c56b62ac7a9aa0a2d959",
+      "actual": "v-2d3528303d90dd327f64c56b62ac7a9aa0a2d959"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/cell-announcement.ts#cellAnnouncement:store.sheetIndex:1"
+      },
+      "fingerprint": "678654f6b4202f508b8dc9082392a4248a9d6f9b0336bdaba71a7fb07a937ad7",
+      "check": "connection-reads.announce.active.alternate",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "f8d6cba07b5dcf88a7a1ea1e6ec98e70bfa1983d80208d1b8e1d5bc29078ae09",
+      "expected": "v-b6db26bf204bb7431ad3718a1b93e3f2e32d0b7e",
+      "actual": "v-b6db26bf204bb7431ad3718a1b93e3f2e32d0b7e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/cell-editing.ts#CellEditing.begin:store.sheetIndex:1"
+      },
+      "fingerprint": "ca4c0adad455e62f466da9be905a1de6d7a9b06c8df8e0e0b0690b9d43e828bc",
+      "check": "connection-reads.begin.active.first",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "7ca953727e8d7e95bbe658d92747a6045dc30c93f19b4179362f10562c6b523c",
+      "expected": "v-516053711a726d460ec8c222e75744776baed0d8",
+      "actual": "v-516053711a726d460ec8c222e75744776baed0d8"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/cell-editing.ts#CellEditing.begin:store.sheetIndex:1"
+      },
+      "fingerprint": "ca4c0adad455e62f466da9be905a1de6d7a9b06c8df8e0e0b0690b9d43e828bc",
+      "check": "connection-reads.begin.active.alternate",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "7a81414d8b59c5ae1efeffe3ff300380e037f0ff084de8008a117deb2ad121f4",
+      "expected": "v-43aeb54a608f14ccc00149ef8bd891603176dbc9",
+      "actual": "v-43aeb54a608f14ccc00149ef8bd891603176dbc9"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/connected-editor.ts#ConnectedSession.constructor:editor.subscribe:1"
+      },
+      "fingerprint": "952d1031cb94c2bf2aa984bfc60dce4821de36403a47d93733485ff7119ffab1",
+      "check": "connection-reads.listen.active.disconnect",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "90e3106e0d642db032cb47708ca99ed953a79b065a979f5a3a48229af066fe40",
+      "expected": "v-7b9985ae344552916007e6380b9895dcb9b5b3c6",
+      "actual": "v-7b9985ae344552916007e6380b9895dcb9b5b3c6"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/connected-editor.ts#ConnectedSession.constructor:editor.subscribe:1"
+      },
+      "fingerprint": "952d1031cb94c2bf2aa984bfc60dce4821de36403a47d93733485ff7119ffab1",
+      "check": "connection-reads.listen.active.replace",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8196112e72d1572169424b59ffa3c00643f284a7d22fff6170ab9d6eafabba1c",
+      "expected": "v-28bf6103e6a6eca2ea9d1cbe3c596048a2053ba7",
+      "actual": "v-28bf6103e6a6eca2ea9d1cbe3c596048a2053ba7"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/connected-editor.ts#ConnectedSession.constructor:editor.subscribe:1"
+      },
+      "fingerprint": "952d1031cb94c2bf2aa984bfc60dce4821de36403a47d93733485ff7119ffab1",
+      "check": "connection-reads.listen.inactive.disconnect",
+      "adapter": "core",
+      "state": "inactive",
+      "inputDigest": "1183bf6c335e6624a7c303c5834bc33d7f9b0664f10001fc4ccf04a6b6df1789",
+      "expected": "v-68335394fc6cdb043834278cf550d2faa9e4ba7d",
+      "actual": "v-68335394fc6cdb043834278cf550d2faa9e4ba7d"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/connected-editor.ts#ConnectedSession.constructor:editor.subscribe:1"
+      },
+      "fingerprint": "952d1031cb94c2bf2aa984bfc60dce4821de36403a47d93733485ff7119ffab1",
+      "check": "connection-reads.listen.inactive.replace",
+      "adapter": "core",
+      "state": "inactive",
+      "inputDigest": "83d3c11f0a0a992cfa7519647fbb5d7a4786d7641c1a46d16eca4240dfb6b612",
+      "expected": "v-d605ad0a5f78d5bb35f11902763a4f440802bee6",
+      "actual": "v-d605ad0a5f78d5bb35f11902763a4f440802bee6"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/connected-editor.ts#ConnectedSession.constructor:editor.subscribe:1"
+      },
+      "fingerprint": "952d1031cb94c2bf2aa984bfc60dce4821de36403a47d93733485ff7119ffab1",
+      "check": "connection-reads.listen.reopened.disconnect",
+      "adapter": "core",
+      "state": "reopened",
+      "inputDigest": "03a270bb524fb6680dc3755543b5762d514a3b53b6d323aef5f26ba5b1ea8fbd",
+      "expected": "v-2848fe593b375c87a15a2569b3112b8ade2e73b4",
+      "actual": "v-2848fe593b375c87a15a2569b3112b8ade2e73b4"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/connected-editor.ts#ConnectedSession.constructor:editor.subscribe:1"
+      },
+      "fingerprint": "952d1031cb94c2bf2aa984bfc60dce4821de36403a47d93733485ff7119ffab1",
+      "check": "connection-reads.listen.reopened.replace",
+      "adapter": "core",
+      "state": "reopened",
+      "inputDigest": "4b06a4f5bf2f3f42ef0a724d340a5cc9a8acb1a05b58dfcd33ba211f0f1d3d18",
+      "expected": "v-c3095425fe2875108b77010ba62a6a3b086b3bf7",
+      "actual": "v-c3095425fe2875108b77010ba62a6a3b086b3bf7"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/connected-editor.ts#ConnectedSession.constructor:editor.subscribe:1"
+      },
+      "fingerprint": "952d1031cb94c2bf2aa984bfc60dce4821de36403a47d93733485ff7119ffab1",
+      "check": "connection-reads.listen.disposed.disconnect",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "959e06838ab2752eeceea3d2cf43c6a736e1894827f5ba5b16750b0939cbd0fe",
+      "expected": "v-e404dca1a22515e035a2473cef7b99fd78e279bc",
+      "actual": "v-e404dca1a22515e035a2473cef7b99fd78e279bc"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/connected-editor.ts#ConnectedSession.constructor:editor.subscribe:1"
+      },
+      "fingerprint": "952d1031cb94c2bf2aa984bfc60dce4821de36403a47d93733485ff7119ffab1",
+      "check": "connection-reads.listen.disposed.replace",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "6a214ae7112cb29ac2f2d2ceba37eb8c8cd364f0467101be06d5bca8ce6d87e6",
+      "expected": "v-6ee32c79103453c550cf7b7c51bf571c0560de5a",
+      "actual": "v-6ee32c79103453c550cf7b7c51bf571c0560de5a"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/connected-values.ts#confirmedInput:store.sheetIndex:1"
+      },
+      "fingerprint": "c2187b10ec64c52162f4dcdba56d99a11b69dfb72a519f52122dc2284a7fb6ac",
+      "check": "connection-reads.input.active.first",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "2eee6ddde460f95eae3bc6f85dcef07262fdb47b0b7b80598e1431307566705e",
+      "expected": "v-06bfd677ed89b931e6aea5da1665e1ed8ecfe4a8",
+      "actual": "v-06bfd677ed89b931e6aea5da1665e1ed8ecfe4a8"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/connected-values.ts#confirmedInput:store.sheetIndex:1"
+      },
+      "fingerprint": "c2187b10ec64c52162f4dcdba56d99a11b69dfb72a519f52122dc2284a7fb6ac",
+      "check": "connection-reads.input.active.alternate",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "4c24cb98c70d904336e37a5ae84926690f21c947a337702d0ba25cb86c971f94",
+      "expected": "v-f1c6bab5454603dcf80a8ae154f28cbffc883f48",
+      "actual": "v-f1c6bab5454603dcf80a8ae154f28cbffc883f48"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/connected-values.ts#coversFormulas:store.sheetIndex:1"
+      },
+      "fingerprint": "b2e94185a608d5266b1fa13ebeb857e59156e0ac905b93fb5b5fc56586fedd14",
+      "check": "connection-reads.proof.active.first",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "a3d893f0ea083d757ccbf59f06d299213ec54a74b3b1f7104cad9bed17a494d0",
+      "expected": "v-a6e05b3320fbf2f0c02fce75ba381db44ccd1d33",
+      "actual": "v-a6e05b3320fbf2f0c02fce75ba381db44ccd1d33"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/connected-values.ts#coversFormulas:store.sheetIndex:1"
+      },
+      "fingerprint": "b2e94185a608d5266b1fa13ebeb857e59156e0ac905b93fb5b5fc56586fedd14",
+      "check": "connection-reads.proof.active.alternate",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "1e78d9ece885fb79d49b84ece16d20755e4349d250b0dee3126ba805563ec63e",
+      "expected": "v-79c5b0851dfe0bed87d9278e6666949270b33c50",
+      "actual": "v-79c5b0851dfe0bed87d9278e6666949270b33c50"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/decimal-selection.ts#decimalStepOps:store.sheetIndex:1"
+      },
+      "fingerprint": "cc6450f444cb73a1fc79c7a9d136215d4f6ab06c8ded4d51540e2d75e80d36c2",
+      "check": "connection-reads.step.active.first",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8ded49b4aae52419fa6840dcaabdc27d35708065c118f9d9feb728aa127c293e",
+      "expected": "v-dd34bb00346d87f96afaff23acec81cf0fa4e935",
+      "actual": "v-dd34bb00346d87f96afaff23acec81cf0fa4e935"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/decimal-selection.ts#decimalStepOps:store.sheetIndex:1"
+      },
+      "fingerprint": "cc6450f444cb73a1fc79c7a9d136215d4f6ab06c8ded4d51540e2d75e80d36c2",
+      "check": "connection-reads.step.active.alternate",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "300ad00ceb032c080be5d04f13edbd1e967d02eee981c18ede149539d23bc034",
+      "expected": "v-45d1fb89856b4c4228b2e81526c4a34efda5fc28",
+      "actual": "v-45d1fb89856b4c4228b2e81526c4a34efda5fc28"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/decimal-selection.ts#numberAt:store.sheetIndex:1"
+      },
+      "fingerprint": "518b6c51a666594df3ad7976aeaf4fea47f87695bc3f6131b7f8a6324c229bc3",
+      "check": "connection-reads.number.active.first",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "a1862eb422e7e46cb34893967dcf6846e4721d51ebf4fc798be4487b88fec59e",
+      "expected": "v-bc1c49904e8d174dab3796ca32f972a940364611",
+      "actual": "v-bc1c49904e8d174dab3796ca32f972a940364611"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/decimal-selection.ts#numberAt:store.sheetIndex:1"
+      },
+      "fingerprint": "518b6c51a666594df3ad7976aeaf4fea47f87695bc3f6131b7f8a6324c229bc3",
+      "check": "connection-reads.number.active.alternate",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "31267cdc56476bcaa296c36acf7469101ec624eee6524dfa9b421145a6f1c02d",
+      "expected": "v-66ffc5d3513d3e9356187f448f372bc7cf84b5b6",
+      "actual": "v-66ffc5d3513d3e9356187f448f372bc7cf84b5b6"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/decimal-selection.ts#selectionDecimalSteps:store.sheetIndex:1"
+      },
+      "fingerprint": "78a53e79eba4bbfd62a6047b31e1337c5deafabbd6c858c6abb9e1a1402e3305",
+      "check": "connection-reads.selection.active.first",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8423dd0c333ff5d92e38c73b08a0607d738da84f1fcc65a1d8e10ffc489e03f9",
+      "expected": "v-98ec1d31e29a01e677c7694e994d765c8b327eb3",
+      "actual": "v-98ec1d31e29a01e677c7694e994d765c8b327eb3"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/decimal-selection.ts#selectionDecimalSteps:store.sheetIndex:1"
+      },
+      "fingerprint": "78a53e79eba4bbfd62a6047b31e1337c5deafabbd6c858c6abb9e1a1402e3305",
+      "check": "connection-reads.selection.active.alternate",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "7f984e4a89a7bfc7a1bf425bfb3c3a0930d9d11725ad1fd18518dd132af5f1f7",
+      "expected": "v-6dc37bcd1975c139e06d664525fdd0c82e80542c",
+      "actual": "v-6dc37bcd1975c139e06d664525fdd0c82e80542c"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/editor-model.ts#conditionalFormatAt:store.sheetIndex:1"
+      },
+      "fingerprint": "c16379b0d2e9d3441b6a60516c212711b191767cf24d91496756341ba41082c1",
+      "check": "connection-reads.conditional.active.first",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "9f0495eeba74fc40b360fb33cd19dd335e27f6fecf1d586066453a32e9b276d6",
+      "expected": "v-8cff1a7fcf908b06195296a677674474c55b3868",
+      "actual": "v-8cff1a7fcf908b06195296a677674474c55b3868"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/editor-model.ts#conditionalFormatAt:store.sheetIndex:1"
+      },
+      "fingerprint": "c16379b0d2e9d3441b6a60516c212711b191767cf24d91496756341ba41082c1",
+      "check": "connection-reads.conditional.active.alternate",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "62792122f9263d4755283f02f83dfa46e7ca6005e0ad2ac80b7fecbb08821395",
+      "expected": "v-66ffc5d3513d3e9356187f448f372bc7cf84b5b6",
+      "actual": "v-66ffc5d3513d3e9356187f448f372bc7cf84b5b6"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/number-format-entry.ts#previewNumberFormat:store.sheetIndex:1"
+      },
+      "fingerprint": "33e0a54d4bd6cad95c39490ddf56f62b1607c512de69db54f7c3992a5c231e46",
+      "check": "connection-reads.preview.active.first",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "7f69d696366d260931e61d9b5bc6ec3799e05649e560baedf22ef6824fef5266",
+      "expected": "v-b8c4f199cf9d7b86876008f6153c2e80621c1144",
+      "actual": "v-b8c4f199cf9d7b86876008f6153c2e80621c1144"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/number-format-entry.ts#previewNumberFormat:store.sheetIndex:1"
+      },
+      "fingerprint": "33e0a54d4bd6cad95c39490ddf56f62b1607c512de69db54f7c3992a5c231e46",
+      "check": "connection-reads.preview.active.alternate",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "bf31acb0b7e9830526864f0eea09934ea6dd8f18626275cdbba26387fcd56a5d",
+      "expected": "v-2f17d68cf8ed65bf2a97391763a469c49cbf2f66",
+      "actual": "v-2f17d68cf8ed65bf2a97391763a469c49cbf2f66"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/number-format-entry.ts#previewNumberFormat:store.styleLists:1"
+      },
+      "fingerprint": "9a660ba3fd0bec7c9326be830367055559e6c2a5191852f0985b554101ff16fb",
+      "check": "connection-reads.styles.active.first",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "b579fa09f8174c51b0bbdbc0738cd93092e77c3ba430e359f649fb5ed9f97972",
+      "expected": "v-b8c4f199cf9d7b86876008f6153c2e80621c1144",
+      "actual": "v-b8c4f199cf9d7b86876008f6153c2e80621c1144"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/number-format-entry.ts#previewNumberFormat:store.styleLists:1"
+      },
+      "fingerprint": "9a660ba3fd0bec7c9326be830367055559e6c2a5191852f0985b554101ff16fb",
+      "check": "connection-reads.styles.active.alternate",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "a8d9e94f4ca34e8608d67f88e1593f9cdd29e1a4c0d9911426f6bc2259faa06c",
+      "expected": "v-2f17d68cf8ed65bf2a97391763a469c49cbf2f66",
+      "actual": "v-2f17d68cf8ed65bf2a97391763a469c49cbf2f66"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/workbook-state.ts#connectedStale:store.sheetIndex:1"
+      },
+      "fingerprint": "cfc40575cce06314fea369d69eee6cad6ef72de15abc5b5bc74c6e7b6d3d025d",
+      "check": "connection-reads.stale.active.first",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "aaa743e628b1d4495c4d757c6aa22f338555780f5075a0f49126e3b19d2b4c5a",
+      "expected": "v-81e29c3f11f3bfa1377f983ccd6d2e7e981e0835",
+      "actual": "v-81e29c3f11f3bfa1377f983ccd6d2e7e981e0835"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/workbook-state.ts#connectedStale:store.sheetIndex:1"
+      },
+      "fingerprint": "cfc40575cce06314fea369d69eee6cad6ef72de15abc5b5bc74c6e7b6d3d025d",
+      "check": "connection-reads.stale.active.alternate",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3bb054c9bb1936b0be0254867a2d6e166c51a824b6f6817589d9eeef4e1be15f",
+      "expected": "v-183486ae1cb9fd8d6d589cd34d7d5ea3d216b1b2",
+      "actual": "v-183486ae1cb9fd8d6d589cd34d7d5ea3d216b1b2"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/row-results.ts#geometryWithResults:store.sharedStringItems:1"
+      },
+      "fingerprint": "a7a14630a2f2df88044facd99bc297974dfcad09f008037f7b1272016665f234",
+      "check": "connection-reads.height.active.grow",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "b708f97ef37c47fb2fcf60cc1a0e727bbdb8d7ad41f7b2eb7a9ab020ab899330",
+      "expected": "v-9b94f098e5753e3405ab045c5c760a1d0df644bf",
+      "actual": "v-9b94f098e5753e3405ab045c5c760a1d0df644bf"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/layout/row-results.ts#geometryWithResults:store.sharedStringItems:1"
+      },
+      "fingerprint": "a7a14630a2f2df88044facd99bc297974dfcad09f008037f7b1272016665f234",
+      "check": "connection-reads.height.active.shrink",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "68a49706927f3bc993517cd0ef2ced0df1f754fd9a8106d27caa14dfce4d22d2",
+      "expected": "v-1a8999d5443bac87c73f2cdad0ae54e215fc56b2",
+      "actual": "v-1a8999d5443bac87c73f2cdad0ae54e215fc56b2"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-connection/binding/binding.ts#bindWorkbookConnection:adapter.addEventListener:1"
+      },
+      "fingerprint": "eeaf5da498f06568bfbebe366fc0508db956cc09e4ec727f4fe1d9eb74cf87d0",
+      "check": "connection-lifecycle.server.listener.release.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "9105fbc96d18abe99bb2a4461a73b9b8388ff2ac70a11e3eee57f46ea46c771c",
+      "expected": "v-3407337f4df605bbb3bffa091edf151fb7e8e67e",
+      "actual": "v-3407337f4df605bbb3bffa091edf151fb7e8e67e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-connection/binding/binding.ts#bindWorkbookConnection:adapter.addEventListener:1"
+      },
+      "fingerprint": "eeaf5da498f06568bfbebe366fc0508db956cc09e4ec727f4fe1d9eb74cf87d0",
+      "check": "connection-lifecycle.server.listener.release.inactive",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "90b5d9e2f483a41c2201509c1cf3ada8115e40c78944c25bea1569311497bf4f",
+      "expected": "v-80c60a8de4e910ffce4c29440893c3ad07634abb",
+      "actual": "v-80c60a8de4e910ffce4c29440893c3ad07634abb"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-connection/binding/binding.ts#bindWorkbookConnection:adapter.addEventListener:1"
+      },
+      "fingerprint": "eeaf5da498f06568bfbebe366fc0508db956cc09e4ec727f4fe1d9eb74cf87d0",
+      "check": "connection-lifecycle.server.listener.release.reopened",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "5b14bdcfc0b8f485c898b648c246a39b26b8da921154fe792f705b597c1683f2",
+      "expected": "v-e4b063a58cb73d6b80a6c9e0b867d3319d6a26b7",
+      "actual": "v-e4b063a58cb73d6b80a6c9e0b867d3319d6a26b7"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/bindWorkbookConnection:dispose@object>inline"
+      },
+      "fingerprint": "a7f0df16ab8ec49cf78987a026b747c7dc51c75cbbd129abfcd558fcf512be54",
+      "check": "connection-lifecycle.core.binding.release.active",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "d9f4cbf2ea709ea903717bc1ea2e193405edd9ffa49431a34677627da5c99ddf",
+      "expected": "v-49a4b14b8ce92a6619a55b181e41240c0093b5bd",
+      "actual": "v-49a4b14b8ce92a6619a55b181e41240c0093b5bd"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-connection/binding/binding.ts#bindWorkbookConnection:adapter.addEventListener:1"
+      },
+      "fingerprint": "eeaf5da498f06568bfbebe366fc0508db956cc09e4ec727f4fe1d9eb74cf87d0",
+      "check": "connection-lifecycle.server.listener.release.disposed",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "8f1632b283f7d9a48ca152ebe66c41f148ad8808df889c969ed8fcba39281375",
+      "expected": "v-8a35244705851b3783c5ea99e3e837ce75767bad",
+      "actual": "v-8a35244705851b3783c5ea99e3e837ce75767bad"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/bindWorkbookConnection:dispose@object>inline"
+      },
+      "fingerprint": "a7f0df16ab8ec49cf78987a026b747c7dc51c75cbbd129abfcd558fcf512be54",
+      "check": "connection-lifecycle.core.binding.release.disposed",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "81ca08482c6417ccdaaad4c49472347e06cf38a2c498abe802b28ed2f85cb960",
+      "expected": "v-19cd17877f46fe9dccbcf5f65df5bf92e52c117e",
+      "actual": "v-19cd17877f46fe9dccbcf5f65df5bf92e52c117e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-connection/binding/binding.ts#bindWorkbookConnection:adapter.addEventListener:1"
+      },
+      "fingerprint": "eeaf5da498f06568bfbebe366fc0508db956cc09e4ec727f4fe1d9eb74cf87d0",
+      "check": "connection-lifecycle.server.listener.revision.reopened",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "dfaeda81c77b3712c9feeaa9373ae7baae57063489304761f6c553d5d1b4b76e",
+      "expected": "v-95265c578434b40dad09645e0cc85e170c670161",
+      "actual": "v-95265c578434b40dad09645e0cc85e170c670161"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-connection/binding/binding.ts#bindWorkbookConnection:adapter.addEventListener:1"
+      },
+      "fingerprint": "eeaf5da498f06568bfbebe366fc0508db956cc09e4ec727f4fe1d9eb74cf87d0",
+      "check": "connection-lifecycle.server.listener.recycled.reopened",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "64527dde913d690689b58f561e69bbda6262527dcb2c8b1fac31e709b93b89a0",
+      "expected": "v-95265c578434b40dad09645e0cc85e170c670161",
+      "actual": "v-95265c578434b40dad09645e0cc85e170c670161"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/Hub:dispose>Hub.dispose"
+      },
+      "fingerprint": "ea0f4ce89b909a07a93e54a63d3ec3c3c5f9760e4bd3d4373610b13cd573a090",
+      "check": "connection-lifecycle.core.hub.release.active",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "6919b6aff1a1cf7f6f3b35942f11cf5d56846ade2313c2dfed717e33c70f3fa5",
+      "expected": "v-e4e359da2eb670442471e4bc365f51eddba09878",
+      "actual": "v-e4e359da2eb670442471e4bc365f51eddba09878"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/Hub:dispose>Hub.dispose"
+      },
+      "fingerprint": "ea0f4ce89b909a07a93e54a63d3ec3c3c5f9760e4bd3d4373610b13cd573a090",
+      "check": "connection-lifecycle.core.hub.release.disposed",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "b83435d2d354c51046df4fa2108856d79fd231c2134c3177303474bc625254fc",
+      "expected": "v-2592c90d96180260480782f00b49bc037b4f9f2a",
+      "actual": "v-2592c90d96180260480782f00b49bc037b4f9f2a"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/Bridge:dispose>Bridge.dispose"
+      },
+      "fingerprint": "df1b972610a35c007c2685ade3fde7b6029fe252477a87405c9cdca3963efe49",
+      "check": "connection-lifecycle.core.bridge.release.active",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "dd86ee0cabc809da9077233ceb3b2ab74f544f7f1523640dd8237398c0486870",
+      "expected": "v-94a1e2cf0ae29258b7a48f477fc6e48d0512c928",
+      "actual": "v-94a1e2cf0ae29258b7a48f477fc6e48d0512c928"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/Bridge:dispose>Bridge.dispose"
+      },
+      "fingerprint": "df1b972610a35c007c2685ade3fde7b6029fe252477a87405c9cdca3963efe49",
+      "check": "connection-lifecycle.core.bridge.release.disposed",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "0efa33c49992513f089fc46574d22946f2b8d1e44899af140cf4e07003be1a6b",
+      "expected": "v-1f918cc7e7fb35cd568a46143be7d6ebe5269502",
+      "actual": "v-1f918cc7e7fb35cd568a46143be7d6ebe5269502"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/Hub:dispose>Hub.dispose"
+      },
+      "fingerprint": "ea0f4ce89b909a07a93e54a63d3ec3c3c5f9760e4bd3d4373610b13cd573a090",
+      "check": "connection-lifecycle.core.hub.retry-baseline.disposed",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "3168352d97f0810d9f755dce74c751788a287b6d88877567d7247247727f6f4d",
+      "expected": "v-81e15beb96b610fbb48989887b58dbbd9d63576a",
+      "actual": "v-81e15beb96b610fbb48989887b58dbbd9d63576a"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/Hub:dispose>Hub.dispose"
+      },
+      "fingerprint": "ea0f4ce89b909a07a93e54a63d3ec3c3c5f9760e4bd3d4373610b13cd573a090",
+      "check": "connection-lifecycle.core.hub.retry-late.disposed",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "d842ce3b6e13b3ff1fd33f6c00f3eeaee192f1bbf5caa1ebaa72ce2f40f62c16",
+      "expected": "v-81e15beb96b610fbb48989887b58dbbd9d63576a",
+      "actual": "v-81e15beb96b610fbb48989887b58dbbd9d63576a"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/Bridge:dispose>Bridge.dispose"
+      },
+      "fingerprint": "df1b972610a35c007c2685ade3fde7b6029fe252477a87405c9cdca3963efe49",
+      "check": "connection-lifecycle.core.bridge.retry-baseline.disposed",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "40cfa03c1f9e4d4f51ff1185ea4b3816c6e1ab4f9c97ebf5ac98b4ab4e4c5ad7",
+      "expected": "v-46882525e31154d82c5b87fe991023f5b64ac378",
+      "actual": "v-46882525e31154d82c5b87fe991023f5b64ac378"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/Bridge:dispose>Bridge.dispose"
+      },
+      "fingerprint": "df1b972610a35c007c2685ade3fde7b6029fe252477a87405c9cdca3963efe49",
+      "check": "connection-lifecycle.core.bridge.retry-late.disposed",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "1e6915d4d392f4204d43f2652b4aef94c155b8398b581130cedc8027e90952dd",
+      "expected": "v-46882525e31154d82c5b87fe991023f5b64ac378",
+      "actual": "v-46882525e31154d82c5b87fe991023f5b64ac378"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/Bridge:dispose>Bridge.dispose"
+      },
+      "fingerprint": "df1b972610a35c007c2685ade3fde7b6029fe252477a87405c9cdca3963efe49",
+      "check": "connection-lifecycle.core.bridge.inflight.disposed",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "0de68d238722146d0e5b6042f3674fbe4551e7164cb6994a60099b94885b776d",
+      "expected": "v-85ba95125fc84a4096eda9bfc0916320d04c304a",
+      "actual": "v-85ba95125fc84a4096eda9bfc0916320d04c304a"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/Bridge:dispose>Bridge.dispose"
+      },
+      "fingerprint": "df1b972610a35c007c2685ade3fde7b6029fe252477a87405c9cdca3963efe49",
+      "check": "connection-lifecycle.core.bridge.queued.disposed",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "f90dae9d7aafc20e84d7c454a94bc99c2fb7dba2ffd9a20b1ee796aac7f050e7",
+      "expected": "v-a04e0d5ea99ab76887395f6c930b78b5ac49daf7",
+      "actual": "v-a04e0d5ea99ab76887395f6c930b78b5ac49daf7"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/Editor:close>Editor.close"
+      },
+      "fingerprint": "2e5da16eefed23d7a8eab2d96d0facf7389914deab246766fe95365505eecf39",
+      "check": "connection-lifecycle.react.editor.release.active",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "f8017e44ea3839d243036cbd7cc3f44e91c8169210c0a8ff59c27a2de67a144c",
+      "expected": "v-3e4033e4c3d10bebadb903d2a9d66d347d27b080",
+      "actual": "v-3e4033e4c3d10bebadb903d2a9d66d347d27b080"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
+      },
+      "fingerprint": "5e43b46fa8176fad12b6792be892389eb2f83c26826ebcaf9b0c79523bbed01e",
+      "check": "connection-lifecycle.react.controller.release.active",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "34f66bddd1a553d57cf1ac80585fcc7cb3c154e9b2cff95efb4ce8444561d15d",
+      "expected": "v-18611079ef7fb341a7b16e559ce06664198df5e6",
+      "actual": "v-18611079ef7fb341a7b16e559ce06664198df5e6"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/InputBook:dispose>InputBook.dispose"
+      },
+      "fingerprint": "0b57e956bae4f043b0547f5f7fc0947d1dca3b5d1613bac06a668e7f9f30a0f9",
+      "check": "connection-lifecycle.react.inputs.release.active",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "3e43f412754f746a183f2ac538d8f0a9d1812fcbcce3c78302e20c31dd84879c",
+      "expected": "v-63d83498924c1c9b329a8930b58a00d3bbdaf104",
+      "actual": "v-63d83498924c1c9b329a8930b58a00d3bbdaf104"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/WatchClientImpl:dispose>WatchClientImpl.dispose"
+      },
+      "fingerprint": "da429d3b3a2932cadaef1c56ae2f7248e6cebefa4d251db719a22a0ffa06259f",
+      "check": "connection-lifecycle.react.client.release.active",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "e38a18886e9b18ded92bf9609d15635e8d27ddb6f5e8b33eca10ae37099e7d68",
+      "expected": "v-087c3abfe333486649c2b281bc354dd9a489101b",
+      "actual": "v-087c3abfe333486649c2b281bc354dd9a489101b"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
+      },
+      "fingerprint": "5e43b46fa8176fad12b6792be892389eb2f83c26826ebcaf9b0c79523bbed01e",
+      "check": "connection-lifecycle.react.controller.release.disposed",
+      "adapter": "react",
+      "state": "disposed",
+      "inputDigest": "53b9ce43c3776901b461bf6bfd171a14161f0de62160d92a1cee45dc25fd49f2",
+      "expected": "v-751b818276782b40a0d89c985043f9c4570886ca",
+      "actual": "v-751b818276782b40a0d89c985043f9c4570886ca"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/WatchClientImpl:dispose>WatchClientImpl.dispose"
+      },
+      "fingerprint": "da429d3b3a2932cadaef1c56ae2f7248e6cebefa4d251db719a22a0ffa06259f",
+      "check": "connection-lifecycle.react.client.release.disposed",
+      "adapter": "react",
+      "state": "disposed",
+      "inputDigest": "e893f8009926d92b682548b44e694d2f180c78ef8f19e4ff13890d1e69fc1477",
+      "expected": "v-a2d4d531254b11838d6d233e41a5e7d1ec3b39da",
+      "actual": "v-a2d4d531254b11838d6d233e41a5e7d1ec3b39da"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/InputBook:dispose>InputBook.dispose"
+      },
+      "fingerprint": "0b57e956bae4f043b0547f5f7fc0947d1dca3b5d1613bac06a668e7f9f30a0f9",
+      "check": "connection-lifecycle.react.inputs.release.disposed",
+      "adapter": "react",
+      "state": "disposed",
+      "inputDigest": "9a18d8619899dc30f4f0b63c223282210826339257f517953d75355e6cfe02b8",
+      "expected": "v-d7b02c8f2ee5fce5cb5d1bbbec32f4e120c0d10d",
+      "actual": "v-d7b02c8f2ee5fce5cb5d1bbbec32f4e120c0d10d"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/Editor:close>Editor.close"
+      },
+      "fingerprint": "2e5da16eefed23d7a8eab2d96d0facf7389914deab246766fe95365505eecf39",
+      "check": "connection-lifecycle.react.editor.release.disposed",
+      "adapter": "react",
+      "state": "disposed",
+      "inputDigest": "13477472747f03ea20238330db229cca74afd885dd9996268af71477c80196dc",
+      "expected": "v-f7201738dc96f04b6e2ced54b11015350af1c271",
+      "actual": "v-f7201738dc96f04b6e2ced54b11015350af1c271"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/WatchClientImpl:dispose>WatchClientImpl.dispose"
+      },
+      "fingerprint": "da429d3b3a2932cadaef1c56ae2f7248e6cebefa4d251db719a22a0ffa06259f",
+      "check": "connection-lifecycle.react.client.subscribe.disposed",
+      "adapter": "react",
+      "state": "disposed",
+      "inputDigest": "9f20a1de9707939aabf9997915cf069f05c0e73243d120870e5b9523a34793e3",
+      "expected": "v-9d22c29ef894d95bc8062c43ef89254bae465fcf",
+      "actual": "v-9d22c29ef894d95bc8062c43ef89254bae465fcf"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
+      },
+      "fingerprint": "5e43b46fa8176fad12b6792be892389eb2f83c26826ebcaf9b0c79523bbed01e",
+      "check": "connection-lifecycle.react.controller.receipt-baseline.disposed",
+      "adapter": "react",
+      "state": "disposed",
+      "inputDigest": "5775f8773de269cf953e1fe440d3b4a6fc32c8da8d76c9d3e3d3b5b720701cb5",
+      "expected": "v-e5594d16662d7c5d4bf7031dcb1b915970630a00",
+      "actual": "v-e5594d16662d7c5d4bf7031dcb1b915970630a00"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
+      },
+      "fingerprint": "5e43b46fa8176fad12b6792be892389eb2f83c26826ebcaf9b0c79523bbed01e",
+      "check": "connection-lifecycle.react.controller.receipt-late.disposed",
+      "adapter": "react",
+      "state": "disposed",
+      "inputDigest": "807748b6823a7bd14e88725db04fd148abf9eee200d7563667ce9d4ca1422602",
+      "expected": "v-e5594d16662d7c5d4bf7031dcb1b915970630a00",
+      "actual": "v-e5594d16662d7c5d4bf7031dcb1b915970630a00"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
+      },
+      "fingerprint": "5e43b46fa8176fad12b6792be892389eb2f83c26826ebcaf9b0c79523bbed01e",
+      "check": "connection-lifecycle.react.controller.busy-baseline.disposed",
+      "adapter": "react",
+      "state": "disposed",
+      "inputDigest": "af7b2e03576fc32b3929d7aa03ba9778efa816968d88310283b1bd9e8b957d98",
+      "expected": "v-b374f540d0441d9159bb9f632268384b565c8dbc",
+      "actual": "v-b374f540d0441d9159bb9f632268384b565c8dbc"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
+      },
+      "fingerprint": "5e43b46fa8176fad12b6792be892389eb2f83c26826ebcaf9b0c79523bbed01e",
+      "check": "connection-lifecycle.react.controller.busy-late.disposed",
+      "adapter": "react",
+      "state": "disposed",
+      "inputDigest": "06b64ced84253504b8b9f217ec7d47c386dd18c7446fb953a7ad6b023af8dc87",
+      "expected": "v-b374f540d0441d9159bb9f632268384b565c8dbc",
+      "actual": "v-b374f540d0441d9159bb9f632268384b565c8dbc"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/Editor:close>Editor.close"
+      },
+      "fingerprint": "2e5da16eefed23d7a8eab2d96d0facf7389914deab246766fe95365505eecf39",
+      "check": "connection-lifecycle.vue.editor.release.active",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "6652c378078e9a1b1873dfea0b8b0bd48607254c6e43237c18c250688b221a04",
+      "expected": "v-3e4033e4c3d10bebadb903d2a9d66d347d27b080",
+      "actual": "v-3e4033e4c3d10bebadb903d2a9d66d347d27b080"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
+      },
+      "fingerprint": "5e43b46fa8176fad12b6792be892389eb2f83c26826ebcaf9b0c79523bbed01e",
+      "check": "connection-lifecycle.vue.controller.release.active",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "7afbabfa03b53fd03caf07340703b5141b1c19d52665813e6f77f29ffe2416ee",
+      "expected": "v-18611079ef7fb341a7b16e559ce06664198df5e6",
+      "actual": "v-18611079ef7fb341a7b16e559ce06664198df5e6"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/InputBook:dispose>InputBook.dispose"
+      },
+      "fingerprint": "0b57e956bae4f043b0547f5f7fc0947d1dca3b5d1613bac06a668e7f9f30a0f9",
+      "check": "connection-lifecycle.vue.inputs.release.active",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "2bccbd36c099f452d7c44cae8fcc56b418fc428884d9332626e877d29c958f82",
+      "expected": "v-63d83498924c1c9b329a8930b58a00d3bbdaf104",
+      "actual": "v-63d83498924c1c9b329a8930b58a00d3bbdaf104"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/WatchClientImpl:dispose>WatchClientImpl.dispose"
+      },
+      "fingerprint": "da429d3b3a2932cadaef1c56ae2f7248e6cebefa4d251db719a22a0ffa06259f",
+      "check": "connection-lifecycle.vue.client.release.active",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "76ed9d94cdf427b643af96fae7df2112f2ef522b166d167def339c9bc074d800",
+      "expected": "v-087c3abfe333486649c2b281bc354dd9a489101b",
+      "actual": "v-087c3abfe333486649c2b281bc354dd9a489101b"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
+      },
+      "fingerprint": "5e43b46fa8176fad12b6792be892389eb2f83c26826ebcaf9b0c79523bbed01e",
+      "check": "connection-lifecycle.vue.controller.release.disposed",
+      "adapter": "vue",
+      "state": "disposed",
+      "inputDigest": "f3bc921604d3506794eed523f22ddb6d165deb1a405af4c580eaa56edc20cd58",
+      "expected": "v-751b818276782b40a0d89c985043f9c4570886ca",
+      "actual": "v-751b818276782b40a0d89c985043f9c4570886ca"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/WatchClientImpl:dispose>WatchClientImpl.dispose"
+      },
+      "fingerprint": "da429d3b3a2932cadaef1c56ae2f7248e6cebefa4d251db719a22a0ffa06259f",
+      "check": "connection-lifecycle.vue.client.release.disposed",
+      "adapter": "vue",
+      "state": "disposed",
+      "inputDigest": "e9d55c3686ab0a3c82b974b6786b5c3a2f903e84c70c2a745c0789c02f39a1c2",
+      "expected": "v-a2d4d531254b11838d6d233e41a5e7d1ec3b39da",
+      "actual": "v-a2d4d531254b11838d6d233e41a5e7d1ec3b39da"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/InputBook:dispose>InputBook.dispose"
+      },
+      "fingerprint": "0b57e956bae4f043b0547f5f7fc0947d1dca3b5d1613bac06a668e7f9f30a0f9",
+      "check": "connection-lifecycle.vue.inputs.release.disposed",
+      "adapter": "vue",
+      "state": "disposed",
+      "inputDigest": "ea0bb119da1f0b4cbff647787aac9d035f18bd69e4c0fea61258205c371fdf91",
+      "expected": "v-d7b02c8f2ee5fce5cb5d1bbbec32f4e120c0d10d",
+      "actual": "v-d7b02c8f2ee5fce5cb5d1bbbec32f4e120c0d10d"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/Editor:close>Editor.close"
+      },
+      "fingerprint": "2e5da16eefed23d7a8eab2d96d0facf7389914deab246766fe95365505eecf39",
+      "check": "connection-lifecycle.vue.editor.release.disposed",
+      "adapter": "vue",
+      "state": "disposed",
+      "inputDigest": "4cc5c4d5f12ec0ae591e2c9098811cb7f9aed1b845ed2c846efa28066624215d",
+      "expected": "v-f7201738dc96f04b6e2ced54b11015350af1c271",
+      "actual": "v-f7201738dc96f04b6e2ced54b11015350af1c271"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/WatchClientImpl:dispose>WatchClientImpl.dispose"
+      },
+      "fingerprint": "da429d3b3a2932cadaef1c56ae2f7248e6cebefa4d251db719a22a0ffa06259f",
+      "check": "connection-lifecycle.vue.client.subscribe.disposed",
+      "adapter": "vue",
+      "state": "disposed",
+      "inputDigest": "5881d65c82c60fde0e18d8520911c2dcb2ea92d34d845cfbaecebd02053c5511",
+      "expected": "v-9d22c29ef894d95bc8062c43ef89254bae465fcf",
+      "actual": "v-9d22c29ef894d95bc8062c43ef89254bae465fcf"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
+      },
+      "fingerprint": "5e43b46fa8176fad12b6792be892389eb2f83c26826ebcaf9b0c79523bbed01e",
+      "check": "connection-lifecycle.vue.controller.receipt-baseline.disposed",
+      "adapter": "vue",
+      "state": "disposed",
+      "inputDigest": "74c9524f66954a3a249bb36ead0f6b8a789e09b5ecb847d5d97730ce8c1edcb6",
+      "expected": "v-e5594d16662d7c5d4bf7031dcb1b915970630a00",
+      "actual": "v-e5594d16662d7c5d4bf7031dcb1b915970630a00"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
+      },
+      "fingerprint": "5e43b46fa8176fad12b6792be892389eb2f83c26826ebcaf9b0c79523bbed01e",
+      "check": "connection-lifecycle.vue.controller.receipt-late.disposed",
+      "adapter": "vue",
+      "state": "disposed",
+      "inputDigest": "1e8849fe1dee46672149538d91973860e26b980e5e0fd74f14a33b3752d984e2",
+      "expected": "v-e5594d16662d7c5d4bf7031dcb1b915970630a00",
+      "actual": "v-e5594d16662d7c5d4bf7031dcb1b915970630a00"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
+      },
+      "fingerprint": "5e43b46fa8176fad12b6792be892389eb2f83c26826ebcaf9b0c79523bbed01e",
+      "check": "connection-lifecycle.vue.controller.busy-baseline.disposed",
+      "adapter": "vue",
+      "state": "disposed",
+      "inputDigest": "30c19d48ed9130f2406e5c9e7b530e2c97a5d738cf31e1ad4743692e97dec918",
+      "expected": "v-b374f540d0441d9159bb9f632268384b565c8dbc",
+      "actual": "v-b374f540d0441d9159bb9f632268384b565c8dbc"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
+      },
+      "fingerprint": "5e43b46fa8176fad12b6792be892389eb2f83c26826ebcaf9b0c79523bbed01e",
+      "check": "connection-lifecycle.vue.controller.busy-late.disposed",
+      "adapter": "vue",
+      "state": "disposed",
+      "inputDigest": "827c7b8f772fe57e77ed833dd6b634bd37dc6f5448b5595c3c2ce525fd42f13b",
+      "expected": "v-b374f540d0441d9159bb9f632268384b565c8dbc",
+      "actual": "v-b374f540d0441d9159bb9f632268384b565c8dbc"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
+      },
+      "fingerprint": "d388480c4a5a71cd6a96ce4bcba4d0c440769c67c684cd7dadd18b2432c4b167",
+      "check": "connection-dialog.react.follower.3.sheet.active",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "84f64e5271a055d78d7d38dddc8310eb2168407bf9c89773f42b7df0473b6738",
+      "expected": "v-02026cca5f2f62d8e155702f80a9af5e24cd8bae",
+      "actual": "v-02026cca5f2f62d8e155702f80a9af5e24cd8bae"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
+      },
+      "fingerprint": "d388480c4a5a71cd6a96ce4bcba4d0c440769c67c684cd7dadd18b2432c4b167",
+      "check": "connection-dialog.react.follower.3.sheet.inactive",
+      "adapter": "react",
+      "state": "inactive",
+      "inputDigest": "1c6e8311ae879532a5dfe9f8c88592ec6bb6ab3541976979c42d7e89ebb51d49",
+      "expected": "v-19d4200cf75e6b878683853e8749557598b481ee",
+      "actual": "v-19d4200cf75e6b878683853e8749557598b481ee"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
+      },
+      "fingerprint": "4639b053e5cafdf7f509f16582354aeee226d2bfaf0e181021ea23ad369b54e4",
+      "check": "connection-dialog.react.follower.3.array.active",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "a878e1eee0d966469c1daddf29530a26853b2d52480827d66a25b47c726a3474",
+      "expected": "v-02026cca5f2f62d8e155702f80a9af5e24cd8bae",
+      "actual": "v-02026cca5f2f62d8e155702f80a9af5e24cd8bae"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
+      },
+      "fingerprint": "4639b053e5cafdf7f509f16582354aeee226d2bfaf0e181021ea23ad369b54e4",
+      "check": "connection-dialog.react.follower.3.array.inactive",
+      "adapter": "react",
+      "state": "inactive",
+      "inputDigest": "ffa3ea4e1d57abf3582ad03651fe0f689f4b223f4817de2e5e50855798f8eeab",
+      "expected": "v-19d4200cf75e6b878683853e8749557598b481ee",
+      "actual": "v-19d4200cf75e6b878683853e8749557598b481ee"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
+      },
+      "fingerprint": "164a597916ad179f1c35cd51750e485d60c69410aec03df6fedad1205eaa5707",
+      "check": "connection-dialog.react.follower.3.list.active",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "229f682245d4701f305a9cb753af25350227e1052cda8d608c04a34b0d950a5b",
+      "expected": "v-02026cca5f2f62d8e155702f80a9af5e24cd8bae",
+      "actual": "v-02026cca5f2f62d8e155702f80a9af5e24cd8bae"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
+      },
+      "fingerprint": "164a597916ad179f1c35cd51750e485d60c69410aec03df6fedad1205eaa5707",
+      "check": "connection-dialog.react.follower.3.list.inactive",
+      "adapter": "react",
+      "state": "inactive",
+      "inputDigest": "581d3688556d0b6be7fa6af3aa5d7bea65187f422ff38492fe9d05e288b9a1dd",
+      "expected": "v-19d4200cf75e6b878683853e8749557598b481ee",
+      "actual": "v-19d4200cf75e6b878683853e8749557598b481ee"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
+      },
+      "fingerprint": "f379432855e48802cb9e5a42b73d11f38d4f13c78edfd308a0cb879b1919ee5b",
+      "check": "connection-dialog.react.follower.3.preview.active",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "ccac6436753acb14af7153b4b09bb9ccdec946f0db4534f0b3258d09015d0324",
+      "expected": "v-02026cca5f2f62d8e155702f80a9af5e24cd8bae",
+      "actual": "v-02026cca5f2f62d8e155702f80a9af5e24cd8bae"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
+      },
+      "fingerprint": "f379432855e48802cb9e5a42b73d11f38d4f13c78edfd308a0cb879b1919ee5b",
+      "check": "connection-dialog.react.follower.3.preview.inactive",
+      "adapter": "react",
+      "state": "inactive",
+      "inputDigest": "384d245292b5a127bfc01fe892129b012a6725d2d8a6afdb565e4d03894e63fd",
+      "expected": "v-19d4200cf75e6b878683853e8749557598b481ee",
+      "actual": "v-19d4200cf75e6b878683853e8749557598b481ee"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
+      },
+      "fingerprint": "d388480c4a5a71cd6a96ce4bcba4d0c440769c67c684cd7dadd18b2432c4b167",
+      "check": "connection-dialog.react.follower.4.sheet.active",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "c4346842d30ffd159666b3400636a4e20c03749d42575b24690346d44627de75",
+      "expected": "v-a46263986bddac90deaec0dbc5771a82962994a8",
+      "actual": "v-a46263986bddac90deaec0dbc5771a82962994a8"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
+      },
+      "fingerprint": "d388480c4a5a71cd6a96ce4bcba4d0c440769c67c684cd7dadd18b2432c4b167",
+      "check": "connection-dialog.react.follower.4.sheet.inactive",
+      "adapter": "react",
+      "state": "inactive",
+      "inputDigest": "93cbd52b1ced7b35525c907c676682ceafd52767ebf9de600de60fa9c22cf69c",
+      "expected": "v-66d1223d07e536c3556cf9272dd0ff8993a33932",
+      "actual": "v-66d1223d07e536c3556cf9272dd0ff8993a33932"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
+      },
+      "fingerprint": "4639b053e5cafdf7f509f16582354aeee226d2bfaf0e181021ea23ad369b54e4",
+      "check": "connection-dialog.react.follower.4.array.active",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "bfb13b69da6691184aefa0038053c18a5b21f424b408f1ced75a5c48d0bbd5cd",
+      "expected": "v-a46263986bddac90deaec0dbc5771a82962994a8",
+      "actual": "v-a46263986bddac90deaec0dbc5771a82962994a8"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
+      },
+      "fingerprint": "4639b053e5cafdf7f509f16582354aeee226d2bfaf0e181021ea23ad369b54e4",
+      "check": "connection-dialog.react.follower.4.array.inactive",
+      "adapter": "react",
+      "state": "inactive",
+      "inputDigest": "b05a668eeb94bf5d158c9bf544d72d2617054b7766619ca014ebb8e2bc5dd746",
+      "expected": "v-66d1223d07e536c3556cf9272dd0ff8993a33932",
+      "actual": "v-66d1223d07e536c3556cf9272dd0ff8993a33932"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
+      },
+      "fingerprint": "164a597916ad179f1c35cd51750e485d60c69410aec03df6fedad1205eaa5707",
+      "check": "connection-dialog.react.follower.4.list.active",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "5fa6ab5d241b8328906be0af3d3a54ad785b1ad5156e60d966bd1af3cb6e3d1c",
+      "expected": "v-a46263986bddac90deaec0dbc5771a82962994a8",
+      "actual": "v-a46263986bddac90deaec0dbc5771a82962994a8"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
+      },
+      "fingerprint": "164a597916ad179f1c35cd51750e485d60c69410aec03df6fedad1205eaa5707",
+      "check": "connection-dialog.react.follower.4.list.inactive",
+      "adapter": "react",
+      "state": "inactive",
+      "inputDigest": "0067d62c95be790e267dd0a235377471356b21b752f6d5f058da2a50a36dbfb0",
+      "expected": "v-66d1223d07e536c3556cf9272dd0ff8993a33932",
+      "actual": "v-66d1223d07e536c3556cf9272dd0ff8993a33932"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
+      },
+      "fingerprint": "f379432855e48802cb9e5a42b73d11f38d4f13c78edfd308a0cb879b1919ee5b",
+      "check": "connection-dialog.react.follower.4.preview.active",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "99660d40f0fa59eae00da1a7d5c642437a51ac41737825efda3b5df9bf700c64",
+      "expected": "v-a46263986bddac90deaec0dbc5771a82962994a8",
+      "actual": "v-a46263986bddac90deaec0dbc5771a82962994a8"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
+      },
+      "fingerprint": "f379432855e48802cb9e5a42b73d11f38d4f13c78edfd308a0cb879b1919ee5b",
+      "check": "connection-dialog.react.follower.4.preview.inactive",
+      "adapter": "react",
+      "state": "inactive",
+      "inputDigest": "2ece207a98b08b3d9abb1d1e6536bc53ff00745eb9068ca53007dbee389c97a5",
+      "expected": "v-66d1223d07e536c3556cf9272dd0ff8993a33932",
+      "actual": "v-66d1223d07e536c3556cf9272dd0ff8993a33932"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
+      },
+      "fingerprint": "d388480c4a5a71cd6a96ce4bcba4d0c440769c67c684cd7dadd18b2432c4b167",
+      "check": "connection-dialog.react.literal.3.sheet.active",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "6021c2c803fca600bb8fdb7578d3aa29fbf64d6ccb8099a58bfec2b49aa1dc00",
+      "expected": "v-dbb515822ba21f525cdb670b199cc51fabea9400",
+      "actual": "v-dbb515822ba21f525cdb670b199cc51fabea9400"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
+      },
+      "fingerprint": "d388480c4a5a71cd6a96ce4bcba4d0c440769c67c684cd7dadd18b2432c4b167",
+      "check": "connection-dialog.react.literal.3.sheet.inactive",
+      "adapter": "react",
+      "state": "inactive",
+      "inputDigest": "899a2ef4cb8e81306d9a71489595f4fb392e2500ca8dd4ce43820ce73f42da65",
+      "expected": "v-0ba2cc3d71952a797b484cd975de826b0fc48fb2",
+      "actual": "v-0ba2cc3d71952a797b484cd975de826b0fc48fb2"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
+      },
+      "fingerprint": "4639b053e5cafdf7f509f16582354aeee226d2bfaf0e181021ea23ad369b54e4",
+      "check": "connection-dialog.react.literal.3.array.active",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "1700a8c44da21d4cddb86ff46745e355dcd379e90ac885a250001a07edd33996",
+      "expected": "v-dbb515822ba21f525cdb670b199cc51fabea9400",
+      "actual": "v-dbb515822ba21f525cdb670b199cc51fabea9400"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
+      },
+      "fingerprint": "4639b053e5cafdf7f509f16582354aeee226d2bfaf0e181021ea23ad369b54e4",
+      "check": "connection-dialog.react.literal.3.array.inactive",
+      "adapter": "react",
+      "state": "inactive",
+      "inputDigest": "d90f2885aa0cbef3668ac31bb4d51ecf0d2f66d756ebaa790cfaf6d7bdb2bab3",
+      "expected": "v-0ba2cc3d71952a797b484cd975de826b0fc48fb2",
+      "actual": "v-0ba2cc3d71952a797b484cd975de826b0fc48fb2"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
+      },
+      "fingerprint": "164a597916ad179f1c35cd51750e485d60c69410aec03df6fedad1205eaa5707",
+      "check": "connection-dialog.react.literal.3.list.active",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "8cc2656445c92ec4b2f161b78247b0f155950e104f4d0697c64f05c3977f15fb",
+      "expected": "v-dbb515822ba21f525cdb670b199cc51fabea9400",
+      "actual": "v-dbb515822ba21f525cdb670b199cc51fabea9400"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
+      },
+      "fingerprint": "164a597916ad179f1c35cd51750e485d60c69410aec03df6fedad1205eaa5707",
+      "check": "connection-dialog.react.literal.3.list.inactive",
+      "adapter": "react",
+      "state": "inactive",
+      "inputDigest": "25ff046c00e2d1eccc008454cc3c548e4b71a1510d5337f3962430cf9ed16139",
+      "expected": "v-0ba2cc3d71952a797b484cd975de826b0fc48fb2",
+      "actual": "v-0ba2cc3d71952a797b484cd975de826b0fc48fb2"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
+      },
+      "fingerprint": "f379432855e48802cb9e5a42b73d11f38d4f13c78edfd308a0cb879b1919ee5b",
+      "check": "connection-dialog.react.literal.3.preview.active",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "079bfb2e81671e483b8dff3951c970950ae2a3b72dc46f30314f213098bc5b15",
+      "expected": "v-dbb515822ba21f525cdb670b199cc51fabea9400",
+      "actual": "v-dbb515822ba21f525cdb670b199cc51fabea9400"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
+      },
+      "fingerprint": "f379432855e48802cb9e5a42b73d11f38d4f13c78edfd308a0cb879b1919ee5b",
+      "check": "connection-dialog.react.literal.3.preview.inactive",
+      "adapter": "react",
+      "state": "inactive",
+      "inputDigest": "9939eb1e970575f597a3a4294c49e1e075c0c6431d78c131ed7cf02565927580",
+      "expected": "v-0ba2cc3d71952a797b484cd975de826b0fc48fb2",
+      "actual": "v-0ba2cc3d71952a797b484cd975de826b0fc48fb2"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
+      },
+      "fingerprint": "d388480c4a5a71cd6a96ce4bcba4d0c440769c67c684cd7dadd18b2432c4b167",
+      "check": "connection-dialog.react.literal.4.sheet.active",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "f58f26397860d09efd9803b0ce1c59236fd6fa85e4ee3a2ea7ee95e58423097c",
+      "expected": "v-018831de2ae6aa05f9de541e2d5431f41aa6ae2c",
+      "actual": "v-018831de2ae6aa05f9de541e2d5431f41aa6ae2c"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
+      },
+      "fingerprint": "d388480c4a5a71cd6a96ce4bcba4d0c440769c67c684cd7dadd18b2432c4b167",
+      "check": "connection-dialog.react.literal.4.sheet.inactive",
+      "adapter": "react",
+      "state": "inactive",
+      "inputDigest": "e1f8620e491aacbfba752e3fba90867b4aa3c3449463f116872bf00d47365c3b",
+      "expected": "v-e23620e1231a7a99e6dacf5a0dd5f8c23b82ac3d",
+      "actual": "v-e23620e1231a7a99e6dacf5a0dd5f8c23b82ac3d"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
+      },
+      "fingerprint": "4639b053e5cafdf7f509f16582354aeee226d2bfaf0e181021ea23ad369b54e4",
+      "check": "connection-dialog.react.literal.4.array.active",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "8d16054f540165b26680996e437327bb9046dda822c71032323682e130642486",
+      "expected": "v-018831de2ae6aa05f9de541e2d5431f41aa6ae2c",
+      "actual": "v-018831de2ae6aa05f9de541e2d5431f41aa6ae2c"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
+      },
+      "fingerprint": "4639b053e5cafdf7f509f16582354aeee226d2bfaf0e181021ea23ad369b54e4",
+      "check": "connection-dialog.react.literal.4.array.inactive",
+      "adapter": "react",
+      "state": "inactive",
+      "inputDigest": "b5f19b92e5827201adecdbf9f30847b2170f5c8ac266d06cb3e97ba89fe73127",
+      "expected": "v-e23620e1231a7a99e6dacf5a0dd5f8c23b82ac3d",
+      "actual": "v-e23620e1231a7a99e6dacf5a0dd5f8c23b82ac3d"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
+      },
+      "fingerprint": "164a597916ad179f1c35cd51750e485d60c69410aec03df6fedad1205eaa5707",
+      "check": "connection-dialog.react.literal.4.list.active",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "126af9c3dc6be53c4c2481d53ec51eba78e1e6dc94f97f8174599c308c1a605e",
+      "expected": "v-018831de2ae6aa05f9de541e2d5431f41aa6ae2c",
+      "actual": "v-018831de2ae6aa05f9de541e2d5431f41aa6ae2c"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
+      },
+      "fingerprint": "164a597916ad179f1c35cd51750e485d60c69410aec03df6fedad1205eaa5707",
+      "check": "connection-dialog.react.literal.4.list.inactive",
+      "adapter": "react",
+      "state": "inactive",
+      "inputDigest": "6017f9ac4f3fd0d30ce625e585f3bcf2c4fbeee9596c6420145522a2f743ee5f",
+      "expected": "v-e23620e1231a7a99e6dacf5a0dd5f8c23b82ac3d",
+      "actual": "v-e23620e1231a7a99e6dacf5a0dd5f8c23b82ac3d"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
+      },
+      "fingerprint": "f379432855e48802cb9e5a42b73d11f38d4f13c78edfd308a0cb879b1919ee5b",
+      "check": "connection-dialog.react.literal.4.preview.active",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "19bddaaf1da272b7a78c36ee13710124941d75524172ab4b633524d1b7d58ac7",
+      "expected": "v-018831de2ae6aa05f9de541e2d5431f41aa6ae2c",
+      "actual": "v-018831de2ae6aa05f9de541e2d5431f41aa6ae2c"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
+      },
+      "fingerprint": "f379432855e48802cb9e5a42b73d11f38d4f13c78edfd308a0cb879b1919ee5b",
+      "check": "connection-dialog.react.literal.4.preview.inactive",
+      "adapter": "react",
+      "state": "inactive",
+      "inputDigest": "7b2edcc0913cf51d59163346d0f48b68dbfcece3462591022bffe137e73102f9",
+      "expected": "v-e23620e1231a7a99e6dacf5a0dd5f8c23b82ac3d",
+      "actual": "v-e23620e1231a7a99e6dacf5a0dd5f8c23b82ac3d"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
+      },
+      "fingerprint": "a1977a65d6319e15017f4f21741e8356395e68011b2bb170a4734a22111618f3",
+      "check": "connection-dialog.vue.follower.3.sheet.active",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "7492831229bcca448045c059b108c47a6f8d3975903f1682aa5db4032fc59993",
+      "expected": "v-02026cca5f2f62d8e155702f80a9af5e24cd8bae",
+      "actual": "v-02026cca5f2f62d8e155702f80a9af5e24cd8bae"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
+      },
+      "fingerprint": "a1977a65d6319e15017f4f21741e8356395e68011b2bb170a4734a22111618f3",
+      "check": "connection-dialog.vue.follower.3.sheet.inactive",
+      "adapter": "vue",
+      "state": "inactive",
+      "inputDigest": "af54ecf0db8b8eb5bf760406da320c362daffcecfc5a221ce0a970608d176f9e",
+      "expected": "v-19d4200cf75e6b878683853e8749557598b481ee",
+      "actual": "v-19d4200cf75e6b878683853e8749557598b481ee"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
+      },
+      "fingerprint": "42949e461a4a3f8011460ac6dbd02cc6a6ff5fcd79c70da2226b59dfe09d630f",
+      "check": "connection-dialog.vue.follower.3.array.active",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "8778a0023635668bdc7ed368a18e2f13839d39733de402f94604f01457ea37f4",
+      "expected": "v-02026cca5f2f62d8e155702f80a9af5e24cd8bae",
+      "actual": "v-02026cca5f2f62d8e155702f80a9af5e24cd8bae"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
+      },
+      "fingerprint": "42949e461a4a3f8011460ac6dbd02cc6a6ff5fcd79c70da2226b59dfe09d630f",
+      "check": "connection-dialog.vue.follower.3.array.inactive",
+      "adapter": "vue",
+      "state": "inactive",
+      "inputDigest": "8cfc7e9aecb82a8defc5945ac50048281f56dd35f1ec67782dac54c2db99533c",
+      "expected": "v-19d4200cf75e6b878683853e8749557598b481ee",
+      "actual": "v-19d4200cf75e6b878683853e8749557598b481ee"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
+      },
+      "fingerprint": "88d841c073583a90646b1dffec28d2f1c81d880aa5ac9ca81e029d4518937a35",
+      "check": "connection-dialog.vue.follower.3.list.active",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "cf5a152ebbc2443cfe18ce04e002a996e717077f4055f61cdc5dd3790ef13617",
+      "expected": "v-02026cca5f2f62d8e155702f80a9af5e24cd8bae",
+      "actual": "v-02026cca5f2f62d8e155702f80a9af5e24cd8bae"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
+      },
+      "fingerprint": "88d841c073583a90646b1dffec28d2f1c81d880aa5ac9ca81e029d4518937a35",
+      "check": "connection-dialog.vue.follower.3.list.inactive",
+      "adapter": "vue",
+      "state": "inactive",
+      "inputDigest": "e69ab619c950bb0392e312fc3ffb39c76000ac58187bf444ba38d2ec6e4e8b4a",
+      "expected": "v-19d4200cf75e6b878683853e8749557598b481ee",
+      "actual": "v-19d4200cf75e6b878683853e8749557598b481ee"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
+      },
+      "fingerprint": "940e25852e60efd729a7eca9989816076d641797e2c3983c4d1321e69689e661",
+      "check": "connection-dialog.vue.follower.3.preview.active",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "66dd91d97a7011afee6d44712aa3cd5b6bb809a3ad04bf4a5cadea76e16d6a5c",
+      "expected": "v-02026cca5f2f62d8e155702f80a9af5e24cd8bae",
+      "actual": "v-02026cca5f2f62d8e155702f80a9af5e24cd8bae"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
+      },
+      "fingerprint": "940e25852e60efd729a7eca9989816076d641797e2c3983c4d1321e69689e661",
+      "check": "connection-dialog.vue.follower.3.preview.inactive",
+      "adapter": "vue",
+      "state": "inactive",
+      "inputDigest": "37afbec5184dafe8b27c77fc3b7c47f8f1aefcdf268878499b32df7a87127015",
+      "expected": "v-19d4200cf75e6b878683853e8749557598b481ee",
+      "actual": "v-19d4200cf75e6b878683853e8749557598b481ee"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
+      },
+      "fingerprint": "a1977a65d6319e15017f4f21741e8356395e68011b2bb170a4734a22111618f3",
+      "check": "connection-dialog.vue.follower.4.sheet.active",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "3c30f1a4cc602ddfc7e6483ef4c79a7a59a8d53e33cddfbc3140730fa1da86b8",
+      "expected": "v-a46263986bddac90deaec0dbc5771a82962994a8",
+      "actual": "v-a46263986bddac90deaec0dbc5771a82962994a8"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
+      },
+      "fingerprint": "a1977a65d6319e15017f4f21741e8356395e68011b2bb170a4734a22111618f3",
+      "check": "connection-dialog.vue.follower.4.sheet.inactive",
+      "adapter": "vue",
+      "state": "inactive",
+      "inputDigest": "c0b0212cd34374fd69743727c581be626f7909d9533b9e6cc3b2625635155646",
+      "expected": "v-66d1223d07e536c3556cf9272dd0ff8993a33932",
+      "actual": "v-66d1223d07e536c3556cf9272dd0ff8993a33932"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
+      },
+      "fingerprint": "42949e461a4a3f8011460ac6dbd02cc6a6ff5fcd79c70da2226b59dfe09d630f",
+      "check": "connection-dialog.vue.follower.4.array.active",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "1a00b6017a81bd57d6eaff81cfb2ee6c651b834283cbcabdf8c89eacf0d2a847",
+      "expected": "v-a46263986bddac90deaec0dbc5771a82962994a8",
+      "actual": "v-a46263986bddac90deaec0dbc5771a82962994a8"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
+      },
+      "fingerprint": "42949e461a4a3f8011460ac6dbd02cc6a6ff5fcd79c70da2226b59dfe09d630f",
+      "check": "connection-dialog.vue.follower.4.array.inactive",
+      "adapter": "vue",
+      "state": "inactive",
+      "inputDigest": "2a380e5df59f6aabca814020a1e003472ec7718347e19f3da650a4959e655bcd",
+      "expected": "v-66d1223d07e536c3556cf9272dd0ff8993a33932",
+      "actual": "v-66d1223d07e536c3556cf9272dd0ff8993a33932"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
+      },
+      "fingerprint": "88d841c073583a90646b1dffec28d2f1c81d880aa5ac9ca81e029d4518937a35",
+      "check": "connection-dialog.vue.follower.4.list.active",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "c6b0899de4bb4b710d5b822a62b476738723a3df2d002b994157aa040aadffd5",
+      "expected": "v-a46263986bddac90deaec0dbc5771a82962994a8",
+      "actual": "v-a46263986bddac90deaec0dbc5771a82962994a8"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
+      },
+      "fingerprint": "88d841c073583a90646b1dffec28d2f1c81d880aa5ac9ca81e029d4518937a35",
+      "check": "connection-dialog.vue.follower.4.list.inactive",
+      "adapter": "vue",
+      "state": "inactive",
+      "inputDigest": "0faa84da445ff1c2a3506ecc308f32e4b334ecbe1d642c0328ccca8e221176d3",
+      "expected": "v-66d1223d07e536c3556cf9272dd0ff8993a33932",
+      "actual": "v-66d1223d07e536c3556cf9272dd0ff8993a33932"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
+      },
+      "fingerprint": "940e25852e60efd729a7eca9989816076d641797e2c3983c4d1321e69689e661",
+      "check": "connection-dialog.vue.follower.4.preview.active",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "0778d16f75e4cb5db025d761b6c2b85a6c522cfe6e9fc8f82238e96697f57f12",
+      "expected": "v-a46263986bddac90deaec0dbc5771a82962994a8",
+      "actual": "v-a46263986bddac90deaec0dbc5771a82962994a8"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
+      },
+      "fingerprint": "940e25852e60efd729a7eca9989816076d641797e2c3983c4d1321e69689e661",
+      "check": "connection-dialog.vue.follower.4.preview.inactive",
+      "adapter": "vue",
+      "state": "inactive",
+      "inputDigest": "4549e7c59fab0cb189c14aa97e6f070c7fb218edce7d5b22d725f0087aaf31f6",
+      "expected": "v-66d1223d07e536c3556cf9272dd0ff8993a33932",
+      "actual": "v-66d1223d07e536c3556cf9272dd0ff8993a33932"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
+      },
+      "fingerprint": "a1977a65d6319e15017f4f21741e8356395e68011b2bb170a4734a22111618f3",
+      "check": "connection-dialog.vue.literal.3.sheet.active",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "9235f065aebc620da52341dccc5e76400425b81896e8e63ec649af02da6725b1",
+      "expected": "v-dbb515822ba21f525cdb670b199cc51fabea9400",
+      "actual": "v-dbb515822ba21f525cdb670b199cc51fabea9400"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
+      },
+      "fingerprint": "a1977a65d6319e15017f4f21741e8356395e68011b2bb170a4734a22111618f3",
+      "check": "connection-dialog.vue.literal.3.sheet.inactive",
+      "adapter": "vue",
+      "state": "inactive",
+      "inputDigest": "c6a94680df32b956c7090ee3557c22472426651baaad26485b101a4b83fd8b50",
+      "expected": "v-0ba2cc3d71952a797b484cd975de826b0fc48fb2",
+      "actual": "v-0ba2cc3d71952a797b484cd975de826b0fc48fb2"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
+      },
+      "fingerprint": "42949e461a4a3f8011460ac6dbd02cc6a6ff5fcd79c70da2226b59dfe09d630f",
+      "check": "connection-dialog.vue.literal.3.array.active",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "708efe9f4b2dcbf9964d5ddc612f48cd99d9e7f3555dfca0a1f4634bd4379465",
+      "expected": "v-dbb515822ba21f525cdb670b199cc51fabea9400",
+      "actual": "v-dbb515822ba21f525cdb670b199cc51fabea9400"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
+      },
+      "fingerprint": "42949e461a4a3f8011460ac6dbd02cc6a6ff5fcd79c70da2226b59dfe09d630f",
+      "check": "connection-dialog.vue.literal.3.array.inactive",
+      "adapter": "vue",
+      "state": "inactive",
+      "inputDigest": "7df91c6c12d66e2f30f941b5ba2cf4e2528ce0c6896a342fdc554e46d2d2525f",
+      "expected": "v-0ba2cc3d71952a797b484cd975de826b0fc48fb2",
+      "actual": "v-0ba2cc3d71952a797b484cd975de826b0fc48fb2"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
+      },
+      "fingerprint": "88d841c073583a90646b1dffec28d2f1c81d880aa5ac9ca81e029d4518937a35",
+      "check": "connection-dialog.vue.literal.3.list.active",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "3a758b43ddb94cb42bfd84ffe809165e86081c5d5e4aed0ecc163bbd98b2e839",
+      "expected": "v-dbb515822ba21f525cdb670b199cc51fabea9400",
+      "actual": "v-dbb515822ba21f525cdb670b199cc51fabea9400"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
+      },
+      "fingerprint": "88d841c073583a90646b1dffec28d2f1c81d880aa5ac9ca81e029d4518937a35",
+      "check": "connection-dialog.vue.literal.3.list.inactive",
+      "adapter": "vue",
+      "state": "inactive",
+      "inputDigest": "c34de7b42273c1861ec705ce526eb1d9c546ada9b83f71b6e9437e9ea5eff2cb",
+      "expected": "v-0ba2cc3d71952a797b484cd975de826b0fc48fb2",
+      "actual": "v-0ba2cc3d71952a797b484cd975de826b0fc48fb2"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
+      },
+      "fingerprint": "940e25852e60efd729a7eca9989816076d641797e2c3983c4d1321e69689e661",
+      "check": "connection-dialog.vue.literal.3.preview.active",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "386a2291fc625da028ec3c9f19eb931eba97694d37363e92099b956b0f2bb784",
+      "expected": "v-dbb515822ba21f525cdb670b199cc51fabea9400",
+      "actual": "v-dbb515822ba21f525cdb670b199cc51fabea9400"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
+      },
+      "fingerprint": "940e25852e60efd729a7eca9989816076d641797e2c3983c4d1321e69689e661",
+      "check": "connection-dialog.vue.literal.3.preview.inactive",
+      "adapter": "vue",
+      "state": "inactive",
+      "inputDigest": "f26f6a549861f5f8255149cb98aa3311575f67eff45d245ae2c2dee25462e922",
+      "expected": "v-0ba2cc3d71952a797b484cd975de826b0fc48fb2",
+      "actual": "v-0ba2cc3d71952a797b484cd975de826b0fc48fb2"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
+      },
+      "fingerprint": "a1977a65d6319e15017f4f21741e8356395e68011b2bb170a4734a22111618f3",
+      "check": "connection-dialog.vue.literal.4.sheet.active",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "b1e50401cc05011001ddfe498f94bc9b94daa75bada1ae6d88f910e2492751ff",
+      "expected": "v-018831de2ae6aa05f9de541e2d5431f41aa6ae2c",
+      "actual": "v-018831de2ae6aa05f9de541e2d5431f41aa6ae2c"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
+      },
+      "fingerprint": "a1977a65d6319e15017f4f21741e8356395e68011b2bb170a4734a22111618f3",
+      "check": "connection-dialog.vue.literal.4.sheet.inactive",
+      "adapter": "vue",
+      "state": "inactive",
+      "inputDigest": "cb21b3a083637bb805122a97cbe95cfd82db528df3f0e3ebbf4bca872a3d809d",
+      "expected": "v-e23620e1231a7a99e6dacf5a0dd5f8c23b82ac3d",
+      "actual": "v-e23620e1231a7a99e6dacf5a0dd5f8c23b82ac3d"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
+      },
+      "fingerprint": "42949e461a4a3f8011460ac6dbd02cc6a6ff5fcd79c70da2226b59dfe09d630f",
+      "check": "connection-dialog.vue.literal.4.array.active",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "1f1bce10e0f638db636aac7b4a0424b05ce38e31cfa5f1fbf6342a49bdd2d589",
+      "expected": "v-018831de2ae6aa05f9de541e2d5431f41aa6ae2c",
+      "actual": "v-018831de2ae6aa05f9de541e2d5431f41aa6ae2c"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
+      },
+      "fingerprint": "42949e461a4a3f8011460ac6dbd02cc6a6ff5fcd79c70da2226b59dfe09d630f",
+      "check": "connection-dialog.vue.literal.4.array.inactive",
+      "adapter": "vue",
+      "state": "inactive",
+      "inputDigest": "b8cc641b509d091065d7ca8db79b3bd0266c8158614d35cd02c5aa5b38f7fc8e",
+      "expected": "v-e23620e1231a7a99e6dacf5a0dd5f8c23b82ac3d",
+      "actual": "v-e23620e1231a7a99e6dacf5a0dd5f8c23b82ac3d"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
+      },
+      "fingerprint": "88d841c073583a90646b1dffec28d2f1c81d880aa5ac9ca81e029d4518937a35",
+      "check": "connection-dialog.vue.literal.4.list.active",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "bcc3a955c315d93f3fa14762992a29856134d21de2ed408b1f512e3859045fb4",
+      "expected": "v-018831de2ae6aa05f9de541e2d5431f41aa6ae2c",
+      "actual": "v-018831de2ae6aa05f9de541e2d5431f41aa6ae2c"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
+      },
+      "fingerprint": "88d841c073583a90646b1dffec28d2f1c81d880aa5ac9ca81e029d4518937a35",
+      "check": "connection-dialog.vue.literal.4.list.inactive",
+      "adapter": "vue",
+      "state": "inactive",
+      "inputDigest": "fb7970b1f9c6e26059167ad86d208de9b0e56fb35c8925ecbf87b6a0795029aa",
+      "expected": "v-e23620e1231a7a99e6dacf5a0dd5f8c23b82ac3d",
+      "actual": "v-e23620e1231a7a99e6dacf5a0dd5f8c23b82ac3d"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
+      },
+      "fingerprint": "940e25852e60efd729a7eca9989816076d641797e2c3983c4d1321e69689e661",
+      "check": "connection-dialog.vue.literal.4.preview.active",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "92ec088a11875796bf09ae3efec3ce333be94962b0ddc8de190f18b6989e0bf8",
+      "expected": "v-018831de2ae6aa05f9de541e2d5431f41aa6ae2c",
+      "actual": "v-018831de2ae6aa05f9de541e2d5431f41aa6ae2c"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
+      },
+      "fingerprint": "940e25852e60efd729a7eca9989816076d641797e2c3983c4d1321e69689e661",
+      "check": "connection-dialog.vue.literal.4.preview.inactive",
+      "adapter": "vue",
+      "state": "inactive",
+      "inputDigest": "74d574aa4d52bc81540419e94d66f03532dd34513c17012765fec6a163f433a4",
+      "expected": "v-e23620e1231a7a99e6dacf5a0dd5f8c23b82ac3d",
+      "actual": "v-e23620e1231a7a99e6dacf5a0dd5f8c23b82ac3d"
     }
   ]
 }

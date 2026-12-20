@@ -233,10 +233,10 @@ describe('the allowlist', () => {
   } as const;
   const bad = (ops: unknown[]) => ({ ...base, ops }) as unknown as WriterInput;
 
-  test('only setCellValue with an allowed value type reaches the store', () => {
+  test('refuses unsupported operations and unsupported cell values', () => {
     const w = open();
     for (const op of [
-      'clearValues',
+      'clearFormats',
       'setFullCalcOnLoad',
       'dropCalcChain',
       'restoreRow',

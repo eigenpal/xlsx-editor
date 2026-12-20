@@ -197,6 +197,14 @@ const enJson: {
         pasteStale: string;
         cellEditor: string;
         anchoredObject: string;
+        connectionRefused: {
+            "connected-unsupported": string;
+            "queue-full": string;
+            "command-too-large": string;
+            unauthorized: string;
+            "mirror-diverged": string;
+            disconnected: string;
+        };
         refused: {
             "unknown-sheet": string;
             "bad-reference": string;

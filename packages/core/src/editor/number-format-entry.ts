@@ -31,6 +31,8 @@ import {
   type FormattedValue,
   type NumberLocale,
 } from '../cascade/index.ts';
+import { connectedValues } from './connected-values.ts';
+import { shownFormula } from '../layout/formula-result.ts';
 import { editingOf } from './cell-editing.ts';
 import { numberFormatCodeProblem, type NumberFormatCodeProblem } from './number-format-code.ts';
 import { resolvedFormatAt } from './editor-model.ts';
@@ -102,7 +104,15 @@ export function previewNumberFormat(editor: XlsxEditorInstance, code: string): N
   const part = xmlPartOf(pkg, entry.partName);
   const cell = part ? sheetIndex(part).cells.get(cellKey(at.row, at.col)) : undefined;
   // The stale state of the sheet, as the grid reads it: a stale result is not shown as current.
-  const read = cell && part ? cellValue(pkg, index, cell.el, sheetStale(index, part.root)) : null;
+  const read =
+    cell && part
+      ? shownFormula(
+          cellValue(pkg, index, cell.el, sheetStale(index, part.root)),
+          connectedValues(editingOf(editor)?.route, target, entry),
+          at.row,
+          at.col
+        )
+      : null;
   const stored: CellValue = read ? read.value : { kind: 'empty' };
   const stale = read?.stale ?? false;
   // The grid paints rich text runs as stored, with no number format: the preview does too.

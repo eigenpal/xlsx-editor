@@ -156,6 +156,14 @@
     "pasteStale": "The paste was not applied: the workbook, the sheet, the selection, the mode, the cell edit, or the clipboard content changed while the clipboard was read. Or the last copy was not yet on the clipboard. Paste again.",
     "cellEditor": "Cell editor",
     "anchoredObject": "an object on the sheet",
+    "connectionRefused": {
+      "connected-unsupported": "This session accepts cell values, formulas, clears, undo and redo. It cannot change formatting or workbook structure.",
+      "queue-full": "The edit queue is full. Wait for confirmation, then try again.",
+      "command-too-large": "This edit exceeds the session limit. Try a smaller edit.",
+      "unauthorized": "You do not have permission to edit this workbook.",
+      "mirror-diverged": "The editor and server have different workbook revisions. Keep your changes and reopen the workbook.",
+      "disconnected": "The session ended. Keep your changes and reconnect."
+    },
     "refused": {
       "unknown-sheet": "The edit was not applied: the sheet does not exist.",
       "bad-reference": "The edit was not applied: the cell, row, or column is outside the sheet.",

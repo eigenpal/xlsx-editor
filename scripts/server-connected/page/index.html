@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Items · Connected workbook</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="../../../packages/core/src/styles/editor.css" />
+    <link rel="stylesheet" href="./page.css" />
+  </head>
+  <body>
+    <header class="xlsx-editor session">
+      <div class="top">
+        <svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true">
+          <rect x="1" y="1" width="28" height="30" rx="6" fill="currentColor" />
+          <path
+            d="M7 9h16v14H7zM7 14h16m-16 4h16m-10-4v9"
+            fill="none"
+            stroke="white"
+            stroke-width="1.5"
+          />
+        </svg>
+        <div class="title">
+          <h1>Items.xlsx</h1>
+          <span>Manual calculation</span>
+        </div>
+        <div class="connection">
+          <span id="phase" role="status">Connecting</span><span id="revision"></span>
+        </div>
+        <div class="actions">
+          <button type="button" id="retry" hidden>Retry</button>
+          <button type="button" id="calculate" disabled>Calculate</button>
+          <button type="button" id="save" disabled>
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v-4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+            </svg>
+            Save copy
+          </button>
+          <button type="button" id="end" disabled>End session</button>
+        </div>
+      </div>
+      <div class="results">
+        <span id="message" role="status">Opening the quantity workbook…</span>
+        <div class="answer" aria-live="polite">
+          <span>Total <b>D4</b></span
+          ><output id="total">—</output>
+          <span id="status">Waiting</span>
+        </div>
+      </div>
+      <section id="kept" aria-label="Unconfirmed edits" hidden>
+        <div class="summary">
+          <strong id="kept-count" role="status"></strong>
+          <span id="kept-reason"></span>
+          <div class="actions">
+            <button type="button" id="previous" aria-label="Previous unconfirmed edit">
+              Previous
+            </button>
+            <button type="button" id="next" aria-label="Next unconfirmed edit">Next</button>
+            <button type="button" id="dismiss">Dismiss</button>
+          </div>
+        </div>
+        <div class="summary">
+          <label for="kept-value" id="kept-target"></label>
+          <textarea readonly rows="2" id="kept-value" dir="auto"></textarea>
+          <button type="button" id="part" hidden>Next cell</button>
+        </div>
+      </section>
+    </header>
+    <main id="editor" inert></main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

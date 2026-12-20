@@ -41,6 +41,9 @@
 // names the reason (the active cell, or the first cell with a number) gives `cellNoDecimals` or
 // `cellMaxDecimals`, which speak of one selected cell (`Problems.reason`).
 
+import { shownFormula, type FormulaResultReader } from '../layout/formula-result.ts';
+import { connectedValues } from './connected-values.ts';
+import type { EditRoute, EditTarget } from './editing-host.ts';
 import type { GridPoint, GridSelection } from '../contracts/index.ts';
 import { mergedRanges, zoomProfile, type TextMeasurer } from '../layout/index.ts';
 import { shownGeneralReader } from '../layout/sheet-layout.ts';
@@ -320,14 +323,15 @@ function stepCell(
   sheet: SheetIndex,
   row: number,
   col: number,
-  active: boolean
+  active: boolean,
+  resultAt?: FormulaResultReader
 ): StepCell {
   const entry = sheet.cells.get(cellKey(row, col));
   if (!entry) {
     const s = String(inheritedFormat(sheet, row, col));
     return { row, col, s, value: null, active, exists: false, other: false };
   }
-  const value = cellValue(pkg, index, entry.el, false).value;
+  const value = shownFormula(cellValue(pkg, index, entry.el, false), resultAt, row, col).value;
   const number = numberOf(value, index);
   return {
     row,
@@ -368,18 +372,19 @@ function* stepCells(
   sheet: SheetIndex,
   selection: GridSelection,
   walk: BoxWalk,
-  single: boolean
+  single: boolean,
+  resultAt?: FormulaResultReader
 ): Generator<StepCell> {
   const { active } = selection;
   const covered = coveredBy(sheet.root, selection);
   // A band selection can put the active cell under a merged range whose anchor is outside the
   // band: the grid does not show that cell, so among more cells the step skips it.
   if (single || !covered(active.row, active.col))
-    yield stepCell(pkg, index, sheet, active.row, active.col, true);
+    yield stepCell(pkg, index, sheet, active.row, active.col, true, resultAt);
   for (let key = walk.next(); key !== undefined; key = walk.next()) {
     const { row, col } = keyAddress(key);
     if ((row === active.row && col === active.col) || covered(row, col)) continue;
-    yield stepCell(pkg, index, sheet, row, col, false);
+    yield stepCell(pkg, index, sheet, row, col, false, resultAt);
   }
 }
 
@@ -395,11 +400,17 @@ export function numberAt(
   pkg: XlsxPackage,
   index: WorkbookIndex,
   partName: string | undefined,
-  at: GridPoint
+  at: GridPoint,
+  resultAt?: FormulaResultReader
 ): number | null {
   const part = xmlPartOf(pkg, partName);
   const entry = part ? sheetIndex(part).cells.get(cellKey(at.row, at.col)) : undefined;
-  return entry ? numberOf(cellValue(pkg, index, entry.el, false).value, index) : null;
+  return entry
+    ? numberOf(
+        shownFormula(cellValue(pkg, index, entry.el, false), resultAt, at.row, at.col).value,
+        index
+      )
+    : null;
 }
 
 /**
@@ -422,11 +433,17 @@ export function shownGeneralOf(
   active: number,
   measurer: TextMeasurer | null,
   zoom: number | undefined,
-  locale: NumberLocale
+  locale: NumberLocale,
+  resultAt?: FormulaResultReader
 ): ShownGeneralText | undefined {
   const name = opened?.index.sheets[active]?.name;
   if (!opened || !measurer || name === undefined || zoom === undefined) return undefined;
-  return shownGeneralReader(opened.pkg, name, { measurer, profile: zoomProfile(zoom), locale });
+  return shownGeneralReader(opened.pkg, name, {
+    measurer,
+    profile: zoomProfile(zoom),
+    locale,
+    resultAt,
+  });
 }
 
 /**
@@ -568,7 +585,8 @@ export function selectionDecimalSteps(
   partName: string | undefined,
   selection: GridSelection,
   locale: NumberLocale,
-  shown?: ShownGeneralText
+  shown?: ShownGeneralText,
+  resultAt?: FormulaResultReader
 ): DecimalSteps {
   const part = xmlPartOf(pkg, partName);
   if (!part) return NO_DECIMAL_STEPS;
@@ -579,7 +597,7 @@ export function selectionDecimalSteps(
   const direction = (step: 1 | -1): Direction => ({ step, ok: false, problems: new Problems() });
   const state = { increase: direction(1), decrease: direction(-1) };
   let activeWritten = single;
-  for (const cell of stepCells(pkg, index, sheet, selection, walk, single)) {
+  for (const cell of stepCells(pkg, index, sheet, selection, walk, single, resultAt)) {
     if (cell.active) activeWritten = (single && !cell.other) || cell.value !== null;
     let open = false;
     for (const d of [state.increase, state.decrease]) {
@@ -594,7 +612,7 @@ export function selectionDecimalSteps(
   }
   walk.drain();
   const shownText = activeWritten ? steps.shownAt(selection.active) : null;
-  const activeNumber = numberAt(pkg, index, partName, selection.active);
+  const activeNumber = numberAt(pkg, index, partName, selection.active, resultAt);
   const refusal = (d: Direction): EditRefusal | null =>
     d.ok ? null : decimalRefusalOf(d.problems.reason(single), single, locale);
   const tooLarge = walk.tooLarge ? decimalRefusalOf('tooLarge', single, locale) : null;
@@ -625,6 +643,25 @@ interface Run {
  * with `decimals-unchanged` when no cell can step. The refusal is the one that
  * `selectionDecimalSteps` gives for the direction, with its `reason`.
  */
+export function editorDecimalStep(
+  target: EditTarget,
+  route: EditRoute | null,
+  locale: NumberLocale,
+  step: 1 | -1,
+  shown?: ShownGeneralText
+) {
+  return decimalStepOps(
+    target.pkg,
+    target.index,
+    target.entry,
+    target.selection,
+    locale,
+    step,
+    shown,
+    connectedValues(route, target, target.entry)
+  );
+}
+
 export function decimalStepOps(
   pkg: XlsxPackage,
   index: WorkbookIndex,
@@ -632,7 +669,8 @@ export function decimalStepOps(
   selection: GridSelection,
   locale: NumberLocale,
   step: 1 | -1,
-  shown?: ShownGeneralText
+  shown?: ShownGeneralText,
+  resultAt?: FormulaResultReader
 ): DecimalStepOps {
   const part = xmlPartOf(pkg, entry.partName);
   if (!part) return { ok: false, refusal: { code: 'not-editable' } };
@@ -642,7 +680,7 @@ export function decimalStepOps(
   const steps = new CellSteps(pkg, index, locale, single, shown);
   const rows = new Map<number, { col: number; code: string }[]>();
   const problems = new Problems();
-  for (const cell of stepCells(pkg, index, sheet, selection, walk, single)) {
+  for (const cell of stepCells(pkg, index, sheet, selection, walk, single, resultAt)) {
     const r = steps.of(cell, step);
     if (!r.ok) {
       // The rule of `selectionDecimalSteps`, so the refusal names the reason that the state gives.

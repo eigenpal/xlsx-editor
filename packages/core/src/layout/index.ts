@@ -3,6 +3,8 @@
 // visible window of a worksheet.
 
 export * from './units.ts';
+export type { FormulaResultReader, ResultRows } from './formula-result.ts';
+export type { CellValue, TextRun } from '../cascade/index.ts';
 export * from './approximations.ts';
 // What a host needs to measure text: the measurer contract, the HarfBuzz measurer and its
 // runtime, the fixed measurer for tests, and the font substitutes and fallbacks that a host

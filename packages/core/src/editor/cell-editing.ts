@@ -20,6 +20,7 @@
 import type { GridPoint } from '../contracts/index.ts';
 import {
   formatCellRef,
+  type TransactOptions,
   type TransactResult,
   type WorkbookDocumentStore,
   type StructuralOpName,
@@ -28,8 +29,6 @@ import {
 import type { NumberLocale } from '../cascade/index.ts';
 import { protectionChecks } from '../store/store/sheet-protection.ts';
 import {
-  MAX_COLS,
-  MAX_ROWS,
   cellChildBlocker,
   cellKey,
   clearRangeBlocker,
@@ -62,64 +61,25 @@ import {
 import { refusalOf, refusalText, type EditRefusal, type EditResult } from './cell-input.ts';
 import { cellContent, resolvedFormatAt, typedInput } from './editor-model.ts';
 import { rangeOps, selectionClearOps, selectionFormatOps } from './selection-ranges.ts';
-import { decimalStepOps } from './decimal-selection.ts';
+import { editorDecimalStep } from './decimal-selection.ts';
 import { entryOps, formatsFit, lineBreakWrapOp } from './entry-ops.ts';
 
-export type { CellFont, EditingHost, EditTarget, RunHistory } from './editing-host.ts';
-import type { EditingHost, EditTarget, RunHistory } from './editing-host.ts';
+export type { CellFont, EditingHost, EditRoute, EditTarget, RunHistory } from './editing-host.ts';
+import type { EditingHost, EditRoute, EditTarget, RunHistory } from './editing-host.ts';
 
-/**
- * The refusals that every press of a key repeats alike: view mode, a locked cell, a cell that
- * no commit can change (`cell-alternate-content`, `shared-formula`), and an undo or a redo with
- * nothing to step, and any command during a load. Each is announced once, until another
- * message replaces it.
- */
-const ONCE = new Set<EditRefusal['code']>([
-  'view-mode',
-  'locked',
-  'cell-alternate-content',
-  'shared-formula',
-  'cut-wrapped-value',
-  'nothing-to-undo',
-  'nothing-to-redo',
-  'loading',
-]);
-
-/**
- * The commands of this module whose `cell-alternate-content` or `shared-formula` refusal names
- * them (`refusalText`). `commit` is the commit of an open cell edit, which leaves the cell editor
- * open. The cut sets its own command (`clipboard.ts`).
- */
-const NAMED_COMMANDS = new Set<EditRefusal['command']>([
-  'clear',
-  'clearAll',
-  'paste',
-  'merge',
-  'commit',
-]);
-/** The codes whose refusal of a clear, a paste, a merge, or a commit names that command. */
-const NAMES_COMMAND = new Set<EditRefusal['code']>(['cell-alternate-content', 'shared-formula']);
-
-/** What a refusal stopped: the open of a cell editor (`begin`, a key) or a command. */
-export type RefusedBy = 'open' | NonNullable<EditRefusal['command']>;
-
-/** Appended to an announcement that equals the current one, so it is announced again. */
-export const REANNOUNCE = ' ';
-
-/** Whether a point is a cell of the grid: 0-based integer coordinates inside the bounds. */
-export const inGrid = (p: GridPoint): boolean =>
-  Number.isInteger(p.row) &&
-  Number.isInteger(p.col) &&
-  p.row >= 0 &&
-  p.row < MAX_ROWS &&
-  p.col >= 0 &&
-  p.col < MAX_COLS;
+export { inGrid, REANNOUNCE, type RefusedBy } from './editing-checks.ts';
+import { inGrid, NAMED_COMMANDS, NAMES_COMMAND, ONCE, type RefusedBy } from './editing-checks.ts';
 
 export { editingOf, registerEditing, relabelEditor } from './editing-registry.ts';
 import { commitHeld, focusGridAfter } from './editing-registry.ts';
 
 /** An open edit: its sheet, its cell, and the number locale that it opened with. */
-type OpenEdit = { readonly sheet: number; readonly cell: GridPoint; readonly locale: NumberLocale };
+type OpenEdit = {
+  readonly sheet: number;
+  readonly cell: GridPoint;
+  readonly locale: NumberLocale;
+  readonly revision: number;
+};
 
 export class CellEditing {
   #editor: CellEditor | null = null;
@@ -195,6 +155,9 @@ export class CellEditing {
     else this.#host.publishDraft();
     this.#draftHolds = holds;
   }
+
+  /** The connected session that sends edits in place of the store (`connected-editor.ts`). */
+  route: EditRoute | null = null;
 
   get refusal(): EditRefusal | null {
     return this.#refusal;
@@ -411,8 +374,9 @@ export class CellEditing {
     const { pkg, index } = target;
     const part = target.entry.partName;
     const current = cellContent(pkg, index, part, cell, locale);
-    // Text that matches the content writes nothing: no revision and no undo step.
-    if (text === current)
+    // A queued edit or history step can still change this cell. A user who
+    // enters the confirmed value again may be restoring it after that step.
+    if (text === current && !this.route?.waiting())
       return this.#settle(undefined, { ok: true, revision: target.store.revision });
     // A date cell (`t="d"`) shows its ISO 8601 text; ISO text typed in it stays a date.
     // A typed form such as `12%` also sets its number format on a General cell, in the same
@@ -515,14 +479,14 @@ export class CellEditing {
     const target = this.#host.target();
     if (!target) return this.#refuse({ code: 'not-editable' });
     if (isMultiRange(target.selection)) return this.#refuse({ code: 'multiple-ranges' });
-    const { pkg, index, entry, selection } = target;
+    const { pkg, entry, selection } = target;
     // A sheet that does not allow formats refuses the step before it reads any cell, as the
     // slot state does, also when no cell could step.
     const ref = formatCellRef(selection.active);
     const lock = protectionRefusal(pkg, { op: 'applyFormat', sheet: entry.name, ref, patch: {} });
     if (lock) return this.#refuse({ ...refusalOf(lock), command: 'format' });
     const shown = this.#host.shownGeneral?.();
-    const r = decimalStepOps(pkg, index, entry, selection, this.#host.locale(), step, shown);
+    const r = editorDecimalStep(target, this.route, this.#host.locale(), step, shown);
     if (!r.ok) return this.#refuse(r.refusal);
     const done = this.#transact(target, r.ops, 'format');
     const said = step > 0 ? 'grid.decimalsIncreased' : 'grid.decimalsDecreased';
@@ -663,6 +627,8 @@ export class CellEditing {
     }
     this.cancel();
     const store = this.#host.target()?.store;
+    const routed = this.#routeStep('undo');
+    if (routed) return routed;
     if (!store?.canUndo) return this.#refuse({ code: 'nothing-to-undo' });
     return this.#step(store, 'undo');
   }
@@ -680,6 +646,8 @@ export class CellEditing {
     if (this.changed) return this.#refuse({ code: 'edit-pending' });
     this.cancel();
     const store = this.#host.target()?.store;
+    const routed = this.#routeStep('redo');
+    if (routed) return routed;
     if (!store?.canRedo) return this.#refuse({ code: 'nothing-to-redo' });
     return this.#step(store, 'redo');
   }
@@ -746,7 +714,7 @@ export class CellEditing {
     const range = part && clearRangeBlocker(part, target.entry.name, box);
     if (range) return this.#refuse(refusalOf(range), 'open');
     const locale = this.#host.locale();
-    this.#editing = { sheet: target.sheet, cell, locale };
+    this.#editing = { sheet: target.sheet, cell, locale, revision: target.revision };
     // The open publishes the whole snapshot: the first key compares with no draft.
     this.#draftHolds = null;
     const current = cellContent(target.pkg, target.index, target.entry.partName, cell, locale);
@@ -885,8 +853,12 @@ export class CellEditing {
 
   /** Write the open edit `editing`, only to its own sheet. A refused write keeps it open. */
   #writeOpenEdit(editing: OpenEdit, text: string, command?: 'commit'): EditResult {
-    if (this.#host.target()?.sheet !== editing.sheet)
-      return this.#refuse({ code: 'stale-revision' });
+    const target = this.#host.target();
+    if (target?.sheet !== editing.sheet) return this.#refuse({ code: 'stale-revision' });
+    // A receipt can change x:c (CT_Cell, ECMA-376 Part 1, 18.3.1.4) and
+    // x:v (ST_Xstring, 18.3.1.96) before disconnect. Never write the old
+    // value from an untouched editor, even after its route has gone.
+    if (!this.changed && (this.route || target.revision !== editing.revision)) return { ok: true };
     return this.#write(text, editing.cell, editing.locale, command);
   }
 
@@ -897,8 +869,6 @@ export class CellEditing {
     this.#barComposing = false;
     this.#editor?.close();
   }
-
-  // ------------------------------------------------------------------ results
 
   /**
    * Commit the ops of `command` (none for a cell edit), which a `locked` refusal names. With
@@ -924,19 +894,49 @@ export class CellEditing {
     };
     const after = history ? history.after(selection) : selection;
     // The ops name cells by reference at the target's revision: a later revision refuses them.
-    return this.#settle(
-      command,
-      target.store.transact(ops, {
-        label: ops[0]!.op,
-        baseRevision: target.revision,
-        // No cell command changes the selection: a value, a format, a clear, and an insert or a
-        // delete of rows or columns all keep it, so the selection after equals the one before.
-        // A sheet op gives its own (`RunHistory`), and a paste names its target sheet.
-        sheet: history?.sheet ?? target.entry.name,
-        ...(selected ? { selectionBefore: selection } : {}),
-        ...(selected && after ? { selectionAfter: after } : {}),
-      })
-    );
+    const options: TransactOptions = {
+      label: ops[0]!.op,
+      baseRevision: target.revision,
+      // No cell command changes the selection: a value, a format, a clear, and an insert or a
+      // delete of rows or columns all keep it, so the selection after equals the one before.
+      // A sheet op gives its own (`RunHistory`), and a paste names its target sheet.
+      sheet: history?.sheet ?? target.entry.name,
+      ...(selected ? { selectionBefore: selection } : {}),
+      ...(selected && after ? { selectionAfter: after } : {}),
+    };
+    // A connected session sends the ops, and the store takes them only with their receipt.
+    const routed = this.route?.edit(target, ops, options);
+    if (routed) return this.#routed(command, routed);
+    return this.#settle(command, target.store.transact(ops, options));
+  }
+
+  /** A command that a connected session sent (no revision yet) or refused. */
+  #routed(command: EditRefusal['command'], r: EditResult): EditResult {
+    if (!r.ok) return this.#refuse(r.refusal, command);
+    return this.#settle(command, { ok: true, revision: this.#host.target()?.revision ?? 0 });
+  }
+
+  /** Send an undo or a redo through a connected session; null when there is none. */
+  #routeStep(step: 'undo' | 'redo'): EditResult | null {
+    const target = this.#host.target();
+    const r = target ? this.route?.step(target, step) : null;
+    return r ? this.#routed(undefined, r) : null;
+  }
+
+  /**
+   * Apply an undo or a redo whose receipt a connected session verified. An open edit stays
+   * open, so the selection does not move under it.
+   */
+  replayStep(store: WorkbookDocumentStore, step: 'undo' | 'redo'): EditResult {
+    if (!this.#editing) return this.#step(store, step);
+    return this.#settle(undefined, step === 'undo' ? store.undo() : store.redo());
+  }
+
+  /** Publish and paint again after the connected state changed. */
+  refresh(): void {
+    this.#host.resultsChanged?.();
+    this.#host.publish();
+    this.#host.schedule();
   }
 
   /** One transaction as an edit result: a refusal is kept, shown, and announced. */

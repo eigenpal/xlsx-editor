@@ -40,7 +40,7 @@ Follow the [cross-change order](../workbook-pro-modules/sequence.md). Complete p
 
 ## 5. Connected editor
 
-- [ ] 5.1 Add opt-in authorized session transport, bounded viewport snapshots, watch subscriptions, resync and retry. Keep standalone behavior.
+- [x] 5.1 Add opt-in authorized session transport, bounded viewport snapshots, watch subscriptions, resync and retry. Keep standalone behavior.
 - [ ] 5.2 Test batch order and manual calculation against the registry. List only verified members and modes in the compatibility manifest. Refuse unavailable modes.
 - [ ] 5.3 Connect formula entry, validation, conditional formatting, tables, totals, charts and drawing labels to one result generation.
 - [ ] 5.4 Connect authorized audit traces, watches and diagnostic details in both adapters. Keep static entry hints in core.

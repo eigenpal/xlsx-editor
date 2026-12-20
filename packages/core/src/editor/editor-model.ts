@@ -62,6 +62,7 @@ import {
   unionCover,
 } from './selection-ranges.ts';
 // Not on the public store entry: only the state of several ranges reads it.
+import { shownFormula, type FormulaResultReader } from '../layout/formula-result.ts';
 import { lockedCellInBoxes } from '../store/store/sheet-protection.ts';
 
 import { builtinOrCode } from './number-format-commands.ts';
@@ -195,6 +196,8 @@ export interface EditorSnapshot {
    * another cell.
    */
   readonly stale: boolean;
+  /** The connected view withholds results that lack a proof. @internal */
+  readonly resultsWithheld?: boolean;
   /** The cell editor is open over the active cell. */
   readonly editing: boolean;
   /**
@@ -750,7 +753,8 @@ export function sheetState(
   selection: GridSelection,
   locale: NumberLocale,
   edit: CellOverride | null = null,
-  shown?: ShownGeneralText
+  shown?: ShownGeneralText,
+  resultAt?: FormulaResultReader
 ): SheetState {
   const { pkg, index } = opened;
   const at = selection.active;
@@ -775,11 +779,19 @@ export function sheetState(
     activeFormat: activeFormatOf(format, locale),
     decimalSteps: multi
       ? NO_DECIMAL_STEPS
-      : selectionDecimalSteps(pkg, index, entry.partName, selection, locale, shown),
+      : selectionDecimalSteps(pkg, index, entry.partName, selection, locale, shown, resultAt),
     // The editor adds the layout budget cause and clears `conditionalFormat` after a cut. The
     // active cell of a merged range is its top-left cell (`selectCell`).
     conditionalHidden: part ? sheetHasHiddenRules(part.root) : false,
-    conditionalFormat: conditionalFormatAt(pkg, index, entry.partName, at, format, locale),
+    conditionalFormat: conditionalFormatAt(
+      pkg,
+      index,
+      entry.partName,
+      at,
+      format,
+      locale,
+      resultAt
+    ),
     // The notice is about formula results: a sheet with no formula cell shows none, whatever
     // the stale flag says (design D3 keeps the flag). It counts the formula cells that the
     // stale flag counts, also the ones that the sheet index skips (`sheetMayHoldFormula`). The
@@ -872,13 +884,16 @@ export function conditionalFormatAt(
   partName: string | undefined,
   at: GridPoint,
   format: ResolvedCellFormat,
-  locale: NumberLocale
+  locale: NumberLocale,
+  resultAt?: FormulaResultReader
 ): ActiveCellFormat | null {
   const part = xmlPartOf(pkg, partName);
   if (!part) return null;
   const sheet = sheetIndex(part);
   const entry = sheet.cells.get(cellKey(at.row, at.col));
-  const read = entry ? cellValue(pkg, index, entry.el, false) : undefined;
+  const read = entry
+    ? shownFormula(cellValue(pkg, index, entry.el, false), resultAt, at.row, at.col)
+    : undefined;
   const value = read?.value ?? EMPTY_VALUE;
   if (read?.formula && value.kind === 'empty') return null;
   const shown = conditionalFormat(pkg, index, sheet.root, at.row, at.col, value, format);

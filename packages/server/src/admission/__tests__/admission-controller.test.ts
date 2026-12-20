@@ -388,6 +388,18 @@ describe('budgets, cancellation and termination', () => {
 });
 
 describe('worker loss, retries and quarantine', () => {
+  test('an elapsed limit between ticks names only the running attempt', () => {
+    const { admission } = setup();
+    const active = admitted(admission, edit({ request: 1 })).job;
+    admission.dispatch();
+    const queued = admitted(admission, edit({ request: 2 })).job;
+    const lost = admission.workerLost(1, 'elapsed');
+    expect(ofKind(lost.effects, 'ended').map((e) => [e.job, e.cause, e.cancelReason])).toEqual([
+      [active, 'lost', 'elapsed-budget'],
+      [queued, 'lost', undefined],
+    ]);
+  });
+
   test('a limit event names the cause; without one the job is lost; the other worker serves', () => {
     const { admission } = setup();
     const a = admitted(admission, calc({ request: 1 })).job;
@@ -614,5 +626,37 @@ describe('pins, release and diagnostics', () => {
     expect(admission.records()).toEqual([]);
     clock.set(11_000);
     expect(admission.tick()).toEqual([]);
+  });
+});
+
+describe('the reason of a stop in the ended effect', () => {
+  test('a final reading at a budget, a client cancel, and a control without a stop', () => {
+    const limits = resolveAdmissionLimits({});
+    if (!limits.ok) throw new Error(limits.reason);
+    const { jobCpuMicros, jobElapsedMs } = limits.limits;
+    const reasons: unknown[] = [];
+    for (const step of ['cpu-at', 'elapsed-final', 'elapsed-at', 'client', 'below'] as const) {
+      const { clock, admission } = setup();
+      const job = admitted(admission, calc({ request: 1 })).job;
+      admission.dispatch();
+      if (step === 'elapsed-at') clock.advance(jobElapsedMs);
+      if (step === 'client') admission.cancel(job);
+      const cpuMicros = step === 'cpu-at' ? jobCpuMicros : 10;
+      const ended = admission.finish(job, 1, {
+        outcome: 'completed',
+        cpuMicros,
+        ...(step === 'elapsed-final' && { elapsedExhausted: true }),
+      });
+      if (!ended.known) throw new Error(step);
+      const [end] = ofKind(ended.effects, 'ended');
+      reasons.push([step, end?.cause, end?.cancelReason ?? 'none', 'cancelReason' in end!]);
+    }
+    expect(reasons).toEqual([
+      ['cpu-at', 'cancelled', 'cpu-budget', true],
+      ['elapsed-final', 'cancelled', 'elapsed-budget', true],
+      ['elapsed-at', 'cancelled', 'elapsed-budget', true],
+      ['client', 'cancelled', 'client', true],
+      ['below', 'completed', 'none', false],
+    ]);
   });
 });

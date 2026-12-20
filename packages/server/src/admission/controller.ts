@@ -54,7 +54,7 @@ import { type IsolationEvidence, type IsolationFault, isolationFault } from './i
 import {
   type Job,
   type Lane,
-  LIMIT_CAUSE,
+  lossCause,
   type WorkerState,
   capacityRefusal,
   elapsedLeftMs,
@@ -62,8 +62,11 @@ import {
   jobRecord,
   mergeCheck,
   moveInput,
+  newLink,
+  ownerLive,
   preemptTargets,
   queuedExpired,
+  sameWork,
   settleJob,
   validRequest,
 } from './job-state';
@@ -75,8 +78,8 @@ import { TenantBuckets } from './token-bucket';
 import {
   type InputEntry,
   LedgerTable,
-  type RequestLink,
   inputElapsedMs,
+  inputTag,
   ledgerKey,
   openInput,
 } from './workbook-ledger';
@@ -344,19 +347,27 @@ export class AdmissionController {
     const state = this.#running(job, worker);
     if (state === undefined) return { known: false, effects: [] };
     const effects: AdmissionEffect[] = [];
-    if (isCount(report.cpuMicros) && report.cpuMicros > state.cpuAttemptMicros) {
+    if (isCount(report.cpuMicros) && report.cpuMicros > state.cpuAttemptMicros)
       state.cpuAttemptMicros = report.cpuMicros;
-    }
+    if (report.elapsedExhausted) state.elapsedExhausted = true;
     if (state.cancelReason === undefined) {
       const cpu = saturatingAdd(state.input.cpuMicros, state.cpuAttemptMicros);
       let late: CancelReason | undefined;
-      // The same rule as `progress`: the budget is used up at the limit itself.
+      // As in `progress`, a budget is used up at the limit. A run that never began had less than
+      // the one whole millisecond that a start needs.
+      const ends = report.notStarted === true ? state.deadlineMs - 1 : state.deadlineMs;
       if (cpu >= this.#limits.jobCpuMicros) late = 'cpu-budget';
-      else if (now >= state.deadlineMs) late = 'elapsed-budget';
+      else if (report.elapsedExhausted || now > ends || now >= state.deadlineMs)
+        late = 'elapsed-budget';
       if (late !== undefined) {
         state.cancelReason = late;
         this.#counters.cancel(late);
       }
+    }
+    // An attempt that never began withdraws, unless a budget or a cancel stopped it first.
+    if (state.cancelReason === undefined && report.notStarted === true) {
+      state.cancelReason = 'client';
+      this.#counters.cancel('client');
     }
     // An acknowledgement after the deadline counts as missing, the same as when `tick` runs first:
     // the worker is terminated, whatever order the two calls arrive in.
@@ -369,7 +380,9 @@ export class AdmissionController {
     const stopped = state.cancelReason !== undefined;
     const outcome = report.outcome;
     const success = outcome === 'completed' || outcome === 'refused';
-    const cause = success && stopped && state.queue === 'calculation' ? 'cancelled' : outcome;
+    // A durable edit that succeeded stays a success. A calculation or a read was only asked to stop.
+    const undo = state.queue === 'calculation' || state.readOnly;
+    const cause = success && stopped && undo ? 'cancelled' : outcome;
     this.#end(state, cause, now, effects);
     this.#gauges();
     return { known: true, effects };
@@ -431,12 +444,10 @@ export class AdmissionController {
     const now = this.#now();
     const state = this.#workers.get(worker);
     if (state === undefined) return { known: false, effects: [] };
-    const startedCause: EndCause =
-      limit === 'none' ? (state.terminating ? 'terminated' : 'lost') : LIMIT_CAUSE[limit];
     const effects = this.#drainOutbox();
     for (const job of this.#ordered()) {
       if (job.worker !== worker) continue;
-      this.#end(job, job.startedAtMs === undefined ? 'lost' : startedCause, now, effects);
+      this.#end(job, lossCause(job, limit, state.terminating), now, effects);
     }
     state.memory.releaseAll();
     state.pins.releaseAll();
@@ -455,6 +466,17 @@ export class AdmissionController {
   /** Ended jobs, oldest first, without identifiers. */
   records(): readonly JobRecord[] {
     return [...this.#records];
+  }
+
+  /**
+   * True only when admission holds nothing that can affect the owner (`workbook` absent: the
+   * tenant itself): no job, no lane, no charged ledger and, for a tenant, no retry limit. Then it
+   * drops the owner's ledgers (`LedgerTable.forget`). On `false` nothing changes.
+   */
+  ownerForgotten(tenant: number, workbook: number | undefined): boolean {
+    if (ownerLive(this.#jobs.values(), this.#lanes.values(), tenant, workbook)) return false;
+    if (workbook === undefined && this.#retryBuckets.holds(tenant, this.#now())) return false;
+    return this.#ledgers.forget(tenant, workbook);
   }
 
   /**
@@ -545,12 +567,7 @@ export class AdmissionController {
     let retryOf: number | undefined;
     let incident = false;
     if (link !== undefined) {
-      const same =
-        link.queue === req.queue &&
-        link.revision === req.revision &&
-        link.bodyBytes === req.bodyBytes &&
-        link.scope === req.scope;
-      if (!same) return refuse('request-reused');
+      if (!sameWork(link, req)) return refuse('request-reused');
       if (link.live) {
         const live = this.#jobs.get(link.job);
         if (live === undefined || lane === undefined) return refuse('request-reused');
@@ -566,7 +583,7 @@ export class AdmissionController {
     }
 
     // The input budget and failures, shared by every request for this revision.
-    const input = ledger?.input(req.queue, req.revision, false);
+    const input = ledger?.input(req.queue, req.revision, false, inputTag(req));
     if (input === 'request-expired' || input === 'ledger-full') return refuse(input);
     const spent = input === undefined ? undefined : this.#spent(input, now);
     if (spent !== undefined) return refuse(spent);
@@ -622,16 +639,7 @@ export class AdmissionController {
     const tables = this.#ledgers.tables(req, now);
     if (typeof tables === 'string') return refuse(tables);
     const ordinal = this.#nextJob++;
-    const linked: RequestLink = {
-      queue: req.queue,
-      revision: req.revision,
-      bodyBytes: req.bodyBytes,
-      scope: req.scope,
-      job: ordinal,
-      live: true,
-      cause: undefined,
-    };
-    tables.ledger.addLink(tables.record, req.request, linked);
+    tables.ledger.addLink(tables.record, req.request, newLink(req, ordinal));
     const use = req.queue === 'edit' ? 'edit' : 'calculation';
     worker.memory.reserveJob(ordinal, req.memoryBytes, use, req.trust === 'untrusted', now);
     const job: Job = {
@@ -645,6 +653,7 @@ export class AdmissionController {
       worker: req.worker,
       bodyBytes: req.bodyBytes,
       scope: req.scope,
+      readOnly: req.readOnly === true,
       enqueuedAtMs: now,
       retryOf,
       ledger: tables.ledger,
@@ -702,20 +711,11 @@ export class AdmissionController {
   ): SubmitResult {
     let input = into.input;
     if (req.revision !== into.revision) {
-      const found = into.ledger.input(req.queue, req.revision, true);
+      const found = into.ledger.input(req.queue, req.revision, true, inputTag(req));
       if (typeof found !== 'object') return refuse(found ?? 'ledger-full');
       input = found;
     }
-    const linked: RequestLink = {
-      queue: req.queue,
-      revision: req.revision,
-      bodyBytes: req.bodyBytes,
-      scope: req.scope,
-      job: into.ordinal,
-      live: true,
-      cause: undefined,
-    };
-    into.ledger.addLink(into.record, req.request, linked);
+    into.ledger.addLink(into.record, req.request, newLink(req, into.ordinal));
     worker.memory.growJob(
       into.ordinal,
       req.memoryBytes,
@@ -947,6 +947,7 @@ export class AdmissionController {
       session: job.session,
       requests: [...job.requests],
       cause,
+      ...(job.cancelReason === undefined ? {} : { cancelReason: job.cancelReason }),
       invalidationsRetained: job.queue === 'calculation' && cause !== 'completed',
     });
     if (lane === undefined) return;

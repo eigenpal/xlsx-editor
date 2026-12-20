@@ -21,6 +21,7 @@ import {
   validateExternalTarget,
   DEFAULT_ZIP_LIMITS,
   XML_HARD_MAX_BYTES,
+  type XmlLimits,
   type ZipLimits,
 } from '@eigenpal/ooxml-core';
 import {
@@ -29,7 +30,9 @@ import {
   type Element,
   type XmlPart,
   type XmlPartRejection,
+  type XmlPartResult,
 } from './tree.ts';
+import { type ParseTally, talliedLimits } from './parse-tally.ts';
 import { canonicalFingerprint, bytesFingerprint } from '../package-write/serialize.ts';
 import { attr, children, elements } from './query.ts';
 import { CONTENT_TYPE, NS, REL } from './namespaces.ts';
@@ -199,6 +202,77 @@ export function readXlsx(
 }
 
 /**
+ * The work of one package read, counted where the read already visits it: no scan and no parse
+ * of its own. Each value is a count, never file text. A refused read gives the work done before
+ * its refusal: every item that the ZIP read inflated, and the parts parsed before the refusal.
+ */
+export interface PackageReadCounts {
+  /** The byte length of the given package: the compressed ZIP file (ECMA-376 Part 2, 7.3). */
+  readonly compressedBytes: number;
+  /**
+   * `complete`: `entries` and `expandedBytes` are the totals of the items that the ZIP read
+   * inflated, also when a later step refuses the package. `indeterminate`: the ZIP read itself
+   * refused, after it may have inflated some items; `entries` and `expandedBytes` are then 0 and
+   * are not totals.
+   */
+  readonly inflation: 'complete' | 'indeterminate';
+  /** ZIP items read as parts (Part 2, 7.3.2: one item for each part). At most `maxEntries`. */
+  readonly entries: number;
+  /** The inflated bytes of those items. At most `maxTotalBytes`. */
+  readonly expandedBytes: number;
+  /** XML parts that parsed into a tree. */
+  readonly xmlParts: number;
+  /** Elements that the tree builder made in those parts. At most each part's element budget. */
+  readonly parsedElements: number;
+  /**
+   * Typed cells in those parts: `x:c` (`CT_Cell`, Part 1, 18.3.1.4) in `x:row` (`CT_Row`,
+   * 18.3.1.73) in `x:sheetData` (`CT_SheetData`, 18.3.1.80) of a worksheet, as stored. A cell
+   * inside a markup-compatibility wrapper (Part 3, 7.5) is not typed and not counted.
+   */
+  readonly cells: number;
+  /**
+   * The largest decoded XML part, accounted as 2 bytes for each UTF-16 code unit of its text. One
+   * part's text is decoded at a time. An accounting bound, not a measured allocation.
+   */
+  readonly peakXmlDecodeBytes: number;
+}
+
+// workbookBytes normalizes views from other windows. A host may shadow byteLength
+// on a view. Count the view's own bytes and leave other values to the ZIP reader.
+const viewByteLength = Object.getOwnPropertyDescriptor(
+  Object.getPrototypeOf(Uint8Array.prototype),
+  'byteLength'
+)!.get!;
+
+type MutableCounts = { -readonly [K in keyof PackageReadCounts]: PackageReadCounts[K] };
+
+/**
+ * {@link readXlsx}, with the work of the read. The same result as `readXlsx` for the same bytes
+ * and limits. For a server open that reports its work; the editor reads with `readXlsx`, which
+ * counts nothing.
+ */
+export function readXlsxCounted(
+  bytes: Uint8Array | ArrayBuffer,
+  limits: ZipLimits = DEFAULT_ZIP_LIMITS
+): { readonly result: PackageResult; readonly counts: PackageReadCounts } {
+  const counts: MutableCounts = {
+    compressedBytes: 0,
+    inflation: 'complete',
+    entries: 0,
+    expandedBytes: 0,
+    xmlParts: 0,
+    parsedElements: 0,
+    cells: 0,
+    peakXmlDecodeBytes: 0,
+  };
+  const steps = readPackageSteps(bytes, limits, counts);
+  for (;;) {
+    const next = steps.next();
+    if (next.done) return Object.freeze({ result: next.value, counts: Object.freeze(counts) });
+  }
+}
+
+/**
  * {@link readXlsx}, yielding between parts and inside a long part. The ZIP read and the content
  * types part come first, in one step each. A caller that stops between yields gives the page a
  * turn. The result is the same either way.
@@ -207,32 +281,104 @@ export function* readXlsxSteps(
   bytes: Uint8Array | ArrayBuffer,
   limits: ZipLimits = DEFAULT_ZIP_LIMITS
 ): Generator<void, PackageResult> {
-  const zip = readZip(workbookBytes(bytes), limits);
+  return yield* readPackageSteps(bytes, limits, null);
+}
+
+/** Decodes one XML part and accounts its text as 2 bytes for each UTF-16 code unit. */
+function decodeCounted(data: Uint8Array, counts: MutableCounts | null): string {
+  const text = decodeXml(data);
+  if (counts !== null)
+    counts.peakXmlDecodeBytes = Math.max(counts.peakXmlDecodeBytes, 2 * text.length);
+  return text;
+}
+
+/** The limits of one part read, with a fresh tally when the read counts. */
+function partLimits(
+  xmlLimits: XmlLimits,
+  counts: MutableCounts | null
+): { readonly limits: XmlLimits; readonly tally: ParseTally | null } {
+  if (counts === null) return { limits: xmlLimits, tally: null };
+  const tally: ParseTally = { elements: 0, cells: 0 };
+  return { limits: talliedLimits(xmlLimits, tally), tally };
+}
+
+/** Adds the tally of a part that parsed. A part that did not parse adds nothing. */
+function addPart(counts: MutableCounts | null, tally: ParseTally | null, parsed: boolean): void {
+  if (counts === null || tally === null || !parsed) return;
+  counts.xmlParts += 1;
+  counts.parsedElements += tally.elements;
+  counts.cells += tally.cells;
+}
+
+/** The body of {@link readXlsxSteps}. `counts`, when given, takes the work of the read. */
+function* readPackageSteps(
+  bytes: Uint8Array | ArrayBuffer,
+  limits: ZipLimits,
+  counts: MutableCounts | null
+): Generator<void, PackageResult> {
+  const input = workbookBytes(bytes);
+  if (counts !== null && ArrayBuffer.isView(input) && input instanceof Uint8Array)
+    counts.compressedBytes = viewByteLength.call(input) as number;
+  const zip = readZip(input, limits);
   if (!zip.ok) {
+    if (counts !== null) counts.inflation = 'indeterminate';
     const limit = zip.reason === 'too-large' ? zip.limit : undefined;
     return { ok: false, error: { reason: 'zip', detail: zip.reason, ...(limit ? { limit } : {}) } };
   }
+  const result = yield* readPartsSteps(zip.entries, counts);
+  // The part loop counts each item it visits. A refusal before the loop ends leaves items that
+  // the ZIP read already inflated: add their lengths, once. A read that completes adds nothing.
+  if (counts !== null && counts.entries < zip.entries.size) addUnvisited(counts, zip.entries);
+  return result;
+}
+
+/** Adds the items after the first `counts.entries` items, in the order of the part loop. */
+function addUnvisited(counts: MutableCounts, entries: ReadonlyMap<string, Uint8Array>): void {
+  let at = 0;
+  for (const data of entries.values()) {
+    if (at++ < counts.entries) continue;
+    counts.expandedBytes += data.byteLength;
+  }
+  counts.entries = entries.size;
+}
+
+/** The parts of an inflated package: the content types part first, then each item in order. */
+function* readPartsSteps(
+  entries: ReadonlyMap<string, Uint8Array>,
+  counts: MutableCounts | null
+): Generator<void, PackageResult> {
   // The content types part is matched without ASCII case, as every OPC part name is.
-  const ctName = [...zip.entries.keys()].find(
+  const ctName = [...entries.keys()].find(
     (name) => asciiFold(name) === asciiFold(CONTENT_TYPES_PART)
   );
-  const ctBytes = ctName === undefined ? undefined : zip.entries.get(ctName);
+  const ctBytes = ctName === undefined ? undefined : entries.get(ctName);
   if (!ctBytes) return { ok: false, error: { reason: 'no-content-types' } };
   const xmlLimits = { maxBytes: XML_HARD_MAX_BYTES };
-  const ct = parseXmlPart(ctName!, decodeXml(ctBytes), xmlLimits);
+  const ctRead = partLimits(xmlLimits, counts);
+  const ct = parseXmlPart(ctName!, decodeCounted(ctBytes, counts), ctRead.limits);
+  addPart(counts, ctRead.tally, ct.ok);
   if (!ct.ok)
     return { ok: false, error: { reason: 'xml', partName: CONTENT_TYPES_PART, detail: ct.reason } };
   const types = contentTypeIndex(ct.part);
   const parts = new Map<string, PackagePart>();
-  for (const [partName, data] of zip.entries) {
+  for (const [partName, data] of entries) {
     yield;
+    if (counts !== null) {
+      counts.entries += 1;
+      counts.expandedBytes += data.byteLength;
+    }
     const role = partRole(partName, types);
     if (role === 'binary') {
       parts.set(partName, { kind: 'binary', partName, bytes: data });
       continue;
     }
-    const tree =
-      partName === ctName ? ct : yield* parseXmlPartSteps(partName, decodeXml(data), xmlLimits);
+    // The content types part was read and counted above.
+    let tree: XmlPartResult = ct;
+    if (partName !== ctName) {
+      const read = partLimits(xmlLimits, counts);
+      tree = yield* parseXmlPartSteps(partName, decodeCounted(data, counts), read.limits);
+      addPart(counts, read.tally, tree.ok);
+    }
     if (tree.ok) parts.set(partName, { kind: 'xml', partName, xml: tree.part });
     else if (refusesWorkbook(role, tree.reason, lookupContentType(types, partName)))
       return { ok: false, error: { reason: 'xml', partName, detail: tree.reason } };

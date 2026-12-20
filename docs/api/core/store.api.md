@@ -420,6 +420,9 @@ export interface HistorySelection {
 }
 
 // @public
+export function holdsWrappedValue(cell: Element_2): boolean;
+
+// @public
 export interface HyperlinkProjection {
     // (undocumented)
     readonly display?: string;
@@ -759,6 +762,18 @@ export type PackagePart = {
 };
 
 // @public
+export interface PackageReadCounts {
+    readonly cells: number;
+    readonly compressedBytes: number;
+    readonly entries: number;
+    readonly expandedBytes: number;
+    readonly inflation: 'complete' | 'indeterminate';
+    readonly parsedElements: number;
+    readonly peakXmlDecodeBytes: number;
+    readonly xmlParts: number;
+}
+
+// @public
 export type PackageRejection = {
     readonly reason: 'zip';
     readonly detail: string;
@@ -1084,6 +1099,12 @@ export function readWorkbookProtection(pkg: XlsxPackage, index: WorkbookIndex): 
 export function readXlsx(bytes: Uint8Array | ArrayBuffer, limits?: ZipLimits): PackageResult;
 
 // @public
+export function readXlsxCounted(bytes: Uint8Array | ArrayBuffer, limits?: ZipLimits): {
+    readonly result: PackageResult;
+    readonly counts: PackageReadCounts;
+};
+
+// @public
 export function readXlsxSteps(bytes: Uint8Array | ArrayBuffer, limits?: ZipLimits): Generator<void, PackageResult>;
 
 // @public
@@ -1228,6 +1249,17 @@ export function sharedFormulaText(part: XmlPart, entry: CellEntry, f?: Element_2
 // @public
 export function sharedStringItems(pkg: XlsxPackage, index: WorkbookIndex): readonly Element_2[];
 
+// @public (undocumented)
+export interface SharedStringOrder {
+    // (undocumented)
+    readonly count: number;
+    // (undocumented)
+    readonly insertAt: number;
+}
+
+// @public
+export function sharedStringOrder(root: Element_2, visit?: (item: Element_2, index: number) => void): SharedStringOrder | undefined;
+
 // @public
 export function sheetByName(index: WorkbookIndex, name: string): SheetEntry | undefined;
 
@@ -1290,7 +1322,10 @@ export interface SheetProblem {
     readonly at?: string;
     // (undocumented)
     readonly code: 'bad-row-number' | 'row-out-of-order' | 'bad-cell-reference' | 'cell-in-wrong-row' | 'cell-out-of-order' | 'duplicate-cell'
-    /** Rows or cells inside a markup-compatibility wrapper: kept verbatim, not indexed. */
+    /**
+    * Rows or cells inside a markup-compatibility wrapper, or inside an element of another
+    * namespace that a reader can unwrap: kept verbatim, not indexed.
+    */
     | 'wrapped-content';
 }
 
@@ -1381,6 +1416,12 @@ export interface StyleLists {
 
 // @public
 export function styleLists(pkg: XlsxPackage, index: WorkbookIndex): StyleLists;
+
+// @public
+export const TABLE_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/table";
+
+// @public
+export function tableContentTypeTest(): (type: string | undefined) => boolean;
 
 // @public
 export interface TemplateReset {
@@ -1955,6 +1996,12 @@ export type WorkbookSourceRefusal = 'edit-open' | 'document-changed' | 'file-ope
 
 // @public
 export function wrappedFormula(cell: Element_2): Element_2 | undefined;
+
+// @public
+export function wrappedFormulas(cell: Element_2): readonly Element_2[];
+
+// @public
+export function wrappedValue(cell: Element_2): Element_2 | undefined;
 
 // @public
 export function wrappedValueCell(part: XmlPart, box: RangeBox): string | undefined;

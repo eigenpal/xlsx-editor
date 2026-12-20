@@ -10,7 +10,7 @@ import type { SessionKey } from './manager-types.ts';
 import type { RegionKind } from './region-store.ts';
 import type { SaveGrant } from './save-slot.ts';
 import type { RegionAccess, Reservation } from './storage-ledger.ts';
-import type { ResidencyStep, RevisionId, SessionPhase } from './types.ts';
+import { revisionId, type ResidencyStep, type RevisionId, type SessionPhase } from './types.ts';
 
 export type ReclaimTarget = 'stored' | 'detached' | 'removed';
 
@@ -49,6 +49,21 @@ export function sizeOf(profile: ResidencyProfile, kind: RegionKind): number {
   return kind === 'active' ? profile.activeStorageBytes : profile.idleStorageBytes;
 }
 
+/** Counts one loss at a revision. Losses at an earlier revision no longer count. */
+export function countLoss(rec: SessionRecord, reported: unknown): void {
+  const revision = revisionId(reported) ?? 0;
+  if (revision !== rec.lossRevision) {
+    rec.lossRevision = revision;
+    rec.lossCount = 0;
+  }
+  rec.lossCount++;
+}
+
+/** True when the losses at this checkpoint revision reached the limit. */
+export function quarantined(rec: SessionRecord, revision: number, max: number): boolean {
+  return rec.lossRevision === revision && rec.lossCount >= max;
+}
+
 /** Reads the loss signal again after an await. A hook can report a loss while a flow waits. */
 export function lostOf(rec: SessionRecord): { reclaimed: boolean } | null {
   return rec.lost;
@@ -64,3 +79,43 @@ export const PHASES: readonly SessionPhase[] = [
   'reclaiming',
   'closing',
 ];
+
+/** A new record of an activating session that holds nothing yet. */
+export function newSessionRecord(
+  key: SessionKey,
+  incarnation: number,
+  nowMs: number
+): SessionRecord {
+  return {
+    key: Object.freeze({ ...key }),
+    phase: 'activating',
+    slot: false,
+    active: null,
+    idle: null,
+    checkpoint: null,
+    incarnation,
+    work: 0,
+    pins: new Map(),
+    lastUsedMs: nowMs,
+    worker: false,
+    launch: 0,
+    reclaimLaunch: 0,
+    releasingSave: null,
+    lost: null,
+    reclaimTarget: null,
+    lossRevision: 0,
+    lossCount: 0,
+    lastStep: 'activate-begin',
+    handles: new Set(),
+    save: null,
+  };
+}
+
+/** True when the record belongs to the owner (`workbook` absent: any workbook of the tenant). */
+export function ownedBy(
+  rec: SessionRecord,
+  owner: { readonly tenant: number; readonly workbook?: number }
+): boolean {
+  if (rec.key.tenant !== owner.tenant) return false;
+  return owner.workbook === undefined || rec.key.workbook === owner.workbook;
+}

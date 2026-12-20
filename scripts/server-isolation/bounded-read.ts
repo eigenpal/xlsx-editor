@@ -50,7 +50,7 @@ export function readRegularFile(path: string, maxBytes: number): FileRead {
 }
 
 export type RunFileRead =
-  | { readonly ok: true; readonly text: string }
+  | { readonly ok: true; readonly text: string; readonly bytes: Buffer }
   | {
       readonly ok: false;
       readonly reason: 'missing' | 'outside-run' | 'not-regular' | 'too-large';
@@ -69,5 +69,5 @@ export function readRunFile(path: string, runDir: string, maxBytes: number): Run
   }
   if (dirname(resolve(path)) !== dir) return { ok: false, reason: 'outside-run' };
   const read = readRegularFile(path, maxBytes);
-  return read.ok ? { ok: true, text: read.bytes.toString('utf8') } : read;
+  return read.ok ? { ok: true, text: read.bytes.toString('utf8'), bytes: read.bytes } : read;
 }

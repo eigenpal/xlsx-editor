@@ -8,7 +8,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // handle that is revoked when the hook settles. A hook that throws counts as a failed outcome. No
 // hook can disable a check.
 import type { Extent, RegionAccess } from './storage-ledger.ts';
-import type { RevisionId, SessionId, TenantId, WorkbookId } from './types.ts';
+import type { ResidencyReason, RevisionId, SessionId, TenantId, WorkbookId } from './types.ts';
 
 /** A verified durable checkpoint. The extent is relative to the region that holds it. */
 export interface CheckpointRecord {
@@ -42,13 +42,29 @@ export interface LaunchContext extends HookContext {
   readonly storage: RegionAccess;
   /** For `restore`, the checkpoint copied into the active region. Otherwise the last known one. */
   readonly checkpoint: CheckpointRecord | null;
+  /**
+   * `new` only: adopts the input that the hook streamed into `storage` as the session's first
+   * durable checkpoint, so `recover` after a worker loss can reload it. Residency reads the
+   * extent back and checks its digest before it records it; the claim alone proves nothing.
+   * Once per launch, before the hook returns. Resolves `null` when adopted, else the reason.
+   */
+  readonly adoptInput?: (
+    record: CheckpointOutcome,
+    /** Checked before each read back: true stops the check, and the input is not adopted. */
+    stop?: () => boolean
+  ) => Promise<ResidencyReason | null>;
 }
 
 export type LaunchOutcome =
   /** The worker runs. `isolationVerified` must be `true`, or the worker is stopped and refused. */
   | { readonly kind: 'launched'; readonly isolationVerified: boolean }
-  /** No worker runs. `reclaimed` is `true` only when every process and resource is reclaimed. */
-  | { readonly kind: 'failed'; readonly reclaimed: boolean };
+  /**
+   * No worker runs. `reclaimed` is `true` only when every process and resource is reclaimed.
+   * `overBudget`: the worker loaded the checkpoint past its budgets. A restore then counts a loss
+   * at the checkpoint revision, and a recovery one more at the revision of its loss, as a worker
+   * loss does, toward quarantine.
+   */
+  | { readonly kind: 'failed'; readonly reclaimed: boolean; readonly overBudget?: boolean };
 
 export interface CheckpointContext extends HookContext {
   /** The active region. The worker's durable checkpoint must be inside it. */

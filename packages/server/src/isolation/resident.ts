@@ -15,16 +15,28 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * - `begin` refuses unless the worker is idle and the job may start. The budget of an operation is
  *   the job budget less the CPU that the shared ledger charged to earlier attempts. The caller can
  *   only lower it further. The CPU baseline is read from outside before the worker gets `B`.
- * - Each watchdog tick reads the worker group from outside. The operation is killed when its CPU,
- *   its elapsed time or an unacknowledged cancellation crosses its budget. A worker message never
- *   extends a budget, and the heap value that the worker reports is a diagnostic only.
+ * - Each watchdog tick reads the CPU counter of the worker group from outside, with a bound. The
+ *   operation is killed when its CPU, its elapsed time or an unacknowledged cancellation crosses
+ *   its budget. The tick decides before any diagnostic reading, and a slow or stuck diagnostic
+ *   reading never delays a later tick. A worker message never extends a budget, and the heap
+ *   value that the worker reports is a diagnostic only.
+ * - Memory readings arrive apart from the tick. Each one belongs to the operation that was current
+ *   when it started. A zero, unreadable, missed or late reading never counts as a good one. Each
+ *   reading has a start ordinal, so a caller can ask for a reading that started after a mark.
+ *   Taking a record changes nothing.
  * - Protective resident ceilings cover the whole worker life: total CPU and wall time. Near a
  *   ceiling the record advises a recycle. At a ceiling an idle worker shuts down and a busy worker
  *   is killed. An idle worker shuts down after the idle limit.
  * - `pids.events` is an observation. It is reported, never used as the cause of an exit.
+ * - Worker open diagnostics (diagnostics.md, "Worker open": page faults and peak memory) are
+ *   evidence only: an operation asks for them with `boundaryDiagnostics`. They come from its two
+ *   boundary readings only, never from a tick: `memory.peak` and the `memory.stat` fault counters
+ *   of the worker group, read from outside next to the CPU baseline and the end CPU. They never
+ *   refuse, kill or charge. ECMA-376 is silent on process resources; design section 6 makes these
+ *   project decisions.
  */
 import type { ByteLink } from './byte-link';
-import type { GroupUsage } from './cgroup';
+import type { GroupUsage, MemoryFaults } from './cgroup';
 import {
   type CleanupCode,
   type ExitAttribution,
@@ -50,6 +62,7 @@ import type { Clock, Scheduler } from './watchdog';
 /** The test-only meter switch: see `gate.ts`. A normal build folds each guard to `false`. */
 declare const __XLSX_TEST_METER__: boolean | undefined;
 import type {
+  BoundaryReading,
   ResidentHooks,
   TickAction,
   TickReadings,
@@ -76,6 +89,13 @@ export interface BeginRequest {
   readonly cpuRemainingMicros?: number;
   /** Lower the elapsed budget of this operation, in milliseconds. It can never raise it. */
   readonly elapsedRemainingMs?: number;
+  /**
+   * Evidence only: also read `memory.peak` and the `memory.stat` fault counters at begin and at
+   * end, for the boundary fields of the record. Off by default: an ordinary operation reads only
+   * the CPU counter at its boundaries, so these reads never delay its settlement. With it on,
+   * settlement also waits for those two bounded reads.
+   */
+  readonly boundaryDiagnostics?: boolean;
 }
 
 /** One operation as the supervisor saw it. Every reading is from outside the worker. */
@@ -102,8 +122,41 @@ export interface OperationRecord {
   readonly result: number | null;
   /** Highest group memory sampled during the operation. Sampled: a short peak can fall between. */
   readonly memoryPeakSampledBytes: number | null;
+  /**
+   * The `memory.current` readings that started within the operation and arrived before it
+   * settled. Zero when no watchdog reading started within it. `null` after any missed reading:
+   * an unreadable value, a zero value (not credible for a live worker group), or a reading that
+   * started within the operation and had not arrived when the operation settled. Settlement never
+   * waits for a reading. A reading that started before the operation, or in another operation,
+   * never counts here.
+   */
+  readonly memorySampleCount?: number | null;
   /** Diagnostic only: the heap that the worker reported at the end, or `null` when missing. */
   readonly heapReportedBytes: number | null;
+  /*
+   * Boundary diagnostics. A resident worker sets these four fields only for an operation that
+   * began with `boundaryDiagnostics`. Absent means not measured, and `null` means unavailable.
+   */
+  /**
+   * `memory.peak` of the worker group read just before the operation began: the exact high-water
+   * of the launch and every earlier operation of this worker.
+   */
+  readonly memoryPeakAtBeginBytes?: number | null;
+  /**
+   * `memory.peak` read at the end of the operation, or after the exit of a lost worker: the exact
+   * group high-water up to that read. When it is above the begin value, this operation raised the
+   * high-water, and it is the exact peak of the operation. Otherwise the operation peak is at
+   * most the begin value. On a new worker it is the exact peak of launch and this operation.
+   */
+  readonly memoryPeakAtEndBytes?: number | null;
+  /**
+   * Page faults (`memory.stat` `pgfault`) charged to the worker group from the begin reading to
+   * the end reading. The window also holds idle worker activity, as the CPU charge does. `null`
+   * when a reading is missing, a counter went down, or the worker was lost (no read at exit).
+   */
+  readonly pageFaults?: number | null;
+  /** Major page faults (`memory.stat` `pgmajfault`) over the same window, on the same terms. */
+  readonly majorPageFaults?: number | null;
 }
 
 /** The current state of a resident worker. A copy: holding it holds no worker state. */
@@ -124,11 +177,27 @@ export interface ResidentRecord {
   readonly sampledMemoryBytes: number | null;
   /**
    * How many `memory.current` readings succeeded, counted from 0 at start. It increases by one
-   * with each successful reading and never decreases. When it did not advance between two
-   * records, `sampledMemoryBytes` is the same old reading, not a new measurement: a failed
-   * reading keeps the previous value and leaves this count as it was.
+   * with each successful reading and never decreases. A zero reading is not a success: a running
+   * worker group always holds memory, so zero is not credible and changes neither value. When
+   * the count did not advance between two records, `sampledMemoryBytes` is the same old reading,
+   * not a new measurement: a failed reading keeps the previous value and leaves this count as it
+   * was. This count orders arrivals, not starts: a reading that started before a record and
+   * arrived after it advances it too. To ask for a reading that started after a moment, use the
+   * two start ordinals below.
    */
   readonly memorySampleOrdinal: number;
+  /**
+   * How many `memory.current` readings started, counted from 0. Take it once as a mark, for
+   * example when a load ends. A resident worker always sets it; it is optional only so that a
+   * record built elsewhere stays valid.
+   */
+  readonly memoryReadsStarted?: number;
+  /**
+   * The start ordinal of the reading that gave `sampledMemoryBytes`, or `null` before one. That
+   * reading started after a mark taken from `memoryReadsStarted` exactly when this is greater
+   * than the mark. Set with `memoryReadsStarted`.
+   */
+  readonly sampledMemoryReadOrdinal?: number | null;
   /** `memory.peak` of the worker group over its whole life. */
   readonly workerMemoryPeakBytes: number | null;
   /** Diagnostic only: the last heap value that the worker reported, or `null` when missing. */
@@ -186,10 +255,17 @@ interface ActiveOperation {
   readonly cpuBudget: number;
   readonly elapsedBudget: number;
   readonly baseline: number;
+  /** The operation asked for boundary diagnostics. */
+  readonly diagnostics: boolean;
+  readonly peakAtBegin: number | null;
+  readonly faultsAtBegin: MemoryFaults | null;
   readonly startedAt: number;
   phase: OperationPhase;
   cpu: number | null;
   memoryPeak: number | null;
+  memorySampleCount: number | null;
+  /** A `memory.current` reading started within this operation and has not arrived. */
+  sampling: boolean;
   heap: number | null;
   cancelAt: number | null;
   cancelAckMs: number | null;
@@ -233,6 +309,12 @@ export class ResidentWorker {
   #memoryPeak: number | null = null;
   #heap: number | null = null;
   #pidsMaxEvents: number | null = null;
+  /** How many `memory.current` readings started. Each one takes the next start ordinal. */
+  #memoryStarts = 0;
+  /** The start ordinal of the `memory.current` reading in flight, or `null`. */
+  #memoryInFlight: number | null = null;
+  /** The start ordinal of the reading that gave `#memory`, or `null` before one. */
+  #memoryFrom: number | null = null;
   #recycle: RecycleReason | null = null;
   #operations = 0;
   readonly #statuses = zeroCounts(OPERATION_STATUSES);
@@ -262,6 +344,10 @@ export class ResidentWorker {
     const hooks: ResidentHooks = {
       message: (m) => this.#message(m),
       tick: (r) => this.#tick(r),
+      memoryStart: () => this.#memoryStart(),
+      memoryEnd: (token, current, peak) => this.#memoryEnd(token, current, peak),
+      memoryMissed: () => this.#memoryMissed(),
+      pidsEnd: (count) => this.#pidsEnd(count),
       ended: (attribution, refusal, usage) => this.#ended(attribution, refusal, usage),
     };
     this.#run = makeRun(hooks);
@@ -281,7 +367,7 @@ export class ResidentWorker {
     return this.#state;
   }
 
-  /** A frozen copy of the current state. */
+  /** A frozen copy of the current state. Taking it changes nothing. */
   get record(): ResidentRecord {
     const op = this.#op;
     const released = this.#run.releasedAt;
@@ -297,6 +383,8 @@ export class ResidentWorker {
       idleMs: this.#idleSince === null ? null : Math.max(0, now - this.#idleSince),
       sampledMemoryBytes: this.#memory,
       memorySampleOrdinal: this.#memorySamples,
+      memoryReadsStarted: this.#memoryStarts,
+      sampledMemoryReadOrdinal: this.#memoryFrom,
       workerMemoryPeakBytes: this.#memoryPeak,
       heapReportedBytes: this.#heap,
       pidsMaxEvents: this.#pidsMaxEvents,
@@ -330,7 +418,8 @@ export class ResidentWorker {
       !isPositiveOrdinal(req.job) ||
       !isPositiveOrdinal(req.attempt) ||
       !validRemaining(req.cpuRemainingMicros) ||
-      !validRemaining(req.elapsedRemainingMs)
+      !validRemaining(req.elapsedRemainingMs) ||
+      (req.boundaryDiagnostics !== undefined && typeof req.boundaryDiagnostics !== 'boolean')
     ) {
       return err('job-invalid');
     }
@@ -346,12 +435,9 @@ export class ResidentWorker {
     if (opened !== null) return err(opened);
 
     this.#beginning = true;
-    let baseline: number | null;
-    try {
-      baseline = await this.#run.readCpu();
-    } catch {
-      baseline = null;
-    }
+    const diagnostics = req.boundaryDiagnostics === true;
+    const begin = await this.#readBoundary(diagnostics);
+    const baseline = begin.cpuMicros;
     this.#beginning = false;
     if ((this.#state as ResidentState) !== 'idle') {
       ledger.close(req.job, 0);
@@ -381,10 +467,15 @@ export class ResidentWorker {
       cpuBudget,
       elapsedBudget,
       baseline,
+      diagnostics,
+      peakAtBegin: begin.memoryPeakBytes,
+      faultsAtBegin: begin.faults,
       startedAt,
       phase: 'none',
       cpu: 0,
       memoryPeak: null,
+      memorySampleCount: 0,
+      sampling: false,
       heap: null,
       cancelAt: null,
       cancelAckMs: null,
@@ -519,15 +610,10 @@ export class ResidentWorker {
     status: OperationStatus,
     result: number | null
   ): Promise<void> {
-    let end: number | null;
-    try {
-      end = await this.#run.readCpu();
-    } catch {
-      end = null;
-    }
+    const end = await this.#readBoundary(op.diagnostics);
     if (this.#op !== op) return;
-    const cpu = end === null ? null : Math.max(0, end - op.baseline);
-    this.#settle(op, status, null, cpu, result);
+    const cpu = end.cpuMicros === null ? null : Math.max(0, end.cpuMicros - op.baseline);
+    this.#settle(op, status, null, cpu, result, end.memoryPeakBytes, end.faults);
     if (this.#state === 'busy') {
       this.#state = 'idle';
       this.#idleSince = this.#ctx.clock.now();
@@ -539,10 +625,18 @@ export class ResidentWorker {
     status: OperationStatus,
     kill: KillReason | null,
     cpu: number | null,
-    result: number | null
+    result: number | null,
+    peakAtEnd: number | null,
+    faultsAtEnd: MemoryFaults | null
   ): void {
     if (this.#op !== op) return;
     this.#op = null;
+    // A reading of this operation that has not arrived is missed: never a good zero count.
+    // Settlement never waits for it, and the reading reaches no operation when it arrives.
+    if (op.sampling) {
+      op.sampling = false;
+      op.memorySampleCount = null;
+    }
     // Without an end reading, charge the whole budget, so a retry never gets CPU back.
     const charged = cpu ?? op.cpuBudget;
     const jobCpu = this.#ctx.ledger.close(op.job, charged);
@@ -560,11 +654,89 @@ export class ResidentWorker {
       cancelAckMs: op.cancelAckMs,
       result,
       memoryPeakSampledBytes: op.memoryPeak,
+      memorySampleCount: op.memorySampleCount,
       heapReportedBytes: op.heap,
+      ...(op.diagnostics
+        ? {
+            memoryPeakAtBeginBytes: op.peakAtBegin,
+            memoryPeakAtEndBytes: peakAtEnd,
+            pageFaults: counterDelta(op.faultsAtBegin?.faults, faultsAtEnd?.faults),
+            majorPageFaults: counterDelta(op.faultsAtBegin?.majorFaults, faultsAtEnd?.majorFaults),
+          }
+        : {}),
     });
     this.#statuses[status] = Math.min(Number.MAX_SAFE_INTEGER, this.#statuses[status] + 1);
     this.#last = record;
     op.resolve(record);
+  }
+
+  /**
+   * The boundary readings of an operation. A failed read is unavailable, never a guess. A peak
+   * reading also refreshes the lifetime peak of the record.
+   */
+  async #readBoundary(diagnostics: boolean): Promise<BoundaryReading> {
+    let r: BoundaryReading;
+    try {
+      // An ordinary operation reads only the CPU counter: no diagnostic read can delay it.
+      r = diagnostics
+        ? await this.#run.readBoundary()
+        : { cpuMicros: await this.#run.readCpu(), memoryPeakBytes: null, faults: null };
+    } catch {
+      return { cpuMicros: null, memoryPeakBytes: null, faults: null };
+    }
+    if (r.memoryPeakBytes !== null)
+      this.#memoryPeak = Math.max(this.#memoryPeak ?? 0, r.memoryPeakBytes);
+    return r;
+  }
+
+  /** The token of a `memory.current` reading that starts now: the current operation, or 0. */
+  #memoryStart(): number {
+    const op = this.#op;
+    // A reading after the worker reported the end belongs to no operation.
+    this.#memoryStarts = Math.min(Number.MAX_SAFE_INTEGER, this.#memoryStarts + 1);
+    this.#memoryInFlight = this.#memoryStarts;
+    if (op === null || op.ending || op.sampling) return 0;
+    op.sampling = true;
+    return op.seq;
+  }
+
+  /**
+   * A `memory.current` reading arrived. The worker values take a credible value: a running worker
+   * group always holds memory, so a zero is a failed reading there, as an unreadable value is.
+   * `memory.peak` only rises: a late reading never replaces a newer, higher peak. The operation of
+   * the token takes the reading only while that operation has not settled.
+   */
+  #memoryEnd(token: number, current: number | null, peak: number | null): void {
+    const credible = current !== null && current > 0;
+    const from = this.#memoryInFlight;
+    this.#memoryInFlight = null;
+    if (this.#state !== 'stopping' && this.#state !== 'ended') {
+      if (credible) {
+        this.#memory = current;
+        this.#memorySamples = Math.min(Number.MAX_SAFE_INTEGER, this.#memorySamples + 1);
+        this.#memoryFrom = from;
+      }
+      if (peak !== null) this.#memoryPeak = Math.max(this.#memoryPeak ?? 0, peak);
+    }
+    const op = this.#op;
+    if (token === 0 || op === null || op.seq !== token || !op.sampling) return;
+    op.sampling = false;
+    if (!credible) op.memorySampleCount = null;
+    else {
+      if (op.memorySampleCount !== null) op.memorySampleCount += 1;
+      op.memoryPeak = Math.max(op.memoryPeak ?? 0, current);
+    }
+  }
+
+  /** A tick took no memory reading: missed for the operation that is current now. */
+  #memoryMissed(): void {
+    const op = this.#op;
+    if (op !== null && !op.ending) op.memorySampleCount = null;
+  }
+
+  /** A `pids.events` count arrived. The count only rises: a late reading never lowers it. */
+  #pidsEnd(count: number | null): void {
+    if (count !== null) this.#pidsMaxEvents = Math.max(this.#pidsMaxEvents ?? 0, count);
   }
 
   #tick(r: TickReadings): TickAction {
@@ -577,12 +749,7 @@ export class ResidentWorker {
 
   #decide(r: TickReadings): TickAction {
     if (r.cpuMicros !== null) this.#residentCpu = r.cpuMicros;
-    if (r.memoryBytes !== null) {
-      this.#memory = r.memoryBytes;
-      this.#memorySamples = Math.min(Number.MAX_SAFE_INTEGER, this.#memorySamples + 1);
-    }
-    if (r.memoryPeakBytes !== null) this.#memoryPeak = r.memoryPeakBytes;
-    if (r.pidsMaxEvents !== null) this.#pidsMaxEvents = r.pidsMaxEvents;
+    // Memory readings arrive through `#memoryEnd`, tied to the operation of their start.
     const b = this.#ctx.budgets;
     const released = this.#run.releasedAt ?? r.now;
     const lifetime = r.now - released;
@@ -595,7 +762,6 @@ export class ResidentWorker {
     const op = this.#op;
     if (op !== null) {
       if (r.cpuMicros !== null) op.cpu = Math.max(0, r.cpuMicros - op.baseline);
-      if (r.memoryBytes !== null) op.memoryPeak = Math.max(op.memoryPeak ?? 0, r.memoryBytes);
       if (op.cpu !== null && op.cpu >= op.cpuBudget) return { kill: 'cpu-budget' };
       if (r.now - op.startedAt >= op.elapsedBudget) return { kill: 'elapsed-budget' };
     }
@@ -644,8 +810,10 @@ export class ResidentWorker {
     if (this.#state !== 'ended') this.#state = 'stopping';
     if (usage !== null) {
       if (usage.cpuUsageMicros !== null) this.#residentCpu = usage.cpuUsageMicros;
-      if (usage.memoryPeakBytes !== null) this.#memoryPeak = usage.memoryPeakBytes;
-      if (usage.pidsMaxEvents !== null) this.#pidsMaxEvents = usage.pidsMaxEvents;
+      if (usage.memoryPeakBytes !== null)
+        this.#memoryPeak = Math.max(this.#memoryPeak ?? 0, usage.memoryPeakBytes);
+      if (usage.pidsMaxEvents !== null)
+        this.#pidsMaxEvents = Math.max(this.#pidsMaxEvents ?? 0, usage.pidsMaxEvents);
     }
     if (this.#proof === null) {
       this.#resolveReady(err(refusal ?? 'gate-not-ready'));
@@ -658,10 +826,21 @@ export class ResidentWorker {
       const end = usage?.cpuUsageMicros ?? null;
       const cpu = end === null ? null : Math.max(0, end - op.baseline);
       const kill = this.#run.record.kill;
-      this.#settle(op, operationStatus(attribution, kill), kill, cpu, null);
+      // No `memory.stat` read at exit: the fault counts of a lost operation are unavailable.
+      const peak = usage?.memoryPeakBytes ?? null;
+      this.#settle(op, operationStatus(attribution, kill), kill, cpu, null, peak, null);
     }
     this.#cancels = [];
   }
+}
+
+/**
+ * The growth of a cumulative counter between two readings, or `null` when either reading is
+ * missing or the counter went down: a counter that goes down was not one group over one window.
+ */
+function counterDelta(begin: number | undefined, end: number | undefined): number | null {
+  if (begin === undefined || end === undefined || end < begin) return null;
+  return end - begin;
 }
 
 /** How an operation ends when its worker ended first. Supervisor evidence only. */

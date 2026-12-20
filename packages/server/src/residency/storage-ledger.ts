@@ -235,9 +235,12 @@ export class StorageLedger {
     return { ok: true, value: undefined };
   }
 
-  /** SHA-256 of an extent, read back from the store in bounded chunks. Pins the region. */
-  digest(res: Reservation, extent: Extent): Promise<LedgerResult<string>> {
-    return this.#pinned([res], () => this.#digest(res, extent));
+  /**
+   * SHA-256 of an extent, read back from the store in bounded chunks. Pins the region. `stop` is
+   * checked before each read: true ends the digest with `checkpoint-failed` and no further read.
+   */
+  digest(res: Reservation, extent: Extent, stop?: () => boolean): Promise<LedgerResult<string>> {
+    return this.#pinned([res], () => this.#digest(res, extent, stop));
   }
 
   /**
@@ -378,13 +381,18 @@ export class StorageLedger {
     return op;
   }
 
-  async #digest(res: Reservation, extent: Extent): Promise<LedgerResult<string>> {
+  async #digest(
+    res: Reservation,
+    extent: Extent,
+    stop?: () => boolean
+  ): Promise<LedgerResult<string>> {
     if (!this.#inside(res, extent)) return { ok: false, reason: 'read-outside-region' };
     const hash = createHash('sha256');
     const buf = new Uint8Array(Math.min(this.chunkBytes, Math.max(1, extent.length)));
     try {
       for (let at = 0; at < extent.length;) {
         if (!this.live(res)) return this.#staleOp();
+        if (stop !== undefined && stop()) return { ok: false, reason: 'checkpoint-failed' };
         const n = Math.min(buf.byteLength, extent.length - at);
         const view = buf.subarray(0, n);
         await this.store.read(res.region, extent.offset + at, view);

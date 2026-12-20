@@ -353,6 +353,7 @@ describe('elapsed budget with queue wait', () => {
       const input = {
         queue: 'edit' as const,
         revision: 1,
+        tag: '',
         cpuMicros: 0,
         elapsedMs: 0,
         chargedThroughMs: 0,

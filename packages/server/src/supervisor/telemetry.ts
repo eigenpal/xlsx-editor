@@ -10,6 +10,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * payload byte. A sink that throws is counted and ignored, so diagnostics cannot delay
  * cancellation, cleanup or reclamation. Counters never drive enforcement.
  */
+import type { OpenCounts } from '../workbook/protocol';
 import type { EndCause } from '../admission/codes';
 import type { RefusalReason } from '../admission/codes';
 import type { ResidencyReason } from '../residency/types';
@@ -27,6 +28,15 @@ import {
 } from './codes';
 
 export type SupervisorEvent =
+  | {
+      readonly kind: 'workbook-opened';
+      readonly atMs: number;
+      readonly worker: number;
+      readonly mode: 'new' | 'restore' | 'recover';
+      /** Fixed counts for one open. Temporary bytes account the framed input, inflated
+       * entries and largest XML decode buffer. The outside memory peak is separate. */
+      readonly work: Readonly<OpenCounts & { readonly temporaryBytes: number }>;
+    }
   | {
       readonly kind: 'refused';
       readonly atMs: number;
@@ -59,6 +69,14 @@ export type SupervisorEvent =
       readonly elapsedMs: number | null;
       readonly replyBytes: number;
       readonly peakMemoryBytes: number | null;
+      /** Completed samples during this operation, or null if a reading was lost. */
+      readonly memorySampleCount?: number | null;
+      /** Worker group readings before and after the operation, if available. */
+      readonly memoryPeakAtBeginBytes?: number | null;
+      readonly memoryPeakAtEndBytes?: number | null;
+      /** Page fault deltas, or null if either reading was unavailable. */
+      readonly pageFaults?: number | null;
+      readonly majorPageFaults?: number | null;
     }
   | {
       readonly kind: 'job-ended';
@@ -79,7 +97,7 @@ export type SupervisorEvent =
       readonly attribution: ExitAttribution | 'refused' | 'none';
       readonly cleanup: CleanupCode;
       /** The limit that admission charged: `none` unless an outside event proved it. */
-      readonly limit: 'none' | 'memory' | 'cpu';
+      readonly limit: 'none' | 'memory' | 'cpu' | 'elapsed';
       /** An outside observation of `pids.max` events. Never a cause by itself. */
       readonly pidsEvents: number | null;
       /** Outside readings. `null` when unavailable, never zero for missing. */
@@ -123,6 +141,12 @@ export const EVENT_COUNTERS = [
   'replyBytesWithheld',
   'observerFailures',
   'sinkFailures',
+  'inputBytes',
+  'opens',
+  'opensFailed',
+  'views',
+  'viewCells',
+  'repliesInvalid',
 ] as const;
 export type EventCounter = (typeof EVENT_COUNTERS)[number];
 

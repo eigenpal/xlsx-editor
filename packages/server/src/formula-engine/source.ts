@@ -94,6 +94,13 @@ export interface CellSource {
   ): Iterable<{ readonly row: number; readonly col: number; readonly input: SourceCell }>;
   name(key: string, scope: SheetId | null): NameInput | undefined;
   formulas(): Iterable<FormulaCell>;
+  /**
+   * The code units that the next read of a cell processes before it gives the cell: the text of
+   * a formula that the source makes on that read, such as the master formula that it moves to a
+   * shared child (18.3.1.40). 0 or absent for a cell with no such work, and after that read. The
+   * engine charges these units before it reads the cell, whatever the read gives.
+   */
+  pendingCodeUnits?(sheet: SheetId, row: number, col: number): number;
 }
 
 /** Whether a cell is inside an area. */

@@ -94,7 +94,7 @@ export type QueueKind = 'calculation' | 'edit';
 export type WorkTrust = 'untrusted' | 'trusted-synthetic';
 
 /** The independent limit event that isolation observed for a lost worker, if any. */
-export type LimitEvent = 'none' | 'memory' | 'cpu' | 'pids';
+export type LimitEvent = 'none' | 'memory' | 'cpu' | 'pids' | 'elapsed';
 
 export function isPositiveId(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;

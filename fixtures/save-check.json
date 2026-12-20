@@ -191,6 +191,16 @@
         "result": "verified"
       }
     },
+    "items-manual": {
+      "saved": {
+        "sha256": "4b249068659c9ee0495774eb2d93ec7235c18d29751df372824d16e024b435aa",
+        "result": "verified"
+      },
+      "edited": {
+        "sha256": "53ad8b8fe7d5cdf570e32dfe2d1abfd0e3ff7b31a0bea46bb0618e474d4b11eb",
+        "result": "verified"
+      }
+    },
     "macro-enabled": {
       "saved": {
         "sha256": "8ecdb811487a57fa3498a126a06b886bdd56b961bdcfb3173bd95cd683e9c3fd",

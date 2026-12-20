@@ -27,6 +27,7 @@ import {
 } from '@eigenpal/ooxml-core';
 import { NS } from './namespaces.ts';
 import { deriveKind } from './node-kinds.ts';
+import { type ParseCounter, type ParseTally, tallyOf } from './parse-tally.ts';
 import {
   isNcName,
   namespaceBindingError,
@@ -109,7 +110,7 @@ class TreeBuildError extends Error {
 
 /** Parse one XML part into the canonical tree. Never throws: the bytes are untrusted. */
 export function parseXmlPart(partName: string, xml: string, limits?: XmlLimits): XmlPartResult {
-  const steps = parseReadSteps(partName, readXml(xml, limits), false);
+  const steps = parseReadSteps(partName, readXml(xml, limits), false, tallyOf(limits));
   for (;;) {
     const next = steps.next();
     if (next.done) return next.value;
@@ -141,19 +142,23 @@ export function* parseXmlPartSteps(
   const fast = yield* fastReadXmlSteps(xml, sized.maxElements, READ_STEP_CHARS);
   const read: XmlResult = fast !== null ? { ok: true, nodes: fast } : readXmlBounded(xml, limits);
   yield;
-  return yield* parseReadSteps(partName, read, true);
+  return yield* parseReadSteps(partName, read, true, tallyOf(limits));
 }
 
-/** The tree of one read part. `stepped` yields while it builds a wide element. */
+/**
+ * The tree of one read part. `stepped` yields while it builds a wide element. `tally`, when a
+ * counted package read asks for it, counts the elements and typed cells as they are built.
+ */
 function* parseReadSteps(
   partName: string,
   read: XmlResult,
-  stepped: boolean
+  stepped: boolean,
+  tally: ParseTally | undefined
 ): Generator<void, XmlPartResult> {
   if (!read.ok) return { ok: false, reason: read.reason };
   const roots = read.nodes.filter((n) => n.type === 'element');
   if (roots.length !== 1 || roots[0].type !== 'element') return { ok: false, reason: 'no-root' };
-  const counter = { next: 1 };
+  const counter: ParseCounter = tally === undefined ? { next: 1 } : { next: 1, tally };
   const scope = new Map([['xml', NS.xml]]);
   try {
     const root = stepped
@@ -186,7 +191,7 @@ function build(
   node: XmlElementNode,
   scope: ReadonlyMap<string, string>,
   parentKind: NodeKind | null,
-  counter: { next: number }
+  counter: ParseCounter
 ): Element {
   const opened = openElement(node, scope, parentKind, counter);
   const children: Node[] = [];
@@ -216,7 +221,7 @@ function* buildSteps(
   node: XmlElementNode,
   scope: ReadonlyMap<string, string>,
   parentKind: NodeKind | null,
-  counter: { next: number }
+  counter: ParseCounter
 ): Generator<void, Element> {
   const opened = openElement(node, scope, parentKind, counter);
   const children: Node[] = [];
@@ -233,7 +238,7 @@ function* buildSteps(
 }
 
 /** Adds a text node, unless it is white space where text is not significant. */
-function pushText(out: Node[], value: string, keep: boolean, counter: { next: number }): void {
+function pushText(out: Node[], value: string, keep: boolean, counter: ParseCounter): void {
   if (!keep && value.trim() === '') return;
   out.push({ type: 'text', id: `n${counter.next++}`, value });
 }
@@ -242,7 +247,7 @@ function openElement(
   node: XmlElementNode,
   scope: ReadonlyMap<string, string>,
   parentKind: NodeKind | null,
-  counter: { next: number }
+  counter: ParseCounter
 ): OpenedElement {
   const nsDecls: NamespaceDecl[] = [];
   let local = scope;
@@ -292,6 +297,11 @@ function openElement(
   }
   const { kind, childContext } = deriveKind(ns ?? '', localName, parentKind);
   const id = `n${counter.next++}`;
+  const tally = counter.tally;
+  if (tally !== undefined) {
+    tally.elements += 1;
+    if (kind === 'cell') tally.cells += 1;
+  }
   return {
     head: {
       type: 'element',

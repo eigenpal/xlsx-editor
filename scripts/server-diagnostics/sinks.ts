@@ -37,13 +37,26 @@
 //   that exist: `memory-peak` (the group high-water mark), `worker-cpu` and `pids-observed`. A
 //   pids observation is never a cause, so it is only an observation.
 // - `reclaim-confirmed`: `reclaim` with the count of workers.
+// - `workbook-opened`: `workbook-open` with the mode and the worker, then one `open-work` for each
+//   key of `OPEN_WORK_KEYS`, in that order, with its count. The sink checks the whole event first:
+//   a mode outside `OPEN_MODES`, a worker that is not a positive ordinal, or work that is not
+//   exactly those keys, each a whole count, makes the event unreadable and writes no other record.
+//   The counts are numbers only: no package entry, part name or text crosses. The reconciliation
+//   checks the counts against each other (`open-work-incomplete`, `open-work-mismatch`).
+//
+// - The writer events `journal-appended`, `writer-answered`, `save-ended` and `writer-replayed`
+//   (`writer-trace.ts`, `mapWriterEvent`): the writer records of author `supervisor`. An event of
+//   that kind with another shape is unreadable.
 //
 // A residency event (`residency/manager-types.ts`, `ResidencyEvent`) becomes one
 // `residency-step` with the step, the action and the charged storage bytes, and for the step
 // `refused`, one `refuse` record with the residency reason.
 
 import { DIAGNOSTIC_LIMITS, type EventKind } from './catalog.ts';
+import { OPEN_MODES, OPEN_WORK_KEYS, type OpenWorkKey } from './codes.ts';
+import { isPositiveId } from './namespace.ts';
 import type { EventInput, Recorder } from './recorder.ts';
+import { mapWriterEvent, writerRecords } from './writer-trace.ts';
 
 export interface SinkStats {
   /** Events read and mapped. */
@@ -77,6 +90,25 @@ const isCount = (v: unknown): v is number =>
 /** A string field, or `undefined` for any other value. Codes are checked by the recorder. */
 const code = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 
+/**
+ * The work of a `workbook-opened` event: exactly the keys of `OPEN_WORK_KEYS`, each read once and
+ * each a whole count. Any other shape gives null, so an extra or a missing key never reaches a
+ * record. A getter or proxy that throws is caught by the sink.
+ */
+function openWork(value: unknown): Readonly<Record<OpenWorkKey, number>> | null {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
+  const keys: readonly string[] = Object.keys(value);
+  const known: readonly string[] = OPEN_WORK_KEYS;
+  if (keys.length !== known.length || !keys.every((k) => known.includes(k))) return null;
+  const work = Object.create(null) as Record<OpenWorkKey, number>;
+  for (const key of OPEN_WORK_KEYS) {
+    const n = field(value, key);
+    if (!isCount(n)) return null;
+    work[key] = n;
+  }
+  return work;
+}
+
 /** One malformed record: refused by the recorder, counted, and never echoing the input. */
 const UNREADABLE: EventInput = Object.freeze({ author: 'harness', kind: 'refuse', code: null });
 
@@ -102,6 +134,7 @@ function counting(recorder: Recorder): {
 export function supervisorSink<E = unknown>(recorder: Recorder): DiagnosticSink<E> {
   const out = counting(recorder);
   const open = new Map<number, { job: number; attempt: unknown; command: unknown }>();
+  const writer = writerRecords(recorder, 'supervisor');
   const write = (kind: EventKind, rest: Omit<EventInput, 'author' | 'kind'>): void =>
     out.write({ author: 'supervisor', kind, ...rest });
 
@@ -149,6 +182,25 @@ export function supervisorSink<E = unknown>(recorder: Recorder): DiagnosticSink<
         const cpu = field(event, 'cpuMicros');
         const peak = field(event, 'peakMemoryBytes');
         const elapsed = field(event, 'elapsedMs');
+        if (op === 0 && field(event, 'end') === 'not-started') {
+          // No execution means no operation ordinal and no elapsed reading.
+          const job = field(event, 'job');
+          if (
+            !isCount(job) ||
+            !isPositiveId(worker) ||
+            cpu !== null ||
+            elapsed !== null ||
+            peak !== null ||
+            field(event, 'replyBytes') !== 0
+          )
+            return false;
+          write('operation-skipped', {
+            code: code(field(event, 'command')) ?? null,
+            worker,
+            job: job || undefined,
+          });
+          return true;
+        }
         write('operation-end', {
           code: code(field(event, 'end')) ?? null,
           operation: op,
@@ -212,8 +264,26 @@ export function supervisorSink<E = unknown>(recorder: Recorder): DiagnosticSink<
       case 'reclaim-confirmed':
         write('reclaim', { value: field(event, 'workers') as number });
         return true;
+      case 'workbook-opened': {
+        const worker = field(event, 'worker');
+        const mode = code(field(event, 'mode'));
+        const work = openWork(field(event, 'work'));
+        const modes: readonly string[] = OPEN_MODES;
+        if (!isPositiveId(worker) || mode === undefined || !modes.includes(mode) || work === null)
+          return false;
+        const writer = field(event, 'writer');
+        const revision = field(event, 'revision');
+        if (writer !== undefined && (!isPositiveId(writer) || !isPositiveId(revision)))
+          return false;
+        write('workbook-open', { code: mode, worker, session: writer });
+        for (const key of OPEN_WORK_KEYS)
+          write('open-work', { code: key, worker, value: work[key] });
+        if (writer !== undefined)
+          write('writer-open', { code: mode, worker, session: writer, value: revision as number });
+        return true;
+      }
       default:
-        return false;
+        return mapWriterEvent(writer, event) === true;
     }
   };
 

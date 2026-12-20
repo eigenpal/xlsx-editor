@@ -18,6 +18,9 @@ import type { MaintenanceDeps } from './maintenance';
 import { SaveCoordinator, type SaveServices } from './save-coordinator';
 import type { SaveRequest, SaveResult } from './save-types';
 import type { Resident } from './supervisor-types';
+import type { SupervisorEvent, WriterScope } from './telemetry';
+import type { DeliveryObservation } from './save-delivery';
+import type { WriteObservation } from './writer-observations';
 import { gateAllows, releaseLease, type Transitions } from './wiring';
 import { copyChunk } from './workbook-io';
 import { confirmJournalWrite } from './writer-confirm';
@@ -38,6 +41,12 @@ export interface WriterPort extends PreparePort, SaveServices {
   /** A planned stop of a sound worker that holds a prepared edit that will not be committed. */
   discard(resident: Resident): void;
   maintenance(resident: Resident): MaintenanceDeps;
+  /**
+   * Gives one diagnostic event to the supervisor telemetry. It never throws and never waits, and
+   * nothing here reads its effect: an observer cannot change an answer or a cleanup.
+   */
+  observing(): boolean;
+  observe(event: SupervisorEvent, fromObserver?: boolean): void;
 }
 
 const failed = { ok: false, reason: 'write-failed' } as const;
@@ -47,6 +56,7 @@ const invalid = { ok: false, reason: 'invalid-command' } as const;
 
 export class WriterCoordinator {
   readonly #p: WriterPort;
+  #action = 0;
   readonly #saves: SaveCoordinator;
   readonly #running = new Map<number, Promise<WriteResult>>();
 
@@ -59,8 +69,69 @@ export class WriterCoordinator {
     return this.#running.has(session) || this.#saves.busy(session);
   }
 
-  save(input: SaveRequest): Promise<SaveResult> {
-    return this.#saves.save(input, (session) => this.#running.has(session));
+  /** The save of `supervisor.save`, with one `save-ended` event when it ends. */
+  async save(input: SaveRequest): Promise<SaveResult> {
+    const action = ++this.#action;
+    const fromObserver = this.#p.observing();
+    // A close can release an unpublished delivery before save() returns.
+    let early: DeliveryObservation | undefined;
+    let published = false;
+    const observation = {
+      writer: null as number | null,
+      observe: (result: DeliveryObservation) => {
+        if (!published) {
+          early = result;
+          return;
+        }
+        this.#p.observe(
+          {
+            kind: 'delivery-ended',
+            atMs: this.#p.clock.now(),
+            action,
+            writer: observation.writer,
+            ...result,
+          },
+          fromObserver
+        );
+      },
+    };
+    const result = await this.#saves.save(
+      input,
+      (session) => this.#running.has(session),
+      observation
+    );
+    published = result.ok;
+    this.#saveEnded(result, { writer: observation.writer, action }, fromObserver);
+    if (result.ok && early) observation.observe(early);
+    return result;
+  }
+
+  /** One `save-ended` event: the fenced header of a copy, or the fixed refusal. */
+  #saveEnded(result: SaveResult, scope: WriterScope, fromObserver: boolean): void {
+    try {
+      const atMs = this.#p.clock.now();
+      if (result.ok) {
+        const { revision, bytes, caches } = result.header;
+        this.#p.observe(
+          { kind: 'save-ended', ...scope, atMs, outcome: 'saved', revision, bytes, caches },
+          fromObserver
+        );
+      } else
+        this.#p.observe(
+          {
+            kind: 'save-ended',
+            ...scope,
+            atMs,
+            outcome: result.reason,
+            revision: null,
+            bytes: null,
+            caches: null,
+          },
+          fromObserver
+        );
+    } catch {
+      // A diagnostic never changes a result.
+    }
   }
 
   cancelSaves(session?: number): void {
@@ -74,6 +145,20 @@ export class WriterCoordinator {
   }
 
   async write(requestInput: WriteRequest): Promise<WriteResult> {
+    const trace: WriteObservation = {
+      action: ++this.#action,
+      fromObserver: this.#p.observing(),
+      writer: null,
+      worker: null,
+      job: null,
+      origin: null,
+    };
+    const result = await this.#run(requestInput, trace);
+    this.#answered(trace, result);
+    return result;
+  }
+
+  async #run(requestInput: WriteRequest, trace: WriteObservation): Promise<WriteResult> {
     let input: WriteRequest;
     try {
       // Snapshot host fields before looking up a worker. Getter code can close it.
@@ -116,6 +201,7 @@ export class WriterCoordinator {
     }
     const { session } = input;
     const port = this.#p;
+    trace.writer = port.storage.observations(session);
     if (port.sealed()) return { ok: false, reason: 'closed' };
     if (this.busy(session) || port.closing(session) || port.busy(session))
       return { ok: false, reason: 'session-busy' };
@@ -131,16 +217,111 @@ export class WriterCoordinator {
     if (!lease.ok) return { ok: false, reason: 'work-limit' };
     // Install the lock before a callback, even a synchronous refusal or a close.
     const action = Promise.resolve()
-      .then(() => this.#execute(input, resident))
+      .then(() => {
+        trace.worker = resident.worker;
+        this.#started(trace);
+        return this.#execute(input, resident, trace);
+      })
       .finally(() => {
         releaseLease(lease.value, port.transitions);
         this.#running.delete(session);
       });
     this.#running.set(session, action);
+    // The answer event runs after the lock and the lease are released: an observer that calls
+    // back in sees the session as the host does.
     return action;
   }
 
-  async #execute(input: WriteRequest, resident: Resident): Promise<WriteResult> {
+  #started(trace: WriteObservation): void {
+    this.#p.observe(
+      {
+        kind: 'writer-attempt',
+        atMs: this.#p.clock.now(),
+        worker: trace.worker,
+        action: trace.action,
+        writer: trace.writer?.ordinal ?? null,
+      },
+      trace.fromObserver
+    );
+  }
+
+  /**
+   * One `writer-answered` event for an `ok` result: fixed codes and revisions only. The request
+   * id, the digest, the record and the selection stay here.
+   */
+  #answered(trace: WriteObservation, result: WriteResult): void {
+    try {
+      const { worker, job, origin, action } = trace;
+      const writer = trace.writer?.ordinal ?? null;
+      // A call refused before it took the writer lock still has a distinct attempt.
+      if (worker === null) this.#started(trace);
+      if (!result.ok) {
+        this.#p.observe(
+          {
+            kind: 'writer-stopped',
+            atMs: this.#p.clock.now(),
+            writer,
+            action,
+            job,
+            reason: result.reason,
+          },
+          trace.fromObserver
+        );
+        return;
+      }
+      if (worker === null) return;
+      const a = result.answer;
+      const atMs = this.#p.clock.now();
+      if (a.kind === 'refused') {
+        this.#p.observe(
+          {
+            kind: 'writer-answered',
+            action,
+            writer,
+            job,
+            origin,
+            atMs,
+            worker,
+            command: 'none',
+            answer: 'refused',
+            outcome: 'none',
+            revision: a.revision,
+            history: 'none',
+            code: a.code,
+          },
+          trace.fromObserver
+        );
+        return;
+      }
+      const committed = a.kind === 'committed';
+      this.#p.observe(
+        {
+          kind: 'writer-answered',
+          action,
+          writer,
+          job,
+          origin,
+          atMs,
+          worker,
+          command: a.receipt.kind,
+          answer: committed ? 'committed' : 'duplicate',
+          outcome: committed ? a.receipt.outcome : 'none',
+          revision: a.receipt.revision,
+          history: committed ? a.change.history : 'none',
+          code: 'none',
+        },
+        trace.fromObserver
+      );
+    } catch {
+      // A diagnostic never changes a result.
+    }
+  }
+
+  async #execute(
+    input: WriteRequest,
+    resident: Resident,
+    trace: WriteObservation
+  ): Promise<WriteResult> {
     const port = this.#p;
     const { session } = input;
     const summary = resident.summary;
@@ -177,7 +358,7 @@ export class WriterCoordinator {
       // A prepared edit lives on the worker until confirmed. Discard that worker on any
       // uncertain answer. Even a failed transport can have left a private edit pending.
       retire = true;
-      const result = await prepareWrite(port, input, summary.revision, active);
+      const result = await prepareWrite(port, input, summary.revision, active, trace);
       if (!result.ok) {
         retire = result.started;
         discard = result.reason === 'aborted';
@@ -223,6 +404,7 @@ export class WriterCoordinator {
         )
           return failed;
         retire = false;
+        trace.origin = trace.writer?.origin(receipt.requestId) ?? null;
         return active() ? { ok: true, answer, summary } : aborted;
       }
       if (receipt.baseRevision !== summary.revision) return failed;
@@ -267,6 +449,28 @@ export class WriterCoordinator {
       } finally {
         delete resident.pendingSync;
         finish();
+      }
+      // The frame is durable whatever follows: a lost confirm leaves a frame with no answer.
+      if (commit.kind === 'durable') {
+        trace.origin = trace.writer?.append(receipt.requestId, trace.action) ?? null;
+        port.observe(
+          {
+            kind: 'journal-appended',
+            writer: trace.writer?.ordinal ?? null,
+            action: trace.action,
+            origin: trace.origin,
+            job: trace.job,
+            command: receipt.kind,
+            outcome: receipt.outcome,
+            history: answer.change.history,
+            atMs: port.clock.now(),
+            worker: resident.worker,
+            revision: commit.revision,
+            sequence: commit.sequence,
+            bytes,
+          },
+          trace.fromObserver
+        );
       }
       if (commit.kind === 'refused') {
         // The journal refuses capacity before the first byte: nothing was written.

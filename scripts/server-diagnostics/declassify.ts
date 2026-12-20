@@ -34,6 +34,7 @@ import {
 import type { LossMarker } from './recorder.ts';
 import type { Reconciliation } from './reconcile.ts';
 import type { SinkStats } from './sinks.ts';
+import { WRITER_SOURCES } from './writer-trace.ts';
 
 /** A closed schema. */
 export type Schema =
@@ -365,6 +366,38 @@ export function exportSchema(specs: ExportSpecs): Schema {
           workerInterrupted: count,
           workerElapsedMaxMs: { t: 'nullable', of: { t: 'ms' } },
           workerWorkUnits: count,
+          opens: count,
+          writerWork: {
+            t: 'nullable',
+            of: {
+              t: 'object',
+              fields: {
+                attempts: count,
+                stopped: count,
+                mutations: count,
+                noOps: count,
+                delivered: count,
+                interrupted: count,
+                bytes: count,
+                released: count,
+              },
+            },
+          },
+          writer: {
+            t: 'object',
+            fields: {
+              source: code(WRITER_SOURCES),
+              accepted: count,
+              noOps: count,
+              duplicates: count,
+              refusals: count,
+              appends: count,
+              saved: count,
+              saveRefusals: count,
+              replays: count,
+              losses: count,
+            },
+          },
         },
       },
       projections: {

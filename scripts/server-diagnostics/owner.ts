@@ -68,6 +68,10 @@ function sumCounts(record: unknown): number | null {
  *   with `worker-lost`, `savesQueued` with `save-queued`, `savesGranted` with `save-acquired`, and
  *   the refusals with `refused`. The gate never delivers a `reentrant` refusal: the owner refuses
  *   it while the sink runs.
+ * - Writer (`telemetry.ts`): `journalAppends` with `journal-appended` (`journal-append`), each
+ *   answer counter with `writer-answered` (`edit-receipt` of that code), `saves` and `savesSaved`
+ *   with `save-ended` (`save-copy`, and of code `saved`), and `replays` with `writer-replayed`
+ *   (`writer-replay`).
  * - Undelivered: the supervisor's `observerFailures` and residency's `diagnosticFailures`.
  * - Workers: the supervisor's `launches` less `launchRefused` (the workers that it created), and
  *   its `residents` gauge (the workers not yet retired).
@@ -97,6 +101,26 @@ export function ownerEvidence(
       of('preempt', null, supervisor('preemptions')),
       ...perCode('retire', RETIRE_CAUSES, at(counters, 'supervisor', 'retires')),
       ...perCode('operation-end', OPERATION_ENDS, at(counters, 'supervisor', 'operationEnds')),
+      // The writer counters move with one writer event each (`telemetry.ts`, `emit`).
+      of('workbook-open', null, supervisor('opens')),
+      of('writer-checkpoint', 'durable', supervisor('checkpointsDurable')),
+      of('writer-checkpoint', 'failed', supervisor('checkpointsFailed')),
+      of('write-attempt', null, supervisor('writeAttempts')),
+      of('write-stopped', null, supervisor('writesStopped')),
+      of('journal-effect', null, supervisor('journalAppends')),
+      of('copy-delivery', null, supervisor('deliveriesEnded')),
+      of('copy-release', null, supervisor('deliveriesEnded')),
+      of('copy-delivery', 'delivered', supervisor('deliveredCopies')),
+      of('save-meta', null, supervisor('savesSaved')),
+      of('replay-commands', null, supervisor('replayedCommands')),
+      of('journal-append', null, supervisor('journalAppends')),
+      of('edit-receipt', 'accepted', supervisor('writesAccepted')),
+      of('edit-receipt', 'no-op', supervisor('writesNoOp')),
+      of('edit-receipt', 'duplicate', supervisor('writesDuplicate')),
+      of('edit-receipt', 'refused', supervisor('writesRefused')),
+      of('save-copy', null, supervisor('saves')),
+      of('save-copy', 'saved', supervisor('savesSaved')),
+      of('writer-replay', null, supervisor('replays')),
       of('residency-step', null, residency('diagnosticEvents')),
       of('residency-step', 'launch-begin', residency('launches')),
       of('residency-step', 'evict-begin', residency('evictionsStarted')),

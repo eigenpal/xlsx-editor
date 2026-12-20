@@ -175,6 +175,20 @@ export const STUDY_KINDS = Object.freeze({
     testMeter: false,
     timeoutMs: 600_000,
   } satisfies AvailableStudyKind),
+  // Manual calculation and recovery share a profile, a payload and one sealed report.
+  quantity: Object.freeze({
+    available: true,
+    supervisor: 'scripts/server-quantity/study.ts',
+    payload: 'packages/server/src/supervisor/payload-writer.ts',
+    profileModule: 'scripts/server-calculation/profile.ts',
+    catalogModule: 'scripts/server-quantity/cases.ts',
+    profileId: 'server-calculation/open-read/1',
+    evidenceSchema: 'server-quantity-evidence/1',
+    cases: Object.freeze(['quantity-manual', 'quantity-recover']),
+    completeCases: true,
+    testMeter: false,
+    timeoutMs: 600_000,
+  } satisfies AvailableStudyKind),
 });
 export type StudyKind = keyof typeof STUDY_KINDS;
 
@@ -183,7 +197,11 @@ export type StudyKind = keyof typeof STUDY_KINDS;
  * (`evidenceSha256`). Their acceptance compares it with the evidence file, so a report never
  * stands for the evidence of another run of the same build.
  */
-export const SEALED_EVIDENCE_KINDS: readonly StudyKind[] = Object.freeze(['workbook', 'writer']);
+export const SEALED_EVIDENCE_KINDS: readonly StudyKind[] = Object.freeze([
+  'workbook',
+  'writer',
+  'quantity',
+]);
 
 export const isStudyKind = (name: unknown): name is StudyKind =>
   typeof name === 'string' && Object.prototype.hasOwnProperty.call(STUDY_KINDS, name);

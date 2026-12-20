@@ -40,6 +40,7 @@ const OP_NAMES: { readonly [K in HistoryOp['op']]: 'op' | 'inverse' } = {
   renameTableColumn: 'op',
   convertTableToRange: 'op',
   deleteTable: 'op',
+  sortTable: 'op',
   restoreRow: 'inverse',
   restoreStyles: 'inverse',
   restoreParts: 'inverse',

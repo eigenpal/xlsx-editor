@@ -28,6 +28,14 @@ const tableEditWork = {
    * each column that holds a cell before or after the edit, in the header row of a table.
    */
   guardHeaderCells: 0,
+  /** Records that a sort ordered, key cells that it read, and comparisons that it made. */
+  sortRecords: 0,
+  sortKeyCells: 0,
+  sortComparisons: 0,
+  /** Formula texts that a sort checked for references to the records. */
+  sortReferenceTexts: 0,
+  /** Rows that a sort moved to another position. */
+  sortRowsMoved: 0,
 };
 
 /** The name of one table edit work counter. */

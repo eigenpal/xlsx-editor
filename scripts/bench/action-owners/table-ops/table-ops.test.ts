@@ -25,6 +25,7 @@ import {
   GUARD_ROWS,
   LOCK_BOOK,
   LOCK_SHEET,
+  MOVED,
   NAME,
   NAMES_SHEET,
   RANGE_SITE,
@@ -32,6 +33,11 @@ import {
   REFS_SHEET,
   RESOLVE,
   SITES,
+  SORT_BOOK,
+  SORT_KEYS,
+  SORT_MOVE,
+  SORT_SCAN,
+  SORT_STRINGS,
   STAGE,
 } from './sites.ts';
 
@@ -90,6 +96,7 @@ describe('table op checks', () => {
       'rename-column',
       'convert',
       'delete',
+      'sort',
     ]) {
       const mine = CHECK_IDS.filter((k) => k.startsWith(`table-ops.${op}.`));
       expect(mine.some((k) => 'tables' in (caseOf(k).expected.result as object))).toBe(true);
@@ -123,6 +130,14 @@ describe('table op checks', () => {
       expect([...s!.adapters]).toEqual([...SITES[id]!.adapters]);
       expect([...s!.states]).toEqual([...SITES[id]!.states]);
     }
+  });
+
+  test('only the second sheet index read of sortRecords goes through moved', () => {
+    const direct = [SORT_BOOK, SORT_KEYS, SORT_STRINGS, SORT_SCAN, MOVED];
+    for (const id of direct) expect(head.consumers.find((c) => c.id === id)?.via).toEqual([]);
+    expect(head.consumers.find((c) => c.id === SORT_MOVE)?.via).toEqual([
+      'packages/core/src/store/table-edit/sort.ts#moved',
+    ]);
   });
 
   test('the records are the same on each run, and every check is in the allowlist', () => {

@@ -54,6 +54,18 @@ export const TABLE_FEATURES: readonly SupportFeature[] = [
     },
   },
   {
+    id: 'editing.table-sort',
+    name: 'Table sort',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'The workbook store sorts complete records by up to 64 stored value columns. Blank keys sort last. Cells, row heights and hidden flags move together. Headers and totals stay in place. The store saves the sort state and supports undo and redo. It refuses formula keys, active filters, uncertain references and operations that could discard metadata. Connected commands, toolbar controls, custom lists, colors and icons are outside this subset.',
+    docsLink: '/docs/table-editing',
+    evidence: {
+      tests: [`${CORE}/store/__tests__/table-edit-sort.test.ts`],
+    },
+  },
+  {
     id: 'save.pivot-tables',
     name: 'Pivot tables',
     category: 'save',

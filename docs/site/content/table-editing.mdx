@@ -11,7 +11,12 @@ Pass a `TableOp` to `WorkbookDocumentStore.transact` in a host that owns the wor
 Run this example with the core package. It creates a workbook with one record. The first transaction creates the table and adds an empty row. The second changes the heading in B1 from `Quantity` to `Count`.
 
 ```ts
-import { blankWorkbook, readXlsx, saveXlsx, WorkbookDocumentStore } from '@xlsx-editor.dev/core/store';
+import {
+  blankWorkbook,
+  readXlsx,
+  saveXlsx,
+  WorkbookDocumentStore,
+} from '@xlsx-editor.dev/core/store';
 
 const fresh = blankWorkbook('Stock');
 if (!fresh.ok) throw new Error('Could not create Stock');
@@ -52,6 +57,31 @@ Use the table's display name for `table`. The match ignores case. Pass the works
 | `renameTableColumn` | `column: 2, name: 'Count'` | Change the column name and its header cell. |
 
 The number in `column` is the stored column ID. It can differ from the position in the table. Use `renameTableColumn` for header text. Repeating the exact name preserves the header cell. Changing a name cannot replace a header formula. A direct edit of a protected table header returns `table-header`. Press Escape to cancel an open cell edit.
+
+## Sort complete records
+
+Use `sortTable` to sort a table by its stored values. The following example puts larger quantities first. For equal quantities, it orders the item names from A to Z. It uses the two column IDs from the example above.
+
+```ts
+const ordered = store.transact([
+  {
+    op: 'sortTable',
+    sheet,
+    table,
+    keys: [{ column: 2, descending: true }, { column: 1 }],
+    caseSensitive: false,
+  },
+]);
+if (!ordered.ok) throw new Error(ordered.rejection.code);
+```
+
+Specify 1 to 64 distinct column IDs. The first key has priority. Each later key orders records that have equal earlier keys. Records with equal keys keep their order. A blank sorts last in either direction. The default comparison lowercases text and compares code units. Use `caseSensitive: true` to compare the original text.
+
+The header and totals stay in place. The records keep their cells, row heights and hidden flags. The store saves the sort conditions with the table. Undo restores the previous order and conditions.
+
+Clear active filter criteria before sorting. Select a key with stored values. A key with a formula needs a confirmed calculation result. The store refuses a sort that can separate records from data in other columns or change an unresolved reference.
+
+One sort can examine up to 100,000 stored rows and 250,000 keys. Missing rows do not consume key reads. The store also bounds text and comparison work. A refusal with `range-too-large` leaves the order unchanged.
 
 ## Remove a table
 

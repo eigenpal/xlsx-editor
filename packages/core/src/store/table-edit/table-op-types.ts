@@ -69,7 +69,32 @@ export type TableOp =
       readonly sheet: string;
       readonly table: TableSelector;
       readonly confirm: 'delete-values';
+    }
+  /**
+   * Put the records of the table in the order of `keys`: the first key first, and each later
+   * key among the records that the earlier keys leave equal. Records that all keys leave equal
+   * keep their order. A record is a whole row of the data rows, with its cells and its row
+   * settings, so the header and totals rows stay in place. Text compares without case unless
+   * `caseSensitive`. The sort is saved as the sort state of the table (`table-edit/sort.ts`).
+   */
+  | {
+      readonly op: 'sortTable';
+      readonly sheet: string;
+      readonly table: TableSelector;
+      readonly keys: readonly TableSortKey[];
+      readonly caseSensitive?: boolean;
     };
+
+/**
+ * One key of `sortTable`: the column with `@id` `column` (`x:tableColumn`, `CT_TableColumn`,
+ * 18.5.1.3), ascending unless `descending`. It is saved as one `x:sortCondition`
+ * (`CT_SortCondition`, 18.3.1.91) of the sort state, whose `@caseSensitive` (`CT_SortState`,
+ * 18.3.1.92) holds the one case policy of the sort.
+ */
+export interface TableSortKey {
+  readonly column: number;
+  readonly descending?: boolean;
+}
 
 /** The names of the table ops. */
 export type TableOpName = TableOp['op'];

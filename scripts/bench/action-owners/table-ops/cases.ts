@@ -71,6 +71,7 @@ import {
 } from './sites.ts';
 import { SITE_CASES } from './site-cases.ts';
 import { FORMAT_CASES } from './format-cases.ts';
+import { SORT_CASES } from './sort-cases.ts';
 
 export type Call = <A extends unknown[], R>(
   name: string,
@@ -779,7 +780,12 @@ const CASES: readonly OwnerCase[] = [
  * The cases above, then the cases of the cell index reads that the table ops reach through
  * `listBlocker` and `headerCellsChanged` (`site-cases.ts`), then the cases of the style and
  * workbook reads of the header text, the header guard and the sheet list check
- * (`format-cases.ts`).
+ * (`format-cases.ts`), then the record sorts (`sort-cases.ts`).
  */
-export const SOURCE_CASES: readonly OwnerCase[] = [...CASES, ...SITE_CASES, ...FORMAT_CASES];
+export const SOURCE_CASES: readonly OwnerCase[] = [
+  ...CASES,
+  ...SITE_CASES,
+  ...FORMAT_CASES,
+  ...SORT_CASES,
+];
 export const CHECK_IDS: readonly string[] = SOURCE_CASES.map((k) => k.check);

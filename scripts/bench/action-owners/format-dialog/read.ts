@@ -70,22 +70,23 @@ const ENTITIES: Readonly<Record<string, string>> = {
 const unescape = (text: string): string =>
   text.replace(/&(amp|lt|gt|quot|apos);/g, (_, n: string) => ENTITIES[n]!);
 
-/** The body of the first `list` element, or the empty string. */
-function body(xml: string, list: string): string {
-  const open = new RegExp(`<(?:\\w+:)?${list}[\\s>]`).exec(xml);
+/** The first cell format or number format list in a generated control file. */
+function body(xml: string, list: 'cellXfs' | 'numFmts'): string {
+  const pattern = list === 'cellXfs' ? /<(?:\w+:)?cellXfs[\s>]/ : /<(?:\w+:)?numFmts[\s>]/;
+  const open = pattern.exec(xml);
   if (!open) return '';
-  const close = xml.indexOf(`${list}>`, open.index + open[0].length);
+  const close = xml.indexOf(list + '>', open.index + open[0].length);
   return xml.slice(open.index, close === -1 ? xml.length : close);
 }
 
-/** Each `item` element of `xml`, with its start tag and its content (empty when self-closing). */
-function elements(xml: string, item: string): { tag: string; inner: string }[] {
-  // The attributes match lazily, so a self-closing item ends at its own `/>`.
-  const re = new RegExp(
-    `(<(?:\\w+:)?${item}(?:\\s[^>]*?)?)(?:/>|>([\\s\\S]*?)</(?:\\w+:)?${item}>)`,
-    'g'
-  );
-  return [...xml.matchAll(re)].map((m) => ({ tag: m[1]!, inner: m[2] ?? '' }));
+/** Match a whole item, including its body, or stop at its own self-closing tag. */
+const ITEMS = {
+  xf: /(<(?:\w+:)?xf(?:\s[^>]*?)?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?xf>)/g,
+  numFmt: /(<(?:\w+:)?numFmt(?:\s[^>]*?)?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?numFmt>)/g,
+  c: /(<(?:\w+:)?c(?:\s[^>]*?)?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g,
+};
+function elements(xml: string, item: keyof typeof ITEMS): { tag: string; inner: string }[] {
+  return [...xml.matchAll(ITEMS[item])].map((m) => ({ tag: m[1]!, inner: m[2] ?? '' }));
 }
 
 /** The attributes of a start tag but `skip`, sorted by name, as `name=value;...`. */

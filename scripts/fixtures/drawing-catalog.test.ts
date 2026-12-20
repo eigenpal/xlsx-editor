@@ -430,7 +430,7 @@ describe('the schemas', () => {
 
   /** Markup Compatibility preprocessing (ECMA-376 Part 3): each wrapper keeps its fallback. */
   const fallbackOnly = (body: string) =>
-    body.includes(MC)
+    /\sxmlns:mc="([^"]*)"/.exec(body)?.[1] === MC
       ? body.replace(
           /<mc:AlternateContent\b[^>]*>.*?<mc:Fallback>(.*?)<\/mc:Fallback><\/mc:AlternateContent>/gs,
           '$1'

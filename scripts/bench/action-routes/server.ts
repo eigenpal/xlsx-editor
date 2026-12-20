@@ -31,7 +31,7 @@ function config(adapter: RouteAdapter): UserConfig {
   ];
   const adapterAliases = [
     {
-      find: new RegExp(`^@xlsx-editor\\.dev/${adapter}$`),
+      find: adapter === 'react' ? /^@xlsx-editor\.dev\/react$/ : /^@xlsx-editor\.dev\/vue$/,
       replacement: pkg(`${adapter}/src/index.ts`),
     },
   ];

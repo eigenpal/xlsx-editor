@@ -28,6 +28,9 @@ export type Result<T, R extends string> =
  *   input (checkpoint revision 1) to the worker, which opens it without evaluation.
  * - `view`: an edit-lane read of stored values. Its body is one fixed `ViewQuery`, which the
  *   supervisor encodes from typed fields, and its reply is one checked `ViewPage`.
+ * - `calculate`: a calculation-lane job of a writer session. Its body is one calculation command
+ *   (`workbook-wire/calculate.ts`), and its reply is one fixed calculation reply
+ *   (`workbook-wire/calculation-reply.ts`). Only the supervisor issues it, never a client.
  */
 export const COMMAND_KINDS = [
   'echo',
@@ -41,6 +44,8 @@ export const COMMAND_KINDS = [
   'write',
   'confirm',
   'save',
+  // Append only: each kind above keeps its numeric tag.
+  'calculate',
 ] as const;
 export type CommandKind = (typeof COMMAND_KINDS)[number];
 

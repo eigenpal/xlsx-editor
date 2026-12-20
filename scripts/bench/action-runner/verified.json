@@ -4426,7 +4426,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/supervisor/capsule.ts#CapsuleState.#run:adapter.addEventListener:1"
       },
-      "fingerprint": "612264155b3064451606c4f055a6a5971491798bcc74e188d9476d23d5d345f8",
+      "fingerprint": "9cc7612990f5776f2c85ff67cb85b11006f8bd5aea3131f58eb685ade864f74e",
       "check": "supervisor.capsule.run.active.cancel",
       "adapter": "server",
       "state": "active",
@@ -4439,7 +4439,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/supervisor/capsule.ts#CapsuleState.#run:adapter.addEventListener:1"
       },
-      "fingerprint": "612264155b3064451606c4f055a6a5971491798bcc74e188d9476d23d5d345f8",
+      "fingerprint": "9cc7612990f5776f2c85ff67cb85b11006f8bd5aea3131f58eb685ade864f74e",
       "check": "supervisor.capsule.run.active.pre-aborted",
       "adapter": "server",
       "state": "active",
@@ -4452,7 +4452,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/supervisor/capsule.ts#CapsuleState.#run:adapter.addEventListener:1"
       },
-      "fingerprint": "612264155b3064451606c4f055a6a5971491798bcc74e188d9476d23d5d345f8",
+      "fingerprint": "9cc7612990f5776f2c85ff67cb85b11006f8bd5aea3131f58eb685ade864f74e",
       "check": "supervisor.capsule.run.inactive.late-abort",
       "adapter": "server",
       "state": "inactive",
@@ -4465,7 +4465,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/supervisor/capsule.ts#CapsuleState.#run:adapter.addEventListener:1"
       },
-      "fingerprint": "612264155b3064451606c4f055a6a5971491798bcc74e188d9476d23d5d345f8",
+      "fingerprint": "9cc7612990f5776f2c85ff67cb85b11006f8bd5aea3131f58eb685ade864f74e",
       "check": "supervisor.capsule.run.reopened.cancel",
       "adapter": "server",
       "state": "reopened",
@@ -4478,7 +4478,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/supervisor/capsule.ts#CapsuleState.#run:adapter.addEventListener:1"
       },
-      "fingerprint": "612264155b3064451606c4f055a6a5971491798bcc74e188d9476d23d5d345f8",
+      "fingerprint": "9cc7612990f5776f2c85ff67cb85b11006f8bd5aea3131f58eb685ade864f74e",
       "check": "supervisor.capsule.run.disposed.close",
       "adapter": "server",
       "state": "disposed",
@@ -11797,7 +11797,7 @@
         "kind": "route",
         "id": "lifecycle:server/createWriterHandlers:close@object>inline"
       },
-      "fingerprint": "64d8f10610e506b3df3c1bf00bb4359cf992aa0b7191202dd42830a7ed65c8bb",
+      "fingerprint": "5f35cd72497636daecd8fb117603b6ad297acdc8a1ab620be8b7f1888feb6383",
       "check": "workbook-write.handlers.close.active.held",
       "adapter": "core",
       "state": "active",
@@ -11810,7 +11810,7 @@
         "kind": "route",
         "id": "lifecycle:server/createWriterHandlers:close@object>inline"
       },
-      "fingerprint": "64d8f10610e506b3df3c1bf00bb4359cf992aa0b7191202dd42830a7ed65c8bb",
+      "fingerprint": "5f35cd72497636daecd8fb117603b6ad297acdc8a1ab620be8b7f1888feb6383",
       "check": "workbook-write.handlers.close.disposed.twice",
       "adapter": "core",
       "state": "disposed",
@@ -11823,7 +11823,7 @@
         "kind": "route",
         "id": "lifecycle:server/createWriterHandlers:close@object>inline"
       },
-      "fingerprint": "64d8f10610e506b3df3c1bf00bb4359cf992aa0b7191202dd42830a7ed65c8bb",
+      "fingerprint": "5f35cd72497636daecd8fb117603b6ad297acdc8a1ab620be8b7f1888feb6383",
       "check": "workbook-write.handlers.close.active.confirm-revision",
       "adapter": "core",
       "state": "active",
@@ -11836,7 +11836,7 @@
         "kind": "route",
         "id": "lifecycle:server/createWriterHandlers:close@object>inline"
       },
-      "fingerprint": "64d8f10610e506b3df3c1bf00bb4359cf992aa0b7191202dd42830a7ed65c8bb",
+      "fingerprint": "5f35cd72497636daecd8fb117603b6ad297acdc8a1ab620be8b7f1888feb6383",
       "check": "workbook-write.handlers.close.active.no-close",
       "adapter": "core",
       "state": "active",
@@ -20293,6 +20293,110 @@
       "inputDigest": "fe621a713fa2065a2042fd9345b01064ee5365b017334361c9296948c2ff517c",
       "expected": "before-unresolved.after-new.reuse-no.keys-2.work-yes.values-yes",
       "actual": "before-unresolved.after-new.reuse-no.keys-2.work-yes.values-yes"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-calculation/writer.ts#WriterCalculation.constructor:editor.subscribe:1"
+      },
+      "fingerprint": "0521fb9d029ad61c3054f0355f6a9bb0365b5b1110b7151ce9f4a7fafb1f709a",
+      "check": "workbook-write.calculation.active.change",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "532acc90961928d49618a42137e2fb01b2db8ba1c9679ce8d86ee428e163c617",
+      "expected": "before-1.after-2.run-1",
+      "actual": "before-1.after-2.run-1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-calculation/writer.ts#WriterCalculation.constructor:editor.subscribe:1"
+      },
+      "fingerprint": "0521fb9d029ad61c3054f0355f6a9bb0365b5b1110b7151ce9f4a7fafb1f709a",
+      "check": "workbook-write.calculation.inactive.noop",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "b20881637cb1aeded60abbb270a429d24f52995d0a80ea512b9ed1069f75b8ba",
+      "expected": "before-1.after-1.run-1",
+      "actual": "before-1.after-1.run-1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-calculation/writer.ts#WriterCalculation.constructor:editor.subscribe:1"
+      },
+      "fingerprint": "0521fb9d029ad61c3054f0355f6a9bb0365b5b1110b7151ce9f4a7fafb1f709a",
+      "check": "workbook-write.calculation.reopened.resume",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "888f40f002989361bf1aa6f974497ab042e41e2ccec244f871e5885277e26156",
+      "expected": "before-2.after-3.run-1",
+      "actual": "before-2.after-3.run-1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-calculation/writer.ts#WriterCalculation.constructor:editor.subscribe:1"
+      },
+      "fingerprint": "0521fb9d029ad61c3054f0355f6a9bb0365b5b1110b7151ce9f4a7fafb1f709a",
+      "check": "workbook-write.calculation.disposed.detached",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "381347cc51c2dab95a12d833ff607d78255a3f6f07920d89ec61bd9b1c318706",
+      "expected": "before-1.after-1.run-unavailable",
+      "actual": "before-1.after-1.run-unavailable"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-calculation/writer.ts#WriterCalculation.constructor:editor.subscribe:1"
+      },
+      "fingerprint": "0521fb9d029ad61c3054f0355f6a9bb0365b5b1110b7151ce9f4a7fafb1f709a",
+      "check": "workbook-write.calculation.active.cancel",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "6a918b1b114b32995745b8cb396719371c2784d7b5f5c841b7a9e28cfcfbe007",
+      "expected": "before-1.after-1.run-cancelled",
+      "actual": "before-1.after-1.run-cancelled"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/WriterCalculation:dispose>WriterCalculation.dispose"
+      },
+      "fingerprint": "3d7abd53b7cbc45d64a5d7cca034283eb78c2c1de88af26bbfe7212af5ce49ba",
+      "check": "workbook-write.calculation.active.dispose",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "acee27f75006294f54484622369e9f23b00c6ffb0a5c2bf52f5da3631c03149c",
+      "expected": "before-1.after-2.run-unavailable",
+      "actual": "before-1.after-2.run-unavailable"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/WriterCalculation:dispose>WriterCalculation.dispose"
+      },
+      "fingerprint": "3d7abd53b7cbc45d64a5d7cca034283eb78c2c1de88af26bbfe7212af5ce49ba",
+      "check": "workbook-write.calculation.disposed.twice",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "a8bbcbf5c6478306ae23ebb913cf7b6870cc5475683063e64d402282836c184b",
+      "expected": "before-1.after-1.run-unavailable",
+      "actual": "before-1.after-1.run-unavailable"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/WriterCalculation:dispose>WriterCalculation.dispose"
+      },
+      "fingerprint": "3d7abd53b7cbc45d64a5d7cca034283eb78c2c1de88af26bbfe7212af5ce49ba",
+      "check": "workbook-write.calculation.active.refuse",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "28ec79b9a09bb24b095cd5f43aeb9eec4b8f3791ef12256716a1343cbe0731ef",
+      "expected": "before-1.after-1.run-revision-mismatch",
+      "actual": "before-1.after-1.run-revision-mismatch"
     }
   ]
 }

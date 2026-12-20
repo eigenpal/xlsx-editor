@@ -90,6 +90,12 @@ export interface CapsuleHandlers {
   write?(context: WorkbookHandlerContext): HandlerReply | Promise<HandlerReply>;
   /** Releases a prepared edit after the supervisor has synchronized its journal record. */
   confirm?(context: WorkbookHandlerContext): HandlerReply | Promise<HandlerReply>;
+  /**
+   * Calculates one command at its pinned revision and replies with one fixed calculation reply.
+   * A refusal of the calculation travels in that reply; `invalid` and `too-large` are for faults
+   * of the transport body only.
+   */
+  calculate?(context: WorkbookHandlerContext): HandlerReply | Promise<HandlerReply>;
   /** Serializes a workbook copy without a change to the live store or history. */
   save?(context: WorkbookHandlerContext): SaveHandlerReply | Promise<SaveHandlerReply>;
 }
@@ -361,7 +367,8 @@ class CapsuleState implements Capsule {
         case 'open':
         case 'write':
         case 'confirm':
-        case 'view': {
+        case 'view':
+        case 'calculate': {
           const handler = handlers[meta.command];
           if (handler === undefined) return refuse('unsupported');
           const limitBytes = meta.replyMaxBytes;

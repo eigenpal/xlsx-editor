@@ -4,9 +4,8 @@ Licensed under the EigenPal Pro Evaluation License 1.0. See LICENSE.md in this p
 Production use requires a commercial agreement: licensing@eigenpal.com
 */
 /**
- * The worker handlers of one writer session (server tasks 2.3 and 2.4): `open`, `view`, `write`,
- * `confirm` and `save`. They run inside the isolated worker, behind the capsule, and they calculate
- * nothing.
+ * Each isolated writer session handles open, view, write, confirm, calculate and save.
+ * Only an explicit calculation can evaluate formulas (server tasks 2.3, 2.4 and 3.7).
  * The command processor, the open stream decoder and the write codecs come in as typed ports, so
  * this module holds the session rules only. `handlers.ts` binds the production modules.
  *
@@ -19,7 +18,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * - `held`: the receipt numbers of the one prepared command, or null. Set by a `prepared` write,
  *   cleared by its confirm.
  * - `session.results`: the writer lease token and the result ledger of the session, or null. Set
- *   by the first save after the accepted open (see "Save" below), disposed with the session.
+ *   by the first save or calculation after the accepted open, disposed with the session.
  *
  * Ownership: each open and each teardown starts a new epoch. An open publishes its session only
  * while it still owns the current epoch, so a delayed open never replaces a newer open or revives
@@ -34,20 +33,22 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  *
  * Save (server task 2.4; design section 5, "Save and recovery"): a save binds to the session that
  * is current when it starts, as a view does. It needs the open generation of that session and a
- * `ready` processor with no held command. The first save after the accepted open binds the writer
- * lease token of its command to the session. The token never changes in the session: a save with
- * another token gives `lease-lost`. That save also makes the result ledger, at the committed view,
+ * `ready` processor with no held command. The first save or calculation binds the writer
+ * lease token of its command to the session. A save with another token gives `lease-lost`.
+ * The same initial command also makes the result ledger at the committed view,
  * with baseline revision 1 (`OPEN_REVISION`). The baseline is conservative: an edited revision
  * never counts as an unchanged round trip, so a later save can only ask for a calculation that was
  * not strictly needed. Each confirmed commit gives the new committed view to the ledger. A ledger
  * that refuses a view is disposed, and the next save makes a new one with no results. Results
  * live in the worker only: they are never durable, and a replacing open, a teardown or a fault
- * disposes them with the session. Nothing here starts a calculation. A decision that needs a run
+ * disposes them with the session. A save decision that needs a new calculation
  * gives `calculation-unavailable`, and a plain save never starts one. A save writes nothing to
  * the session: it never prepares, commits or journals, so a retried save gives the same file.
  *
  * Counters are numbers only. They never hold a value, an address, a name or an identifier.
  */
+import type { serveCalculation } from './calculation-handler';
+import type { WriterCalculation } from '../workbook-calculation/writer';
 import type { HandlerReply, SaveHandlerReply, WorkbookHandlerContext } from '../supervisor/capsule';
 import { type IncomingBody, collectBody } from '../transport/incoming';
 import {
@@ -232,6 +233,7 @@ export interface WriterHandlerPorts<O extends OutcomeShape> {
   readonly confirmReplyBytes: number;
   /** The save modules. Without them, each `save` refuses as `invalid` and no ledger is made. */
   readonly save?: WriterSavePorts;
+  readonly calculate?: typeof serveCalculation;
 }
 
 /**
@@ -275,6 +277,7 @@ export interface WriterHandlers {
   view(context: HandlerContext): Promise<HandlerReply>;
   write(context: HandlerContext): Promise<HandlerReply>;
   confirm(context: HandlerContext): Promise<HandlerReply>;
+  calculate(context: HandlerContext): Promise<HandlerReply>;
   /** Saves the committed revision: the fixed save header, then the file, or the header only. */
   save(context: HandlerContext): Promise<SaveHandlerReply>;
   counters(): WriterHandlerCounters;
@@ -344,13 +347,14 @@ interface Session<O extends OutcomeShape> {
   readonly floor: number;
   /** The open generation, as the processor takes it: 32 lowercase hex digits. */
   readonly generation: string;
-  /** The results of the session, or null before its first save. */
+  /** The results of the session, or null before its first save or calculation. */
   results: SessionResults | null;
 }
 
 /** The result state of one session. It is never durable. */
 interface SessionResults {
-  /** The writer lease token, bound by the first save after the accepted open. Never changes. */
+  calculation?: WriterCalculation;
+  /** The writer lease token, bound by the first save or calculation. Never changes. */
   readonly token: number;
   /** The result ledger, or null after it refused a committed view. */
   ledger: ResultLedger | null;
@@ -497,6 +501,7 @@ export function createWriterHandlers<O extends OutcomeShape>(
     if (s === null) return;
     if (fault) c.disposals++;
     // The results die with the session: they are never durable.
+    s.results?.calculation?.dispose();
     const ledger = s.results?.ledger ?? null;
     s.results = null;
     ledger?.dispose();
@@ -672,10 +677,14 @@ export function createWriterHandlers<O extends OutcomeShape>(
     const s = session;
     return serveView(
       context,
-      () =>
-        s === null || session !== s || committed === null
-          ? null
-          : { workbook: committed.workbook, stale: committed.stale },
+      () => {
+        if (s === null || session !== s || committed === null) return null;
+        const view = s.writer.view();
+        if (!view || view.revision !== committed.summary.revision) return null;
+        const published = s.results?.ledger?.published();
+        const workbook = published ? readableRevision(view, published) : committed.workbook;
+        return { workbook, stale: committed.stale };
+      },
       maxPage,
       c
     );
@@ -809,8 +818,51 @@ export function createWriterHandlers<O extends OutcomeShape>(
     const seen = v === null ? null : r.ledger.observe(v);
     if (seen !== null && seen.ok) return;
     c.ledgerResets++;
+    r.calculation?.dispose();
+    delete r.calculation;
     r.ledger.dispose();
     r.ledger = null;
+  }
+
+  function ledgerFor(s: Session<O>, r: SessionResults, sp: WriterSavePorts) {
+    const view = s.writer.view();
+    if (!view) return null;
+    if (r.ledger === null) {
+      const made = sp.createLedger({
+        generation: s.generation as SessionGeneration,
+        writerToken: r.token,
+        view,
+        baseline: OPEN_REVISION,
+      });
+      if (!made.ok) return null;
+      r.ledger = made.ledger;
+      c.ledgers++;
+      sp.ledgerMade?.(made.ledger);
+    }
+    return r.ledger;
+  }
+  async function calculate(context: HandlerContext): Promise<HandlerReply> {
+    const s = session;
+    const sp = ports.save;
+    if (!s || !sp || !ports.calculate) return INVALID;
+    return ports.calculate(context, () => {
+      if (s !== session || !committed || s.processor.state === 'closed') return null;
+      return {
+        writer: s.writer,
+        generation: s.generation,
+        token: s.results?.token,
+        sequence: s.results?.ledger?.published()?.sequence ?? 0,
+        ready:
+          s.processor.state === 'ready' &&
+          !held &&
+          s.processor.revision === committed.summary.revision,
+        acquire(token) {
+          const state = (s.results ??= { token, ledger: null });
+          const ledger = ledgerFor(s, state, sp);
+          return ledger ? { ledger, state } : null;
+        },
+      };
+    });
   }
 
   async function save(context: HandlerContext): Promise<SaveHandlerReply> {
@@ -848,7 +900,7 @@ export function createWriterHandlers<O extends OutcomeShape>(
     const revision = s.processor.revision;
     // Another open generation is another session: its lease is not this one.
     if (cmd.generation !== s.generation) return refuse(revision, 'lease-lost');
-    // The first save after the accepted open binds the token. It never changes in the session.
+    // The first save or calculation after the accepted open binds the token. It never changes in the session.
     if (s.results === null) s.results = { token: cmd.writerToken, ledger: null };
     const r = s.results;
     if (cmd.writerToken !== r.token) return refuse(revision, 'lease-lost');
@@ -862,19 +914,8 @@ export function createWriterHandlers<O extends OutcomeShape>(
       return refuse(revision, 'stale-revision');
     const view = s.writer.view();
     if (view === null || view.revision !== revision) return refuse(revision, 'stale-revision');
-    if (r.ledger === null) {
-      const made = sp.createLedger({
-        generation: s.generation as SessionGeneration,
-        writerToken: r.token,
-        view,
-        baseline: OPEN_REVISION,
-      });
-      if (!made.ok) return refuse(revision, 'save-failed');
-      r.ledger = made.ledger;
-      c.ledgers++;
-      sp.ledgerMade?.(made.ledger);
-    }
-    const ledger = r.ledger;
+    const ledger = ledgerFor(s, r, sp);
+    if (!ledger) return refuse(revision, 'save-failed');
     // The file bound: the command bound, the save slot, and the reply bound after the header.
     const fileMax = Math.min(
       cmd.maxOutputBytes,
@@ -930,6 +971,7 @@ export function createWriterHandlers<O extends OutcomeShape>(
     view,
     write,
     confirm,
+    calculate,
     save,
     counters: () => Object.freeze({ ...c }),
     close: () => {

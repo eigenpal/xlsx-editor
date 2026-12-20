@@ -38,6 +38,7 @@ import type {
   SheetId,
   SourceCell,
 } from '../formula-engine/source';
+import { finishScan } from './steps';
 import { sharedMasterOf, snapshotCellSource } from './sheet-reader';
 import {
   reportAt,
@@ -156,12 +157,21 @@ function cellRules(snapshot: WorkbookSnapshot, state: SnapshotState, base: CellS
   };
 }
 
-/** A proof layer of a snapshot. The only way to make one. */
+/** A proof layer of a snapshot. */
 export function proofLayer(
   snapshot: WorkbookSnapshot,
   generation: number,
   entries: Iterable<ProofEntry>
 ): ProofLayerResult {
+  return finishScan(proofLayerSteps(snapshot, generation, entries));
+}
+
+/** The same validation for callers that suspend between entries. */
+export function* proofLayerSteps(
+  snapshot: WorkbookSnapshot,
+  generation: number,
+  entries: Iterable<ProofEntry>
+): Generator<void, ProofLayerResult> {
   const state = snapshotState(snapshot);
   const base = state ? snapshotCellSource(snapshot) : undefined;
   if (!state || !base) return { ok: false, refusal: 'unknown-snapshot' };
@@ -172,6 +182,7 @@ export function proofLayer(
   const values = new Map<SheetId, Map<number, CalculatedValue>>();
   let size = 0;
   for (const entry of entries) {
+    yield;
     // Each field is read once: every check and the stored proof use the same values.
     const { sheet: id, row, col, value: given } = entry;
     if (!sheets.has(id)) return { ok: false, refusal: 'unknown-sheet' };

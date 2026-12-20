@@ -10,11 +10,12 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * (`workbook-wire/write.ts`), and the save modules: the result ledger
  * (`workbook-results/ledger.ts`), the save copy (`workbook-save/save-copy.ts`) and the save codecs
  * (`workbook-wire/save.ts`). The session rules, their state and its disposal are in
- * `handler-core.ts`. Nothing here calculates.
+ * `handler-core.ts`. Only an explicit request enters the calculation handler.
  */
 import { createHash } from 'node:crypto';
 import { commandProcessor } from '../workbook-command/worker';
 import { createResultLedger } from '../workbook-results/ledger';
+import { serveCalculation } from './calculation-handler';
 import { MAX_SAVE_BYTES, saveWorkbookCopy } from '../workbook-save/save-copy';
 import { createOpenDecoder } from '../workbook-wire/open';
 import {
@@ -86,6 +87,7 @@ const PORTS: WriterHandlerPorts<Outcome> = Object.freeze({
   confirmBodyBytes: CONFIRM_BODY_BYTES,
   confirmReplyBytes: CONFIRM_REPLY_BYTES,
   save: SAVE_PORTS,
+  calculate: serveCalculation,
 });
 
 /**

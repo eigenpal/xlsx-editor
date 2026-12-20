@@ -29,6 +29,7 @@ import { createMemoryLinkPair, type MemoryLinkPair } from '../../transport/memor
 import { type Capsule, type CapsuleHandlers, startCapsule } from '../capsule';
 import type {
   BeginRequest,
+  CancelVerdict,
   OperationRecord,
   OperationRefusal,
   OperationScope,
@@ -259,8 +260,9 @@ export class FakeWorker implements ResidentWorkerPort {
         if (this.#active !== active || active.cancelAt !== null) return false;
         active.cancelAt = clock.now();
         abort.abort();
-        // The acknowledgement is due within the cancel time, or the whole group dies.
-        clock.schedule(this.#exec.cancelAckMs, () => {
+        // The acknowledgement is due within the cancel time, or the whole group dies. A late
+        // timer (`watchdogLateMs`) fires after that deadline, as a loaded host can.
+        clock.schedule(this.#exec.cancelAckMs + this.#exec.watchdogLateMs, () => {
           if (this.#active === active) this.kill('cancel-timeout');
         });
         return true;
@@ -305,6 +307,17 @@ export class FakeWorker implements ResidentWorkerPort {
         worker: emptyJobRecord(0, 0),
       })
     );
+  }
+
+  /** The agreed resident rule: only a pending cancellation past its own deadline kills. */
+  enforceCancel(): CancelVerdict {
+    this.#exec.enforced++;
+    if (this.state === 'ended' || this.state === 'stopping') return 'stopping';
+    const active = this.#active;
+    if (active === null || active.cancelAt === null) return 'none';
+    if (this.#exec.clock.now() < active.cancelAt + this.#exec.cancelAckMs) return 'pending';
+    this.kill('cancel-timeout');
+    return 'stopping';
   }
 
   async close(): Promise<ResidentOutcome> {
@@ -376,7 +389,9 @@ export class FakeExecutor implements ResidentExecutorPort {
   reapCode: ReapCode = 'clean';
   reaps = 0;
   closes = 0;
+  enforced = 0;
   cancelAckMs = 250;
+  watchdogLateMs = 0;
   jobCpuMicros = 30_000_000;
 
   constructor(clock: ManualClock, handlers: CapsuleHandlers) {

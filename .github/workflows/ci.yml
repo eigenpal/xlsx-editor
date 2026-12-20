@@ -150,6 +150,7 @@ jobs:
           bun run notices:generate
           bun run check:package-artifacts
           bun run check:server-boundaries
+          bun run test:server-limits --mode pure
           bun run check:shipped-shaper
           bun run check:package-size --out package-sizes.json
       - name: Upload package size report

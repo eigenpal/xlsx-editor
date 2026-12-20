@@ -6,6 +6,11 @@
 // The script prints the SHA-256 of each file; pin those in the executor configuration.
 //
 //   bun scripts/server-isolation/build-bundles.ts <out-dir> [--payload test|echo|synthetic] [--probe] [--test-meter]
+//   bun scripts/server-isolation/build-bundles.ts <out-dir> --study <kind>
+//
+// `--study` names one available kind of the fixed table `STUDY_KINDS` (`study-envelope.ts`). It
+// builds `gate.mjs`, the kind's `payload.mjs` and its supervisor entry `study.mjs`, with the
+// kind's meter switch. It takes no other option.
 //
 // `--payload` names one entry of a fixed table of trusted sources in this repository. It takes
 // no path: a name outside the table is refused. The default is `test`. The output directory must
@@ -19,6 +24,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { type StudyKind, availableKind, isStudyKind } from './study-envelope';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const iso = join(root, 'packages/server/src/isolation');
@@ -64,7 +70,7 @@ export interface BuildOptions {
 export const METER_DEFINE = '__XLSX_TEST_METER__';
 
 const USAGE =
-  'usage: bun scripts/server-isolation/build-bundles.ts <out-dir> [--payload test|echo|synthetic] [--probe] [--test-meter]';
+  'usage: bun scripts/server-isolation/build-bundles.ts <out-dir> [--payload test|echo|synthetic] [--probe] [--test-meter] | <out-dir> --study <kind>';
 
 /** Parse the command line strictly. Any unknown or repeated argument is refused. */
 export function parseBuildArgs(
@@ -96,6 +102,23 @@ export function parseBuildArgs(
   };
 }
 
+/**
+ * Parse `<out-dir> --study <kind>` strictly. Null means the command line is no study build, so the
+ * payload form applies. A study build takes no other option.
+ */
+export function parseStudyBuildArgs(
+  argv: readonly string[]
+): { ok: true; outDir: string; study: StudyKind } | { ok: false; reason: string } | null {
+  const [outDir, ...rest] = argv;
+  if (!argv.includes('--study')) return null;
+  if (!outDir || outDir.startsWith('--') || rest.length !== 2 || rest[0] !== '--study')
+    return { ok: false, reason: USAGE };
+  const kind = rest[1];
+  if (!isStudyKind(kind)) return { ok: false, reason: 'study-unknown' };
+  if (availableKind(kind) === null) return { ok: false, reason: 'study-unavailable' };
+  return { ok: true, outDir, study: kind };
+}
+
 export interface BuiltBundle {
   readonly file: string;
   readonly sha256: string;
@@ -117,13 +140,45 @@ export async function buildBundles(
   const probeSource = join(root, probe.source);
   if (options.probe && !existsSync(probeSource))
     throw new Error(`probe source missing: ${probe.name}`);
-  if (existsSync(outDir)) throw new Error('The output directory exists. Choose a new one.');
-  mkdirSync(outDir, { recursive: true, mode: 0o700 });
   const entries: [string, string][] = [
     ['gate', join(iso, 'gate-main.ts')],
     ['payload', payloadSource],
   ];
   if (options.probe) entries.push([probe.name, probeSource]);
+  return buildEntries(outDir, entries, options.testMeter === true);
+}
+
+/**
+ * Build the bundles of one available study kind: `gate`, the kind's `payload` and its supervisor
+ * entry `study`. A missing source refuses the build before the output directory exists.
+ */
+export async function buildStudyBundles(
+  outDir: string,
+  kind: StudyKind
+): Promise<Record<'gate' | 'payload' | 'study', BuiltBundle>> {
+  const spec = isStudyKind(kind) ? availableKind(kind) : null;
+  if (spec === null) throw new Error('study-unavailable');
+  for (const source of [spec.payload, spec.supervisor])
+    if (!existsSync(join(root, source))) throw new Error(`study source missing: ${kind}`);
+  const out = await buildEntries(
+    outDir,
+    [
+      ['gate', join(iso, 'gate-main.ts')],
+      ['payload', join(root, spec.payload)],
+      ['study', join(root, spec.supervisor)],
+    ],
+    spec.testMeter
+  );
+  return { gate: out.gate, payload: out.payload, study: out.study };
+}
+
+async function buildEntries(
+  outDir: string,
+  entries: readonly (readonly [string, string])[],
+  testMeter: boolean
+): Promise<Record<string, BuiltBundle>> {
+  if (existsSync(outDir)) throw new Error('The output directory exists. Choose a new one.');
+  mkdirSync(outDir, { recursive: true, mode: 0o700 });
   const out: Record<string, BuiltBundle> = {};
   for (const [name, entry] of entries) {
     const r = await Bun.build({
@@ -133,7 +188,7 @@ export async function buildBundles(
       // Syntax minification folds the meter switch and removes the dead code. Names and layout
       // stay readable.
       minify: { syntax: true, whitespace: false, identifiers: false },
-      define: { [METER_DEFINE]: options.testMeter === true ? 'true' : 'false' },
+      define: { [METER_DEFINE]: testMeter ? 'true' : 'false' },
       sourcemap: 'none',
       banner,
       naming: `${name}.mjs`,
@@ -170,17 +225,24 @@ export async function buildBundles(
 }
 
 if (import.meta.main) {
-  const parsed = parseBuildArgs(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  const parsed = parseStudyBuildArgs(argv) ?? parseBuildArgs(argv);
   if (!parsed.ok) {
     console.error(parsed.reason === USAGE ? USAGE : `refused: ${parsed.reason}\n${USAGE}`);
     process.exit(2);
   }
-  const built = await buildBundles(resolve(parsed.outDir), parsed.options);
+  const built =
+    'study' in parsed
+      ? await buildStudyBundles(resolve(parsed.outDir), parsed.study)
+      : await buildBundles(resolve(parsed.outDir), parsed.options);
+  const kind =
+    'study' in parsed
+      ? { studyKind: parsed.study, testMeter: availableKind(parsed.study)?.testMeter === true }
+      : { payloadKind: parsed.options.payload, testMeter: parsed.options.testMeter === true };
   console.log(
     JSON.stringify(
       {
-        payloadKind: parsed.options.payload,
-        testMeter: parsed.options.testMeter === true,
+        ...kind,
         ...Object.fromEntries(
           Object.entries(built).map(([k, v]) => [k, { sha256: v.sha256, bytes: v.bytes }])
         ),

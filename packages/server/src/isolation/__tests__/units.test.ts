@@ -36,7 +36,7 @@ import {
   muxData,
   muxRecord,
 } from '../mux';
-import { runNames, sliceRelativePath } from '../naming';
+import { runNames, sliceRelativePath, workerOrdinal } from '../naming';
 import { checkSeccompProfile } from '../seccomp';
 import { WatchdogPolicy } from '../watchdog';
 import { SECCOMP_PROFILE } from './fake-host';
@@ -97,6 +97,28 @@ describe('profile', () => {
 });
 
 describe('names and paths', () => {
+  test('only an exact name of the expected resource maps to its issued ordinal', () => {
+    for (const namespace of ['abc', 'xyz123', 'abcdefghijklmnop']) {
+      const names = runNames(namespace)!;
+      for (const worker of [1, 21, 1000000, Number.MAX_SAFE_INTEGER]) {
+        const container = '/' + names.container(worker);
+        const slice = names.workerSlice(worker);
+        expect(workerOrdinal(namespace, 'container', container)).toBe(worker);
+        expect(workerOrdinal(namespace, 'slice', slice)).toBe(worker);
+        expect(workerOrdinal(namespace, 'slice', container)).toBeNull();
+        expect(workerOrdinal(namespace, 'container', slice)).toBeNull();
+        expect(workerOrdinal('sibling', 'container', container)).toBeNull();
+        expect(workerOrdinal('sibling', 'slice', slice)).toBeNull();
+      }
+    }
+    for (const n of ['', '0', '01', '-1', '+1', '1.2', '1e2', '9007199254740992', '1/', '17\n']) {
+      expect(workerOrdinal('abc', 'container', '/abc-w' + n)).toBeNull();
+      expect(workerOrdinal('abc', 'slice', 'abc-work-w' + n + '.slice')).toBeNull();
+    }
+    expect(workerOrdinal('abc', 'slice', 'abc-work-w1xslice')).toBeNull();
+    expect(workerOrdinal('ab.', 'container', '/abc-w1')).toBeNull();
+  });
+
   test('a namespace has no dash, dot or capital letter', () => {
     for (const bad of ['a', 'ab', 'a-b', 'a.b', 'Abc', '1abc', 'abcdefghijklmnopq', ''])
       expect(runNames(bad)).toBeNull();

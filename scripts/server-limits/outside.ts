@@ -18,6 +18,7 @@ import {
   parseCounter,
 } from '../../packages/server/src/isolation/cgroup';
 import { createNodeCgroupFs } from '../../packages/server/src/isolation/node-host';
+import { NAMESPACE_PATTERN, workerOrdinal } from '../../packages/server/src/isolation/naming';
 
 /** The limits of one worker group, read from outside. `null` when unreadable or `max`. */
 export interface GroupLimitsReading {
@@ -52,7 +53,10 @@ export interface OutsideProbe {
 const MAX_LIST_ENTRIES = 64;
 const SCOPE_PATTERN = /^docker-[0-9a-f]{64}\.scope$/;
 
-async function listBounded(dir: string, pattern: RegExp): Promise<string[] | null> {
+async function listBounded(
+  dir: string,
+  matches: (name: string) => boolean
+): Promise<string[] | null> {
   if (!isCgroupPath(dir)) return null;
   const out: string[] = [];
   let seen = 0;
@@ -61,7 +65,7 @@ async function listBounded(dir: string, pattern: RegExp): Promise<string[] | nul
     try {
       for await (const entry of handle) {
         if (++seen > MAX_LIST_ENTRIES) return null;
-        if (entry.isDirectory() && pattern.test(entry.name)) out.push(`${dir}/${entry.name}`);
+        if (entry.isDirectory() && matches(entry.name)) out.push(`${dir}/${entry.name}`);
       }
     } finally {
       await handle.close().catch(() => undefined);
@@ -82,20 +86,22 @@ export function createCgroupOutsideProbe(options: {
   readonly fs?: CgroupFs;
 }): OutsideProbe | null {
   const { workDir, namespace } = options;
-  if (!isCgroupPath(workDir) || !/^[a-z][a-z0-9]{2,15}$/.test(namespace)) return null;
+  if (!isCgroupPath(workDir) || !NAMESPACE_PATTERN.test(namespace)) return null;
   const reader = new CgroupReader(options.fs ?? createNodeCgroupFs());
-  const slicePattern = new RegExp(`^${namespace}-work-w\\d{1,6}\\.slice$`);
   const counter = async (path: string): Promise<number | null> => {
     const text = await reader.text(path);
     return text === null ? null : parseCounter(text);
   };
   return {
     async workerGroups() {
-      const slices = await listBounded(workDir, slicePattern);
+      const slices = await listBounded(
+        workDir,
+        (name) => workerOrdinal(namespace, 'slice', name) !== null
+      );
       if (slices === null) return null;
       const out: string[] = [];
       for (const slice of slices) {
-        const scopes = await listBounded(slice, SCOPE_PATTERN);
+        const scopes = await listBounded(slice, (name) => SCOPE_PATTERN.test(name));
         if (scopes === null) return null;
         out.push(...scopes);
       }

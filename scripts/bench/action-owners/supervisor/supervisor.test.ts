@@ -51,6 +51,9 @@ import {
   type AddedFamily,
 } from './added-harness.ts';
 import { addedFaultControls } from './added-faults.ts';
+import { supervisorSubjectProblems } from './writer-subjects.ts';
+import { WRITER_HARNESS_FILES } from './writer-harness.ts';
+import { PREPARE_CASES } from './prepare-checks.ts';
 import { SUPERVISOR_CASES } from './supervisor-checks.ts';
 import { UPLOAD_CASES, UPLOAD_IDENTITY } from './upload-checks.ts';
 import { COMMAND_CASES, COMMAND_IDENTITY } from './command-checks.ts';
@@ -86,8 +89,10 @@ function scopeInventory(path: string, edit: (text: string) => string): Inventory
 }
 
 describe('fixed subjects', () => {
-  test('the fixed list equals the inventory subjects of the scope', () => {
-    expect(allSubjectProblems(head)).toEqual([]);
+  test('the fixed lists equal the inventory subjects of the scope', () => {
+    expect(supervisorSubjectProblems(head)).toEqual([]);
+    // The earlier lists alone leave only the write preparation listener uncovered.
+    expect(allSubjectProblems(head)).toEqual([{ code: 'uncovered', index: -1 }]);
   });
 
   test('the added subjects follow the first list, which keeps its order and its subjects', () => {
@@ -216,6 +221,7 @@ describe('records', () => {
       ...LINK_CASES,
       ...UPLOAD_CASES,
       ...COMMAND_CASES,
+      ...PREPARE_CASES,
     ].map((k) => k.check);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.every((id) => id.startsWith('supervisor.'))).toBe(true);
@@ -328,6 +334,7 @@ describe('harness identity', () => {
     const listed = new Set([
       ...Object.values(HARNESS_FILES).flat(),
       ...Object.values(ADDED_HARNESS_FILES).flat(),
+      ...Object.values(WRITER_HARNESS_FILES).flat(),
     ]);
     const own = readdirSync(import.meta.dir).filter(
       (n) => n.endsWith('.ts') && !n.endsWith('.test.ts') && n !== 'index.ts' && n !== 'source.ts'

@@ -27,7 +27,9 @@ import { collectBody } from '../transport/incoming';
 import {
   type CellArea,
   type OpenCounts,
+  type OpenReply,
   MAX_SHEETS,
+  NO_GENERATION,
   OPEN_FRAME_BYTES,
   OPEN_SUMMARY_BYTES,
   VIEW_QUERY_BYTES,
@@ -125,7 +127,8 @@ const INVALID: HandlerReply = Object.freeze({ ok: false, reason: 'invalid' });
 const TOO_LARGE: HandlerReply = Object.freeze({ ok: false, reason: 'too-large' });
 const ok = (bytes: Uint8Array): HandlerReply => ({ ok: true, bytes });
 
-function validLimits(limits: WorkbookHandlerLimits): boolean {
+/** Whether handler limits are usable: a positive input bound and a page bound with a header. */
+export function validHandlerLimits(limits: WorkbookHandlerLimits): boolean {
   return (
     limits !== null &&
     typeof limits === 'object' &&
@@ -140,12 +143,121 @@ function cancelled(): never {
   throw new Error('cancelled');
 }
 
+/**
+ * The workbook that a view reads: the workbook of a read-only open, or a committed revision of a
+ * writer (`workbook-writer/handlers.ts`). Never a prepared, uncommitted state.
+ */
+export interface ViewTarget {
+  readonly workbook: ReadableWorkbook;
+  /** `x:calcPr/@fullCalcOnLoad` (`CT_CalcPr`, 18.2.2) of the workbook: every formula is stale. */
+  readonly stale: boolean;
+}
+
+/** The view counters that {@link serveView} adds to. Numbers only. */
+export interface ViewCounters {
+  views: number;
+  viewRefusals: number;
+  emptyPages: number;
+  pagesCut: number;
+  cellsSent: number;
+  pageBytes: number;
+}
+
+/**
+ * The open summary of a workbook at `revision`, from its facts. The facts are checked when the
+ * summary is encoded, so a reader that reports an evaluation never produces a summary.
+ */
+export function workbookReply(book: ReadableWorkbook, revision: number): OpenReply {
+  const facts = book.facts();
+  return {
+    revision,
+    generation: NO_GENERATION,
+    work: facts.work,
+    sheets: facts.sheets,
+    formulaCells: facts.formulaCells,
+    workbookStale: facts.workbookStale,
+    staleSheets: facts.staleSheets,
+    evaluations: facts.evaluations as 0,
+  };
+}
+
+/**
+ * The fixed open summary of a workbook at `revision`, or undefined when it cannot be encoded (a
+ * revision past 32 bits, too many sheets, work counts out of range, or an evaluation).
+ */
+export function workbookSummary(book: ReadableWorkbook, revision: number): Uint8Array | undefined {
+  const reply = workbookReply(book, revision);
+  if (reply.sheets > MAX_SHEETS) return undefined;
+  return encodeOpenSummary(reply);
+}
+
+/**
+ * Serve one fixed view query (`ViewQuery`) from the target that `target` gives after the body is
+ * read: a page of stored values, or a typed refusal page. Shared by the read-only handlers and the
+ * writer handlers, so both send the same page protocol.
+ */
+export async function serveView(
+  context: WorkbookHandlerContext,
+  target: () => ViewTarget | null,
+  maxPageBytes: number,
+  c: ViewCounters
+): Promise<HandlerReply> {
+  c.views++;
+  const read = await collectBody(context.body, VIEW_QUERY_BYTES);
+  if (context.signal.aborted) cancelled();
+  if (!read.ok) return read.reason === 'body-too-large' ? INVALID : cancelled();
+  const query = decodeViewQuery(read.bytes);
+  if (query === undefined || query.revision !== context.revision) return INVALID;
+  const maxBytes = Math.min(context.limitBytes, maxPageBytes);
+  if (maxBytes < VIEW_PAGE_HEADER_BYTES) return TOO_LARGE;
+  const refuse = (
+    refusal:
+      'no-workbook' | 'stale-revision' | 'unknown-sheet' | 'unavailable-sheet' | 'page-too-small',
+    revision: number
+  ): HandlerReply => {
+    c.viewRefusals++;
+    return ok(encodeViewRefusal(refusal, revision, query.sheet));
+  };
+  const current = target();
+  if (current === null) return refuse('no-workbook', query.revision);
+  const { workbook: book, stale } = current;
+  if (book.revision !== query.revision) return refuse('stale-revision', book.revision);
+  const got = book.cells(query.sheet, query.area, startOf(query), query.maxCells, maxBytes);
+  if (got === 'unknown-sheet' || got === 'unavailable-sheet') return refuse(got, query.revision);
+  if (got === 'page-too-small') return refuse('page-too-small', query.revision);
+  if (!Array.isArray(got?.cells) || got.cells.length > query.maxCells)
+    throw new RangeError('reader page');
+  const writer = new PageWriter(query, maxBytes);
+  let next = got.next;
+  for (const cell of got.cells) {
+    if (context.signal.aborted) cancelled();
+    // A workbook marked for full calculation on load (`CT_CalcPr`, 18.2.2) has no fresh formula
+    // value. A reader that says otherwise breaks its contract: the read fails, nothing is sent.
+    if (stale && (cell?.formula === true || cell?.derived === 'array') && cell.stale !== true)
+      throw new RangeError('reader page');
+    if (writer.add(cell)) continue;
+    // The exact encoding passed the bound: stop after the last cell that fit. The rest is read
+    // again from there, so nothing is lost.
+    const last = writer.last;
+    if (last === null) return refuse('page-too-small', query.revision);
+    next = after(query.area, last.row, last.col);
+    c.pagesCut++;
+    break;
+  }
+  // `finish` refuses a cursor that does not advance past the start and the last cell.
+  const page = writer.finish(next);
+  if (writer.count === 0 && next !== null) c.emptyPages++;
+  c.cellsSent += writer.count;
+  c.pageBytes += page.length;
+  return ok(page);
+}
+
 /** Builds the handlers for one worker. */
 export function workbookHandlers(
   reader: WorkbookReader,
   limits: WorkbookHandlerLimits
 ): WorkbookHandlers {
-  if (reader === null || typeof reader?.open !== 'function' || !validLimits(limits))
+  if (reader === null || typeof reader?.open !== 'function' || !validHandlerLimits(limits))
     throw new TypeError('workbook handlers');
   const maxInput = limits.maxInputBytes;
   const maxPage = limits.maxPageBytes;
@@ -191,82 +303,24 @@ export function workbookHandlers(
       c.openRefusals++;
       return INVALID;
     }
-    const facts = opened.workbook.facts();
-    const summary = encodeOpenSummary({
-      revision: frame.revision,
-      generation: 0,
-      work: facts.work,
-      sheets: facts.sheets,
-      formulaCells: facts.formulaCells,
-      workbookStale: facts.workbookStale,
-      staleSheets: facts.staleSheets,
-      evaluations: facts.evaluations as 0,
-    });
-    if (
-      summary === undefined ||
-      facts.sheets > MAX_SHEETS ||
-      facts.work.compressedBytes !== pkg.byteLength
-    ) {
+    const reply = workbookReply(opened.workbook, frame.revision);
+    const summary = reply.sheets > MAX_SHEETS ? undefined : encodeOpenSummary(reply);
+    if (summary === undefined || reply.work.compressedBytes !== pkg.byteLength) {
       c.openRefusals++;
       return INVALID;
     }
     current = opened.workbook;
-    currentStale = facts.workbookStale;
+    currentStale = reply.workbookStale;
     return ok(summary);
   }
 
-  async function view(context: HandlerContext): Promise<HandlerReply> {
-    c.views++;
-    const read = await collectBody(context.body, VIEW_QUERY_BYTES);
-    if (context.signal.aborted) cancelled();
-    if (!read.ok) return read.reason === 'body-too-large' ? INVALID : cancelled();
-    const query = decodeViewQuery(read.bytes);
-    if (query === undefined || query.revision !== context.revision) return INVALID;
-    const maxBytes = Math.min(context.limitBytes, maxPage);
-    if (maxBytes < VIEW_PAGE_HEADER_BYTES) return TOO_LARGE;
-    const refuse = (
-      refusal:
-        'no-workbook' | 'stale-revision' | 'unknown-sheet' | 'unavailable-sheet' | 'page-too-small',
-      revision: number
-    ): HandlerReply => {
-      c.viewRefusals++;
-      return ok(encodeViewRefusal(refusal, revision, query.sheet));
-    };
-    const book = current;
-    if (book === null) return refuse('no-workbook', query.revision);
-    if (book.revision !== query.revision) return refuse('stale-revision', book.revision);
-    const got = book.cells(query.sheet, query.area, startOf(query), query.maxCells, maxBytes);
-    if (got === 'unknown-sheet' || got === 'unavailable-sheet') return refuse(got, query.revision);
-    if (got === 'page-too-small') return refuse('page-too-small', query.revision);
-    if (!Array.isArray(got?.cells) || got.cells.length > query.maxCells)
-      throw new RangeError('reader page');
-    const writer = new PageWriter(query, maxBytes);
-    let next = got.next;
-    for (const cell of got.cells) {
-      if (context.signal.aborted) cancelled();
-      // A workbook marked for full calculation on load (`CT_CalcPr`, 18.2.2) has no fresh formula
-      // value. A reader that says otherwise breaks its contract: the read fails, nothing is sent.
-      if (
-        currentStale &&
-        (cell?.formula === true || cell?.derived === 'array') &&
-        cell.stale !== true
-      )
-        throw new RangeError('reader page');
-      if (writer.add(cell)) continue;
-      // The exact encoding passed the bound: stop after the last cell that fit. The rest is read
-      // again from there, so nothing is lost.
-      const last = writer.last;
-      if (last === null) return refuse('page-too-small', query.revision);
-      next = after(query.area, last.row, last.col);
-      c.pagesCut++;
-      break;
-    }
-    // `finish` refuses a cursor that does not advance past the start and the last cell.
-    const page = writer.finish(next);
-    if (writer.count === 0 && next !== null) c.emptyPages++;
-    c.cellsSent += writer.count;
-    c.pageBytes += page.length;
-    return ok(page);
+  function view(context: HandlerContext): Promise<HandlerReply> {
+    return serveView(
+      context,
+      () => (current === null ? null : { workbook: current, stale: currentStale }),
+      maxPage,
+      c
+    );
   }
 
   return Object.freeze({ open, view, counters: () => Object.freeze({ ...c }) });

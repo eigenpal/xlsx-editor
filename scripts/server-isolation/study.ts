@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // The guarded launcher of synthetic, trusted validation studies (server-workbook-calculation
-// task 1.4; workbook-formulas task 7.1). Development-only. ECMA-376 is silent on server
+// tasks 1.4 and 2.3; workbook-formulas task 7.1). Development-only. ECMA-376 is silent on server
 // resources: design section 6, "Resource limits and failure containment", makes them project
 // decisions.
 //
@@ -72,6 +72,7 @@ import {
   checkStudyResults,
   expectedSliceFiles,
   isStudyKind,
+  SEALED_EVIDENCE_KINDS,
   makeStudyConfig,
   selectCases,
   studyOutputs,
@@ -450,7 +451,7 @@ export function studyPlan(args: StudyArgs, pre: StudyPreflight): HostRunPlan {
         evidenceOk = verdict.ok;
         // Two runs of the same build can have identical pins. Associate the cleanup and
         // resource checks with exactly the bytes collected during this run.
-        if (verdict.ok && args.kind === 'workbook')
+        if (verdict.ok && SEALED_EVIDENCE_KINDS.includes(args.kind))
           report.evidenceSha256 = createHash('sha256').update(ev.bytes).digest('hex');
       }
       const storeRemoved = !port.exists(out.store);

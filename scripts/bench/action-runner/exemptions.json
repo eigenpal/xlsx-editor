@@ -1,13 +1,4 @@
 {
   "schema": 1,
-  "exemptions": [
-    {
-      "scope": "lifecycle:server/WorkbookSupervisor:close>WorkbookSupervisor.close",
-      "allows": "changed-input",
-      "reason": "The test host now reports memory use for live workers. All six close checks retain their expected results.",
-      "owner": "Server maintainers",
-      "reviewBy": "2027-01-20",
-      "fingerprint": "f56fb2228eebed4535adbf662712e664ad84c6e883ffeb6b3cbfe76f857d4ae2"
-    }
-  ]
+  "exemptions": []
 }

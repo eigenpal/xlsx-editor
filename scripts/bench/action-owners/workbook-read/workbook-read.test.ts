@@ -18,6 +18,7 @@ import { siteProblems } from '../reports/index.ts';
 import { inputDigest } from '../supervisor/observe.ts';
 import { faultControls } from './faults.ts';
 import { changedFamilies, currentDigests, HARNESS_FILES } from './harness.ts';
+import { ADDED_HARNESS_FILES } from './added-harness.ts';
 import { runChecks, type CheckResult } from './index.ts';
 import { READ_CASES } from './read-checks.ts';
 import { UPLOAD_CASES } from './upload-checks.ts';
@@ -292,7 +293,10 @@ describe('the page matches the stored values and formula positions', () => {
 
 describe('harness identity', () => {
   test('every module of this folder belongs to a family, and every listed file exists', () => {
-    const listed = new Set(Object.values(HARNESS_FILES).flat());
+    const listed = new Set([
+      ...Object.values(HARNESS_FILES).flat(),
+      ...Object.values(ADDED_HARNESS_FILES).flat(),
+    ]);
     const own = readdirSync(import.meta.dir).filter(
       (n) => n.endsWith('.ts') && !n.endsWith('.test.ts') && n !== 'index.ts'
     );

@@ -14,6 +14,9 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // Release marks the region `releasing` synchronously, so a pinned operation stops at its next check,
 // then waits until no operation pins the region, and only then zeroes and frees it. An operation
 // checks its generation before every store mutation and between chunks.
+//
+// One handle at a time can hold the writer claim of a region. While it holds it, no other handle can
+// append. A claim number is unique in the ledger, so a copy that knows an older claim is stale.
 import { createHash } from 'node:crypto';
 import type { RegionKind, RegionStore } from './region-store.ts';
 import type { ResidencyReason } from './types.ts';
@@ -70,6 +73,10 @@ interface Slot {
   handles: Set<Handle>;
   /** Operations that pin the region. Release waits until this set is empty. */
   ops: Set<Promise<unknown>>;
+  /** The handle that holds the writer claim. Revocation drops the claim. */
+  writer: Handle | null;
+  /** The latest claim number of this reservation. Zero when nothing claimed it. */
+  claim: number;
 }
 
 export interface LedgerCounters {
@@ -106,6 +113,7 @@ export class StorageLedger {
   #releases = 0;
   #failures = 0;
   #stale = 0;
+  #claims = 0;
 
   constructor(store: RegionStore, chunkBytes: number) {
     if (!Number.isSafeInteger(chunkBytes) || chunkBytes <= 0)
@@ -124,6 +132,8 @@ export class StorageLedger {
       rewinding: false,
       handles: new Set<Handle>(),
       ops: new Set<Promise<unknown>>(),
+      writer: null,
+      claim: 0,
     }));
   }
 
@@ -141,6 +151,8 @@ export class StorageLedger {
         slot.dirty = 0;
         slot.damaged = false;
         slot.damagedFrom = NONE;
+        slot.writer = null;
+        slot.claim = 0;
         this.#peak = Math.max(this.#peak, this.chargedBytes());
         return Object.freeze({ kind, region: i, owner, generation: slot.generation });
       }
@@ -194,6 +206,41 @@ export class StorageLedger {
     return handle;
   }
 
+  /**
+   * Gives the writer claim of the region to `access`. Refused when the handle is not a live handle
+   * of this ledger (`handle-revoked`), when a live writer holds the claim (`session-busy`),
+   * or when `expected` is a number other than the current claim (`stale-lease`). `expected: 0`
+   * means that nothing claimed the region since its reservation. `null` takes the claim over.
+   */
+  claimWriter(access: RegionAccess, expected: number | null): LedgerResult<number> {
+    if (!(access instanceof Handle) || access.revoked)
+      return { ok: false, reason: 'handle-revoked' };
+    const slot = this.#slots[access.res.region];
+    if (!slot.handles.has(access) || slot.rewinding) return { ok: false, reason: 'handle-revoked' };
+    // A second open can present the very same handle. It must not create
+    // another owner. Only the current owner can renew its numbered claim.
+    if (
+      slot.writer !== null &&
+      !slot.writer.revoked &&
+      (slot.writer !== access || expected === null)
+    ) {
+      return { ok: false, reason: 'session-busy' };
+    }
+    if (expected !== null && expected !== slot.claim) return STALE;
+    slot.claim = ++this.#claims;
+    slot.writer = access;
+    return { ok: true, value: slot.claim };
+  }
+
+  /** `rewind` for the handle that holds the writer claim. Keeps that handle, revokes the others. */
+  rewindWriter(access: RegionAccess, size: number): Promise<LedgerResult<void>> {
+    if (!(access instanceof Handle) || access.revoked) {
+      return Promise.resolve({ ok: false, reason: 'handle-revoked' });
+    }
+    if (this.#slots[access.res.region].writer !== access) return Promise.resolve(STALE);
+    return this.#rewind(access.res, size, access);
+  }
+
   revoke(access: RegionAccess): void {
     if (access instanceof Handle) {
       access.revokeNow();
@@ -212,6 +259,7 @@ export class StorageLedger {
     slot.state = 'releasing';
     for (const h of slot.handles) h.revokeNow();
     slot.handles.clear();
+    slot.writer = null;
     while (slot.ops.size > 0) await Promise.allSettled([...slot.ops]);
     const length = slot.damaged ? this.store.layout.regions[res.region].length : slot.dirty;
     try {
@@ -304,13 +352,18 @@ export class StorageLedger {
    * longer damages the region.
    */
   rewind(res: Reservation, size: number): Promise<LedgerResult<void>> {
+    return this.#rewind(res, size, null);
+  }
+
+  #rewind(res: Reservation, size: number, keep: Handle | null): Promise<LedgerResult<void>> {
     if (!this.live(res)) return Promise.resolve(this.#staleOp());
     const slot = this.#slots[res.region];
     if (!Number.isSafeInteger(size) || size < 0 || size > slot.used || slot.rewinding) {
       return Promise.resolve({ ok: false, reason: 'invalid-argument' });
     }
-    for (const h of slot.handles) h.revokeNow();
+    for (const h of slot.handles) if (h !== keep) h.revokeNow();
     slot.handles.clear();
+    if (keep !== null) slot.handles.add(keep);
     slot.rewinding = true;
     const earlier = [...slot.ops];
     return this.#pinned([res], async () => {
@@ -439,6 +492,8 @@ export class StorageLedger {
       if (!(bytes instanceof Uint8Array)) return { ok: false, reason: 'invalid-argument' };
       if (bytes.byteLength > this.chunkBytes) return { ok: false, reason: 'chunk-too-large' };
       const slot = this.#slots[h.res.region];
+      // Another handle holds the writer claim: this one may not write.
+      if (slot.writer !== null && slot.writer !== h && !slot.writer.revoked) return STALE;
       if (slot.damaged) return FAILED;
       if (bytes.byteLength > this.capacity(h.res) - slot.used) {
         return { ok: false, reason: 'region-full' };

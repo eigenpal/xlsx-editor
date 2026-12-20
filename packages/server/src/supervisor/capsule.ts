@@ -81,6 +81,10 @@ export interface CapsuleHandlers {
   open?(context: WorkbookHandlerContext): HandlerReply | Promise<HandlerReply>;
   /** Reads one bounded page of stored values for one fixed query. */
   view?(context: WorkbookHandlerContext): HandlerReply | Promise<HandlerReply>;
+  /** Prepares one typed edit. It must not be visible until its journal frame is durable. */
+  write?(context: WorkbookHandlerContext): HandlerReply | Promise<HandlerReply>;
+  /** Releases a prepared edit after the supervisor has synchronized its journal record. */
+  confirm?(context: WorkbookHandlerContext): HandlerReply | Promise<HandlerReply>;
 }
 
 /** One executor operation, as the gate gives it to the payload. */
@@ -333,8 +337,10 @@ class CapsuleState implements Capsule {
           return reply(request, 'ok', 'none', meta.revision, 0);
         }
         case 'open':
+        case 'write':
+        case 'confirm':
         case 'view': {
-          const handler = meta.command === 'open' ? handlers.open : handlers.view;
+          const handler = handlers[meta.command];
           if (handler === undefined) return refuse('unsupported');
           const limitBytes = meta.replyMaxBytes;
           const made = await handler({

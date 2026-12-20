@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import {
   DESIGN_ENVELOPE,
   MAX_STUDY_CONFIG_BYTES,
+  SEALED_EVIDENCE_KINDS,
   STUDY_KINDS,
   type StudyConfigProblem,
   type StudyPins,
@@ -70,14 +71,28 @@ const config = () =>
 const clone = () => JSON.parse(JSON.stringify(config()));
 
 describe('the study kinds', () => {
-  test('are a frozen allowlist for limits, formula and workbook studies', () => {
-    expect(Object.keys(STUDY_KINDS)).toEqual(['limits', 'formula', 'workbook']);
+  test('are a frozen allowlist for limits, formula, workbook and writer studies', () => {
+    expect(Object.keys(STUDY_KINDS)).toEqual(['limits', 'formula', 'workbook', 'writer']);
     expect(
       Object.isFrozen(STUDY_KINDS) && Object.isFrozen(limits) && Object.isFrozen(limits.cases)
     ).toBe(true);
     expect(availableKind('limits')).toBe(limits);
     expect(availableKind('formula')).toBe(STUDY_KINDS.formula);
     expect(availableKind('workbook')).toBe(STUDY_KINDS.workbook);
+    expect(availableKind('writer')).toBe(STUDY_KINDS.writer);
+    // The writer study keeps the pinned profile of the workbook study, with its own payload.
+    expect(STUDY_KINDS.writer).toMatchObject({
+      supervisor: 'scripts/server-writer/study.ts',
+      payload: 'packages/server/src/supervisor/payload-writer.ts',
+      profileModule: STUDY_KINDS.workbook.profileModule,
+      profileId: STUDY_KINDS.workbook.profileId,
+      evidenceSchema: 'server-writer-evidence/1',
+      timeoutMs: STUDY_KINDS.workbook.timeoutMs,
+      testMeter: false,
+    });
+    expect(Object.isFrozen(STUDY_KINDS.writer.cases)).toBe(true);
+    expect(SEALED_EVIDENCE_KINDS).toEqual(['workbook', 'writer']);
+    expect(Object.isFrozen(SEALED_EVIDENCE_KINDS)).toBe(true);
     expect(limits).toMatchObject({
       supervisor: 'scripts/server-limits/study.ts',
       payload: 'scripts/server-limits/payload.ts',

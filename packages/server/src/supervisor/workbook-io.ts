@@ -231,7 +231,7 @@ const TYPED_LENGTH = Object.getOwnPropertyDescriptor(
 )?.get as (this: Uint8Array) => number;
 
 /** A private copy of a chunk through its internal slots, or undefined for any other value. */
-function copyChunk(value: unknown, room: number): Uint8Array | 'too-large' | undefined {
+export function copyChunk(value: unknown, room: number): Uint8Array | 'too-large' | undefined {
   if (!(value instanceof Uint8Array)) return undefined;
   const length = Reflect.apply(TYPED_LENGTH, value, []) as number;
   if (length > room) return 'too-large';

@@ -47,6 +47,8 @@ export interface ResidencyCounters {
   readonly expirations: number;
   readonly closes: number;
   readonly workerLosses: number;
+  /** Planned stops of a sound resident worker. Never a loss, never toward quarantine. */
+  readonly workerDiscards: number;
   readonly savesGranted: number;
   readonly savesQueued: number;
   readonly savesReleased: number;

@@ -104,6 +104,7 @@ export class ResidencyManager {
     expirations: 0,
     closes: 0,
     workerLosses: 0,
+    workerDiscards: 0,
     savesGranted: 0,
     savesQueued: 0,
     savesReleased: 0,
@@ -548,11 +549,12 @@ export class ResidencyManager {
   /**
    * The isolation owner reports that the worker stopped without a requested exit. Open work, pins and
    * the save are invalidated. The active region stays, so recovery can replay the journal. The slot
-   * is released only when `reclaimed` is true, or later through `confirmReclaimed`.
+   * is released only when `reclaimed` is true, or later through `confirmReclaimed`. `planned`: the
+   * owner stopped a sound resident worker on purpose. It counts as a discard, never as a loss.
    */
   async reportWorkerLost(
     session: unknown,
-    report: { launch: unknown; reclaimed: boolean; revision?: unknown }
+    report: { launch: unknown; reclaimed: boolean; revision?: unknown; planned?: boolean }
   ): Promise<ResidencyResult<void>> {
     const action = this.#begin();
     if (this.#events.active) return this.#refuse(action, 'reentrant');
@@ -569,14 +571,19 @@ export class ResidencyManager {
     const reclaimed = report.reclaimed === true;
     // Revoke every access before any observer runs.
     const resident = rec.phase === 'resident';
+    // Only a resident worker can be discarded: a stop during a flow is always a loss.
+    const planned = resident && report.planned === true;
     if (resident) this.#invalidate(rec, 'worker-lost');
     else {
       this.#revokeHandles(rec);
       rec.incarnation = ++this.#incarnation;
     }
-    this.#c.workerLosses++;
-    countLoss(rec, report.revision);
-    this.#emit(action, 'worker-lost', rec);
+    if (planned) this.#c.workerDiscards++;
+    else {
+      this.#c.workerLosses++;
+      countLoss(rec, report.revision);
+    }
+    this.#emit(action, planned ? 'worker-discarded' : 'worker-lost', rec);
     if (!resident) {
       // A flow is waiting on a hook. It observes the loss when the hook settles.
       rec.lost = { reclaimed };

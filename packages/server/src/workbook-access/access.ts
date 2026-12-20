@@ -26,29 +26,40 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * One facade owns one backend, so the backend keys of the facade are unique for that backend.
  * The only module state is a weak set of owned backends: identity only, no document or session
  * state.
+ *
+ * An editable facade (`createWorkbookEditAccess`, task 2.3) also writes (`writes.ts`). Its open
+ * needs `workbook.edit` and `workbook.read`, its handle generation is the writer generation of the
+ * backend open, and a read is refused while a write of its session is queued or uncertain. A
+ * read-only facade is unchanged.
  */
 
 import type { HostAuthority } from '../authority/authority.ts';
 import type { DocumentId } from '../authority/identity.ts';
 import type { AccessDecision } from '../authority/records.ts';
-import type { AuthorityStage } from '../authority/types.ts';
+import type { AuthorityStage, DocumentOperation } from '../authority/types.ts';
+import { CLOSED, nextTurn, readReply, tracker, writerGeneration } from './checks.ts';
 import {
   emptyAccessCounters,
+  emptyEditCounters,
   resolveAccessLimits,
+  resolveEditLimits,
   type WorkbookAccessCounters,
   type WorkbookAccessLimits,
+  type WorkbookEditLimits,
 } from './limits.ts';
 import { Ordinals, OwnerTable, type OwnerKey } from './ordinals.ts';
-import { isResourceFailure } from './types.ts';
 import { guardUpload, type UploadRefusal } from './upload.ts';
+import { WRITE_OPERATIONS, createWritePath, type Grant, type WriteSession } from './writes.ts';
 import type {
   AccessFailure,
   AccessResult,
   BackendKey,
   DeliveredPage,
+  DeliveredWrite,
   OpenReadInput,
   OpenedSession,
   ReadSessionHandle,
+  WorkbookEditBackend,
   WorkbookReadBackend,
 } from './types.ts';
 
@@ -80,6 +91,30 @@ export interface WorkbookReadAccess<Summary, Page> {
   counters(): WorkbookAccessCounters;
 }
 
+export interface WorkbookEditAccessOptions<Summary, Request, Page, Answer> extends Omit<
+  WorkbookReadAccessOptions<Summary, Request, Page>,
+  'backend'
+> {
+  readonly backend: WorkbookEditBackend<Summary, Request, Page, Answer>;
+  /** Each limit can only be lowered from its design value. */
+  readonly editLimits?: Partial<WorkbookEditLimits>;
+}
+
+export interface WorkbookEditAccess<Summary, Page, Answer> extends WorkbookReadAccess<
+  Summary,
+  Page
+> {
+  /**
+   * Runs one raw command (`Uint8Array`) under `token`, which must be a grant of the session owner
+   * with `workbook.edit` and `workbook.read` on the document. See `writes.ts`.
+   */
+  write(
+    handle: ReadSessionHandle,
+    token: string,
+    input: unknown
+  ): Promise<AccessResult<DeliveredWrite<Answer, Summary>>>;
+}
+
 /**
  * `close-failed`: the backend refused the close handoff. The session keeps its document lock and
  * its slot until a later close or dispose succeeds, or until the backend confirms the release.
@@ -92,7 +127,7 @@ type Phase = 'opening' | 'open' | 'closing' | 'close-failed' | 'closed';
  */
 type CloseAttempt = Promise<boolean>;
 
-interface SessionState {
+interface SessionState extends WriteSession {
   readonly id: string;
   readonly key: BackendKey;
   readonly tenant: string;
@@ -104,6 +139,10 @@ interface SessionState {
   phase: Phase;
   epoch: number;
   revision: number;
+  /** Set when the handle is issued. */
+  generation: string;
+  pending: number;
+  uncertain: boolean;
   backendStarted: boolean;
   backendClosed: boolean;
   /** The close attempt in flight, or `null`. */
@@ -123,6 +162,14 @@ export interface DisposeReport {
   readonly retained: number;
 }
 
+/** Backends that have a facade. Weak identity only: no document or session state. */
+const ownedBackends = new WeakSet<object>();
+
+/** The longest generation text that the facade accepts from the host source. */
+const MAX_GENERATION_TEXT = 128;
+
+const READ_OPERATIONS: readonly DocumentOperation[] = Object.freeze(['workbook.read']);
+
 interface ParsedOpen {
   readonly token: string;
   readonly tenant: string;
@@ -131,12 +178,6 @@ interface ParsedOpen {
   readonly declaredBytes: number;
   readonly chunks: AsyncIterable<Uint8Array>;
 }
-
-/** Backends that have a facade. Weak identity only: no document or session state. */
-const ownedBackends = new WeakSet<object>();
-
-/** The longest generation text that the facade accepts from the host source. */
-const MAX_GENERATION_TEXT = 128;
 
 /**
  * Copies the host input before the first await. Each field is read exactly once, so an accessor
@@ -184,84 +225,40 @@ function parseOpen(input: unknown): ParsedOpen | null {
   });
 }
 
-const isCount = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+export { createReadOnlyAccess as createWorkbookReadAccess };
 
-/** A backend reply, read once. Anything that is not a well-formed reply is a failure. */
-type Reply<T> =
-  | { readonly ok: true; readonly epoch: number; readonly revision: number; readonly value: T }
-  | { readonly ok: false; readonly failure: AccessFailure };
-
-/**
- * The host receives fixed codes for resource limits, quarantine, capacity and cancellation.
- * Free text and unknown backend reasons become `backend-failed`.
- */
-function backendFailure(failure: unknown): AccessFailure {
-  if (isResourceFailure(failure)) return failure;
-  switch (failure) {
-    case 'busy':
-      return 'busy';
-    case 'limits':
-      return 'limit-exceeded';
-    case 'capacity':
-      return 'capacity';
-    case 'cancelled':
-      return 'cancelled';
-    default:
-      return 'backend-failed';
-  }
-}
-
-function readReply<T>(reply: unknown, field: 'summary' | 'page'): Reply<T> {
-  try {
-    if (typeof reply !== 'object' || reply === null)
-      return { ok: false, failure: 'backend-failed' };
-    const fields = reply as Record<string, unknown>;
-    const ok = fields.ok;
-    if (ok === false) return { ok: false, failure: backendFailure(fields.failure) };
-    const epoch = fields.epoch;
-    const revision = fields.revision;
-    if (ok !== true || !isCount(epoch) || !isCount(revision)) {
-      return { ok: false, failure: 'backend-failed' };
-    }
-    // A success must carry its summary or page as an own property with a value. It is read
-    // once: the value that passed the check is the value delivered.
-    if (!Object.hasOwn(fields, field)) return { ok: false, failure: 'backend-failed' };
-    const value = fields[field];
-    if (value === undefined) return { ok: false, failure: 'backend-failed' };
-    return { ok: true, epoch, revision, value: value as T };
-  } catch {
-    return { ok: false, failure: 'backend-failed' };
-  }
-}
-
-/** A close attempt for a session that is already gone. */
-const CLOSED: CloseAttempt = Promise.resolve(true);
-
-/** Settles after the current turn of the event loop, when every queued microtask has run. */
-const nextTurn = (): Promise<void> =>
-  new Promise((done) => {
-    setTimeout(done, 0);
-  });
-
-/** A promise that the caller settles, for work that a close must wait for. */
-function tracker(): { readonly promise: Promise<void>; settle(): void } {
-  let settle!: () => void;
-  const promise = new Promise<void>((done) => {
-    settle = done;
-  });
-  return { promise, settle };
-}
-
-export function createWorkbookReadAccess<Summary, Request, Page>(
+function createReadOnlyAccess<Summary, Request, Page>(
   options: WorkbookReadAccessOptions<Summary, Request, Page>
 ): WorkbookReadAccess<Summary, Page> {
+  const { write: _write, ...access } = createWorkbookReadAccess<Summary, Request, Page, never>(
+    options,
+    null
+  );
+  return Object.freeze(access);
+}
+
+export function createWorkbookEditAccess<Summary, Request, Page, Answer>(
+  options: WorkbookEditAccessOptions<Summary, Request, Page, Answer>
+): WorkbookEditAccess<Summary, Page, Answer> {
+  const editLimits = resolveEditLimits(options.editLimits);
+  if (typeof options.backend?.write !== 'function') {
+    throw new TypeError('A workbook edit backend needs a write method.');
+  }
+  return createWorkbookReadAccess(options, editLimits);
+}
+
+/** Both host adapters use the same read session. Only the editable adapter supplies write limits. */
+function createWorkbookReadAccess<Summary, Request, Page, Answer>(
+  options: WorkbookReadAccessOptions<Summary, Request, Page>,
+  editLimits: WorkbookEditLimits | null
+): WorkbookEditAccess<Summary, Page, Answer> {
   const { backend } = options;
   const gate = options.host.gate;
   const limits = resolveAccessLimits(options.limits);
   if (typeof backend !== 'object' || backend === null) {
     throw new TypeError('A workbook read backend is required.');
   }
+  const editable = editLimits !== null;
   if (ownedBackends.has(backend)) {
     throw new TypeError('This backend already has a read access facade. A backend has one owner.');
   }
@@ -324,42 +321,68 @@ export function createWorkbookReadAccess<Summary, Request, Page>(
     return { ok: false, failure, stage };
   };
 
-  /** One stage check against the live grant. A throwing gate or host callback is `host-failed`. */
-  const confirm = (decision: AccessDecision, stage: AuthorityStage): UploadRefusal | null => {
-    counters.stageChecks[stage] += 1;
-    try {
-      const result = gate.confirm(decision, stage);
-      return result.ok ? null : { failure: result.refusal.code, stage };
-    } catch {
-      return { failure: 'host-failed', stage };
+  /**
+   * One stage check of each decision against the live grant, in order. A throwing gate or host
+   * callback is `host-failed`.
+   */
+  const confirm = (grant: Grant, stage: AuthorityStage): UploadRefusal | null => {
+    for (const decision of grant) {
+      counters.stageChecks[stage] += 1;
+      try {
+        const result = gate.confirm(decision, stage);
+        if (!result.ok) return { failure: result.refusal.code, stage };
+      } catch {
+        return { failure: 'host-failed', stage };
+      }
+    }
+    return null;
+  };
+
+  const release = (grant: Grant): void => {
+    for (const decision of grant) {
+      try {
+        gate.release(decision);
+      } catch {
+        // The decision is no longer used either way.
+      }
     }
   };
 
-  /** Admission. A throwing gate or host callback is `host-failed`, never a rejection. */
-  const admit = (token: string, document: DocumentId): AccessDecision | UploadRefusal => {
-    counters.stageChecks.admission += 1;
-    try {
-      const result = gate.admit(token, { document, operation: 'workbook.read' });
-      return result.ok
-        ? result.value
-        : { failure: result.refusal.code, stage: result.refusal.stage };
-    } catch {
-      return { failure: 'host-failed', stage: 'admission' };
+  /**
+   * Admission of each operation under one token. A throwing gate or host callback is
+   * `host-failed`, never a rejection. On a refusal the earlier decisions are released.
+   */
+  const admit = (
+    token: string,
+    document: DocumentId,
+    operations: readonly DocumentOperation[]
+  ): Grant | UploadRefusal => {
+    const grant: AccessDecision[] = [];
+    for (const operation of operations) {
+      counters.stageChecks.admission += 1;
+      let refusal: UploadRefusal;
+      try {
+        const result = gate.admit(token, { document, operation });
+        if (result.ok) {
+          grant.push(result.value);
+          continue;
+        }
+        refusal = { failure: result.refusal.code, stage: result.refusal.stage };
+      } catch {
+        refusal = { failure: 'host-failed', stage: 'admission' };
+      }
+      release(grant);
+      return refusal;
     }
+    return Object.freeze(grant);
   };
 
-  const release = (decision: AccessDecision): void => {
-    try {
-      gate.release(decision);
-    } catch {
-      // The decision is no longer used either way.
-    }
-  };
-
+  /** One token gives one grant record, so every decision of a call has the same owner. */
   const ownerMismatch = (
-    decision: AccessDecision,
+    grant: Grant,
     owner: { tenant: string; principal: string; document: DocumentId }
   ): AccessFailure | null => {
+    const decision = grant[0]!;
     if (decision.tenant !== owner.tenant) return 'tenant-mismatch';
     if (decision.principal !== owner.principal) return 'wrong-principal';
     if (decision.document !== owner.document) return 'document-mismatch';
@@ -374,7 +397,7 @@ export function createWorkbookReadAccess<Summary, Request, Page>(
    */
   const checkpoint = (
     state: SessionState,
-    decision: AccessDecision,
+    decision: Grant,
     stage: AuthorityStage,
     phase: Phase
   ): UploadRefusal | null => {
@@ -591,7 +614,7 @@ export function createWorkbookReadAccess<Summary, Request, Page>(
 
   async function openSession(
     parsed: ParsedOpen,
-    decision: AccessDecision,
+    decision: Grant,
     state: SessionState
   ): Promise<AccessResult<OpenedSession<Summary>>> {
     const guarded = guardUpload(
@@ -643,9 +666,10 @@ export function createWorkbookReadAccess<Summary, Request, Page>(
     if (!result.ok) return refused(result.failure, 'execution');
     // A backend that reports success before the end of the upload opened something else.
     if (!guarded.complete()) return refused('upload-incomplete', 'staging');
-    // The host source runs before the final checks, so a close from inside it is seen.
-    const text = generation(state);
-    if (text === null) return refused('host-failed', 'publication');
+    // An editable handle carries the writer generation exactly. A read-only one is new text from
+    // the host source, which runs before the final checks, so a close from inside it is seen.
+    const text = editable ? writerGeneration(reply) : generation(state);
+    if (text === null) return refused(editable ? 'backend-failed' : 'host-failed', 'publication');
     // Each checkpoint also sees a close from inside the generation source or the gate.
     for (const stage of ['publication', 'delivery'] as const) {
       const denied = checkpoint(state, decision, stage, 'opening');
@@ -653,6 +677,7 @@ export function createWorkbookReadAccess<Summary, Request, Page>(
     }
     state.epoch = result.epoch;
     state.revision = result.revision;
+    state.generation = text;
     state.phase = 'open';
     const handle: ReadSessionHandle = Object.freeze({ session: state.id, generation: text });
     handles.set(handle, state);
@@ -690,7 +715,11 @@ export function createWorkbookReadAccess<Summary, Request, Page>(
     }
     const held = holdsBack(parsed);
     if (held !== null) return refused(held, 'admission');
-    const admitted = admit(parsed.token, parsed.document);
+    const admitted = admit(
+      parsed.token,
+      parsed.document,
+      editable ? WRITE_OPERATIONS : READ_OPERATIONS
+    );
     if ('failure' in admitted) return refused(admitted.failure, admitted.stage);
     const decision = admitted;
     try {
@@ -734,6 +763,9 @@ export function createWorkbookReadAccess<Summary, Request, Page>(
         phase: 'opening',
         epoch: 0,
         revision: 0,
+        generation: '',
+        pending: 0,
+        uncertain: false,
         backendStarted: false,
         backendClosed: false,
         attempt: null,
@@ -772,14 +804,14 @@ export function createWorkbookReadAccess<Summary, Request, Page>(
   ): Promise<AccessResult<DeliveredPage<Page>>> {
     let parsed: Request | null;
     try {
-      parsed = backend.parseRead(request, state.key);
+      parsed = backend.parseRead(request, state.key, state.revision);
     } catch {
       parsed = null;
     }
     if (parsed === null) return refused('invalid-request', 'admission');
     // Parsing runs host accessors of the request. A close from inside them stops the read.
     if (!live(state, 'open')) return refused('session-closed', 'admission');
-    const admitted = admit(token, state.document);
+    const admitted = admit(token, state.document, READ_OPERATIONS);
     if ('failure' in admitted) return refused(admitted.failure, admitted.stage);
     const decision = admitted;
     try {
@@ -849,7 +881,16 @@ export function createWorkbookReadAccess<Summary, Request, Page>(
       counters.readsRefused += 1;
       return refused(state, 'admission');
     }
-    if (state.work.size >= limits.maxReadsPerSession || readsInFlight >= limits.maxReadsTotal) {
+    // An editable session reads only between writes, and only a revision that it knows.
+    if (state.uncertain) {
+      counters.readsRefused += 1;
+      return refused('uncertain', 'admission');
+    }
+    if (
+      state.pending > 0 ||
+      state.work.size >= limits.maxReadsPerSession ||
+      readsInFlight >= limits.maxReadsTotal
+    ) {
       counters.readsRefused += 1;
       return refused('busy', 'admission');
     }
@@ -897,11 +938,27 @@ export function createWorkbookReadAccess<Summary, Request, Page>(
     return Object.freeze({ retained: results.filter((gone) => !gone).length });
   }
 
+  const editCounters = emptyEditCounters();
+  const writes = createWritePath<SessionState, Summary, Answer>({
+    limits: editLimits ?? resolveEditLimits(undefined),
+    counters: editCounters,
+    backend: backend as unknown as WorkbookEditBackend<Summary, unknown, unknown, Answer>,
+    sweep,
+    lookup,
+    live: (state) => live(state, 'open'),
+    admit,
+    release,
+    ownerMismatch,
+    checkpoint: (state, grant, stage) => checkpoint(state, grant, stage, 'open'),
+    refused,
+  });
+
   return Object.freeze({
     open,
     read,
     close,
     dispose,
+    write: writes.write,
     counters(): WorkbookAccessCounters {
       sweep();
       let retained = 0;
@@ -919,6 +976,9 @@ export function createWorkbookReadAccess<Summary, Request, Page>(
         ownerChecks: owners.checks,
         ownerDocumentsIdle: owners.idleTotal,
         readsInFlight,
+        ...(editable
+          ? { edits: Object.freeze({ ...editCounters, writesPending: writes.pending() }) }
+          : {}),
       });
     },
   });

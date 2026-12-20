@@ -16,6 +16,30 @@ function refused(input: unknown, limits = DEFAULT_COMMAND_LIMITS) {
 }
 
 describe('decodeCommand: the accepted subset', () => {
+  test('clears only a bounded A1 rectangle, without any value', () => {
+    const clear = { op: 'clearValues', sheet: 'Sheet1' };
+    for (const ref of ['B2', 'B2:B2', 'B2:D4', 'XFD1048576:XFD1048576']) {
+      const ops = [{ ...clear, ref }, setValue('C2', number(7))];
+      expect(envelope(edit(1, 1, ops)).command).toMatchObject({ kind: 'edit', ops });
+    }
+    for (const ref of [
+      'A1:',
+      'A1:B2:C3',
+      'XFE1',
+      'A0',
+      'a1',
+      'B02',
+      'A1:XFD1048577',
+      'A'.repeat(22),
+      {},
+    ]) {
+      expect(refused(edit(1, 1, [{ ...clear, ref }]))).toEqual({ code: 'malformed', field: 'ref' });
+    }
+    expect(refused(edit(1, 1, [{ ...clear, ref: 'A1', value: { type: 'empty' } }]))).toEqual({
+      code: 'malformed',
+      field: 'op',
+    });
+  });
   test('reads every cell value type and keeps the type', () => {
     const values = [
       number(41),
@@ -245,7 +269,7 @@ describe('decodeCommand: refusals', () => {
         limits
       ).ok
     ).toBe(true);
-    expect(refused(edit(1, 1, [{ op: 'clearValues', sheet: 'Sheet1', ref: 'A1:B2' }]))).toEqual({
+    expect(refused(edit(1, 1, [{ op: 'clearFormats', sheet: 'Sheet1', ref: 'A1:B2' }]))).toEqual({
       code: 'unsupported-operation',
       field: 'op',
     });
@@ -291,9 +315,12 @@ describe('decodeCommand: refusals', () => {
     });
   });
 
-  test('every store operation has a class, and only setCellValue is accepted', () => {
+  test('only cell writes and clears are accepted', () => {
     const names = classedOperations();
-    expect(names.filter((n) => operationClass(n) === 'accept')).toEqual(['setCellValue']);
+    expect(names.filter((n) => operationClass(n) === 'accept')).toEqual([
+      'setCellValue',
+      'clearValues',
+    ]);
     expect(names.length).toBe(33);
     for (const name of [
       'createTable',
@@ -307,7 +334,7 @@ describe('decodeCommand: refusals', () => {
       expect(operationClass(name)).toBe('unsupported');
     }
     for (const name of names) {
-      if (name === 'setCellValue') continue;
+      if (name === 'setCellValue' || name === 'clearValues') continue;
       const out = refused(edit(1, 1, [{ op: name, sheet: 'Sheet1', ref: 'A1' }]));
       expect(out.code).toBe(
         operationClass(name) === 'internal' ? 'internal-operation' : 'unsupported-operation'

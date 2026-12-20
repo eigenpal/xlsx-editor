@@ -52,6 +52,7 @@ function value(v: ClientCellValue): object {
 }
 
 function op(o: ClientOp): object {
+  if (o.op === 'clearValues') return { op: o.op, sheet: o.sheet, ref: o.ref };
   return { op: o.op, sheet: o.sheet, ref: o.ref, value: value(o.value) };
 }
 

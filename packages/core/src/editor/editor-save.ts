@@ -56,6 +56,12 @@ function ownBytes(saved: SavedWorkbook | null, written: WrittenBytes): SavedWork
 }
 
 /**
+ * The refusal of a save while a connected session holds the workbook: the local store is a
+ * mirror without current results, and the host saves through the session (`connected-editor.ts`).
+ */
+const CONNECTED = { code: 'save-failed', detail: 'connected' } as const;
+
+/**
  * The save of `store` at once (`save`). The store is the one that showed when the save started,
  * and the listeners hear the commit of the open cell edit only after the save returns (the
  * command boundary). A save whose workbook went (`isCurrent`) does not touch the refusals of
@@ -66,6 +72,7 @@ export function saveNow(
   store: WorkbookDocumentStore | null,
   isCurrent: () => boolean
 ): Uint8Array<ArrayBuffer> | null {
+  if (edits.route?.savesInHost()) return edits.refuseSave(CONNECTED);
   if (!store) return edits.refuseSave(null);
   const open = edits.commitOpenEdit();
   if (!open.ok) return edits.refuseSave(open.refusal);
@@ -94,6 +101,7 @@ export function saveInSlices(
   store: WorkbookDocumentStore | null,
   isCurrent: () => boolean
 ): Promise<SavedWorkbook | null> {
+  if (edits.route?.savesInHost()) return Promise.resolve(edits.refuseSave(CONNECTED));
   if (!store) return Promise.resolve(edits.refuseSave(null));
   const open = edits.commitOpenEdit();
   if (!open.ok) return Promise.resolve(edits.refuseSave(open.refusal));

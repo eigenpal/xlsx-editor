@@ -397,3 +397,4 @@ if (import.meta.main) {
   await new Promise((done) => process.stdout.write(line + '\n', () => done(null)));
   process.exit(0);
 }
+export { mount, openDialog, settle, dialogState };

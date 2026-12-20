@@ -633,6 +633,22 @@ export function refusalText(
       ? undefined
       : displayName(refusal.subject);
   const { code, command } = refusal;
+  if (code === 'not-editable') {
+    switch (refusal.detail) {
+      case 'connected-unsupported':
+        return t('editing.connectionRefused.connected-unsupported');
+      case 'queue-full':
+        return t('editing.connectionRefused.queue-full');
+      case 'command-too-large':
+        return t('editing.connectionRefused.command-too-large');
+      case 'unauthorized':
+        return t('editing.connectionRefused.unauthorized');
+      case 'mirror-diverged':
+        return t('editing.connectionRefused.mirror-diverged');
+      case 'disconnected':
+        return t('editing.connectionRefused.disconnected');
+    }
+  }
   // `range-too-large`, `clear-too-large`, `decimals-too-large`, and `copy-too-large` name the
   // limit of one command, in cells.
   const params: Record<string, string | number> = {};

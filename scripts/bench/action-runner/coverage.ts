@@ -121,6 +121,19 @@ export async function inspectReads(root: string, options: Options) {
     const tableOpChecks = await tableOps(head, browser);
     evidence.push(...tableOpChecks.records);
     errors.push(...tableOpChecks.errors);
+    const { runChecks: reads } = await import('../action-owners/connection-reads/index.ts');
+    const readChecks = await reads(head, browser);
+    evidence.push(...readChecks.records);
+    errors.push(...readChecks.errors);
+    const { runChecks: lifecycle } = await import('../action-owners/connection-lifecycle/index.ts');
+    const lifetimeChecks = await lifecycle(head, browser);
+    evidence.push(...lifetimeChecks.records);
+    errors.push(...lifetimeChecks.errors);
+    const { runChecks: connectedDialog } =
+      await import('../action-owners/connection-dialog/index.ts');
+    const connectedDialogChecks = connectedDialog(head, browser);
+    evidence.push(...connectedDialogChecks.records);
+    errors.push(...connectedDialogChecks.errors);
     // The number format dialog routes run in a browser, one adapter at a time, before the route
     // suite starts its own page servers on the same ports.
     const { runChecks: formatDialog } = await import('../action-owners/format-dialog/index.ts');

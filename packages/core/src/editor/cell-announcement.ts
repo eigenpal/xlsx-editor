@@ -2,6 +2,7 @@
 // and its formula, or the reference of a range. Split from `editor-model.ts`, so that each file
 // stays within its line limit.
 
+import { shownFormula, type FormulaResultReader } from '../layout/formula-result.ts';
 import type { GridPoint, GridSelection } from '../contracts/index.ts';
 import {
   attr,
@@ -50,13 +51,19 @@ export function cellAnnouncement(
   locale: NumberLocale,
   t: EditorTranslate,
   rules = true,
-  shown?: ShownGeneralText
+  shown?: ShownGeneralText,
+  resultAt?: FormulaResultReader
 ): string {
   const ref = formatCellRef(at);
   const part = xmlPartOf(pkg, partName);
   const entry = part ? sheetIndex(part).cells.get(cellKey(at.row, at.col)) : undefined;
   if (!part || !entry) return t('grid.activeCellEmpty', { ref, content: '' });
-  const resolved = cellValue(pkg, index, entry.el, sheetStale(index, part.root));
+  const resolved = shownFormula(
+    cellValue(pkg, index, entry.el, sheetStale(index, part.root)),
+    resultAt,
+    at.row,
+    at.col
+  );
   // The text that the grid shows: the differential format under a true rule, the cell format
   // after a budget cut (`rules` false), and a `General` number as fitted (`shown`), unless `#`.
   const base = cellFormat(pkg, index, attr(entry.el, 's')).format;
@@ -104,7 +111,8 @@ export function selectionAnnouncement(
   locale: NumberLocale,
   t: EditorTranslate,
   rules = true,
-  shown?: ShownGeneralText
+  shown?: ShownGeneralText,
+  resultAt?: FormulaResultReader
 ): string {
   const ranges = selectionRanges(sel);
   if (ranges.length > 1)
@@ -114,7 +122,7 @@ export function selectionAnnouncement(
     });
   const own = selectCell(sel.sheetIndex, sel.active, merges).range;
   if (!sameRange(own, sel.range)) return rangeAnnouncement(sel, t);
-  return cellAnnouncement(pkg, index, partName, sel.active, locale, t, rules, shown);
+  return cellAnnouncement(pkg, index, partName, sel.active, locale, t, rules, shown, resultAt);
 }
 
 /**

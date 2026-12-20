@@ -55,25 +55,24 @@ import type { FormatPatch, HistorySelection, StructuralOpName } from '../store/i
 import type { FormatToggle, MergeOptions } from '../automation/index.ts';
 import { selectionRanges } from '../automation/structure-commands.ts';
 import type { SavedWorkbook, SelectionRangeInput, XlsxEditorInstance } from './editor-instance.ts';
-import { rangesSelection, selectionSqref } from './selection-ranges.ts';
+import { rangesSelection } from './selection-ranges.ts';
 import { dataEdge, hiddenLinesOf, sheetFacts, type HiddenLines } from './sheet-facts.ts';
 import { ConditionalCut } from './conditional-cut.ts';
 import { WheelZoom } from './wheel-zoom.ts';
 import { cellAnnouncement, selectionAnnouncement } from './cell-announcement.ts';
 import {
   EMPTY_SNAPSHOT,
-  NO_SHEET_STATE,
   cellFont,
   clampZoom,
   zoomStepFrom,
-  sheetState,
   accessibleLabels,
   type EditorFailure,
   type EditorMode,
   type EditorSnapshot,
   type XlsxEditorOptions,
 } from './editor-model.ts';
-import { NO_WORKBOOK_STATE, workbookState } from './workbook-state.ts';
+import { connectedValues } from './connected-values.ts';
+import { editorSnapshot } from './editor-snapshot.ts';
 
 export type { XlsxEditorInstance } from './editor-instance.ts';
 import type { Opened } from './opened-workbook.ts';
@@ -95,6 +94,7 @@ export class Editor implements XlsxEditorInstance {
     measurer: this.measurer,
     locale: this.numberLocale,
     active: this.active,
+    route: this.edits.route,
   }));
   private numberLocale: NumberLocale;
   private host: HTMLElement | null = null;
@@ -149,6 +149,10 @@ export class Editor implements XlsxEditorInstance {
       merges: () => this.mergesOf(this.active),
       cellFont: (cell) => cellFont(this.opened, this.active, cell, this.measurer),
       shownGeneral: () => this.shown(),
+      resultsChanged: () => {
+        if (!this.edits.editing) this.live.resultsChanging();
+        this.previews.repaint();
+      },
       confirm: (text) => this.live.confirm(text, !this.state.selectionSingle),
       publish: () => this.publish(),
       publishDraft: () => {
@@ -231,37 +235,17 @@ export class Editor implements XlsxEditorInstance {
   }
 
   private publish(patch: Partial<EditorSnapshot> = {}, restore = false): void {
-    const o = this.opened;
-    const view = this.view();
-    const entry = o?.index.sheets[this.active];
-    // While a load runs, the old workbook's cell state shows nothing that a command reads.
-    const loading = (patch.status ?? this.state.status) === 'loading';
-    const sheet =
-      o && view && entry && !loading
-        ? sheetState(o, entry, view.selection, this.numberLocale, this.edits.pending, this.shown())
-        : NO_SHEET_STATE;
-    this.state = {
-      ...this.state,
-      sheets: o?.sheets ?? [],
-      activeSheet: o ? this.active : -1,
-      selection: view?.selection ?? null,
-      selectionRef: view ? selectionSqref(view.selection) : null,
-      ...this.conditionalCut.apply(sheet, o?.store, o?.index.sheets[this.active]?.partName),
-      zoom: view?.zoom ?? 1,
-      headings: view?.headings ?? true,
-      editing: this.edits.editing,
-      editText: this.edits.draft,
-      editChanged: this.edits.changed,
-      composing: this.edits.composing,
-      canUndo: o?.store.canUndo ?? false,
-      canRedo: o?.store.canRedo ?? false,
-      revision: o?.store.revision ?? 0,
-      ...(o ? workbookState(o.pkg, o.index) : NO_WORKBOOK_STATE),
-      refusal: this.edits.refusal,
-      editDropped: this.edits.dropped,
-      numberLocale: this.numberLocale,
-      ...patch,
-    };
+    this.state = editorSnapshot(
+      this.state,
+      patch,
+      this.opened,
+      this.active,
+      this.view(),
+      this.edits,
+      this.conditionalCut,
+      this.numberLocale,
+      this.shown
+    );
     this.events.notify(restore);
   }
 
@@ -381,6 +365,7 @@ export class Editor implements XlsxEditorInstance {
   }
 
   private release(): void {
+    this.edits.route?.workbookClosed();
     this.pointer.reset();
     this.clipboard.reset();
     this.offStore?.();
@@ -656,9 +641,8 @@ export class Editor implements XlsxEditorInstance {
   }
 
   /**
-   * After an undo or a redo: take the selection that the history entry keeps, on its sheet,
-   * and reveal its active cell, never the end of a band, as a heading press does. One
-   * announcement names the step, the sheet when it was not shown, and the selection.
+   * After an undo or a redo: take the history entry's selection on its sheet and reveal its active
+   * cell, not a band end. One announcement names the step, a sheet not shown, and the selection.
    */
   private restore(
     step: 'undo' | 'redo',
@@ -827,7 +811,14 @@ export class Editor implements XlsxEditorInstance {
 
   /** The `General` text that the grid shows on the active sheet, for the decimal steps. */
   private shown = (o = this.opened) =>
-    shownGeneralOf(o, this.active, this.measurer, this.view()?.zoom, this.numberLocale);
+    shownGeneralOf(
+      o,
+      this.active,
+      this.measurer,
+      this.view()?.zoom,
+      this.numberLocale,
+      connectedValues(this.edits.route, o, o?.index.sheets[this.active])
+    );
 
   /** Paint the window now. Called from an animation frame; tests call it through `flush`. */
   render(): void {
@@ -847,6 +838,8 @@ export class Editor implements XlsxEditorInstance {
       pkg: o.pkg,
       sheetName: entry.name,
       previous: this.layout,
+      connectedBox: this.edits.route ? this.box : null,
+      resultAt: connectedValues(this.edits.route, o, entry),
       headWidth: this.box?.headWidth,
       width: els.scroller.clientWidth,
       height: els.scroller.clientHeight,
@@ -884,6 +877,7 @@ export class Editor implements XlsxEditorInstance {
     });
     this.edits.place(this.active, map, box);
     this.pointer.keepPaint();
+    this.edits.route?.viewport?.(entry.name, layout.panes);
   }
 
   /** Scroll so a cell shows. With no cell, a reveal that waits for the next render goes. */
@@ -912,7 +906,7 @@ export class Editor implements XlsxEditorInstance {
     const entry = this.opened?.index.sheets[this.active];
     if (!sel || !o || !entry) return undefined;
     const rules = !this.conditionalCut.holds(o.store, entry.partName);
-    const a = [at, t, rules, this.shown(o)] as const;
+    const a = [at, t, rules, this.shown(o), connectedValues(this.edits.route, o, entry)] as const;
     if (cell) return cellAnnouncement(o.pkg, o.index, entry.partName, sel.active, ...a);
     return selectionAnnouncement(o.pkg, o.index, entry.partName, sel, this.merges, ...a);
   }

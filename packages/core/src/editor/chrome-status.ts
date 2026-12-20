@@ -34,6 +34,7 @@ export const statusSlice = (s: EditorSnapshot) => ({
   editDropped: s.editDropped,
   numberLocale: s.numberLocale,
   stale: s.stale,
+  resultsWithheld: s.resultsWithheld,
   // The fields of the pivot table notice, so an equal notice in a new object changes nothing.
   pivotKind: s.pivotNotice?.kind ?? null,
   pivotName: s.pivotNotice?.name ?? '',
@@ -343,7 +344,7 @@ export function statusView(
         id: 'stale',
         on: snap.stale,
         short: before(1),
-        text: t('status.stale'),
+        text: t(snap.resultsWithheld ? 'status.staleShort' : 'status.stale'),
         brief: t('status.staleShort'),
       },
       {

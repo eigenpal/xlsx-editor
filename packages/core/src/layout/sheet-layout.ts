@@ -26,6 +26,7 @@ import {
 } from '../store/workbook/workbook-index.ts';
 import { xmlPartOf, type XlsxPackage } from '../store/package/package.ts';
 import { attr, child } from '../store/package/query.ts';
+import { shownFormula, type FormulaResultReader } from './formula-result.ts';
 import type { Element, XmlPart } from '../store/package/tree.ts';
 import {
   type CascadeProblem,
@@ -52,6 +53,7 @@ import {
 } from '../cascade/index.ts';
 import type { GridMetrics, SheetGeometry } from './grid-geometry.ts';
 import { sheetGeometryOf } from './row-axis-delta.ts';
+import { geometryWithResults } from './row-results.ts';
 import { fontPixels, gridMetrics, type GridProfile } from './metrics.ts';
 import {
   type CellRange,
@@ -103,6 +105,8 @@ export interface LayoutOptions {
   readonly profile: GridProfile;
   /** `EN_US` when absent. */
   readonly locale?: NumberLocale;
+  /** @internal A connected editor supplies current results for this sheet. */
+  readonly resultAt?: FormulaResultReader | undefined;
 }
 
 /** A cell (or merged range) that has a fill or a border to paint. */
@@ -204,6 +208,7 @@ interface SheetContext {
   readonly sheet: SheetIndex;
   /** The columns of the cells of a row, ascending (`sortedKeys`). */
   readonly keys: (row: number) => Int32Array;
+  readonly resultAt: FormulaResultReader | undefined;
   readonly stale: boolean;
   readonly locale: NumberLocale;
   readonly text: TextContext;
@@ -377,7 +382,12 @@ function resolveCell(ctx: SheetContext, row: number, col: number): Resolved | un
   const entry = ctx.sheet.cells.get(cellKey(row, col));
   if (!entry) return undefined;
   if (typeof __XLSX_SHIPPING__ === 'undefined') work.resolved += 1;
-  const value = cellValue(ctx.pkg, ctx.index, entry.el, ctx.stale);
+  const value = shownFormula(
+    cellValue(ctx.pkg, ctx.index, entry.el, ctx.stale),
+    ctx.resultAt,
+    row,
+    col
+  );
   const format = cellFormat(ctx.pkg, ctx.index, attr(entry.el, 's'));
   if (value.problem) record(ctx, { ...value.problem, row, col });
   for (const p of format.problems) record(ctx, { ...p, row, col });
@@ -851,12 +861,16 @@ function sheetContext(
   if (!index || !entry || entry.kind !== 'worksheet' || !part) return undefined;
   const { profile, measurer } = options;
   const sheet = sheetIndex(part);
-  const { metrics, geometry } = geometryOf(pkg, index, sheet, measurer, profile);
+  const { metrics, geometry: base } = geometryOf(pkg, index, sheet, measurer, profile);
+  // Results can change the automatic height of wrapped rows; the base stays (`row-results.ts`).
+  const inputs = { pkg, index, measurer, profile, metrics };
+  const geometry = geometryWithResults(sheet, base, inputs, options.resultAt);
   const ctx: SheetContext = {
     pkg,
     index,
     sheet,
     keys: sortedKeys(sheet),
+    resultAt: options.resultAt,
     stale: sheetStale(index, sheet.root),
     locale: options.locale ?? EN_US,
     text: {

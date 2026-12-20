@@ -111,6 +111,30 @@ export function axisSpans(
   return out;
 }
 
+/**
+ * Wrapped results temporarily change row heights without editing x:row (CT_Row,
+ * ECMA-376 Part 1, 18.3.1.73). Keep the first scrolling row and its offset below
+ * x:pane (CT_Pane, 18.3.1.66). A reveal may already have moved the scroll since
+ * the last paint. Use that position, and never pull an off-screen focus back.
+ */
+export function resultScrollY(before: ViewState, next: ViewState, focus: GridPoint): number {
+  const prior = before.geometry.rows;
+  const rows = next.geometry.rows;
+  const band = frozenSpan(before.frozen, 'rows');
+  const top = prior.offsetOf(band.end) + before.scrollY;
+  const row = prior.indexAt(top);
+  if (row < band.end || row >= rows.count) return before.scrollY;
+  const offset = top - prior.offsetOf(row);
+  const within = offset < rows.sizeOf(row) ? offset : 0;
+  const scrollY = Math.max(0, rows.offsetOf(row) - rows.offsetOf(band.end) + within);
+  const after = { ...next, scrollY };
+  const cell = { start: focus, end: focus };
+  const visible = (s: ViewState) => rangeRects(s, cell).some((r) => r.width > 0 && r.height > 0);
+  if (visible(before) && (scrollToShow(before, focus).y === before.scrollY || !visible(after)))
+    return scrollToShow(after, focus).y;
+  return scrollY;
+}
+
 /** The rectangles of the window that a range covers (one for each pane it shows in). */
 export function rangeRects(view: ViewState, range: GridRange): Rect[] {
   const xs = axisSpans(

@@ -28,6 +28,7 @@
     "known-approximations",
     "workbook-limits",
     "file-handling",
+    "connected-editing",
     "table-editing"
   ]
 }

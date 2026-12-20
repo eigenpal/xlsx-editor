@@ -27,6 +27,13 @@
 // list, and an old list must not stay in memory for each row or cell that read it. For the same
 // reason, each one keeps a token of the measurer, not the measurer: a font change makes a new
 // measurer, and the old one must not stay in memory.
+//
+// A connected editor can show a formula result in place of the cached `x:v` (`formula-result.ts`).
+// With a result reader, a wrapped cell whose reader gives a value is measured with that value, as
+// the paint shows it, and its height is not cached: the cache of fitted heights holds the stored
+// value only. A withheld result (null) keeps the stored value, so a row does not jump while it
+// waits. A cell that does not wrap has the height of its font, whatever its value, so the reader
+// changes only rows with a wrapped cell (`row-results.ts`).
 
 import type { Element } from '../store/package/tree.ts';
 import { attr } from '../store/package/query.ts';
@@ -50,6 +57,7 @@ import {
   type TextRunInput,
 } from './cell-text.ts';
 import { cellSharedStringIndex } from '../cascade/values.ts';
+import type { FormulaResultReader } from './formula-result.ts';
 import { autoRowHeight, fontPixels, type GridProfile } from './metrics.ts';
 import { mergeAt, type MergeIndex } from './panes.ts';
 // Defined as `true` in the package build, so each work count below is dead code there
@@ -254,6 +262,8 @@ export type RowAutoHeight = ((
 ) => number | undefined) & {
   readonly measured: number;
   readonly maxItemIndex: number;
+  /** The wrapped cells measured with a value of the result reader, so far. */
+  readonly resultsUsed: number;
 };
 
 /**
@@ -266,7 +276,8 @@ export function rowAutoHeight(
   items: readonly Element[],
   ctx: TextContext,
   defaultHeight: number,
-  merges: MergeIndex
+  merges: MergeIndex,
+  resultAt?: FormulaResultReader
 ): RowAutoHeight {
   const formats = new Map<string | undefined, { format: ResolvedCellFormat; height: number }>();
   // What a wrapped cell reads from `ctx`, for the cache of fitted heights.
@@ -275,6 +286,7 @@ export function rowAutoHeight(
     autoRowHeight(fontPixels(ctx.measurer, font, ctx.profile), ctx.profile);
   let measured = 0;
   let maxItem = -1;
+  let resultsUsed = 0;
   // One shared string can serve every row, so its runs are walked once for each base font.
   const richRuns = new Map<object, Map<ResolvedCellFormat['font'], RichRuns>>();
   const richRunsOf = (list: NonNullable<RichList>, font: ResolvedCellFormat['font']): RichRuns => {
@@ -297,8 +309,18 @@ export function rowAutoHeight(
   const wrappedHeight = (
     cell: Element,
     format: ResolvedCellFormat,
-    width: number
+    width: number,
+    rowIndex: number,
+    col: number
   ): number | undefined => {
+    if (resultAt) {
+      const stored = cellValue(pkg, index, cell, false);
+      const result = resultAt(rowIndex, col, stored.formula);
+      if (result !== undefined && result !== null) {
+        resultsUsed += 1;
+        return measuredHeight(result, format, width)?.height;
+      }
+    }
     const hit = fitted.get(cell);
     const itemIndex = attr(cell, 't') === 's' ? (cellSharedStringIndex(cell) ?? -1) : -1;
     const item = itemIndex >= 0 ? items[itemIndex] : undefined;
@@ -314,6 +336,24 @@ export function rowAutoHeight(
       return hit.height;
     }
     const v = cellValue(pkg, index, cell, false).value;
+    const measuredOnce = measuredHeight(v, format, width);
+    if (measuredOnce === undefined || measuredOnce.estimated) return measuredOnce?.height;
+    fitted.set(cell, {
+      chars: measuredOnce.chars,
+      format,
+      width,
+      item,
+      text,
+      height: measuredOnce.height,
+    });
+    return measuredOnce.height;
+  };
+  /** The height of a wrapped value at `width`, against the budget, with what it spent. */
+  function measuredHeight(
+    v: ReturnType<typeof cellValue>['value'],
+    format: ResolvedCellFormat,
+    width: number
+  ): { height: number; chars: number; estimated: boolean } | undefined {
     if (v.kind !== 'string') return undefined;
     let rich: RichRuns;
     if (v.runs && v.runs.length > 0) rich = richRunsOf(v.runs, format.font);
@@ -328,9 +368,12 @@ export function rowAutoHeight(
     const { runs, chars, line } = rich;
     measured += chars + runs.length;
     if (measured > WRAP_MEASURE_BUDGET_CHARS)
-      return (
-        estimatedLines(runs, (ctx.maxDigitWidth * 72) / ctx.profile.pixelsPerInch, width) * line
-      );
+      return {
+        height:
+          estimatedLines(runs, (ctx.maxDigitWidth * 72) / ctx.profile.pixelsPerInch, width) * line,
+        chars: chars + runs.length,
+        estimated: true,
+      };
     const laid = layoutCellText(
       {
         runs,
@@ -340,10 +383,12 @@ export function rowAutoHeight(
       },
       ctx
     );
-    const height = Math.max(1, laid.lines.length) * line;
-    fitted.set(cell, { chars: chars + runs.length, format, width, item, text, height });
-    return height;
-  };
+    return {
+      height: Math.max(1, laid.lines.length) * line,
+      chars: chars + runs.length,
+      estimated: false,
+    };
+  }
   const token = tokenOf(
     [styleLists(pkg, index), workbookTheme(pkg, index), ctx.measurer],
     `${profileKey(ctx.profile)}|${defaultHeight}`
@@ -391,7 +436,7 @@ export function rowAutoHeight(
         wrapped = true;
         if (mergeAt(merges, rowIndex, col)) continue;
         const width = columns.sizeOf(col);
-        const height = width > 0 ? wrappedHeight(node, format, width) : undefined;
+        const height = width > 0 ? wrappedHeight(node, format, width, rowIndex, col) : undefined;
         if (height !== undefined) tallest = Math.max(tallest, height);
       }
     }
@@ -410,5 +455,6 @@ export function rowAutoHeight(
   return Object.defineProperties(height, {
     measured: { get: () => measured },
     maxItemIndex: { get: () => maxItem },
+    resultsUsed: { get: () => resultsUsed },
   }) as RowAutoHeight;
 }

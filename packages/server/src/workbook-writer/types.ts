@@ -26,15 +26,17 @@ export type StoreRevision = number & { readonly [brand]: 'StoreRevision' };
 
 /**
  * One user edit of a cell (`x:c`, `CT_Cell`, ECMA-376 Part 1, 18.3.1.4), at an A1 reference
- * (`ST_CellRef`, 18.18.7). The structural shape of the decoded command: the command module's
+ * (`ST_CellRef`, 18.18.7), or a clear of cell contents (ST_Ref, 18.18.62). The shape of the decoded command: the command module's
  * branded types are assignable to it. The writer copies only the allowed fields.
  */
-export interface WriterCellEdit {
-  readonly op: 'setCellValue';
-  readonly sheet: string;
-  readonly ref: string;
-  readonly value: CellInput;
-}
+export type WriterCellEdit =
+  | {
+      readonly op: 'setCellValue';
+      readonly sheet: string;
+      readonly ref: string;
+      readonly value: CellInput;
+    }
+  | { readonly op: 'clearValues'; readonly sheet: string; readonly ref: string };
 
 /** A command as the command module decodes it. Only these kinds and this op are allowed. */
 export type WriterInput =

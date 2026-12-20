@@ -152,6 +152,13 @@ export class LiveAnnouncer {
     this.#pending = true;
   }
 
+  /** A confirmed result can change the active words without a store write.
+   * Keep an earlier edit or confirmation if both reach the same paint. */
+  resultsChanging(): void {
+    const last = this.#shown;
+    if (last) this.storeChanging(() => last.cell);
+  }
+
   /**
    * Keep `text` for the store change that nothing said yet: the paint says it when the change
    * leaves the words of the active cell as they were, such as a decimal step that changes only

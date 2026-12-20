@@ -1,0 +1,49 @@
+---
+title: 'Connect an editor to a workbook session'
+description: 'Route cell edits to one writer and display calculation results from an authorized session.'
+category: 'Reference'
+---
+
+The host opens the same workbook bytes in the editor and on the server. Connect before the first edit. Keep the server package and writer credentials on the server. The server package uses the EigenPal Pro License.
+
+## Bind the editor
+
+Use the editor instance from either adapter. Pass a transport that can send the first message immediately. The host must authenticate the session and authorize each operation. A browser option cannot grant access.
+
+```ts
+import {
+  connectEditor,
+  type EditorConnectionOptions,
+  type XlsxEditorInstance,
+} from '@xlsx-editor.dev/core/editor';
+
+export function attach(editor: XlsxEditorInstance, options: EditorConnectionOptions) {
+  const binding = connectEditor(editor, { ...options, followViewport: true });
+  if (!binding.ok) throw new Error(binding.code);
+  return binding.connection;
+}
+```
+
+Deliver decoded replies to `connection.receive(message)` in order. Call `channelDown()` when the channel closes. Call `channelUp()` after the transport reconnects. A refused input can require `resync()`. Read `connection.state()` after each notification from `connection.subscribe(listener)`. Keep unconfirmed input available for recovery.
+
+Use `followViewport` to request bounded pages as the selection moves or the grid scrolls. To choose each view yourself, omit that option and call `setView(sheet, range)`. The top, bottom, left and right coordinates start at zero and include both ends.
+
+### Send a value or formula
+
+Use the grid or formula bar. The editor sends cell writes, range clears, undo and redo to the writer. The writer checks the revision before applying a change. The editor applies the change after confirmation. Other changes, including formatting, can return `connected-unsupported`. Disconnect before replacing a workbook.
+
+### Calculate and save
+
+Call `connection.calculate()` for a workbook calculation. Check the returned admission status and then wait for the calculation state. An accepted edit can make earlier results stale. A calculation can also leave individual formulas unresolved. Read each cell state before displaying its text. A stored result can be out of date.
+
+Provide a `save` callback that requests a copy from the writer at the specified generation and revision. Keep the bytes private until `connection.save()` returns `ok: true` and `outcome: "saved"`. If the outcome is `calculation-required`, calculate before saving again. Warn the user when the writer reports an incomplete calculation. The saved file can contain old values.
+
+### Follow cells outside the view
+
+Use `createWatchClient` with a separate authorized audit channel, the session generation and a watch transport. Pass the host greeting and subsequent replies to the watch client. Subscribe with `watch({ sheet, range })`. Keep the returned key for `read`, `cell`, `replace` and `remove`. On channel loss call `channelDown()`. A new greeting restores the subscriptions. Display a watched calculation only when its revision and run match the current view. A current delivery can contain stale cells. Check the individual cell state too.
+
+Unsubscribe listeners, dispose the watch client and call `connection.disconnect()` before releasing the host session.
+
+## Try a local session
+
+The [local example](https://github.com/eigenpal/xlsx-editor/tree/main/scripts/server-connected) opens a synthetic workbook with manual calculation. Change B2 from 2 to 4. Check that the old total disappears. Select **Calculate** and verify that D4 shows 41. Undo and calculate again. D4 should show 31. Redo, calculate and select **Save copy**. End the session before opening another client.

@@ -19,6 +19,8 @@ const suites = [
   './packages/server/src/workbook-wire/',
   './packages/server/src/supervisor/',
   './packages/server/src/workbook-writer/',
+  './packages/server/src/workbook-results/',
+  './packages/server/src/workbook-save/',
   './packages/server/src/workbook-command/',
   './packages/server/src/workbook-access/',
   './scripts/server-writer/',

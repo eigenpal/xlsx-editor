@@ -114,10 +114,15 @@ describe('the exact event sequence of each case', () => {
       expect(began('write')).toBe(p.commits + p.duplicates + p.refusedAnswers);
       expect(began('view')).toBe(p.pages);
       expect(began('open')).toBe(expectedLaunches(id));
+      expect(began('save')).toBe(p.saves + p.saveRefusals);
       expect(events.filter((e) => e.kind === 'job-ended').length).toBe(
-        began('write') + began('view')
+        began('write') + began('view') + began('save')
       );
       expect(OPERATION_PLAN[id].filter((s) => s === 'loss').length).toBe(p.losses);
+      expect(OPERATION_PLAN[id].filter((s) => s === 'reopen').length).toBe(p.reopens);
+      // A reopen retires the worker of the first session at its close, and opens new.
+      const opens = events.filter((e) => e.kind === 'workbook-opened').map((e) => e.mode);
+      expect(opens.filter((m) => m === 'new').length).toBe(1 + p.reopens);
       expect(events.at(-1)).toMatchObject({ kind: 'worker-retired', causes: ['close'] });
     }
   });

@@ -52,6 +52,7 @@ export const COMMAND_CHANNEL: Readonly<Record<CommandKind, 'job' | 'edit'>> = Ob
   view: 'edit',
   write: 'edit',
   confirm: 'job',
+  save: 'job',
 });
 
 export interface CommandMetadata {

@@ -40,11 +40,15 @@ export const COMMAND_KINDS = [
   // edit, then release it with the sequence of the durable journal frame (design section 2).
   'write',
   'confirm',
+  'save',
 ] as const;
 export type CommandKind = (typeof COMMAND_KINDS)[number];
 
 /** Commands that a client can submit. */
-export type ClientCommandKind = Extract<CommandKind, 'echo' | 'compute' | 'view' | 'write'>;
+export type ClientCommandKind = Extract<
+  CommandKind,
+  'echo' | 'compute' | 'view' | 'write' | 'save'
+>;
 
 /** Why the supervisor refused a request or an activation. */
 export const SUPERVISOR_REFUSALS = [

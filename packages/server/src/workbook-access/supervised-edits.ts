@@ -14,23 +14,42 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * write that finds no resident session restores it once, without input, and only when the
  * restored writer generation is the one of the open. The restored revision can be later than
  * the one the host knows after an `uncertain` write: the command's base revision then decides.
+ *
+ * A save (task 2.4) goes to `supervisor.save` with the revision and the writer generation that the
+ * facade delivered last, the caller's kind, attendance and output bound, and the three stage
+ * checks. It carries no token, grant or handle. A save that finds no resident session restores it
+ * once, as a write does, and only at the revision of the save. The copy reaches the facade as the
+ * supervisor lends it; the facade checks its header and every read (`saves.ts`).
  */
 import type { HostAuthority } from '../authority/authority';
+import type { SaveResult } from '../supervisor/save-types';
 import type { WorkbookSupervisor } from '../supervisor/supervisor';
 import type { WriteResult, WriterAnswer } from '../supervisor/writer-types';
 import type { OpenSummary, ViewPage, ViewQuery } from '../workbook/protocol';
-import { createWorkbookEditAccess, type WorkbookEditAccess } from './access';
+import { createWorkbookSaveAccess, type WorkbookSaveAccess } from './access';
+import type { WorkbookSaveLimits } from './limits';
 import { attached, cancelled, failure, supervisedPort } from './supervised-reads';
 import { isResourceFailure } from './types';
+import { SAVE_FAILURES } from './types';
 import type {
   BackendKey,
+  BackendSaveRequest,
+  BackendSaveResult,
   BackendWriteRequest,
   BackendWriteResult,
   EditBackendFailure,
-  WorkbookEditBackend,
+  SaveBackendFailure,
+  SaveChecks,
+  WorkbookSaveBackend,
 } from './types';
 
-export type WorkbookEdits = WorkbookEditAccess<OpenSummary, ViewPage, WriterAnswer>;
+export type WorkbookEdits = WorkbookSaveAccess<OpenSummary, ViewPage, WriterAnswer>;
+
+/** What a trusted host can set on the attachment. */
+export interface WorkbookEditsOptions {
+  /** Each limit can only be lowered from its design value. */
+  readonly saveLimits?: Partial<WorkbookSaveLimits>;
+}
 type WriteOutcome = BackendWriteResult<WriterAnswer, OpenSummary>;
 
 function writeFailure(result: Extract<WriteResult, { ok: false }>): EditBackendFailure {
@@ -46,6 +65,27 @@ function writeFailure(result: Extract<WriteResult, { ok: false }>): EditBackendF
       return 'refused';
     default:
       return isResourceFailure(result.admission) ? result.admission : failure(result.reason);
+  }
+}
+
+/** The save codes pass through, a stale revision included; others map as for a write. */
+function saveFailure(result: Extract<SaveResult, { ok: false }>): SaveBackendFailure {
+  const reason = result.reason;
+  if (SAVE_FAILURES.some((code) => code === reason)) return reason as SaveBackendFailure;
+  switch (reason) {
+    case 'busy':
+      return 'busy';
+    case 'revision-mismatch':
+      return 'stale-revision';
+    case 'cpu-budget':
+    case 'elapsed-budget':
+    case 'cpu-limit':
+    case 'memory-limit':
+      return reason;
+    default:
+      return isResourceFailure(result.admission)
+        ? result.admission
+        : failure(reason as Parameters<typeof failure>[0]);
   }
 }
 
@@ -95,7 +135,8 @@ function outcome(
 /** Attaches the editable facade. A supervisor has at most one attachment. */
 export function attachWorkbookEdits(
   host: HostAuthority,
-  supervisor: WorkbookSupervisor
+  supervisor: WorkbookSupervisor,
+  options: WorkbookEditsOptions = {}
 ): WorkbookEdits {
   if (attached.has(supervisor)) throw new Error('workbook supervisor already attached');
   const port = supervisedPort(supervisor, true);
@@ -151,11 +192,66 @@ export function attachWorkbookEdits(
       : { ok: false, failure: writeFailure(result) };
   }
 
-  const backend: WorkbookEditBackend<OpenSummary, ViewQuery, ViewPage, WriterAnswer> = {
+  async function save(
+    key: BackendKey,
+    request: BackendSaveRequest,
+    signal: AbortSignal,
+    checks: SaveChecks
+  ): Promise<BackendSaveResult> {
+    // As for a write: a session that a restore found with another writer generation takes none.
+    if (!port.usable(key)) return { ok: false, failure: 'refused' };
+    const transport = port.nextRequest();
+    if (transport === null) return { ok: false, failure: 'limits' };
+    const send = () =>
+      supervisor.save({
+        tenant: key.tenant,
+        workbook: key.workbook,
+        session: key.session,
+        request: transport,
+        revision: request.revision,
+        generation: request.generation,
+        kind: request.kind,
+        unattended: request.unattended,
+        maxOutputBytes: request.maxOutputBytes,
+        signal,
+        checkExecution: checks.execution,
+        checkPublication: checks.publication,
+        checkDelivery: checks.delivery,
+      });
+    let result = await send();
+    if (!result.ok && result.reason === 'not-resident') {
+      if (signal.aborted || !checks.execution() || signal.aborted) return cancelled;
+      // Restore at most once, and only at the revision of the save: a save never names a revision
+      // that the host did not see.
+      // Cancelling activation closes a newly resident writer. Only ending the
+      // session can do that. A cancelled save can retry with the same handle.
+      const restored = await port.restore(key, checks.session, checks.execution);
+      if (signal.aborted) return cancelled;
+      if (typeof restored === 'string') return { ok: false, failure: restored };
+      if (restored.workbook?.revision !== request.revision)
+        return { ok: false, failure: 'refused' };
+      if (!checks.execution() || signal.aborted) return cancelled;
+      if (!port.usable(key)) return { ok: false, failure: 'refused' };
+      result = await send();
+      if (!result.ok && result.reason === 'not-resident') return { ok: false, failure: 'worker' };
+    }
+    if (!result.ok) {
+      const offers = result.offers;
+      return {
+        ok: false,
+        failure: saveFailure(result),
+        ...(offers === undefined ? {} : { offers }),
+      };
+    }
+    return { ok: true, epoch: key.session, header: result.header, delivery: result.delivery };
+  }
+
+  const backend: WorkbookSaveBackend<OpenSummary, ViewQuery, ViewPage, WriterAnswer> = {
     ...port.backend,
     write,
+    save,
   };
-  const access = createWorkbookEditAccess({ host, backend });
+  const access = createWorkbookSaveAccess({ host, backend, saveLimits: options.saveLimits });
   attached.add(supervisor);
   return access;
 }

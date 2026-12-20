@@ -86,7 +86,7 @@ describe('the study kinds', () => {
       payload: 'packages/server/src/supervisor/payload-writer.ts',
       profileModule: STUDY_KINDS.workbook.profileModule,
       profileId: STUDY_KINDS.workbook.profileId,
-      evidenceSchema: 'server-writer-evidence/1',
+      evidenceSchema: 'server-writer-evidence/2',
       timeoutMs: STUDY_KINDS.workbook.timeoutMs,
       testMeter: false,
     });

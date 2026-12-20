@@ -33,87 +33,47 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * read-only facade is unchanged.
  */
 
-import type { HostAuthority } from '../authority/authority.ts';
 import type { DocumentId } from '../authority/identity.ts';
 import type { AccessDecision } from '../authority/records.ts';
 import type { AuthorityStage, DocumentOperation } from '../authority/types.ts';
 import { CLOSED, nextTurn, readReply, tracker, writerGeneration } from './checks.ts';
+import type {
+  DisposeReport,
+  WorkbookEditAccess,
+  WorkbookEditAccessOptions,
+  WorkbookReadAccess,
+  WorkbookReadAccessOptions,
+  WorkbookSaveAccess,
+  WorkbookSaveAccessOptions,
+} from './access-types.ts';
 import {
   emptyAccessCounters,
   emptyEditCounters,
+  emptySaveCounters,
   resolveAccessLimits,
   resolveEditLimits,
+  resolveSaveLimits,
   type WorkbookAccessCounters,
-  type WorkbookAccessLimits,
   type WorkbookEditLimits,
+  type WorkbookSaveLimits,
 } from './limits.ts';
 import { Ordinals, OwnerTable, type OwnerKey } from './ordinals.ts';
 import { guardUpload, type UploadRefusal } from './upload.ts';
-import { WRITE_OPERATIONS, createWritePath, type Grant, type WriteSession } from './writes.ts';
+import { createSavePath, type SaveSession } from './saves.ts';
+import { WRITE_OPERATIONS, createWritePath, type Grant } from './writes.ts';
 import type {
   AccessFailure,
   AccessResult,
   BackendKey,
   DeliveredPage,
-  DeliveredWrite,
   OpenReadInput,
   OpenedSession,
   ReadSessionHandle,
   WorkbookEditBackend,
-  WorkbookReadBackend,
+  WorkbookSaveBackend,
 } from './types.ts';
 
-export interface WorkbookReadAccessOptions<Summary, Request, Page> {
-  /** The real host authority. The facade uses only its gate. */
-  readonly host: HostAuthority;
-  /** Owned by this facade for its lifetime. A second facade on the same backend is refused. */
-  readonly backend: WorkbookReadBackend<Summary, Request, Page>;
-  /** Random text for session generations. Defaults to the platform's cryptographic UUID. */
-  readonly random?: () => string;
-  /** Each limit can only be lowered from its design value. */
-  readonly limits?: Partial<WorkbookAccessLimits>;
-}
-
-export interface WorkbookReadAccess<Summary, Page> {
-  open(input: OpenReadInput): Promise<AccessResult<OpenedSession<Summary>>>;
-  /** Reads under `token`, which must be a grant of the session owner for the same document. */
-  read(
-    handle: ReadSessionHandle,
-    token: string,
-    request: unknown
-  ): Promise<AccessResult<DeliveredPage<Page>>>;
-  close(handle: ReadSessionHandle): Promise<AccessResult<void>>;
-  /**
-   * Closes every session. Every later call is refused, except a close or dispose that retries a
-   * refused close handoff. The backend stays owned.
-   */
-  dispose(): Promise<DisposeReport>;
-  counters(): WorkbookAccessCounters;
-}
-
-export interface WorkbookEditAccessOptions<Summary, Request, Page, Answer> extends Omit<
-  WorkbookReadAccessOptions<Summary, Request, Page>,
-  'backend'
-> {
-  readonly backend: WorkbookEditBackend<Summary, Request, Page, Answer>;
-  /** Each limit can only be lowered from its design value. */
-  readonly editLimits?: Partial<WorkbookEditLimits>;
-}
-
-export interface WorkbookEditAccess<Summary, Page, Answer> extends WorkbookReadAccess<
-  Summary,
-  Page
-> {
-  /**
-   * Runs one raw command (`Uint8Array`) under `token`, which must be a grant of the session owner
-   * with `workbook.edit` and `workbook.read` on the document. See `writes.ts`.
-   */
-  write(
-    handle: ReadSessionHandle,
-    token: string,
-    input: unknown
-  ): Promise<AccessResult<DeliveredWrite<Answer, Summary>>>;
-}
+export type * from './access-types.ts';
 
 /**
  * `close-failed`: the backend refused the close handoff. The session keeps its document lock and
@@ -127,7 +87,7 @@ type Phase = 'opening' | 'open' | 'closing' | 'close-failed' | 'closed';
  */
 type CloseAttempt = Promise<boolean>;
 
-interface SessionState extends WriteSession {
+interface SessionState extends SaveSession {
   readonly id: string;
   readonly key: BackendKey;
   readonly tenant: string;
@@ -154,12 +114,6 @@ interface SessionState extends WriteSession {
   released: boolean;
   /** The host got the handle. A session without one can be closed only by the facade. */
   issued: boolean;
-}
-
-/** What a dispose left behind. */
-export interface DisposeReport {
-  /** Sessions whose close handoff the backend refused. They keep their locks until a retry. */
-  readonly retained: number;
 }
 
 /** Backends that have a facade. Weak identity only: no document or session state. */
@@ -237,6 +191,20 @@ function createReadOnlyAccess<Summary, Request, Page>(
   return Object.freeze(access);
 }
 
+/** The editable facade with saves, for the supervised attachment (`supervised-edits.ts`). */
+export function createWorkbookSaveAccess<Summary, Request, Page, Answer>(
+  options: WorkbookSaveAccessOptions<Summary, Request, Page, Answer>
+): WorkbookSaveAccess<Summary, Page, Answer> {
+  const editLimits = resolveEditLimits(options.editLimits);
+  const saveLimits = resolveSaveLimits(options.saveLimits);
+  if (typeof options.backend?.write !== 'function' || typeof options.backend.save !== 'function') {
+    throw new TypeError('A workbook save backend needs a write and a save method.');
+  }
+  const access = createWorkbookReadAccess(options, editLimits, saveLimits);
+  if (access.save === undefined) throw new TypeError('A workbook save backend is required.');
+  return access as WorkbookSaveAccess<Summary, Page, Answer>;
+}
+
 export function createWorkbookEditAccess<Summary, Request, Page, Answer>(
   options: WorkbookEditAccessOptions<Summary, Request, Page, Answer>
 ): WorkbookEditAccess<Summary, Page, Answer> {
@@ -247,11 +215,16 @@ export function createWorkbookEditAccess<Summary, Request, Page, Answer>(
   return createWorkbookReadAccess(options, editLimits);
 }
 
-/** Both host adapters use the same read session. Only the editable adapter supplies write limits. */
+/**
+ * Both host adapters use the same read session. Only the editable adapter supplies write limits,
+ * and only the supervised editable adapter supplies save limits.
+ */
 function createWorkbookReadAccess<Summary, Request, Page, Answer>(
   options: WorkbookReadAccessOptions<Summary, Request, Page>,
-  editLimits: WorkbookEditLimits | null
-): WorkbookEditAccess<Summary, Page, Answer> {
+  editLimits: WorkbookEditLimits | null,
+  saveLimits: WorkbookSaveLimits | null = null
+): WorkbookEditAccess<Summary, Page, Answer> &
+  Partial<Pick<WorkbookSaveAccess<Summary, Page, Answer>, 'save'>> {
   const { backend } = options;
   const gate = options.host.gate;
   const limits = resolveAccessLimits(options.limits);
@@ -766,6 +739,7 @@ function createWorkbookReadAccess<Summary, Request, Page, Answer>(
         generation: '',
         pending: 0,
         uncertain: false,
+        saving: false,
         backendStarted: false,
         backendClosed: false,
         attempt: null,
@@ -953,12 +927,31 @@ function createWorkbookReadAccess<Summary, Request, Page, Answer>(
     refused,
   });
 
+  const saveCounters = emptySaveCounters();
+  const saves =
+    editLimits === null || saveLimits === null
+      ? null
+      : createSavePath<SessionState, Summary, Answer>({
+          limits: saveLimits,
+          counters: saveCounters,
+          backend: backend as unknown as WorkbookSaveBackend<Summary, unknown, unknown, Answer>,
+          sweep,
+          lookup,
+          live: (state) => live(state, 'open'),
+          admit,
+          release,
+          ownerMismatch,
+          checkpoint: (state, grant, stage) => checkpoint(state, grant, stage, 'open'),
+          refused,
+        });
+
   return Object.freeze({
     open,
     read,
     close,
     dispose,
     write: writes.write,
+    ...(saves === null ? {} : { save: saves.save }),
     counters(): WorkbookAccessCounters {
       sweep();
       let retained = 0;
@@ -979,6 +972,9 @@ function createWorkbookReadAccess<Summary, Request, Page, Answer>(
         ...(editable
           ? { edits: Object.freeze({ ...editCounters, writesPending: writes.pending() }) }
           : {}),
+        ...(saves === null
+          ? {}
+          : { saves: Object.freeze({ ...saveCounters, savesActive: saves.active() }) }),
       });
     },
   });

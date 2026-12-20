@@ -7,13 +7,20 @@
 const isHex = (c: number): boolean =>
   (c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102);
 
-/** Whether `s` holds `_xHHHH_` at `i`. */
-function escapeAt(s: string, i: number): boolean {
-  if (i + 7 > s.length) return false;
-  if (s.charCodeAt(i) !== 95 || s.charCodeAt(i + 1) !== 120 || s.charCodeAt(i + 6) !== 95)
-    return false;
+/** An ST_Xstring escape prefix with one more code unit available (22.9.2.19). */
+function escapePrefix(s: string, i: number): boolean {
+  if (i + 7 > s.length || s.charCodeAt(i) !== 95 || s.charCodeAt(i + 1) !== 120) return false;
   for (let k = 2; k < 6; k += 1) if (!isHex(s.charCodeAt(i + k))) return false;
   return true;
+}
+
+/** An encoded control also starts with an underscore. It can complete the preceding prefix. */
+function startsWithUnderscore(s: string, i: number): boolean {
+  const c = s.charCodeAt(i);
+  if (c === 95 || c === 0x0d || !xmlCanHold(c)) return true;
+  if (c < 0xd800 || c > 0xdfff) return false;
+  const next = s.charCodeAt(i + 1);
+  return c >= 0xdc00 || !(next >= 0xdc00 && next <= 0xdfff);
 }
 
 /** Decode `_xHHHH_` escapes. Text without an escape comes back unchanged. */
@@ -22,7 +29,7 @@ export function decodeXstring(s: string): string {
   let out = '';
   let i = 0;
   while (i < s.length) {
-    if (escapeAt(s, i)) {
+    if (s.charCodeAt(i + 6) === 95 && escapePrefix(s, i)) {
       out += String.fromCharCode(parseInt(s.slice(i + 2, i + 6), 16));
       i += 7;
     } else {
@@ -81,7 +88,7 @@ export function encodeXstring(s: string): string {
         continue;
       }
     }
-    if (escapeAt(s, i)) out += '_x005F_';
+    if (c === 95 && escapePrefix(s, i) && startsWithUnderscore(s, i + 6)) out += '_x005F_';
     else if (c === 0x0d || high || low || !xmlCanHold(c))
       out += `_x${c.toString(16).toUpperCase().padStart(4, '0')}_`;
     else out += s[i];

@@ -1,4 +1,4 @@
-// The five isolated writer cases (server-workbook-calculation task 2.3). Development-only. Only
+// The isolated writer cases (server-workbook-calculation tasks 2.3 and 2.4). Development-only. Only
 // the worker opens the package and applies commands. The supervisor side reads fixed fixture
 // bytes, sends fixed raw commands through the production grant boundary of editable sessions
 // (`attachWorkbookEdits`), and compares every answer, receipt and page with independent
@@ -12,6 +12,11 @@
 // request id and the session generation are left out, so a retry has the same digest. The
 // expected digests below come from the canonical text of each command, written out here, so a
 // receipt with any other digest fails its step.
+//
+// The save cases (task 2.4) save through the same facade and read each copy to its end
+// (`save-exercise.ts`). A reopen closes the first session, registers a new document, and opens
+// the delivered copy through the same facade on a new worker; its page must show the values that
+// the copy rules give. The supervisor side never opens a copy.
 import { createHash } from 'node:crypto';
 import { createHostAuthority } from '../../packages/server/src/authority/authority';
 import type { DocumentOperation } from '../../packages/server/src/authority/types';
@@ -20,8 +25,17 @@ import type { AccessResult, DeliveredWrite } from '../../packages/server/src/wor
 import { attachWorkbookEdits } from '../../packages/server/src/workbook-access/supervised-edits';
 import type { OpenSummary, ViewPage } from '../../packages/server/src/workbook/protocol';
 import { readRegularFile } from '../server-isolation/bounded-read';
-import { type OutcomeCode, PAGE_CELLS } from './cases';
+import { type OutcomeCode, PAGE_CELLS, SAVE_CASES, SAVE_MAX_OUTPUT_BYTES } from './cases';
 import type { WriterExercise, WriterStep } from './exercise-types';
+import {
+  CALCULATION_OFFERS,
+  type DeliveredCopy,
+  SAVE_OPS,
+  isSaveRefusal,
+  keptCopy,
+  readCopy,
+  unchangedCopy,
+} from './save-exercise';
 
 /** `fixtures/items/items-manual.xlsx`: sheet `Items`, B2 = 2, D2 = B2*C2, D4 = SUM(D2:D3). */
 export const INPUT_PATH = 'fixtures/items/items-manual.xlsx';
@@ -126,6 +140,9 @@ export const exercise: WriterExercise = async (rig) => {
   let committed = 0;
   let duplicates = 0;
   let answersRefused = 0;
+  let copyBytes = 0;
+  let reopenBytes = 0;
+  let opens = 1;
   const finish = (step: string, outcome: OutcomeCode) => {
     const code: OutcomeCode = rig.signal.aborted ? 'aborted' : outcome;
     steps.push({ step, outcome: code });
@@ -156,18 +173,26 @@ export const exercise: WriterExercise = async (rig) => {
     )
       throw new Error('input');
     const document = registered.value;
-    const grant = (owner: string, operations: readonly DocumentOperation[]) => {
+    const grant = (owner: string, operations: readonly DocumentOperation[], on = document) => {
       const result = host.issueGrant({
         tenant,
         principal: owner,
-        scope: { document, operations: [...operations] },
+        scope: { document: on, operations: [...operations] },
         expiresAt: 1_300_000,
       });
       if (!result.ok) throw new Error('grant');
       return result.value.token;
     };
-    const token = grant(principal, EDIT_OPS);
+    const token = grant(principal, SAVE_CASES.includes(id) ? SAVE_OPS : EDIT_OPS);
     const upload = bytes.bytes;
+    /** The upload of a package in two chunks, as a host sends it. */
+    const chunked = (b: Uint8Array) => ({
+      declaredBytes: b.byteLength,
+      chunks: (async function* () {
+        yield b.subarray(0, 7);
+        yield b.subarray(7);
+      })(),
+    });
     finish(
       'open',
       first(
@@ -180,19 +205,15 @@ export const exercise: WriterExercise = async (rig) => {
       principal,
       document,
       token,
-      upload: {
-        declaredBytes: upload.byteLength,
-        chunks: (async function* () {
-          yield upload.subarray(0, 7);
-          yield upload.subarray(7);
-        })(),
-      },
+      upload: chunked(upload),
     });
     if (!session.ok) {
       finish('load', 'access-refused');
       throw new Error('load');
     }
     const { handle, summary } = session.value;
+    /** The session that the last steps read and the close ends: the reopened one after a reopen. */
+    let closing = handle;
     const generation = handle.generation;
     const loaded = await rig.sample('load');
     evaluations = Math.max(evaluations, summary.evaluations);
@@ -335,8 +356,14 @@ export const exercise: WriterExercise = async (rig) => {
       staleCells += stale;
       return true;
     }
-    const page = async (step: string, revision: number, state: PageState) => {
-      const result = await access.read(handle, token, request(revision));
+    const page = async (
+      step: string,
+      revision: number,
+      state: PageState,
+      at = handle,
+      as = token
+    ) => {
+      const result = await access.read(at, as, request(revision));
       finish(
         step,
         !result.ok
@@ -348,6 +375,79 @@ export const exercise: WriterExercise = async (rig) => {
     };
     const edited: PageState = { b2: 4, stale: true };
     const stored: PageState = { b2: 2, stale: false };
+
+    const save = (kind: 'plain' | 'stale-save', revision: number, unattended = false, as = token) =>
+      access.save(handle, as, {
+        kind,
+        unattended,
+        revision,
+        maxOutputBytes: SAVE_MAX_OUTPUT_BYTES,
+        signal: rig.signal,
+      });
+    /** A copy that passed its rules, and `also` when given; its bytes count once. */
+    const delivered = (
+      step: string,
+      copy: DeliveredCopy | OutcomeCode,
+      also: (c: DeliveredCopy) => boolean = () => true
+    ): DeliveredCopy => {
+      if (typeof copy === 'string') {
+        finish(step, copy);
+        throw new Error('copy');
+      }
+      finish(step, also(copy) ? 'ok' : 'copy-mismatch');
+      copyBytes += copy.bytes.byteLength;
+      return copy;
+    };
+    /**
+     * Close the session, then open `copy` as the input of a new session of a new document, on a
+     * new worker. The copy is read there only, as a store of revision 1 that was never evaluated.
+     */
+    const reopen = async (copy: DeliveredCopy, stale: boolean) => {
+      const closedFirst = await access.close(handle);
+      finish(
+        'close-first',
+        first(
+          [closedFirst.ok, 'access-refused'],
+          [access.counters().sessionsOpen === 0, 'counter-mismatch'],
+          [rig.events.some((e) => e.kind === 'worker-retired'), 'counter-mismatch']
+        )
+      );
+      const registeredCopy = host.registerDocument(tenant);
+      if (!registeredCopy.ok) throw new Error('register');
+      const copyToken = grant(principal, EDIT_OPS, registeredCopy.value);
+      reopenBytes = copy.bytes.byteLength;
+      opens++;
+      const reopened = await access.open({
+        tenant,
+        principal,
+        document: registeredCopy.value,
+        token: copyToken,
+        upload: chunked(copy.bytes),
+      });
+      if (!reopened.ok) {
+        finish('reopen', 'access-refused');
+        throw new Error('reopen');
+      }
+      const r = reopened.value;
+      const sampled = await rig.sample('reopen');
+      evaluations = Math.max(evaluations, r.summary.evaluations);
+      finish(
+        'reopen',
+        first(
+          [rig.launches() === 2, 'launch-mismatch'],
+          [sampled.workerGroups === 1, 'sample-mismatch'],
+          [
+            r.revision === 1 &&
+              summaryAt(r.summary, 1, stale) &&
+              HEX32.test(r.handle.generation) &&
+              r.handle.generation !== generation,
+            'answer-mismatch',
+          ]
+        )
+      );
+      closing = r.handle;
+      return { handle: r.handle, token: copyToken };
+    };
 
     switch (id) {
       case 'edit-receipts': {
@@ -456,12 +556,92 @@ export const exercise: WriterExercise = async (rig) => {
         await page('page-recovered', 2, edited);
         break;
       }
+      case 'save-unchanged': {
+        const copy = delivered('save', await readCopy(await save('plain', 1), unchangedCopy(1)));
+        // The same revision of the same session saves the same package: the same bytes.
+        delivered(
+          'save-again',
+          await readCopy(await save('plain', 1), unchangedCopy(1)),
+          (c) => c.sha256 === copy.sha256 && c.bytes.byteLength === copy.bytes.byteLength
+        );
+        // A grant without `output.deliver` is refused at admission: nothing runs.
+        finish(
+          'save-not-granted',
+          isSaveRefusal(
+            await save('plain', 1, false, grant(principal, EDIT_OPS)),
+            'operation-not-granted',
+            'admission'
+          )
+        );
+        await page('page-unchanged', 1, stored);
+        const r = await reopen(copy, false);
+        await page('page-reopened', 1, stored, r.handle, r.token);
+        break;
+      }
+      case 'save-stale': {
+        finish('edit', isCommitted(await write(setB2(1, 1, 4)), 1, 'edit', 1, true));
+        // `calcOnSave` is absent in the input, so it is true (18.2.2): an edit with no
+        // calculation needs one before a plain save. Only the caller can choose.
+        finish(
+          'save-required',
+          isSaveRefusal(
+            await save('plain', 2),
+            'calculation-required',
+            'execution',
+            CALCULATION_OFFERS
+          )
+        );
+        // No person can confirm a stale copy for an unattended caller.
+        finish(
+          'unattended-refused',
+          isSaveRefusal(await save('stale-save', 2, true), 'unattended-stale', 'admission')
+        );
+        const copy = delivered(
+          'stale-save',
+          await readCopy(await save('stale-save', 2), keptCopy(2))
+        );
+        await page('page-edited', 2, edited);
+        // The copy keeps the edited value and the prior caches, and records incomplete
+        // calculation: its formulas open stale.
+        const r = await reopen(copy, true);
+        await page('page-reopened', 1, edited, r.handle, r.token);
+        break;
+      }
+      case 'save-history': {
+        const edit = setB2(1, 1, 4);
+        const applied = await write(edit);
+        finish('edit', isCommitted(applied, 1, 'edit', 1, true));
+        const receipt = committedReceipt(applied);
+        const copy = delivered(
+          'stale-save',
+          await readCopy(await save('stale-save', 2), keptCopy(2))
+        );
+        // A save changes no receipt and no history: the retry is the same duplicate, and the
+        // undo of the edit commits on the next revision.
+        finish('retry', isDuplicate(await write(edit), receipt));
+        const undo = await write(command({ requestId: 2, baseRevision: 2, kind: 'undo' }));
+        finish('undo', isCommitted(undo, 2, 'undo', 2, true));
+        await page('page-undo', 3, { b2: 2, stale: true });
+        // Another revision with another B2 value: other bytes.
+        delivered(
+          'save-undo',
+          await readCopy(await save('stale-save', 3), keptCopy(3)),
+          (c) => c.sha256 !== copy.sha256
+        );
+        // The facade delivered revision 3 last: a save of revision 2 is refused before any call.
+        finish(
+          'save-old-revision',
+          isSaveRefusal(await save('stale-save', 2), 'stale-revision', 'admission')
+        );
+        break;
+      }
     }
     const last = await rig.sample('before-close');
-    const closed = await access.close(handle);
+    const closed = await access.close(closing);
     const c = access.counters();
     const e = c.edits;
-    if (e === undefined) throw new Error('edits');
+    const sv = c.saves;
+    if (e === undefined || sv === undefined) throw new Error('edits');
     const activeDecisions = host.counters().activeDecisions;
     Object.assign(counts, {
       evaluations,
@@ -496,6 +676,16 @@ export const exercise: WriterExercise = async (rig) => {
       execution: c.stageChecks.execution,
       publication: c.stageChecks.publication,
       delivery: c.stageChecks.delivery,
+      saves: sv.saves,
+      savesRefused: sv.savesRefused,
+      backendSaves: sv.backendSaves,
+      copiesDelivered: sv.copiesDelivered,
+      copiesCompleted: sv.copiesCompleted,
+      copiesStopped: sv.copiesStopped,
+      copiesReleased: sv.copiesReleased,
+      bytesDelivered: sv.bytesDelivered,
+      copyBytes,
+      reopenBytes,
     });
     finish(
       'close',
@@ -513,12 +703,20 @@ export const exercise: WriterExercise = async (rig) => {
             e.backendWrites === committed + duplicates + answersRefused &&
             e.commitChecks === committed &&
             c.backendCloseFailures === 0 &&
-            c.backendCloses === 1 &&
-            c.backendOpens === 1 &&
-            c.uploadBytes === upload.byteLength &&
-            c.uploadChunks === 2 &&
+            c.backendCloses === opens &&
+            c.backendOpens === opens &&
+            c.uploadBytes === upload.byteLength + reopenBytes &&
+            c.uploadChunks === 2 * opens &&
             c.pagesDiscarded === 0 &&
-            c.pagesDelivered * PAGE_CELLS === cells,
+            c.pagesDelivered * PAGE_CELLS === cells &&
+            // Every copy that reached the host was read to its end, in one chunk, and released,
+            // and the facade counted the bytes that the exercise counted.
+            sv.savesActive === 0 &&
+            sv.copiesStopped === 0 &&
+            sv.copiesCompleted === sv.copiesDelivered &&
+            sv.copiesReleased === sv.copiesDelivered &&
+            sv.chunksDelivered === sv.copiesDelivered &&
+            sv.bytesDelivered === copyBytes,
           'counter-mismatch',
         ]
       )

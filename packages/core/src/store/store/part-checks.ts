@@ -27,6 +27,14 @@
 // part: the saved file would need a repair. An entry that named a missing part before the
 // transaction does not refuse it. Nor may it add a second content type override for one part
 // name.
+//
+// A transaction that touches the workbook part or a worksheet must not leave its calculation
+// property (`x:calcPr`, ECMA-376 Part 1, 18.2.2; `x:sheetCalcPr`, 18.3.1.79) in more places
+// than before when there is more than one: a property inside markup compatibility content and a
+// new one beside it are two after a reader unwraps them (Part 3, 7.3 and 9.2), and sml.xsd
+// allows one. Nor may it leave the property, newly, before an element that comes before it in
+// the schema sequence, or after one that comes after it, where a holder of other namespaces
+// would put that element after unwrapping (`propertyOutOfOrder`).
 
 import type { Element, Node, XmlPart } from '../package/tree.ts';
 
@@ -49,6 +57,12 @@ import { sheetIndex } from '../workbook/sheet-index.ts';
 import { rowDeltaOf, type RowDelta, type RowDeltaMiss } from '../workbook/row-delta.ts';
 import { stringItemList } from '../workbook/shared-string-list.ts';
 import { countWork } from '../work-probe.ts';
+import {
+  BEFORE_SHEET_CALC_PR,
+  BEFORE_WORKBOOK_CALC_PR,
+  propertyOutOfOrder,
+  propertyPlaces,
+} from './calc.ts';
 // Defined as `true` in the package build, so each work probe below is dead code there
 // (`work-probe.ts`).
 declare const __XLSX_SHIPPING__: true | undefined;
@@ -381,6 +395,39 @@ function itemsOf(part: XmlPart | undefined): readonly Element[] {
 }
 
 /**
+ * A transaction that leaves a part with more than one place of its calculation property, and
+ * more than before (`propertyPlaces`): a reader that unwraps the elements of other namespaces
+ * would read two, and sml.xsd allows one (`CT_Workbook`, `CT_Worksheet`). A part that held two
+ * before does not refuse a transaction that adds none.
+ */
+function morePropertyPlaces(
+  before: XlsxPackage,
+  after: XlsxPackage,
+  name: string,
+  local: 'calcPr' | 'sheetCalcPr'
+): string | undefined {
+  const next = xmlPartOf(after, name);
+  if (!next) return undefined;
+  const count = (root: Element | undefined) => {
+    if (!root) return 0;
+    const p = propertyPlaces(root, local);
+    return p.direct.length + p.wrapped;
+  };
+  const old = xmlPartOf(before, name)?.root;
+  const n = count(next.root);
+  if (n > 1 && n > count(old))
+    return `${name}: the part holds x:${local} in ${n} places, inside markup compatibility content or repeated`;
+  // A new property, or one that moved, in no certain place of its sequence.
+  const order = local === 'calcPr' ? BEFORE_WORKBOOK_CALC_PR : BEFORE_SHEET_CALC_PR;
+  if (
+    propertyOutOfOrder(next.root, local, order) &&
+    !(old && propertyOutOfOrder(old, local, order))
+  )
+    return `${name}: x:${local} is out of its schema order next to content that a reader can unwrap`;
+  return undefined;
+}
+
+/**
  * The first rule a transaction broke in the parts it touched, or undefined. An undo or a redo
  * (`history`) puts back nodes of an earlier revision: a bad index that such a node holds was
  * held in its own revision, so it does not refuse the step.
@@ -436,7 +483,14 @@ export function touchedPartViolation(
       if (prefix) return `${name}: ${prefix}`;
       continue;
     }
+    if (name === index.mainPart) {
+      const more = morePropertyPlaces(before, after, name, 'calcPr');
+      if (more) return more;
+      continue;
+    }
     if (!worksheets.has(name)) continue;
+    const more = morePropertyPlaces(before, after, name, 'sheetCalcPr');
+    if (more) return more;
     const part = xmlPartOf(after, name);
     const sheetData = part ? child(part.root, 'x:sheetData') : undefined;
     if (!sheetData) continue;

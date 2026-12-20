@@ -4,8 +4,9 @@ Licensed under the EigenPal Pro Evaluation License 1.0. See LICENSE.md in this p
 Production use requires a commercial agreement: licensing@eigenpal.com
 */
 /**
- * The worker handlers of one writer session (server task 2.3): `open`, `view`, `write` and
- * `confirm`. They run inside the isolated worker, behind the capsule, and they calculate nothing.
+ * The worker handlers of one writer session (server tasks 2.3 and 2.4): `open`, `view`, `write`,
+ * `confirm` and `save`. They run inside the isolated worker, behind the capsule, and they calculate
+ * nothing.
  * The command processor, the open stream decoder and the write codecs come in as typed ports, so
  * this module holds the session rules only. `handlers.ts` binds the production modules.
  *
@@ -17,6 +18,8 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  *   this, so no client observes a prepared command before its confirm.
  * - `held`: the receipt numbers of the one prepared command, or null. Set by a `prepared` write,
  *   cleared by its confirm.
+ * - `session.results`: the writer lease token and the result ledger of the session, or null. Set
+ *   by the first save after the accepted open (see "Save" below), disposed with the session.
  *
  * Ownership: each open and each teardown starts a new epoch. An open publishes its session only
  * while it still owns the current epoch, so a delayed open never replaces a newer open or revives
@@ -29,9 +32,23 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * writer. The parent then disposes the worker and recovers the durable state from the journal on
  * the next call. `close` drops the session at worker teardown.
  *
+ * Save (server task 2.4; design section 5, "Save and recovery"): a save binds to the session that
+ * is current when it starts, as a view does. It needs the open generation of that session and a
+ * `ready` processor with no held command. The first save after the accepted open binds the writer
+ * lease token of its command to the session. The token never changes in the session: a save with
+ * another token gives `lease-lost`. That save also makes the result ledger, at the committed view,
+ * with baseline revision 1 (`OPEN_REVISION`). The baseline is conservative: an edited revision
+ * never counts as an unchanged round trip, so a later save can only ask for a calculation that was
+ * not strictly needed. Each confirmed commit gives the new committed view to the ledger. A ledger
+ * that refuses a view is disposed, and the next save makes a new one with no results. Results
+ * live in the worker only: they are never durable, and a replacing open, a teardown or a fault
+ * disposes them with the session. Nothing here starts a calculation. A decision that needs a run
+ * gives `calculation-unavailable`, and a plain save never starts one. A save writes nothing to
+ * the session: it never prepares, commits or journals, so a retried save gives the same file.
+ *
  * Counters are numbers only. They never hold a value, an address, a name or an identifier.
  */
-import type { HandlerReply, WorkbookHandlerContext } from '../supervisor/capsule';
+import type { HandlerReply, SaveHandlerReply, WorkbookHandlerContext } from '../supervisor/capsule';
 import { type IncomingBody, collectBody } from '../transport/incoming';
 import {
   type ReadableWorkbook,
@@ -42,7 +59,26 @@ import {
   workbookReply,
 } from '../workbook/handlers';
 import { validReceiptWindow } from '../workbook-wire/open';
-import { type OpenReply, OPEN_SUMMARY_BYTES, encodeOpenSummary } from '../workbook/protocol';
+import {
+  type OpenReply,
+  OPEN_REVISION,
+  OPEN_SUMMARY_BYTES,
+  encodeOpenSummary,
+} from '../workbook/protocol';
+import type { SheetId } from '../formula-engine/source';
+import type { SessionGeneration } from '../workbook-command/types';
+import type { LedgerRefusal } from '../workbook-results/types';
+import type { ResultLedger, ResultLedgerInit } from '../workbook-results/ledger';
+import type { SaveRequest } from '../workbook-results/save-policy';
+import type { UnresolvedCell } from '../workbook-results/save-plan';
+import type { SaveCopyLimits, SaveCopyResult, SaveSource } from '../workbook-save/save-copy';
+import type {
+  CopyFailure,
+  CopyOffer,
+  CopyPosition,
+  SaveCommand,
+  SaveHeader,
+} from '../workbook-wire/save-types';
 import { readableRevision } from './reader';
 import type { WorkbookWriter, WriterOpen } from './writer';
 
@@ -136,6 +172,40 @@ export type ConfirmReplyShape =
       readonly revision: number;
     };
 
+/** The save modules that the `save` handler calls. Production binds them in `handlers.ts`. */
+export interface WriterSavePorts {
+  /** The result ledger of one session (`workbook-results/ledger.ts`). */
+  createLedger(
+    init: ResultLedgerInit
+  ): { readonly ok: true; readonly ledger: ResultLedger } | LedgerRefusal;
+  /** The save copy of the committed revision (`workbook-save/save-copy.ts`). */
+  saveCopy(
+    source: SaveSource,
+    ledger: ResultLedger,
+    request: SaveRequest,
+    limits: SaveCopyLimits
+  ): SaveCopyResult;
+  /** Null: the body breaks the save command layout (`workbook-wire/save.ts`). */
+  decodeSaveCommand(bytes: Uint8Array): SaveCommand | null;
+  /** Null: a field breaks the save header rules. */
+  encodeSaveHeader(header: SaveHeader): Uint8Array | null;
+  /** The SHA-256 of `bytes`, as 64 lowercase hex digits. */
+  sha256(bytes: Uint8Array): string;
+  readonly saveCommandBytes: number;
+  /** The fixed header of every `ok` save reply. The reply bound includes it. */
+  readonly saveHeaderBytes: number;
+  /** The most bytes of one saved file. */
+  readonly maxSaveBytes: number;
+  /**
+   * Trusted in-process hook: takes each ledger that a session makes, before it serves its first
+   * save. Production leaves it out; tests use it to publish supplied results.
+   */
+  readonly ledgerMade?: (ledger: ResultLedger) => void;
+}
+
+/** Trusted in-process hooks of the production handlers. */
+export type WriterHandlerHooks = Pick<WriterSavePorts, 'ledgerMade'>;
+
 /** The modules that the handlers call. Production binds them in `handlers.ts`. */
 export interface WriterHandlerPorts<O extends OutcomeShape> {
   openWriter(bytes: Uint8Array, revision: number): WriterOpen;
@@ -160,6 +230,8 @@ export interface WriterHandlerPorts<O extends OutcomeShape> {
   readonly recordMaxBytes: number;
   readonly confirmBodyBytes: number;
   readonly confirmReplyBytes: number;
+  /** The save modules. Without them, each `save` refuses as `invalid` and no ledger is made. */
+  readonly save?: WriterSavePorts;
 }
 
 /**
@@ -184,6 +256,16 @@ export interface WriterHandlerCounters extends ViewCounters {
   readonly confirmRefusals: number;
   /** Sessions dropped after a fault. Teardown and a replacing open do not count. */
   readonly disposals: number;
+  readonly saves: number;
+  /** Saves that replied with a file. */
+  readonly saved: number;
+  /** Saves that replied with a refused header. */
+  readonly saveRefusals: number;
+  /** Saves refused as `invalid` or `too-large`, with no header. */
+  readonly saveFaults: number;
+  /** Result ledgers made, and ledgers disposed after they refused a committed view. */
+  readonly ledgers: number;
+  readonly ledgerResets: number;
 }
 
 type HandlerContext = WorkbookHandlerContext;
@@ -193,6 +275,8 @@ export interface WriterHandlers {
   view(context: HandlerContext): Promise<HandlerReply>;
   write(context: HandlerContext): Promise<HandlerReply>;
   confirm(context: HandlerContext): Promise<HandlerReply>;
+  /** Saves the committed revision: the fixed save header, then the file, or the header only. */
+  save(context: HandlerContext): Promise<SaveHandlerReply>;
   counters(): WriterHandlerCounters;
   /** Worker teardown: abandons a held command and disposes the writer. */
   close(): void;
@@ -201,6 +285,17 @@ export interface WriterHandlers {
 const INVALID: HandlerReply = Object.freeze({ ok: false, reason: 'invalid' });
 const TOO_LARGE: HandlerReply = Object.freeze({ ok: false, reason: 'too-large' });
 const ok = (bytes: Uint8Array): HandlerReply => ({ ok: true, bytes });
+const SAVE_INVALID: SaveHandlerReply = Object.freeze({ ok: false, reason: 'invalid' });
+const SAVE_TOO_LARGE: SaveHandlerReply = Object.freeze({ ok: false, reason: 'too-large' });
+const NO_OFFERS: readonly CopyOffer[] = Object.freeze([]);
+const STALE_OFFER: readonly CopyOffer[] = Object.freeze(['stale-save']);
+/** Core write refusals of formulas that the save copy cannot hold: the save is unsupported. */
+const UNSUPPORTED_WRITES: ReadonlySet<string> = new Set([
+  'shared-formula',
+  'r1c1-formula',
+  'unreadable-formula',
+  'formula-syntax',
+]);
 const DEFAULT_CHUNK_BYTES = 1024 * 1024;
 const HEX = '0123456789abcdef';
 const isPositive = (v: unknown, min = 1): v is number =>
@@ -247,6 +342,93 @@ interface Session<O extends OutcomeShape> {
    * the commands after it, so with none its `lastSequence` is 0: a confirm must pass both.
    */
   readonly floor: number;
+  /** The open generation, as the processor takes it: 32 lowercase hex digits. */
+  readonly generation: string;
+  /** The results of the session, or null before its first save. */
+  results: SessionResults | null;
+}
+
+/** The result state of one session. It is never durable. */
+interface SessionResults {
+  /** The writer lease token, bound by the first save after the accepted open. Never changes. */
+  readonly token: number;
+  /** The result ledger, or null after it refused a committed view. */
+  ledger: ResultLedger | null;
+}
+
+/**
+ * The refused header of each save copy refusal. A code that only a broken pin or a broken store
+ * write can give is `save-failed`: never a reason to calculate or to offer a stale save.
+ */
+export function copyFailure(
+  out: Exclude<SaveCopyResult, { ok: true }>,
+  unattended: boolean,
+  ledgerOpen: boolean
+): { readonly failure: CopyFailure; readonly offers: readonly CopyOffer[] } {
+  const fail = (failure: CopyFailure, offers: readonly CopyOffer[] = NO_OFFERS) => ({
+    failure,
+    offers,
+  });
+  switch (out.stage) {
+    case 'decision': {
+      const d = out.decision;
+      // The explicit run needs the calculation of server task 3, which the worker does not have.
+      // Until then a decision to calculate is refused, and only an attended caller can choose a
+      // stale save. A plain save never reaches this decision: it gives `calculation-required`.
+      if (d.action === 'calculate')
+        return fail('calculation-unavailable', unattended ? NO_OFFERS : STALE_OFFER);
+      if (d.action === 'calculation-required') return fail('calculation-required', d.offers);
+      if (d.action === 'refused')
+        return d.reason === 'closed' ? fail('lease-lost') : fail(d.reason, d.offers);
+      return fail('save-failed');
+    }
+    case 'pin':
+      switch (out.code) {
+        // `savePin` is null for a closed ledger, and for a package with no single sheet list
+        // (`x:sheets`, `CT_Sheets`, ECMA-376 Part 1, 18.2.20), which has no snapshot to pin.
+        case 'closed':
+          return fail(ledgerOpen ? 'unsupported' : 'lease-lost');
+        case 'wrong-lease':
+          return fail('lease-lost');
+        case 'stale-revision':
+        case 'wrong-snapshot':
+          return fail('stale-revision');
+        case 'no-checkpoint':
+          return fail('busy');
+        default:
+          return fail('save-failed');
+      }
+    case 'write':
+      return fail(UNSUPPORTED_WRITES.has(out.code) ? 'unsupported' : 'save-failed');
+    case 'size':
+      return fail('too-large');
+    default:
+      return fail('save-failed');
+  }
+}
+
+/**
+ * The listed cells as save positions: each sheet as its 0-based position in the current sheet
+ * list (`x:sheets`, ECMA-376 Part 1, 18.2.20), then row, then column, in that order. Null when a
+ * cell names a sheet that the current list does not hold, or when two cells repeat.
+ */
+export function savePositions(
+  listed: readonly UnresolvedCell[],
+  order: ReadonlyMap<SheetId, number>
+): readonly CopyPosition[] | null {
+  const out: CopyPosition[] = [];
+  for (const cell of listed) {
+    const sheet = order.get(cell.sheet);
+    if (sheet === undefined) return null;
+    out.push({ sheet, row: cell.row, col: cell.col, reason: cell.reason });
+  }
+  out.sort((a, b) => a.sheet - b.sheet || a.row - b.row || a.col - b.col);
+  for (let i = 1; i < out.length; i++) {
+    const a = out[i - 1] as CopyPosition;
+    const b = out[i] as CopyPosition;
+    if (a.sheet === b.sheet && a.row === b.row && a.col === b.col) return null;
+  }
+  return out;
 }
 
 /** Builds the writer handlers of one worker over the given ports. */
@@ -266,7 +448,11 @@ export function createWriterHandlers<O extends OutcomeShape>(
       ports.recordMaxBytes,
       ports.confirmBodyBytes,
       ports.confirmReplyBytes,
-    ].every((n) => isPositive(n))
+    ].every((n) => isPositive(n)) ||
+    (ports.save !== undefined &&
+      ![ports.save.saveCommandBytes, ports.save.saveHeaderBytes, ports.save.maxSaveBytes].every(
+        (n) => isPositive(n)
+      ))
   )
     throw new TypeError('writer handlers');
   const maxInput = limits.maxInputBytes;
@@ -288,6 +474,12 @@ export function createWriterHandlers<O extends OutcomeShape>(
     confirms: 0,
     confirmRefusals: 0,
     disposals: 0,
+    saves: 0,
+    saved: 0,
+    saveRefusals: 0,
+    saveFaults: 0,
+    ledgers: 0,
+    ledgerResets: 0,
     views: 0,
     viewRefusals: 0,
     emptyPages: 0,
@@ -304,6 +496,10 @@ export function createWriterHandlers<O extends OutcomeShape>(
     held = null;
     if (s === null) return;
     if (fault) c.disposals++;
+    // The results die with the session: they are never durable.
+    const ledger = s.results?.ledger ?? null;
+    s.results = null;
+    ledger?.dispose();
     // `close` abandons a pending command and disposes the writer. It must not throw; if it
     // does, the writer is disposed directly so no state outlives the session.
     try {
@@ -354,7 +550,13 @@ export function createWriterHandlers<O extends OutcomeShape>(
           if (processor === null) writer.dispose();
         }
         if (processor === null) return false;
-        building = { processor, writer, floor: head.checkpointEndSequence };
+        building = {
+          processor,
+          writer,
+          floor: head.checkpointEndSequence,
+          generation,
+          results: null,
+        };
         return processor.revision === head.checkpointRevision && processor.state === 'ready';
       },
       async command(cmd) {
@@ -595,7 +797,132 @@ export function createWriterHandlers<O extends OutcomeShape>(
     }
     held = null;
     committed = next;
+    observe(s);
     return ok(bytes);
+  }
+
+  /** Gives the committed view to the ledger of `s`. A refused view disposes the ledger. */
+  function observe(s: Session<O>): void {
+    const r = s.results;
+    if (r === null || r.ledger === null) return;
+    const v = s.writer.view();
+    const seen = v === null ? null : r.ledger.observe(v);
+    if (seen !== null && seen.ok) return;
+    c.ledgerResets++;
+    r.ledger.dispose();
+    r.ledger = null;
+  }
+
+  async function save(context: HandlerContext): Promise<SaveHandlerReply> {
+    c.saves++;
+    const sp = ports.save;
+    const fault = (reply: SaveHandlerReply): SaveHandlerReply => {
+      c.saveFaults++;
+      return reply;
+    };
+    if (sp === undefined) return fault(SAVE_INVALID);
+    // Room for the fixed header first: a refusal must always reach the parent.
+    if (context.limitBytes < sp.saveHeaderBytes) return fault(SAVE_TOO_LARGE);
+    // The save belongs to the session that is current now, as a view does.
+    const s = session;
+    const read = await collectBody(context.body, sp.saveCommandBytes);
+    if (context.signal.aborted || (!read.ok && read.reason !== 'body-too-large')) cancelled();
+    const cmd =
+      read.ok && read.bytes.length === sp.saveCommandBytes
+        ? sp.decodeSaveCommand(read.bytes)
+        : null;
+    if (cmd === null) return fault(SAVE_INVALID);
+    const refuse = (
+      revision: number,
+      failure: CopyFailure,
+      offers: readonly CopyOffer[] = NO_OFFERS
+    ): SaveHandlerReply => {
+      const header = sp.encodeSaveHeader({ ok: false, revision, failure, offers });
+      if (header === null || header.length !== sp.saveHeaderBytes) return fault(SAVE_INVALID);
+      c.saveRefusals++;
+      return { ok: true, body: header };
+    };
+    // A replacing open or a teardown during the body read closed this session.
+    if (s === null || session !== s || s.processor.state === 'closed')
+      return refuse(cmd.revision, 'lease-lost');
+    const revision = s.processor.revision;
+    // Another open generation is another session: its lease is not this one.
+    if (cmd.generation !== s.generation) return refuse(revision, 'lease-lost');
+    // The first save after the accepted open binds the token. It never changes in the session.
+    if (s.results === null) s.results = { token: cmd.writerToken, ledger: null };
+    const r = s.results;
+    if (cmd.writerToken !== r.token) return refuse(revision, 'lease-lost');
+    // Only the committed revision saves: never while a command is prepared and not confirmed.
+    if (s.processor.state !== 'ready' || held !== null) return refuse(revision, 'busy');
+    if (
+      cmd.revision !== revision ||
+      context.revision !== revision ||
+      committed?.summary.revision !== revision
+    )
+      return refuse(revision, 'stale-revision');
+    const view = s.writer.view();
+    if (view === null || view.revision !== revision) return refuse(revision, 'stale-revision');
+    if (r.ledger === null) {
+      const made = sp.createLedger({
+        generation: s.generation as SessionGeneration,
+        writerToken: r.token,
+        view,
+        baseline: OPEN_REVISION,
+      });
+      if (!made.ok) return refuse(revision, 'save-failed');
+      r.ledger = made.ledger;
+      c.ledgers++;
+      sp.ledgerMade?.(made.ledger);
+    }
+    const ledger = r.ledger;
+    // The file bound: the command bound, the save slot, and the reply bound after the header.
+    const fileMax = Math.min(
+      cmd.maxOutputBytes,
+      sp.maxSaveBytes,
+      context.limitBytes - sp.saveHeaderBytes
+    );
+    if (fileMax < 1) return refuse(revision, 'too-large');
+    // One synchronous call: no other handler runs between the checks above and the file.
+    const out = sp.saveCopy(
+      s.writer,
+      ledger,
+      { kind: cmd.kind, unattended: cmd.unattended },
+      { maxOutputBytes: fileMax }
+    );
+    if (context.signal.aborted) cancelled();
+    if (!out.ok) {
+      const { failure, offers } = copyFailure(out, cmd.unattended, ledger.saveFacts().open);
+      return refuse(revision, failure, offers);
+    }
+    if (out.revision !== revision) return refuse(revision, 'stale-revision');
+    if (out.bytes.byteLength < 1 || out.bytes.byteLength > fileMax)
+      return refuse(revision, 'too-large');
+    const order = new Map<SheetId, number>(
+      (view.snapshot?.sheets ?? []).map((sheet) => [sheet.id, sheet.ordinal])
+    );
+    const listed = savePositions(out.unresolved?.listed ?? [], order);
+    if (listed === null) return refuse(revision, 'save-failed');
+    const header = sp.encodeSaveHeader({
+      ok: true,
+      revision,
+      caches: out.caches,
+      incomplete: out.incomplete,
+      written: out.written,
+      unresolved: out.unresolved === null ? null : out.unresolved.count,
+      listed,
+      // A refused clear or a refused previous value can concern an already skipped cell.
+      uncached: out.uncachedCount,
+      bytes: out.bytes.byteLength,
+      sha256: sp.sha256(out.bytes),
+    });
+    if (header === null || header.length !== sp.saveHeaderBytes)
+      return refuse(revision, 'save-failed');
+    c.saved++;
+    // The fixed header, then exactly the file: two chunks, no copy of the file.
+    return {
+      ok: true,
+      body: { maxBytes: header.length + out.bytes.byteLength, chunks: [header, out.bytes] },
+    };
   }
 
   return Object.freeze({
@@ -603,6 +930,7 @@ export function createWriterHandlers<O extends OutcomeShape>(
     view,
     write,
     confirm,
+    save,
     counters: () => Object.freeze({ ...c }),
     close: () => {
       epoch++;

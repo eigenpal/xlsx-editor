@@ -38,6 +38,13 @@
 //   date (ECMA-376 Part 1, 18.10.1.67), and leaves the live package, the revision, and the history
 //   as they were. To compare content with the opened workbook, the store keeps the opened package
 //   only when it holds a pivot cache definition part.
+// - A save-copy store (`createSaveCopyStore`; server task 2.4, design section 5 of the change
+//   `server-workbook-calculation`) is a disposable store over a pinned package. Its `transact`
+//   takes only the internal cached results write (`cached-results.ts`), alone, outside the
+//   history, and refuses every `WorkbookOp`. Every other store refuses that write. The write is
+//   not a `WorkbookOp`, and an object of its shape that `cachedResultsWrite` did not make is
+//   refused, so no client batch can reach it. Its commit lists no op, and it adds no stale flag
+//   and no chain drop. It commits at most one write: revision 0, then 1.
 // - The history is bounded by entries (`HISTORY_LIMIT`) and by the charged bytes of both stacks
 //   together (`historyByteLimit`; change `workbook-action-performance`, task 4.3). Each entry
 //   keeps the charge of what its inverse ops hold and the package after it does not share
@@ -77,6 +84,12 @@ import { carryRowFacts } from './row-fact-carry.ts';
 import { sheetByName, sheetNameKey, workbookIndex } from '../workbook/workbook-index.ts';
 import type { RangeBox } from './clear-range.ts';
 import { holdsPivotCache, pivotSaveCopy } from '../pivot/pivot-invalidation.ts';
+import {
+  applyCachedResults,
+  madeCachedResults,
+  namesCachedResults,
+  type CachedResultsWrite,
+} from './cached-results.ts';
 // Defined as `true` in the package build, so each work count below is dead code there
 // (`work-probe.ts`).
 declare const __XLSX_SHIPPING__: true | undefined;
@@ -375,6 +388,51 @@ export function changedParts(a: XlsxPackage, b: XlsxPackage): string[] {
   return out;
 }
 
+/** The stores that `createSaveCopyStore` made. */
+const SAVE_COPY_STORES = new WeakSet<WorkbookDocumentStore>();
+
+/** A refusal of an op that the store cannot take, with its reason. */
+const refusedOp = (detail: string): TransactResult => ({
+  ok: false,
+  rejection: { code: 'bad-value', detail },
+});
+
+/**
+ * A disposable save-copy store over a pinned package (`createSaveCopyStore`). Its `transact` takes
+ * one cached results write (`cachedResultsWrite`) and nothing else, outside the history. Its
+ * `package` after the write is the package to serialize, and `saveCopy()` gives the same package.
+ *
+ * @public
+ */
+export interface SaveCopyStore {
+  /** The pinned package, then the package with the committed write. */
+  readonly package: XlsxPackage;
+  /** 0, then 1 after a write that changed the package. A store takes no write after that one. */
+  readonly revision: number;
+  /** The package to serialize: {@link SaveCopyStore.package}. */
+  saveCopy(): XlsxPackage;
+  /**
+   * Write the cached results and flags, checked against the pinned package, and check the touched
+   * parts. A refusal changes nothing. `baseRevision` and `label` are the only options it reads.
+   */
+  transact(
+    ops: readonly [CachedResultsWrite],
+    options?: Pick<TransactOptions, 'baseRevision' | 'label'>
+  ): TransactResult;
+}
+
+/**
+ * A disposable save-copy store over `pkg`, a pinned package that it shares and never changes:
+ * each part that a write does not touch stays the same object. Discard it after the save.
+ *
+ * @public
+ */
+export function createSaveCopyStore(pkg: XlsxPackage): SaveCopyStore {
+  const store = new WorkbookDocumentStore(pkg);
+  SAVE_COPY_STORES.add(store);
+  return store as unknown as SaveCopyStore;
+}
+
 /** The transactional document store of one workbook. */
 export class WorkbookDocumentStore {
   #pkg: XlsxPackage;
@@ -502,7 +560,7 @@ export class WorkbookDocumentStore {
    */
   saveCopy(): XlsxPackage {
     const pkg = this.#pkg;
-    if (!this.#opened || pkg === this.#opened) return pkg;
+    if (SAVE_COPY_STORES.has(this) || !this.#opened || pkg === this.#opened) return pkg;
     if (this.#saveCopy?.from === pkg) return this.#saveCopy.copy;
     const copy = pivotSaveCopy(pkg, this.#opened);
     this.#saveCopy = { from: pkg, copy };
@@ -590,6 +648,8 @@ export class WorkbookDocumentStore {
 
   /** Validate ops, and the parts they leave, without committing. */
   dryRun(ops: readonly WorkbookOp[]): TransactResult {
+    const misplaced = this.#misplacedOp(ops);
+    if (misplaced) return misplaced;
     const r = this.#stage(ops, false);
     return r.ok ? { ok: true, revision: this.#revision } : r;
   }
@@ -614,7 +674,22 @@ export class WorkbookDocumentStore {
     return { ok: true, pkg: r.pkg, parts, inverse: r.inverse, effects: r.effects };
   }
 
-  /** Apply ops atomically and publish one change. */
+  /**
+   * The refusal of a `WorkbookOp` on a save-copy store, and of the cached results write anywhere
+   * else, or undefined.
+   */
+  #misplacedOp(ops: readonly unknown[]): TransactResult | undefined {
+    if (ops.some(namesCachedResults))
+      return refusedOp('a cached results write comes from cachedResultsWrite, alone in transact');
+    if (SAVE_COPY_STORES.has(this) && ops.length > 0)
+      return refusedOp('a save-copy store takes only a cached results write');
+    return undefined;
+  }
+
+  /**
+   * Apply ops atomically and publish one change. A save-copy store (`createSaveCopyStore`) takes
+   * only one cached results write (`cachedResultsWrite`), which every other store refuses.
+   */
   transact(ops: readonly WorkbookOp[], options: TransactOptions = {}): TransactResult {
     const origin = options.origin ?? 'user';
     if (options.baseRevision !== undefined && options.baseRevision !== this.#revision)
@@ -625,6 +700,12 @@ export class WorkbookDocumentStore {
           detail: `the ops were read at revision ${options.baseRevision}, and the store is at ${this.#revision}`,
         },
       };
+    // The internal write is not a `WorkbookOp`: only a `SaveCopyStore` passes it.
+    const first: unknown = ops[0];
+    if (ops.length === 1 && madeCachedResults(first))
+      return this.#writeCachedResults(first, options);
+    const misplaced = this.#misplacedOp(ops);
+    if (misplaced) return misplaced;
     // Inverse ops come only from the history: a caller cannot write parts or rows through them.
     const r = ops.length === 0 ? null : this.#stage(ops, false);
     if (r && !r.ok) return r;
@@ -674,6 +755,38 @@ export class WorkbookDocumentStore {
       this.#clearHistory();
     }
     return this.#publish(r.pkg, origin, r.parts, [...ops, ...r.effects], options.label);
+  }
+
+  /**
+   * The cached results write of a save-copy store: the results, checked against the pinned
+   * package, then the touched part checks. Outside the history, with no stale flag and no chain
+   * drop (`cached-results.ts`).
+   */
+  #writeCachedResults(write: CachedResultsWrite, options: TransactOptions): TransactResult {
+    if (!SAVE_COPY_STORES.has(this))
+      return refusedOp('a cached results write applies only to a save-copy store');
+    if (options.recordsHistory === true)
+      return refusedOp('a cached results write enters no history');
+    if (options.selectionBefore || options.selectionAfter || options.sheet !== undefined)
+      return refusedOp('a cached results write keeps no selection');
+    // One committed write: a store at revision 1 holds the package to save, so a later write is
+    // refused, with or without `baseRevision`.
+    if (this.#revision !== 0)
+      return {
+        ok: false,
+        rejection: {
+          code: 'stale-revision',
+          detail: `a save-copy store takes one committed write, and it is at revision ${this.#revision}`,
+        },
+      };
+    const r = applyCachedResults(this.#pkg, write.results);
+    if (!r.ok) return r;
+    if (r.pkg === this.#pkg) return { ok: true, revision: this.#revision };
+    const parts = changedParts(this.#pkg, r.pkg);
+    const violation = touchedPartViolation(this.#pkg, r.pkg, parts, false);
+    if (violation) return { ok: false, rejection: { code: 'invalid-part', detail: violation } };
+    this.#clearHistory();
+    return this.#publish(r.pkg, 'system', parts, [], options.label);
   }
 
   /**

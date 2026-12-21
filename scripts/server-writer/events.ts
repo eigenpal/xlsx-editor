@@ -1,0 +1,290 @@
+// The event checks of one writer study case (server-workbook-calculation task 2.3; server
+// diagnostics, "Account for each boundary"). Development-only. ECMA-376 is silent on server
+// events.
+//
+// The worker opens are paired by the workbook study (`summarizeActivations`). An editable
+// session adds two commands: `write`, a client job like `view`, and `confirm`, a maintenance
+// operation (job 0) that makes a committed edit durable right after its write. The workbook
+// pairing refuses any maintenance operation but an open, so this module checks the confirms
+// itself and hands the other events to it. A confirm must begin on a ready, idle worker right
+// after a completed write of that worker, run once (attempt 1), end completed with a reply, and
+// end before any other operation of the worker begins. Anything else is a fault. The writes of
+// each worker are checked at the outside readings of the study (`study-run.ts`).
+//
+// Each case also has one exact event sequence (`expectedEvents`): every operation with its
+// command and worker, every confirm right after the job of its committed write, new and growing
+// operation ids and client jobs, times that never go back, and each retirement after the last
+// operation of its worker. Any other order, a confirm moved to another write or worker, an
+// operation id used twice, or an event after a retirement fails the case (`sequenceFaults`).
+import type { SupervisorEvent } from '../../packages/server/src/supervisor/telemetry';
+import { type Activation, summarizeActivations } from '../server-calculation/activations';
+import { LOSS_CAUSES, TELEMETRY_KEYS, type Telemetry } from '../server-calculation/telemetry';
+import { CASE_PLAN, OPERATION_PLAN, type WriterCaseId, expectedLaunches } from './cases';
+
+export interface WriterActivations {
+  /** The worker opens, in order, in the record shape of the workbook study. */
+  readonly activations: readonly Activation[];
+  /** Events that did not pair exactly or broke the contract. Must be 0. */
+  readonly faults: number;
+}
+
+const isPositive = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
+
+/** Pair the events of one case. Pure; reads only the contract fields of each event. */
+export function summarizeWriterActivations(events: readonly SupervisorEvent[]): WriterActivations {
+  let faults = 0;
+  const others: SupervisorEvent[] = [];
+  /** The operation that runs on each worker now, and its command. */
+  const busy = new Map<number, { op: number; command: unknown }>();
+  /** The last completed operation of each worker, while nothing else began since. */
+  const lastEnded = new Map<number, unknown>();
+  const ready = new Set<number>();
+  for (const e of events) {
+    const r = e as unknown as Record<string, unknown>;
+    const w = r.worker;
+    const confirm = r.command === 'confirm';
+    if (!confirm) others.push(e);
+    if (r.kind === 'worker-ready' && isPositive(w)) ready.add(w);
+    if (r.kind === 'worker-retired' && isPositive(w)) ready.delete(w);
+    if (r.kind === 'operation-began') {
+      if (!isPositive(w) || !isPositive(r.op)) {
+        faults += confirm ? 1 : 0;
+        continue;
+      }
+      // A resident worker runs one operation at a time, a confirm too.
+      if (busy.has(w)) faults++;
+      if (
+        confirm &&
+        (r.job !== 0 || r.attempt !== 1 || !ready.has(w) || lastEnded.get(w) !== 'write')
+      )
+        faults++;
+      busy.set(w, { op: r.op, command: r.command });
+      lastEnded.delete(w);
+    } else if (r.kind === 'operation-ended') {
+      if (!isPositive(w)) {
+        faults += confirm ? 1 : 0;
+        continue;
+      }
+      const began = busy.get(w);
+      if (began === undefined || began.op !== r.op || began.command !== r.command) {
+        faults += confirm ? 1 : 0;
+        continue;
+      }
+      busy.delete(w);
+      const completed = r.end === 'completed';
+      if (confirm) {
+        if (!completed || r.job !== 0 || !isPositive(r.replyBytes)) faults++;
+      }
+      if (completed) lastEnded.set(w, r.command);
+    }
+  }
+  faults += busy.size;
+  const workbook = summarizeActivations(others);
+  return { activations: workbook.activations, faults: faults + workbook.faults };
+}
+
+/** One event of the exact sequence of a case. */
+export interface ExpectedEvent {
+  readonly kind:
+    | 'operation-began'
+    | 'operation-ended'
+    | 'job-ended'
+    | 'workbook-opened'
+    | 'worker-ready'
+    | 'worker-retired';
+  /** The worker in launch order (1 for the cold open), or null for a job end. */
+  readonly worker: number | null;
+  /** The command of an operation event. */
+  readonly command?: 'open' | 'write' | 'confirm' | 'view';
+  /** The mode of an open. */
+  readonly mode?: 'new' | 'recover';
+  /** The retire causes that this retirement may give. */
+  readonly causes?: readonly string[];
+}
+
+/** The retire causes of a planned loss, and of the session close. */
+const LOST: readonly string[] = Object.freeze(['lost', 'connection-closed']);
+const CLOSED: readonly string[] = Object.freeze(['close']);
+
+/**
+ * The exact supervisor events of a case, in order (`OPERATION_PLAN`). Each operation begins and
+ * ends on its worker before the next event; a client job ends right after its operation; a
+ * confirm follows the job of its committed write; a worker retires only after its last
+ * operation, and a new worker opens only after the one before it retired.
+ */
+export function expectedEvents(id: WriterCaseId): readonly ExpectedEvent[] {
+  const out: ExpectedEvent[] = [];
+  let worker = 1;
+  const operation = (command: 'open' | 'write' | 'confirm' | 'view') => {
+    out.push({ kind: 'operation-began', worker, command });
+    out.push({ kind: 'operation-ended', worker, command });
+    if (command === 'write' || command === 'view') out.push({ kind: 'job-ended', worker: null });
+  };
+  const open = (mode: 'new' | 'recover') => {
+    operation('open');
+    out.push({ kind: 'workbook-opened', worker, mode });
+    out.push({ kind: 'worker-ready', worker });
+  };
+  open('new');
+  for (const step of OPERATION_PLAN[id]) {
+    if (step === 'loss') {
+      out.push({ kind: 'worker-retired', worker, causes: LOST });
+      worker++;
+      open('recover');
+    } else if (step === 'view') operation('view');
+    else {
+      operation('write');
+      if (step === 'commit') operation('confirm');
+    }
+  }
+  out.push({ kind: 'worker-retired', worker, causes: CLOSED });
+  return Object.freeze(out);
+}
+
+const isTime = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < Number.MAX_SAFE_INTEGER;
+
+/**
+ * The events of a case that break its exact sequence: a missing or extra event, another kind,
+ * command, worker, mode or retire cause, a time earlier than the event before, an operation id
+ * that is not new and larger than every earlier one, an end that does not match its begin, an
+ * attempt other than the first, a maintenance operation (open, confirm) outside job 0, a client
+ * job that is not new and larger, or a job end of another job, cause or contributor count.
+ * Each event counts at most once. Pure; reads only the contract fields.
+ */
+export function sequenceFaults(id: WriterCaseId, events: readonly SupervisorEvent[]): number {
+  const want = expectedEvents(id);
+  let faults = Math.abs(events.length - want.length);
+  let lastAt = 0;
+  let lastOp = 0;
+  let lastJob = 0;
+  let endedJob: number | null = null;
+  let running: { op: number; job: number } | null = null;
+  const workers = new Map<number, unknown>();
+  const used = new Set<unknown>();
+  const n = Math.min(events.length, want.length);
+  for (let i = 0; i < n; i++) {
+    const r = events[i] as unknown as Record<string, unknown>;
+    const t = want[i]!;
+    let ok = r.kind === t.kind && isTime(r.atMs) && r.atMs >= lastAt;
+    if (isTime(r.atMs) && r.atMs >= lastAt) lastAt = r.atMs;
+    if (t.worker !== null) {
+      const known = workers.get(t.worker);
+      if (known === undefined) {
+        // A worker is named first by the begin of its open: a new worker id.
+        ok &&= isPositive(r.worker) && !used.has(r.worker);
+        if (isPositive(r.worker)) {
+          workers.set(t.worker, r.worker);
+          used.add(r.worker);
+        }
+      } else ok &&= r.worker === known;
+    }
+    switch (t.kind) {
+      case 'operation-began': {
+        const maintenance = t.command === 'open' || t.command === 'confirm';
+        const job = r.job;
+        ok &&=
+          r.command === t.command &&
+          isPositive(r.op) &&
+          r.op > lastOp &&
+          r.attempt === 1 &&
+          (maintenance ? job === 0 : isPositive(job) && job > lastJob);
+        if (isPositive(r.op)) lastOp = Math.max(lastOp, r.op);
+        if (!maintenance && isPositive(job)) lastJob = Math.max(lastJob, job);
+        running = isPositive(r.op) && typeof job === 'number' ? { op: r.op, job } : null;
+        break;
+      }
+      case 'operation-ended':
+        ok &&=
+          running !== null &&
+          r.op === running.op &&
+          r.job === running.job &&
+          r.command === t.command &&
+          r.end === 'completed' &&
+          isPositive(r.replyBytes);
+        endedJob = running === null || running.job === 0 ? null : running.job;
+        running = null;
+        break;
+      case 'job-ended':
+        ok &&=
+          endedJob !== null &&
+          r.job === endedJob &&
+          r.cause === 'completed' &&
+          r.shutdown === false &&
+          r.contributors === 1;
+        endedJob = null;
+        break;
+      case 'workbook-opened':
+        ok &&= r.mode === t.mode;
+        break;
+      case 'worker-ready':
+        break;
+      case 'worker-retired':
+        ok &&= typeof r.cause === 'string' && (t.causes ?? []).includes(r.cause);
+        break;
+    }
+    if (!ok) faults++;
+  }
+  return faults;
+}
+
+/**
+ * The summary that the workload of a case requires. Each activation runs one `open` operation on
+ * a new worker. Each delivered page runs one `view` and each delivered write one `write`; each
+ * ends one job. Each commit runs one `confirm`, a maintenance operation that ends no job. A
+ * refusal at admission never reaches the supervisor. A write that finds no resident session
+ * restores it before admission and emits no refusal. The session close retires the last worker.
+ * Every worker exits as `closed` with no limit charged and verified cleanup. Residency is the
+ * workbook study's: nothing is checkpointed by eviction, preempted or refused, and at most one
+ * worker is resident. Loss causes are in `LOSS_CAUSES`, counted together.
+ */
+export function expectedTelemetry(id: WriterCaseId): Telemetry {
+  const p = CASE_PLAN[id];
+  const launches = expectedLaunches(id);
+  const writes = p.commits + p.duplicates + p.refusedAnswers;
+  const out: Record<string, number> = Object.create(null);
+  for (const k of TELEMETRY_KEYS) out[k] = 0;
+  Object.assign(out, {
+    'began.open': launches,
+    'ended.open.completed': launches,
+    'began.view': p.pages,
+    'ended.view.completed': p.pages,
+    'began.write': writes,
+    'ended.write.completed': writes,
+    'began.confirm': p.commits,
+    'ended.confirm.completed': p.commits,
+    'jobs.completed': p.pages + writes,
+    workersReady: launches,
+    'opened.new': 1,
+    'opened.recover': p.losses,
+    'retired.close': 1,
+    'exit.closed': launches,
+    'limit.none': launches,
+    'cleanup.verified': launches,
+    'residency.activate-begin': launches,
+    'residency.active-reserved': 1,
+    'residency.slot-reserved': launches,
+    'residency.launch-begin': launches,
+    'residency.launched': launches,
+    'residency.completed': 2 * launches,
+    'residency.worker-lost': p.losses,
+    'residency.worker-reclaimed': launches,
+    'residency.slot-released': launches,
+    'residency.handoff-confirmed': 1,
+    'residency.exit-requested': 1,
+    'residency.active-released': 1,
+    peakResidentWorkers: 1,
+  });
+  return Object.freeze(out);
+}
+
+/** The keys of a summary that differ from the workload. The loss causes are compared as a sum. */
+export function telemetryMismatches(id: WriterCaseId, t: Telemetry): string[] {
+  const want = expectedTelemetry(id);
+  const loss = new Set<string>(LOSS_CAUSES);
+  const out = TELEMETRY_KEYS.filter((k) => !loss.has(k) && t[k] !== want[k]);
+  const lost = LOSS_CAUSES.reduce((n, k) => n + (t[k] ?? Number.NaN), 0);
+  if (lost !== CASE_PLAN[id].losses) out.push('retired.loss');
+  return out;
+}

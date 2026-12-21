@@ -1,7 +1,8 @@
 // Executed action checks of the workbook read owner: the new consumer and reflective-call sites of
 // `packages/server/src/workbook-access`, `workbook-source` and `workbook`, and the activation
 // listener and the host gate calls of `WorkbookSupervisor` (server task 2.2;
-// workbook-action-performance tasks 1.2 and 1.3). `runChecks` runs a fixed list of small checks
+// workbook-action-performance tasks 1.2 and 1.3), and the same upload and backend calls through
+// the edit facade (server task 2.3, `edit-checks.ts`). `runChecks` runs a fixed list of small checks
 // on committed generated fixtures against the real code, binds each record to the fingerprint of
 // the source that ran, and returns parsed evidence. Every subject of this owner runs on the
 // `server` adapter, so the checks run only when the caller asks for noncore adapters.
@@ -22,6 +23,7 @@ import { harnessDigest } from '../supervisor/harness.ts';
 import { readScope } from '../supervisor/source.ts';
 import { changedFamilies, currentDigests, type Family } from './harness.ts';
 import { FIXED_SUBJECTS, SCOPE_DIRS, subjectProblems } from './subjects.ts';
+import { changedAddedFamilies, currentAddedDigests, type AddedFamily } from './added-harness.ts';
 
 const ROOT = resolve(import.meta.dir, '../../../..');
 
@@ -48,30 +50,49 @@ function sourceDigest(): string {
   return `${readScope(ROOT, SCOPE_DIRS).digest}:${harnessDigest(HELPER_FILES)}`;
 }
 
+/**
+ * Runs every fault control of this owner: the controls of the first families, then those of the
+ * edit facade. `runChecks` reports each control that did not detect its defect.
+ */
+export async function faultRuns(): Promise<
+  { readonly control: string; readonly detected: boolean }[]
+> {
+  const { faultControls } = await import('./faults.ts');
+  const { editFaultControls } = await import('./edit-faults.ts');
+  return [...(await faultControls()), ...(await editFaultControls())];
+}
+
 async function observe(): Promise<{
   observations: Observation[];
   faults: string[];
   loaded: Map<Family, string>;
+  loadedAdded: Map<AddedFamily, string>;
 }> {
   const { sourceChecks, SOURCE_IDENTITY } = await import('./source-checks.ts');
   const { readChecks, READ_IDENTITY } = await import('./read-checks.ts');
   const { uploadChecks, UPLOAD_IDENTITY } = await import('./upload-checks.ts');
-  const { faultControls, FAULTS_IDENTITY } = await import('./faults.ts');
+  const { FAULTS_IDENTITY } = await import('./faults.ts');
+  const { editChecks, EDIT_IDENTITY } = await import('./edit-checks.ts');
+  const { EDIT_FAULTS_IDENTITY } = await import('./edit-faults.ts');
   const loaded = new Map<Family, string>(
     [SOURCE_IDENTITY, READ_IDENTITY, UPLOAD_IDENTITY, FAULTS_IDENTITY].map((i) => [
       i.family,
       i.digest,
     ])
   );
+  const loadedAdded = new Map<AddedFamily, string>(
+    [EDIT_IDENTITY, EDIT_FAULTS_IDENTITY].map((i) => [i.family, i.digest])
+  );
   const observations = [
     ...(await sourceChecks()),
     ...(await readChecks()),
     ...(await uploadChecks()),
+    ...(await editChecks()),
   ];
-  const faults = (await faultControls())
+  const faults = (await faultRuns())
     .filter((f) => !f.detected)
     .map((f) => `workbook-read.fault-undetected.${f.control}`);
-  return { observations, faults, loaded };
+  return { observations, faults, loaded, loadedAdded };
 }
 
 /**
@@ -111,9 +132,13 @@ export async function runChecks(head: Inventory, browser: boolean): Promise<Chec
   });
 
   const harnessBefore = currentDigests();
-  const { observations, faults, loaded } = await observe();
+  const addedBefore = currentAddedDigests();
+  const { observations, faults, loaded, loadedAdded } = await observe();
   errors.push(...faults);
-  const harnessChanged = changedFamilies(loaded, harnessBefore, currentDigests());
+  const harnessChanged = [
+    ...changedFamilies(loaded, harnessBefore, currentDigests()),
+    ...changedAddedFamilies(loadedAdded, addedBefore, currentAddedDigests()),
+  ];
   if (harnessChanged.length > 0)
     return {
       records: [],

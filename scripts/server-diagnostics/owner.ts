@@ -101,6 +101,7 @@ export function ownerEvidence(
       of('residency-step', 'launch-begin', residency('launches')),
       of('residency-step', 'evict-begin', residency('evictionsStarted')),
       of('residency-step', 'worker-lost', residency('workerLosses')),
+      of('residency-step', 'worker-discarded', residency('workerDiscards')),
       of('residency-step', 'save-queued', residency('savesQueued')),
       of('residency-step', 'save-acquired', residency('savesGranted')),
       of(

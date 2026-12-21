@@ -1,5 +1,6 @@
 // The fixed study kinds and the per-run study configuration of the guarded host launcher
-// (server-workbook-calculation tasks 1.4 and 2.2; workbook-formulas task 7.1). Development-only.
+// (server-workbook-calculation tasks 1.4, 2.2 and 2.3; workbook-formulas task 7.1).
+// Development-only.
 // ECMA-376 is silent on server resources: design section 6 of server-workbook-calculation,
 // "Resource limits and failure containment", makes them project decisions.
 //
@@ -149,8 +150,30 @@ export const STUDY_KINDS = Object.freeze({
     testMeter: false,
     timeoutMs: 600_000,
   } satisfies AvailableStudyKind),
+  // Server-workbook-calculation task 2.3: edit, replay and recover a small synthetic workbook
+  // through the production supervisor of editable sessions and the writer payload. It keeps the
+  // pinned limits profile of the workbook study, so both studies run in the same envelope.
+  writer: Object.freeze({
+    available: true,
+    supervisor: 'scripts/server-writer/study.ts',
+    payload: 'packages/server/src/supervisor/payload-writer.ts',
+    profileModule: 'scripts/server-calculation/profile.ts',
+    catalogModule: 'scripts/server-writer/cases.ts',
+    profileId: 'server-calculation/open-read/1',
+    evidenceSchema: 'server-writer-evidence/1',
+    cases: Object.freeze(['edit-receipts', 'history', 'owner-refusal', 'revocation', 'recover']),
+    testMeter: false,
+    timeoutMs: 600_000,
+  } satisfies AvailableStudyKind),
 });
 export type StudyKind = keyof typeof STUDY_KINDS;
+
+/**
+ * The kinds whose launcher report seals the SHA-256 of the evidence bytes that the run collected
+ * (`evidenceSha256`). Their acceptance compares it with the evidence file, so a report never
+ * stands for the evidence of another run of the same build.
+ */
+export const SEALED_EVIDENCE_KINDS: readonly StudyKind[] = Object.freeze(['workbook', 'writer']);
 
 export const isStudyKind = (name: unknown): name is StudyKind =>
   typeof name === 'string' && Object.prototype.hasOwnProperty.call(STUDY_KINDS, name);

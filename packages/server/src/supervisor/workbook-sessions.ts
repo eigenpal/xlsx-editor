@@ -21,6 +21,10 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  */
 import type { CheckpointOutcome, CheckpointRecord, LaunchContext } from '../residency/hooks';
 import type { ResidencyReason } from '../residency/types';
+import type { JournalStorage } from '../journal/storage';
+import type { WriterStorage } from './writer-storage';
+import { openJournalWorkbook } from './writer-open';
+import { uploadWriter } from './writer-upload';
 import type { TransportClock } from '../transport/clock';
 import type { OutgoingBody } from '../transport/outgoing';
 import {
@@ -42,7 +46,7 @@ import type {
   SessionResult,
   Resident,
   SessionKeyInput,
-  SupervisorCommand,
+  ScheduledCommand,
   SupervisorOptions,
 } from './supervisor-types';
 import type { SupervisorTelemetry } from './telemetry';
@@ -97,7 +101,8 @@ interface WorkbookSessionDeps {
   readonly known: (session: number) => boolean;
 }
 
-export type Staged = CheckpointRecord | 'opaque';
+type StagedWorkbook = CheckpointRecord & { readonly writer?: JournalStorage };
+export type Staged = StagedWorkbook | 'opaque';
 
 /** An accepted open request. `finish` once after the activation, then `aborted` once. */
 export interface Parking {
@@ -246,6 +251,9 @@ export class WorkbookSessions {
   readonly #firstLoads = new Map<string, number>();
   /** The first-load key of the new session that each launching session loads now. */
   readonly #loading = new Map<number, string>();
+  readonly #writers: WriterStorage | undefined;
+  /** Verified upload digests only. Never key a retry on a randomly generated journal header. */
+  readonly #inputs = new Map<number, string>();
   readonly maxInputBytes: number;
   readonly viewReplyBytes: number;
 
@@ -253,9 +261,11 @@ export class WorkbookSessions {
     options: Pick<SupervisorOptions, 'sessionFormat' | 'clock'>,
     limits: SupervisorLimits,
     telemetry: SupervisorTelemetry,
-    known: (session: number) => boolean
+    known: (session: number) => boolean,
+    writers?: WriterStorage
   ) {
-    const format = options.sessionFormat === 'workbook' ? 'workbook' : 'opaque';
+    this.#writers = writers;
+    const format = writers || options.sessionFormat === 'workbook' ? 'workbook' : 'opaque';
     this.#d = { format, limits, clock: options.clock, telemetry, known };
     const l = limits;
     // Revision 1 is its own checkpoint: it must also fit the idle region, or no eviction of the
@@ -355,6 +365,7 @@ export class WorkbookSessions {
         this.#forget(session, entry);
         if (this.#owners.get(session) === entry) {
           this.#owners.delete(session);
+          if (!resident && !this.#d.known(session)) this.release(session);
           // Input bytes pass their first load only once the session is resident: a loss until
           // then counts, also one after the launch ended (`Resident.inLaunch` false).
           const first = this.#loading.get(session);
@@ -460,7 +471,23 @@ export class WorkbookSessions {
   /** In the launch hook, before a worker starts. `null`: the launch fails without a worker. */
   async stage(context: LaunchContext): Promise<Staged | null> {
     if (this.#d.format === 'opaque') return 'opaque';
-    if (context.mode !== 'new') return context.checkpoint;
+    if (context.mode !== 'new') {
+      if (!this.#writers) return context.checkpoint;
+      try {
+        const restored = await this.#writers.restore(context);
+        if (!restored || !this.#inputs.has(context.session)) return null;
+        const { revision, replayBoundary, extent, sha256 } = restored.record;
+        return {
+          revision,
+          replayBoundary,
+          extent,
+          sha256,
+          writer: restored.storage,
+        } as StagedWorkbook;
+      } catch {
+        return null;
+      }
+    }
     const parked = this.#parked.get(context.session);
     if (parked === undefined || parked.taken) return null;
     parked.taken = true;
@@ -478,18 +505,31 @@ export class WorkbookSessions {
         closeSource(parked.iterator);
         return null;
       }
-      const staged = await stageInput(context.storage, parked.input, parked.iterator, {
+      const bounds = {
         maxBytes: this.maxInputBytes,
         chunkBytes: this.#d.limits.residency.ioChunkBytes,
         deadline,
-      });
+      };
+      const staged: Awaited<ReturnType<typeof stageInput>> & {
+        storage?: JournalStorage;
+        inputDigest?: string;
+      } = this.#writers
+        ? await uploadWriter(
+            this.#writers,
+            context,
+            parked.input.declaredBytes,
+            parked.iterator,
+            bounds
+          )
+        : await stageInput(context.storage, parked.input, parked.iterator, bounds);
       if (!staged.ok) {
         parked.failure ??= staged.reason;
         return null;
       }
-      this.#d.telemetry.add('inputBytes', staged.record.extent.length);
+      this.#d.telemetry.add('inputBytes', parked.input.declaredBytes);
+      const digest = staged.inputDigest ?? staged.record.sha256;
       // Bytes whose first loads failed too often start no worker (before the adoption reads).
-      const key = `${context.tenant}:${context.workbook}:${staged.record.sha256}`;
+      const key = `${context.tenant}:${context.workbook}:${digest}`;
       if ((this.#firstLoads.get(key) ?? 0) >= this.#d.limits.residency.maxLossesPerRevision) {
         parked.failure ??= 'input-quarantined';
         return null;
@@ -504,6 +544,16 @@ export class WorkbookSessions {
       }
       stored = true;
       const { revision, replayBoundary, extent, sha256 } = staged.record;
+      if (staged.storage) {
+        this.#inputs.set(context.session, digest);
+        return Object.freeze({
+          revision,
+          replayBoundary,
+          extent,
+          sha256,
+          writer: staged.storage,
+        }) as StagedWorkbook;
+      }
       return Object.freeze({ revision, replayBoundary, extent, sha256 }) as CheckpointRecord;
     } catch {
       closeSource(parked.iterator);
@@ -546,17 +596,26 @@ export class WorkbookSessions {
   /** Opens the stored extent in the worker of `resident`. */
   async #open(
     resident: Resident,
-    stored: CheckpointRecord,
+    stored: StagedWorkbook,
     deps: MaintenanceDeps,
     { storage, mode }: LaunchContext
   ): Promise<boolean | 'over-budget'> {
-    const reply = await openStored(deps, storage, stored);
+    const reply = stored.writer
+      ? await openJournalWorkbook(deps, stored.writer)
+      : await openStored(deps, storage, stored);
     this.#d.telemetry.add(typeof reply !== 'object' || reply === null ? 'opensFailed' : 'opens');
     if (typeof reply !== 'object' || reply === null) return reply ?? false;
     // Keep the measurements off the host response. Their ownership ends at the
     // supervisor, even for a recovery that opens the same stored checkpoint.
     const { work, ...summary } = reply;
-    resident.snapshot = stored;
+    const { writer, ...checkpoint } = stored;
+    if (writer) {
+      const digest = this.#inputs.get(resident.session);
+      if (!digest) return false;
+      resident.writerGeneration = writer.replayInfo().generation;
+      resident.inputTag = digest;
+    }
+    resident.snapshot = Object.freeze(checkpoint);
     resident.summary = Object.freeze(summary);
     // A loss reports the revision that the worker holds, so losses on it count toward quarantine.
     resident.lastRevision = summary.revision;
@@ -614,8 +673,14 @@ export class WorkbookSessions {
     return { kind: 'durable', ...stored };
   }
 
+  /** A closed session and an unsuccessful first open keep no journal lease. */
+  release(session: number): void {
+    this.#inputs.delete(session);
+    this.#writers?.forget(session);
+  }
+
   /** Checks a view command and builds its body. */
-  view(command: SupervisorCommand):
+  view(command: ScheduledCommand):
     | {
         readonly ok: true;
         readonly query: ViewQuery;
@@ -643,7 +708,7 @@ export class WorkbookSessions {
   opened(
     resident: Resident | undefined,
     key: SessionKeyInput | null
-  ): { readonly workbook?: OpenSummary } | null {
+  ): { readonly workbook?: OpenSummary; readonly writerGeneration?: string } | null {
     if (this.#d.format === 'opaque') return {};
     const summary = resident?.state === 'live' ? resident.summary : null;
     if (summary === null || resident === undefined || key === null) return null;
@@ -651,7 +716,10 @@ export class WorkbookSessions {
       resident.tenant === key.tenant &&
       resident.workbook === key.workbook &&
       resident.session === key.session;
-    return same ? { workbook: summary } : null;
+    if (!same) return null;
+    if (!this.#writers) return { workbook: summary };
+    const writerGeneration = resident.writerGeneration;
+    return writerGeneration ? { workbook: summary, writerGeneration } : null;
   }
 
   /** Checks the held page of a view before admission decides. */

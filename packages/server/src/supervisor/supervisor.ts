@@ -30,7 +30,11 @@ import type {
   ResidencyHooks,
 } from '../residency/hooks';
 import { ResidencyManager } from '../residency/manager';
-import { layoutFor } from '../residency/region-store';
+import { checkOptions, sessionHandoff } from './session-options';
+import { WriterStorage } from './writer-storage';
+import { WriterCoordinator } from './writer-coordinator';
+import type { WriteRequest, WriteResult } from './writer-types';
+import { commandPlan } from './command-plan';
 import { StorageLedger } from '../residency/storage-ledger';
 import type { ResidencyReason } from '../residency/types';
 import { InFlightBudget } from '../transport/budget';
@@ -44,16 +48,14 @@ import {
 } from './codes';
 import { isExecutorProof } from '../isolation/proof';
 import type { ResidentExecutorPort, ResidentOutcome, ResidentRecord } from './executor-port';
-import { type SupervisorLimits, resolveSupervisorLimits } from './limits';
+import type { SupervisorLimits } from './limits';
 import { maintenance } from './maintenance';
-import { REQUEST_METADATA_BYTES } from './metadata';
 import {
   Transitions,
   beganEvent,
   deferredSink,
   dropResumes,
   firstSample,
-  guardedHandoff,
   maintenanceDeps,
   keyRefusal,
   newJobEntry,
@@ -77,16 +79,15 @@ import type { OperationResult } from './runner';
 import {
   type JobEntry,
   type Resident,
-  SCOPE,
   type OpenRequest,
   type OpenedSession,
   type SessionResult,
   type SubmitResult,
   type SupervisorCloseReport,
   type SupervisorCommand,
+  type ScheduledCommand,
   type SupervisorCounters,
   type SupervisorOptions,
-  declaredBytes,
   limitOf,
   servesWork,
   memoryReading,
@@ -112,6 +113,8 @@ export type {
 export class WorkbookSupervisor {
   readonly limits: SupervisorLimits;
   readonly #executor: ResidentExecutorPort;
+  readonly #writers: WriterStorage | undefined;
+  readonly #edits?: WriterCoordinator;
   readonly #measureWorkbookOpen: boolean;
   readonly #clock: TransportClock;
   readonly #admission: AdmissionController;
@@ -156,7 +159,10 @@ export class WorkbookSupervisor {
     this.#onIntakeOpen = options.onIntakeOpen;
     this.#telemetry = new SupervisorTelemetry(options.onEvent);
     const known = (session: number) => this.#residency.inspect(session) !== null;
-    this.#workbooks = new WorkbookSessions(options, limits, this.#telemetry, known);
+    const ledger = new StorageLedger(options.store, limits.residency.ioChunkBytes);
+    this.#writers =
+      options.sessionFormat === 'editable' ? new WriterStorage(ledger, limits) : undefined;
+    this.#workbooks = new WorkbookSessions(options, limits, this.#telemetry, known, this.#writers);
     this.#admission = new AdmissionController({
       clock: { nowMs: () => options.clock.now() },
       limits: limits.admission,
@@ -166,7 +172,7 @@ export class WorkbookSupervisor {
     });
     this.#residency = new ResidencyManager({
       profile: limits.residency,
-      ledger: new StorageLedger(options.store, limits.residency.ioChunkBytes),
+      ledger,
       hooks: this.#hooks(options.handoff),
       now: () => Math.floor(options.clock.now()),
       // Host callbacks run after the manager returns, so they can call back into the supervisor.
@@ -174,6 +180,21 @@ export class WorkbookSupervisor {
         this.#telemetry.add('observerFailures')
       ),
     });
+    if (this.#writers)
+      this.#edits = new WriterCoordinator({
+        residency: this.#residency,
+        transitions: this.#transitions,
+        storage: this.#writers,
+        sealed: () => this.#sealed,
+        closing: (s) => this.#closingSessions.has(s),
+        busy: (s) => [...this.#jobs.values()].some((j) => j.session === s),
+        resident: (s) => this.#bySession.get(s),
+        retire: (r) => this.#lose(r, 'terminate'),
+        discard: (r) => this.#lose(r, 'discard'),
+        maintenance: (r) => this.#maintenanceDeps(r),
+        submit: (command, content) => this.#submit(command, content),
+        cancel: (s, id) => this.cancel(s, id),
+      });
     this.#budget = new InFlightBudget();
     this.#reclaim = new ReclaimLedger(
       {
@@ -193,31 +214,8 @@ export class WorkbookSupervisor {
 
   /** Composes the supervisor. Refuses inconsistent limits or a store with another layout. */
   static create(options: SupervisorOptions): Result<WorkbookSupervisor, ComposeFault> {
-    if (
-      options === null ||
-      typeof options !== 'object' ||
-      typeof options.executor?.startResident !== 'function' ||
-      typeof options.executor.forgetJob !== 'function' ||
-      typeof options.executor.reap !== 'function' ||
-      typeof options.clock?.now !== 'function' ||
-      typeof options.store?.write !== 'function' ||
-      ![undefined, 'opaque', 'workbook'].includes(options.sessionFormat)
-    ) {
-      return { ok: false, reason: 'options-invalid' };
-    }
-    const limits = resolveSupervisorLimits(options.limits);
+    const limits = checkOptions(options);
     if (!limits.ok) return limits;
-    const want = layoutFor(limits.value.residency);
-    const have = options.store.layout;
-    if (
-      have.totalBytes !== want.totalBytes ||
-      have.regions.length !== want.regions.length ||
-      have.regions.some(
-        (r, i) => r.kind !== want.regions[i]?.kind || r.length !== want.regions[i]?.length
-      )
-    ) {
-      return { ok: false, reason: 'options-invalid' };
-    }
     return { ok: true, value: new WorkbookSupervisor(options, limits.value) };
   }
 
@@ -228,7 +226,8 @@ export class WorkbookSupervisor {
     if (this.#sealed) return this.#sessionRefusal('closed', 'none');
     const snapshot = snapshotKey(request); // Read once; admission-refused keys get no worker.
     const session = snapshot?.session;
-    if (this.#closingSessions.has(session)) return this.#sessionRefusal('session-busy', 'none');
+    if (this.#closingSessions.has(session) || this.#edits?.busy(session))
+      return this.#sessionRefusal('session-busy', 'none');
     const refused = keyRefusal(this.#admission, snapshot);
     if (refused !== null) return this.#sessionRefusal(refused, 'none');
     const parked = this.#workbooks.park(request, session);
@@ -288,6 +287,7 @@ export class WorkbookSupervisor {
     }
     this.#apply();
     await Promise.all(pending);
+    if (this.#edits) await this.#edits.idle(session);
     const result = await this.#residency.close(session);
     if (result.ok || result.reason === 'unknown-session') this.#forgetSession(session);
     if (!result.ok) return this.#sessionRefusal('residency', result.reason);
@@ -296,6 +296,7 @@ export class WorkbookSupervisor {
 
   #forgetSession(session: number): void {
     this.#known.delete(session);
+    this.#workbooks.release(session);
     this.#reclaim.forgetSession(session);
   }
 
@@ -306,63 +307,43 @@ export class WorkbookSupervisor {
    * the job starts on its worker, and the transport then pulls it under credit.
    */
   submit(input: SupervisorCommand): SubmitResult {
+    return this.#submit(input);
+  }
+
+  async write(input: WriteRequest): Promise<WriteResult> {
+    return this.#edits?.write(input) ?? { ok: false, reason: 'invalid-command' };
+  }
+
+  #submit(input: ScheduledCommand, writeContent?: string): SubmitResult {
     this.#telemetry.add('submitted');
-    const command = snapshotCommand(input); // Caller code (getters) runs only here.
+    const snapshot = snapshotCommand(input);
     if (this.#sealed) return this.#refuse('closed');
+    const plan = commandPlan(snapshot, this.#workbooks, this.limits, writeContent);
+    if (this.#sealed) return this.#refuse('closed');
+    if (!plan.ok) return this.#refuse(plan.reason);
+    const { command, view, body, replyMaxBytes } = plan;
     if (
-      command === null ||
-      (command.kind !== 'echo' && command.kind !== 'compute' && command.kind !== 'view') ||
-      typeof command.sink?.ended !== 'function' ||
-      ![command.tenant, command.workbook, command.session, command.request].every(isPositiveId) ||
-      !isPositiveId(command.revision)
+      this.#closingSessions.has(command.session) ||
+      (!writeContent && this.#edits?.busy(command.session))
     )
-      return this.#refuse('invalid-command');
-    const view = command.kind === 'view' ? this.#workbooks.view(command) : null;
-    if (view !== null && !view.ok) return this.#refuse(view.reason);
-    const body = view?.body ?? command.body;
-    const declared = declaredBytes(body);
-    const edit = this.limits.transport.channels.edit.maxBodyBytes;
-    if (command.kind === 'compute' ? body !== undefined : declared === undefined)
-      return this.#refuse('invalid-command');
-    if (declared !== undefined && (!isPositiveId(declared) || declared > edit))
-      return this.#refuse('body-too-large');
-    if (this.#closingSessions.has(command.session)) return this.#refuse('session-busy');
+      return this.#refuse('session-busy');
     const resident = this.#bySession.get(command.session);
     if (resident === undefined || resident.state !== 'live') return this.#refuse('not-resident');
     // The request must name the tenant and workbook of the activation, before any lease or
     // admission state: admission learns the workbook owner from the first request it sees.
     if (resident.tenant !== command.tenant || resident.workbook !== command.workbook)
       return this.#refuse('key-mismatch');
-    // A read names the revision that the worker opened, never another one.
+    // A read names the current revision of the resident workbook.
     if (view !== null && resident.summary?.revision !== command.revision)
       return this.#refuse('revision-mismatch');
-    const lease = this.#residency.beginWork(command.session);
+    // The writer holds its own lease through durable commit and confirmation.
+    const lease = writeContent
+      ? { ok: true as const, value: null }
+      : this.#residency.beginWork(command.session);
     if (!lease.ok) return this.#refuse('work-limit', 'none', lease.reason);
-    const own = this.limits.own;
-    const bodyBytes = declared ?? 0;
-    const replyMaxBytes = view === null ? bodyBytes : this.#workbooks.viewReplyBytes;
-    const admitted = this.#admission.submit({
-      queue: command.kind === 'compute' ? 'calculation' : 'edit',
-      trust: 'untrusted',
-      tenant: command.tenant,
-      workbook: command.workbook,
-      session: command.session,
-      revision: command.revision,
-      request: command.request,
-      worker: resident.worker,
-      metadataBytes: REQUEST_METADATA_BYTES,
-      bodyBytes,
-      memoryBytes:
-        command.kind === 'compute'
-          ? own.computeBytes
-          : bodyBytes + replyMaxBytes + own.echoOverheadBytes,
-      scope: SCOPE[command.kind],
-      content: view?.content,
-      readOnly: view !== null,
-      inputTag: resident.snapshot?.sha256, // Verified stored bytes: one input per content.
-    });
+    const admitted = this.#admission.submit(plan.claim(resident));
     if (!admitted.ok) {
-      releaseLease(lease.value, this.#transitions);
+      if (lease.value) releaseLease(lease.value, this.#transitions);
       return this.#refuse('admission', admitted.reason);
     }
     const key = `${command.session}:${command.request}`;
@@ -374,7 +355,7 @@ export class WorkbookSupervisor {
       this.#telemetry.add('accepted');
     } else {
       // A coalesced or duplicate request joins a live job that already holds a lease.
-      releaseLease(lease.value, this.#transitions);
+      if (lease.value) releaseLease(lease.value, this.#transitions);
       const entry = this.#jobs.get(admitted.job);
       if (admitted.outcome === 'coalesced' && entry !== undefined) {
         entry.sinks.set(command.request, command.sink);
@@ -687,8 +668,13 @@ export class WorkbookSupervisor {
     // A closed link is a symptom. An exit that the supervisor did not request is a loss.
     const attribution = outcome.record.attribution;
     const unrequested = outcome.kind === 'exited' && attribution !== 'closed';
+    // A planned discard ends with the requested close and a verified cleanup. Any other end is a
+    // loss: a crash, a limit or a cancellation deadline during the stop is never planned.
+    const planned =
+      resident.cause === 'discard' && attribution === 'closed' && outcome.cleanup === 'verified';
     const cause: RetireCause =
-      resident.cause === 'connection-closed' && unrequested
+      (resident.cause === 'connection-closed' && unrequested) ||
+      (resident.cause === 'discard' && !planned)
         ? 'lost'
         : (resident.cause ??
           (resident.exitRequested ? 'close' : launching ? 'launch-failed' : 'lost'));
@@ -704,13 +690,24 @@ export class WorkbookSupervisor {
     // a loss of the revision, or of the first load until its open ends. The phase changes at once.
     if (!resident.exitRequested && (!launching || unrequested)) {
       this.#workbooks.firstLoadFailed(session);
-      const report = { launch: resident.launch, reclaimed, revision: resident.lastRevision };
-      void this.#transitions.track(this.#residency.reportWorkerLost(resident.session, report));
+      // The writer holds the session lease while the journal settles a durable revision.
+      const report = () =>
+        this.#residency.reportWorkerLost(session, {
+          launch,
+          reclaimed,
+          revision: resident.lastRevision,
+          planned,
+        });
+      resident.detached = this.#transitions.track(
+        resident.pendingSync ? resident.pendingSync.then(report) : report()
+      );
     }
     if (resident.registered) {
       const busy = [...this.#jobs.values()].some((j) => j.resident === resident);
       const retired =
-        resident.exitRequested && !busy && this.#admission.retireWorker(resident.worker).ok;
+        (resident.exitRequested || planned) &&
+        !busy &&
+        this.#admission.retireWorker(resident.worker).ok;
       if (!retired) this.#push(this.#admission.workerLost(resident.worker, limit).effects);
       resident.registered = false;
     }
@@ -723,7 +720,7 @@ export class WorkbookSupervisor {
       launch: (context) => this.#launch(context),
       checkpoint: (context) => this.#checkpoint(context),
       exit: (context) => this.#exit(context),
-      handoff: guardedHandoff(handoff),
+      handoff: sessionHandoff(handoff, this.#writers),
     };
   }
 
@@ -745,6 +742,8 @@ export class WorkbookSupervisor {
     }
     const handle = started.value;
     const resident = newResident(this.#nextWorker++, context, handle);
+    // The staged journal can be newer than the original upload checkpoint.
+    if (stored !== 'opaque') resident.lastRevision = stored.revision;
     this.#bySession.set(context.session, resident);
     this.#byWorker.set(resident.worker, resident);
     this.#telemetry.residents(this.#byWorker.size);
@@ -841,7 +840,9 @@ export class WorkbookSupervisor {
       return { kind: 'failed' };
     }
     const outcome =
-      this.#workbooks.checkpoint(resident) ??
+      (this.#writers
+        ? await this.#writers.checkpoint(context)
+        : this.#workbooks.checkpoint(resident)) ??
       (await maintenance.checkpoint(this.#maintenanceDeps(resident), context));
     this.#telemetry.add(outcome.kind === 'durable' ? 'checkpointsDurable' : 'checkpointsFailed');
     return outcome;
@@ -926,6 +927,7 @@ export class WorkbookSupervisor {
     }
     this.#apply();
     await Promise.all(jobs.map((entry) => entry.done));
+    if (this.#edits) await this.#edits.idle();
     await Promise.all(this.#closingSessions.values());
     // Activations, expiry, evictions and loss reports in flight end first: a launch that began
     // before the seal finishes, a later one fails. Their sessions then close with the others.

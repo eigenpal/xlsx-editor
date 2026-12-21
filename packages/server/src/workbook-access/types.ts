@@ -88,6 +88,11 @@ export type BackendOpenResult<Summary> =
       /** The edit revision that the backend loaded. */
       readonly revision: number;
       readonly summary: Summary;
+      /**
+       * Editable sessions only: the writer generation, exactly 32 lowercase hexadecimal
+       * characters. It becomes the handle generation. A read-only facade ignores it.
+       */
+      readonly generation?: string;
     }
   | { readonly ok: false; readonly failure: BackendFailure };
 
@@ -108,9 +113,11 @@ export type BackendReadResult<Page> =
 export interface WorkbookReadBackend<Summary, Request, Page> {
   /**
    * Copies and bounds an untrusted read request for the session `key`. Gives `null` to refuse it.
-   * Synchronous, so the copy exists before the first await of the read.
+   * Synchronous, so the copy exists before the first await of the read. `revision` is the
+   * session revision that the facade delivered last: the open revision, or the revision after
+   * the last delivered write.
    */
-  parseRead(input: unknown, key: BackendKey): Request | null;
+  parseRead(input: unknown, key: BackendKey, revision: number): Request | null;
   /**
    * Opens the session from the upload. `checkExecution` checks the grant at `execution` and the
    * session again. Call it right before each step of execution work, such as a launch or a retry
@@ -220,6 +227,14 @@ export const ACCESS_FAILURES = [
   'session-released',
   /** The backend refused the close handoff. The session keeps its lock until a retry. */
   'close-failed',
+  /**
+   * Editable sessions only. A write can have been committed, but the facade cannot tell. Retry
+   * the same command bytes: the receipt window answers a committed one as a duplicate. Reads of
+   * the session are refused with this code until a later write gives a delivered answer.
+   */
+  'uncertain',
+  /** Editable sessions only. The backend has no room to record the edit. */
+  'write-capacity',
 ] as const;
 export type AccessFailure = (typeof ACCESS_FAILURES)[number] | RefusalCode;
 
@@ -236,4 +251,61 @@ export interface OpenedSession<Summary> {
 export interface DeliveredPage<Page> {
   readonly revision: number;
   readonly page: Page;
+}
+
+/** The edit failures that a backend can give in addition to `BackendFailure`. */
+export type EditBackendFailure = BackendFailure | 'uncertain' | 'write-capacity';
+
+/** One write as the backend receives it. The facade made `bytes`: an owned copy. */
+export interface BackendWriteRequest {
+  /** The handle generation: the writer generation of the open. */
+  readonly generation: string;
+  /** The session revision that the facade delivered last. The durable one can be later. */
+  readonly revision: number;
+  readonly bytes: Uint8Array;
+}
+
+export type BackendWriteResult<Answer, Summary> =
+  | {
+      readonly ok: true;
+      readonly epoch: number;
+      /**
+       * The committed revision after the write, from the worker. `null` when the answer carries
+       * no revision that the worker vouches for: the facade then keeps its own revision.
+       */
+      readonly revision: number | null;
+      readonly answer: Answer;
+      readonly summary: Summary;
+    }
+  | { readonly ok: false; readonly failure: EditBackendFailure };
+
+/**
+ * A backend for editable sessions. The facade calls `write` for one write at a time per session,
+ * never while a read of that session is in flight.
+ */
+export interface WorkbookEditBackend<Summary, Request, Page, Answer> extends WorkbookReadBackend<
+  Summary,
+  Request,
+  Page
+> {
+  /**
+   * Runs one write. Call `checkExecution` right before each step of execution work, as for a
+   * read. Call `checkCommit` right before the durable commit, and commit only when it returns
+   * `true`. Each is valid only while this write is in flight. After a `true` from `checkCommit`,
+   * a failure or an undelivered answer is `uncertain` for the host.
+   */
+  write(
+    key: BackendKey,
+    request: BackendWriteRequest,
+    signal: AbortSignal,
+    checkExecution: () => boolean,
+    checkCommit: () => boolean
+  ): Promise<BackendWriteResult<Answer, Summary>>;
+}
+
+/** A delivered write: the answer, the current summary and the session revision after it. */
+export interface DeliveredWrite<Answer, Summary> {
+  readonly revision: number;
+  readonly answer: Answer;
+  readonly summary: Summary;
 }

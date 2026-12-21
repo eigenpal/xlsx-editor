@@ -14,7 +14,7 @@ The server side of XLSX Editor. It runs on Node.js only. It uses the EigenPal Pr
 
 ## Status
 
-The public entry exports no methods. The internal worker can open a workbook and read the values that the file stores. The browser packages can show these stored values without a server.
+The public entry exports no methods. The internal worker can open a workbook, read stored values and commit authorized cell value changes. The browser packages can show these stored values without a server.
 
 ## Host access
 
@@ -98,6 +98,37 @@ bun run test:server-calculation --mode accept \
 ```
 
 The five cases check stored values, paging, ownership, recovery and access revocation. Recovery must continue the same revision without a second upload. Every open must report zero evaluations. Each run must release its workers and storage.
+
+## Connected edits
+
+The internal service uses a dedicated supervisor with `sessionFormat: 'editable'`. A trusted host calls `attachWorkbookEdits` and supplies read and edit grants. The public package entry has no editing methods.
+
+- An editable session accepts typed `setCellValue` operations on one worksheet, undo and redo. An edit changes the store through a transaction. These commands do not calculate formulas.
+- Use the session generation, the next request ID and the last confirmed revision. A change advances the revision. A successful command with no change still consumes its ID.
+- The worker prepares the change. The host checks permission again before the supervisor writes the command and receipt together. A reply can confirm a change only after storage synchronization and worker confirmation.
+- After `uncertain`, retry the same command with the same ID. A duplicate returns its receipt. A different command cannot reuse the ID. An expired ID requires resynchronization.
+- A `write-capacity` refusal leaves the last confirmed revision available for reads. The supervisor reserves room for the durable record and for replay. It keeps the original journal during eviction. A worker restart restores the original workbook and replays its commands, including undo and redo.
+- The journal covers worker loss while the supervisor runs. It cannot restore a session after supervisor process loss. The host must accept responsibility for retained changes before a session releases its storage. A receipt does not save a new workbook file.
+
+## Connected edit checks
+
+Run `bun run test:server-writer --mode pure` for in-process checks. After the [isolation checks](../../scripts/server-limits/README.md), use a clean checkout and the approved profile.
+
+```sh
+WRITE_SHA256=$(bun -e "import {profileSha256} from './scripts/server-calculation/profile.ts'; console.log(profileSha256())")
+bun scripts/server-isolation/study.ts --kind writer \
+  --seccomp "$WORKER_PROFILE" --seccomp-sha256 "$WORKER_PROFILE_SHA256" \
+  --profile-sha256 "$WRITE_SHA256"
+```
+
+Set `RUN` to that run's output directory.
+
+```sh
+bun run test:server-writer --mode accept \
+  --evidence "$RUN/evidence.json" --report "$RUN/report.json"
+```
+
+The five cases check receipts, history, owner refusal, access revocation and worker recovery. The recovery case checks the committed value and the original receipt.
 
 ## Formula checks
 

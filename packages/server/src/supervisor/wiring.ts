@@ -28,7 +28,7 @@ import {
   type JobEntry,
   type Resident,
   type SessionKeyInput,
-  type SupervisorCommand,
+  type ScheduledCommand,
   chargedCpuMicros,
 } from './supervisor-types';
 import type { SupervisorEvent, SupervisorTelemetry } from './telemetry';
@@ -120,7 +120,7 @@ export function stopWorker(resident: Resident): Promise<ResidentOutcome> {
 
 /** A queued job entry. Its sink set starts with the first request. */
 export function newJobEntry(
-  command: SupervisorCommand,
+  command: ScheduledCommand,
   job: Pick<JobEntry, 'job' | 'resident' | 'body' | 'replyMaxBytes' | 'query' | 'lease'>
 ): JobEntry {
   let resolveDone!: () => void;
@@ -435,7 +435,7 @@ export function guardedHandoff(
  * The sink methods and the query fields are read once too: the copy calls only the methods read
  * here. Returns null for a value that is not an object.
  */
-export function snapshotCommand(input: SupervisorCommand): SupervisorCommand | null {
+export function snapshotCommand(input: ScheduledCommand): ScheduledCommand | null {
   try {
     if (input === null || typeof input !== 'object') return null;
     const { kind, tenant, workbook, session, request, revision, body, query, sink } = input;

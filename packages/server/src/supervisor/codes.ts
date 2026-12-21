@@ -29,11 +29,22 @@ export type Result<T, R extends string> =
  * - `view`: an edit-lane read of stored values. Its body is one fixed `ViewQuery`, which the
  *   supervisor encodes from typed fields, and its reply is one checked `ViewPage`.
  */
-export const COMMAND_KINDS = ['echo', 'compute', 'checkpoint', 'restore', 'open', 'view'] as const;
+export const COMMAND_KINDS = [
+  'echo',
+  'compute',
+  'checkpoint',
+  'restore',
+  'open',
+  'view',
+  // Keep the numeric tags of the read-only protocol stable. Only a writer may prepare an
+  // edit, then release it with the sequence of the durable journal frame (design section 2).
+  'write',
+  'confirm',
+] as const;
 export type CommandKind = (typeof COMMAND_KINDS)[number];
 
 /** Commands that a client can submit. */
-export type ClientCommandKind = Extract<CommandKind, 'echo' | 'compute' | 'view'>;
+export type ClientCommandKind = Extract<CommandKind, 'echo' | 'compute' | 'view' | 'write'>;
 
 /** Why the supervisor refused a request or an activation. */
 export const SUPERVISOR_REFUSALS = [
@@ -130,6 +141,8 @@ export const RETIRE_CAUSES = [
   'connection-closed',
   'terminate',
   'shutdown',
+  /** A planned stop after a verified prepare that will not be committed: not a loss. */
+  'discard',
 ] as const;
 export type RetireCause = (typeof RETIRE_CAUSES)[number];
 

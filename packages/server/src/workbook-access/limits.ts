@@ -50,19 +50,80 @@ export const DEFAULT_WORKBOOK_ACCESS_LIMITS: WorkbookAccessLimits = Object.freez
 export function resolveAccessLimits(
   overrides: Partial<WorkbookAccessLimits> | undefined
 ): WorkbookAccessLimits {
-  const merged: WorkbookAccessLimits = { ...DEFAULT_WORKBOOK_ACCESS_LIMITS, ...overrides };
-  for (const key of Object.keys(DEFAULT_WORKBOOK_ACCESS_LIMITS) as (keyof WorkbookAccessLimits)[]) {
+  return resolveLimits(DEFAULT_WORKBOOK_ACCESS_LIMITS, overrides);
+}
+
+/** Each limit is a positive safe integer at most its design value. */
+function resolveLimits<T extends object>(defaults: T, overrides: Partial<T> | undefined): T {
+  const merged: T = { ...defaults, ...overrides };
+  for (const key of Object.keys(defaults) as (keyof T & string)[]) {
     const value: unknown = merged[key];
     if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
       throw new RangeError(`Workbook access limit ${key} must be a positive safe integer.`);
     }
-    if (value > DEFAULT_WORKBOOK_ACCESS_LIMITS[key]) {
-      throw new RangeError(
-        `Workbook access limit ${key} can be at most ${DEFAULT_WORKBOOK_ACCESS_LIMITS[key]}.`
-      );
+    if (value > (defaults[key] as number)) {
+      throw new RangeError(`Workbook access limit ${key} can be at most ${defaults[key]}.`);
     }
   }
   return Object.freeze(merged);
+}
+
+/**
+ * Limits of the write queue of an editable facade. A write waits in its session's queue until the
+ * writes before it and the reads in flight end. A queue that is full refuses with `busy` at
+ * admission: a write is never dropped after the facade accepted it.
+ */
+export interface WorkbookEditLimits {
+  /** The raw command bytes of one write. The design value is the command decoder's limit. */
+  readonly maxWriteBytes: number;
+  /** Writes queued or in flight for one session. */
+  readonly maxWritesPerSession: number;
+  /** Writes queued or in flight for the facade. Each holds at most `maxWriteBytes`. */
+  readonly maxWritesTotal: number;
+}
+
+/** The design limits, also the ceilings. 16 writes hold at most 4 MiB of command bytes. */
+export const DEFAULT_WORKBOOK_EDIT_LIMITS: WorkbookEditLimits = Object.freeze({
+  maxWriteBytes: 256 * 1024,
+  maxWritesPerSession: 4,
+  maxWritesTotal: 16,
+});
+
+export function resolveEditLimits(
+  overrides: Partial<WorkbookEditLimits> | undefined
+): WorkbookEditLimits {
+  return resolveLimits(DEFAULT_WORKBOOK_EDIT_LIMITS, overrides);
+}
+
+/** The write counters of an editable facade. A read-only facade has none. */
+export interface WorkbookEditCounters {
+  readonly writes: number;
+  readonly writesRefused: number;
+  /** Answers delivered to the host: committed, duplicate or refused commands. */
+  readonly writesDelivered: number;
+  /** Writes that ended `uncertain`. */
+  readonly writesUncertain: number;
+  /** Writes that a close or a dispose stopped while queued or in flight. */
+  readonly writesAborted: number;
+  readonly backendWrites: number;
+  /** Commit checks that passed. Each is also a `publication` stage check. */
+  readonly commitChecks: number;
+  /** Writes queued or in flight now. */
+  readonly writesPending: number;
+}
+
+export type MutableEditCounters = Mutable<Omit<WorkbookEditCounters, 'writesPending'>>;
+
+export function emptyEditCounters(): MutableEditCounters {
+  return {
+    writes: 0,
+    writesRefused: 0,
+    writesDelivered: 0,
+    writesUncertain: 0,
+    writesAborted: 0,
+    backendWrites: 0,
+    commitChecks: 0,
+  };
 }
 
 /** The work counters of the facade. */
@@ -114,6 +175,8 @@ export interface WorkbookAccessCounters {
   readonly readsInFlight: number;
   /** Refusals by code. Every code is present, so a missing key is a fault, not a zero. */
   readonly refusals: Readonly<Record<AccessFailure, number>>;
+  /** Present only in an editable facade. */
+  readonly edits?: WorkbookEditCounters;
 }
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -131,6 +194,7 @@ export type MutableAccessCounters = Mutable<
     | 'ownersForgotten'
     | 'ownerChecks'
     | 'ownerDocumentsIdle'
+    | 'edits'
   >
 > & {
   stageChecks: Mutable<WorkbookAccessCounters['stageChecks']>;

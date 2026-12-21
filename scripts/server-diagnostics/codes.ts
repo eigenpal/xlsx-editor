@@ -149,6 +149,7 @@ export const RESIDENCY_STEPS = exactly<ResidencyStep>()([
   'save-acquired',
   'save-released',
   'worker-lost',
+  'worker-discarded',
   'refused',
   'completed',
 ]);
@@ -254,6 +255,7 @@ export const RESIDENCY_SCALARS = exactly<
   'expirations',
   'closes',
   'workerLosses',
+  'workerDiscards',
   'savesGranted',
   'savesQueued',
   'savesReleased',

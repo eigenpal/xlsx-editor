@@ -26,6 +26,7 @@ import {
   MAX_COLS,
   MAX_ROWS,
   WorkbookDocumentStore,
+  type WorkbookDocumentStoreOptions,
   attr,
   decodeXstring,
   readXlsxCounted,
@@ -286,9 +287,14 @@ function capture(
 
 /**
  * Open a workbook: one bounded package read, one store, and a snapshot of its first revision. No
- * formula is evaluated.
+ * formula is evaluated. `store` sets the options of the store, such as the history limit of a
+ * connected session (`HISTORY_BYTES_CONNECTED`).
  */
-export function openWorkbookSnapshot(bytes: Uint8Array, zip?: ZipLimits): OpenResult {
+export function openWorkbookSnapshot(
+  bytes: Uint8Array,
+  zip?: ZipLimits,
+  store?: WorkbookDocumentStoreOptions
+): OpenResult {
   const { result: read, counts } = readXlsxCounted(bytes, zip);
   // A package with no workbook part of a known content type is `not-a-workbook` in core.
   if (!read.ok)
@@ -297,11 +303,11 @@ export function openWorkbookSnapshot(bytes: Uint8Array, zip?: ZipLimits): OpenRe
       refusal: read.error.reason === 'not-a-workbook' ? 'no-workbook' : 'unreadable-package',
     };
   if (!workbookIndex(read.pkg)) return { ok: false, refusal: 'no-workbook' };
-  const store = new WorkbookDocumentStore(read.pkg);
-  const snapshot = capture(store.package, store.revision, read.pkg, true);
+  const opened = new WorkbookDocumentStore(read.pkg, store);
+  const snapshot = capture(opened.package, opened.revision, read.pkg, true);
   if (typeof snapshot === 'string') return { ok: false, refusal: snapshot };
-  openedPackages.set(store, read.pkg);
-  return { ok: true, store, snapshot, counts };
+  openedPackages.set(opened, read.pkg);
+  return { ok: true, store: opened, snapshot, counts };
 }
 
 /**

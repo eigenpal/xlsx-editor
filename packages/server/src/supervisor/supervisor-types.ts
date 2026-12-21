@@ -92,6 +92,9 @@ export interface CommandSink {
   }): void;
 }
 
+/** Only the coordinator can submit a write with its content identity. */
+export type ScheduledCommand = SupervisorCommand<ClientCommandKind>;
+
 /**
  * One client request. Budgets and charges, as admission applies them:
  *
@@ -109,20 +112,22 @@ export interface CommandSink {
  *   is left. A completion clears the charges. A preempted calculation runs again without a retry
  *   token.
  */
-export interface SupervisorCommand {
-  readonly kind: ClientCommandKind;
+export interface SupervisorCommand<
+  K extends ClientCommandKind = Exclude<ClientCommandKind, 'write'>,
+> {
+  readonly kind: K;
   readonly tenant: number;
   readonly workbook: number;
   readonly session: number;
   readonly request: number;
   /** A compute: the edit revision. An echo: its base revision. A view: the query's revision. */
   readonly revision: number;
-  /** Echo only. The transport pulls it only after the job starts. */
+  /** Echo and private write requests. The transport pulls the body only after the job starts. */
   readonly body?: OutgoingBody;
   /**
-   * View only, in a `workbook` session. The supervisor checks it, encodes it into the fixed
+   * View only, in a `workbook` or `editable` session. The supervisor checks it, encodes it into the fixed
    * body itself, and gives the sink the checked page through `view`. The revision must equal
-   * the session's open revision.
+   * the current revision, including any confirmed edits.
    */
   readonly query?: ViewQuery;
   readonly sink: CommandSink;
@@ -156,6 +161,8 @@ export interface OpenedSession {
   readonly mode: 'new' | 'restore' | 'recover' | 'resident';
   /** What the worker read at open, without evaluation. Absent in an `opaque` session. */
   readonly workbook?: OpenSummary;
+  /** Stable over eviction and worker loss. A new editable session has a new generation. */
+  readonly writerGeneration?: string;
 }
 
 export type SubmitResult =
@@ -211,8 +218,10 @@ export interface SupervisorOptions {
    * `opaque` (default): a session holds whatever the payload keeps; `view` refuses. `workbook`:
    * a new session opens from a host input that the launch hook stores as checkpoint revision 1,
    * restore and recover reopen that extent, and views read stored values.
+   * `editable` adds a durable command journal. Only `write()` can start a change.
+   * Recovery replays durable commands before the next view or edit.
    */
-  readonly sessionFormat?: 'opaque' | 'workbook';
+  readonly sessionFormat?: 'opaque' | 'workbook' | 'editable';
   /** Collect boundary memory readings for the isolated workbook open study. */
   readonly measureWorkbookOpen?: boolean;
 }
@@ -276,10 +285,16 @@ export interface Resident {
   stalled: boolean;
   cause: RetireCause | null;
   lastRevision: number;
+  /** Settles when the journal has determined which revision survived an in-flight append. */
+  pendingSync?: Promise<void>;
+  /** Residency completes the loss report before a queued writer may restore. */
+  detached?: Promise<unknown>;
   evicting: boolean;
   outcome: Promise<ResidentOutcome> | null;
   /** A `workbook` session: the stored checkpoint that the worker opened, and its summary. */
   snapshot: CheckpointRecord | null;
+  writerGeneration?: string;
+  inputTag?: string;
   summary: OpenSummary | null;
 }
 
@@ -311,7 +326,12 @@ export interface JobEntry {
 }
 
 /** Scopes from a fixed catalog: only requests with the same scope join one run. */
-export const SCOPE: Readonly<Record<ClientCommandKind, number>> = { echo: 1, compute: 2, view: 3 };
+export const SCOPE: Readonly<Record<ClientCommandKind, number>> = {
+  echo: 1,
+  compute: 2,
+  view: 3,
+  write: 4,
+};
 
 /**
  * The limit that admission may charge. Only the outside evidence of the executor counts: an

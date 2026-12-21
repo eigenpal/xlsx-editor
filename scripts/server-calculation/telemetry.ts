@@ -43,6 +43,7 @@ export const RESIDENCY_STEPS = [
   'save-acquired',
   'save-released',
   'worker-lost',
+  'worker-discarded',
   'refused',
   'completed',
 ] as const satisfies readonly ResidencyStep[];

@@ -44,6 +44,7 @@ import { tableRange, type TableRange } from '../workbook/table-index.ts';
 import { tablePartPlace } from '../workbook/table-definition.ts';
 import { tableContentTypeTest } from '../workbook/table-types.ts';
 import { tableChecks } from './checks.ts';
+import { sortRecords } from './sort.ts';
 import { countTableEdit } from './table-edit-work.ts';
 import {
   addTablePart,
@@ -148,6 +149,8 @@ function applyOne(pkg: XlsxPackage, op: TableOp, checks: TableChecks): OpResult 
           'deleting a table clears its values; the op needs `confirm: "delete-values"`'
         );
       return removeTable(pkg, t, true, checks);
+    case 'sortTable':
+      return sortRecords(pkg, t, op.keys, op.caseSensitive);
   }
 }
 
@@ -158,11 +161,8 @@ const partKey = (pkg: XlsxPackage, t: ResolvedTable) =>
 /** The table part with `edit` applied, as an op result. */
 function edited(pkg: XlsxPackage, t: ResolvedTable, edit: TableEdit): OpResult {
   const key = partKey(pkg, t);
-  const before = pkg.parts.get(key);
   const tree = tableTree(pkg, key);
   if (isRejection(tree)) return no(tree);
-  if (typeof __XLSX_SHIPPING__ === 'undefined' && before?.kind === 'binary')
-    countTableEdit('tablePartParses');
   const part = editTable(tree, edit);
   if (typeof part === 'string')
     return refusal('table-unverified', t.info.displayName, `${key}: ${part}`);

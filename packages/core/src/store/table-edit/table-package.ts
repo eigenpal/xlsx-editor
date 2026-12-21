@@ -30,6 +30,7 @@ import type { OpRejection, OpResult } from '../store/ops.ts';
 import type { PartRestore } from '../structure/structure.ts';
 import { IdSource, makeElement, plainAttr, smlElement, withAttr } from '../store/tree-edit.ts';
 import { TABLE_CONTENT_TYPE, TABLE_REL } from '../workbook/table-types.ts';
+import { countTableEdit } from './table-edit-work.ts';
 import { collapseId, sheetTables } from '../workbook/table-index.ts';
 
 /** The parts that an op changes: a new part object, or `null` for a removed part. */
@@ -82,6 +83,8 @@ export function chain(first: OpResult, second: OpResult): OpResult {
   };
 }
 
+declare const __XLSX_SHIPPING__: true | undefined;
+
 /** The XML tree of a table part, read from its bytes when the reader kept it as bytes. */
 export function tableTree(pkg: XlsxPackage, partName: string): XmlPart | OpRejection {
   const part = partOf(pkg, partName);
@@ -90,6 +93,7 @@ export function tableTree(pkg: XlsxPackage, partName: string): XmlPart | OpRejec
   const read = parseXmlPart(part.partName, decodeXml(part.bytes), { maxBytes: XML_HARD_MAX_BYTES });
   if (!read.ok || read.part.root.ns !== NS.x || read.part.root.local !== 'table')
     return blocked(partName, 'the table part cannot be read as a table');
+  if (typeof __XLSX_SHIPPING__ === 'undefined') countTableEdit('tablePartParses');
   return read.part;
 }
 

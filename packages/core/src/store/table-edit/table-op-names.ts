@@ -12,6 +12,7 @@ const TABLE_OPS: { readonly [K in TableOpName]: true } = {
   renameTableColumn: true,
   convertTableToRange: true,
   deleteTable: true,
+  sortTable: true,
 };
 
 /** Whether an op is a table op. */

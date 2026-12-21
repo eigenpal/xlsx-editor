@@ -14,7 +14,13 @@ The server side of XLSX Editor. It runs on Node.js only. It uses the EigenPal Pr
 
 ## Status
 
-The package holds the package boundary only. Its entry exports nothing yet. It does not open, edit, or calculate a workbook. The browser packages show the value that the file stores, with or without this package.
+The package entry exports nothing yet. It does not open, edit, or calculate a workbook. The browser packages show the value that the file stores, with or without this package.
+
+## Host access
+
+The host registers documents and sources. A grant names a tenant, a principal, a document, its allowed operations and an expiry time. A connection or external reference in a file cannot grant access.
+
+The server checks the grant again before it publishes or delivers a result. A job keeps the source versions it used. If a source changes, the server refuses publication from the old version. A separate delivery check can still authorize a previous output. It reports whether the inputs remain current.
 
 ## Install
 

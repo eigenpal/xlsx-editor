@@ -11,6 +11,17 @@
 // whose master is gone.
 //
 // Several masters are unshared in one pass over the cells: each child finds its master by `@si`.
+//
+// A child and its master match by the number of `@si` (`sharedIndexKey`: `00`, `+0` and ` 0 `
+// are group 0), never by its text. The unshare refuses whatever leaves a group in doubt, before
+// any write, so no cell outside the group changes and no child keeps a master that is gone:
+// - a shared formula on the sheet whose `@si` is not an `unsignedInt`, which could belong to any
+//   group, and two masters of one group (18.3.1.40: master ranges do not overlap);
+// - a master whose `x:f` holds an element: `ST_Formula` (18.18.35) is text only, so such content
+//   is Markup Compatibility content (ECMA-376 Part 3, 7.3, 7.5), and its text is not one formula;
+// - a child whose `x:f` holds an element, which the rewrite of the child would drop;
+// - a child inside Markup Compatibility content in its cell (`wrappedSharedChildren`), which the
+//   rewrite reads no `x:f` of.
 
 import type { Element, Node, XmlPart } from '../package/tree.ts';
 import { attr, child, textOf } from '../package/query.ts';
@@ -18,7 +29,9 @@ import { formatCellRef, parseCellRef } from '../cell-ref.ts';
 import { sheetIndex, type CellEntry } from '../workbook/sheet-index.ts';
 import { tokenizeFormula, type FormulaToken } from '../formula/tokenizer.ts';
 import { formatTokens, moveFormula } from '../formula/format.ts';
+import { decodeXstring, encodeXstring } from '../workbook/xstring.ts';
 import { wrappedSharedChildren } from '../workbook/cell-formula.ts';
+import { formulaHoldsElement, sharedIndexKey, sharedKeyOf } from '../workbook/shared-index.ts';
 import {
   childIndex,
   IdSource,
@@ -35,28 +48,63 @@ export function isSharedMaster(cell: Element): boolean {
   return attr(f, 't') === 'shared' && attr(f, 'ref') !== undefined;
 }
 
-const wrappedChildMaps = new WeakMap<XmlPart, ReadonlyMap<string, readonly CellEntry[]>>();
+/** The shared formula groups of a worksheet, by group key (`sharedIndexKey`). */
+interface SharedGroups {
+  /** The first master of each group, in cell order. */
+  readonly masters: ReadonlyMap<string, CellEntry>;
+  /** The groups with more than one master. */
+  readonly twoMasters: ReadonlySet<string>;
+  /** The first cell with a direct shared `x:f` whose `@si` is not an `unsignedInt`. */
+  readonly badIndex: CellEntry | undefined;
+  /** The first direct child of each group whose `x:f` holds an element. */
+  readonly heldContent: ReadonlyMap<string, CellEntry>;
+  /** The cells with a wrapped child of each group (`wrappedSharedChildren`). */
+  readonly wrapped: ReadonlyMap<string, readonly CellEntry[]>;
+  /** The first cell with a wrapped shared child whose `@si` is not an `unsignedInt`. */
+  readonly wrappedBadIndex: CellEntry | undefined;
+}
+
+const groupMaps = new WeakMap<XmlPart, SharedGroups>();
 
 /**
- * The first child of a shared formula (`@si`) whose `x:f` is inside `mc:AlternateContent` in its
- * cell, other than the master's own cell, or none. The unshare reads only a direct `x:f`, so it
- * cannot rewrite that child: an edit or a clear of the master refuses. A clear that also covers
- * that child is refused for its cell first (`clearBlocker`). It reads the cells of the sheet
- * index: a sheet with wrapped rows refuses every edit before it comes here.
+ * The shared formula groups of a worksheet, read in one pass over the cells of the sheet index
+ * and kept with the part. A sheet with wrapped rows refuses every edit before it comes here.
  */
-function wrappedChildOf(part: XmlPart, si: string, master: CellEntry): CellEntry | undefined {
-  let map = wrappedChildMaps.get(part);
-  if (!map) {
-    const found = new Map<string, CellEntry[]>();
-    for (const entry of sheetIndex(part).cells.values())
-      for (const s of wrappedSharedChildren(entry.el)) {
-        const list = found.get(s);
-        if (list) list.push(entry);
-        else found.set(s, [entry]);
+function sharedGroups(part: XmlPart): SharedGroups {
+  const kept = groupMaps.get(part);
+  if (kept) return kept;
+  const masters = new Map<string, CellEntry>();
+  const twoMasters = new Set<string>();
+  const heldContent = new Map<string, CellEntry>();
+  const wrapped = new Map<string, CellEntry[]>();
+  let badIndex: CellEntry | undefined;
+  let wrappedBadIndex: CellEntry | undefined;
+  for (const entry of sheetIndex(part).cells.values()) {
+    const f = child(entry.el, 'x:f');
+    const si = attr(f, 'si');
+    // A cell is shared only when `@si` is used and `@t` is `shared` (18.3.1.40).
+    if (attr(f, 't') === 'shared' && si !== undefined) {
+      const key = sharedIndexKey(si);
+      if (key === undefined) badIndex ??= entry;
+      else if (attr(f, 'ref') !== undefined) {
+        if (masters.has(key)) twoMasters.add(key);
+        else masters.set(key, entry);
+      } else if (formulaHoldsElement(f) && !heldContent.has(key)) heldContent.set(key, entry);
+    }
+    for (const s of wrappedSharedChildren(entry.el)) {
+      const key = sharedIndexKey(s);
+      if (key === undefined) {
+        wrappedBadIndex ??= entry;
+        continue;
       }
-    wrappedChildMaps.set(part, (map = found));
+      const list = wrapped.get(key);
+      if (list) list.push(entry);
+      else wrapped.set(key, [entry]);
+    }
   }
-  return map.get(si)?.find((e) => e.el !== master.el);
+  const groups = { masters, twoMasters, badIndex, heldContent, wrapped, wrappedBadIndex };
+  groupMaps.set(part, groups);
+  return groups;
 }
 
 /**
@@ -88,23 +136,6 @@ export function formulaRangeSubject(
 
 const masterRange = (master: CellEntry): string | undefined => attr(child(master.el, 'x:f'), 'ref');
 
-const masterMaps = new WeakMap<XmlPart, ReadonlyMap<string, CellEntry>>();
-
-/** The master cell of each shared formula of a worksheet, by `@si`. Read once per part. */
-function sharedMasters(part: XmlPart): ReadonlyMap<string, CellEntry> {
-  let map = masterMaps.get(part);
-  if (!map) {
-    const found = new Map<string, CellEntry>();
-    for (const entry of sheetIndex(part).cells.values()) {
-      if (!isSharedMaster(entry.el)) continue;
-      const si = attr(child(entry.el, 'x:f'), 'si');
-      if (si !== undefined && !found.has(si)) found.set(si, entry);
-    }
-    masterMaps.set(part, (map = found));
-  }
-  return map;
-}
-
 /**
  * The formula text of a cell, as a formula bar shows it without `=`: the text of `x:f`, or for
  * a shared formula child, the master's text moved by the child's offset. Undefined when the
@@ -118,16 +149,27 @@ export function sharedFormulaText(
   f: Element | undefined = child(entry.el, 'x:f')
 ): string | undefined {
   if (!f) return undefined;
-  const own = textOf(f);
-  if (own.length > 0 || attr(f, 't') !== 'shared') return own.length > 0 ? own : undefined;
-  const si = attr(f, 'si');
-  const master = si === undefined ? undefined : sharedMasters(part).get(si);
-  if (!master) return undefined;
-  const moved = moveFormula(textOf(child(master.el, 'x:f')), {
+  // A shared child uses its master's text even when the child has text of
+  // its own (CT_CellFormula, ECMA-376 Part 1, 18.3.1.40). Return the stored
+  // form here. Move references in decoded ST_Formula (18.18.35) and escape
+  // only the result (ST_Xstring, 22.9.2.19).
+  if (attr(f, 't') !== 'shared' || attr(f, 'si') === undefined || attr(f, 'ref') !== undefined) {
+    if (formulaHoldsElement(f)) return undefined;
+    const own = textOf(f);
+    return own.length > 0 ? own : undefined;
+  }
+  const key = sharedKeyOf(f);
+  const groups = sharedGroups(part);
+  const master = key === undefined ? undefined : groups.masters.get(key);
+  // A group in doubt, or a master text that is not one formula, shows no text.
+  if (!master || groups.twoMasters.has(key!)) return undefined;
+  const mf = child(master.el, 'x:f');
+  if (formulaHoldsElement(mf)) return undefined;
+  const moved = moveFormula(decodeXstring(textOf(mf)), {
     rows: entry.row - master.row,
     cols: entry.col - master.col,
   });
-  return moved.ok ? moved.text : undefined;
+  return moved.ok ? encodeXstring(moved.text) : undefined;
 }
 
 /** The tokenizer result of each master `x:f`. The tree is immutable, so an element keeps it. */
@@ -135,17 +177,19 @@ const masterTokens = new WeakMap<Element, ReturnType<typeof tokenizeFormula>>();
 
 function tokensOf(f: Element): ReturnType<typeof tokenizeFormula> {
   let read = masterTokens.get(f);
-  if (!read) masterTokens.set(f, (read = tokenizeFormula(textOf(f))));
+  if (!read) masterTokens.set(f, (read = tokenizeFormula(decodeXstring(textOf(f)))));
   return read;
 }
 
-/** The formula tokens of each shared master, by `@si`. */
+/** The formula tokens of each shared master, by group key (`sharedIndexKey`). */
 type SharedTokens = Map<string, { master: CellEntry; tokens: readonly FormulaToken[] }>;
 
 /**
- * The formula tokens of shared masters by `@si`, or the refusal of their unshare: a master with
- * a child inside `mc:AlternateContent`, or a master whose formula text cannot be read. The
- * unshare and the clear state of the toolbar (`clearRangeBlocker`) read this one check.
+ * The formula tokens of shared masters by group key, or the refusal of their unshare: any group
+ * in doubt or any content that the rewrite would drop (the list at the top of this file), or a
+ * master whose formula text cannot be read. A master with no `@si` is no shared formula
+ * (18.3.1.40) and has no children. The unshare and the clear state of the toolbar
+ * (`clearRangeBlocker`) read this one check.
  */
 function readMasters(
   part: XmlPart,
@@ -153,36 +197,66 @@ function readMasters(
   masters: readonly CellEntry[]
 ): SharedTokens | OpRejection {
   const bySi: SharedTokens = new Map();
-  const checked = new Set<string>();
+  // The groups are read only for a master with `@si`: the toolbar state asks on each publish,
+  // mostly for ranges with no master, and such a check reads no cell.
+  let groups: SharedGroups | undefined;
   for (const master of masters) {
     const f = child(master.el, 'x:f')!;
-    const si = attr(f, 'si');
-    // The rewrite reads only a direct `x:f`, so it cannot rewrite a wrapped child. Each `@si`
-    // is checked once, so many masters with one `@si` cost one pass over its children.
-    const wrapped =
-      si !== undefined && !checked.has(si) ? wrappedChildOf(part, si, master) : undefined;
-    if (si !== undefined) checked.add(si);
+    const key = sharedKeyOf(f);
+    const refuse = (cause: CellEntry, detail: string, unreadable = false): OpRejection => ({
+      code: 'shared-formula',
+      detail,
+      // The range that holds the cause, so the message names the cells that the edit meets.
+      subject: formulaRangeSubject(sheet, masterRange(master), cause),
+      causeCell: `${sheet}!${formatCellRef(cause)}`,
+      ...(unreadable ? { causeUnreadable: true } : {}),
+      masterCell: `${sheet}!${formatCellRef(master)}`,
+    });
+    const at = formatCellRef(master);
+    if (attr(f, 'si') === undefined) continue;
+    groups ??= sharedGroups(part);
+    if (key === undefined)
+      return refuse(master, `${at} holds a shared formula whose group index cannot be read`, true);
+    if (groups.badIndex)
+      return refuse(
+        groups.badIndex,
+        `${formatCellRef(groups.badIndex)} holds a shared formula whose group index cannot be read, so the children of ${at} are not known`
+      );
+    if (groups.wrappedBadIndex)
+      return refuse(
+        groups.wrappedBadIndex,
+        `${formatCellRef(groups.wrappedBadIndex)} holds a shared formula inside markup compatibility content whose group index cannot be read, so the children of ${at} are not known`
+      );
+    if (groups.twoMasters.has(key))
+      return refuse(master, `${at} is one of two masters of shared formula ${key}`);
+    if (formulaHoldsElement(f))
+      return refuse(
+        master,
+        `${at} holds a shared formula whose text is inside markup compatibility content`,
+        true
+      );
+    // The rewrite reads only a direct `x:f`, so it cannot rewrite a wrapped child.
+    const wrapped = groups.wrapped.get(key)?.find((e) => e.el !== master.el);
     if (wrapped)
-      return {
-        code: 'shared-formula',
-        detail: `${formatCellRef(master)} is a shared formula master with the child ${formatCellRef(wrapped)} inside mc:AlternateContent`,
-        // The range that holds the child, so the message names the cells that the clear meets.
-        subject: formulaRangeSubject(sheet, masterRange(master), wrapped),
-        causeCell: `${sheet}!${formatCellRef(wrapped)}`,
-        masterCell: `${sheet}!${formatCellRef(master)}`,
-      };
+      return refuse(
+        wrapped,
+        `${at} is a shared formula master with the child ${formatCellRef(wrapped)} inside markup compatibility content`
+      );
+    const held = groups.heldContent.get(key);
+    if (held)
+      return refuse(
+        held,
+        `${at} is a shared formula master with the child ${formatCellRef(held)}, whose formula holds markup compatibility content that a rewrite would drop`
+      );
     // The toolbar state reads this check on each publish, so each master is read once.
     const read = tokensOf(f);
     if (!read.ok)
-      return {
-        code: 'shared-formula',
-        detail: `${formatCellRef(master)} holds a shared formula whose text cannot be read (${read.problem} at ${read.at})`,
-        subject: formulaRangeSubject(sheet, masterRange(master), master),
-        causeCell: `${sheet}!${formatCellRef(master)}`,
-        causeUnreadable: true,
-        masterCell: `${sheet}!${formatCellRef(master)}`,
-      };
-    if (si !== undefined && !bySi.has(si)) bySi.set(si, { master, tokens: read.tokens });
+      return refuse(
+        master,
+        `${at} holds a shared formula whose text cannot be read (${read.problem} at ${read.at})`,
+        true
+      );
+    if (!bySi.has(key)) bySi.set(key, { master, tokens: read.tokens });
   }
   return bySi;
 }
@@ -219,8 +293,8 @@ export function unshareChildren(
   for (const entry of index.cells.values()) {
     const cf = child(entry.el, 'x:f');
     if (!cf || attr(cf, 't') !== 'shared' || attr(cf, 'ref') !== undefined) continue;
-    const si = attr(cf, 'si');
-    const shared = si === undefined ? undefined : bySi.get(si);
+    const key = sharedKeyOf(cf);
+    const shared = key === undefined ? undefined : bySi.get(key);
     if (!shared || shared.master === entry) continue;
     const { master, tokens } = shared;
     const moved = formatTokens(tokens, {
@@ -238,7 +312,7 @@ export function unshareChildren(
     const keep = cf.attrs.filter(
       (a) => !(a.ns === '' && (a.local === 't' || a.local === 'si' || a.local === 'ref'))
     );
-    const own = smlElement(ids, 'f', 'cell', keep, [textNode(ids, moved.text)]);
+    const own = smlElement(ids, 'f', 'cell', keep, [textNode(ids, encodeXstring(moved.text))]);
     const cell = withChild(entry.el, childIndex(entry.el, cf), {
       ...withNamespacesOf(cf, own),
       id: cf.id,

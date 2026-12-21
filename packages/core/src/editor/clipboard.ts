@@ -51,6 +51,7 @@ import {
   sheetPrefixText,
   rowFormat,
   sharedFormulaText,
+  decodeXstring,
   sheetIndex,
   styleLists,
   xmlPartOf,
@@ -485,7 +486,9 @@ export class WorkbookClipboard {
             return refuse({ code: 'copy-array-formula', subject });
           const text = sharedFormulaText(part, entry);
           if (text === undefined) return refuse({ code: 'copy-unreadable-formula', subject });
-          input = { type: 'formula', text };
+          // The clipboard carries the decoded formula for a later relative
+          // move. The store encodes it on write (ST_Xstring, 22.9.2.19).
+          input = { type: 'formula', text: decodeXstring(text) };
         } else if (cellHasFormula(entry.el))
           // A formula inside `mc:AlternateContent` has no text that a paste can move: its copy
           // is refused, never pasted as its cached value.

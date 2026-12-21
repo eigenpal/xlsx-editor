@@ -388,8 +388,11 @@ function functionName(written: string): string | undefined {
  */
 function aliasProblem(token: FormulaToken): ParseProblem | undefined {
   if (token.kind === 'boolean' && !isAscii(token.text)) return 'bad-name';
-  if (token.kind === 'error' && !isAscii(token.text.slice(token.sheet?.raw.length ?? 0)))
-    return 'bad-error';
+  if (token.kind === 'error') {
+    const code = token.text.slice(token.sheet?.raw.length ?? 0);
+    // Of the errors in 18.17.3, only a broken reference can follow a sheet prefix.
+    if (!isAscii(code) || (token.sheet && asciiUpper(code) !== '#REF!')) return 'bad-error';
+  }
   if (token.kind === 'function' && functionName(token.text) === undefined) return 'bad-name';
   return undefined;
 }

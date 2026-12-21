@@ -803,6 +803,7 @@ export class ResidencyManager {
       peakResidentWorkers: this.#peakResident,
       sessions,
       ...this.#c,
+      diagnosticEvents: this.#events.dispatched,
       diagnosticFailures: this.#events.failures,
       refusals: { ...this.#refusals },
       storage: this.#ledger.counters(),

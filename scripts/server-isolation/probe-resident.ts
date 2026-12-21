@@ -37,6 +37,7 @@ import {
 } from '../../packages/server/src/supervisor/linux-port';
 import type { CommandSink } from '../../packages/server/src/supervisor/supervisor-types';
 import type { SupervisorEvent } from '../../packages/server/src/supervisor/telemetry';
+import { type BridgeOptions, createDiagnosticBridge } from '../server-diagnostics/bridge';
 
 export type ProbePayload = 'echo' | 'synthetic';
 export type Row = { readonly case: string; readonly pass: boolean; readonly [k: string]: unknown };
@@ -72,6 +73,14 @@ export interface ProbeDeps {
   readonly payload: ProbePayload;
   /** Lower storage limits whose layout matches `store`. Defaults to `PROBE_LIMITS`. */
   readonly residency?: (typeof PROBE_LIMITS)['residency'];
+  /**
+   * The worker memory limit that the release barrier checks, for the diagnostic containment
+   * check. Without it the diagnostics name the check as not made.
+   */
+  readonly memoryLimitBytes?: number;
+  /** Diagnostic recorder caps and the blocked reader control. Tests only. */
+  readonly bridge?: ReturnType<typeof createDiagnosticBridge>;
+  readonly diagnostics?: Pick<BridgeOptions, 'maxEvents' | 'maxBytes' | 'blockedReader'>;
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -141,7 +150,10 @@ export async function runResidentProbe(deps: ProbeDeps): Promise<Row[]> {
   const record = (row: Row): void => {
     rows.push(row);
   };
-  const created = createProductionSupervisor({
+  // Test-only diagnostics on the supervisor clock of the composer (`performance.now`). The sinks
+  // never throw or wait. Verify both sources after the last operation.
+  const diagnostics = deps.bridge ?? createDiagnosticBridge({ maxWorkers: 2, ...deps.diagnostics });
+  const options: ProductionSupervisorOptions = {
     executor: deps.executor,
     store: deps.store,
     limits: { ...PROBE_LIMITS, residency: deps.residency ?? PROBE_LIMITS.residency },
@@ -149,8 +161,11 @@ export async function runResidentProbe(deps: ProbeDeps): Promise<Row[]> {
     handoff: async () => ({ kind: 'handed-off' }),
     onEvent: (event) => {
       if (events.length < 4096) events.push(event);
+      diagnostics.onEvent(event);
     },
-  });
+    onResidencyEvent: diagnostics.onResidencyEvent,
+  };
+  const created = createProductionSupervisor(options);
   record({ case: 'compose', pass: created.ok, ...(created.ok ? {} : { reason: created.reason }) });
   if (!created.ok) return rows;
   const s = created.value;
@@ -211,15 +226,33 @@ export async function runResidentProbe(deps: ProbeDeps): Promise<Row[]> {
         same(e2.bytes, pattern(16, 3)),
     });
 
+    // A real computation with a fixed amount of work. The previous edit and cancellation
+    // cases cannot distinguish an attached work meter from one that always reports zero.
+    if (deps.payload === 'synthetic') {
+      const count = sink();
+      const counted = s.submit({
+        kind: 'compute',
+        ...a,
+        request: 6,
+        revision: 1,
+        sink: count.sink,
+      });
+      if (counted.ok) await waitFor(() => count.ended !== null);
+      record({ case: 'counted work', pass: counted.ok && count.ended?.cause === 'completed' });
+    }
+
     // 4. Cancellation. The synthetic payload waits at revision 2. Without a handler, a compute
     // is a typed refusal. Either way the worker stays resident and serves the next echo.
+    const priorEvents = events.length;
     const calc = sink();
     const sc = s.submit({ kind: 'compute', ...a, request: 4, revision: 2, sink: calc.sink });
     if (sc.ok && deps.payload === 'synthetic') {
       // Cancel only after the executor confirmed the begin: the runner marks an operation active
       // before the begin resolves, so that gauge cannot tell delivery from an early cancel.
       await waitFor(() =>
-        events.some((e) => e.kind === 'operation-began' && e.command === 'compute')
+        events.some(
+          (e, i) => i >= priorEvents && e.kind === 'operation-began' && e.command === 'compute'
+        )
       );
       s.cancel(a.session, 4);
     }
@@ -304,6 +337,19 @@ export async function runResidentProbe(deps: ProbeDeps): Promise<Row[]> {
   const reaped = await deps.executor.close();
   const final = s.counters();
   const retired = events.filter((e) => e.kind === 'worker-retired');
+  // The diagnostics of the whole run, after every worker retired. A summary of fixed codes and
+  // counts. It does not change the pass of this case: its own `pass` reports the evidence.
+  let summary: unknown;
+  try {
+    summary = diagnostics.finish({
+      counters: final,
+      records: s.records(),
+      isolation: deps.executor.snapshot(),
+      ...(deps.memoryLimitBytes === undefined ? {} : { memoryLimitBytes: deps.memoryLimitBytes }),
+    }).summary;
+  } catch {
+    summary = { pass: false, declassified: false };
+  }
   record({
     case: 'ordered cleanup',
     pass:
@@ -325,6 +371,7 @@ export async function runResidentProbe(deps: ProbeDeps): Promise<Row[]> {
     reservedBytes: final.transport.reservedBytes,
     retainedStorageBytes: report.retainedStorageBytes,
     heldSlots: report.heldSlots,
+    diagnostics: summary,
   });
   return rows;
 }
@@ -368,7 +415,11 @@ async function main(): Promise<number> {
     );
     return 1;
   }
+  const bridge = createDiagnosticBridge({ maxWorkers: 2 });
   const executor = new LinuxExecutor(config.value, {
+    onWorkerMeter: ({ op, ...record }) => {
+      bridge.onWorkerRecord({ ...record, operation: op });
+    },
     host: createNodeHostRunner(config.value),
     cgroupFs: createNodeCgroupFs(),
     files: createNodeStagingFiles(),
@@ -392,12 +443,24 @@ async function main(): Promise<number> {
       limits.value.residency.ioChunkBytes
     );
     try {
-      rows.push(...(await runResidentProbe({ executor, store, payload: parsed.payload })));
+      rows.push(
+        ...(await runResidentProbe({
+          executor,
+          store,
+          payload: parsed.payload,
+          bridge,
+          memoryLimitBytes: config.value.profile.worker.memoryBytes,
+        }))
+      );
     } finally {
       await store.dispose();
     }
   } else {
     await executor.close();
+  }
+  const last = rows.at(-1);
+  if (last?.case === 'ordered cleanup') {
+    rows[rows.length - 1] = { ...last, meter: executor.workerMeterCounts() };
   }
   writeFileSync(parsed.results, `${JSON.stringify(rows, null, 1)}\n`, { mode: 0o600 });
   return rows.every((r) => r.pass) ? 0 : 1;

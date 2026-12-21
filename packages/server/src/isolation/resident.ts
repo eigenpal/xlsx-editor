@@ -46,6 +46,9 @@ import { RECYCLE_ADVICE_PERCENT } from './limits';
 import { isPositiveOrdinal } from './naming';
 import { type ProvenIsolation, isExecutorProof } from './proof';
 import type { Clock, Scheduler } from './watchdog';
+
+/** The test-only meter switch: see `gate.ts`. A normal build folds each guard to `false`. */
+declare const __XLSX_TEST_METER__: boolean | undefined;
 import type {
   ResidentHooks,
   TickAction,
@@ -355,7 +358,11 @@ export class ResidentWorker {
       ledger.close(req.job, 0);
       return err('reading-unavailable');
     }
+    if (typeof __XLSX_TEST_METER__ !== 'undefined' && __XLSX_TEST_METER__ === true)
+      this.#run.meterBegin(req.job, req.attempt);
     if (!this.#run.sendControl(`B${req.job}:${req.attempt}`)) {
+      if (typeof __XLSX_TEST_METER__ !== 'undefined' && __XLSX_TEST_METER__ === true)
+        this.#run.meterEnd();
       ledger.close(req.job, 0);
       return err('ended');
     }
@@ -469,6 +476,8 @@ export class ResidentWorker {
         const op = this.#op;
         if (op === null || op.ending) return false;
         op.ending = true;
+        if (typeof __XLSX_TEST_METER__ !== 'undefined' && __XLSX_TEST_METER__ === true)
+          this.#run.meterEnd();
         const status: OperationStatus =
           m.status === DONE_OK
             ? 'completed'
@@ -621,6 +630,8 @@ export class ResidentWorker {
       this.#resolveReady(err(refusal ?? 'gate-not-ready'));
     }
     this.#proof = null;
+    if (typeof __XLSX_TEST_METER__ !== 'undefined' && __XLSX_TEST_METER__ === true)
+      this.#run.meterEnd();
     const op = this.#op;
     if (op !== null) {
       const end = usage?.cpuUsageMicros ?? null;

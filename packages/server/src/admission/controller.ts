@@ -686,7 +686,8 @@ export class AdmissionController {
     const limits = this.#limits;
     if (input.failures >= limits.quarantineFailures) return 'quarantined';
     if (input.attempts >= limits.attemptsPerJob) return 'attempts';
-    if (input.cpuMicros >= limits.jobCpuMicros) return 'cpu-budget';
+    // Only whole microseconds can cross the worker boundary. Keep exact ledger charges.
+    if (Math.ceil(input.cpuMicros) >= limits.jobCpuMicros) return 'cpu-budget';
     if (inputElapsedMs(input, now) >= limits.jobElapsedMs) return 'elapsed-budget';
     return undefined;
   }
@@ -877,7 +878,7 @@ export class AdmissionController {
       worker: job.worker,
       retryOf: job.retryOf,
       deadlineMs: job.deadlineMs,
-      cpuRemainingMicros: Math.max(0, limits.jobCpuMicros - job.input.cpuMicros),
+      cpuRemainingMicros: Math.max(0, limits.jobCpuMicros - Math.ceil(job.input.cpuMicros)),
     });
   }
 

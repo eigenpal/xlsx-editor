@@ -52,6 +52,13 @@ import { NAMESPACE_LABEL, type RunNames, WORKER_LABEL, containerScopeName } from
 import { type Clock, type Scheduler, SAMPLE_INTERVAL_MS, WatchdogPolicy } from './watchdog';
 import { SupervisorLink } from './worker-link';
 import { type ProvenIsolation, issueProof, revokeProof } from './proof';
+import { MAX_METER_BYTES } from './gate-meter';
+import { MeterReceiver, type WorkerMeterSink } from './meter-receiver';
+
+/** The test-only meter switch: see `gate.ts`. A normal build folds each guard to `false`. */
+declare const __XLSX_TEST_METER__: boolean | undefined;
+/** The first byte of a meter line, `W`. */
+const METER_LEAD = 0x57;
 
 const CGROUP_MOUNT = '/sys/fs/cgroup';
 const POLL_MS = 25;
@@ -75,6 +82,8 @@ export interface RunContext {
   readonly workDir: string;
   /** Group of the supervisor, relative to the cgroup mount. */
   readonly supervisorGroup: string;
+  /** Test builds only: the worker meter sink. `null` refuses meter lines as violations. */
+  readonly workerMeter: WorkerMeterSink | null;
 }
 
 export interface WorkerJob {
@@ -167,6 +176,8 @@ export class WorkerRun {
   } | null = null;
   #proof: ProvenIsolation | null = null;
   #shutdownReason: ShutdownReason | null = null;
+  /** Test builds with a meter sink only. */
+  readonly #meter: MeterReceiver | null;
   #sampling = false;
   #resolve!: (o: WorkerOutcome) => void;
   readonly outcome: Promise<WorkerOutcome>;
@@ -180,6 +191,12 @@ export class WorkerRun {
   ) {
     this.#hooks = hooks;
     this.#ctx = ctx;
+    this.#meter =
+      typeof __XLSX_TEST_METER__ !== 'undefined' &&
+      __XLSX_TEST_METER__ === true &&
+      ctx.workerMeter !== null
+        ? new MeterReceiver(worker, ctx.workerMeter)
+        : null;
     this.#job = job;
     this.#worker = worker;
     this.#onSettled = onSettled;
@@ -301,13 +318,28 @@ export class WorkerRun {
       this.#mux = new MuxDecoder(
         {
           control: (text) => {
+            if (
+              typeof __XLSX_TEST_METER__ !== 'undefined' &&
+              __XLSX_TEST_METER__ === true &&
+              this.#meter !== null &&
+              text.charCodeAt(0) === METER_LEAD
+            ) {
+              // Evidence only: an invalid meter line drops evidence, never the worker.
+              this.#meter.line(text);
+              return true;
+            }
             const m = parseWorkerLine(text);
             return m !== null && m.kind !== 'ready' && this.#onMessage(m);
           },
           data: (fragment) => this.#link !== null && this.#link.deliver(fragment),
           end: () => this.#link !== null && this.#link.peerEnd(),
         },
-        MAX_CONTROL_OUTPUT
+        MAX_CONTROL_OUTPUT,
+        typeof __XLSX_TEST_METER__ !== 'undefined' &&
+          __XLSX_TEST_METER__ === true &&
+          this.#meter !== null
+          ? { lead: METER_LEAD, maxTotal: MAX_METER_BYTES }
+          : null
       );
       attached.onDrain(() => this.#link?.drained());
       const sent = attached.write(
@@ -581,6 +613,26 @@ export class WorkerRun {
     if (this.#attached.closed) return false;
     this.#attached.write(muxControl(line));
     return true;
+  }
+
+  /** Test builds only: meter lines that follow belong to this operation. */
+  meterBegin(job: number, attempt: number): void {
+    if (
+      typeof __XLSX_TEST_METER__ !== 'undefined' &&
+      __XLSX_TEST_METER__ === true &&
+      this.#meter !== null
+    )
+      this.#meter.begin(job, attempt);
+  }
+
+  /** Test builds only: the current operation ended; later meter lines are dropped. */
+  meterEnd(): void {
+    if (
+      typeof __XLSX_TEST_METER__ !== 'undefined' &&
+      __XLSX_TEST_METER__ === true &&
+      this.#meter !== null
+    )
+      this.#meter.end();
   }
 
   /** Group CPU from outside, in microseconds, or `null`. */

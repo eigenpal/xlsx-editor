@@ -111,7 +111,7 @@ export function operationEnded(
     command,
     end: result.end,
     cpuMicros: result.record?.cpuMicros ?? null,
-    elapsedMs: result.record?.elapsedMs ?? 0,
+    elapsedMs: result.record?.elapsedMs ?? null,
     replyBytes: result.replyBytes,
     peakMemoryBytes: result.record?.memoryPeakSampledBytes ?? null,
   };

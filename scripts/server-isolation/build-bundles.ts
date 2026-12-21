@@ -5,11 +5,16 @@
 // for `echo` and `synthetic`. Each is one Node.js ESM file that imports only Node.js built-ins.
 // The script prints the SHA-256 of each file; pin those in the executor configuration.
 //
-//   bun scripts/server-isolation/build-bundles.ts <out-dir> [--payload test|echo|synthetic] [--probe]
+//   bun scripts/server-isolation/build-bundles.ts <out-dir> [--payload test|echo|synthetic] [--probe] [--test-meter]
 //
 // `--payload` names one entry of a fixed table of trusted sources in this repository. It takes
 // no path: a name outside the table is refused. The default is `test`. The output directory must
 // not exist. Put it under the ignored `local/` directory.
+//
+// `--test-meter` is a test-only build switch. It defines `__XLSX_TEST_METER__` as `true`, which
+// keeps the worker meter in the gate and the meter receiver in the executor. Without it the
+// define is `false`, and syntax minification removes that code from every bundle. Never pin a
+// metered gate for untrusted work.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -51,10 +56,15 @@ export const isTrustedPayload = (name: unknown): name is TrustedPayload =>
 export interface BuildOptions {
   readonly probe: boolean;
   readonly payload: TrustedPayload;
+  /** Test-only: keep the worker meter. Default false. */
+  readonly testMeter?: boolean;
 }
 
+/** The compile-time switch of the test-only worker meter. */
+export const METER_DEFINE = '__XLSX_TEST_METER__';
+
 const USAGE =
-  'usage: bun scripts/server-isolation/build-bundles.ts <out-dir> [--payload test|echo|synthetic] [--probe]';
+  'usage: bun scripts/server-isolation/build-bundles.ts <out-dir> [--payload test|echo|synthetic] [--probe] [--test-meter]';
 
 /** Parse the command line strictly. Any unknown or repeated argument is refused. */
 export function parseBuildArgs(
@@ -63,10 +73,12 @@ export function parseBuildArgs(
   const [outDir, ...rest] = argv;
   if (!outDir || outDir.startsWith('--')) return { ok: false, reason: USAGE };
   let probe: boolean | null = null;
+  let testMeter: boolean | null = null;
   let payload: TrustedPayload | null = null;
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i];
     if (arg === '--probe' && probe === null) probe = true;
+    else if (arg === '--test-meter' && testMeter === null) testMeter = true;
     else if (arg === '--payload' && payload === null) {
       const name = rest[++i];
       if (!isTrustedPayload(name)) return { ok: false, reason: 'payload-unknown' };
@@ -76,7 +88,11 @@ export function parseBuildArgs(
   return {
     ok: true,
     outDir,
-    options: { probe: probe ?? false, payload: payload ?? DEFAULT_PAYLOAD },
+    options: {
+      probe: probe ?? false,
+      payload: payload ?? DEFAULT_PAYLOAD,
+      testMeter: testMeter ?? false,
+    },
   };
 }
 
@@ -91,7 +107,11 @@ export async function buildBundles(
   options: BuildOptions = { probe: false, payload: DEFAULT_PAYLOAD }
 ): Promise<Record<string, BuiltBundle>> {
   if (!isTrustedPayload(options.payload)) throw new Error('payload-unknown');
-  const payloadSource = join(root, TRUSTED_PAYLOADS[options.payload]);
+  const entry =
+    options.testMeter === true && options.payload !== 'test'
+      ? `scripts/server-diagnostics/measured-${options.payload}.ts`
+      : TRUSTED_PAYLOADS[options.payload];
+  const payloadSource = join(root, entry);
   if (!existsSync(payloadSource)) throw new Error(`payload source missing: ${options.payload}`);
   const probe = PROBE_ENTRIES[options.payload];
   const probeSource = join(root, probe.source);
@@ -110,7 +130,10 @@ export async function buildBundles(
       entrypoints: [entry],
       target: 'node',
       format: 'esm',
-      minify: false,
+      // Syntax minification folds the meter switch and removes the dead code. Names and layout
+      // stay readable.
+      minify: { syntax: true, whitespace: false, identifiers: false },
+      define: { [METER_DEFINE]: options.testMeter === true ? 'true' : 'false' },
       sourcemap: 'none',
       banner,
       naming: `${name}.mjs`,
@@ -157,6 +180,7 @@ if (import.meta.main) {
     JSON.stringify(
       {
         payloadKind: parsed.options.payload,
+        testMeter: parsed.options.testMeter === true,
         ...Object.fromEntries(
           Object.entries(built).map(([k, v]) => [k, { sha256: v.sha256, bytes: v.bytes }])
         ),

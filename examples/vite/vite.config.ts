@@ -16,6 +16,7 @@ const pkg = (path: string): string =>
   fileURLToPath(new URL(`../../packages/${path}`, import.meta.url));
 
 export default defineConfig({
+  define: { __XLSX_SHIPPING__: 'true' },
   root: fileURLToPath(new URL('.', import.meta.url)),
   plugins: [react()],
   // The hosted build serves each demo under its own path (`bun run build:demos`).

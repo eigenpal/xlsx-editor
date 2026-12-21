@@ -1,0 +1,180 @@
+import { spawnSync } from 'node:child_process';
+import {
+  affectedSubjects,
+  buildInventory,
+  compareCoverage,
+  revisionTree,
+  stagedTree,
+  subjectsOf,
+  workingTree,
+  type FactCache,
+  type Inventory,
+  type OutcomeEvidence,
+} from '../action-inventory/index.ts';
+import { currentEvidence } from './current.ts';
+import type { Options } from './options.ts';
+import { priorEvidence } from './prior.ts';
+import { inspectedRecords } from './reviewed.ts';
+import { READ_INPUTS } from './watch.ts';
+import { checkWork } from './work.ts';
+
+function baseline(root: string, revision: string, cache: FactCache): Inventory | undefined {
+  try {
+    return buildInventory(revisionTree(root, revision), { cache });
+  } catch {
+    // The local outcome checks must still run if the base is unavailable.
+    return undefined;
+  }
+}
+
+// A changed binding needs a real dispatch. Keep ordinary edits and the watch
+// loop small. The watcher still fails an unverified change and names the full
+// command. It never gives credit for records copied from a previous run.
+export function needsBrowser(head: Inventory, base: Inventory | undefined, options: Options) {
+  if (options.browser) return true;
+  if (!base || options.mode !== '--reads' || process.env.XLSX_WATCH_CHILD === '1') return false;
+  const changed = (current: Inventory, prior: Inventory) => {
+    const previous = subjectsOf(prior);
+    return current.routes.some(
+      (route) =>
+        route.adapters.some((a) => a === 'react' || a === 'vue') &&
+        previous.get(route.id)?.fingerprint !== route.fingerprint
+    );
+  };
+  return changed(head, base) || changed(base, head);
+}
+
+// A different staged input could silently remove a test, change a fixture or
+// point the command at a different script. Do not pair those bytes with live work.
+export function stagedInputsMatch(root: string) {
+  const opts = { cwd: root, encoding: 'utf8' as const, maxBuffer: 1024 * 1024 };
+  const tracked = spawnSync(
+    'git',
+    ['diff', '--quiet', '--no-ext-diff', '--', ...READ_INPUTS],
+    opts
+  );
+  if (tracked.status !== 0) return false;
+  const added = spawnSync(
+    'git',
+    ['ls-files', '--others', '--exclude-standard', '-z', '--', ...READ_INPUTS],
+    opts
+  );
+  return added.status === 0 && !added.stdout;
+}
+
+export async function inspectReads(root: string, options: Options) {
+  const cache: FactCache = new Map();
+  const base = baseline(root, options.base, cache);
+  const current = buildInventory(workingTree(root), { cache });
+  const head = options.staged ? buildInventory(stagedTree(root), { cache }) : current;
+  const matches =
+    !options.staged ||
+    (head.treeDigest === current.treeDigest && current.complete && stagedInputsMatch(root));
+  const browser = matches && needsBrowser(head, base, options);
+  const prior = base ? priorEvidence(root, base.revision, true) : undefined;
+  // Keep the prior identities of deleted routes and consumers, even in watch mode.
+  // An unchanged adapter that we did not run must get no credit from its old records.
+  const subjects = subjectsOf(head);
+  const baseEvidence = browser
+    ? prior
+    : prior?.filter((r) => r.adapter === 'core' || !subjects.has(r.subject.id));
+  const errors: string[] = [];
+  const evidence: OutcomeEvidence[] = [];
+  const omissions: string[] = [];
+  const work = await checkWork(root, options);
+  const active = currentEvidence(current, work.report);
+  if (!matches) {
+    errors.push('The staged input differs from the executed source. Check each partial change.');
+  } else {
+    evidence.push(...active.records);
+    errors.push(...active.errors);
+  }
+  if (browser) {
+    const { browserEvidence } = await import('./browser-evidence.ts');
+    const dispatched = await browserEvidence(root, head);
+    evidence.push(...dispatched.records);
+    errors.push(...dispatched.errors);
+    omissions.push(...dispatched.gaps);
+  } else {
+    omissions.push('browser-routes');
+  }
+  const impact = affectedSubjects(base, head);
+  const reviewed = inspectedRecords(root, browser, evidence, prior);
+  errors.push(...reviewed.errors);
+  const comparison = compareCoverage({
+    head,
+    ...(base && { base }),
+    ...(baseEvidence && { baseEvidence }),
+    evidence,
+    exemptions: reviewed.exemptions,
+    now: new Date().toISOString().slice(0, 10),
+  });
+  const verdict = work.failed || errors.length ? 'fail' : comparison.verdict;
+  const report = {
+    ...comparison,
+    verdict,
+    impact,
+    exemptions: reviewed.exemptions,
+    evidence,
+    warnings: head.warnings,
+    skipped: head.skipped,
+    checks: work.report.cases.map((row) => row.case),
+    omissions,
+    work: work.review.summary,
+    errors,
+  };
+  return { report, diagnostics: work.diagnostics, failed: verdict !== 'pass' };
+}
+
+export function describeReads(
+  { report }: Awaited<ReturnType<typeof inspectReads>>,
+  options: Options
+) {
+  const lines = [
+    [
+      report.verdict,
+      report.head.revision,
+      report.head.treeDigest.slice(0, 12),
+      'against',
+      report.base.status === 'available' ? report.base.revision : 'unknown',
+      'base evidence',
+      report.baseEvidence,
+    ].join(' '),
+    report.checks.join(', '),
+    report.evidence.length + ' checks, ' + report.impact.ids.length + ' affected sites',
+    Object.entries(report.totals)
+      .map(([name, n]) => n + ' ' + name)
+      .join(', '),
+    'Omitted ' + (report.omissions.join(', ') || 'none'),
+    ...report.errors,
+  ];
+  for (const found of report.findings) {
+    const owner = report.subjects.find((s) => s.id === found.subject)?.owner ?? '';
+    lines.push(
+      [found.severity, found.code, found.subject, owner, found.detail ?? ''].join(' ').trimEnd()
+    );
+  }
+  if (options.mode !== '--reads') {
+    for (const s of report.subjects) {
+      if ((options.mode === '--coverage') !== (s.kind === 'route')) continue;
+      lines.push(
+        [s.status, s.id, s.owner, s.checks.join(','), s.missing.join(',')].join(' ').trimEnd()
+      );
+    }
+    for (const warning of report.warnings) lines.push('warning ' + warning.id);
+  }
+  if (report.verdict !== 'pass') {
+    if (report.omissions.includes('browser-routes')) {
+      lines.push(
+        'Run browser checks with bun run bench:actions --coverage --browser --list --base ' +
+          options.base
+      );
+    }
+    const mode =
+      options.mode === '--reads'
+        ? 'check:reads' + (options.staged ? ' --staged' : '')
+        : 'bench:actions ' + options.mode + ' --list' + (options.browser ? ' --browser' : '');
+    lines.push('Reproduce with bun run ' + mode + ' --base ' + options.base);
+  }
+  return lines.join('\n');
+}

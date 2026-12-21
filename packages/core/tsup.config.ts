@@ -96,6 +96,9 @@ export default defineConfig({
   esbuildPlugins: [harfBuzzWasmUrlEscapeHatch],
   esbuildOptions(options) {
     options.alias = { ...options.alias, module: resolve(here, 'src/layout/node-module-shim.ts') };
+    // Drop the development work counters and their imports, including in split chunks.
+    options.define = { ...options.define, __XLSX_SHIPPING__: 'true' };
+    options.minifySyntax = true;
   },
   onSuccess: copyHarfBuzzBinary,
 });

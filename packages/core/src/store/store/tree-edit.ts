@@ -10,6 +10,10 @@
 import type { Attr, Element, Node, XmlPart } from '../package/tree.ts';
 import { deriveKind, type NodeKind } from '../package/node-kinds.ts';
 import { NS } from '../package/namespaces.ts';
+import { countWork } from '../work-probe.ts';
+// Defined as `true` in the package build, so each work probe below is dead code there
+// (`work-probe.ts`).
+declare const __XLSX_SHIPPING__: true | undefined;
 
 /** Mints node ids for one part, continuing its counter. */
 export class IdSource {
@@ -115,6 +119,10 @@ export function withAttr(el: Element, local: string, value: string | undefined):
 /** The element with child `index` replaced, inserted (`insert`), or removed (`null`). */
 export function withChild(el: Element, index: number, child: Node | null, insert = false): Element {
   const children = el.children.slice();
+  if (typeof __XLSX_SHIPPING__ === 'undefined') {
+    countWork('childListCopies');
+    countWork('childNodesCopied', children.length);
+  }
   if (insert) {
     if (child) children.splice(index, 0, child);
   } else if (child) children[index] = child;

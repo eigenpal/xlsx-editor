@@ -12,15 +12,31 @@ bun run bench:edit -- --rows 500 --workbooks grid --runs 3 --warmup 1 --json
 
 Find `commit` and `commit-text` by `results[].name`. Read each row's `perOperation` object. Compare `rowsMeasured`, `rowsCached`, `sheetIndexes` and `cellsIndexed`. Repeat with 2,000 rows and the same edit. Change only the row count. Compare the work with the [existing assertions](../../../scripts/bench/edit-bench-gates.test.ts). Remove `cellsIndexed` from a copy of one result. Require a missing-counter finding even when other counts match. The four existing counters cannot identify callers, deferred work or paint. Treat those fields as unavailable.
 
-The following commands are **planned**. Implement them in the [benchmark directory](../../../scripts/bench/README.md). Keep one case registry, recorder contract and reporting path for local runs, change review and CI.
+### Initial work inventory
 
-| Proposed invocation | Question it answers |
+Use the [short runs](design.md#first-investigation) before changing an index or a row height. The [edit benchmark](../../../scripts/bench/edit-bench.ts) uses a 1,400 by 800 viewport. Its row recorder counts measurements and cached visits. Its index recorder counts builds and indexed cells. The counts below describe the initial implementation. Keep the [active limits](../../../scripts/bench/edit-bench-gates.test.ts) separate.
+
+| Caller and input | Owner and checked result | Initial work | Missing evidence |
+| --- | --- | --- | --- |
+| `load` on 500 or 2,000 rows | Store and layout open the grid and flush the first sheet | 500 or 2,000 measurements, one index of 10,000 or 40,000 cells | Package read, validation, sorting, copies, first correct pixels and retained bytes |
+| `load` on ten worksheets | Store indexes all sheets, layout measures the active sheet | Ten indexes, 10,000 cells and 100 row measurements | Per-sheet attribution, blocked cells and other worksheet facts |
+| Input and Enter in column D or E | Editor and store commit 7123 or new text. Reselect the cell to verify its content. | Both commits measure one row, visit 499 or 1,999 cached heights and reindex all 10,000 or 40,000 cells | Row copies, formula and protection scans, touched parts, shared strings, history, snapshots and deferred work |
+| Scroll inside the grid | Layout and paint advance the first visible row without moving back | All four counters stay zero | Visible cell visits, clipping, drawing commands, frame delivery and input queue |
+| `setActiveSheet` between two visited neighbors | Editor restores the matching grid label | All four counters stay zero | Sheet state reads, subscriptions, cache ownership, visible content and disposal |
+
+With ten worksheets, a scalar commit visits 99 cached heights and rebuilds one index of 1,000 cells. Removing only `perOperation.cellsIndexed` from the numerical commit makes `--compare` reject the input report. The original error identifies an invalid report. Inspect the missing field separately. Three timed runs measure work counts only. Unmeasured phases remain unknown.
+
+### Diagnostic commands
+
+Run the [action checks](../../../scripts/bench/README.md#action-checks) on generated inputs. Keep one case registry, recorder contract and reporting path for local runs, change review and CI. The connected case `quantity.manual` remains planned. Use `grid.commit` for a local trace.
+
+| Invocation | Question it answers |
 | --- | --- |
 | `bun run check:reads --watch` | Which repeated builds, list visits or new scans did this edit introduce? |
 | `bun run bench:actions --coverage --browser --list` | Which input routes lack a verified outcome in either adapter? |
 | `bun run bench:actions --consumers --list` | Which readers, subscriptions and handlers have no measured caller? |
 | `bun run bench:actions --work --case grid.commit --json` | Which owner did the most work, in what units and for which callers? |
-| `bun run bench:actions --trace --case quantity.manual --seed 7 --json` | Which edit and calculation produced the visible result? |
+| `bun run bench:actions --trace --case grid.commit --seed 7 --json` | Which calls produced the local edit? |
 | `bun run bench:actions --profile --controlled --self-test` | Did both inputs display correctly and did the probes detect injected faults? |
 | `bun run bench:actions --work --compare base.json --json` | Which comparable costs increased, disappeared or became unmeasurable? |
 

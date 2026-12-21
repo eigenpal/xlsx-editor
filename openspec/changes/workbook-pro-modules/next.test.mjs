@@ -9,6 +9,37 @@ const sequence = readFileSync(new URL('./sequence.md', import.meta.url), 'utf8')
 const acceptance = readFileSync(new URL('./acceptance.md', import.meta.url), 'utf8');
 const workChecks = readFileSync(new URL('./work-checks.md', import.meta.url), 'utf8');
 
+test('the first cases name fixtures, callers, owners, independent answers, work and faults', () => {
+  function check(text) {
+    const section = text.split('## First case evidence')[1].split('## 1. Standalone workbook')[0];
+    const rows = section.split('\n').filter((line) => /^\| [a-z]/.test(line));
+    const cases = rows.map((line) =>
+      line
+        .split('|')
+        .slice(1, -1)
+        .map((field) => field.trim())
+    );
+    expect(cases.map(([id]) => id)).toEqual([
+      'file.offline',
+      'file.move',
+      'file.blocked',
+      'quantity.manual',
+    ]);
+    for (const fields of cases) {
+      if (!fields[4]) throw Error(`Missing expected result for ${fields[0]}`);
+      expect(fields).toHaveLength(7);
+      expect(fields.every(Boolean)).toBe(true);
+      expect(fields[1]).toEndWith('.xlsx');
+    }
+    expect(cases[0][4]).toContain('stale');
+    expect(cases[3][4]).toContain('31 to 41');
+    expect(cases[3][5]).toContain('two evaluations at D2 and D4');
+  }
+  check(acceptance);
+  const missing = acceptance.replace(/^(\| quantity\.manual (?:\|[^|]*){3}\|)[^|]+/m, '$1 ');
+  expect(() => check(missing)).toThrow('Missing expected result for quantity.manual');
+});
+
 test('the text and JSON handoffs agree on each ready task and its work check', () => {
   const helper = fileURLToPath(new URL('./next.mjs', import.meta.url));
   const run = (...args) => execFileSync(process.execPath, [helper, ...args], { encoding: 'utf8' });
@@ -238,5 +269,19 @@ test('a missing checkpoint or a removed collaboration dependency cannot enable c
   expect(() => inspect(simple, () => '')).toThrow('checkpoint');
   expect(() => inspect(simple.replace('workbook-sample', 'workbook-collaboration'), load)).toThrow(
     'feedback'
+  );
+});
+
+test('a passing suite cannot stand in for the hands-on checkpoint', () => {
+  const approval = simple.replace('| - |', '| feedback |');
+  const passing = (name) =>
+    name === base
+      ? '- [ ] 7.8 Hands-on assessment\n- [x] 8.1 All automated checks passed'
+      : load(name);
+  const plan = inspect(approval, passing);
+  expect(plan.feedback).toBe(false);
+  expect(plan.ready).toEqual([]);
+  expect(() => inspect(approval, (name) => passing(name).replace('[ ] 1.1', '[x] 1.1'))).toThrow(
+    'Premature'
   );
 });

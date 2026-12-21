@@ -128,6 +128,12 @@ bun run lint
 bun run format:check
 bun run test
 bun run check:security
+bun run check:reads --base origin/main
+bun run bench:actions --coverage --browser --list --base origin/main
+bun run bench:actions --work --case grid.commit --json
+bun run bench:action-memory --json
+bun run bench:actions --profile --controlled --self-test
+bun run bench:actions --profile --builds
 bun run check:css-scope
 bun run check:terminology
 bun run check:license-headers

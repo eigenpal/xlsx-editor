@@ -17,8 +17,8 @@ Follow the [implementation guide](execution.md) and [task order](sequence.md). C
 ## 3. Completion
 
 - [x] 3.1 Assign the [feature groups](features.md) to OpenSpec changes in the [task order](sequence.md). This covers planning only.
-- [ ] 3.2 Plan evidence for the first standalone and connected cases. Name each fixture, expected result, owner, caller, expected work and injected fault.
-- [ ] 3.3 Confirm the recorded hands-on core editing checkpoint and resolved findings before starting collaboration.
+- [x] 3.2 Plan evidence for the first standalone and connected cases. Name each fixture, expected result, owner, caller, expected work and injected fault.
+- [x] 3.3 Confirm the recorded hands-on core editing checkpoint and resolved findings before starting collaboration.
 - [ ] 3.4 Recheck the collaboration export alone and with its peers. Repeat integration and work checks in two real sessions. Verify causal attribution across reconnect, retry, revocation and disposal.
 
 ## 4. Professional workflows

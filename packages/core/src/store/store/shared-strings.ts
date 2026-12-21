@@ -20,6 +20,10 @@ import { encodeXstring } from '../workbook/xstring.ts';
 import { IdSource, makeElement, plainAttr, smlElement, textNode, withChild } from './tree-edit.ts';
 import { withPart } from './cells.ts';
 import type { HistoryOp, OpRejection } from './ops.ts';
+import { countWork } from '../work-probe.ts';
+// Defined as `true` in the package build, so each work probe below is dead code there
+// (`work-probe.ts`).
+declare const __XLSX_SHIPPING__: true | undefined;
 
 const SST_PART = '/xl/sharedStrings.xml';
 
@@ -81,7 +85,9 @@ export function sharedStringIndices(
   if (!map) {
     map = new Map();
     let i = 0;
+    if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('sharedStringIndexBuilds');
     for (const item of part.root.children) {
+      if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('sharedStringIndexItems');
       if (item.type !== 'element' || item.kind !== 'stringItem') continue;
       const plain = plainText(item);
       if (plain !== undefined && !map.has(plain)) map.set(plain, i);
@@ -124,6 +130,11 @@ export function sharedStringIndices(
   const kids = part.root.children;
   const extAt = kids.findIndex((n) => n.type === 'element' && n.local === 'extLst');
   const at = extAt < 0 ? kids.length : extAt;
+  if (typeof __XLSX_SHIPPING__ === 'undefined') {
+    // The text index is copied too (`new Map(map)`), with one entry for each distinct text.
+    countWork('sharedStringCopies');
+    countWork('sharedStringItemsCopied', kids.length + added.length);
+  }
   const root: Element = {
     ...part.root,
     children: [...kids.slice(0, at), ...added, ...kids.slice(at)],

@@ -2,6 +2,19 @@
 
 The first complete path is a quantity edit that updates a total and survives reopening. Add a chart, report and dashboard only after the underlying result is reliable. Each stage keeps the earlier tests. Start at the writer. Repeat connected cases through both adapters once the transport exists.
 
+## First case evidence
+
+These are test plans. Generate the fixtures independently of the editor. Write the expected answers before running either case. Record each fixture digest with the test result. A missing answer invalidates the plan.
+
+| Case | Fixture | Caller | Owner | Expected result | Expected work | Injected fault |
+| --- | --- | --- | --- | --- | --- | --- |
+| file.offline | items-protected.xlsx | Grid quantity input and local save | Core store and preview readers | B2 becomes 4. Stored D2, D3 and D4 remain 10, 21 and 31 with a stale indication. Undo restores 2. | One history entry, zero requests and zero evaluations. A refused sort writes nothing. | Ask for a calculation on open or display 31 as current after the edit. |
+| file.move | items-editable.xlsx | Sort by item, descending | Core record planner | B precedes A. The note follows A to row 3. Undo restores the original note at A2. | One atomic edit and one inverse. No rewrite of the unrelated extension. | Exchange values alone and leave the note at A2. |
+| file.blocked | items-opaque.xlsx | Sort by item, descending | Core record planner | The unknown extension on a moved record blocks the sort. Reopening preserves both original records. | Zero accepted edits and zero history entries. | Drop the extension or move only the first row. |
+| quantity.manual | items-manual.xlsx | Explicit writer calculation after B2 changes from 2 to 4 | Server writer and calculation worker | D2 changes from 10 to 20. D3 stays 21. D4 changes from 31 to 41. Reopen shows 41. | One receipt, two evaluations at D2 and D4, zero graph rebuilds and zero extra evaluations for a second reader. | Repeat the D3 evaluation or apply a retried edit twice. |
+
+Use the two lines and formulas in section 2 for each case. Put the note on A2. For the local edit, unlock B2 and keep the formula column locked. Use a hidden row outside the records. For the editable copy, remove protection and keep the unknown extension on an unrelated object. For the blocked copy, attach it to the record instead. Keep the manual case independent of optional objects. Verify both formula text and stored values after reopening. Compare the relationship targets and the bytes of untouched opaque parts.
+
 ## 1. Standalone workbook
 
 Use an input sheet with a table of items, quantities, prices and stored line totals. Include a hidden row, an existing note, a protected formula column, a linked chart and a saved report. Keep an unknown extension on a separate object. Record the expected parts, relationships and untouched content.

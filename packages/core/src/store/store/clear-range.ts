@@ -37,6 +37,10 @@ import { refuse, type OpResult, type HistoryOp } from './ops.ts';
 import { withoutFittedHeight } from './format-range.ts';
 import { cellOrNestedHasFormula } from './calc.ts';
 import { rangeMasterBlocker, rangeMasterRef } from '../workbook/cell-formula.ts';
+import { countWork } from '../work-probe.ts';
+// Defined as `true` in the package build, so each work probe below is dead code there
+// (`work-probe.ts`).
+declare const __XLSX_SHIPPING__: true | undefined;
 
 /**
  * A range of cells as its 0-based, inclusive bounds: top row, left column, bottom row, and right
@@ -107,7 +111,9 @@ function blockedCells(index: SheetIndex): readonly CellEntry[] {
   const hit = blockedOf.get(index);
   if (hit) return hit;
   const found: CellEntry[] = [];
+  if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('blockedCellsBuilds');
   for (const e of index.cells.values()) {
+    if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('blockedCellsVisits');
     if (!clearsValue(e.el) && !holdsWrappedValue(e.el)) continue;
     if (cellChildBlocker('', formatCellRef(e), e.el)) found.push(e);
   }
@@ -140,8 +146,11 @@ function masterCells(index: SheetIndex): readonly CellEntry[] {
   const hit = mastersOf.get(index);
   if (hit) return hit;
   const found: CellEntry[] = [];
-  for (const e of index.cells.values())
+  if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('masterCellsBuilds');
+  for (const e of index.cells.values()) {
+    if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('masterCellsVisits');
     if (isSharedMaster(e.el) || rangeMasterBlocker(e.el)) found.push(e);
+  }
   mastersOf.set(index, found);
   return found;
 }

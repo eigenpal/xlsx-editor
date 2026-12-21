@@ -243,9 +243,11 @@ describe('the loopback host in memory', () => {
       headers: { 'content-type': 'text/plain' },
     });
     expect(typed.status).toBe(415);
-    expect((await h.request('POST', `/send?channel=${ch}&seq=1`, null, { raw: '{' })).status).toBe(
-      400
-    );
+    const invalid = await h.request('POST', `/send?channel=${ch}&seq=1`, null, { raw: '{' });
+    expect(invalid.status).toBe(400);
+    expect(invalid.headers['content-type']).toBe('application/json');
+    expect(invalid.headers['x-content-type-options']).toBe('nosniff');
+    expect(invalid.json()).toEqual({ ok: false, code: 'malformed' });
     await h.host.close();
   });
 

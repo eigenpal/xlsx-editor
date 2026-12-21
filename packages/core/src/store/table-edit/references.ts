@@ -76,13 +76,14 @@
 // Work: it reads the formulas that exist. A worksheet with no formula cell skips its cells
 // (`sheetMayHoldFormula`); otherwise it visits the cells that the sheet index holds. Text that
 // holds neither a table name, nor `[`, nor `INDIRECT` cannot name the table and is not
-// tokenized. A chart part is parsed once for each part object, inside the XML reader limits.
+// tokenized unless a pivot source needs the range of a defined name. A chart part is parsed once
+// for each part object, inside the XML reader limits.
 // This scan runs only for a table edit that changes or adds a name, a column or the table range,
 // never for a value edit.
 
 import { asciiFold } from '@eigenpal/ooxml-core';
 import { XML_HARD_MAX_BYTES } from '@eigenpal/ooxml-core';
-import { tokenizeFormula } from '../formula/tokenizer.ts';
+import { tokenizeFormula, type RefAxis } from '../formula/tokenizer.ts';
 import {
   contentTypeOf,
   decodeXml,
@@ -93,7 +94,8 @@ import {
 import { attr } from '../package/query.ts';
 import { parseXmlPart, type Element, type XmlPart } from '../package/tree.ts';
 import { NS } from '../package/namespaces.ts';
-import { cacheDefinitionOf, sheetsByStatedName, sourceSheetState } from '../pivot/pivot-cache.ts';
+import { cacheDefinitionOf, sourceSheetState } from '../pivot/pivot-cache.ts';
+import { a1Box } from '../pivot/pivot-lexical.ts';
 import { PIVOT_CONTENT_TYPES } from '../pivot/pivot-parts.ts';
 import { sheetMayHoldFormula } from '../store/calc.ts';
 import type { OpRejection } from '../store/ops.ts';
@@ -105,8 +107,8 @@ import type { StoredTableFormula } from '../workbook/table-types.ts';
 import { carrierReadings } from './carrier-text.ts';
 import { carriers } from './formula-carriers.ts';
 import { partRoot, wrappedSources } from './wrapped-content.ts';
-import { tableRange, workbookTables, type TableRange } from '../workbook/table-index.ts';
-import { workbookIndex } from '../workbook/workbook-index.ts';
+import { workbookTables, type TableRange } from '../workbook/table-index.ts';
+import { sheetNameKey, workbookIndex } from '../workbook/workbook-index.ts';
 import { decodeXstring } from '../workbook/xstring.ts';
 import { unlistedTableProblem } from './resolve.ts';
 import { itemNames, structuredItems, type SpecItem } from './structured-spec.ts';
@@ -552,6 +554,30 @@ const TEXT_ATTRIBUTES: Readonly<Record<string, string>> = Object.assign(Object.c
   hyperlink: 'location',
   cfvo: 'val',
 });
+/**
+ * A pivot source can use a defined name (x:definedName, CT_DefinedName, 18.2.5).
+ * A single A1 reference (18.17.2.3.1) can prove that its cells miss the table.
+ * A missing or relative axis has no fixed bounds. Keep complex and ambiguous names
+ * protected without evaluating the name or following chains of names.
+ */
+function namedRangeMayMeet(text: string, sheet: string, range: TableRange): boolean {
+  if (typeof __XLSX_SHIPPING__ === 'undefined') countValidationWork('referenceTokenized');
+  const read = tokenizeFormula(text.trim());
+  if (!read.ok || read.tokens.length !== 1) return true;
+  const token = read.tokens[0]!;
+  if (token.kind !== 'reference') return true;
+  if (token.sheet) {
+    if (token.sheet.book !== undefined || token.sheet.sheets.length !== 1) return true;
+    if (sheetNameKey(token.sheet.sheets[0]!) !== sheet) return false;
+  }
+  const meets = (a: RefAxis | undefined, b: RefAxis | undefined, lo: number, hi: number) =>
+    !a?.absolute ||
+    !b?.absolute ||
+    (Math.min(a.index, b.index) <= hi && Math.max(a.index, b.index) >= lo);
+  const { from, to = from } = token;
+  return meets(from.row, to.row, range[0], range[2]) && meets(from.col, to.col, range[1], range[3]);
+}
+
 /** The containers that name where such a formula is, and the words for them. */
 const SHEET_CONTAINERS = new Set([
   'conditionalFormatting',
@@ -588,7 +614,8 @@ export function tableReferenceRejection(
 
   // Defined names, also inside Markup Compatibility content (`formula-carriers.ts`).
   const book = xmlPartOf(pkg, index.mainPart)?.root;
-  for (const { el: d } of carriers(book, (e) => e.local === 'definedName')) {
+  const definitions = carriers(book, (e) => e.local === 'definedName');
+  for (const { el: d } of definitions) {
     const why = firstHit(carrierTexts(d), 'unknown', t);
     if (why) {
       const name = decodeXstring(attr(d, 'name') ?? '');
@@ -851,6 +878,37 @@ export function tableReferenceRejection(
   // Charts, pivot caches and slicer caches.
   const sheetState = sourceSheetState(pkg, index);
   const tableSheet = index.sheets.find((s) => s.partName === table.sheetPart);
+  const key = tableSheet && sheetNameKey(decodeXstring(tableSheet.name));
+  // Build this set only for a named source and at most once per edit. Check every
+  // possible binding, including sheet-local names and alternate branches.
+  let protectedNames: Set<string> | undefined;
+  const affectsColumns = (
+    name: string | undefined,
+    sheet: string | undefined,
+    ref: string | undefined
+  ) => {
+    if (change.kind !== 'columns' && change.kind !== 'column-name') return false;
+    if (name !== undefined) {
+      if (!protectedNames) {
+        protectedNames = new Set();
+        for (const { el } of definitions) {
+          const texts = carrierTexts(el);
+          if (
+            !texts?.length ||
+            key === undefined ||
+            texts.some((text) => namedRangeMayMeet(text, key, range))
+          )
+            protectedNames.add(fold(decodeXstring(attr(el, 'name') ?? '')));
+        }
+      }
+      if (protectedNames.has(fold(name))) return true;
+    }
+    // An omitted sheet cannot rule out a range on this worksheet.
+    if (sheet === undefined && ref === undefined) return false;
+    if (sheet && key !== undefined && sheetNameKey(sheet) !== key) return false;
+    const box = a1Box(ref);
+    return !box || rangesMeet(box, range);
+  };
   for (const [partName, part] of pkg.parts) {
     const type = contentTypeOf(pkg, partName);
     if (isChartType(type)) {
@@ -877,15 +935,7 @@ export function tableReferenceRejection(
           'a pivot table cache',
           `${partName}: the source is the table ${source.name}`
         );
-      const onSheet =
-        source.sheet !== undefined &&
-        tableSheet !== undefined &&
-        sheetsByStatedName(index, source.sheet).includes(tableSheet);
-      if (
-        (change.kind === 'columns' || change.kind === 'column-name') &&
-        onSheet &&
-        (!source.box || rangesMeet(source.box, range))
-      )
+      if (affectsColumns(source.name, source.sheet, source.ref))
         return refusal('a pivot table cache', `${partName}: the source range meets the table`);
       // Check wrapped worksheet sources and each consolidation range the same way.
       const wrapped = wrappedSources(part);
@@ -896,14 +946,7 @@ export function tableReferenceRejection(
             'a pivot table cache',
             `${partName}: a source names the table ${other.name}`
           );
-        const box = tableRange(other.ref);
-        if (
-          (change.kind === 'columns' || change.kind === 'column-name') &&
-          other.sheet !== undefined &&
-          tableSheet !== undefined &&
-          sheetsByStatedName(index, other.sheet).includes(tableSheet) &&
-          (!box || rangesMeet(box, range))
-        )
+        if (affectsColumns(other.name, other.sheet, other.ref))
           return refusal('a pivot table cache', `${partName}: a source range meets the table`);
       }
     } else if ((change.kind === 'remove' || change.kind === 'columns') && isSlicerCacheType(type))

@@ -27,7 +27,7 @@
 import { XML_HARD_MAX_BYTES } from '@eigenpal/ooxml-core';
 import { decodeXml, type PackagePart } from '../package/package.ts';
 import { NS } from '../package/namespaces.ts';
-import { attr } from '../package/query.ts';
+import { attr, child } from '../package/query.ts';
 import { parseXmlPart, type Element } from '../package/tree.ts';
 import { xstringAttr } from '../pivot/pivot-lexical.ts';
 import { carriers } from './formula-carriers.ts';
@@ -50,11 +50,13 @@ function wrapped(
     for (const f of found) if (!f.container) out.push(f.el);
   };
   // The children of the root in another namespace: `mc:AlternateContent`, a wrapper element.
-  keep(carriers(root, accept, OUTSIDE, isX, OUTSIDE));
+  // A foreign wrapper can have the local name of a worksheet container (Part 3, 7.3).
+  const outside = (e: Element) => isX(e) && OUTSIDE.has(e.local);
+  keep(carriers(root, accept, outside, isX, OUTSIDE));
   if (list !== undefined)
     for (const n of root.children)
       if (n.type === 'element' && isX(n, list))
-        keep(carriers(n, accept, OUTSIDE, skipItem, OUTSIDE));
+        keep(carriers(n, accept, outside, skipItem, OUTSIDE));
   return out;
 }
 
@@ -68,7 +70,7 @@ export function wrappedFilters(root: Element): (string | undefined)[] {
   return wrapped(root, (e) => isX(e, 'autoFilter')).map((e) => attr(e, 'ref'));
 }
 
-/** A wrapped worksheet source or a consolidation range. */
+/** An additional worksheet source or a consolidation range. */
 export interface WrappedSource {
   readonly name: string | undefined;
   readonly sheet: string | undefined;
@@ -95,12 +97,17 @@ export function wrappedSources(part: PackagePart): readonly WrappedSource[] | un
   const kept = sources.get(part);
   if (kept !== undefined) return kept ?? undefined;
   const root = partRoot(part);
+  // CT_PivotCacheDefinition (18.10.1.67) permits one x:cacheSource (CT_CacheSource,
+  // 18.10.1.7). Only its first direct x:worksheetSource is in the plain reader.
+  // Check the rest even if the part repeats a source or its parent.
+  const plain = child(child(root, 'x:cacheSource'), 'x:worksheetSource');
   const found = root
     ? wrapped(
         root,
         (e) => isX(e, 'worksheetSource') || isX(e, 'rangeSet'),
         'cacheSource',
-        (e) => isX(e) && e.local !== 'consolidation'
+        (e) =>
+          e === plain || (isX(e) && e.local !== 'consolidation' && e.local !== 'worksheetSource')
       ).map((e) => ({
         name: xstringAttr(e, 'name'),
         sheet: xstringAttr(e, 'sheet'),

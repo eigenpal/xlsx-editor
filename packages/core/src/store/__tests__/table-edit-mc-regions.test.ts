@@ -59,7 +59,19 @@ const create = (ref = 'A1:B2'): WorkbookOp => ({
 const merges = (ref: string) => `<mergeCells count="1"><mergeCell ref="${ref}"/></mergeCells>`;
 const filter = (ref: string) => `<autoFilter ref="${ref}"/>`;
 
+// mc:ProcessContent (ECMA-376 Part 3, 7.3) identifies a wrapper by namespace and local name.
+function foreign(local: string, child: string): string {
+  return `<fo:${local} xmlns:fo="${OPT}" xmlns:mc="${MC}" mc:Ignorable="fo" mc:ProcessContent="fo:${local}">${child}</fo:${local}>`;
+}
+
 describe('a wrapped merged range or sheet filter', () => {
+  test('a foreign wrapper can share a local name with a worksheet container', () => {
+    for (const local of ['extLst', 'sheetData', 'customSheetView']) {
+      expect(outcome(withContent(foreign(local, merges('B2:C2'))), create())).toBe('table-overlap');
+      expect(outcome(withContent(foreign(local, filter('A1:B2'))), create())).toBe('table-overlap');
+    }
+  });
+
   test('the plain ones refuse', () => {
     expect(outcome(withContent(merges('B2:C2')), create())).toBe('table-overlap');
     expect(outcome(withContent(filter('A1:B2')), create())).toBe('table-overlap');
@@ -139,8 +151,16 @@ describe('pivot cache sources', () => {
     return saveXlsx(store.package);
   })();
   /** The workbook with `source` in place of the `x:cacheSource` of the cache. */
-  const withSource = (source: string): XlsxPackage => {
+  const withSource = (source: string, { names = '' }: { names?: string } = {}): XlsxPackage => {
     const files = unzipSync(base);
+    const book = 'xl/workbook.xml';
+    if (names)
+      files[book] = strToU8(
+        strFromU8(files[book]!).replace(
+          '</sheets>',
+          () => `</sheets><definedNames>${names}</definedNames>`
+        )
+      );
     const text = strFromU8(files[CACHE]!);
     const next = text.replace(/<cacheSource[^>]*>[\s\S]*?<\/cacheSource>/, source);
     expect(next).not.toBe(text);
@@ -177,6 +197,88 @@ describe('pivot cache sources', () => {
   // x:rangeSet (CT_RangeSet, ECMA-376 Part 1, 18.10.1.79) can name a table or a cell range.
   const overlap = '<rangeSet sheet="Data" ref="A1:C2"/>';
   const apart = '<rangeSet sheet="Data" ref="G1:I3"/>';
+
+  test('a foreign wrapper keeps the ranges it contains in the check', () => {
+    for (const local of ['extLst', 'sheetData', 'customSheetView']) {
+      expect(outcome(withSource(rangeSets(foreign(local, overlap))), renameColumn)).toBe(
+        'table-reference'
+      );
+      expect(outcome(withSource(rangeSets(foreign(local, apart))), renameColumn)).toBe('ok');
+    }
+  });
+
+  test('an extension inside a real extension list does not supply a cache source', () => {
+    const extension = `<extLst><ext uri="urn:test">${foreign('extLst', overlap)}</ext></extLst>`;
+    const source = cacheSource(WRAPS['mc:Fallback only']!(extension));
+    expect(outcome(withSource(source), renameColumn)).toBe('ok');
+  });
+
+  test('a range without a sheet can refer to the edited worksheet', () => {
+    for (const form of [
+      (ref: string) => cacheSource(`<worksheetSource ref="${ref}"/>`),
+      (ref: string) => rangeSets(`<rangeSet ref="${ref}"/>`),
+      (ref: string) => cacheSource(WRAPS['both branches']!(`<worksheetSource ref="${ref}"/>`)),
+    ]) {
+      expect(outcome(withSource(form('A1:C2')), renameColumn)).toBe('table-reference');
+      expect(outcome(withSource(form('G1:I4')), renameColumn)).toBe('ok');
+      expect(outcome(withSource(form('A1:C2')), rename())).toBe('ok');
+    }
+  });
+
+  // A pivot source can name x:definedName (CT_DefinedName, ECMA-376 Part 1, 18.2.5).
+  const definitions =
+    '<definedName name="Regions">Data!$A$1:$C$4</definedName>' +
+    '<definedName name="OtherRegions">Report!$A$1:$C$4</definedName>' +
+    '<definedName name="Far">Data!$H$1:$H$4</definedName>';
+  for (const [kind, form] of Object.entries({
+    worksheet: (name: string) => cacheSource(named(name)),
+    wrapped: (name: string) => cacheSource(WRAPS['both branches']!(named(name))),
+    consolidation: (name: string) => rangeSets(`<rangeSet name="${name}"/>`),
+  })) {
+    test(`a ${kind} source checks the range of its defined name`, () => {
+      const source = form('r_x0065_GIONS');
+      const pkg = withSource(source, { names: definitions });
+      expect(outcome(pkg, renameColumn)).toBe('table-reference');
+      expect(outcome(pkg, rename())).toBe('ok');
+      expect(outcome(withSource(form('Far'), { names: definitions }), renameColumn)).toBe('ok');
+      expect(outcome(withSource(form('OtherRegions'), { names: definitions }), renameColumn)).toBe(
+        'ok'
+      );
+      const alternate = WRAPS['mc:Fallback only']!(
+        `<definedName name="R_x0065_gions" localSheetId="0">'D_x0061_ta'!$B$2</definedName>`
+      );
+      expect(outcome(withSource(source, { names: alternate }), renameColumn)).toBe(
+        'table-reference'
+      );
+      const scoped = '<definedName name="Regions" localSheetId="1">Report!$D$1</definedName>';
+      expect(outcome(withSource(source, { names: scoped + definitions }), renameColumn)).toBe(
+        'table-reference'
+      );
+      const alias = '<definedName name="Chosen">Regions</definedName>';
+      expect(
+        outcome(withSource(form('Chosen'), { names: definitions + alias }), renameColumn)
+      ).toBe('table-reference');
+    });
+  }
+
+  // CT_PivotCacheDefinition (18.10.1.67) permits one x:cacheSource (CT_CacheSource,
+  // 18.10.1.7). Check additional sources in malformed input in either order.
+  const repeated = (item: string) => {
+    const other = '<worksheetSource sheet="Report" ref="A1:C2"/>';
+    return [
+      cacheSource(other + item),
+      cacheSource(item + other),
+      cacheSource(other) + cacheSource(item),
+      cacheSource(item) + cacheSource(other),
+    ];
+  };
+  test('a second worksheet source can refer to the same table or its headings', () => {
+    for (const source of repeated(ranged('A1:C2')))
+      expect(outcome(withSource(source), renameColumn)).toBe('table-reference');
+    for (const source of repeated(named('SalesSource')))
+      expect(outcome(withSource(source), rename())).toBe('table-reference');
+  });
+
   test('a column change checks every consolidation range on the sheet', () => {
     const pkg = withSource(rangeSets(apart + overlap));
     expect(outcome(pkg, renameColumn)).toBe('table-reference');

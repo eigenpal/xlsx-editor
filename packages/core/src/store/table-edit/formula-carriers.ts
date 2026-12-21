@@ -24,19 +24,21 @@ export interface Carrier {
 
 /**
  * Each element under `root` that `accept` takes, in document order, with its container: the
- * nearest element at or above it whose local name is in `containers`, or the outermost one whose
+ * nearest element at or above it that matches `containers`, or the outermost such element whose
  * local name is in `sticky`. Each element read counts as `referenceElements` when `counted`.
  */
 export function carriers(
   root: Element | undefined,
   accept: (el: Element) => boolean,
-  containers: ReadonlySet<string> = new Set(),
+  containers: ReadonlySet<string> | ((el: Element) => boolean) = new Set(),
   skip: (el: Element) => boolean = () => false,
   sticky: ReadonlySet<string> = new Set(),
   counted = true
 ): Carrier[] {
   const out: Carrier[] = [];
   if (!root) return out;
+  const isContainer =
+    typeof containers === 'function' ? containers : (el: Element) => containers.has(el.local);
   const stack: [Element, Element | undefined][] = [];
   for (let i = root.children.length - 1; i >= 0; i -= 1) {
     const n = root.children[i]!;
@@ -47,8 +49,7 @@ export function carriers(
     if (typeof __XLSX_SHIPPING__ === 'undefined' && counted)
       countValidationWork('referenceElements');
     // A sticky container (an extension list) stays the container of everything inside it.
-    const container =
-      above && sticky.has(above.local) ? above : containers.has(el.local) ? el : above;
+    const container = above && sticky.has(above.local) ? above : isContainer(el) ? el : above;
     if (accept(el)) out.push({ el, container });
     for (let i = el.children.length - 1; i >= 0; i -= 1) {
       const n = el.children[i]!;

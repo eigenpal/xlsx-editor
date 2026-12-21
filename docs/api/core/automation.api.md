@@ -455,6 +455,12 @@ interface OpRejection {
     | 'grid-full'
     /** The ops were prepared against a revision that is no longer the current one. */
     | 'stale-revision'
+    /**
+    * Only a new transaction can return this refusal. Its estimated entry charge exceeds
+    * `historyByteLimit` for the initial write or a future undo or redo of that write.
+    * The workbook and previous history stay unchanged.
+    */
+    | 'history-limit'
     /** A sheet name that is empty, too long, or holds a character that a sheet name cannot. */
     | 'sheet-name-invalid'
     /** A sheet name that another sheet has, compared without case. */

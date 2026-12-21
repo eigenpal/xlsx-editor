@@ -1,14 +1,7 @@
-// The typed ops: the only way a transaction changes the package (design D2).
-//
-// Ops express intent, never shared-part indexes. An op names a sheet by name and a cell by its
-// A1 reference against the revision it applies to, and carries a value or a format patch. The
-// store resolves or appends the shared string and the style records when it applies the op.
-// Every op returns the ops that restore the content it replaced (its inverse), so undo is a new
-// transaction of inverse ops, never a whole-tree snapshot.
-//
-// A transaction can need side effects that no op names: the stale flag of design D3 and the
-// dropped calculation chain of design D5 (`calc.ts`). `applyOps` adds them as ops of their own,
-// in the same transaction, with no inverse, so they stay outside the undo history.
+// Only typed ops change a package (design D2). A cell op uses the sheet name and A1 reference
+// at its base revision. The store resolves shared strings and styles and returns inverse ops
+// for undo. In the same transaction, `applyOps` sets the stale flag (D3) and drops the
+// calculation chain (D5, `calc.ts`) as needed. These effects have no inverse.
 
 import type { Element, XmlPart } from '../package/tree.ts';
 import type { XlsxPackage } from '../package/package.ts';
@@ -18,11 +11,10 @@ import { parseCellRef, MAX_ROWS } from '../cell-ref.ts';
 import { cellKey, sheetIndex } from '../workbook/sheet-index.ts';
 import { inheritedFormat } from '../workbook/inherited-format.ts';
 import { styleLists, workbookIndex } from '../workbook/workbook-index.ts';
-import { readFormulaInput } from '../formula/format.ts';
+import { readFormulaInput, type FormulaWriteProblem } from '../formula/format.ts';
 import { formulaScope } from '../formula/references.ts';
 import { protectionChecks, firstLock } from './sheet-protection.ts';
 import { encodeXstring } from '../workbook/xstring.ts';
-import type { FormulaWriteProblem } from '../formula/format.ts';
 import {
   cellOrNestedHasFormula,
   rowChange,
@@ -476,6 +468,12 @@ export interface OpRejection {
     | 'grid-full'
     /** The ops were prepared against a revision that is no longer the current one. */
     | 'stale-revision'
+    /**
+     * Only a new transaction can return this refusal. Its estimated entry charge exceeds
+     * `historyByteLimit` for the initial write or a future undo or redo of that write.
+     * The workbook and previous history stay unchanged.
+     */
+    | 'history-limit'
     /** A sheet name that is empty, too long, or holds a character that a sheet name cannot. */
     | 'sheet-name-invalid'
     /** A sheet name that another sheet has, compared without case. */

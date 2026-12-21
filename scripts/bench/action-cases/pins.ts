@@ -25,6 +25,10 @@
 // The formula scan visits eight surrounding elements, then the row and three pairs of
 // cell and value elements for each data row. The layout variant adds 30 pairs, a drawing,
 // 21 merge elements and three rule elements. The scan skips text inside inline strings.
+// An undo or a redo charges the entry that it moves by the undo walk only (`inverseCharge` with
+// `undoOnly`): the moved entry holds its undo charge. For one cell of a grid row, that is 4
+// nodes and 18 slots. An edit of one cell pairs the old cell with the one new cell and reads no
+// key, so each walk counts the lists that it reads and the pass over each new list only.
 
 import type { ActionName } from './cases.ts';
 import type { ActionWork } from './harness.ts';
@@ -85,6 +89,8 @@ export const GRID_500: CasePins = {
     structureSheetVisits: 1,
     childListCopies: 3,
     childNodesCopied: 509,
+    historyChargeNodes: 8,
+    historyChargeSlots: 32,
     rowDeltaRecords: 1,
     rowDeltaChanges: 1,
     sheetIndexDeltas: 1,
@@ -124,6 +130,8 @@ export const GRID_500: CasePins = {
     structureSheetVisits: 1,
     childListCopies: 3,
     childNodesCopied: 509,
+    historyChargeNodes: 8,
+    historyChargeSlots: 36,
     rowDeltaRecords: 1,
     rowDeltaChanges: 1,
     sheetIndexDeltas: 1,
@@ -169,6 +177,8 @@ export const GRID_500: CasePins = {
     structureSheetVisits: 1,
     childListCopies: 2,
     childNodesCopied: 506,
+    historyChargeNodes: 4,
+    historyChargeSlots: 18,
     rowDeltaRecords: 1,
     rowDeltaChanges: 1,
     sheetIndexDeltas: 1,
@@ -206,6 +216,8 @@ export const GRID_500: CasePins = {
     structureSheetVisits: 1,
     childListCopies: 2,
     childNodesCopied: 506,
+    historyChargeNodes: 4,
+    historyChargeSlots: 18,
     rowDeltaRecords: 1,
     rowDeltaChanges: 1,
     sheetIndexDeltas: 1,
@@ -310,6 +322,7 @@ export const FORMULAS: CasePins = {
     workbookFormulaChecks: 0,
     formulaScans: 0,
     columnSetCells: 10,
+    historyChargeSlots: 44,
   },
   commitText: {
     ...GRID_500.commitText,
@@ -328,6 +341,7 @@ export const FORMULAS: CasePins = {
     workbookFormulaChecks: 0,
     formulaScans: 0,
     columnSetCells: 10,
+    historyChargeSlots: 48,
   },
   select: {
     ...GRID_500.select,
@@ -353,6 +367,7 @@ export const FORMULAS: CasePins = {
     workbookFormulaChecks: 0,
     formulaScans: 0,
     columnSetCells: 10,
+    historyChargeSlots: 24,
   },
   redo: {
     ...GRID_500.redo,
@@ -370,6 +385,7 @@ export const FORMULAS: CasePins = {
     workbookFormulaChecks: 0,
     formulaScans: 0,
     columnSetCells: 10,
+    historyChargeSlots: 24,
   },
   refusal: {
     layoutLooked: 201,
@@ -417,6 +433,8 @@ export const FORMULAS: CasePins = {
     touchedDeltaMisses: 1,
     rowAxisBuilds: 1,
     rowAxisFallbacks: 1,
+    historyChargeNodes: 3503,
+    historyChargeSlots: 24021,
   },
 };
 
@@ -458,6 +476,7 @@ export const LAYOUT: CasePins = {
     sortedKeysEntries: 0,
     childNodesCopied: 514,
     columnSetCells: 10,
+    historyChargeSlots: 44,
   },
   commitText: {
     ...GRID_500.commitText,

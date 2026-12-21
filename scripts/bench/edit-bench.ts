@@ -49,7 +49,8 @@
 // - The p95 is the sample at rank `ceil(0.95 n)` (`p95` in `measure.ts`), as in DOCX Editor's
 //   bench at 1c9b6a29b, so both benches of this repository use one rank. PPTX Editor's bench
 //   takes the sample after it, `floor(0.95 n) + 1`, so at 40 runs it gives the 39th sample, not
-//   the 38th.
+//   the 38th. A p95 needs 20 timed runs (`MIN_SAMPLES` in `action-report/limits.ts`): with fewer,
+//   and for the open, which runs once, it is null, and the table labels it insufficient.
 // - Each timed run of a step must do the same work, as in DOCX Editor's bench: a run that does
 //   other work stops the bench. Each commit must write its value, as DOCX Editor's bench checks
 //   that each edit commits. The commits stay inside the rows of the data, and each one writes a
@@ -76,6 +77,7 @@ import { dirname, join } from 'node:path';
 import { Window } from 'happy-dom';
 import { createXlsxEditor, flushEditor } from '../../packages/core/src/editor/create-editor.ts';
 import { names, positive, readFlags, stopOnUsageError, UsageError } from './args.ts';
+import { MIN_SAMPLES } from './action-report/limits.ts';
 import { median, p95, WORKBOOKS, type WorkbookName } from './measure.ts';
 import { rowHeightTestRecorder } from '../../packages/core/src/layout/row-height.ts';
 import { sheetIndexTestRecorder } from '../../packages/core/src/store/workbook/sheet-index.ts';
@@ -148,7 +150,10 @@ function parseArgs(argv: readonly string[]): Args | undefined {
 
 interface Timing {
   medianMs: number;
-  p95Ms: number;
+  /** Null with fewer than 20 samples: insufficient. */
+  p95Ms: number | null;
+  /** The timed samples. */
+  samples: number;
 }
 
 /** The work of one step, the same in each timed run. */
@@ -170,7 +175,11 @@ export interface ScenarioResult {
   perOperation: Counters;
 }
 
-const timing = (xs: readonly number[]): Timing => ({ medianMs: median(xs), p95Ms: p95(xs) });
+const timing = (xs: readonly number[]): Timing => ({
+  medianMs: median(xs),
+  p95Ms: p95(xs),
+  samples: xs.length,
+});
 
 /** The substitute font that the tests use, from the packaged fonts. */
 function substituteFont() {
@@ -387,7 +396,7 @@ async function steps(
     {
       name: 'open',
       ...subject,
-      total: { medianMs: openMs, p95Ms: openMs },
+      total: timing([openMs]),
       perOperation: counters(),
     },
   ];
@@ -671,7 +680,8 @@ function readReport(file: string): Report {
 
 const signed = (n: number, digits = 0): string => `${n >= 0 ? '+' : ''}${n.toFixed(digits)}`;
 
-const fmt = (t: Timing): string => `${t.medianMs.toFixed(2)} / ${t.p95Ms.toFixed(2)}`;
+const fmt = (t: Timing): string =>
+  `${t.medianMs.toFixed(2)} / ${t.p95Ms === null ? `insufficient (${t.samples} of ${MIN_SAMPLES.p95} samples)` : t.p95Ms.toFixed(2)}`;
 
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));

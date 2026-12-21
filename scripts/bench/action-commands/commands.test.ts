@@ -76,8 +76,19 @@ describe('command work', () => {
     expect(grows(small, large, 'paste')).toEqual(scans());
     expect(large.staleCommit!.rowsCached + large.paste!.rowsCached).toBe(0);
     // Undo and redo of a structural edit build nothing again, but no row delta reaches the
-    // restored revision, so the touched part check reads every row.
-    expect(grows(small, large, 'undo')).toEqual(['touchedRowVisits', 'touchedChangedRows']);
+    // restored revision, so the touched part check reads every row. The charge of the moved
+    // history entry reads the rows that the undo numbers again, which its inverse holds, and the
+    // slots of the row list (`store/store/history-charge.ts`): the same rows that the undo writes.
+    expect(grows(small, large, 'undo')).toEqual(
+      actionCounterNames().filter((n) =>
+        [
+          'touchedRowVisits',
+          'touchedChangedRows',
+          'historyChargeNodes',
+          'historyChargeSlots',
+        ].includes(n)
+      )
+    );
     // A refused command and a save do no work that grows with the rows.
     for (const command of ['lockedValue', 'lockedWidth', 'lockedInsert'] as const)
       expect({ command, grows: grows(small, large, command) }).toEqual({ command, grows: [] });

@@ -37,6 +37,13 @@
 // - `undo` and `redo` restore part revisions that the caches still hold: no index build and no
 //   row measure. No row delta reaches the restored revision of a structural edit
 //   (`touchedDeltaMisses`), so they still read every row in the touched part check.
+// - `undo`, `redo`, `formulaUndo` and `formulaRedo` charge the entry that they move by its undo
+//   walk only (`inverseCharge` with `undoOnly`): the moved entry holds its undo charge. For
+//   `commands.formulas.500`, `undo` and `redo` read 1682 nodes and 11598 slots each, half of the
+//   23196 slots of `insertRows`, which charges both directions; `formulaUndo` reads 4 nodes and
+//   16 slots, and `formulaRedo` 1 node and 9 slots.
+// - The history charge skips key reads for one old child and one new child.
+//   It also skips them for up to eight pending old children with no new child.
 // - The three refused commands on the protected sheet do no store or cache work. The window
 //   lays out once, to show the refusal.
 // - `save` includes the layout of the visible window after the command. Serialization and
@@ -80,6 +87,7 @@ const GRID_500: CommandPins = {
     childListCopies: 3,
     childNodesCopied: 509,
     columnSetCells: 6,
+    historyChargeSlots: 32,
   },
   formulaInsert: {
     ...FORMULAS_500.formulaInsert,
@@ -99,6 +107,7 @@ const GRID_500: CommandPins = {
     workbookFormulaChecks: 1,
     formulaScanElements: 16,
     columnSetCells: 7,
+    historyChargeSlots: 20,
   },
   formulaUndo: {
     ...FORMULAS_500.formulaUndo,
@@ -115,6 +124,7 @@ const GRID_500: CommandPins = {
     sortedKeysEntries: 0,
     formulaScanElements: 16,
     columnSetCells: 7,
+    historyChargeSlots: 13,
   },
   formulaRedo: {
     ...FORMULAS_500.formulaRedo,
@@ -131,6 +141,7 @@ const GRID_500: CommandPins = {
     sortedKeysEntries: 0,
     columnSetCells: 7,
     formulaScanElements: 16,
+    historyChargeSlots: 7,
   },
   textInsert: {
     ...FORMULAS_500.textInsert,
@@ -147,6 +158,7 @@ const GRID_500: CommandPins = {
     sortedKeysEntries: 0,
     childNodesCopied: 509,
     columnSetCells: 6,
+    historyChargeSlots: 36,
   },
   paste: {
     ...FORMULAS_500.paste,
@@ -162,6 +174,7 @@ const GRID_500: CommandPins = {
     sheetFactsVisits: 0,
     sortedKeysEntries: 0,
     columnSetCells: 18,
+    historyChargeSlots: 162,
   },
   clear: {
     ...FORMULAS_500.clear,
@@ -177,6 +190,7 @@ const GRID_500: CommandPins = {
     sheetFactsVisits: 0,
     sortedKeysEntries: 0,
     columnSetCells: 12,
+    historyChargeSlots: 45,
   },
   font: {
     ...FORMULAS_500.font,
@@ -193,6 +207,7 @@ const GRID_500: CommandPins = {
     sortedKeysEntries: 0,
     columnSetCells: 8,
     formulaScanElements: 18,
+    historyChargeSlots: 123,
   },
   columnWidth: {
     ...FORMULAS_500.columnWidth,
@@ -223,6 +238,8 @@ const GRID_500: CommandPins = {
     sheetFactsVisits: 0,
     sortedKeysEntries: 0,
     columnSetCells: 1495,
+    historyChargeNodes: 3006,
+    historyChargeSlots: 26034,
   },
   deleteColumns: {
     ...FORMULAS_500.deleteColumns,
@@ -239,6 +256,8 @@ const GRID_500: CommandPins = {
     sheetFactsVisits: 0,
     sortedKeysEntries: 0,
     columnSetCells: 1495,
+    historyChargeNodes: 3006,
+    historyChargeSlots: 26034,
   },
   insertRows: {
     ...FORMULAS_500.insertRows,
@@ -255,6 +274,8 @@ const GRID_500: CommandPins = {
     sheetFactsVisits: 0,
     sortedKeysEntries: 0,
     columnSetCells: 1495,
+    historyChargeNodes: 1924,
+    historyChargeSlots: 15996,
   },
   undo: {
     ...FORMULAS_500.undo,
@@ -263,6 +284,8 @@ const GRID_500: CommandPins = {
     layoutSearchSteps: 155,
     layoutKeySteps: 116,
     layoutRuleChecks: 123,
+    historyChargeNodes: 962,
+    historyChargeSlots: 7998,
   },
   redo: {
     ...FORMULAS_500.redo,
@@ -271,6 +294,8 @@ const GRID_500: CommandPins = {
     layoutSearchSteps: 151,
     layoutKeySteps: 113,
     layoutRuleChecks: 113,
+    historyChargeNodes: 962,
+    historyChargeSlots: 7998,
   },
   deleteRows: {
     ...FORMULAS_500.deleteRows,
@@ -287,6 +312,8 @@ const GRID_500: CommandPins = {
     sheetFactsVisits: 0,
     sortedKeysEntries: 0,
     columnSetCells: 1495,
+    historyChargeNodes: 1924,
+    historyChargeSlots: 15996,
   },
   lockedValue: FORMULAS_500.lockedValue,
   lockedWidth: FORMULAS_500.lockedWidth,
@@ -410,6 +437,8 @@ const FORMULAS_2000: CommandPins = {
     touchedRowVisits: 6000,
     touchedChangedRows: 2000,
     columnSetCells: 7995,
+    historyChargeNodes: 24006,
+    historyChargeSlots: 180064,
   },
   deleteColumns: {
     ...FORMULAS_500.deleteColumns,
@@ -425,6 +454,8 @@ const FORMULAS_2000: CommandPins = {
     touchedRowVisits: 6000,
     touchedChangedRows: 2000,
     columnSetCells: 7995,
+    historyChargeNodes: 24006,
+    historyChargeSlots: 180064,
   },
   insertRows: {
     ...FORMULAS_500.insertRows,
@@ -441,18 +472,24 @@ const FORMULAS_2000: CommandPins = {
     touchedRowVisits: 6000,
     touchedChangedRows: 990,
     columnSetCells: 7995,
+    historyChargeNodes: 13864,
+    historyChargeSlots: 95196,
   },
   undo: {
     ...FORMULAS_500.undo,
     layoutSearchSteps: 194,
     touchedRowVisits: 6000,
     touchedChangedRows: 990,
+    historyChargeNodes: 6932,
+    historyChargeSlots: 47598,
   },
   redo: {
     ...FORMULAS_500.redo,
     layoutSearchSteps: 189,
     touchedRowVisits: 6000,
     touchedChangedRows: 990,
+    historyChargeNodes: 6932,
+    historyChargeSlots: 47598,
   },
   deleteRows: {
     ...FORMULAS_500.deleteRows,
@@ -469,6 +506,8 @@ const FORMULAS_2000: CommandPins = {
     touchedRowVisits: 6000,
     touchedChangedRows: 990,
     columnSetCells: 7995,
+    historyChargeNodes: 13864,
+    historyChargeSlots: 95196,
   },
   lockedValue: FORMULAS_500.lockedValue,
   lockedWidth: FORMULAS_500.lockedWidth,
@@ -512,6 +551,7 @@ const WRAP_500: CommandPins = {
     sortedKeysEntries: 0,
     childNodesCopied: 515,
     columnSetCells: 10,
+    historyChargeSlots: 44,
   },
   formulaInsert: {
     ...FORMULAS_500.formulaInsert,
@@ -529,6 +569,7 @@ const WRAP_500: CommandPins = {
     sortedKeysEntries: 0,
     childNodesCopied: 511,
     columnSetCells: 11,
+    historyChargeSlots: 30,
   },
   formulaUndo: {
     ...FORMULAS_500.formulaUndo,
@@ -547,6 +588,7 @@ const WRAP_500: CommandPins = {
     sortedKeysEntries: 0,
     rowsMeasured: 1,
     columnSetCells: 11,
+    historyChargeSlots: 19,
   },
   formulaRedo: {
     ...FORMULAS_500.formulaRedo,
@@ -565,6 +607,7 @@ const WRAP_500: CommandPins = {
     sortedKeysEntries: 0,
     rowsMeasured: 1,
     columnSetCells: 11,
+    historyChargeSlots: 11,
   },
   textInsert: {
     ...FORMULAS_500.textInsert,
@@ -614,6 +657,8 @@ const WRAP_500: CommandPins = {
     sheetFactsVisits: 0,
     sortedKeysEntries: 0,
     columnSetCells: 12,
+    historyChargeNodes: 18,
+    historyChargeSlots: 150,
   },
   columnWidth: {
     ...FORMULAS_500.columnWidth,
@@ -644,6 +689,8 @@ const WRAP_500: CommandPins = {
     sheetFactsVisits: 0,
     sortedKeysEntries: 0,
     columnSetCells: 2005,
+    historyChargeNodes: 6024,
+    historyChargeSlots: 45274,
   },
   deleteColumns: {
     ...FORMULAS_500.deleteColumns,
@@ -660,6 +707,8 @@ const WRAP_500: CommandPins = {
     sheetFactsVisits: 0,
     sortedKeysEntries: 0,
     columnSetCells: 2005,
+    historyChargeNodes: 6024,
+    historyChargeSlots: 45274,
   },
   insertRows: {
     ...FORMULAS_500.insertRows,
@@ -678,6 +727,8 @@ const WRAP_500: CommandPins = {
     sheetFactsVisits: 0,
     sortedKeysEntries: 0,
     columnSetCells: 2005,
+    historyChargeNodes: 3372,
+    historyChargeSlots: 23284,
   },
   undo: {
     ...FORMULAS_500.undo,
@@ -687,6 +738,8 @@ const WRAP_500: CommandPins = {
     layoutSearchSteps: 179,
     layoutKeySteps: 144,
     layoutRuleChecks: 151,
+    historyChargeNodes: 1686,
+    historyChargeSlots: 11642,
   },
   redo: {
     ...FORMULAS_500.redo,
@@ -696,6 +749,8 @@ const WRAP_500: CommandPins = {
     layoutSearchSteps: 174,
     layoutKeySteps: 140,
     layoutRuleChecks: 140,
+    historyChargeNodes: 1686,
+    historyChargeSlots: 11642,
   },
   deleteRows: {
     ...FORMULAS_500.deleteRows,
@@ -714,6 +769,8 @@ const WRAP_500: CommandPins = {
     sheetFactsVisits: 0,
     sortedKeysEntries: 0,
     columnSetCells: 2005,
+    historyChargeNodes: 3372,
+    historyChargeSlots: 23284,
   },
   lockedValue: FORMULAS_500.lockedValue,
   lockedWidth: FORMULAS_500.lockedWidth,

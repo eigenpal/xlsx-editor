@@ -25,7 +25,7 @@ export interface PreparePort {
     content: string,
     observation?: { job: number | null }
   ): SubmitResult;
-  cancel(session: number, request: number): void;
+  cancel(session: number, request: number, reason?: 'client' | 'preempted'): void;
 }
 
 type Answer = Parameters<NonNullable<CommandSink['reply']>>[0];

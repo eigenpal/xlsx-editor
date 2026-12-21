@@ -19,15 +19,12 @@ import { inputDigest } from '../supervisor/observe.ts';
 import { faultControls } from './faults.ts';
 import { changedFamilies, currentDigests, HARNESS_FILES } from './harness.ts';
 import { ADDED_HARNESS_FILES } from './added-harness.ts';
-import {
-  FIXED_SUBJECTS,
-  subjectProblems,
-  UPDATE_HARNESS_FILES,
-  loadedUpdateDigest,
-  updateDigest,
-} from './revision-checks.ts';
+import { FIXED_SUBJECTS, subjectProblems } from './calculation-sites.ts';
+import { UPDATE_HARNESS_FILES, loadedUpdateDigest, updateDigest } from './revision-checks.ts';
+import { HOST, JOIN, SESSION } from './calculation-sites.ts';
+import { SIGNAL_HARNESS_FILES, signalFaults } from './calculation-checks.ts';
 import { withoutSavePath } from '../workbook-save/subjects.ts';
-import { runChecks, type CheckResult } from './index.ts';
+import { runChecks, type CheckResult } from './session-checks.ts';
 import { READ_CASES } from './read-checks.ts';
 import { UPLOAD_CASES } from './upload-checks.ts';
 import { buildXlsx } from '../../../fixtures/builder.ts';
@@ -154,6 +151,25 @@ describe('records', () => {
       const states = full.records.filter((r) => r.subject.id === id).map((r) => r.state);
       expect([...new Set(states)].sort()).toEqual(['active', 'disposed', 'inactive', 'reopened']);
     }
+  });
+
+  test('each calculation cancellation site has all four states and rejects a missing stop', async () => {
+    for (const id of [SESSION, HOST, JOIN]) {
+      const mine = full.records.filter((r) => r.subject.id === id);
+      expect(mine.map((r) => r.state)).toEqual([
+        'active',
+        'active',
+        'inactive',
+        'reopened',
+        'disposed',
+        'inactive',
+      ]);
+      expect(mine.every((r) => r.actual === r.expected)).toBe(true);
+    }
+    expect(await signalFaults()).toEqual([
+      { control: 'skip-calculation-close', detected: true },
+      { control: 'skip-calculation-abort', detected: true },
+    ]);
   });
 
   test('each reflective call site has a positive and a control with another outcome', () => {
@@ -305,6 +321,7 @@ describe('harness identity', () => {
       ...Object.values(HARNESS_FILES).flat(),
       ...Object.values(ADDED_HARNESS_FILES).flat(),
       ...UPDATE_HARNESS_FILES,
+      ...SIGNAL_HARNESS_FILES,
     ]);
     const own = readdirSync(import.meta.dir).filter(
       (n) => n.endsWith('.ts') && !n.endsWith('.test.ts') && n !== 'index.ts'

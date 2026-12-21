@@ -92,7 +92,8 @@ export async function inspectReads(root: string, options: Options) {
     // worker checks even when the editor bindings need no browser dispatch.
     const { runChecks: isolation } = await import('../action-owners/isolation/index.ts');
     const { runChecks: supervisor } = await import('../action-owners/supervisor/index.ts');
-    const { runChecks: workbookRead } = await import('../action-owners/workbook-read/index.ts');
+    const { runChecks: workbookRead } =
+      await import('../action-owners/workbook-read/session-checks.ts');
     const { runChecks: workbookWrite } = await import('../action-owners/workbook-write/index.ts');
     const { runChecks: workbookSave } = await import('../action-owners/workbook-save/index.ts');
     for (const run of [isolation, supervisor, workbookRead, workbookWrite, workbookSave]) {

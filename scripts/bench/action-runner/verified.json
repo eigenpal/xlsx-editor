@@ -4608,7 +4608,7 @@
         "kind": "route",
         "id": "lifecycle:server/WorkbookSupervisor:close>WorkbookSupervisor.close"
       },
-      "fingerprint": "58628dbe4fae6ba43a2f41b0746271519da821ba6fa7617b80e62ec7acc9107e",
+      "fingerprint": "4998216ae3729fa7e11e7537ac59070b904c8d3082ef4ebf81aa47cbe5d5476e",
       "check": "supervisor.workbook-supervisor.close.active.running",
       "adapter": "core",
       "state": "active",
@@ -4621,7 +4621,7 @@
         "kind": "route",
         "id": "lifecycle:server/WorkbookSupervisor:close>WorkbookSupervisor.close"
       },
-      "fingerprint": "58628dbe4fae6ba43a2f41b0746271519da821ba6fa7617b80e62ec7acc9107e",
+      "fingerprint": "4998216ae3729fa7e11e7537ac59070b904c8d3082ef4ebf81aa47cbe5d5476e",
       "check": "supervisor.workbook-supervisor.close.active.handed-off",
       "adapter": "core",
       "state": "active",
@@ -4634,7 +4634,7 @@
         "kind": "route",
         "id": "lifecycle:server/WorkbookSupervisor:close>WorkbookSupervisor.close"
       },
-      "fingerprint": "58628dbe4fae6ba43a2f41b0746271519da821ba6fa7617b80e62ec7acc9107e",
+      "fingerprint": "4998216ae3729fa7e11e7537ac59070b904c8d3082ef4ebf81aa47cbe5d5476e",
       "check": "supervisor.workbook-supervisor.close.active.handoff-refused",
       "adapter": "core",
       "state": "active",
@@ -4647,7 +4647,7 @@
         "kind": "route",
         "id": "lifecycle:server/WorkbookSupervisor:close>WorkbookSupervisor.close"
       },
-      "fingerprint": "58628dbe4fae6ba43a2f41b0746271519da821ba6fa7617b80e62ec7acc9107e",
+      "fingerprint": "4998216ae3729fa7e11e7537ac59070b904c8d3082ef4ebf81aa47cbe5d5476e",
       "check": "supervisor.workbook-supervisor.close.active.idle",
       "adapter": "core",
       "state": "active",
@@ -4660,7 +4660,7 @@
         "kind": "route",
         "id": "lifecycle:server/WorkbookSupervisor:close>WorkbookSupervisor.close"
       },
-      "fingerprint": "58628dbe4fae6ba43a2f41b0746271519da821ba6fa7617b80e62ec7acc9107e",
+      "fingerprint": "4998216ae3729fa7e11e7537ac59070b904c8d3082ef4ebf81aa47cbe5d5476e",
       "check": "supervisor.workbook-supervisor.close.active.group-remains",
       "adapter": "core",
       "state": "active",
@@ -4673,7 +4673,7 @@
         "kind": "route",
         "id": "lifecycle:server/WorkbookSupervisor:close>WorkbookSupervisor.close"
       },
-      "fingerprint": "58628dbe4fae6ba43a2f41b0746271519da821ba6fa7617b80e62ec7acc9107e",
+      "fingerprint": "4998216ae3729fa7e11e7537ac59070b904c8d3082ef4ebf81aa47cbe5d5476e",
       "check": "supervisor.workbook-supervisor.close.disposed.again",
       "adapter": "core",
       "state": "disposed",
@@ -11212,7 +11212,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/server/src/workbook-access/access.ts#createWorkbookReadAccess:reflective-call:1"
       },
-      "fingerprint": "1c0800c90e29127d6349688273f805e75e36b9cfa3af0bafe9caea2f989b8cd6",
+      "fingerprint": "16f09a36f8f7206d4c267d557fd6c7a7dabc2ab11b0eb21acf99b33d19d6a8f9",
       "check": "workbook-read.owner-release.active.forgot",
       "adapter": "server",
       "state": "active",
@@ -11225,7 +11225,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/server/src/workbook-access/access.ts#createWorkbookReadAccess:reflective-call:1"
       },
-      "fingerprint": "1c0800c90e29127d6349688273f805e75e36b9cfa3af0bafe9caea2f989b8cd6",
+      "fingerprint": "16f09a36f8f7206d4c267d557fd6c7a7dabc2ab11b0eb21acf99b33d19d6a8f9",
       "check": "workbook-read.owner-release.active.held",
       "adapter": "server",
       "state": "active",
@@ -11238,7 +11238,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/server/src/workbook-access/access.ts#createWorkbookReadAccess:reflective-call:1"
       },
-      "fingerprint": "1c0800c90e29127d6349688273f805e75e36b9cfa3af0bafe9caea2f989b8cd6",
+      "fingerprint": "16f09a36f8f7206d4c267d557fd6c7a7dabc2ab11b0eb21acf99b33d19d6a8f9",
       "check": "workbook-read.owner-release.active.competitor",
       "adapter": "server",
       "state": "active",
@@ -11251,7 +11251,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/server/src/workbook-access/access.ts#createWorkbookReadAccess:reflective-call:1"
       },
-      "fingerprint": "1c0800c90e29127d6349688273f805e75e36b9cfa3af0bafe9caea2f989b8cd6",
+      "fingerprint": "16f09a36f8f7206d4c267d557fd6c7a7dabc2ab11b0eb21acf99b33d19d6a8f9",
       "check": "workbook-read.owner-release.active.bound",
       "adapter": "server",
       "state": "active",
@@ -11264,7 +11264,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/server/src/workbook-access/access.ts#createWorkbookReadAccess:reflective-call:1"
       },
-      "fingerprint": "1c0800c90e29127d6349688273f805e75e36b9cfa3af0bafe9caea2f989b8cd6",
+      "fingerprint": "16f09a36f8f7206d4c267d557fd6c7a7dabc2ab11b0eb21acf99b33d19d6a8f9",
       "check": "workbook-read.owner-release.active.no-check",
       "adapter": "server",
       "state": "active",
@@ -11277,7 +11277,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/server/src/workbook-access/access.ts#createWorkbookReadAccess:reflective-call:2"
       },
-      "fingerprint": "1c0800c90e29127d6349688273f805e75e36b9cfa3af0bafe9caea2f989b8cd6",
+      "fingerprint": "16f09a36f8f7206d4c267d557fd6c7a7dabc2ab11b0eb21acf99b33d19d6a8f9",
       "check": "workbook-read.release.active.released-close",
       "adapter": "server",
       "state": "active",
@@ -11290,7 +11290,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/server/src/workbook-access/access.ts#createWorkbookReadAccess:reflective-call:2"
       },
-      "fingerprint": "1c0800c90e29127d6349688273f805e75e36b9cfa3af0bafe9caea2f989b8cd6",
+      "fingerprint": "16f09a36f8f7206d4c267d557fd6c7a7dabc2ab11b0eb21acf99b33d19d6a8f9",
       "check": "workbook-read.release.active.held-close",
       "adapter": "server",
       "state": "active",
@@ -11303,7 +11303,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/server/src/workbook-access/access.ts#createWorkbookReadAccess:reflective-call:2"
       },
-      "fingerprint": "1c0800c90e29127d6349688273f805e75e36b9cfa3af0bafe9caea2f989b8cd6",
+      "fingerprint": "16f09a36f8f7206d4c267d557fd6c7a7dabc2ab11b0eb21acf99b33d19d6a8f9",
       "check": "workbook-read.release.active.released-sweep",
       "adapter": "server",
       "state": "active",
@@ -11316,7 +11316,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/server/src/workbook-access/access.ts#createWorkbookReadAccess:reflective-call:2"
       },
-      "fingerprint": "1c0800c90e29127d6349688273f805e75e36b9cfa3af0bafe9caea2f989b8cd6",
+      "fingerprint": "16f09a36f8f7206d4c267d557fd6c7a7dabc2ab11b0eb21acf99b33d19d6a8f9",
       "check": "workbook-read.release.active.released-dispose",
       "adapter": "server",
       "state": "active",
@@ -11329,7 +11329,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/server/src/workbook-access/access.ts#createWorkbookReadAccess:reflective-call:2"
       },
-      "fingerprint": "1c0800c90e29127d6349688273f805e75e36b9cfa3af0bafe9caea2f989b8cd6",
+      "fingerprint": "16f09a36f8f7206d4c267d557fd6c7a7dabc2ab11b0eb21acf99b33d19d6a8f9",
       "check": "workbook-read.release.active.check-throws",
       "adapter": "server",
       "state": "active",
@@ -11576,7 +11576,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/server/src/workbook-access/access.ts#createWorkbookReadAccess:reflective-call:1"
       },
-      "fingerprint": "1c0800c90e29127d6349688273f805e75e36b9cfa3af0bafe9caea2f989b8cd6",
+      "fingerprint": "16f09a36f8f7206d4c267d557fd6c7a7dabc2ab11b0eb21acf99b33d19d6a8f9",
       "check": "workbook-read.edit-facade.owner.active.forgot",
       "adapter": "server",
       "state": "active",
@@ -11589,7 +11589,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/server/src/workbook-access/access.ts#createWorkbookReadAccess:reflective-call:1"
       },
-      "fingerprint": "1c0800c90e29127d6349688273f805e75e36b9cfa3af0bafe9caea2f989b8cd6",
+      "fingerprint": "16f09a36f8f7206d4c267d557fd6c7a7dabc2ab11b0eb21acf99b33d19d6a8f9",
       "check": "workbook-read.edit-facade.owner.active.kept",
       "adapter": "server",
       "state": "active",
@@ -11602,7 +11602,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/server/src/workbook-access/access.ts#createWorkbookReadAccess:reflective-call:2"
       },
-      "fingerprint": "1c0800c90e29127d6349688273f805e75e36b9cfa3af0bafe9caea2f989b8cd6",
+      "fingerprint": "16f09a36f8f7206d4c267d557fd6c7a7dabc2ab11b0eb21acf99b33d19d6a8f9",
       "check": "workbook-read.edit-facade.release.active.released-close",
       "adapter": "server",
       "state": "active",
@@ -11615,7 +11615,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/server/src/workbook-access/access.ts#createWorkbookReadAccess:reflective-call:2"
       },
-      "fingerprint": "1c0800c90e29127d6349688273f805e75e36b9cfa3af0bafe9caea2f989b8cd6",
+      "fingerprint": "16f09a36f8f7206d4c267d557fd6c7a7dabc2ab11b0eb21acf99b33d19d6a8f9",
       "check": "workbook-read.edit-facade.release.active.held-close",
       "adapter": "server",
       "state": "active",
@@ -20397,6 +20397,240 @@
       "inputDigest": "28ec79b9a09bb24b095cd5f43aeb9eec4b8f3791ef12256716a1343cbe0731ef",
       "expected": "before-1.after-1.run-revision-mismatch",
       "actual": "before-1.after-1.run-revision-mismatch"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-access/calculations.ts#createCalculationPath:adapter.addEventListener:1"
+      },
+      "fingerprint": "026e80357e43047098f520d9da6abd36f683b387a2c0b6504dfe80d43de09874",
+      "check": "workbook-read.calculate.close",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "9750dcbb1639a6f61215ee568d69fdafe0d14bb9b97b2278b4efae400da59d52",
+      "expected": "runs-1.calls-1.on-111.stop-y.reply-session-closed.left-0.final-y",
+      "actual": "runs-1.calls-1.on-111.stop-y.reply-session-closed.left-0.final-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-access/calculations.ts#createCalculationPath:adapter.addEventListener:1"
+      },
+      "fingerprint": "026e80357e43047098f520d9da6abd36f683b387a2c0b6504dfe80d43de09874",
+      "check": "workbook-read.calculate.abort",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "18cd1774736e4620f707a695aedb9494143d43a813df94a5e573fc499e925a6d",
+      "expected": "runs-1.calls-1.on-111.stop-y.reply-cancelled.left-0.final-y",
+      "actual": "runs-1.calls-1.on-111.stop-y.reply-cancelled.left-0.final-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-access/calculations.ts#createCalculationPath:adapter.addEventListener:1"
+      },
+      "fingerprint": "026e80357e43047098f520d9da6abd36f683b387a2c0b6504dfe80d43de09874",
+      "check": "workbook-read.calculate.late",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "4334865d38b770d53ada5920d70bd8ff393a2319871fc70a42a510ce6945c656",
+      "expected": "runs-1.calls-1.on-111.stop-n.reply-ok.left-0.final-n",
+      "actual": "runs-1.calls-1.on-111.stop-n.reply-ok.left-0.final-n"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-access/calculations.ts#createCalculationPath:adapter.addEventListener:1"
+      },
+      "fingerprint": "026e80357e43047098f520d9da6abd36f683b387a2c0b6504dfe80d43de09874",
+      "check": "workbook-read.calculate.reopen",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "68d0e3e266231d335c3bd29b9628a9fe4a1cc26fe81d726fdc4f2118e80d6b5a",
+      "expected": "runs-1.calls-1.on-111.stop-y.reply-cancelled.left-0.final-y",
+      "actual": "runs-1.calls-1.on-111.stop-y.reply-cancelled.left-0.final-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-access/calculations.ts#createCalculationPath:adapter.addEventListener:1"
+      },
+      "fingerprint": "026e80357e43047098f520d9da6abd36f683b387a2c0b6504dfe80d43de09874",
+      "check": "workbook-read.calculate.dispose",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "51068eefb5cb14140096460d5f7264c6c60558859136462f9189dac6266aaf85",
+      "expected": "runs-1.calls-1.on-111.stop-n.reply-ok.left-0.final-n",
+      "actual": "runs-1.calls-1.on-111.stop-n.reply-ok.left-0.final-n"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-access/calculations.ts#createCalculationPath:adapter.addEventListener:1"
+      },
+      "fingerprint": "026e80357e43047098f520d9da6abd36f683b387a2c0b6504dfe80d43de09874",
+      "check": "workbook-read.calculate.before",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "75aa70d29b4ed58e5608b0e296844a9f551befa4f8d50498bb07e1b82c9f6e7c",
+      "expected": "runs-0.calls-0.on-000.stop-n.reply-cancelled.left-0.final-n",
+      "actual": "runs-0.calls-0.on-000.stop-n.reply-cancelled.left-0.final-n"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-access/calculations.ts#createCalculationPath:adapter.addEventListener:2"
+      },
+      "fingerprint": "026e80357e43047098f520d9da6abd36f683b387a2c0b6504dfe80d43de09874",
+      "check": "workbook-read.calculate.close",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "9750dcbb1639a6f61215ee568d69fdafe0d14bb9b97b2278b4efae400da59d52",
+      "expected": "runs-1.calls-1.on-111.stop-y.reply-session-closed.left-0.final-y",
+      "actual": "runs-1.calls-1.on-111.stop-y.reply-session-closed.left-0.final-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-access/calculations.ts#createCalculationPath:adapter.addEventListener:2"
+      },
+      "fingerprint": "026e80357e43047098f520d9da6abd36f683b387a2c0b6504dfe80d43de09874",
+      "check": "workbook-read.calculate.abort",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "18cd1774736e4620f707a695aedb9494143d43a813df94a5e573fc499e925a6d",
+      "expected": "runs-1.calls-1.on-111.stop-y.reply-cancelled.left-0.final-y",
+      "actual": "runs-1.calls-1.on-111.stop-y.reply-cancelled.left-0.final-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-access/calculations.ts#createCalculationPath:adapter.addEventListener:2"
+      },
+      "fingerprint": "026e80357e43047098f520d9da6abd36f683b387a2c0b6504dfe80d43de09874",
+      "check": "workbook-read.calculate.late",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "4334865d38b770d53ada5920d70bd8ff393a2319871fc70a42a510ce6945c656",
+      "expected": "runs-1.calls-1.on-111.stop-n.reply-ok.left-0.final-n",
+      "actual": "runs-1.calls-1.on-111.stop-n.reply-ok.left-0.final-n"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-access/calculations.ts#createCalculationPath:adapter.addEventListener:2"
+      },
+      "fingerprint": "026e80357e43047098f520d9da6abd36f683b387a2c0b6504dfe80d43de09874",
+      "check": "workbook-read.calculate.reopen",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "68d0e3e266231d335c3bd29b9628a9fe4a1cc26fe81d726fdc4f2118e80d6b5a",
+      "expected": "runs-1.calls-1.on-111.stop-y.reply-cancelled.left-0.final-y",
+      "actual": "runs-1.calls-1.on-111.stop-y.reply-cancelled.left-0.final-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-access/calculations.ts#createCalculationPath:adapter.addEventListener:2"
+      },
+      "fingerprint": "026e80357e43047098f520d9da6abd36f683b387a2c0b6504dfe80d43de09874",
+      "check": "workbook-read.calculate.dispose",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "51068eefb5cb14140096460d5f7264c6c60558859136462f9189dac6266aaf85",
+      "expected": "runs-1.calls-1.on-111.stop-n.reply-ok.left-0.final-n",
+      "actual": "runs-1.calls-1.on-111.stop-n.reply-ok.left-0.final-n"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-access/calculations.ts#createCalculationPath:adapter.addEventListener:2"
+      },
+      "fingerprint": "026e80357e43047098f520d9da6abd36f683b387a2c0b6504dfe80d43de09874",
+      "check": "workbook-read.calculate.before",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "75aa70d29b4ed58e5608b0e296844a9f551befa4f8d50498bb07e1b82c9f6e7c",
+      "expected": "runs-0.calls-0.on-000.stop-n.reply-cancelled.left-0.final-n",
+      "actual": "runs-0.calls-0.on-000.stop-n.reply-cancelled.left-0.final-n"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/supervisor/calculation-coordinator.ts#CalculationCoordinator.#join:adapter.addEventListener:1"
+      },
+      "fingerprint": "a86053c33d21349164ab63bc2b0222623f6901fb97fa670bc80ca246648ffb99",
+      "check": "workbook-read.calculate.close",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "9750dcbb1639a6f61215ee568d69fdafe0d14bb9b97b2278b4efae400da59d52",
+      "expected": "runs-1.calls-1.on-111.stop-y.reply-session-closed.left-0.final-y",
+      "actual": "runs-1.calls-1.on-111.stop-y.reply-session-closed.left-0.final-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/supervisor/calculation-coordinator.ts#CalculationCoordinator.#join:adapter.addEventListener:1"
+      },
+      "fingerprint": "a86053c33d21349164ab63bc2b0222623f6901fb97fa670bc80ca246648ffb99",
+      "check": "workbook-read.calculate.abort",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "18cd1774736e4620f707a695aedb9494143d43a813df94a5e573fc499e925a6d",
+      "expected": "runs-1.calls-1.on-111.stop-y.reply-cancelled.left-0.final-y",
+      "actual": "runs-1.calls-1.on-111.stop-y.reply-cancelled.left-0.final-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/supervisor/calculation-coordinator.ts#CalculationCoordinator.#join:adapter.addEventListener:1"
+      },
+      "fingerprint": "a86053c33d21349164ab63bc2b0222623f6901fb97fa670bc80ca246648ffb99",
+      "check": "workbook-read.calculate.late",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "4334865d38b770d53ada5920d70bd8ff393a2319871fc70a42a510ce6945c656",
+      "expected": "runs-1.calls-1.on-111.stop-n.reply-ok.left-0.final-n",
+      "actual": "runs-1.calls-1.on-111.stop-n.reply-ok.left-0.final-n"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/supervisor/calculation-coordinator.ts#CalculationCoordinator.#join:adapter.addEventListener:1"
+      },
+      "fingerprint": "a86053c33d21349164ab63bc2b0222623f6901fb97fa670bc80ca246648ffb99",
+      "check": "workbook-read.calculate.reopen",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "68d0e3e266231d335c3bd29b9628a9fe4a1cc26fe81d726fdc4f2118e80d6b5a",
+      "expected": "runs-1.calls-1.on-111.stop-y.reply-cancelled.left-0.final-y",
+      "actual": "runs-1.calls-1.on-111.stop-y.reply-cancelled.left-0.final-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/supervisor/calculation-coordinator.ts#CalculationCoordinator.#join:adapter.addEventListener:1"
+      },
+      "fingerprint": "a86053c33d21349164ab63bc2b0222623f6901fb97fa670bc80ca246648ffb99",
+      "check": "workbook-read.calculate.dispose",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "51068eefb5cb14140096460d5f7264c6c60558859136462f9189dac6266aaf85",
+      "expected": "runs-1.calls-1.on-111.stop-n.reply-ok.left-0.final-n",
+      "actual": "runs-1.calls-1.on-111.stop-n.reply-ok.left-0.final-n"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/supervisor/calculation-coordinator.ts#CalculationCoordinator.#join:adapter.addEventListener:1"
+      },
+      "fingerprint": "a86053c33d21349164ab63bc2b0222623f6901fb97fa670bc80ca246648ffb99",
+      "check": "workbook-read.calculate.before",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "75aa70d29b4ed58e5608b0e296844a9f551befa4f8d50498bb07e1b82c9f6e7c",
+      "expected": "runs-0.calls-0.on-000.stop-n.reply-cancelled.left-0.final-n",
+      "actual": "runs-0.calls-0.on-000.stop-n.reply-cancelled.left-0.final-n"
     }
   ]
 }

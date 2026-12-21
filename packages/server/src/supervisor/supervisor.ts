@@ -3,20 +3,12 @@ Copyright (c) 2026 Eigenpal, Inc. All rights reserved.
 Licensed under the EigenPal Pro Evaluation License 1.0. See LICENSE.md in this package.
 Production use requires a commercial agreement: licensing@eigenpal.com
 */
-/**
- * The production supervisor (server-workbook-calculation task 1.3, design section 6; spec
- * "Bounded resource use", "Causal server diagnostics" and "Safe diagnostic isolation").
- * ECMA-376 is silent on scheduling, transport and budgets: design section 1 makes them project
- * decisions, and the synthetic cases in `__tests__` are the evidence.
- *
- * Admission checks metadata before body bytes. Only residency starts and stops workers.
- * The executor enforces hard limits. The supervisor forwards bounded transport pages
- * without assembling a workbook or a result.
- *
- * Every request is `untrusted`. No option, request field or workbook setting changes that, and
- * no request can name an isolation flag, a payload mode or an effect. A worker accepts work only
- * after the executor's proof object passes the port check and admission's profile check.
- */
+// Scheduling, transport and budgets follow server-workbook-calculation §6
+// (task 1.3, synthetic cases in __tests__). ECMA-376 does not define them.
+// Admission checks metadata before bytes. Residency owns worker lifetime.
+// The executor enforces hard limits. The supervisor forwards bounded pages.
+// Requests are always untrusted. They cannot select isolation, a payload mode
+// or an effect. Each worker needs proof from the executor and profile checks.
 import { AdmissionController } from '../admission/controller';
 import type { AdmissionEffect } from '../admission/controller-types';
 import type {
@@ -31,8 +23,9 @@ import { checkOptions, sessionHandoff } from './session-options';
 import { WriterStorage } from './writer-storage';
 import { WriterCoordinator } from './writer-coordinator';
 import type { WriteRequest, WriteResult } from './writer-types';
-import type { SaveIntent, SaveRequest, SaveResult } from './save-types';
-import { commandPlan } from './command-plan';
+import type { SaveRequest, SaveResult } from './save-types';
+import type { CalculateRequest, CalculateResult } from './calculation-types';
+import { commandPlan, type PlanIntent } from './command-plan';
 import { StorageLedger } from '../residency/storage-ledger';
 import type { ResidencyReason } from '../residency/types';
 import { InFlightBudget } from '../transport/budget';
@@ -74,6 +67,7 @@ import {
   snapshotKey,
   stopWorker,
 } from './wiring';
+import { closeSessions } from './shutdown';
 import { ReclaimLedger } from './reclaim';
 import type { OperationResult } from './runner';
 import {
@@ -196,7 +190,8 @@ export class WorkbookSupervisor {
         observe: (event, fromObserver) => this.#telemetry.emit(event, fromObserver),
         submit: (command, content, observation) => this.#submit(command, content, observation),
         submitSave: (command, intent) => this.#submit(command, intent),
-        cancel: (s, id) => this.cancel(s, id),
+        submitCalculation: (command, intent) => this.#submit(command, intent),
+        cancel: (s, id, reason) => this.cancel(s, id, reason),
         clock: this.#clock,
         admission: this.#admission,
       });
@@ -308,10 +303,7 @@ export class WorkbookSupervisor {
 
   // ---- Requests ------------------------------------------------------------------------------
 
-  /**
-   * Decides on the command before any body byte is read. The body source stays untouched until
-   * the job starts on its worker, and the transport then pulls it under credit.
-   */
+  /** Only a started job can pull command bytes, under transport credit. */
   submit(input: SupervisorCommand): SubmitResult {
     return this.#submit(input);
   }
@@ -325,10 +317,33 @@ export class WorkbookSupervisor {
     return this.#edits?.save(input) ?? { ok: false, reason: 'invalid-command' };
   }
 
-  /** `intent`: a write or save of the writer coordinator, which holds the session and its lease. */
+  /** One calculation run of an editable session (`calculation-coordinator.ts`). */
+  async calculate(input: CalculateRequest): Promise<CalculateResult> {
+    return this.#edits?.calculate(input) ?? { ok: false, reason: 'invalid-command' };
+  }
+
+  /** A page is valid across delivery only while the same worker serves the same result.
+   * Keep the identity independent of the worker to avoid retaining a retired launch. */
+  viewEpoch(session: number): object | null {
+    const resident = this.#bySession.get(session);
+    if (this.#sealed || this.#closingSessions.has(session) || resident?.state !== 'live')
+      return null;
+    return (resident.viewEpoch ??= Object.freeze({}));
+  }
+
+  /** Only the current launch can vouch for a calculation receipt at delivery. */
+  servesResult(session: number, revision: number, sequence: number, writerToken?: number): boolean {
+    return (
+      !this.#sealed &&
+      !this.#closingSessions.has(session) &&
+      this.#edits?.servesResult(session, revision, sequence, writerToken) === true
+    );
+  }
+
+  /** The writer coordinator holds the session lease for a write, save or calculation. */
   #submit(
     input: ScheduledCommand,
-    intent?: string | SaveIntent,
+    intent?: PlanIntent,
     observation?: { job: number | null }
   ): SubmitResult {
     this.#telemetry.add('submitted');
@@ -340,7 +355,7 @@ export class WorkbookSupervisor {
     const { command, view, body, replyMaxBytes, stream } = plan;
     if (
       this.#closingSessions.has(command.session) ||
-      (!intent && this.#edits?.busy(command.session)) ||
+      (!intent && this.#edits?.blocksRead(command.session)) ||
       // A save never joins another save: each one streams into its own slot.
       (stream && [...this.#jobs.values()].some((j) => j.session === command.session && j.stream))
     )
@@ -392,10 +407,10 @@ export class WorkbookSupervisor {
   }
 
   /** Cancels one request's job: a queued job ends now, a running one gets a cancel. */
-  cancel(session: number, request: number): boolean {
+  cancel(session: number, request: number, reason: 'client' | 'preempted' = 'client'): boolean {
     const job = this.#requests.get(`${session}:${request}`);
     if (job === undefined) return false;
-    const result = this.#admission.cancel(job);
+    const result = this.#admission.cancel(job, reason === 'preempted' ? reason : 'client');
     this.#push(result.effects);
     this.#apply();
     return result.known;
@@ -940,9 +955,15 @@ export class WorkbookSupervisor {
     while (this.#opening.size + this.#transitions.size > 0)
       await Promise.allSettled([...this.#opening, ...this.#transitions.pending()]);
     const residents = this.#byWorker.size;
-    const sessions = new Set(this.#known);
-    for (const resident of this.#byWorker.values()) sessions.add(resident.session);
-    const closed = await Promise.all([...sessions].map((s) => this.#closeForShutdown(s)));
+    const sessionsRetained = await closeSessions({
+      known: this.#known,
+      workers: this.#byWorker.values(),
+      bySession: this.#bySession,
+      residency: this.#residency,
+      admission: this.#admission,
+      forgetSession: (session) => this.#forgetSession(session),
+      settleWorker: (resident, outcome) => this.#settleWorker(resident, outcome),
+    });
     // Workers that a launch still held settle through their own hooks.
     const tick = this.limits.own.tickMs;
     await this.#reclaim.idle(() => new Promise<void>((r) => void this.#clock.schedule(tick, r)));
@@ -954,30 +975,10 @@ export class WorkbookSupervisor {
       residents,
       jobsCancelled: jobs.length,
       unverifiedCleanups: this.#reclaim.held,
-      sessionsRetained: closed.filter((ok) => !ok).length,
+      sessionsRetained,
       retainedStorageBytes: residency.storage.chargedBytes,
       heldSlots: residency.residentWorkers,
     };
-  }
-
-  /** Closes one session for shutdown. Returns false when residency keeps its durable state. */
-  async #closeForShutdown(session: number): Promise<boolean> {
-    const before = this.#bySession.get(session);
-    if (before !== undefined) before.cause ??= 'shutdown';
-    const result = await this.#residency.close(session);
-    const gone = result.ok || result.reason === 'unknown-session';
-    if (gone) this.#forgetSession(session);
-    // Residency kept the session (handoff refused, or busy). A worker that still runs stops; the
-    // loss report releases its residency slot and keeps the session's durable state.
-    const resident = this.#bySession.get(session);
-    if (resident !== undefined && resident.state !== 'gone') {
-      resident.cause ??= 'shutdown';
-      resident.state = 'retiring';
-      if (resident.registered) this.#admission.drainWorker(resident.worker);
-      resident.closeConnection();
-      this.#settleWorker(resident, await stopWorker(resident));
-    }
-    return gone;
   }
 
   #refuse(...args: RefusalArgs): SubmitResult {

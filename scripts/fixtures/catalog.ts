@@ -128,7 +128,10 @@ export const fixtureFile = (name: string, copy = ''): string =>
  * earlier edits, as the editor reads the workbook at the paste: the earlier ops are applied to
  * a store first, and a refusal of them throws.
  */
-export function fixtureEditOps(fixture: Fixture, pkg: XlsxPackage): WorkbookOp[] {
+export function fixtureEditOps(
+  fixture: Pick<Fixture, 'name' | 'edits'>,
+  pkg: XlsxPackage
+): WorkbookOp[] {
   const out: WorkbookOp[] = [];
   for (const e of fixture.edits) {
     if ('copy' in e || 'pasteText' in e || 'decimalStep' in e) {
@@ -149,7 +152,7 @@ export function fixtureEditOps(fixture: Fixture, pkg: XlsxPackage): WorkbookOp[]
 
 /** The store ops of one edit that is not a clipboard edit. */
 function editOps(
-  fixture: Fixture,
+  fixture: Pick<Fixture, 'name'>,
   e: Exclude<FixtureEdit, ClipboardFixtureEdit | PlainPasteFixtureEdit | DecimalStepFixtureEdit>
 ): WorkbookOp[] {
   if ('sheetOp' in e) {

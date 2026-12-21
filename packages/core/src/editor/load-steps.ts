@@ -3,7 +3,7 @@
 // and the opening sheet, which a load needs before it replaces the open workbook.
 
 import { openLimitOf } from '../automation/open-diagnostics.ts';
-import { readXlsxSteps, type XlsxPackage } from '../store/index.ts';
+import { readXlsxSteps, WorkbookDocumentStore, type XlsxPackage } from '../store/index.ts';
 import { workbookIndex, type WorkbookIndex } from '../store/workbook/workbook-index.ts';
 import { partNamesOf } from '../store/structure/blockers.ts';
 import { editorSheets } from './editor-sheets.ts';
@@ -98,25 +98,35 @@ export async function readWorkbookForLoad(
   return { ok: true, pkg: read.pkg, index, sheets, first, openedParts: partNamesOf(read.pkg) };
 }
 
+/**
+ * One load that a caller of the picked-file load asked for. The load sets `store` to the document
+ * store that it committed, and only then: a load that fails, that a later load replaced, or that
+ * kept the open workbook leaves it null. So the caller never takes a workbook that was already
+ * open, or that another load read, for its own, even from the same bytes. @internal
+ */
+export interface LoadRequest {
+  store: WorkbookDocumentStore | null;
+}
+
+/** What a load reads: bytes, or the read of a picked file. @internal */
+export type LoadSource = Uint8Array | ArrayBuffer | Promise<Uint8Array>;
+
+type PickedLoad = (
+  bytes: Uint8Array | Promise<Uint8Array>,
+  request?: LoadRequest
+) => Promise<EditorSnapshot>;
+
 // The load of a picked file of each editor: it keeps the open workbook when the file does not
 // open (`openPickedWorkbook`). A registry, so that the public instance gets no member for it.
-const pickedLoads = new WeakMap<
-  object,
-  (bytes: Uint8Array | Promise<Uint8Array>) => Promise<EditorSnapshot>
->();
+const pickedLoads = new WeakMap<object, PickedLoad>();
 
 /** Register the picked-file load of `editor`. @internal */
-export function registerPickedLoad(
-  editor: object,
-  load: (bytes: Uint8Array | Promise<Uint8Array>) => Promise<EditorSnapshot>
-): void {
+export function registerPickedLoad(editor: object, load: PickedLoad): void {
   pickedLoads.set(editor, load);
 }
 
 /** The picked-file load of `editor`, if the engine made it. @internal */
-export function pickedLoadOf(
-  editor: object
-): ((bytes: Uint8Array | Promise<Uint8Array>) => Promise<EditorSnapshot>) | undefined {
+export function pickedLoadOf(editor: object): PickedLoad | undefined {
   return pickedLoads.get(editor);
 }
 
@@ -125,3 +135,10 @@ export function pickedLoadOf(
  * host gives the same limit for a refused open.
  */
 export const limitOf = openLimitOf;
+
+/** The document store of a workbook that a load commits, recorded in its `request`. @internal */
+export function openedStore(pkg: XlsxPackage, request: LoadRequest | null): WorkbookDocumentStore {
+  const store = new WorkbookDocumentStore(pkg);
+  if (request) request.store = store;
+  return store;
+}

@@ -12,7 +12,10 @@
 //
 // The structural session is its own transaction. A fixture whose content refuses it
 // (`structure-blocked`, design D4) keeps the edits before it and reports the refusal; any other
-// refusal, or a refusal of the `structure` fixture, fails the gate.
+// refusal, or a refusal of the `structure` fixture, fails the gate. A generated fixture names
+// its protected sheets (`GeneratedFixture.protectedSheets`): there the session and the
+// structural session must each be refused with `locked`, and the edited copy holds the
+// fixture's own edit of an unlocked cell.
 //
 // Before validation each part goes through Markup Compatibility preprocessing (ECMA-376
 // Part 3): ignorable namespaces are dropped and `mc:AlternateContent` keeps its Fallback. The
@@ -45,6 +48,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { refusalCode } from './corpus-runner/open-refusal.ts';
 import {
+  blankWorkbook,
   NS,
   readXlsx,
   saveXlsx,
@@ -57,7 +61,7 @@ import {
 } from '../packages/core/src/store/index.ts';
 import { fixtureEditOps } from './fixtures/catalog.ts';
 import { CALC_FIXTURE } from './fixtures/calc-catalog.ts';
-import { SAVE_FIXTURES, fixtureSource } from './fixtures/save-catalog.ts';
+import { SAVE_FIXTURES, fixtureSource, isGeneratedFixture } from './fixtures/save-catalog.ts';
 import {
   checkFresh,
   checkOut,
@@ -290,7 +294,43 @@ export function structuralOps(sheet: string): WorkbookOp[] {
   ];
 }
 
-/** The fixture gate: every fixture and the demo sample, original, saved, and edited. */
+/** The schema messages of the blank workbook, original, saved, and edited by `sessionOps`. */
+function validateBlank(
+  dir: string,
+  counts: Map<string, number>,
+  tally: { validated: number; skipped: string[] }
+): number {
+  const made = blankWorkbook('Sheet1');
+  const read = made.ok ? readXlsx(made.bytes) : undefined;
+  if (!read?.ok) {
+    console.error('blank workbook: does not open');
+    return 1;
+  }
+  const store = new WorkbookDocumentStore(read.pkg);
+  const edit = store.transact(sessionOps('Sheet1'));
+  const saved = readXlsx(saveXlsx(read.pkg));
+  const edited = edit.ok ? readXlsx(saveXlsx(store.package)) : undefined;
+  let failures = 0;
+  for (const [label, pkg] of [
+    ['original', read.pkg],
+    ['saved', saved.ok ? saved.pkg : undefined],
+    ['edited', edited?.ok ? edited.pkg : undefined],
+  ] as const) {
+    if (!pkg) {
+      console.error(`blank workbook (${label}): does not save, edit, or reopen`);
+      failures += 1;
+      continue;
+    }
+    for (const [part, messages] of validate(pkg, dir, `blank-${label}`, counts, tally)) {
+      failures += messages.size;
+      for (const message of messages)
+        console.error(`blank workbook (${label}) ${part}: ${message}`);
+    }
+  }
+  return failures;
+}
+
+/** The fixture gate: every fixture, the demo sample, and the blank workbook, original, saved, and edited. */
 function validateFixtures(): boolean {
   const dir = mkdtempSync(join(tmpdir(), 'xlsx-xsd-'));
   const counts = new Map<string, number>();
@@ -308,8 +348,23 @@ function validateFixtures(): boolean {
       const saved = readXlsx(saveXlsx(read.pkg));
       const store = new WorkbookDocumentStore(read.pkg);
       const sheet = fixture.edits[0]!.sheet;
-      const edit = store.transact([...fixtureEditOps(fixture, read.pkg), ...sessionOps(sheet)]);
-      const structural = store.transact(structuralOps(sheet));
+      // On a protected sheet the session and the structural edits must be refused with
+      // `locked`. The edited copy then holds the fixture's own edit of an unlocked cell.
+      const locked = isGeneratedFixture(fixture) && fixture.protectedSheets?.includes(sheet);
+      if (locked) {
+        for (const ops of [sessionOps(sheet), structuralOps(sheet)]) {
+          const probe = new WorkbookDocumentStore(read.pkg).transact(ops);
+          if (probe.ok || probe.rejection.code !== 'locked') {
+            console.error(
+              `${fixture.name}: an edit of the protected sheet ${sheet} is not refused`
+            );
+            failures += 1;
+          }
+        }
+      }
+      const ownEdits = fixtureEditOps(fixture, read.pkg);
+      const edit = store.transact(locked ? ownEdits : [...ownEdits, ...sessionOps(sheet)]);
+      const structural = locked ? ({ ok: true } as const) : store.transact(structuralOps(sheet));
       if (!structural.ok) {
         const allowed =
           structural.rejection.code === 'structure-blocked' &&
@@ -319,7 +374,7 @@ function validateFixtures(): boolean {
           `${fixture.name}: the structural session is refused (${structural.rejection.detail})`
         );
         if (!allowed) failures += 1;
-      } else structuralSessions += 1;
+      } else if (!locked) structuralSessions += 1;
       const edited = edit.ok ? readXlsx(saveXlsx(store.package)) : undefined;
       const runs: [string, XlsxPackage | undefined][] = [
         ['original', read.pkg],
@@ -361,6 +416,8 @@ function validateFixtures(): boolean {
         for (const message of messages) console.error(`sample (${label}) ${part}: ${message}`);
       }
     }
+    // The blank workbook of the file session (`blankWorkbook`), original, saved, and edited.
+    failures += validateBlank(dir, counts, tally);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -377,7 +434,7 @@ function validateFixtures(): boolean {
     return false;
   }
   console.log(
-    `Schema validation passed: ${SAVE_FIXTURES.length} fixtures, original, saved, and edited, with ${structuralSessions} structural sessions, and the demo sample, original, saved, and edited.`
+    `Schema validation passed: ${SAVE_FIXTURES.length} fixtures, original, saved, and edited, with ${structuralSessions} structural sessions, the demo sample, and the blank workbook, each original, saved, and edited.`
   );
   return true;
 }

@@ -1,0 +1,179 @@
+---
+title: 'File handling'
+description: 'Inspect a file before an open, start a blank workbook or a workbook from a template, save with a conflict check, and keep recovery copies.'
+category: 'Reference'
+---
+
+The file session of `@xlsx-editor.dev/core/editor` opens and saves workbooks for a host. The host owns the storage. The session never writes to a place that the host did not give it.
+
+## Inspect a file
+
+`inspectWorkbookFile(bytes)` reads a file before an open and converts nothing. It returns the variant of a package that opens, or a refusal code:
+
+| Code                | File                                                     |
+| ------------------- | -------------------------------------------------------- |
+| `encrypted-package` | A compound file that holds an encrypted package          |
+| `compound-file`     | Another compound file, such as an older binary workbook  |
+| `not-a-package`     | Bytes that are not a ZIP package, such as delimited text |
+| `damaged-package`   | A damaged archive, content types part, or required part  |
+| `package-too-large` | A package past a [read limit](/docs/workbook-limits)     |
+| `binary-workbook`   | A binary workbook main part                              |
+| `add-in`            | An add-in                                                |
+| `strict-package`    | A main part in the Strict namespaces                     |
+| `not-a-workbook`    | A package with no workbook main part                     |
+
+The variant of a package that opens is `workbook`, `template`, `macroWorkbook`, or `macroTemplate`. The inventory also lists the content that a save keeps without support:
+
+- Macros, external links, data connections, query tables, embedded objects, controls, and custom XML stay inert. The engine never runs, loads, or refreshes them.
+- Tables, pivot tables, charts, comments, and drawings stay as they are.
+- A digital signature does not survive a save. The inventory then gives `saveRefusal: 'signed-package'`, and the session refuses a save over the signed file.
+
+## Start a session
+
+```ts
+import {
+  createWorkbookFileSession,
+  memoryRecoveryStore,
+  type WorkbookDestination,
+} from '@xlsx-editor.dev/core/editor';
+
+const session = createWorkbookFileSession(editor, {
+  id: 'tab-1',
+  recovery: { store: memoryRecoveryStore(), maxCopies: 5, maxBytes: 50_000_000 },
+});
+const opened = await session.open(bytes, { destination, version: 'v1' });
+if (!opened.ok) console.log(opened.code);
+```
+
+A file that does not open leaves the open workbook, its edits, and its open cell edit as they are.
+
+`openBlank({ sheetName, destination })` opens a blank workbook with one sheet. By default, the sheet name is the translated name of a new sheet. `openFromTemplate(bytes, resets, target)` opens a separate workbook from a template. Only the values of the `resets` ranges are cleared. Formulas, names, number formats, protection, and unknown parts stay. A reset over a formula is refused with `reset-formula`. A reset over a locked cell of a protected sheet is refused with `locked`. The template bytes never change.
+
+## Which document a save writes
+
+A session saves only the document that it opened, to the destination that the host gave with it:
+
+- When an open starts, saves of the previous document stop at once. A save during the open gives `file-opening`, and writes nothing.
+- An open that a later open or another caller's load replaces gives `open-superseded`, and binds nothing.
+- When another caller loads a workbook into the editor, the session detaches. Its saves then give `session-closed`.
+- `close()` during an open makes the open give `session-closed`. The editor still shows the workbook that it loads, but the session never saves it.
+- An open and a restore copy the exact bytes of their input at the call, before any wait. The host can read its next file into the same array at once: the open still loads the bytes of the call. A template is read at the call too.
+- An open binds only the workbook that its own load put in the editor. When the load fails, the editor keeps the workbook that was open, and the open gives a refusal. This is also true when the host reads the next file into the same array. The next save still goes to the destination of the workbook on screen.
+
+Each request that loads, such as `open`, `openBlank`, or `restoreRecovery`, takes its place at the call. It also copies its target at the call: the destination, its `version` and `write` functions, and the version. A change that the host makes to the target object later, also during the open, changes nothing. A destination without `version` and `write` functions gives `bad-destination`, and loads nothing. The latest request wins, whatever order the reads end in. A request with an open cell edit gives `edit-open`, and the cell edit stays.
+
+A recovery copy can read slowly. It loads only when nothing changed since the call. A later open gives `open-superseded`. A load by another caller, an edit, or a change of the cell edit gives `document-changed`. A restore during another open or load gives `file-opening`. In each case the workbook on screen, its edits, and its history stay.
+
+A blank workbook and a workbook from a template are new documents. A `target.destination` for one must hold no bytes, and a version is ignored. A destination that holds bytes, such as the template file, gives `save-conflict`, and an overwrite gives `overwrite-refused`. After the first save, the usual conflict check applies.
+
+## Save
+
+The host implements `WorkbookDestination`: `version()` gives the version that the destination holds, and `write(bytes, expected)` replaces the bytes only when the destination still holds `expected`.
+
+Each save writes the revision of its call. An edit after the call belongs to the next save. Requests write one at a time, in call order:
+
+- A request takes its place at the call, before any listener runs. A save that starts when an earlier result arrives writes after every request that waits, so an older revision never replaces a newer one.
+- A `save` with the same revision and the same overwrite consent as one that has not settled joins it. It gets the same promise, and the bytes are written once.
+- `saving` stays true until no request waits.
+- Each waiting request holds the bytes of its revision. At most four requests wait (`MAX_WAITING_SAVES`), and a later one gives `save-busy`.
+- `close()` lets the running request settle. A request that waits gives `session-closed` and writes nothing. The session reads the bytes again before the write, and bytes that do not read are never written.
+
+When another writer changed the destination, the save is refused with `save-conflict` and writes nothing. The result gives the `version` that the destination holds, when the session can read it. The save state gives it as `conflictVersion`. A failed write gives `save-failed`. In both cases the destination keeps its bytes, and the editor keeps every edit.
+
+Only `save({ overwrite: version })` replaces a changed destination. `version` must be the exact version that a conflict of this document reported. Call it only after the user chose to replace that version:
+
+```ts
+const result = await session.save();
+if (!result.ok && result.code === 'save-conflict' && typeof result.version === 'string') {
+  // Show the conflict. When the user chooses to replace that version:
+  await session.save({ overwrite: result.version });
+}
+```
+
+The write names that version, so `WorkbookDestination.write` must compare it and commit in one step. When another writer commits after the user chose, the overwrite gives `save-conflict` with the new version, and writes nothing. Any other value, such as `true` or an older version, gives `overwrite-refused`.
+
+A save never commits an open cell edit. While a cell edit is open, a save gives `edit-open` at the call, and the cell edit, the revision, and the undo history stay. It never takes the result of a save that is still running. Commit or cancel the cell edit, then save again.
+
+Before a write, the session reads the saved bytes again. It writes only a workbook that the editor opens: a workbook part with at least one visible worksheet. Other bytes give `output-unreadable`, and the destination keeps its bytes. `saveCopy(destination)` writes to a destination that holds no bytes.
+
+A `WorkbookSaveSource` gives its bytes in a synchronous result, or through the `capture` function that each call of `bytes(automatic, capture)` gets. The session copies the bytes at that moment. The source can then reuse, change, or transfer its array at once, also in the same turn. A source that works asynchronously calls `capture(bytes)` and then resolves with `{ revision }`. Give the bytes one way only: bytes in a deferred result, or in a result after a capture, give `save-failed`. The session takes no capture once it processes the result, or once it drops the request, such as at `close()`. `work()` counts captured bytes until the request ends. At most `MAX_WAITING_SAVES` recovery copies run at once, and autosave waits while one runs:
+
+```ts
+const source: WorkbookSaveSource = {
+  revision: () => doc.revision,
+  bytes: async (automatic, capture) => {
+    const revision = doc.revision;
+    capture(await serialize(doc));
+    return { revision };
+  },
+  busy: () => false,
+  subscribe: (listener) => doc.subscribe(listener),
+};
+```
+
+The bytes that `write` gets belong to the destination, which can keep or transfer them. While recovery copies are on, the session gives the destination its own copy, so that a failed write still leaves the bytes for a recovery copy. `work()` counts that copy while the write runs. The session reads every size before it calls the host.
+
+## Errors from the host
+
+A bad recovery or autosave policy throws a `TypeError` when the session starts, before any open. Every other method gives a typed result. A destination, a recovery store, or a timer of the host that throws never rejects a promise of the session:
+
+- A destination that throws gives `save-failed`.
+- The session copies its options and every destination at the call. `saveCopy(destination)` with a destination that has no `version` or `write` function gives `bad-destination`.
+- A recovery store that throws keeps no copy. `recoveries()` gives an empty list, and `discardRecovery(copy)` gives `false`.
+- A recovery copy that is not kept, because the store fails or the copy is larger than `maxBytes`, counts in `work().recoveryFailures`. Autosave then pauses until `resumeAutosave()`. This applies after any write, also after a failed `saveCopy`.
+- A timer that throws pauses autosave.
+- A detached buffer gives `not-a-package`. An input larger than the read limit gives `package-too-large`, before the session copies it.
+
+## Recovery copies and autosave
+
+Recovery copies are off until the host gives a recovery store and a retention policy. The session writes a recovery copy after a conflict or a failed write. A recovery store that fails keeps no copy, and never changes the result of a save. Pass the selected record from `recoveries()` to `restoreRecovery(copy)` after the user chose it.
+
+### Which copies a session removes
+
+Each document that a session opens gets its own recovery owner. Several documents, tabs, or pages can share one store, and the session `id` is only a label:
+
+- At its first recovery write, a document takes an owner token that no record of the store holds. This includes the stale records of an earlier page. When it cannot find a free token, it keeps no copy.
+- Each copy takes an id that the store does not hold. The session never writes over a record.
+- A document removes only the copies that it wrote itself. At most `maxCopies` copies and `maxBytes` bytes of those stay, and the oldest go first: once a copy is past the policy, every older copy goes too, so the copies that stay are always the newest ones. A successful save removes those of its copies that the save holds.
+- A copy of another document, a copy of an earlier page, and a record with no `owner` stay until the host calls `discardRecovery(copy)`. A restored copy also stays until the host discards it.
+
+Each recovery write takes its place at the call, before the session reads the bytes. A write that a newer copy or a newer save overtook writes nothing, and gives no id. So an older copy that arrives late never removes a newer one, such as the copy that a conflict result names.
+
+When the store fails to remove a copy, the session counts a failure in `work().recoveryFailures` and pauses autosave. This applies to a removal after a new copy and to a removal after a successful save. The session remembers which copies it must remove. Before its next copy, it removes them again, and it adds no copy until a removal succeeds. So the copies of a session stay at most one past the policy. A manual save still writes to the destination.
+
+Autosave keeps a copy only when the editor can open it, with the same check as a save. Other bytes count a failure, and autosave pauses.
+
+### Discard copies
+
+The session never removes a copy that another document wrote, or a copy that the user restored. The host shows the copies, and discards the ones that the user no longer needs:
+
+```ts
+for (const copy of await session.recoveries()) {
+  // copy.session is the label, copy.reason is why the session wrote it.
+  if (userDiscards(copy)) await session.discardRecovery(copy);
+}
+```
+
+`discardRecovery(copy)` returns `false` if storage fails or the copy disappears or changes during removal. Records with the same `owner` come from one document.
+
+### What a host store must do
+
+`RecoveryStore` states the rules, and `memoryRecoveryStore()` keeps them:
+
+- `put` rejects, and keeps nothing, when the store holds the same `id`, or a `sequence` that is not smaller than the new one. It can keep or transfer the bytes that it gets. `memoryRecoveryStore()` keeps its own copy, and gives a new copy on each `get`.
+- `list` gives every record, of every owner. Keep the selected record until the user finishes the action.
+- `get(copy)` checks the id, owner and sequence in the same transaction that reads the bytes. It returns null for a missing or replaced record.
+- `remove(copy)` compares the stored `id`, `owner` and `sequence` and deletes the matching record in one transaction. It returns `false` if any field differs or the record is missing.
+
+The sessions of one page that share a store object write in turn, and sequence numbers only grow, also after every copy was removed. A store that several pages or windows share must keep the rules atomically, such as in one transaction for each call.
+
+Autosave is off until the host sets `autosave`. It needs a recovery policy. `mode: 'recovery'` writes recovery copies only. `mode: 'destination'` also saves to the destination, with the same conflict check. Autosave waits while a cell edit is open, and never commits it. After a conflict or a failed write, autosave pauses until `resumeAutosave()`. It never writes a disconnected session to another place.
+
+An edit made before the session binds the document, such as from a `change` listener of the load, is unsaved. Autosave starts its delay for it at once.
+
+## Limitations
+
+- The packaged menu bar has no New, Save, or recovery commands. A host adds its own controls over the session.
+- A copy of a signed package keeps the signature parts, but the signatures no longer match.
+- The editor has no way to cancel a load. `close()` during an open stops the session, but the load still completes.
+- The save check with a spreadsheet application covers a blank workbook and two workbooks from one protected template. Other templates have no save check.

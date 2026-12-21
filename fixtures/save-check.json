@@ -61,6 +61,36 @@
         "result": "verified"
       }
     },
+    "file-blank": {
+      "saved": {
+        "sha256": "a9173ad64bcaa42086dbfd803b459410478bd8f038479d4a7e885e857a37cc13",
+        "result": "verified"
+      },
+      "edited": {
+        "sha256": "f6352d2cb8b75634efea2cadff1fbff10c310b5413a50943e58bf54a154341e5",
+        "result": "verified"
+      }
+    },
+    "file-template": {
+      "saved": {
+        "sha256": "907d2785c0c8a97204c2780c4bfef17d3b255646fd870365e5840a11614245ae",
+        "result": "verified"
+      },
+      "edited": {
+        "sha256": "9151c090096da714e3defa56e3c4351dc87249eee1d2beaf89a10c6e972e26db",
+        "result": "verified"
+      }
+    },
+    "file-template-kept": {
+      "saved": {
+        "sha256": "261314460868aa598ae07d8dfd40ac1310b387dde20830fdc1cf09400265bcfe",
+        "result": "verified"
+      },
+      "edited": {
+        "sha256": "51968a44cfab8cba718da5990d4157baf2378ad2b9ef6d5e9dfb289b7731f98e",
+        "result": "verified"
+      }
+    },
     "fills-patterns": {
       "saved": {
         "sha256": "fc155a778ed62976ddb2eafae19b6c99b4025ada7ba071f13744db9861f5e8b3",

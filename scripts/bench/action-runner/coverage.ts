@@ -97,6 +97,10 @@ export async function inspectReads(root: string, options: Options) {
       evidence.push(...checked.records);
       errors.push(...checked.errors);
     }
+    const { runChecks: files } = await import('../action-owners/files/index.ts');
+    const fileChecks = await files(head, browser);
+    evidence.push(...fileChecks.records);
+    errors.push(...fileChecks.errors);
   }
   if (browser) {
     const { browserEvidence } = await import('./browser-evidence.ts');

@@ -4,12 +4,12 @@
 //   bun run fixtures:build --check    fail when a committed fixture differs from its build
 //
 // Each fixture also needs a reference PDF next to it (`AGENTS.md`, "Fidelity"). The calculation
-// fixture (`calc-catalog.ts`, in `fixtures/calc/`) is not rendered, so it has none.
+// fixture (`calc-catalog.ts`, in `fixtures/calc/`) and the generated new workbooks
+// (`file-catalog.ts`, in `fixtures/files/`) are not rendered, so they have none.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { buildXlsx } from './builder.ts';
-import { SAVE_FIXTURES, fixtureSource } from './save-catalog.ts';
+import { SAVE_FIXTURES, fixtureBytes, fixtureSource, isGeneratedFixture } from './save-catalog.ts';
 
 const OUT = 'fixtures';
 if (
@@ -20,14 +20,17 @@ if (
 const check = process.argv.includes('--check');
 const stale: string[] = [];
 for (const fixture of SAVE_FIXTURES) {
-  const workbook = fixture.workbook();
   // The extension must agree with the content type of the main part. A desktop application
-  // expects the extension `.xlsm` for the macro-enabled content type.
-  if ((workbook.macroEnabled === true) !== (fixture.extension === 'xlsm'))
+  // expects the extension `.xlsm` for the macro-enabled content type. A generated fixture is a
+  // workbook with the extension xlsx.
+  if (
+    !isGeneratedFixture(fixture) &&
+    (fixture.workbook().macroEnabled === true) !== (fixture.extension === 'xlsm')
+  )
     throw new Error(
       `${fixture.name}: a macro-enabled workbook needs the extension xlsm, and only it may have it.`
     );
-  const bytes = buildXlsx(workbook);
+  const bytes = fixtureBytes(fixture);
   const path = fixtureSource(fixture.name);
   if (check) {
     if (!existsSync(path) || Buffer.compare(readFileSync(path), Buffer.from(bytes)) !== 0)

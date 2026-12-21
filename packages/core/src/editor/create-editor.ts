@@ -4,6 +4,8 @@
 import type { XlsxEditorOptions } from './editor-model.ts';
 import type { XlsxEditorInstance } from './editor-instance.ts';
 import { Editor } from './xlsx-editor.ts';
+import { registerEditorText } from './editor-text.ts';
+import { englishText } from './english.ts';
 
 /**
  * Create a workbook editor. Mount it with `attach`, open a file with `load`.
@@ -11,7 +13,10 @@ import { Editor } from './xlsx-editor.ts';
  * @public
  */
 export function createXlsxEditor(options: XlsxEditorOptions = {}): XlsxEditorInstance {
-  return new Editor(options);
+  const editor = new Editor(options);
+  // The editor's own rule: without a translator, the English catalog.
+  registerEditorText(editor, options.translate ?? englishText);
+  return editor;
 }
 
 /**

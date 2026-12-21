@@ -96,6 +96,34 @@
     {
       "file": "scripts/fidelity/census.ts",
       "line": "'application/vnd.ms-excel.intlmacrosheet+xml',"
+    },
+    {
+      "file": "packages/core/src/store/file/file-inventory.ts",
+      "line": "const BINARY_WORKBOOK = 'application/vnd.ms-excel.sheet.binary.macroenabled.main';"
+    },
+    {
+      "file": "packages/core/src/store/file/file-inventory.ts",
+      "line": "const ADD_IN = 'application/vnd.ms-excel.addin.macroenabled.main+xml';"
+    },
+    {
+      "file": "packages/core/src/store/__tests__/file-variants.ts",
+      "line": "macroWorkbook: 'application/vnd.ms-excel.sheet.macroEnabled.main+xml',"
+    },
+    {
+      "file": "packages/core/src/store/__tests__/file-variants.ts",
+      "line": "macroTemplate: 'application/vnd.ms-excel.template.macroEnabled.main+xml',"
+    },
+    {
+      "file": "packages/core/src/store/__tests__/file-variants.ts",
+      "line": "binary: 'application/vnd.ms-excel.sheet.binary.macroEnabled.main',"
+    },
+    {
+      "file": "packages/core/src/store/__tests__/file-variants.ts",
+      "line": "addIn: 'application/vnd.ms-excel.addin.macroEnabled.main+xml',"
+    },
+    {
+      "file": "packages/core/src/store/__tests__/file-variants.ts",
+      "line": "addType(files, '<Default Extension=\"bin\" ContentType=\"application/vnd.ms-office.vbaProject\"/>');"
     }
   ]
 }

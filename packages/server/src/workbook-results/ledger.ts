@@ -51,7 +51,9 @@ import type { WorkbookSnapshot } from '../workbook-source/snapshot';
 import type { WriterView } from '../workbook-writer/writer';
 import { calcSettings } from './calc-settings';
 import { checkedResult } from './checked-results';
-import { buildGeneration, inGrid, otherSheetsMayHoldFormulas } from './generation';
+import { finishScan } from '../workbook-source/steps';
+import { ordered } from './order';
+import { generationSteps, inGrid, otherSheetsMayHoldFormulas } from './generation';
 import { unseenFormulaSheets } from './unseen-formulas';
 import type { SaveFacts } from './save-policy';
 import { cacheable, type SavePin } from './save-plan';
@@ -92,12 +94,16 @@ export interface ResultLedgerInit {
   readonly limits?: Partial<ResultLimits>;
 }
 
+type Published = { readonly ok: true; readonly generation: ResultGeneration } | LedgerRefusal;
+type Prepared = { readonly ok: true; readonly commit: () => Published } | LedgerRefusal;
+
 export interface ResultLedger {
   /** Take the committed view after a writer commit. A lower revision is refused. */
   observe(view: WriterView): { readonly ok: true; readonly advanced: boolean } | LedgerRefusal;
-  /** Ask for a run of the committed revision. Nothing runs until `begin`. */
-  request():
-    { readonly ok: true; readonly state: 'current' | 'queued' | 'calculating' } | LedgerRefusal;
+  /** A forced or volatile calculation can replace even a settled generation. */
+  request(
+    refresh?: boolean
+  ): { readonly ok: true; readonly state: 'current' | 'queued' | 'calculating' } | LedgerRefusal;
   /** Pin a run to the committed revision. */
   begin(): { readonly ok: true; readonly ticket: RunTicket } | LedgerRefusal;
   /** Whether a run may continue, for the evaluator between chunks. */
@@ -106,8 +112,11 @@ export interface ResultLedger {
     ticket: RunTicket,
     results: Iterable<SuppliedResult>
   ): { readonly ok: true; readonly staged: number } | LedgerRefusal;
+  /** Prepare the immutable result off to the side. Check the ticket again at commit. */
+  prepare(ticket: RunTicket, maxFormulas: number): Generator<void, Prepared>;
   publish(
-    ticket: RunTicket
+    ticket: RunTicket,
+    maxFormulas?: number
   ): { readonly ok: true; readonly generation: ResultGeneration } | LedgerRefusal;
   end(ticket: RunTicket, end: Exclude<RunEnd, 'lease-lost'>): { readonly ok: true } | LedgerRefusal;
   /**
@@ -301,7 +310,7 @@ function makeLedger(
    * `maxTextUnits`. A run is bounded by the same limits, so a new value is never dropped for an
    * older one: only the least recent older values go when the map is full.
    */
-  function mergePrior(run: Run, snapshot: WorkbookSnapshot, sequence: number) {
+  function* mergePrior(run: Run, snapshot: WorkbookSnapshot, sequence: number) {
     const next = new Map<SheetId, Map<number, Prior>>();
     let count = 0;
     let units = 0;
@@ -313,7 +322,8 @@ function makeLedger(
       units += entry.units;
     };
     for (const [sheet, cells] of run.staged)
-      for (const [key, outcome] of cells)
+      for (const [key, outcome] of cells) {
+        yield;
         // A value that no cell can hold leaves the older value of the cell in place.
         if (outcome.kind === 'current' && cacheable(outcome.value)) {
           const formula = run.formulas.get(sheet)!.get(key)!;
@@ -321,16 +331,22 @@ function makeLedger(
           const charge = value.kind === 'string' ? value.text.length : 0;
           put(sheet, key, Object.freeze({ formula, value, sequence, units: charge }));
         }
+      }
     const older: { sheet: SheetId; key: number; entry: Prior }[] = [];
     for (const [sheet, cells] of prior)
       for (const [key, entry] of cells) {
+        yield;
         if (next.get(sheet)?.has(key)) continue;
         const { row, col } = keyAddress(key);
         if (formulaOf(snapshot, sheet, row, col) === entry.formula)
           older.push({ sheet, key, entry });
       }
-    older.sort((a, b) => b.entry.sequence - a.entry.sequence || a.key - b.key);
-    for (const { sheet, key, entry } of older) {
+    const byAge = yield* ordered(
+      older,
+      (a, b) => b.entry.sequence - a.entry.sequence || a.key - b.key
+    );
+    for (const { sheet, key, entry } of byAge) {
+      yield;
       if (count >= limits.maxResults) break;
       if (units + entry.units > limits.maxTextUnits) continue;
       put(sheet, key, entry);
@@ -435,27 +451,54 @@ function makeLedger(
     return { ok: true as const, staged };
   }
 
-  function publish(ticket: RunTicket) {
+  function publish(ticket: RunTicket, maxFormulas = Number.MAX_SAFE_INTEGER): Published {
+    const ready = finishScan(prepare(ticket, maxFormulas));
+    return ready.ok ? ready.commit() : ready;
+  }
+
+  function* prepare(ticket: RunTicket, maxFormulas: number): Generator<void, Prepared> {
     if (staging) return refuse('busy');
     const bad = guard(ticket);
     if (bad) return bad;
     const run = running!;
-    const built = buildGeneration(
+    // Staging is append-only. A later addition makes both a suspended
+    // preparation and its commit obsolete. The same ticket can try again.
+    const count = run.count;
+    const changed = () =>
+      guard(ticket) ?? (staging || count !== run.count ? refuse('busy') : undefined);
+    const built = yield* generationSteps(
       ticket.identity,
       nextSequence,
       ticket.snapshot,
       run.staged,
       limits.maxScan
     );
+    const stale = changed();
+    if (stale) return stale;
     if (!built.ok) return reject(built.code);
-    nextSequence += 1;
-    c.scanned += built.scanned;
-    c.published += 1;
-    // The swap: one assignment each, after every check.
-    prior = mergePrior(run, ticket.snapshot, built.generation.sequence);
-    published = built.generation;
-    finish('published');
-    return { ok: true as const, generation: built.generation };
+    // A worker must be able to describe the generation in its bounded
+    // response. Reject before changing either the sequence or the proof.
+    const { current, missing, unsupported } = built.generation.counts;
+    if (!Number.isSafeInteger(maxFormulas) || current + missing + unsupported > maxFormulas)
+      return reject('too-many-results');
+    const retained = yield* mergePrior(run, ticket.snapshot, built.generation.sequence);
+    const latest = changed();
+    if (latest) return latest;
+    return {
+      ok: true,
+      commit: () => {
+        const expired = changed();
+        if (expired) return expired;
+        nextSequence += 1;
+        c.scanned += built.scanned;
+        c.published += 1;
+        // The swap: one assignment each, after every check.
+        prior = retained;
+        published = built.generation;
+        finish('published');
+        return { ok: true as const, generation: built.generation };
+      },
+    };
   }
 
   function activity(): LedgerActivity {
@@ -505,11 +548,11 @@ function makeLedger(
       if (requested !== null) requested = revision;
       return { ok: true, advanced: true };
     },
-    request() {
+    request(refresh = false) {
       if (closed) return refuse('closed');
       if (!committed.snapshot) return refuse('no-snapshot');
       c.requests += 1;
-      if (settled(published)) return { ok: true, state: 'current' };
+      if (!refresh && settled(published)) return { ok: true, state: 'current' };
       // A request that the running run already covers is the same request; any other is new.
       if (running?.ticket.identity.revision !== committed.revision) epoch += 1;
       requested = committed.revision;
@@ -538,6 +581,7 @@ function makeLedger(
     },
     check: live,
     stage,
+    prepare,
     publish,
     end(ticket, end) {
       if (closed) return refuse('closed');

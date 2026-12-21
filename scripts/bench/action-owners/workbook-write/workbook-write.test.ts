@@ -35,6 +35,14 @@ import {
   WRITER_SUBSCRIBE,
 } from './subjects.ts';
 import { WINDOW_CASES, WINDOW_IDENTITY } from './window-checks.ts';
+import {
+  RESULT_DISPOSE,
+  RESULT_SUBSCRIBE,
+  RESULTS,
+  CALCULATION_CASES,
+  CALCULATION_FILES,
+  calculationFaults,
+} from './calculation-checks.ts';
 import { WRITER_CASES } from './writer-checks.ts';
 
 const ROOT = resolve(import.meta.dir, '../../../..');
@@ -99,23 +107,34 @@ describe('fixed subjects', () => {
 });
 
 describe('records', () => {
-  test('without noncore adapters: the two core routes only, in every state', () => {
+  test('without noncore adapters: the core routes only, in every state', () => {
     expect(core.errors).toEqual([]);
     expect(core.records.every((r) => r.adapter === 'core')).toBe(true);
-    for (const id of [RECEIPT_CLOSE, HANDLERS_CLOSE])
+    for (const id of [RECEIPT_CLOSE, HANDLERS_CLOSE, RESULT_DISPOSE])
       for (const state of ['active', 'disposed'])
         expect(core.records.some((r) => r.subject.id === id && r.state === state)).toBe(true);
   });
 
   test('every subject has every state and a control with another outcome, and no error', () => {
     expect(full.errors).toEqual([]);
-    for (const s of FIXED_SUBJECTS) {
+    for (const s of [...FIXED_SUBJECTS, ...RESULTS]) {
       const mine = full.records.filter((r) => r.subject.id === s.id);
       for (const state of s.states)
         expect(mine.some((r) => r.state === state && r.adapter === s.adapters[0])).toBe(true);
     }
-    const cases = [...WINDOW_CASES.map((k) => ({ ...k, id: RECEIPT_CLOSE })), ...WRITER_CASES];
-    for (const id of [RECEIPT_CLOSE, HANDLERS_CLOSE, WRITER_SUBSCRIBE, WRITER_INDEX]) {
+    const cases = [
+      ...WINDOW_CASES.map((k) => ({ ...k, id: RECEIPT_CLOSE })),
+      ...WRITER_CASES,
+      ...CALCULATION_CASES,
+    ];
+    for (const id of [
+      RECEIPT_CLOSE,
+      HANDLERS_CLOSE,
+      WRITER_SUBSCRIBE,
+      WRITER_INDEX,
+      RESULT_DISPOSE,
+      RESULT_SUBSCRIBE,
+    ]) {
       const mine = cases.filter((k) => k.id === id);
       const positive = new Set(mine.filter((k) => k.role === 'positive').map((k) => k.expected));
       expect(mine.some((k) => k.role === 'control' && !positive.has(k.expected))).toBe(true);
@@ -124,7 +143,9 @@ describe('records', () => {
 
   test('every record verifies, binds to its head fingerprint and parses', () => {
     const subjects = subjectsOf(head);
-    expect(full.records.length).toBe(WINDOW_CASES.length + WRITER_CASES.length);
+    expect(full.records.length).toBe(
+      WINDOW_CASES.length + WRITER_CASES.length + CALCULATION_CASES.length
+    );
     for (const r of full.records) {
       expect([r.check, r.actual]).toEqual([r.check, r.expected]);
       expect(r.fingerprint).toBe(subjects.get(r.subject.id)!.fingerprint);
@@ -155,7 +176,7 @@ describe('records', () => {
   });
 
   test('check IDs are unique, prefixed and fixed', () => {
-    const ids = [...WINDOW_CASES, ...WRITER_CASES].map((k) => k.check);
+    const ids = [...WINDOW_CASES, ...WRITER_CASES, ...CALCULATION_CASES].map((k) => k.check);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.every((id) => id.startsWith('workbook-write.'))).toBe(true);
   });
@@ -163,8 +184,10 @@ describe('records', () => {
 
 describe('fault controls', () => {
   test('every harness-only fault changes the outcome of its check', async () => {
-    const results = await faultControls();
+    const results = [...(await faultControls()), ...(await calculationFaults())];
     expect(results.map((r) => r.control).sort()).toEqual([
+      'calculation-commit-skipped',
+      'calculation-dispose-skipped',
       'handlers-close-skipped',
       'window-close-skipped',
       'window-twice-skipped',
@@ -179,7 +202,7 @@ describe('fault controls', () => {
 
 describe('harness identity', () => {
   test('every module of this folder belongs to a family, and every listed file exists', () => {
-    const listed = new Set(Object.values(HARNESS_FILES).flat());
+    const listed = new Set([...Object.values(HARNESS_FILES).flat(), ...CALCULATION_FILES]);
     const own = readdirSync(import.meta.dir).filter(
       (n) => n.endsWith('.ts') && !n.endsWith('.test.ts') && n !== 'index.ts'
     );

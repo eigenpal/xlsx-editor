@@ -230,7 +230,12 @@ function contradicts(summary: OpenSummary | null, query: ViewQuery, page: ViewPa
       if (cell.formula && ++formulas > summary.formulaCells) return true;
   }
   const allStale = summary.workbookStale || summary.staleSheets === summary.sheets;
-  return allStale && page.cells.some((c) => (c.formula || c.derived === 'array') && !c.stale);
+  return (
+    allStale &&
+    page.cells.some(
+      (c) => c.origin !== 'proven' && (c.formula || c.derived === 'array') && !c.stale
+    )
+  );
 }
 
 /** Distinct verified inputs whose failed first loads stay counted (`#firstLoads`). */

@@ -34,6 +34,8 @@ import {
 import type { SheetId } from '../formula-engine/source';
 import { sheetIndexOf, snapshotState, type WorkbookSnapshot } from '../workbook-source/snapshot';
 
+import { finishScan } from '../workbook-source/steps';
+
 const walked = new WeakMap<Element, boolean>();
 
 const isSml = (n: Element['children'][number], local: string): n is Element =>
@@ -45,18 +47,30 @@ const isSml = (n: Element['children'][number], local: string): n is Element =>
  * another root gives nothing.
  */
 export function holdsUnseenFormula(root: Element, index: SheetIndex | undefined): boolean {
+  return finishScan(unseenSteps(root, index));
+}
+
+function* unseenSteps(root: Element, index: SheetIndex | undefined): Generator<void, boolean> {
   const known = walked.get(root);
   if (known !== undefined) return known;
   const seen = new Set<Element>();
   if (index && index.root === root)
     for (const { el } of index.cells.values()) {
-      for (const f of el.children) if (isSml(f, 'f')) seen.add(f);
-      for (const f of wrappedFormulas(el)) seen.add(f);
+      yield;
+      for (const f of el.children) {
+        yield;
+        if (isSml(f, 'f')) seen.add(f);
+      }
+      for (const f of wrappedFormulas(el)) {
+        yield;
+        seen.add(f);
+      }
     }
   let unseen = false;
   const stack: Element[] = [root];
   while (stack.length > 0 && !unseen) {
     for (const n of stack.pop()!.children) {
+      yield;
       if (n.type !== 'element') continue;
       if (isSml(n, 'f') && !seen.has(n)) {
         unseen = true;
@@ -74,13 +88,21 @@ export function holdsUnseenFormula(root: Element, index: SheetIndex | undefined)
  * by the sheet index that the source reads. A worksheet whose part cannot be read counts too.
  */
 export function unseenFormulaSheets(snapshot: WorkbookSnapshot): ReadonlySet<SheetId> {
+  return finishScan(unseenSheetSteps(snapshot));
+}
+
+/** Only a finished walk can be cached. A cancelled walk proves nothing. */
+export function* unseenSheetSteps(
+  snapshot: WorkbookSnapshot
+): Generator<void, ReadonlySet<SheetId>> {
   const out = new Set<SheetId>();
   const state = snapshotState(snapshot);
   for (const s of snapshot.sheets) {
+    yield;
     if (!s.worksheet) continue;
     const partName = state?.book.sheets[s.ordinal]?.partName;
     const root = state && partName ? xmlPartOf(state.pkg, partName)?.root : undefined;
-    if (!root || holdsUnseenFormula(root, sheetIndexOf(state!, s.ordinal))) out.add(s.id);
+    if (!root || (yield* unseenSteps(root, sheetIndexOf(state!, s.ordinal)))) out.add(s.id);
   }
   return out;
 }

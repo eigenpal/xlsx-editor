@@ -22,6 +22,13 @@ import { readScope } from '../supervisor/source.ts';
 import { changedFamilies, currentDigests, type Family } from './harness.ts';
 import { FIXED_SUBJECTS, SCOPE_DIRS, subjectProblems } from './subjects.ts';
 
+import {
+  RESULTS,
+  calculationChecks,
+  calculationFaults,
+  calculationDigest,
+  sameHarness,
+} from './calculation-checks.ts';
 const ROOT = resolve(import.meta.dir, '../../../..');
 
 /**
@@ -42,7 +49,7 @@ export interface CheckResult {
 
 /** The digest of every source file that a record of this owner can name. */
 function sourceDigest(): string {
-  return `${readScope(ROOT, SCOPE_DIRS).digest}:${harnessDigest(HELPER_FILES)}`;
+  return `${readScope(ROOT, [...SCOPE_DIRS, 'packages/server/src/workbook-calculation', 'packages/server/src/workbook-results']).digest}:${calculationDigest()}:${harnessDigest(HELPER_FILES)}`;
 }
 
 async function observe(browser: boolean): Promise<{
@@ -58,9 +65,10 @@ async function observe(browser: boolean): Promise<{
   );
   const observations = [
     ...(await windowChecks()),
+    ...(await calculationChecks(browser)),
     ...(await writerChecks()).filter((o) => browser || o.adapter === 'core'),
   ];
-  const faults = (await faultControls())
+  const faults = [...(await faultControls()), ...(await calculationFaults())]
     .filter((f) => !f.detected)
     .map((f) => `workbook-write.fault-undetected.${f.control}`);
   return { observations, faults, loaded };
@@ -91,9 +99,17 @@ export async function runChecks(head: Inventory, browser: boolean): Promise<Chec
     string,
     { kind: OutcomeEvidence['subject']['kind']; fingerprint: string }
   >();
-  FIXED_SUBJECTS.forEach((fixed, index) => {
+  [...FIXED_SUBJECTS, ...RESULTS].forEach((fixed, index) => {
     const s = subjects.get(fixed.id);
-    if (!s) return;
+    if (
+      !s ||
+      s.kind !== fixed.kind ||
+      [...s.states].sort().join() !== [...fixed.states].sort().join() ||
+      [...s.adapters].sort().join() !== [...fixed.adapters].sort().join()
+    ) {
+      errors.push('workbook-write.subject-invalid.' + index);
+      return;
+    }
     if (executed.get(fixed.id) !== s.fingerprint) {
       errors.push(`workbook-write.source-drift.${index}`);
       return;
@@ -116,7 +132,7 @@ export async function runChecks(head: Inventory, browser: boolean): Promise<Chec
   } catch {
     after = undefined;
   }
-  if (after !== before)
+  if (after !== before || !sameHarness())
     return { records: [], errors: [...errors, 'workbook-write.source-changed'] };
 
   const records: OutcomeEvidence[] = [];
@@ -140,7 +156,7 @@ export async function runChecks(head: Inventory, browser: boolean): Promise<Chec
   // Every required adapter and state of a bound subject needs a positive observation, and every
   // subject that ran needs a control with another expected outcome. A subject that no input can
   // reach has neither, and fails here.
-  FIXED_SUBJECTS.forEach((fixed, index) => {
+  [...FIXED_SUBJECTS, ...RESULTS].forEach((fixed, index) => {
     if (!bound.has(fixed.id)) return;
     const mine = observations.filter((o) => o.id === fixed.id);
     for (const adapter of fixed.adapters) {

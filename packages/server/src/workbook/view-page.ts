@@ -10,12 +10,15 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * appends it. The supervisor decodes the page against the query that it sent before it releases
  * the reply, so no unchecked byte reaches a host.
  *
- * Header, 40 bytes: magic, version, status (0 ok, else 1 + index in `VIEW_REFUSALS`), flags
+ * Header, 48 bytes including the trailing 8-byte writer token: magic, version, status (0 ok, else 1 + index in `VIEW_REFUSALS`), flags
  * (bit 0: a next cursor follows), reserved, revision, generation, sheet, sequence, cell count,
- * next row, next column, reserved. Each cell, 12 bytes and its value: row, column, kind, flags
- * (bit 0 formula, bit 1 stale, bit 2 array output or bit 3 report output), origin (1 stored), reserved. A number is a float64, a boolean one
- * byte, a text kind (string, error, date) a u32 length and UTF-8 text, `too-large` a u32 UTF-16 code unit count,
- * and `none` and `unknown` nothing. A cell takes at most 24 bytes beside its text, and the header
+ * next row, next column, reserved. The generation of an ok page is the generation of its query.
+ * Each cell, 12 bytes and its value: row, column, kind, flags (bit 0 formula, bit 1 stale, bit 2
+ * array output or bit 3 report output), origin (1 stored, 2 proven), reserved. A proven cell is a
+ * formula cell that is not stale and not output of a range, so it holds a value of the result
+ * generation of the page. A number is a float64, a boolean one byte, a text kind (string, error,
+ * date) a u32 length and UTF-8 text, `too-large` a u32 UTF-16 code unit count, and `none` and
+ * `unknown` nothing. A cell takes at most 24 bytes beside its text, and the header
  * at most 64, so a reader page within those estimates always fits its byte bound.
  *
  * Continuation: `next` is the first position that the page did not examine. It comes after the
@@ -40,14 +43,16 @@ import {
   isRevision,
   isU32,
   isViewQuery,
+  validPublication,
   order,
   startOf,
 } from './protocol';
 
 const MAGIC_PAGE = 0x5857_5031; // "XWP1"
-export const VIEW_PAGE_HEADER_BYTES = 40;
+export const VIEW_PAGE_HEADER_BYTES = 48;
 const CELL_HEAD_BYTES = 12;
 const ORIGIN_STORED = 1;
+const ORIGIN_PROVEN = 2;
 
 const KINDS = [
   'number',
@@ -72,9 +77,13 @@ export function isViewCell(cell: unknown): cell is ViewCell {
   if (cell === null || typeof cell !== 'object') return false;
   const c = cell as ViewCell;
   if (!isU32(c.row) || !isU32(c.col) || typeof c.formula !== 'boolean') return false;
-  if (typeof c.stale !== 'boolean' || c.origin !== 'stored') return false;
+  if (typeof c.stale !== 'boolean' || (c.origin !== 'stored' && c.origin !== 'proven'))
+    return false;
   if (c.derived !== undefined && c.derived !== 'array' && c.derived !== 'report') return false;
   if (c.derived === 'array' && c.formula) return false;
+  // A proven value is a current result of a formula cell: never stale, never range output, and
+  // never a stored date or a missing cache.
+  if (c.origin === 'proven' && (!c.formula || c.stale || c.derived !== undefined)) return false;
   const v = c.value as ViewValue | null;
   if (v === null || typeof v !== 'object') return false;
   switch (v.kind) {
@@ -82,13 +91,14 @@ export function isViewCell(cell: unknown): cell is ViewCell {
       return typeof v.value === 'number' && Number.isFinite(v.value);
     case 'string':
     case 'error':
-    case 'date':
       return isText(v.value);
+    case 'date':
+      return c.origin === 'stored' && isText(v.value);
     case 'boolean':
       return typeof v.value === 'boolean';
     case 'none':
       // Only a formula can lack its cached value.
-      return c.formula && c.stale;
+      return c.formula && c.stale && c.origin === 'stored';
     case 'unknown':
       return true;
     case 'too-large':
@@ -134,6 +144,9 @@ export class PageWriter {
   add(cell: ViewCell): boolean {
     const q = this.#query;
     if (!isViewCell(cell) || !inArea(q.area, cell.row, cell.col)) throw new RangeError('cell');
+    // A proven value belongs to a result generation: a page of none holds no proven cell.
+    if (cell.origin === 'proven' && q.generation === NO_GENERATION)
+      throw new RangeError('proven cell without a generation');
     const prev = this.last;
     const start = startOf(q);
     if (prev === null && order(cell.row, cell.col, start.row, start.col) < 0)
@@ -162,7 +175,17 @@ export class PageWriter {
       throw new RangeError('next');
     const out = new Uint8Array(this.#bytes);
     const view = new DataView(out.buffer);
-    header(view, 0, next !== null ? 1 : 0, q.revision, q.sheet, sequence, this.#parts.length);
+    header(
+      view,
+      0,
+      next !== null ? 1 : 0,
+      q.revision,
+      q.generation,
+      q.sheet,
+      sequence,
+      this.#parts.length,
+      q.writerToken
+    );
     if (next !== null) {
       view.setUint32(28, next.row);
       view.setUint32(32, next.col);
@@ -192,16 +215,27 @@ function validNext(
   );
 }
 
-/** A typed refusal page. `revision`: the worker's loaded revision, or the query's. */
+/**
+ * A typed refusal page. `revision` and `generation`: the worker's loaded ones for `stale-revision`
+ * (both) and `stale-generation` (the generation), else the query's.
+ */
 export function encodeViewRefusal(
   refusal: ViewRefusal,
   revision: number,
-  sheet: number
+  sheet: number,
+  generation: number = NO_GENERATION,
+  writerToken?: number
 ): Uint8Array {
   const index = VIEW_REFUSALS.indexOf(refusal);
-  if (index < 0 || !isRevision(revision) || !isU32(sheet)) throw new RangeError('refusal');
+  if (
+    index < 0 ||
+    !isRevision(revision) ||
+    !isU32(sheet) ||
+    !validPublication(generation, writerToken)
+  )
+    throw new RangeError('refusal');
   const out = new Uint8Array(VIEW_PAGE_HEADER_BYTES);
-  header(new DataView(out.buffer), index + 1, 0, revision, sheet, 0, 0);
+  header(new DataView(out.buffer), index + 1, 0, revision, generation, sheet, 0, 0, writerToken);
   return out;
 }
 
@@ -223,19 +257,31 @@ export function decodeViewPage(bytes: Uint8Array, query: ViewQuery): ViewPage | 
   const count = view.getUint32(24);
   const nextRow = view.getUint32(28);
   const nextCol = view.getUint32(32);
-  if (!isRevision(revision) || view.getUint32(12) !== NO_GENERATION || sheet !== query.sheet)
-    return undefined;
+  const generation = view.getUint32(12);
+  const writerToken = Number(view.getBigUint64(40)) || undefined;
+  if (!validPublication(generation, writerToken)) return undefined;
+  const owner = writerToken ? { writerToken } : {};
+  const same = generation === query.generation && writerToken === query.writerToken;
+  if (!isRevision(revision) || sheet !== query.sheet) return undefined;
   if (status !== 0) {
     const refusal = VIEW_REFUSALS[status - 1];
     if (refusal === undefined || flags !== 0 || sequence !== 0 || count !== 0) return undefined;
     if (nextRow !== 0 || nextCol !== 0 || bytes.length !== VIEW_PAGE_HEADER_BYTES) return undefined;
-    // Only a stale revision may name another revision: the one that the worker holds.
+    // Only a stale revision may name another revision: the one that the worker holds. A stale
+    // revision or a stale generation may name another generation; a stale generation names
+    // another one, of the revision of the query.
     if (refusal !== 'stale-revision' && revision !== query.revision) return undefined;
-    return Object.freeze({ ok: false, refusal, revision });
+    if (refusal === 'stale-generation' && same) return undefined;
+    if (refusal !== 'stale-revision' && refusal !== 'stale-generation') if (!same) return undefined;
+    return Object.freeze(
+      refusal === 'stale-generation'
+        ? { ok: false, refusal, revision, generation, ...owner }
+        : { ok: false, refusal, revision }
+    );
   }
   const expected = query.after === null ? 0 : query.after.sequence;
-  if (revision !== query.revision || sequence !== expected || count > query.maxCells)
-    return undefined;
+  if (revision !== query.revision || !same) return undefined;
+  if (sequence !== expected || count > query.maxCells) return undefined;
   const cells: ViewCell[] = [];
   let at = VIEW_PAGE_HEADER_BYTES;
   const start = startOf(query);
@@ -245,6 +291,7 @@ export function decodeViewPage(bytes: Uint8Array, query: ViewQuery): ViewPage | 
     const { cell } = read;
     const prev = cells[cells.length - 1] ?? null;
     if (!inArea(query.area, cell.row, cell.col)) return undefined;
+    if (cell.origin === 'proven' && generation === NO_GENERATION) return undefined;
     if (
       prev === null
         ? order(cell.row, cell.col, start.row, start.col) < 0
@@ -260,8 +307,9 @@ export function decodeViewPage(bytes: Uint8Array, query: ViewQuery): ViewPage | 
     if (!validNext(query, cells[cells.length - 1] ?? null, nextRow, nextCol, sequence))
       return undefined;
     next = Object.freeze({
+      ...owner,
       revision,
-      generation: NO_GENERATION,
+      generation,
       sheet,
       area: query.area as CellArea,
       row: nextRow,
@@ -271,8 +319,9 @@ export function decodeViewPage(bytes: Uint8Array, query: ViewQuery): ViewPage | 
   } else if (nextRow !== 0 || nextCol !== 0) return undefined;
   return Object.freeze({
     ok: true,
+    ...owner,
     revision,
-    generation: NO_GENERATION,
+    generation,
     sheet,
     sequence,
     cells: Object.freeze(cells),
@@ -287,19 +336,22 @@ function header(
   status: number,
   flags: number,
   revision: number,
+  generation: number,
   sheet: number,
   sequence: number,
-  count: number
+  count: number,
+  writerToken?: number
 ): void {
   view.setUint32(0, MAGIC_PAGE);
   view.setUint8(4, VERSION);
   view.setUint8(5, status);
   view.setUint8(6, flags);
   view.setUint32(8, revision);
-  view.setUint32(12, NO_GENERATION);
+  view.setUint32(12, generation);
   view.setUint32(16, sheet);
   view.setUint32(20, sequence);
   view.setUint32(24, count);
+  view.setBigUint64(40, BigInt(writerToken ?? 0));
 }
 
 function valueBytes(v: ViewValue, text: Uint8Array | null): number {
@@ -326,7 +378,7 @@ function putCell(view: DataView, out: Uint8Array, at: number, part: Part): numbe
   view.setUint8(at + 8, KINDS.indexOf(v.kind) + 1);
   const output = cell.derived === 'array' ? 4 : cell.derived === 'report' ? 8 : 0;
   view.setUint8(at + 9, (cell.formula ? 1 : 0) | (cell.stale ? 2 : 0) | output);
-  view.setUint8(at + 10, ORIGIN_STORED);
+  view.setUint8(at + 10, cell.origin === 'proven' ? ORIGIN_PROVEN : ORIGIN_STORED);
   let p = at + CELL_HEAD_BYTES;
   if (v.kind === 'number') {
     view.setFloat64(p, v.value);
@@ -354,8 +406,9 @@ function readCell(
   const col = view.getUint32(at + 4);
   const kind = KINDS[view.getUint8(at + 8) - 1];
   const flags = view.getUint8(at + 9);
-  if (kind === undefined || flags >= 12 || view.getUint8(at + 10) !== ORIGIN_STORED)
-    return undefined;
+  const originByte = view.getUint8(at + 10);
+  if (kind === undefined || flags >= 12) return undefined;
+  if (originByte !== ORIGIN_STORED && originByte !== ORIGIN_PROVEN) return undefined;
   if (view.getUint8(at + 11) !== 0) return undefined;
   let p = at + CELL_HEAD_BYTES;
   let value: ViewValue;
@@ -408,7 +461,7 @@ function readCell(
         : {}),
     formula: (flags & 1) === 1,
     stale: (flags & 2) === 2,
-    origin: 'stored' as const,
+    origin: originByte === ORIGIN_PROVEN ? ('proven' as const) : ('stored' as const),
   };
   return isViewCell(cell) ? { cell: Object.freeze(cell), end: p } : undefined;
 }

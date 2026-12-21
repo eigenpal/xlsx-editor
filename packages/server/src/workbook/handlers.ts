@@ -13,7 +13,8 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  *   package bytes). It checks the frame, the revision and the SHA-256 of the bytes before the
  *   reader sees them. It keeps one workbook per worker, in this closure only, never in a module
  *   global, and replies with the fixed `OpenSummary`.
- * - `view` takes one fixed `ViewQuery`. It refuses a query of another revision with a typed page.
+ * - `view` takes one fixed `ViewQuery`. It refuses a query of another revision, or of another
+ *   result generation than the one the target serves for that revision, with a typed page.
  *   It asks the reader for one page within `maxCells` and the reply bound, then checks every cell
  *   (order, area, start, kind and value) and the cursor (inside the area, after the start and the
  *   last cell), and charges the exact encoded size of each cell before it appends it. If the
@@ -39,6 +40,7 @@ import {
   encodeOpenSummary,
   after,
   isU32,
+  validPublication,
   startOf,
 } from './protocol';
 import { PageWriter, VIEW_PAGE_HEADER_BYTES, encodeViewRefusal } from './view-page';
@@ -67,6 +69,12 @@ export interface ReaderPage {
 /** One opened workbook at one revision. Worker-local. Never sent. */
 export interface ReadableWorkbook {
   readonly revision: number;
+  /**
+   * The result generation whose proven values its pages show (server task 2.4), or absent or 0 for
+   * none: then every cell is `stored`. Fixed for the workbook: a new generation needs a new one.
+   */
+  readonly generation?: number;
+  readonly writerToken?: number;
   facts(): ReaderFacts;
   /**
    * At most `maxCells` cells of one sheet inside `area`, from `from` inclusive, within `maxBytes`
@@ -149,8 +157,27 @@ function cancelled(): never {
  */
 export interface ViewTarget {
   readonly workbook: ReadableWorkbook;
-  /** `x:calcPr/@fullCalcOnLoad` (`CT_CalcPr`, 18.2.2) of the workbook: every formula is stale. */
+  /**
+   * `x:calcPr/@fullCalcOnLoad` (`CT_CalcPr`, 18.2.2) of the workbook: every formula that no
+   * result of the generation proves is stale.
+   */
   readonly stale: boolean;
+  /**
+   * The result generation that the target serves: the generation of `workbook`. Optional, for a
+   * target that names it; a target that names another one than its workbook is a writer fault.
+   */
+  readonly generation?: number;
+}
+
+/** The generation of a target: its workbook's, checked against the one that the target names. */
+function targetGeneration(target: ViewTarget): number {
+  const own = target.workbook.generation ?? NO_GENERATION;
+  if (
+    !validPublication(own, target.workbook.writerToken) ||
+    (target.generation !== undefined && target.generation !== own)
+  )
+    throw new RangeError('view target generation');
+  return own;
 }
 
 /** The view counters that {@link serveView} adds to. Numbers only. */
@@ -212,16 +239,35 @@ export async function serveView(
   if (maxBytes < VIEW_PAGE_HEADER_BYTES) return TOO_LARGE;
   const refuse = (
     refusal:
-      'no-workbook' | 'stale-revision' | 'unknown-sheet' | 'unavailable-sheet' | 'page-too-small',
-    revision: number
+      | 'no-workbook'
+      | 'stale-revision'
+      | 'stale-generation'
+      | 'unknown-sheet'
+      | 'unavailable-sheet'
+      | 'page-too-small',
+    revision: number,
+    publication: Pick<ReadableWorkbook, 'generation' | 'writerToken'> = query
   ): HandlerReply => {
     c.viewRefusals++;
-    return ok(encodeViewRefusal(refusal, revision, query.sheet));
+    return ok(
+      encodeViewRefusal(
+        refusal,
+        revision,
+        query.sheet,
+        publication.generation,
+        publication.writerToken
+      )
+    );
   };
   const current = target();
   if (current === null) return refuse('no-workbook', query.revision);
   const { workbook: book, stale } = current;
-  if (book.revision !== query.revision) return refuse('stale-revision', book.revision);
+  const generation = targetGeneration(current);
+  if (book.revision !== query.revision) return refuse('stale-revision', book.revision, book);
+  // A query, and so its cursor, of another result generation reads other values: refused, with
+  // the generation that the target serves, so a caller can read the area again from its start.
+  if (query.generation !== generation || query.writerToken !== book.writerToken)
+    return refuse('stale-generation', query.revision, book);
   const got = book.cells(query.sheet, query.area, startOf(query), query.maxCells, maxBytes);
   if (got === 'unknown-sheet' || got === 'unavailable-sheet') return refuse(got, query.revision);
   if (got === 'page-too-small') return refuse('page-too-small', query.revision);
@@ -231,9 +277,15 @@ export async function serveView(
   let next = got.next;
   for (const cell of got.cells) {
     if (context.signal.aborted) cancelled();
-    // A workbook marked for full calculation on load (`CT_CalcPr`, 18.2.2) has no fresh formula
-    // value. A reader that says otherwise breaks its contract: the read fails, nothing is sent.
-    if (stale && (cell?.formula === true || cell?.derived === 'array') && cell.stale !== true)
+    // A workbook marked for full calculation on load (`CT_CalcPr`, 18.2.2) has no fresh stored
+    // formula value; only a result of the generation is current. A reader that says otherwise
+    // breaks its contract: the read fails, nothing is sent.
+    if (
+      stale &&
+      cell?.origin !== 'proven' &&
+      (cell?.formula === true || cell?.derived === 'array') &&
+      cell.stale !== true
+    )
       throw new RangeError('reader page');
     if (writer.add(cell)) continue;
     // The exact encoding passed the bound: stop after the last cell that fit. The rest is read

@@ -32,10 +32,12 @@ import {
   partOf,
 } from '@xlsx-editor.dev/core/store';
 import type { SheetId } from '../formula-engine/source';
-import { proofLayer, type ProofEntry } from '../workbook-source/proven-source';
+import { finishScan } from '../workbook-source/steps';
+import { ordered } from './order';
+import { proofLayerSteps, type ProofEntry } from '../workbook-source/proven-source';
 import { snapshotCellSource } from '../workbook-source/sheet-reader';
 import { snapshotState, type WorkbookSnapshot } from '../workbook-source/snapshot';
-import { unseenFormulaSheets } from './unseen-formulas';
+import { unseenSheetSteps } from './unseen-formulas';
 import type {
   CellOutcome,
   GenerationCounts,
@@ -98,16 +100,32 @@ export function buildGeneration(
   given: StagedOutcomes,
   maxScan: number
 ): BuildResult {
-  // A frozen copy: the generation never sees a later change of the maps of the run.
-  const own = new Map<SheetId, ReadonlyMap<number, CellOutcome>>();
-  for (const [sheet, cells] of given) own.set(sheet, new Map(cells));
-  const staged: StagedOutcomes = own;
-  function* proven(): Iterable<ProofEntry> {
-    for (const [sheet, cells] of staged)
-      for (const [key, outcome] of cells)
-        if (outcome.kind === 'current') yield { sheet, ...keyAddress(key), value: outcome.value };
+  return finishScan(generationSteps(identity, sequence, snapshot, given, maxScan));
+}
+
+/** The writer charges the copy, the proof, the completion scan and ordering
+ * to the same budget as calculation. A stopped scan never publishes. */
+export function* generationSteps(
+  identity: ResultIdentity,
+  sequence: number,
+  snapshot: WorkbookSnapshot,
+  given: StagedOutcomes,
+  maxScan: number
+): Generator<void, BuildResult> {
+  const staged = new Map<SheetId, ReadonlyMap<number, CellOutcome>>();
+  const entries: ProofEntry[] = [];
+  for (const [sheet, cells] of given) {
+    yield;
+    const copied = new Map<number, CellOutcome>();
+    for (const [key, outcome] of cells) {
+      yield;
+      copied.set(key, outcome);
+      if (outcome.kind === 'current')
+        entries.push({ sheet, ...keyAddress(key), value: outcome.value });
+    }
+    staged.set(sheet, copied);
   }
-  const made = proofLayer(snapshot, sequence, proven());
+  const made = yield* proofLayerSteps(snapshot, sequence, entries);
   if (!made.ok) return { ok: false, code: 'proof-refused' };
 
   // The completion scan: every formula cell of the snapshot, in the order of the source.
@@ -119,7 +137,9 @@ export function buildGeneration(
   let missing = 0;
   let scanLimited = base === undefined;
   if (base)
-    for (const place of base.formulas()) {
+    for (const place of base.formulaSteps?.() ?? base.formulas()) {
+      yield;
+      if (!place) continue;
       if (scanned >= maxScan) {
         scanLimited = true;
         break;
@@ -135,27 +155,38 @@ export function buildGeneration(
         else missing += 1;
       }
     }
-  for (const s of snapshot.sheets)
-    if (!s.worksheet && otherSheetMayHoldFormula(snapshot, s.ordinal)) incomplete.add(s.id);
-  for (const id of unseenFormulaSheets(snapshot)) incomplete.add(id);
-  const sheets: readonly SheetCompletion[] = Object.freeze(
-    snapshot.sheets.map((s) =>
+  const unseen = yield* unseenSheetSteps(snapshot);
+  const sheets: SheetCompletion[] = [];
+  for (const s of snapshot.sheets) {
+    yield;
+    if (unseen.has(s.id) || (!s.worksheet && otherSheetMayHoldFormula(snapshot, s.ordinal)))
+      incomplete.add(s.id);
+    sheets.push(
       Object.freeze({
         ordinal: s.ordinal,
         id: s.id,
         complete: !scanLimited && !incomplete.has(s.id),
       })
-    )
-  );
+    );
+  }
+  Object.freeze(sheets);
   const counts: GenerationCounts = Object.freeze({ current, unsupported, missing, scanned });
 
   // The outcomes in sheet order, then row, then column: a cell key orders rows first.
   const placed: Placed[] = [];
   for (const s of snapshot.sheets) {
+    yield;
     const cells = staged.get(s.id);
     if (!cells) continue;
-    for (const key of [...cells.keys()].sort((a, b) => a - b))
+    const keys: number[] = [];
+    for (const key of cells.keys()) {
+      yield;
+      keys.push(key);
+    }
+    for (const key of yield* ordered(keys, (a, b) => a - b)) {
+      yield;
       placed.push(Object.freeze({ sheet: s.id, ...keyAddress(key), outcome: cells.get(key)! }));
+    }
   }
   Object.freeze(placed);
 

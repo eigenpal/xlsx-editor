@@ -10,13 +10,17 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * `undefined` on any fault. There is no generic call: the supervisor encodes each body from typed
  * fields, so a client never sends bytes that the worker runs.
  *
- * Values are the stored values of the file only: the value of `x:c` (`CT_Cell`, ECMA-376 Part 1,
- * 18.3.1.4; `ST_CellType`, 18.18.11). A formula cell (`x:f`, `CT_CellFormula`, 18.3.1.40) shows its
+ * A value is the stored value of `x:c` (`CT_Cell`, ECMA-376 Part 1, 18.3.1.4; `ST_CellType`,
+ * 18.18.11), or a proven result. A formula cell (`x:f`, `CT_CellFormula`, 18.3.1.40) shows its
  * cached `x:v` (18.3.1.96, `ST_Xstring`): "the last calculated result of the formula", an imported
- * cache, never a proven result. A formula with no cached value is `none`, never a blank. Version 2
- * has origin `stored` only, so an open or a read cannot claim a proven value. Stale flags come from
- * `x:calcPr/@fullCalcOnLoad` (`CT_CalcPr`, 18.2.2) and `x:sheetCalcPr/@fullCalcOnLoad`
- * (`CT_SheetCalcPr`, 18.3.1.79). A date (`t="d"`) is its stored ISO 8601 text. A text longer than
+ * cache with origin `stored`, never a proven result. A formula with no cached value is `none`,
+ * never a blank. Version 3 adds origin `proven`: a result of the published result generation of
+ * the same revision (server task 2.4), which only a writer session reads and never an open. Each
+ * query, cursor and page names its revision and its result generation (0: no result layer); a
+ * query of another generation is refused as `stale-generation`, with the generation that the
+ * worker holds. Stale flags come from `x:calcPr/@fullCalcOnLoad` (`CT_CalcPr`, 18.2.2) and
+ * `x:sheetCalcPr/@fullCalcOnLoad` (`CT_SheetCalcPr`, 18.3.1.79), or from a committed edit since the
+ * package was read. A date (`t="d"`) is its stored ISO 8601 text. A text longer than
  * `VIEW_MAX_TEXT_BYTES` is `too-large` with its length, never cut.
  *
  * All layouts are big-endian. The worker and supervisor share only the type of the read counts.
@@ -24,10 +28,10 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 
 import type { PackageReadCounts } from '@xlsx-editor.dev/core/store';
 
-export const WORKBOOK_PROTOCOL_VERSION = 2;
+export const WORKBOOK_PROTOCOL_VERSION = 3;
 /** The logical edit revision of a workbook after open. Residency accepts only positive ones. */
 export const OPEN_REVISION = 1;
-/** The result generation in 2.2: no result layer exists yet (task 2.4). */
+/** The result generation of a read with no result layer: an open, or a revision with no proof. */
 export const NO_GENERATION = 0;
 
 /** Application grid bounds, 0-based exclusive (1,048,576 rows and 16,384 columns). */
@@ -87,8 +91,11 @@ export interface CellArea {
  * revision, generation, sheet and area. `sequence` counts the pages already returned.
  */
 export interface ViewCursor {
+  /** The writer lease of a calculated page. Absent for stored values. */
+  readonly writerToken?: number;
   readonly revision: number;
-  readonly generation: typeof NO_GENERATION;
+  /** The result generation of the pages: 0 for none. */
+  readonly generation: number;
   readonly sheet: number;
   readonly area: CellArea;
   readonly row: number;
@@ -98,8 +105,11 @@ export interface ViewCursor {
 
 /** The only fields that a client chooses for a read. */
 export interface ViewQuery {
+  /** A replacement worker can start its own result sequence at one. */
+  readonly writerToken?: number;
   readonly revision: number;
-  readonly generation: typeof NO_GENERATION;
+  /** The result generation that the reader serves for `revision`: 0 for none. */
+  readonly generation: number;
   /** The 0-based sheet ordinal of the workbook, never a name. */
   readonly sheet: number;
   readonly area: CellArea;
@@ -123,8 +133,9 @@ export type ViewValue =
   | { readonly kind: 'too-large'; readonly codeUnits: number };
 
 /**
- * One listed cell. The page states derive from it: `unknown` (value unknown), `stale` (a flag of
- * the file marks it), else `stored`. `origin` is `stored` in version 2: no proven value exists.
+ * One listed cell. The page states derive from it: `unknown` (value unknown), `proven` (a result
+ * of the result generation of the page: a formula cell, never stale, never output of a range),
+ * `stale` (a flag of the file or a committed edit marks it), else `stored`.
  */
 export interface ViewCell {
   readonly row: number;
@@ -132,7 +143,7 @@ export interface ViewCell {
   readonly value: ViewValue;
   readonly formula: boolean;
   readonly stale: boolean;
-  readonly origin: 'stored';
+  readonly origin: 'stored' | 'proven';
   /** Output owned by an array or data table (x:f, CT_CellFormula, 18.3.1.40), or by a
    * pivot table (x:location, CT_Location, 18.10.1.49). See ECMA-376 Part 1. */
   readonly derived?: 'array' | 'report';
@@ -147,6 +158,8 @@ export const VIEW_REFUSALS = [
   /** The first cell of the page does not fit the reply budget: a caller may retry with more. */
   'page-too-small',
   'unavailable-sheet',
+  /** The query names another result generation than the one the worker serves for its revision. */
+  'stale-generation',
 ] as const;
 export type ViewRefusal = (typeof VIEW_REFUSALS)[number];
 
@@ -154,7 +167,8 @@ export type ViewPage =
   | {
       readonly ok: true;
       readonly revision: number;
-      readonly generation: typeof NO_GENERATION;
+      readonly generation: number;
+      readonly writerToken?: number;
       readonly sheet: number;
       readonly sequence: number;
       /** Strictly row-major, inside the area, at or after the start of the page. */
@@ -162,7 +176,15 @@ export type ViewPage =
       /** `null`: the area is complete. */
       readonly next: ViewCursor | null;
     }
-  | { readonly ok: false; readonly refusal: ViewRefusal; readonly revision: number };
+  | {
+      readonly ok: false;
+      readonly refusal: ViewRefusal;
+      /** The query's revision, or the worker's for `stale-revision`. */
+      readonly revision: number;
+      /** Only for `stale-generation`: the generation that the worker serves for the revision. */
+      readonly generation?: number;
+      readonly writerToken?: number;
+    };
 
 // ---- Shared checks ------------------------------------------------------------------------------
 
@@ -213,11 +235,23 @@ export function after(
 const sameArea = (a: CellArea, b: CellArea): boolean =>
   a.r0 === b.r0 && a.c0 === b.c0 && a.r1 === b.r1 && a.c1 === b.c1;
 
+// Bind a published generation to its worker lease. Stored-only pages
+// have neither a sequence nor a token. The journal fences the writer
+// with positive safe integers, so carry all 53 bits of its identity.
+export function validPublication(generation: number, token?: number): boolean {
+  return (
+    isU32(generation) &&
+    (generation === NO_GENERATION
+      ? token === undefined
+      : typeof token === 'number' && Number.isSafeInteger(token) && token > 0)
+  );
+}
+
 /** Checks every field of a query, including that its cursor belongs to it. */
 export function isViewQuery(q: unknown): q is ViewQuery {
   if (q === null || typeof q !== 'object') return false;
   const v = q as ViewQuery;
-  if (!isRevision(v.revision) || v.generation !== NO_GENERATION) return false;
+  if (!isRevision(v.revision) || !validPublication(v.generation, v.writerToken)) return false;
   if (!isU32(v.sheet) || v.sheet >= MAX_SHEETS || !isArea(v.area)) return false;
   if (!isU32(v.maxCells) || v.maxCells < 1 || v.maxCells > VIEW_MAX_CELLS) return false;
   const c = v.after;
@@ -225,7 +259,8 @@ export function isViewQuery(q: unknown): q is ViewQuery {
   if (c === undefined || typeof c !== 'object') return false;
   return (
     c.revision === v.revision &&
-    c.generation === NO_GENERATION &&
+    c.generation === v.generation &&
+    c.writerToken === v.writerToken &&
     c.sheet === v.sheet &&
     isArea(c.area) &&
     sameArea(c.area, v.area) &&
@@ -404,12 +439,12 @@ export function decodeOpenSummary(bytes: Uint8Array): OpenReply | undefined {
 // ---- View query ---------------------------------------------------------------------------------
 
 /**
- * 52 bytes: magic, version, flags (bit 0: a cursor follows), 2 reserved, revision, generation,
- * sheet, r0, c0, r1, c1, max cells, cursor row, cursor column, cursor sequence. Without a cursor
+ * 60 bytes: magic, version, flags (bit 0: a cursor follows), 2 reserved, revision, generation,
+ * sheet, r0, c0, r1, c1, max cells, cursor row, column, sequence, and the 8-byte writer token. Without a cursor
  * its three fields are 0. A cursor repeats the query's revision, generation, sheet and area, so
  * the layout carries them once.
  */
-export const VIEW_QUERY_BYTES = 52;
+export const VIEW_QUERY_BYTES = 60;
 
 export function encodeViewQuery(q: ViewQuery): Uint8Array | undefined {
   if (!isViewQuery(q)) return undefined;
@@ -426,6 +461,7 @@ export function encodeViewQuery(q: ViewQuery): Uint8Array | undefined {
   view.setUint32(28, q.area.r1);
   view.setUint32(32, q.area.c1);
   view.setUint32(36, q.maxCells);
+  view.setBigUint64(52, BigInt(q.writerToken ?? 0));
   if (q.after !== null) {
     view.setUint32(40, q.after.row);
     view.setUint32(44, q.after.col);
@@ -450,11 +486,14 @@ export function decodeViewQuery(bytes: Uint8Array): ViewQuery | undefined {
     r1: view.getUint32(28),
     c1: view.getUint32(32),
   });
+  const writerToken = Number(view.getBigUint64(52));
+  const owner = writerToken ? { writerToken } : {};
   const cursor = [view.getUint32(40), view.getUint32(44), view.getUint32(48)];
   if (flags === 0 && cursor.some((v) => v !== 0)) return undefined;
   const query = {
     revision,
     generation,
+    ...owner,
     sheet,
     area,
     maxCells: view.getUint32(36),
@@ -464,6 +503,7 @@ export function decodeViewQuery(bytes: Uint8Array): ViewQuery | undefined {
         : Object.freeze({
             revision,
             generation,
+            ...owner,
             sheet,
             area,
             row: cursor[0] as number,

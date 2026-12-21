@@ -28,6 +28,7 @@
 
 import { NS } from '../package/namespaces.ts';
 import type { Element } from '../package/tree.ts';
+import { decodeXstring } from '../workbook/xstring.ts';
 
 /** The most readings of one carrier, and the deepest element that the readings read. */
 export const MAX_CARRIER_READINGS = 16;
@@ -213,4 +214,22 @@ export function carrierReadings(el: Element): readonly string[] | undefined {
     text += n.value;
   }
   return [text];
+}
+
+/**
+ * The texts of a formula carrier, each decoded once (`ST_Formula`, 18.18.35, and `ST_Xstring`,
+ * 22.9.2.19): a SpreadsheetML carrier gives its decoded texts, and a carrier in another namespace
+ * gives both forms when they differ. `raw` is the text of an attribute carrier; an element
+ * carrier gives each of its readings (`carrier-text.ts`), or undefined past the limit.
+ */
+export function carrierTexts(el: Element, raw?: string): readonly string[] | undefined {
+  const texts = raw !== undefined ? [raw] : carrierReadings(el);
+  if (!texts) return undefined;
+  const out: string[] = [];
+  for (const text of texts) {
+    const decoded = decodeXstring(text);
+    if (!out.includes(decoded)) out.push(decoded);
+    if (el.ns !== NS.x && decoded !== text && !out.includes(text)) out.push(text);
+  }
+  return out;
 }

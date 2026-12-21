@@ -151,9 +151,18 @@ describe('pivot cache sources', () => {
     return saveXlsx(store.package);
   })();
   /** The workbook with `source` in place of the `x:cacheSource` of the cache. */
-  const withSource = (source: string, { names = '' }: { names?: string } = {}): XlsxPackage => {
+  const withSource = (
+    source: string,
+    {
+      names = '',
+      sheetName = 'Data',
+      wrapField = false,
+    }: { names?: string; sheetName?: string; wrapField?: boolean } = {}
+  ): XlsxPackage => {
     const files = unzipSync(base);
     const book = 'xl/workbook.xml';
+    if (sheetName !== 'Data')
+      files[book] = strToU8(strFromU8(files[book]!).replace('name="Data"', `name="${sheetName}"`));
     if (names)
       files[book] = strToU8(
         strFromU8(files[book]!).replace(
@@ -164,7 +173,11 @@ describe('pivot cache sources', () => {
     const text = strFromU8(files[CACHE]!);
     const next = text.replace(/<cacheSource[^>]*>[\s\S]*?<\/cacheSource>/, source);
     expect(next).not.toBe(text);
-    files[CACHE] = strToU8(next);
+    files[CACHE] = strToU8(
+      wrapField
+        ? next.replace(/<cacheField\s[^>]*>[\s\S]*?<\/cacheField>/, WRAPS['both branches']!)
+        : next
+    );
     const read = readXlsx(zipSync(files));
     if (!read.ok) throw new Error(JSON.stringify(read.error));
     return read.pkg;
@@ -279,6 +292,22 @@ describe('pivot cache sources', () => {
       expect(outcome(withSource(source), rename())).toBe('table-reference');
   });
 
+  test('a second worksheet source can select only the first record', () => {
+    const sort: WorkbookOp = {
+      op: 'sortTable',
+      sheet: 'Data',
+      table: 'SalesSource',
+      keys: [{ column: 1, descending: true }],
+    };
+    for (const source of repeated(ranged('A1:C2')))
+      expect(outcome(withSource(source), sort)).toBe('table-reference');
+    expect(outcome(withSource(cacheSource(named('SalesSource'))), sort)).toBe('ok');
+    for (const source of repeated(named('SalesSource')))
+      expect(outcome(withSource(source), sort)).toBe('table-reference');
+    for (const source of repeated(ranged('A1:C4')))
+      expect(outcome(withSource(source), sort)).toBe('ok');
+  });
+
   test('a column change checks every consolidation range on the sheet', () => {
     const pkg = withSource(rangeSets(apart + overlap));
     expect(outcome(pkg, renameColumn)).toBe('table-reference');
@@ -297,6 +326,70 @@ describe('pivot cache sources', () => {
     const other = withSource(rangeSets('<rangeSet name="Food"/>'));
     expect(outcome(other, rename())).toBe('table-reference');
     expect(outcome(other, rename('OtherName'))).toBe('ok');
+  });
+
+  // x:cacheFields (CT_CacheFields, 18.10.1.4) can contain x:cacheField (CT_CacheField, 18.10.1.3)
+  // in alternate branches. The source can still select only the first record.
+  test('a sort refuses an unreadable cache and a partial source without a sheet', () => {
+    const sort: WorkbookOp = {
+      op: 'sortTable',
+      sheet: 'Data',
+      table: 'SalesSource',
+      keys: [{ column: 1, descending: true }],
+    };
+    const partial = cacheSource(ranged('A1:C2'));
+    expect(outcome(withSource(partial, { wrapField: true }), sort)).toBe('table-reference');
+    expect(outcome(withSource(cacheSource('<worksheetSource ref="A1:C2"/>')), sort)).toBe(
+      'table-reference'
+    );
+    expect(outcome(withSource(cacheSource('<worksheetSource ref="A1:C4"/>')), sort)).toBe('ok');
+    expect(outcome(withSource(rangeSets(foreign('extLst', overlap))), sort)).toBe(
+      'table-reference'
+    );
+    expect(outcome(withSource(rangeSets(foreign('extLst', apart))), sort)).toBe('ok');
+    expect(outcome(withSource(cacheSource(named('Regions')), { names: definitions }), sort)).toBe(
+      'ok'
+    );
+    const subset = definitions.replace('$C$4', '$C$2');
+    expect(outcome(withSource(cacheSource(named('Regions')), { names: subset }), sort)).toBe(
+      'table-reference'
+    );
+  });
+
+  test('a sort keeps each consolidation range over the same records', () => {
+    const sort: WorkbookOp = {
+      op: 'sortTable',
+      sheet: 'Data',
+      table: 'SalesSource',
+      keys: [{ column: 1, descending: true }],
+    };
+    const fallback = WRAPS['mc:Fallback only']!;
+    const partial = '<rangeSet sheet="D_x0061_ta" ref="A1:C2"/>';
+    const all = '<rangeSet sheet="Data" ref="A1:C4"/>';
+    expect(outcome(withSource(rangeSets(overlap)), sort)).toBe('table-reference');
+    expect(outcome(withSource(rangeSets(all + fallback(partial))), sort)).toBe('table-reference');
+    expect(outcome(withSource(rangeSets(all + apart)), sort)).toBe('ok');
+    const source = '<worksheetSource sheet="D_x0061_ta" ref="A1:C2"/>';
+    expect(outcome(withSource(cacheSource(fallback(source))), sort)).toBe('table-reference');
+  });
+
+  test('a sort compares the decoded cache and workbook sheet names once', () => {
+    const sheet = 'D_x0061_ta';
+    const sort: WorkbookOp = {
+      op: 'sortTable',
+      sheet,
+      table: 'SalesSource',
+      keys: [{ column: 1, descending: true }],
+    };
+    for (const source of [
+      cacheSource(ranged('A1:C2')),
+      cacheSource(WRAPS['mc:Fallback only']!(ranged('A1:C2'))),
+      rangeSets(overlap),
+    ]) {
+      expect(outcome(withSource(source, { sheetName: sheet }), sort)).toBe('table-reference');
+      const literal = source.replace('sheet="Data"', 'sheet="D_x005F_x0061_ta"');
+      expect(outcome(withSource(literal, { sheetName: sheet }), sort)).toBe('ok');
+    }
   });
 
   test('source names and sheet names decode one escape layer', () => {

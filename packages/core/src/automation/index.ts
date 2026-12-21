@@ -6,6 +6,7 @@ export type {
   TableOp,
   TableRejectionCode,
   TableSelector,
+  TableSortKey,
 } from '../store/table-edit/table-op-types.ts';
 export {
   clearOps,

@@ -104,7 +104,7 @@ import { rangesMeet, tablePartPlace, tableRange as refBox } from '../workbook/ta
 import { tableContentTypeTest } from '../workbook/table-types.ts';
 import { formulaHoldsElement, sharedKeyOf } from '../workbook/shared-index.ts';
 import type { StoredTableFormula } from '../workbook/table-types.ts';
-import { carrierReadings } from './carrier-text.ts';
+import { carrierReadings, carrierTexts } from './carrier-text.ts';
 import { carriers } from './formula-carriers.ts';
 import { partRoot, wrappedSources } from './wrapped-content.ts';
 import { workbookTables, type TableRange } from '../workbook/table-index.ts';
@@ -445,24 +445,6 @@ function holdsAnyFormula(part: XmlPart): boolean {
   }
   anyFormula.set(part, found);
   return found;
-}
-
-/**
- * The texts of a formula carrier, each decoded once (`ST_Formula`, 18.18.35, and `ST_Xstring`,
- * 22.9.2.19): a SpreadsheetML carrier gives its decoded texts, and a carrier in another namespace
- * gives both forms when they differ. `raw` is the text of an attribute carrier; an element
- * carrier gives each of its readings (`carrier-text.ts`), or undefined past the limit.
- */
-function carrierTexts(el: Element, raw?: string): readonly string[] | undefined {
-  const texts = raw !== undefined ? [raw] : carrierReadings(el);
-  if (!texts) return undefined;
-  const out: string[] = [];
-  for (const text of texts) {
-    const decoded = decodeXstring(text);
-    if (!out.includes(decoded)) out.push(decoded);
-    if (el.ns !== NS.x && decoded !== text && !out.includes(text)) out.push(text);
-  }
-  return out;
 }
 
 /** The container of a table formula in the alternate-form pass (`x:tableColumn`, 18.5.1.3). */

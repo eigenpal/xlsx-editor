@@ -27,10 +27,23 @@ const APPLY = 'table-edit/apply.ts';
 const GUARD = 'table-edit/header-guard.ts';
 const HEADERS = 'table-edit/validate-headers.ts';
 const RANGE = 'table-edit/validate-range.ts';
+const SORT = 'table-edit/sort.ts';
 const PROTECT = 'store/sheet-protection.ts';
 
 export const APPLY_ONE = id(APPLY, 'applyOne', 'workbookIndex', 1);
 export const APPLY_TABLE_OP = id(APPLY, 'applyTableOp', 'workbookIndex', 1);
+export const SORT_BOOK = id(SORT, 'sortRecords', 'workbookIndex', 1);
+export const SORT_KEYS = id(SORT, 'sortRecords', 'sheetIndex', 1);
+export const SORT_STRINGS = id('table-edit/sort-keys.ts', 'keyContext', 'sharedStringItems', 1);
+export const SORT_SCAN = id(
+  'table-edit/sort-scan.ts',
+  'workbookReferenceRejection',
+  'sheetIndex',
+  1
+);
+/** The second cell index read of sortRecords goes through moved. */
+export const SORT_MOVE = id(SORT, 'sortRecords', 'sheetIndex', 2);
+export const MOVED = id(SORT, 'moved', 'sheetIndex', 1);
 export const CREATE = id(APPLY, 'createTable', 'workbookIndex', 1);
 export const ROWS_OLD = id(GUARD, 'rowsChanged', 'sheetIndex', 1);
 export const ROWS_NEW = id(GUARD, 'rowsChanged', 'sheetIndex', 2);
@@ -147,9 +160,17 @@ const WRAPPED_GUARD = ['guardSheets', 'guardTables', 'guardWrapped'];
 const HEADER_OP = [...OP, 'headerCellsRead'];
 /** The guard of a wrapped table list, which compares the header cells of each table. */
 const SAME_GUARD = ['transact', ...WRAPPED_GUARD, 'guardHeaderCells'];
+const SORT_READ = ['transact', 'tableOps', 'sortRecords', 'sortKeyCells'];
+const SORT_MOVED = [...SORT_READ, 'sortRowsMoved'];
 
 /** The fixed sites, with the calls that every record of each must show. */
 export const SITES: Readonly<Record<string, Site>> = {
+  [SORT_BOOK]: site('sort-book', SORT_READ),
+  [SORT_KEYS]: site('sort-keys', SORT_READ),
+  [SORT_STRINGS]: site('sort-strings', [...SORT_READ, 'sharedListBuilds', 'sharedListVisits']),
+  [SORT_SCAN]: site('sort-scan', [...SORT_READ, 'sortReferenceTexts']),
+  [SORT_MOVE]: site('sort-move', SORT_MOVED),
+  [MOVED]: site('moved', SORT_MOVED),
   [APPLY_ONE]: site('apply-one', OP),
   [APPLY_TABLE_OP]: site('apply-table-op', OP),
   [CREATE]: site('create-table', OP),

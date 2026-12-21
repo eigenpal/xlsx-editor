@@ -30,9 +30,9 @@ Each task lands as one pull request of about 300 changed lines, with its tests. 
 
 Each task changes the expected values of its cases in `scripts/fixtures/calc-cases.ts`, by design D7. Each task also adds its functions to the generator of the property test of design D6.
 
-- [ ] 6.1 Add `packages/server/src/formula-engine/functions/` with the function table, `function-not-calculated`, `dynamic-range` for `INDIRECT` and `OFFSET`, and the aggregate and math groups: `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `ROUND`, and `ABS`, by design D5.
-- [ ] 6.2 Add the logical group: `IF`, `AND`, `OR`, `NOT`, and `IFERROR`, with the lazy branches and the measured `IFERROR` case of D5. Add a unit test of the decision of D6: `C1` `=IF(X1>0,1,A1)` and `D1` `=C1+1`, with `A1` and `B1` in a cycle and `X1`=5. A run from `X1` gives 1 and 2. A full run gives `input-not-calculated`, with the subject `A1` for `C1` and `C1` for `D1`.
-- [ ] 6.3 Add the text group: `CONCATENATE`, `&`, `LEN`, `LEFT`, `RIGHT`, `MID`, `UPPER`, `LOWER`, and `TRIM`, with the text step count, the text cap, and the measured `MID` cases of D5.
+- [x] 6.1 Add `packages/server/src/formula-engine/functions/` with the function table, `function-not-calculated`, `dynamic-range` for `INDIRECT` and `OFFSET`, and the aggregate and math groups: `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `ROUND`, and `ABS`, by design D5.
+- [x] 6.2 Add the logical group: `IF`, `AND`, `OR`, `NOT`, and `IFERROR`, with the lazy branches and the measured `IFERROR` case of D5. Add a unit test of the decision of D6: `C1` `=IF(X1>0,1,A1)` and `D1` `=C1+1`, with `A1` and `B1` in a cycle and `X1`=5. A run from `X1` gives 1 and 2. A full run gives `input-not-calculated`, with the subject `A1` for `C1` and `C1` for `D1`.
+- [x] 6.3 Add the text group: `CONCATENATE`, `&`, `LEN`, `LEFT`, `RIGHT`, `MID`, `UPPER`, `LOWER`, and `TRIM`, with the text step count, the text cap, and the measured `MID` cases of D5.
 - [ ] 6.4 Add the lookup group: `VLOOKUP`, `INDEX`, and `MATCH`, with the wildcard matcher and the key check.
 - [ ] 6.5 Add the time group: `TODAY` and `NOW` from `options.now`, and `no-clock`.
 

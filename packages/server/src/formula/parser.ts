@@ -116,6 +116,11 @@ export type FormulaNode =
       readonly name: string;
       readonly written: string;
       readonly args: readonly (number | null)[];
+      /**
+       * The index of the first empty argument, or -1: the parser records it as it reads the
+       * arguments, so a check of a call reads no argument list.
+       */
+      readonly omitted: number;
       readonly start: number;
     }
   | {
@@ -279,6 +284,8 @@ interface CallFrame {
   readonly name: string;
   readonly written: string;
   readonly args: (number | null)[];
+  /** The index of the first empty argument, or -1. */
+  omitted: number;
   readonly start: number;
 }
 
@@ -474,6 +481,7 @@ class Parse {
 
   arg(frame: CallFrame, value: number | null): void {
     this.take();
+    if (value === null && frame.omitted < 0) frame.omitted = frame.args.length;
     frame.args.push(value);
     this.callArgs += 1;
   }
@@ -723,7 +731,7 @@ function parseTokens(tokens: readonly FormulaToken[], text: TextWork): ParseResu
           expectOperand = false;
         } else if (token.kind === 'function') {
           const name = functionName(token.text)!;
-          call = { kind: 'call', name, written: token.text, args: [], start: at };
+          call = { kind: 'call', name, written: token.text, args: [], omitted: -1, start: at };
         } else if (token.kind === 'open') {
           p.open(call ?? { kind: 'group', start: at });
           call = undefined;
@@ -736,8 +744,8 @@ function parseTokens(tokens: readonly FormulaToken[], text: TextWork): ParseResu
           // `F()` has no argument; `F(1,)` ends with an empty one.
           const frame = p.popFrame() as CallFrame;
           if (prev?.kind === 'separator') p.arg(frame, null);
-          const { name, written, args, start } = frame;
-          p.push({ kind: 'call', name, written, args, start });
+          const { name, written, args, omitted, start } = frame;
+          p.push({ kind: 'call', name, written, args, omitted, start });
           expectOperand = false;
         } else return fail('missing-operand', at);
         prev = token;
@@ -771,8 +779,8 @@ function parseTokens(tokens: readonly FormulaToken[], text: TextWork): ParseResu
         const frame = p.popFrame();
         if (frame?.kind === 'call') {
           p.arg(frame, p.operands.pop()!);
-          const { name, written, args, start } = frame;
-          p.push({ kind: 'call', name, written, args, start });
+          const { name, written, args, omitted, start } = frame;
+          p.push({ kind: 'call', name, written, args, omitted, start });
         } else if (frame?.kind !== 'group') return fail('unbalanced', at);
       } else return fail('missing-operator', at);
       prev = token;

@@ -10,7 +10,8 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // unsupported result. Each formula cell that the run does not reach has a full-run result equal
 // to its stored value, or both are unsupported. The comparison excludes each reached cell that is
 // `blocked` in the full run and neither `circular` nor `blocked` in the isolated run. The test
-// uses 200 fixed seeds and an inline `mulberry32`, with no new dependency.
+// uses 200 fixed seeds and an inline `mulberry32`, with no new dependency. Each function task adds
+// its functions to the generator (task 6.1: the aggregate and math groups).
 import { describe, expect, test } from 'bun:test';
 import { formatCellRef } from '@xlsx-editor.dev/core/store';
 import type { CalculatedValue, FormulaResult } from '../../formula/formula-values';
@@ -39,7 +40,19 @@ const NAMES: readonly MemoryName[] = [
   { name: 'Here', text: 'T!$A$2', scope: 'S' },
 ];
 
-/** One random formula: operators over numbers, references, names, a range, and a call. */
+/** A call of a function of the landed tasks. */
+const CALLS =
+  /\b(SUM|AVERAGE|MIN|MAX|COUNT|COUNTA|ROUND|ABS|IF|AND|OR|NOT|IFERROR|CONCATENATE|LEN|LEFT|RIGHT|MID|UPPER|LOWER|TRIM)\(|&/;
+const LOGICAL_CALLS = /\b(IF|AND|OR|NOT|IFERROR)\(/;
+const TEXT_CALLS = /\b(CONCATENATE|LEN|LEFT|RIGHT|MID|UPPER|LOWER|TRIM)\(|&/;
+const ERROR_FIRST = /\((#DIV\/0!|#N\/A),/;
+const AGGREGATES = ['SUM', 'AVERAGE', 'MIN', 'MAX', 'COUNT', 'COUNTA'];
+const RANGES = ['A1:B2', 'S!B1:D3', 'T!A1:B2', 'A:A', '(A1,C1:C2)', 'A1:D3 B2:B3', 'Rate'];
+
+/**
+ * One random formula: operators over numbers, references, names, a range, a call outside the
+ * table, and the functions of the landed tasks.
+ */
 function formula(next: () => number, depth = 0): string {
   const pick = <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)]!;
   if (depth >= 2 || next() < 0.35) {
@@ -55,8 +68,49 @@ function formula(next: () => number, depth = 0): string {
   const r = next();
   if (r < 0.1) return `-${formula(next, depth + 1)}`;
   if (r < 0.15) return `(${formula(next, depth + 1)})%`;
+  // The functions of the landed tasks (tasks 6.1 to 6.3): each task adds its own.
+  if (r < 0.18) return `ABS(${formula(next, depth + 1)})`;
+  if (r < 0.21) return `ROUND(${formula(next, depth + 1)},1)`;
+  if (r < 0.26) return `${pick(AGGREGATES)}(${pick(RANGES)})`;
+  if (r < 0.31) return logical(next, depth);
+  if (r < 0.35) return text(next, depth);
+  if (r < 0.4) {
+    // An error before a later argument: the call stops there in each run (design D6).
+    const first = next() < 0.3 ? pick(['#DIV/0!', '#N/A']) : formula(next, depth + 1);
+    return `${pick(AGGREGATES)}(${first},${formula(next, depth + 1)})`;
+  }
   const op = pick(['+', '-', '*', '/', '=', '<']);
   return `(${formula(next, depth + 1)})${op}(${formula(next, depth + 1)})`;
+}
+
+/** A call of the logical group (task 6.2): lazy branches, ranges in branches, and errors. */
+function logical(next: () => number, depth: number): string {
+  const pick = <T>(xs: readonly T[]) => xs[Math.floor(next() * xs.length)]!;
+  const sub = () => formula(next, depth + 1);
+  const r = next();
+  if (r < 0.3) return `IF(${sub()},${sub()},${sub()})`;
+  if (r < 0.4) return `IF(${sub()},${sub()})`;
+  if (r < 0.6) return `IFERROR(${sub()},${sub()})`;
+  if (r < 0.75) return `${pick(['AND', 'OR'])}(${sub()},${pick(RANGES)})`;
+  if (r < 0.85) return `NOT(${sub()})`;
+  return `${pick(AGGREGATES)}(IF(${sub()},${pick(RANGES)},${sub()}))`;
+}
+
+/** A call of the text group (task 6.3): conversions, counts, and case changes. */
+function text(next: () => number, depth: number): string {
+  const pick = <T>(xs: readonly T[]) => xs[Math.floor(next() * xs.length)]!;
+  const sub = () => formula(next, depth + 1);
+  // Text, or an integer of the cells, so most calls give text rather than `text-conversion`.
+  const word = () => (next() < 0.5 ? pick(['"ab"', '" a  b "', '"Xy"']) : `ROUND(${sub()},0)`);
+  const r = next();
+  if (r < 0.25) return `${word()}&${word()}`;
+  if (r < 0.35) return `LEN(${word()})`;
+  if (r < 0.5) return `LEFT(${word()},${sub()})`;
+  if (r < 0.6) return `MID(${word()},${sub()},2)`;
+  if (r < 0.7) return `CONCATENATE(${word()},"-",${word()})`;
+  if (r < 0.8) return `${pick(['UPPER', 'LOWER'])}(${word()})`;
+  if (r < 0.9) return `RIGHT(${word()})`;
+  return `TRIM(${word()})`;
 }
 
 /** A random value or formula of one position. */
@@ -127,6 +181,10 @@ describe('an isolated run equals a full run (design D6, property test)', () => {
     const seen = {
       nameChanges: 0,
       nameReaders: 0,
+      functionValues: 0,
+      errorFirst: 0,
+      logicalValues: 0,
+      textValues: 0,
       cycles: 0,
       excluded: 0,
       reached: 0,
@@ -200,6 +258,13 @@ describe('an isolated run equals a full run (design D6, property test)', () => {
           continue;
         }
         if (seed % 3 === 0 && textAt(changed, at).includes('Rate')) seen.nameReaders += 1;
+        if (value.kind !== 'unsupported' && CALLS.test(textAt(changed, at)))
+          seen.functionValues += 1;
+        if (ERROR_FIRST.test(textAt(changed, at))) seen.errorFirst += 1;
+        if (value.kind !== 'unsupported' && LOGICAL_CALLS.test(textAt(changed, at)))
+          seen.logicalValues += 1;
+        if (value.kind !== 'unsupported' && TEXT_CALLS.test(textAt(changed, at)))
+          seen.textValues += 1;
         expect([seed, at, agree(value, full.get(at))]).toEqual([seed, at, true]);
       }
       // Each formula cell that the run does not reach keeps its stored value.

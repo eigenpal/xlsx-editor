@@ -98,9 +98,10 @@ export interface RangeReader extends ReferenceReader {
   read(sheet: SheetId, row: number, col: number, prefix?: string): OperandValue | Unsupported;
   /**
    * Visit each value of a value: each existing cell of a reference in sheet order, each item of
-   * an array, or the value itself. Stops at the first unsupported input and gives it.
+   * an array, or the value itself. A visit that gives `false` stops the walk. Stops at the first
+   * unsupported input and gives it.
    */
-  values(value: StackValue, visit: (value: OperandValue) => void): Unsupported | undefined;
+  values(value: StackValue, visit: (value: OperandValue) => unknown): Unsupported | undefined;
 }
 
 /** `outside-subset` with a subject of design D7. */
@@ -298,13 +299,13 @@ export function rangeReader(options: RangeReadOptions): RangeReader {
 
   const values = (
     value: StackValue,
-    visit: (value: OperandValue) => void
+    visit: (value: OperandValue) => unknown
   ): Unsupported | undefined => {
     if (value.kind === 'unsupported') return value;
     if (value.kind === 'array') {
       for (let i = 0; i < value.items.length; i += 1) {
         counter.step();
-        visit(value.items[i]!);
+        if (visit(value.items[i]!) === false) return undefined;
       }
       return undefined;
     }
@@ -322,7 +323,8 @@ export function rangeReader(options: RangeReadOptions): RangeReader {
         const { row, col, input } = position;
         const v = inputOf(value.sheet, row, col, input, area.prefix);
         if (v.kind === 'unsupported') return v;
-        visit(v);
+        // A visit that gives `false` stops the read: no later position is taken.
+        if (visit(v) === false) return undefined;
       }
     }
     return undefined;

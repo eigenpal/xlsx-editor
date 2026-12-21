@@ -133,17 +133,16 @@ describe('inputs (design D6)', () => {
   });
 
   test('a dynamic range and its reader', () => {
-    // Spec scenario "A dynamic range and its reader": INDIRECT is function-not-calculated until
-    // task 6.1, and its reader is input-not-calculated with the subject B1.
+    // Spec scenario "A dynamic range and its reader".
     expect(run([{ name: 'S', cells: { B1: f('INDIRECT("A1")'), C1: f('B1+1') } }])).toEqual({
-      'S!B1': 'function-not-calculated INDIRECT',
+      'S!B1': 'outside-subset dynamic-range',
       'S!C1': 'input-not-calculated B1',
     });
   });
 
   test('the first reached input that is unsupported is the subject, as the read happens', () => {
     const cells = {
-      B2: f('SUM(1)'),
+      B2: f('SIGN(1)'),
       C2: f('X()'),
       D1: 4,
       Z1: f('[1]S!A1+(-B2)'),
@@ -227,7 +226,107 @@ describe('inputs (design D6)', () => {
   });
 });
 
+describe('a function reads its arguments in order in each run (design D6, "Equal results")', () => {
+  /**
+   * C1 holds `text`, A1 and B1 are not calculated, and D1 is 10. Store the results of a full run
+   * (an unsupported result stores no value), change D1 to 11, and give C1 after a full run and
+   * after a run from D1 (from C1 when the formula does not read D1).
+   */
+  function both(text: string) {
+    const cells: Record<string, MemoryCell> = { A1: f('X()'), B1: f('Y()'), D1: 10, C1: f(text) };
+    const first = memorySource([{ name: 'S', cells }]);
+    const full = runFormulas(first, first.formulas());
+    if (full.status !== 'done') throw new Error('full');
+    const stored: Record<string, MemoryCell> = { ...cells, D1: 11 };
+    for (const [cell, value] of full.results.get('S')!) {
+      const before = cells[cell] as { f: string };
+      stored[cell] = { f: before.f, stored: value.kind === 'unsupported' ? null : value };
+    }
+    const changed = memorySource([{ name: 'S', cells: stored }]);
+    const from = ref(text.includes('D1') ? 'S!D1' : 'S!C1');
+    const incremental = runFormulas(changed, [from]);
+    const again = runFormulas(changed, changed.formulas());
+    if (incremental.status !== 'done' || again.status !== 'done') throw new Error('run');
+    return {
+      full: show(again.results.get('S')!.get('C1')!),
+      incremental: show(incremental.results.get('S')!.get('C1')!),
+    };
+  }
+  const reasons = new Set(['input-not-calculated', 'unknown-input']);
+  const unsupportedText = (text: string) => reasons.has(text.split(' ')[0]!);
+
+  test('an earlier error wins in both runs, and no later argument is read', () => {
+    expect(both('SUM(#DIV/0!,ABS(A1),D1)')).toEqual({ full: '#DIV/0!', incremental: '#DIV/0!' });
+    expect(both('SUM(#N/A,ABS(B1))')).toEqual({ full: '#N/A', incremental: '#N/A' });
+    expect(both('SUM(#DIV/0!,A1,D1)')).toEqual({ full: '#DIV/0!', incremental: '#DIV/0!' });
+  });
+
+  test('the first unsupported input in the text is the subject of both runs', () => {
+    expect(both('SUM(A1,ABS(B1))')).toEqual({
+      full: 'input-not-calculated A1',
+      incremental: 'unknown-input A1',
+    });
+    expect(both('SUM(1,ABS(B1),A1,D1)')).toEqual({
+      full: 'input-not-calculated B1',
+      incremental: 'unknown-input B1',
+    });
+  });
+
+  test('each run gives the same value, or both give an unsupported result', () => {
+    const formulas = [
+      'SUM(A1,B1)',
+      'SUM(A1,B1+1)',
+      'SUM(A1,SUM(B1))',
+      'SUM(A1:A2,B1+1)',
+      'SUM(A1*1,ABS(B1))',
+      'COUNT(A1,ABS(B1),D1)',
+      'COUNTA(A1,ABS(B1))',
+      'COUNT(#N/A,ABS(A1),D1)',
+      'AVERAGE(D1,1/0,A1)',
+      'MAX(D1,#REF!,ABS(A1))',
+      'ROUND(A1,ABS(B1))',
+      'ROUND(#N/A,ABS(A1))',
+      'D1+SUM(#N/A,A1)',
+    ];
+    for (const text of formulas) {
+      const runs = both(text);
+      const same =
+        runs.full === runs.incremental ||
+        (unsupportedText(runs.full) && unsupportedText(runs.incremental));
+      expect({ text, ...runs, same }).toEqual({ text, ...runs, same: true });
+    }
+  });
+});
+
 describe('a range with a function result as an operand (design D4)', () => {
+  test('a dynamic range stops only a selected branch of IF or IFERROR (18.17.7.147 and 18.17.7.148)', () => {
+    for (const end of ['OFFSET(A1,0,2)', 'IF(TRUE,C1,A1)', 'INDEX(C:C,1)']) {
+      const area = `SUM(A1:${end})`;
+      for (const [text, expected] of [
+        [`IF(X1,17,${area})`, 17],
+        [`IF(X1=0,${area},17)`, 17],
+        [`IFERROR(X1,${area})`, 1],
+        [`IF(X1,${area},17)`, null],
+        [`IFERROR(1/(X1-1),${area})`, null],
+        [`IF(X1,${area},SUM(A1:IF(TRUE,C1,A1)))`, null],
+      ] as const) {
+        const cells = { A1: 1, B1: 2, C1: 4, X1: 1, D1: f(text), E1: f('D1+1') };
+        const want =
+          expected === null
+            ? { 'S!D1': 'outside-subset dynamic-range', 'S!E1': 'input-not-calculated D1' }
+            : { 'S!D1': String(expected), 'S!E1': String(expected + 1) };
+        // Changing B1 still reaches the span. It never makes a false cycle.
+        for (const dirty of [undefined, ['S!X1'], ['S!B1']])
+          expect(run([{ name: 'S', cells }], dirty)).toEqual(want);
+      }
+    }
+  });
+
+  test('a selected dynamic reference refuses before it reads either endpoint', () => {
+    const cells = { A1: f('X()'), C1: 4, D1: f('SUM(A1:IF(TRUE,C1,A1))') };
+    expect(run([{ name: 'S', cells }])).toMatchObject({ 'S!D1': 'outside-subset dynamic-range' });
+  });
+
   test('is refused as dynamic-range, and a change inside its span still reaches it', () => {
     const sheets: MemorySheet[] = [
       {
@@ -246,7 +345,7 @@ describe('a range with a function result as an operand (design D4)', () => {
     expect(run(sheets)).toEqual({
       'S!D1': 'outside-subset dynamic-range',
       'S!D2': 'outside-subset dynamic-range',
-      'S!D3': 'function-not-calculated SUM',
+      'S!D3': 'function-not-calculated INDEX',
       'S!E1': 'input-not-calculated D1',
     });
     // A1 is an input of each, so a change to A1 reaches each of them, in the order of formulas().
@@ -372,6 +471,37 @@ describe('cycles (design D6)', () => {
       'S!A3': "input-not-calculated 'T x'!A2",
       'T x!B1': 'circular-reference',
       'T x!A2': 'circular-reference',
+    });
+  });
+});
+
+describe('a branch that the evaluation skips (design D6, task 6.2)', () => {
+  // C1 =IF(X1>0,1,A1) and D1 =C1+1, with A1 and B1 in a cycle and X1 = 5.
+  const cells: Record<string, MemoryCell> = {
+    A1: f('B1', 0),
+    B1: f('A1', 0),
+    C1: f('IF(X1>0,1,A1)', 0),
+    D1: f('C1+1', 0),
+    X1: 5,
+  };
+
+  test('a run from X1 calculates C1 and D1: the cycle is outside the run', () => {
+    expect(run([{ name: 'S', cells }], ['S!X1'])).toEqual({ 'S!C1': '1', 'S!D1': '2' });
+  });
+
+  test('a full run blocks C1 by its reference to A1, and D1 by C1', () => {
+    expect(run([{ name: 'S', cells }])).toEqual({
+      'S!A1': 'circular-reference',
+      'S!B1': 'circular-reference',
+      'S!C1': 'input-not-calculated A1',
+      'S!D1': 'input-not-calculated C1',
+    });
+  });
+
+  test('control: with X1 = 0 the run from X1 reads A1 by its stored value', () => {
+    expect(run([{ name: 'S', cells: { ...cells, X1: 0 } }], ['S!X1'])).toEqual({
+      'S!C1': '0',
+      'S!D1': '1',
     });
   });
 });

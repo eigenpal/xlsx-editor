@@ -2,9 +2,9 @@
   "version": 1,
   "fixtures": {
     "formula-calc": {
-      "workbook": "7b784a4bb36123002835d353181f6a5d38878cddc4849c4e89ff55ff9705a595",
+      "workbook": "bdf6ac0c56228183a4c9e1bcbed31ea0d684f55c54890e84087058f2229e49ab",
       "locale": "en-US",
-      "now": 46375.8788445124,
+      "now": 46375.9859007097,
       "cells": {
         "Ops": {
           "A1": {
@@ -677,11 +677,11 @@
         "Time": {
           "A1": {
             "t": "n",
-            "v": "46375.8788445124"
+            "v": "46375.9859007097"
           },
           "A2": {
             "t": "n",
-            "v": "46375.8788445125"
+            "v": "46375.9859007099"
           },
           "A3": {
             "t": "n",
@@ -710,6 +710,234 @@
           "B1": {
             "t": "n",
             "v": "5"
+          }
+        },
+        "CountaArray": {
+          "A1": {
+            "t": "n",
+            "v": "5"
+          }
+        },
+        "CountaArrayArgs": {
+          "A1": {
+            "t": "n",
+            "v": "7"
+          }
+        },
+        "CountaArrayText": {
+          "A1": {
+            "t": "n",
+            "v": "3"
+          }
+        },
+        "MaxZeroCell": {
+          "A1": {
+            "t": "n",
+            "v": "0"
+          }
+        },
+        "MinZeroCell": {
+          "A1": {
+            "t": "n",
+            "v": "0"
+          }
+        },
+        "IndexOneRow": {
+          "G1": {
+            "t": "n",
+            "v": "8"
+          }
+        },
+        "IndexRowOnly2": {
+          "G2": {
+            "t": "e",
+            "v": "#VALUE!"
+          }
+        },
+        "IndexRowOnly9": {
+          "G9": {
+            "t": "e",
+            "v": "#VALUE!"
+          }
+        },
+        "IndexRowOnlyB9": {
+          "B9": {
+            "t": "n",
+            "v": "20"
+          }
+        },
+        "IndexZero2": {
+          "G2": {
+            "t": "n",
+            "v": "2"
+          }
+        },
+        "IndexZero9": {
+          "G9": {
+            "t": "e",
+            "v": "#VALUE!"
+          }
+        },
+        "IndexZeroCol2": {
+          "G2": {
+            "t": "n",
+            "v": "2"
+          }
+        },
+        "IndexZeroCol9": {
+          "G9": {
+            "t": "e",
+            "v": "#VALUE!"
+          }
+        },
+        "IndexNegative": {
+          "G2": {
+            "t": "e",
+            "v": "#VALUE!"
+          }
+        },
+        "IndexNegativeFraction": {
+          "G2": {
+            "t": "n",
+            "v": "2"
+          }
+        },
+        "IndexEmptyColumn": {
+          "G2": {
+            "t": "n",
+            "v": "2"
+          }
+        },
+        "IndexEmptyRow": {
+          "G2": {
+            "t": "n",
+            "v": "2"
+          }
+        },
+        "IndexArrayRow": {
+          "G1": {
+            "t": "n",
+            "v": "3"
+          }
+        },
+        "MatchTypeTwo": {
+          "G1": {
+            "t": "e",
+            "v": "#VALUE!"
+          }
+        },
+        "MatchTypeHalf": {
+          "G1": {
+            "t": "n",
+            "v": "2"
+          }
+        },
+        "MatchTypeNegativeHalf": {
+          "G1": {
+            "t": "n",
+            "v": "2"
+          }
+        },
+        "MatchDescending": {
+          "G1": {
+            "t": "n",
+            "v": "2"
+          }
+        },
+        "MatchDescendingBetween": {
+          "G1": {
+            "t": "n",
+            "v": "1"
+          }
+        },
+        "MatchTwoDimensions": {
+          "G1": {
+            "t": "e",
+            "v": "#VALUE!"
+          }
+        },
+        "MatchTildeEnd": {
+          "G1": {
+            "t": "n",
+            "v": "1"
+          }
+        },
+        "MatchTildePlain": {
+          "G1": {
+            "t": "n",
+            "v": "1"
+          }
+        },
+        "VlookupEmptyFlag": {
+          "G1": {
+            "t": "n",
+            "v": "20"
+          }
+        },
+        "VlookupEmptyFlagBetween": {
+          "G1": {
+            "t": "e",
+            "v": "#N/A"
+          }
+        },
+        "VlookupColumnFraction": {
+          "G1": {
+            "t": "n",
+            "v": "20"
+          }
+        },
+        "VlookupColumnBelowOne": {
+          "G1": {
+            "t": "e",
+            "v": "#VALUE!"
+          }
+        },
+        "VlookupEmptyTextRow": {
+          "G1": {
+            "t": "str",
+            "v": ""
+          }
+        },
+        "VlookupEmptyTextColumn": {
+          "G1": {
+            "t": "str",
+            "v": ""
+          }
+        },
+        "VlookupLogicalKeys": {
+          "G1": {
+            "t": "n",
+            "v": "2"
+          }
+        },
+        "CountIferrorValue": {
+          "A1": {
+            "t": "n",
+            "v": "0"
+          }
+        },
+        "CountIferrorFallback": {
+          "A1": {
+            "t": "n",
+            "v": "0"
+          }
+        },
+        "AverageIferrorValue": {
+          "A1": {
+            "t": "e",
+            "v": "#DIV/0!"
+          }
+        },
+        "AverageIferrorFallback": {
+          "A1": {
+            "t": "e",
+            "v": "#DIV/0!"
+          }
+        },
+        "SumIferrorFallbackRange": {
+          "C2": {
+            "t": "n",
+            "v": "7"
           }
         }
       }

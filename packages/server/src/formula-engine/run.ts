@@ -26,7 +26,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 //   18.3.1.40) whose `@t` (`ST_CellFormulaType`, 18.18.6) is `array`, is `array-formula`, and a
 //   data table (`@t` `dataTable`) is `data-table`. A range
 //   operator (18.17.2.2) with a function result as an operand, such as `A1:INDEX(C:C,1)`, is
-//   `dynamic-range`: its span can hold cells that the graph does not hold.
+//   `dynamic-range` if an evaluation reaches it. Its span can include cells with no direct edge.
 // - A cap of the build, the reach, or the run gives `{ status: 'limit', cap }` and no results.
 //
 // Functions come with the evaluator (task 6.1 and later): the run does not name any function.
@@ -169,8 +169,6 @@ function evaluateCell(
   if (formula.type === 'array') return unsupported('outside-subset', 'array-formula');
   if (formula.type === 'dataTable') return unsupported('outside-subset', 'data-table');
   if (!formula.tree) return unsupported('unreadable-formula');
-  // A range with a function result as an operand spans cells that the graph does not hold.
-  if (formula.dynamicRange) return unsupported('outside-subset', 'dynamic-range');
   const { sheet, row, col } = formula.ref;
   let first: string | undefined;
   const names = nameResolver({ source, sheet, counter });
@@ -189,7 +187,14 @@ function evaluateCell(
       return unsupported('input-not-calculated', subject);
     },
   });
-  const result = evaluateTree(formula.tree, { sheet, row, col, counter, references: reader });
+  const result = evaluateTree(formula.tree, {
+    sheet,
+    row,
+    col,
+    counter,
+    references: reader,
+    dynamicRanges: formula.dynamicRanges,
+  });
   if ('status' in result) throw new CapReached(result.cap);
   return first === undefined ? result : unsupported('input-not-calculated', first);
 }

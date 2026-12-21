@@ -25,7 +25,7 @@ if (process.argv[2] === 'evaluate') {
     row: 0,
     col: 0,
     counter,
-    references: { node: refuse, scalar: refuse, sheetError: refuse },
+    references: { node: refuse, scalar: refuse, sheetError: refuse, values: refuse },
   });
   console.log(
     `value ${'status' in result ? result.status : 'value' in result ? result.value : result.kind} steps ${counter.steps}`

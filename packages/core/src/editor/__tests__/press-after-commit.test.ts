@@ -8,9 +8,11 @@
 //
 // The animation frames of the window are held, so each test controls when a frame runs. A control
 // case presses after the frame runs. The work counters bound a press in the gap to no layout, no
-// row height, and no sheet index. A test-only wrapper of the map iterators counts the stored cells
-// that the press reads, such as for the sheet facts: none. So its cost does not grow with the
-// sheet. The frame after the press reads them, which shows that the wrapper counts. A sheet
+// row height, and no sheet index. A test-only wrapper of the map iterators, and of the cells of a
+// sheet index, counts the stored cells that the press reads, such as for the sheet facts: none. So
+// its cost does not grow with the sheet. The frame after the press reads none either; the sheet
+// facts of an index object that `sheetIndex` did not make read them, which shows that the wrapper
+// counts. A sheet
 // change, another workbook, a zoom, a number locale change, and a structural edit drop the
 // geometry of the last paint, so a press in their gap selects nothing, as before. A scroll also
 // waits for the next paint, so a press after a scroll and before the paint selects the cell that
@@ -25,7 +27,10 @@ import { createXlsxEditor, type XlsxEditorInstance } from '../index.ts';
 import { flushEditor } from './flush-editor.ts';
 import { layoutWorkTestRecorder } from '../../layout/sheet-layout.ts';
 import { rowHeightTestRecorder } from '../../layout/row-height.ts';
-import { sheetIndexTestRecorder } from '../../store/workbook/sheet-index.ts';
+import { sheetIndex, sheetIndexTestRecorder } from '../../store/workbook/sheet-index.ts';
+import { parseXmlPart } from '../../store/package/tree.ts';
+import { NS } from '../../store/package/namespaces.ts';
+import { sheetFacts } from '../sheet-facts.ts';
 import { EN_US } from '../../cascade/index.ts';
 import type { FontSource } from '../../layout/index.ts';
 
@@ -171,36 +176,56 @@ type MapIterate = (this: Map<unknown, unknown>) => IterableIterator<unknown>;
  * back after `fn`.
  */
 function storedCellsRead(fn: () => void): number {
-  const proto = Map.prototype as unknown as Record<PropertyKey, MapIterate>;
-  const names = ['values', 'keys', 'entries', Symbol.iterator] as const;
-  const saved = names.map((n) => proto[n]!);
-  const forEach = Map.prototype.forEach;
   let read = 0;
-  names.forEach((n, i) => {
-    const raw = saved[i]!;
-    proto[n] = function (this: Map<unknown, unknown>) {
-      const it = raw.call(this);
-      if (this.size < FAR_CELLS) return it;
-      return (function* () {
-        for (const entry of it) {
-          read += 1;
-          yield entry;
-        }
-      })();
+  const restore = [Map.prototype, CELL_VIEW].map((target) => {
+    const proto = target as unknown as Record<PropertyKey, MapIterate>;
+    const names = ['values', 'keys', 'entries', Symbol.iterator] as const;
+    const saved = names.map((n) => proto[n]!);
+    const forEach = (target as typeof Map.prototype).forEach;
+    names.forEach((n, i) => {
+      const raw = saved[i]!;
+      proto[n] = function (this: Map<unknown, unknown>) {
+        const it = raw.call(this);
+        if (this.size < FAR_CELLS) return it;
+        return (function* () {
+          for (const entry of it) {
+            read += 1;
+            yield entry;
+          }
+        })();
+      };
+    });
+    (target as typeof Map.prototype).forEach = function (this: Map<unknown, unknown>, ...args) {
+      if (this.size >= FAR_CELLS) read += this.size;
+      return forEach.apply(this, args);
+    } as typeof forEach;
+    return () => {
+      names.forEach((n, i) => (proto[n] = saved[i]!));
+      (target as typeof Map.prototype).forEach = forEach;
     };
   });
-  Map.prototype.forEach = function (this: Map<unknown, unknown>, ...args) {
-    if (this.size >= FAR_CELLS) read += this.size;
-    return forEach.apply(this, args);
-  } as typeof forEach;
   try {
     fn();
   } finally {
-    names.forEach((n, i) => (proto[n] = saved[i]!));
-    Map.prototype.forEach = forEach;
+    for (const r of restore) r();
   }
   return read;
 }
+
+/** A sheet index of `FAR_CELLS` cells, for the control of `storedCellsRead`. */
+function farIndex() {
+  const rows = Array.from(
+    { length: FAR_CELLS },
+    (_, i) => `<row r="${i + 1}"><c r="A${i + 1}"><v>${i}</v></c></row>`
+  ).join('');
+  const xml = `<worksheet xmlns="${NS.x}"><sheetData>${rows}</sheetData></worksheet>`;
+  const parsed = parseXmlPart('/xl/worksheets/sheet9.xml', xml);
+  if (!parsed.ok) throw new Error(parsed.reason);
+  return sheetIndex(parsed.part);
+}
+const FAR_INDEX = farIndex();
+/** The prototype of the cells of a sheet index, which the wrapper also counts. */
+const CELL_VIEW = Object.getPrototypeOf(FAR_INDEX.cells) as object;
 
 /** The work counters that a press in the gap must leave at 0. */
 function pressWork() {
@@ -277,8 +302,11 @@ describe('a press between a commit and the next frame', () => {
       expect(paintedText(host, K3.row, K3.col)).toBe('data-3');
       expect(editor.snapshot().activeCell?.ref).toBe('L12');
       expect(editor.snapshot().selectionRef).toBe('L12');
-      // The frame reads the stored cells of the new revision (its sheet facts): the wrapper counts.
-      expect(storedCellsRead(() => frames.run())).toBeGreaterThanOrEqual(FAR_CELLS);
+      // The frame reads no stored cell either: the sheet facts and the layout of the new
+      // revision read the persistent index by row. A read of the cells of a sheet index object
+      // that `sheetIndex` did not make (its sheet facts) shows that the wrapper counts.
+      expect(storedCellsRead(() => frames.run())).toBe(0);
+      expect(storedCellsRead(() => sheetFacts({ ...FAR_INDEX }))).toBeGreaterThanOrEqual(FAR_CELLS);
 
       // The next key edits L12, not the cell that the commit moved to.
       key(scroller, '7');

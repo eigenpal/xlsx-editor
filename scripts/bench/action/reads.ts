@@ -253,7 +253,27 @@ const hidden = probeRead(
 const keys = probeRead(
   'layout.sorted-keys',
   'layout',
-  'packages/core/src/layout/sheet-layout.ts#sortedKeys'
+  'packages/core/src/layout/row-keys.ts#sortedKeys'
+);
+const delta = probeRead(
+  'store.row-delta',
+  'store',
+  'packages/core/src/store/workbook/row-delta.ts#recordRowDelta'
+);
+const index = probeRead(
+  'store.sheet-index-delta',
+  'store',
+  'packages/core/src/store/workbook/sheet-index.ts#sheetIndex'
+);
+const columns = probeRead(
+  'store.column-sets',
+  'store',
+  'packages/core/src/store/workbook/column-sets.ts'
+);
+const itemList = probeRead(
+  'store.row-item-list',
+  'store',
+  'packages/core/src/store/store/row-item-list.ts'
 );
 const touched = probeRead(
   'store.touched-parts',
@@ -288,30 +308,56 @@ const childCopy = probeRead(
  */
 export const WORK_PROBE_COUNTERS: Readonly<Record<WorkCounter, WorkProbeRead>> = {
   blockedCellsBuilds: blocked('build'),
+  blockedCellsDeltas: blocked('step'),
   blockedCellsVisits: blocked('cell'),
   masterCellsBuilds: masters('build'),
+  masterCellsDeltas: masters('step'),
   masterCellsVisits: masters('cell'),
   arrayRangesBuilds: arrays('build'),
+  arrayRangesDeltas: arrays('step'),
   arrayRangesVisits: arrays('cell'),
   workbookFormulaChecks: bookFormula('call'),
   formulaScans: partFormula('call'),
+  formulaFactDeltas: partFormula('step'),
   formulaScanElements: partFormula('node'),
   sheetFactsBuilds: facts('build'),
   sheetFactsVisits: facts('cell'),
   hiddenLinesBuilds: hidden('build'),
   hiddenLinesRows: hidden('row'),
+  hiddenLinesCols: hidden('column'),
   sortedKeysBuilds: keys('build'),
   sortedKeysEntries: keys('key'),
+  rowDeltaRecords: delta('call'),
+  rowDeltaChanges: delta('row'),
+  sheetIndexDeltas: index('build'),
+  sheetIndexRowsReindexed: index('row'),
+  sheetIndexNodesCopied: index('node'),
+  sheetIndexSlotsCopied: index('entry'),
+  sheetIndexReuses: index('call'),
+  sheetIndexFallbacks: index('build'),
+  sheetIndexOrderCopies: index('call'),
+  sheetIndexOrderEntries: index('key'),
+  columnSetBuilds: columns('build'),
+  columnSetCells: columns('cell'),
+  columnSetUpdates: columns('column'),
+  rowItemListCopies: itemList('call'),
+  rowItemReferencesCopied: itemList('entry'),
+  rowItemsCopied: itemList('item'),
   touchedPartChecks: touched('call'),
   touchedSheetParts: touched('part'),
   touchedRowVisits: touched('row'),
   touchedChangedRows: touched('row'),
+  touchedSameRows: touched('part'),
+  touchedDeltaParts: touched('part'),
+  touchedDeltaMisses: touched('part'),
+  touchedDeltaUnproven: touched('part'),
   sharedStringIndexBuilds: stringIndex('build'),
   sharedStringIndexItems: stringIndex('item'),
   sharedStringCopies: stringCopy('call'),
   sharedStringItemsCopied: stringCopy('item'),
   structureChecks: structure('call'),
   structureSheetVisits: structure('sheet'),
+  structureSheetReuses: structure('sheet'),
   childListCopies: childCopy('call'),
   childNodesCopied: childCopy('node'),
 };

@@ -151,8 +151,8 @@ export function moveSheetCells(
   const masters = new Map<string, CellEntry>();
   const shared = new Map<string, CellEntry[]>();
   const wrapped: CellEntry[] = [];
-  for (const key of index.order) {
-    const entry = index.cells.get(key)!;
+  // The cells in document order, with no copy of the keys (`SheetIndex.cells`).
+  for (const entry of index.cells.values()) {
     if (wrappedFormulas(entry.el).length > 0) wrapped.push(entry);
     const f = child(entry.el, 'x:f');
     if (!f) continue;

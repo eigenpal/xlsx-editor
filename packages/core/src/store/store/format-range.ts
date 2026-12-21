@@ -40,7 +40,7 @@ import type { Element, Node, XmlPart } from '../package/tree.ts';
 import type { XlsxPackage } from '../package/package.ts';
 import { attr, boolAttr, child } from '../package/query.ts';
 import { formatCellRef } from '../cell-ref.ts';
-import { cellKey, sheetIndex, type SheetIndex } from '../workbook/sheet-index.ts';
+import { cellKey, cellRowsBetween, sheetIndex, type SheetIndex } from '../workbook/sheet-index.ts';
 import { styleLists, type WorkbookIndex } from '../workbook/workbook-index.ts';
 import {
   columnFormatAt,
@@ -48,9 +48,10 @@ import {
   formatIndex,
   rowFormat,
 } from '../workbook/inherited-format.ts';
-import { pinCellRefs, sheetTarget, withPart } from './cells.ts';
+import { pinCellRefs, sheetTarget, withPart, withSheetData } from './cells.ts';
+import type { RowEdit } from '../workbook/row-delta.ts';
 import { rangeBounds, type RangeBox } from './clear-range.ts';
-import { childIndex, IdSource, plainAttr, smlElement, withAttr, withChild } from './tree-edit.ts';
+import { IdSource, plainAttr, smlElement, withAttr } from './tree-edit.ts';
 import { lowerNumberFormat, patchGroups, patchProblem, type FormatPatch } from './format-patch.ts';
 import {
   EDGE_BOTTOM,
@@ -168,6 +169,12 @@ function columnsOf(index: SheetIndex, top: number, bottom: number): Map<Element,
     for (const e of index.cells.values()) if (e.row >= top && e.row <= bottom) out.set(e.el, e.col);
     return out;
   }
+  // An index that `sheetIndex` made walks the rows of the range that hold cells in its row tree.
+  const rows = cellRowsBetween(index, top, bottom);
+  if (rows) {
+    for (const r of rows) for (const e of r.cells) out.set(e.el, e.col);
+    return out;
+  }
   const { order } = index;
   const end = lowerBound(order, cellKey(bottom + 1, 0));
   for (let i = lowerBound(order, cellKey(top, 0)); i < end; i += 1) {
@@ -189,20 +196,32 @@ export function withRows(
   for (const [r, el] of index.rows) rowOf.set(el, r);
   const added = [...changed.keys()].filter((r) => !index.rows.has(r)).sort((a, b) => a - b);
   const kids: Node[] = [];
+  // Every changed row with its places, for the sheet index of the new part (`row-delta.ts`).
+  const edits: RowEdit[] = [];
+  const add = (r: number) => {
+    const el = changed.get(r)!;
+    edits.push({ row: r + 1, before: null, after: el, afterAt: kids.length });
+    kids.push(el);
+  };
   let k = 0;
-  for (const node of sheetData.children) {
+  sheetData.children.forEach((node, at) => {
     const r = node.type === 'element' ? rowOf.get(node) : undefined;
     if (r !== undefined) {
-      while (k < added.length && added[k]! < r) kids.push(changed.get(added[k++]!)!);
-      kids.push(changed.get(r) ?? node);
+      while (k < added.length && added[k]! < r) add(added[k++]!);
+      const el = changed.get(r);
+      if (el)
+        edits.push({
+          row: r + 1,
+          before: node as Element,
+          after: el,
+          beforeAt: at,
+          afterAt: kids.length,
+        });
+      kids.push(el ?? node);
     } else kids.push(node);
-  }
-  while (k < added.length) kids.push(changed.get(added[k++]!)!);
-  const root = withChild(part.root, childIndex(part.root, sheetData), {
-    ...sheetData,
-    children: kids,
   });
-  return { partName: part.partName, root, nextId: ids.next };
+  while (k < added.length) add(added[k++]!);
+  return withSheetData(part, { ...sheetData, children: kids }, ids, edits);
 }
 
 /** The `restoreRow` inverses of the changed rows, in row order. */

@@ -60,40 +60,31 @@ describe('command work', () => {
       await run('commands.formulas.500'),
       await run('commands.formulas.2000'),
     ];
-    // The index, the edit state caches, the facts, the sorted keys and the touched part check
-    // of every accepted edit, and the binary search of the window.
+    // An accepted edit derives the sheet index, the edit state caches (`blockedCells`,
+    // `masterCells`, `arrayRangesOf`), the formula fact, `sheetFacts`, the hidden lines and the
+    // keys of the window from its changed rows (`row-delta.ts`, `store/row-facts.ts`), and the
+    // touched part check reads only the changed rows. None of them grows with the rows. The tree
+    // copies of a derived index grow only with the occupied slots on the path of a changed row:
+    // at most 4 nodes of 32 slots for each row.
     const scans = (...more: ActionCounter[]): ActionCounter[] =>
-      actionCounterNames().filter((n) =>
-        [
-          'cellsIndexed',
-          'layoutSearchSteps',
-          'blockedCellsVisits',
-          'masterCellsVisits',
-          'arrayRangesVisits',
-          'sheetFactsVisits',
-          'sortedKeysEntries',
-          'touchedRowVisits',
-          ...more,
-        ].includes(n)
-      );
+      actionCounterNames().filter((n) => ['sheetIndexSlotsCopied', ...more].includes(n));
     expect(grows(small, large, 'staleCommit')).toEqual(
-      scans('rowsCached', 'formulaScanElements', 'hiddenLinesRows', 'childNodesCopied')
+      scans('rowsCached', 'formulaScanElements', 'childNodesCopied')
     );
     expect(grows(small, large, 'font')).toEqual(scans('rowsMeasured'));
-    expect(grows(small, large, 'paste')).toEqual(scans('rowsCached', 'hiddenLinesRows'));
-    // Undo and redo build nothing again, but read every row in the touched part check.
-    expect(grows(small, large, 'undo')).toEqual([
-      'layoutSearchSteps',
-      'touchedRowVisits',
-      'touchedChangedRows',
-    ]);
-    // A refused command and a save do no work that grows with the rows, except the binary
-    // search of the window.
+    expect(grows(small, large, 'paste')).toEqual(scans('rowsCached'));
+    // Undo and redo of a structural edit build nothing again, but no row delta reaches the
+    // restored revision, so the touched part check reads every row.
+    expect(grows(small, large, 'undo')).toEqual(['touchedRowVisits', 'touchedChangedRows']);
+    // A refused command and a save do no work that grows with the rows.
     for (const command of ['lockedValue', 'lockedWidth', 'lockedInsert'] as const)
       expect({ command, grows: grows(small, large, command) }).toEqual({ command, grows: [] });
-    expect(grows(small, large, 'save')).toEqual(['layoutSearchSteps']);
-    // Each scan of a commit reads every cell of the first sheet once.
-    expect(large.staleCommit!.blockedCellsVisits).toBe(8000);
+    expect(grows(small, large, 'save')).toEqual([]);
+    // The edit state caches of a commit read the cells of the changed row only, and the touched
+    // part check reads no row.
+    expect(large.staleCommit!.blockedCellsVisits).toBe(small.staleCommit!.blockedCellsVisits);
+    expect(large.staleCommit!.blockedCellsVisits).toBeLessThan(10);
+    expect(large.staleCommit!.touchedRowVisits).toBe(0);
   }, 120_000);
 
   test('wrap.500: a width change measures only the wrapped rows; a font change measures all', async () => {
@@ -183,9 +174,14 @@ describe('negative controls', () => {
       }
     };
     expect(workDiff(pins.staleCommit!, await commit(false))).toEqual([]);
+    // The commit reads no cell for its facts; the copy is not an index that `sheetIndex` made,
+    // so its facts read each of its cells. The spread reads `order`, an own property of the
+    // index, so it makes the order once.
     expect(workDiff(pins.staleCommit!, await commit(true))).toEqual([
       'sheetFactsBuilds: excess 2 > 1',
-      'sheetFactsVisits: excess 4000 > 2000',
+      'sheetFactsVisits: excess 2000 > 0',
+      'sheetIndexOrderCopies: excess 1 > 0',
+      'sheetIndexOrderEntries: excess 2000 > 0',
     ]);
   }, 60_000);
 
@@ -209,11 +205,12 @@ describe('negative controls', () => {
     const pin = commandFixture('commands.formulas.500').pins.paste!;
     const report: Record<string, number> = {};
     for (const name of actionCounterNames()) report[name] = pin[name] ?? 0;
-    expect(workDiff(pin, { ...report, sheetIndexes: 1 })).toEqual(['sheetIndexes: below 1 < 2']);
-    expect(workDiff(pin, { ...report, sheetIndexes: 1, structureSheetVisits: 3 })).toEqual([
-      'sheetIndexes: below 1 < 2',
-      'structureSheetVisits: excess 3 > 2',
+    expect(workDiff(pin, { ...report, sheetIndexRowsReindexed: 2 })).toEqual([
+      'sheetIndexRowsReindexed: below 2 < 3',
     ]);
+    expect(
+      workDiff(pin, { ...report, sheetIndexRowsReindexed: 2, structureSheetVisits: 3 })
+    ).toEqual(['sheetIndexRowsReindexed: below 2 < 3', 'structureSheetVisits: excess 3 > 1']);
     expect(commandDiff({}, { paste: pin })[0]).toBe('open: not run');
   });
 

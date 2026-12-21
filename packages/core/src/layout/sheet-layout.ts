@@ -1,7 +1,7 @@
 // The layout of the visible window of one worksheet (design D6): target-neutral records that a
 // painter draws (design D7). Cost is in proportion to the visible cells, plus content-bounded
-// work that is cached per part revision: the sorted cell keys, the geometry, the merged ranges,
-// and the drawing anchors.
+// work that is cached per part revision: the geometry, the merged ranges, and the drawing
+// anchors. The columns of the cells of a row come in order from the sheet index (`row-keys.ts`).
 //
 // Each pane of the window (frozen rows and columns, then the scrolling body) holds its columns and
 // rows, the cell boxes that have a fill or a border, the text of each cell, and the drawings that
@@ -15,6 +15,7 @@
 // (the approximation "Overflow reach").
 
 import { cellKey, type SheetIndex, sheetIndex } from '../store/workbook/sheet-index.ts';
+import { sortedKeys } from './row-keys.ts';
 import { columnFormats, rowFormat } from '../store/workbook/inherited-format.ts';
 import {
   sharedStringItems,
@@ -80,10 +81,6 @@ import { MANY_RUNS, SharedCellTexts } from './shared-cell-text.ts';
 import { fitNumber } from './number-fit.ts';
 import { drawingBounds, drawingPartOf, type DrawingLayout, sheetDrawings } from './drawings.ts';
 import type { TextMeasurer } from './text/measurer.ts';
-import { countWork } from '../store/work-probe.ts';
-// Defined as `true` in the package build, so each work probe below is dead code there
-// (`work-probe.ts`).
-declare const __XLSX_SHIPPING__: true | undefined;
 
 /** The visible area, in points, and the scroll position of the scrolling pane. */
 export interface Viewport {
@@ -202,7 +199,8 @@ interface SheetContext {
   readonly pkg: XlsxPackage;
   readonly index: WorkbookIndex;
   readonly sheet: SheetIndex;
-  readonly keys: Float64Array;
+  /** The columns of the cells of a row, ascending (`sortedKeys`). */
+  readonly keys: (row: number) => Int32Array;
   readonly stale: boolean;
   readonly locale: NumberLocale;
   readonly text: TextContext;
@@ -212,24 +210,8 @@ interface SheetContext {
   readonly checks: CheckBudget;
 }
 
-const keyCache = new WeakMap<SheetIndex, Float64Array>();
-
-/** The cell keys of a sheet in ascending order. Cached per sheet index. */
-function sortedKeys(sheet: SheetIndex): Float64Array {
-  let keys = keyCache.get(sheet);
-  if (!keys) {
-    if (typeof __XLSX_SHIPPING__ === 'undefined') {
-      countWork('sortedKeysBuilds');
-      countWork('sortedKeysEntries', sheet.order.length);
-    }
-    keys = Float64Array.from(sheet.order).sort();
-    keyCache.set(sheet, keys);
-  }
-  return keys;
-}
-
 /** The first position in `keys` whose key is at least `key`. */
-function lowerBound(keys: Float64Array, key: number): number {
+function lowerBound(keys: Int32Array, key: number): number {
   let lo = 0;
   let hi = keys.length;
   work.searches += 1;
@@ -719,14 +701,14 @@ function layoutPane(
     if (format && paints(format) && g.columns.sizeOf(c) > 0) paintedColumns.push([c, format]);
   }
 
-  const keys = ctx.keys;
   for (const { index: r } of rows) {
+    const keys = ctx.keys(r);
     // The nearest cell with a value on each side of the window may show across into it.
-    const begin = lowerBound(keys, cellKey(r, span.firstCol));
-    const end = lowerBound(keys, cellKey(r, lastCol + 1));
+    const begin = lowerBound(keys, span.firstCol);
+    const end = lowerBound(keys, lastCol + 1);
     for (let i = begin - 1; i >= 0; i -= 1) {
       work.keySteps += 1;
-      const c = keys[i]! - cellKey(r, 0);
+      const c = keys[i]!;
       if (c < band.firstCol) break;
       const covered = isCovered(r, c);
       const cell = resolveCell(ctx, r, c);
@@ -764,7 +746,7 @@ function layoutPane(
     }
     for (let i = begin; i < end; i += 1) {
       work.keySteps += 1;
-      const c = keys[i]! - cellKey(r, 0);
+      const c = keys[i]!;
       if (g.columns.sizeOf(c) === 0 || isCovered(r, c)) continue;
       const cell = resolveCell(ctx, r, c);
       if (!cell) continue;
@@ -781,7 +763,7 @@ function layoutPane(
     }
     for (let i = end; i < keys.length; i += 1) {
       work.keySteps += 1;
-      const c = keys[i]! - cellKey(r, 0);
+      const c = keys[i]!;
       if (c > band.lastCol) break;
       const covered = isCovered(r, c);
       const cell = resolveCell(ctx, r, c);

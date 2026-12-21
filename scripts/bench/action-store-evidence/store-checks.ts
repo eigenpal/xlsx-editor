@@ -52,11 +52,22 @@ import {
   type TableWorkCounter,
 } from '../../../packages/core/src/store/workbook/table-work.ts';
 import { workbookIndex } from '../../../packages/core/src/store/workbook/workbook-index.ts';
-import type { Call, StoreCase } from './check-case.ts';
+import { child } from '../../../packages/core/src/store/package/query.ts';
+import type { Element } from '../../../packages/core/src/store/package/tree.ts';
+import {
+  firstSheet,
+  partOf,
+  sheet,
+  sheetXml,
+  consumerId,
+  type Call,
+  type StoreCase,
+} from './kit.ts';
 import { TABLE_CASES, TABLE_CONSUMERS } from './table-checks.ts';
+import { CLEAR_CASES, CLEAR_CONSUMERS } from './clear-checks.ts';
+import { EDIT_CASES, EDIT_CONSUMERS } from './edit-checks.ts';
 import { SAVE_CASES, SAVE_CONSUMERS } from './save-checks.ts';
-
-export type { StoreCase } from './check-case.ts';
+import { LAYOUT_CASES, LAYOUT_CONSUMERS } from './layout-checks.ts';
 
 /** One executed check of one consumer site. */
 export interface StoreCheck {
@@ -77,9 +88,8 @@ export interface StoreCheck {
   readonly calls: Readonly<Record<string, number>>;
 }
 
-const CORE = 'packages/core/src/store';
 const consumer = (file: string, symbol: string, reader: string, n: number) =>
-  `consumer:${CORE}/${file}#${symbol}:store.${reader}:${n}`;
+  consumerId(`store/${file}`, symbol, `store.${reader}`, n);
 
 const HAS_FORMULA = consumer('store/calc.ts', 'workbookHasFormula', 'workbookIndex', 1);
 const RANGES_OF = consumer('store/cells.ts', 'arrayRangesOf', 'sheetIndex', 1);
@@ -93,6 +103,11 @@ const TOUCHED_AFTER = TOUCHED('workbookIndex', 1);
 const TOUCHED_BEFORE = TOUCHED('workbookIndex', 2);
 const TOUCHED_STYLES = TOUCHED('styleLists', 1);
 const TOUCHED_STRINGS = TOUCHED('sharedStringItems', 1);
+const TOUCHED_INDEX = TOUCHED('sheetIndex', 1);
+/** The row delta reads of the touched part check: the index before and after the write. */
+const DELTA_ROWS = consumer('store/part-checks.ts', 'deltaRows', 'sheetIndex', 1);
+const PROVEN_BEFORE = consumer('store/part-checks.ts', 'provenChanges', 'sheetIndex', 1);
+const PROVEN_AFTER = consumer('store/part-checks.ts', 'provenChanges', 'sheetIndex', 2);
 const STRUCTURE = consumer('structure/structure.ts', 'structureBlocker', 'sheetIndex', 1);
 
 const TOUCHED_CALLS = ['touchedPartViolation', 'touchedPartChecks'];
@@ -102,7 +117,7 @@ const ROW_CALLS = [...TOUCHED_CALLS, 'touchedSheetParts'];
  * The consumer IDs that the checks cover, each with the calls that every one of its records must
  * show as nonzero. The two `store.arrayRangesOf` sites are unchanged; the same calls cover them.
  */
-export const STORE_CONSUMERS: Readonly<Record<string, readonly string[]>> = {
+const BASE_CONSUMERS: Readonly<Record<string, readonly string[]>> = {
   [HAS_FORMULA]: ['workbookHasFormula', 'workbookFormulaChecks', 'formulaScans'],
   [RANGES_OF]: ['arrayRangesBuilds', 'arrayRangesVisits'],
   [COUNT_INDEX]: ['arrayRangeCount', 'arrayRangesBuilds'],
@@ -113,12 +128,27 @@ export const STORE_CONSUMERS: Readonly<Record<string, readonly string[]>> = {
   [TOUCHED_BEFORE]: TOUCHED_CALLS,
   [TOUCHED_STYLES]: ROW_CALLS,
   [TOUCHED_STRINGS]: ROW_CALLS,
+  [TOUCHED_INDEX]: ROW_CALLS,
+  [DELTA_ROWS]: [...ROW_CALLS, 'sheetIndexBuilds'],
+  [PROVEN_BEFORE]: [...ROW_CALLS, 'sheetIndexBuilds'],
+  [PROVEN_AFTER]: [...ROW_CALLS, 'sheetIndexBuilds'],
   [STRUCTURE]: ['structureBlocker', 'structureChecks', 'structureSheetVisits'],
-  ...TABLE_CONSUMERS,
-  ...SAVE_CONSUMERS,
 };
 
-const sheet = (name: string, rows: string) => ({ name, rows });
+/**
+ * The consumer IDs that the checks cover, each with the calls that every one of its records must
+ * show as nonzero: the sites above, then the sites of each focused module.
+ */
+export const STORE_CONSUMERS: Readonly<Record<string, readonly string[]>> = {
+  ...BASE_CONSUMERS,
+  ...TABLE_CONSUMERS,
+  ...CLEAR_CONSUMERS,
+  ...EDIT_CONSUMERS,
+  ...SAVE_CONSUMERS,
+  ...LAYOUT_CONSUMERS,
+};
+
+export type { StoreCase };
 /** A raw `x:c` with an `x:f` of `@t` and `@ref`, and a stored value. */
 const master = (ref: string, t: string, range: string, text: string, v: number) =>
   `<c r="${ref}"><f t="${t}" ref="${range}">${text}</f><v>${v}</v></c>`;
@@ -176,25 +206,10 @@ const extraBook: FixtureWorkbook = {
   extraParts: [[EXTRA, 'application/xml', new TextEncoder().encode('<extra/>')]],
 };
 
-const partOf = (pkg: XlsxPackage, name: string): PackagePart => {
-  const part = pkg.parts.get(name);
-  if (!part) throw new Error(`the generated workbook has no part ${name}`);
-  return part;
-};
-const firstSheet = (pkg: XlsxPackage): string => {
-  const name = workbookIndex(pkg)?.sheets[0]?.partName;
-  if (!name) throw new Error('the generated workbook has no first sheet');
-  return name;
-};
 const without = (pkg: XlsxPackage, name: string): XlsxPackage => {
   const parts = new Map(pkg.parts);
   parts.delete(name);
   return { parts };
-};
-const sheetXml = (pkg: XlsxPackage) => {
-  const part = partOf(pkg, firstSheet(pkg));
-  if (part.kind !== 'xml') throw new Error('the first sheet is not XML');
-  return part.xml;
 };
 
 /**
@@ -205,6 +220,33 @@ function touchSheet([before, edited]: readonly XlsxPackage[], call: Call): unkno
   const name = firstSheet(before!);
   const after = withPart(before!, partOf(edited!, name));
   return call('touchedPartViolation', touchedPartViolation)(before!, after, [name]);
+}
+
+/**
+ * `touchSheet` with a row delta from the first sheet of `before` to the edited sheet, as a typed
+ * update point records it (`row-delta.ts`). With `stale`, the delta names the edited row as the
+ * row before the edit, so the sheet indexes do not prove it and the check walks every row.
+ */
+function touchSheetWithDelta(
+  [before, edited]: readonly XlsxPackage[],
+  call: Call,
+  stale = false
+): unknown {
+  const name = firstSheet(before!);
+  const previous = sheetXml(before!);
+  const next = sheetXml(edited!);
+  const after = withPart(before!, partOf(edited!, name));
+  const previousSheetData = child(previous.root, 'x:sheetData')!;
+  const sheetData = child(next.root, 'x:sheetData')!;
+  const row1 = sheetData.children[0] as Element;
+  const was = stale ? row1 : (previousSheetData.children[0] as Element);
+  const delta = { previous, previousSheetData, sheetData };
+  const changes = [{ row: 1, before: was, after: row1, beforeAt: 0, afterAt: 0 }];
+  const check = (b: XlsxPackage, a: XlsxPackage, parts: readonly string[]) =>
+    touchedPartViolation(b, a, parts, false, (part) =>
+      part === next ? { ...delta, changes } : { miss: 'no-record' }
+    );
+  return call('touchedPartViolation', check)(before!, after, [name]);
 }
 
 const SHEET1 = '/xl/worksheets/sheet1.xml';
@@ -388,6 +430,42 @@ const CASES: readonly StoreCase[] = [
     run: touchSheet,
   },
   {
+    check: 'store.part-checks.delta-row',
+    ids: [TOUCHED_INDEX, DELTA_ROWS, PROVEN_BEFORE, PROVEN_AFTER],
+    books: [plainBook(2, 2, c('A1', 1)), plainBook(2, 2, c('A1', 2))],
+    expected: {
+      result: null,
+      // The changed row comes from the delta, proven by both sheet indexes: no row walk.
+      work: {
+        touchedPartChecks: 1,
+        touchedSheetParts: 1,
+        touchedDeltaParts: 1,
+        touchedChangedRows: 1,
+        touchedRowVisits: 0,
+        sheetIndexBuilds: 2,
+      },
+    },
+    run: (pkgs, call) => touchSheetWithDelta(pkgs, call),
+  },
+  {
+    check: 'store.part-checks.delta-row-stale',
+    ids: [TOUCHED_INDEX, DELTA_ROWS, PROVEN_BEFORE, PROVEN_AFTER],
+    books: [plainBook(2, 2, c('A1', 1)), plainBook(2, 2, c('A1', 2))],
+    expected: {
+      result: null,
+      // The indexes refuse the stale delta, so the walk of `store.part-checks.sheet-row` runs.
+      work: {
+        touchedPartChecks: 1,
+        touchedSheetParts: 1,
+        touchedDeltaUnproven: 1,
+        touchedChangedRows: 1,
+        touchedRowVisits: 3,
+        sheetIndexBuilds: 2,
+      },
+    },
+    run: (pkgs, call) => touchSheetWithDelta(pkgs, call, true),
+  },
+  {
     check: 'store.structure.other-sheet-out-of-order',
     ids: [STRUCTURE],
     books: [structureBook(false)],
@@ -406,8 +484,15 @@ const CASES: readonly StoreCase[] = [
   },
 ];
 
-/** The fixed checks, in run order: the store, table and save checks. */
-export const STORE_CASES: readonly StoreCase[] = [...CASES, ...TABLE_CASES, ...SAVE_CASES];
+/** The fixed checks, in run order: the cases above, then those of each focused module. */
+export const STORE_CASES: readonly StoreCase[] = [
+  ...CASES,
+  ...TABLE_CASES,
+  ...CLEAR_CASES,
+  ...EDIT_CASES,
+  ...SAVE_CASES,
+  ...LAYOUT_CASES,
+];
 
 /** The allowlist of check IDs, in run order. */
 export const STORE_CHECK_IDS: readonly string[] = STORE_CASES.map((k) => k.check);
@@ -449,9 +534,39 @@ function argumentEncoder(pkgs: readonly XlsxPackage[]): (value: unknown) => unkn
           })
           .sort((a, b) => (a[0]! < b[0]! ? -1 : a[0]! > b[0]! ? 1 : 0)),
       };
-    throw new Error('an argument has no stable encoding');
+    // Plain data, such as an op or a viewport: an object of numbers, strings, booleans, `null`,
+    // arrays and other plain data only. A value from a workbook inside it has no stable place,
+    // so a copied part still fails.
+    return { data: plainData(value, (v) => origin.has(v)) };
   };
   return encode;
+}
+
+/** The deepest plain data that an argument holds: an op holds a value, which holds no more. */
+const PLAIN_DEPTH = 3;
+
+/**
+ * An object of plain data, with its keys sorted, or a throw for any other value: a value with a
+ * prototype other than `Object`, a value from a workbook of the check (`known`), or data deeper
+ * than `PLAIN_DEPTH`, such as a tree of XML nodes.
+ */
+function plainData(value: object, known: (v: object) => boolean, depth = 1): unknown {
+  if (depth > PLAIN_DEPTH || known(value)) throw new Error('an argument has no stable encoding');
+  if (Array.isArray(value)) return value.map((x) => plainValue(x, known, depth + 1));
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null)
+    throw new Error('an argument has no stable encoding');
+  return Object.keys(value)
+    .sort()
+    .map((key) => [key, plainValue((value as Record<string, unknown>)[key], known, depth + 1)]);
+}
+
+function plainValue(v: unknown, known: (v: object) => boolean, depth: number): unknown {
+  if (v === undefined) return { undefined: true };
+  if (v === null || typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean')
+    return v;
+  if (typeof v === 'object') return plainData(v, known, depth);
+  throw new Error('an argument has no stable encoding');
 }
 
 /** The outcome code: the result, then each pinned counter, by name. */

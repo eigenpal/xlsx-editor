@@ -19,7 +19,6 @@
 import type { Node, XmlPart } from '../package/tree.ts';
 import { attr, textOf } from '../package/query.ts';
 import { xmlPartOf, type PackagePart, type XlsxPackage } from '../package/package.ts';
-import { sheetIndex } from '../workbook/sheet-index.ts';
 import { sheetNameKey, sheetsByKey, workbookIndex } from '../workbook/workbook-index.ts';
 import { withFullCalcOnLoad, workbookHasFormula } from '../store/calc.ts';
 import { sheetTarget } from '../store/cells.ts';
@@ -37,7 +36,9 @@ import { blocked, moveSheetCells } from './sheet-cells.ts';
 import { moveSheetElements } from './sheet-elements.ts';
 import { drawingBlocker, moveDrawing } from './drawing.ts';
 import { moveHyperlinkTargets, withoutDeletedHyperlinks } from './hyperlink-rels.ts';
-import { longSheetNameBlocker, sheetBlocker, sheetMentions, workbookBlocker } from './blockers.ts';
+import { longSheetNameBlocker, sheetMentions, workbookBlocker } from './blockers.ts';
+import { sheetVerdict, type CheckNeedles } from './sheet-verdicts.ts';
+import { sheetIndex } from '../workbook/sheet-index.ts';
 import { isAlternateContent, wrappedDefinedNames, wrappedTextProblem } from './wrapped-formulas.ts';
 import { countWork } from '../work-probe.ts';
 // Defined as `true` in the package build, so each work probe below is dead code there
@@ -164,30 +165,22 @@ export function structureBlocker(pkg: XlsxPackage, sheet: string): OpRejection |
     };
   const long = longSheetNameBlocker(index);
   if (long) return long;
-  const needles = sheetMentions(
-    entry.name,
-    index.sheets.map((s) => s.name)
-  );
+  const names = index.sheets.map((s) => s.name);
+  const needles = sheetMentions(entry.name, names);
   const wb = workbookBlocker(pkg, index, needles);
   if (wb) return wb;
+  // Each worksheet in tab order: its first sheet index problem, then its blocker. A sheet whose
+  // inputs did not change since an earlier check reuses that verdict (`sheet-verdicts.ts`).
+  const check: CheckNeedles = { needles, key: JSON.stringify([entry.name, names]) };
   for (const other of index.sheets) {
     const part = other.kind === 'worksheet' ? xmlPartOf(pkg, other.partName) : undefined;
     if (!part) continue;
-    if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('structureSheetVisits');
-    const problem = sheetIndex(part).problems[0];
-    if (problem)
-      return {
-        code: 'invalid-sheet',
-        detail: `${other.name}: ${problem.code} at ${problem.at ?? '?'}`,
-      };
-    const blocker = sheetBlocker(
-      pkg,
-      part,
-      other.name,
-      part.partName === target.part.partName,
-      needles
-    );
-    if (blocker) return blocker;
+    const isTarget = part.partName === target.part.partName;
+    // The index of each worksheet is read here, once. A sheet whose verdict is reused was indexed
+    // by the check that made the verdict, so this read is a hit of the index cache.
+    const sheet = sheetIndex(part);
+    const verdict = sheetVerdict(pkg, part, sheet, other.name, isTarget, check);
+    if (verdict) return verdict;
   }
   return drawingBlocker(pkg, target.part);
 }

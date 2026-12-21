@@ -46,6 +46,7 @@ import { partNamesOf } from '../structure/blockers.ts';
 import { touchedPartViolation } from './part-checks.ts';
 import { reportListenerError } from './listener-error.ts';
 import { sameNode } from './calc.ts';
+import { carryRowFacts } from './row-fact-carry.ts';
 import { sheetByName, sheetNameKey, workbookIndex } from '../workbook/workbook-index.ts';
 import type { RangeBox } from './clear-range.ts';
 
@@ -490,6 +491,7 @@ export class WorkbookDocumentStore {
     // valid: every part holds the same content, so each cell reference names the same cell,
     // and no listener runs, because nothing that a listener reads has changed.
     if (sameParts(this.#pkg, r.pkg, r.parts)) {
+      carryRowFacts(r.pkg, r.parts);
       this.#pkg = r.pkg;
       return { ok: true, revision: this.#revision };
     }
@@ -511,6 +513,8 @@ export class WorkbookDocumentStore {
     label: string | undefined
   ): TransactResult {
     const fromRevision = this.#revision;
+    // The facts of the changed rows, while the row deltas still reach the previous revision.
+    carryRowFacts(pkg, parts);
     this.#pkg = pkg;
     this.#revision += 1;
     const change: StoreChange = {

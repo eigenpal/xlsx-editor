@@ -20,10 +20,10 @@
 // not to step. And the scan has a limit: the selection holds at most `MAX_DECIMAL_STEP_CELLS` cells
 // that exist, or the step is refused.
 //
-// The scan reads only the cells that exist inside the selection (`SheetIndex.order`), and never
-// walks the grid that the selection names. In a sheet with no index problem, `order` ascends by
-// `cellKey`, so binary searches jump over the cells left and right of the selection, and a whole
-// column never visits an empty row. The scan stops at the first cell past the limit, so the
+// The scan reads only the cells that exist inside the selection, and never walks the grid that
+// the selection names. In a sheet with no index problem, the row tree of the index gives the rows
+// of the selection that exist, and a binary search of the ordered columns of each row jumps over
+// the cells left and right of the selection, so a whole column never visits an empty row. The scan stops at the first cell past the limit, so the
 // state and the command apply the same limit at the same cost.
 //
 // A cell that holds text, a boolean, or an error gives `noNumbers`, on one cell as on more cells,
@@ -70,6 +70,8 @@ import {
   type ResolvedCellFormat,
 } from '../cascade/index.ts';
 import { formatOps } from '../automation/index.ts';
+import { cellRowsBetween } from '../store/workbook/sheet-index.ts';
+import { lowerBoundInt } from '../store/workbook/row-trie.ts';
 import {
   decimalStepOf,
   generalDecimals,
@@ -177,7 +179,9 @@ function lowerBound(order: readonly number[], key: number, lo = 0): number {
 
 /**
  * The keys of the cells that exist inside the selection, in document order, one at a time.
- * With no index problem, `order` ascends by `cellKey`: a cell left of the box jumps to the box
+ * With no index problem, an index that `sheetIndex` made reads the rows of the box that exist,
+ * and the columns of the box in each. For any other index object, `order` ascends by `cellKey`:
+ * a cell left of the box jumps to the box
  * in its row, and a cell right of it jumps to the next row, so the walk costs the cells inside
  * the box and two searches for each row that holds a cell. With a problem, the order is not
  * known, and the walk reads every key of the sheet.
@@ -185,6 +189,16 @@ function lowerBound(order: readonly number[], key: number, lo = 0): number {
 function* boxKeys(sheet: SheetIndex, selection: GridSelection): Generator<number> {
   const { start, end } = selection.range;
   const [top, left, bottom, right] = [start.row, start.col, end.row, end.col];
+  // An index that `sheetIndex` made with no problem walks the rows of the box in its row tree,
+  // and each row finds the columns of the box by a binary search of its ordered columns.
+  // Only the rows that hold a cell: a row kept for its height alone has no key to give.
+  const rows = sheet.problems.length === 0 ? cellRowsBetween(sheet, top, bottom) : undefined;
+  if (rows) {
+    for (const r of rows)
+      for (let i = lowerBoundInt(r.cols, left); i < r.cols.length && r.cols[i]! <= right; i += 1)
+        yield cellKey(r.row, r.cols[i]!);
+    return;
+  }
   const { order } = sheet;
   if (sheet.problems.length > 0) {
     for (const key of order) {

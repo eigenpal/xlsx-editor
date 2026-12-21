@@ -61,7 +61,7 @@ export const DEFAULT_READERS: readonly ReaderSpec[] = [
   },
   {
     id: 'layout.sortedKeys',
-    target: 'packages/core/src/layout/sheet-layout.ts#sortedKeys',
+    target: 'packages/core/src/layout/row-keys.ts#sortedKeys',
     owner: 'layout',
     kind: 'read',
   },

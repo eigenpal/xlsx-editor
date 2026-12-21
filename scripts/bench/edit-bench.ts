@@ -15,23 +15,16 @@
 // - `Rows cached`: the rows whose height layout took from its cache. A keystroke, a scroll step,
 //   and a switch to a sheet seen before take none: layout reuses the row geometry. A committed
 //   value walks the rows of its sheet again, from the cache.
-// - `Sheet indexes`: the builds of the cell index of a worksheet, and `Cells indexed` the cells
-//   that they read. A keystroke builds none. A committed value builds the index of its sheet
-//   again.
-// The counters show only the row heights and the sheet indexes. A commit also does other work in
-// proportion to its sheet, which no counter shows: a CPU profile of commits on 20,000 rows shows
-// the edit state of the sheet (`sheetState`, with the scans of `clearRangeBlocker`:
-// `blockedCells`, `masterCells`, and the array formula scan `arrayRangesOf`), the formula scan of
-// the workbook, `sheetFacts`, and the check of the touched parts (`touchedPartViolation`). Each
-// new sheet index also sorts the cell keys of the sheet again (`sortedKeys` in `sheet-layout.ts`)
-// and reads the geometry of each row for the hidden lines (`hiddenLines` in `sheet-facts.ts`).
-// A commit of a new text also copies the text index and the item list of the shared string table.
-// The open also reads each worksheet before the first sheet paints, and each commit runs the
-// structure check again over the other worksheets.
+// - `Sheet indexes`: the full builds of the cell index of a worksheet, and `Cells indexed` the
+//   cells that they read. A keystroke builds none. A committed value builds none either: the
+//   index of the new revision is derived from the changed row (`row-delta.ts`).
+// The counters here cover row heights and full worksheet index builds. The action traces
+// also count changed rows, formula scans, shared string items and child list copies.
+// Use grid.commit and grid.commit-text in bench:actions to check those costs separately.
 // The run fails when a keystroke, a scroll step, or a sheet switch reads a row height or builds a
-// sheet index, or when a committed value measures another number of rows than one: more is work
-// in proportion to the sheet, which the grid must not do (AGENTS.md, "Layout"), and none is a
-// stale height.
+// sheet index, when a committed value builds a sheet index, or when it measures another number of
+// rows than one: more is work in proportion to the sheet, which the grid must not do (AGENTS.md,
+// "Layout"), and none is a stale height.
 // `scripts/bench/edit-bench-gates.test.ts` pins the same counters inside `bun run test`.
 //
 // The bench reads no memory. As in PPTX Editor and DOCX Editor, memory is measured in the
@@ -557,6 +550,11 @@ export function regressions(results: readonly ScenarioResult[]): string[] {
     if (r.name === 'open') continue;
     if (r.name.startsWith('commit')) {
       if (c.rowsMeasured !== 1) out.push(`${at} measured ${c.rowsMeasured} rows, not 1`);
+      // The index of the new revision is derived from the changed row (`row-delta.ts`).
+      if (c.sheetIndexes > 0)
+        out.push(
+          `${at} built ${c.sheetIndexes} sheet ${c.sheetIndexes === 1 ? 'index' : 'indexes'}`
+        );
       continue;
     }
     if (c.rowsMeasured > 0) out.push(`${at} measured ${c.rowsMeasured} rows`);

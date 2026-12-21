@@ -324,13 +324,14 @@ describe('the real worksheet index cache of the store', () => {
     expect(builds()).toBe(0);
     const otherBefore = indexOf(store.package, second);
 
-    // One edit: its sheet rebuilds, the unrelated sheet keeps its index.
+    // One edit: its sheet derives a new index from the changed row (`row-delta.ts`) with no full
+    // build, and the unrelated sheet keeps its index.
     const ok = store.transact([
       { op: 'setCellValue', sheet: first, ref: 'B3', value: { type: 'number', value: 4321 } },
     ]);
     expect(ok.ok).toBe(true);
     run('editor.snapshot', () => indexOf(store.package, first));
-    expect(builds()).toBe(1);
+    expect(builds()).toBe(0);
     expect(indexOf(store.package, second)).toBe(otherBefore);
 
     // The incremental read equals a fresh read of the saved bytes, in both orders.

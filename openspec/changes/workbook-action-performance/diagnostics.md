@@ -26,6 +26,38 @@ Use the [short runs](design.md#first-investigation) before changing an index or 
 
 With ten worksheets, a scalar commit visits 99 cached heights and rebuilds one index of 1,000 cells. Removing only `perOperation.cellsIndexed` from the numerical commit makes `--compare` reject the input report. The original error identifies an invalid report. Inspect the missing field separately. Three timed runs measure work counts only. Unmeasured phases remain unknown.
 
+### Trace a single edit before index reuse
+
+Run each command with `grid.500` and `grid.2000`. These generated sheets have three cells per row. The wider edit benchmark above has twenty.
+
+```sh
+bun run bench:actions --trace --case grid.commit --fixture grid.500 --seed 7 --json
+bun run bench:actions --trace --case grid.commit-text --fixture grid.500 --seed 7 --json
+```
+
+The input handler commits `7123` in column B or `new text` in column E. The harness selects the edited cell again. It checks the active cell in the snapshot. Reject a trace with a different result, lost events or outstanding work.
+
+Before index reuse, both traces reach `keyboard.enter.total`. The table shows the initial work per edit.
+
+| Owner and work | 500 rows | 2,000 rows |
+| --- | --: | --: |
+| Store copies three child lists, in child nodes | 509 | 2,009 |
+| Store checks one touched worksheet and one changed row, in cell visits | 1,500 | 6,000 |
+| Store builds one worksheet index, in cells | 1,500 | 6,000 |
+| Store checks blocked cells, shared masters and array ranges, in visits per check | 1,500 | 6,000 |
+| Store scans for formulas, in elements | 3,508 | 14,008 |
+| Store copies shared string items on the text edit only | 102 | 102 |
+| Editor checks sheet facts, in cell visits | 1,500 | 6,000 |
+| Layout sorts cell keys, in entries | 1,500 | 6,000 |
+| Layout reads hidden lines, in rows | 500 | 2,000 |
+| Layout measures one row and visits cached heights, in cached rows | 499 | 1,999 |
+
+The changed worksheet has a new part identity. The old indexes use that identity and rebuild for the new part. The first child list copy also includes the unchanged rows. The text edit reuses the shared string lookup but copies the item list. Neither trace measures browser frame delivery. Use the controlled browser check for that result.
+
+### Compare the same edits after index reuse
+
+Both edits now visit zero unchanged cells for row checks, worksheet indexes and sheet facts at both sizes. Each formula scan visits 14 elements. A text edit still copies 102 shared string items in these cases. The edits still visit 499 or 1,999 cached heights and copy 509 or 2,009 child nodes. Keep those costs separate when checking later work on row heights and child lists.
+
 ### Diagnostic commands
 
 Run the [action checks](../../../scripts/bench/README.md#action-checks) on generated inputs. Keep one case registry, recorder contract and reporting path for local runs, change review and CI. The connected case `quantity.manual` remains planned. Use `grid.commit` for a local trace.

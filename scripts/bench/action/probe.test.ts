@@ -150,11 +150,14 @@ describe('probes over a real editor', () => {
     expect(h.content(20, 3)).toBe('7123');
     const d = result!.deltas;
     // The pins of `edit-bench-gates.test.ts` at this size: one row measured, the other rows
-    // from the cache, and one full index build.
+    // from the cache, and no full index build: the index of the new revision is derived from the
+    // changed row (`row-delta.ts`).
     expect(countOf(d, 'layout.row-height', 'measured')).toBe(1);
     expect(countOf(d, 'layout.row-height', 'cached')).toBe(ROWS - 1);
-    expect(countOf(d, 'store.sheet-index', 'builds')).toBe(1);
-    expect(countOf(d, 'store.sheet-index', 'cells')).toBe(ROWS * COLS);
+    expect(countOf(d, 'store.sheet-index', 'builds')).toBe(0);
+    expect(countOf(d, 'store.sheet-index', 'cells')).toBe(0);
+    expect(countOf(d, 'store.sheet-index-delta', 'sheet-index-deltas')).toBe(1);
+    expect(countOf(d, 'store.sheet-index-delta', 'sheet-index-rows-reindexed')).toBe(1);
     expect(countOf(d, 'store.touched-parts', 'touched-part-checks')).toBeGreaterThanOrEqual(1);
     const r = c.report();
     expect(checkReport(r)).toEqual({ ok: true, errors: [] });
@@ -186,7 +189,8 @@ describe('probes over a real editor', () => {
     );
     c.endAction(a, 'completed');
     expect(h.content(21, 3)).toBe('7124');
-    expect(countOf(result!.deltas, 'store.sheet-index', 'builds')).toBe(2);
+    // The commit derives its index; the fault is the only full build.
+    expect(countOf(result!.deltas, 'store.sheet-index', 'builds')).toBe(1);
   });
 
   test('a warm selection move does no counted read work, at four times the rows', async () => {

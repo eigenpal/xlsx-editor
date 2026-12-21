@@ -42,6 +42,7 @@ import {
   relsPartName,
   xmlPartOf,
   type PackagePart,
+  type Relationship,
   type XlsxPackage,
 } from '../package/package.ts';
 import { NS, REL } from '../package/namespaces.ts';
@@ -606,9 +607,9 @@ function linkingBlocker(
   needles: SheetMentions
 ): OpRejection | undefined {
   for (const rel of relationshipsOf(pkg, part.partName)) {
-    const kind = LINKING_RELS.get(rel.type);
-    const linked = kind && rel.target ? pkg.parts.get(rel.target) : undefined;
-    if (!kind || !linked) continue;
+    const linked = linkedPartOf(pkg, rel);
+    if (!linked) continue;
+    const kind = LINKING_RELS.get(rel.type)!;
     const hit =
       linked.kind === 'xml'
         ? mentions(linked.xml.root, needles)
@@ -621,6 +622,14 @@ function linkingBlocker(
       );
   }
   return undefined;
+}
+
+/**
+ * The drawing, VML drawing, or control property part that a relationship of a worksheet links,
+ * which `sheetBlocker` reads for a sheet that is not the edited one, or undefined.
+ */
+export function linkedPartOf(pkg: XlsxPackage, rel: Relationship): PackagePart | undefined {
+  return LINKING_RELS.has(rel.type) && rel.target ? pkg.parts.get(rel.target) : undefined;
 }
 
 /** The first workbook element or part that refuses the edit, or undefined. */

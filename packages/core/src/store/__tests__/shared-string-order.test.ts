@@ -160,6 +160,21 @@ describe('adding a shared string preserves every earlier index', () => {
     }
   });
 
+  test('a second edit cannot reuse a partial index from a refused edit', () => {
+    // The first x:si precedes a choice that can change the index of the next item
+    // (ECMA-376 Part 1, 18.4.8, CT_Rst, and Part 3, 7.5).
+    const choice =
+      '<mc:AlternateContent><mc:Choice Requires="extra"><si><t>more</t></si></mc:Choice><mc:Fallback/></mc:AlternateContent>';
+    const start = source('', choice);
+    const store = new WorkbookDocumentStore(start);
+    for (const text of ['blue', 'red', 'green']) {
+      const result = store.transact([set('C1', text)]);
+      expect(result.ok ? 'accepted' : result.rejection.code).toBe('unsupported-package');
+      expect(store.package).toBe(start);
+    }
+    expect(store.undo().ok).toBe(false);
+  });
+
   for (const [label, before, between, attributes] of [
     [
       'a prefix alias',

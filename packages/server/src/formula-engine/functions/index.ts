@@ -51,10 +51,12 @@ const DYNAMIC_RANGE: ReadonlySet<string> = new Set(['INDIRECT', 'OFFSET']);
  * count, and the first empty argument that the parser records.
  */
 export function callEntry(
-  node: Extract<FormulaNode, { kind: 'call' }>
+  node: Extract<FormulaNode, { kind: 'call' }>,
+  connected?: ReadonlyMap<string, FunctionEntry>
 ): FunctionEntry | Unsupported {
-  if (DYNAMIC_RANGE.has(node.name)) return unsupported('outside-subset', 'dynamic-range');
-  const entry = FUNCTIONS.get(node.name);
+  if (DYNAMIC_RANGE.has(node.name) && !connected?.has(node.name))
+    return unsupported('outside-subset', 'dynamic-range');
+  const entry = connected?.get(node.name) ?? FUNCTIONS.get(node.name);
   const count = node.args.length;
   const empty = node.omitted >= 0 && !(entry?.empty !== undefined && node.omitted >= entry.empty);
   if (!entry || count < entry.min || count > entry.max || empty)

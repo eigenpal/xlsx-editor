@@ -191,6 +191,16 @@
         "result": "verified"
       }
     },
+    "table-preview": {
+      "saved": {
+        "sha256": "0894921f81f8158deae01a8ed21326db7ec5c22b59409eb6c1170508d4b21bbf",
+        "result": "verified"
+      },
+      "edited": {
+        "sha256": "f550860d1e2f411e75a0facd958264dce80b1f427e5431bfab340f1335497246",
+        "result": "verified"
+      }
+    },
     "text-layout": {
       "saved": {
         "sha256": "d717ab019421522579b3758a5e3e82a68130e5ab88fa36a7e66e4e0bd730ebf6",

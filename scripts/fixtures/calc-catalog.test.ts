@@ -248,11 +248,18 @@ describe('the cases of task 1.1', () => {
       B4: '=A2+1',
       B5: '=#REF!',
       B6: '=#NAME?',
+      C1: 1,
+      C2: 2,
+      D1: '=INDEX(C1:C2,3)',
+      D2: '=D1',
+      D3: '=D1+1',
+      D4: '=OFFSET(C1,-1,0)',
+      D5: '=D4',
     });
     const errors = cellsOf(open(committed)).filter((cell) => cell.sheet === 'Errors');
     expect(
       errors.filter((cell) => cell.hasV && cell.f === undefined).map((cell) => cell.ref)
-    ).toEqual(['A1', 'A2']);
+    ).toEqual(['A1', 'C1', 'A2', 'C2']);
   });
 
   test('Ops!D9 stays free for the save check', () => {

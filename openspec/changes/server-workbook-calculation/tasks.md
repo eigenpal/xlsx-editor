@@ -6,7 +6,7 @@ Follow the [cross-change order](../workbook-pro-modules/sequence.md). Complete p
 - [x] 1.2 Add build, type, package, license and browser exclusion checks. Verify one core instance with automation installed.
 - [x] 1.2a Verify the [isolation prerequisites](validation.md) before worker tests. Check effective limits and denied network access. Reject an unbounded environment.
 - [x] 1.3 Add the supervisor, sandbox, bounded transport, admission accounting and cancellation watchdog from design section 6.
-- [ ] 1.4 Implement the failure harness first. Demonstrate memory containment, CPU termination, queue refusal and cleanup with synthetic jobs.
+- [x] 1.4 Implement the failure harness first. Demonstrate memory containment, CPU termination, queue refusal and cleanup with synthetic jobs.
 
 ## 2. First calculation and storage safety
 

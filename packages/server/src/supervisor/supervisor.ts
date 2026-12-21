@@ -67,8 +67,10 @@ import {
   operationEnded,
   releaseLease,
   releaseReply,
+  retiredEvent,
   snapshotCommand,
   snapshotKey,
+  stopWorker,
 } from './wiring';
 import { ReclaimLedger } from './reclaim';
 import { OperationRunner, type OperationResult } from './runner';
@@ -420,6 +422,7 @@ export class WorkbookSupervisor {
   }
 
   #sample(resident: Resident): void {
+    if (resident.stalled) this.#lose(resident, 'terminate');
     if (!resident.registered || resident.state !== 'live') return;
     const record = resident.handle.record;
     if (this.#observe(resident, record)) this.#telemetry.add('memorySamples');
@@ -661,12 +664,20 @@ export class WorkbookSupervisor {
 
   // ---- Workers --------------------------------------------------------------------------------
 
-  /** Stops a worker that the supervisor no longer trusts. The outcome path does the rest. */
+  /**
+   * Stops a worker that the supervisor no longer trusts. The outcome path does the rest. While a
+   * cancellation waits in the executor, no close is sent (see `Resident.stalled`).
+   */
   #lose(resident: Resident, cause: RetireCause): void {
-    if (resident.state === 'retiring' || resident.state === 'gone') return;
-    resident.state = 'retiring';
-    resident.cause ??= cause;
-    if (resident.registered) this.#admission.drainWorker(resident.worker);
+    if (resident.state === 'gone' || (resident.state === 'retiring' && !resident.stalled)) return;
+    const verdict = resident.handle.enforceCancel();
+    resident.stalled = verdict === 'pending';
+    if (resident.state !== 'retiring') {
+      resident.state = 'retiring';
+      resident.cause ??= cause;
+      if (resident.registered) this.#admission.drainWorker(resident.worker);
+    }
+    if (verdict !== 'none') return;
     resident.closeConnection();
     void resident.handle.close();
   }
@@ -714,18 +725,7 @@ export class WorkbookSupervisor {
       resident.registered = false;
     }
     this.#apply();
-    this.#telemetry.emit({
-      kind: 'worker-retired',
-      atMs: this.#clock.now(),
-      worker: resident.worker,
-      cause,
-      attribution: outcome.kind === 'refused' ? 'refused' : (attribution ?? 'none'),
-      cleanup: outcome.cleanup,
-      limit,
-      pidsEvents: outcome.record.pidsMaxEvents,
-      peakMemoryBytes: outcome.record.workerMemoryPeakBytes,
-      cpuMicros: outcome.record.residentCpuMicros,
-    });
+    this.#telemetry.emit(retiredEvent(this.#clock.now(), resident.worker, cause, outcome, limit));
   }
 
   #hooks(handoff: SupervisorOptions['handoff']): ResidencyHooks {
@@ -878,7 +878,7 @@ export class WorkbookSupervisor {
       if (resident.registered) this.#admission.drainWorker(resident.worker);
       resident.closeConnection();
     }
-    const outcome = await resident.handle.close();
+    const outcome = await stopWorker(resident);
     this.#settleWorker(resident, outcome);
     return outcome.cleanup === 'verified' ? { kind: 'reclaimed' } : { kind: 'unconfirmed' };
   }
@@ -972,7 +972,7 @@ export class WorkbookSupervisor {
       resident.state = 'retiring';
       if (resident.registered) this.#admission.drainWorker(resident.worker);
       resident.closeConnection();
-      this.#settleWorker(resident, await resident.handle.close());
+      this.#settleWorker(resident, await stopWorker(resident));
     }
     return gone;
   }

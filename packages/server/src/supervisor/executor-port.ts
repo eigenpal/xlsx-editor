@@ -8,8 +8,9 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * a disposable child process" and "Apply a hard process-group memory limit and CPU quota before
  * accepting bytes"). The port is the public surface of the isolation owner's resident mode,
  * with its own types: `startResident`, `forgetJob`, `reap`, and on each worker `ready`,
- * `outcome`, `state`, `record`, `transportLink`, `begin` and `close`. `LinuxExecutor` and its
- * `ResidentWorker` satisfy it as they are (see `linux-port.ts`). Tests supply a double.
+ * `outcome`, `state`, `record`, `transportLink`, `begin`, `close` and `enforceCancel`.
+ * `LinuxExecutor` and its `ResidentWorker` satisfy it as they are (see `linux-port.ts`). Tests
+ * supply a double.
  *
  * The port carries no proof check. The supervisor checks each proof with the isolation owner's
  * own `isExecutorProof`, so a port cannot vouch for a worker. Every figure comes from readings
@@ -53,7 +54,18 @@ export interface ResidentWorkerPort {
   begin(request: BeginRequest): Promise<Result<OperationScope, OperationRefusal>>;
   /** A requested close. Finite. A busy worker is killed and its operation settles `interrupted`. */
   close(): Promise<ResidentOutcome>;
+  /**
+   * Applies the executor's own cancellation deadline now. The executor kills with
+   * `cancel-timeout` only for a cancellation that it sent and that has no acknowledgement by its
+   * own deadline. `pending`: that deadline is still ahead, and the executor kills at it.
+   * `stopping`: the worker stops or ended for the executor's reason. `none`: no cancellation
+   * waits.
+   */
+  enforceCancel(): CancelVerdict;
 }
+
+/** The answer of `enforceCancel`. */
+export type CancelVerdict = 'stopping' | 'pending' | 'none';
 
 export interface ResidentExecutorPort {
   /** `mode` selects a branch of the trusted payload. The supervisor takes it from its limits. */

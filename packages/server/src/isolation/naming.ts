@@ -26,6 +26,25 @@ export const WORKER_LABEL = 'dev.xlsx-editor.isolation.worker';
 export const isPositiveOrdinal = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
+/** Match only names that runNames can issue. An inspected container has a leading slash. */
+export function workerOrdinal(
+  namespace: string,
+  kind: 'container' | 'slice',
+  name: string
+): number | null {
+  if (!NAMESPACE_PATTERN.test(namespace)) return null;
+  const prefix = kind === 'container' ? `/${namespace}-w` : `${namespace}-work-w`;
+  if (!name.startsWith(prefix)) return null;
+  const suffix = name.slice(prefix.length);
+  const match =
+    kind === 'container'
+      ? /^([1-9]\d{0,15})$/.exec(suffix)
+      : /^([1-9]\d{0,15})\.slice$/.exec(suffix);
+  if (!match) return null;
+  const ordinal = Number(match[1]);
+  return isPositiveOrdinal(ordinal) ? ordinal : null;
+}
+
 export interface RunNames {
   readonly namespace: string;
   /** Top-level slice of the user manager that holds the whole run. */

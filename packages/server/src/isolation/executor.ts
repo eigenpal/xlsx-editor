@@ -25,6 +25,7 @@ import {
   type RunNames,
   isPositiveOrdinal,
   runNames,
+  workerOrdinal,
 } from './naming';
 import { MAX_PROFILE_BYTES, checkSeccompProfile, hostArchitectures } from './seccomp';
 import {
@@ -477,8 +478,6 @@ export class LinuxExecutor {
   async #sweep(keep: ReadonlySet<number>, remove: boolean): Promise<number | null> {
     const host = this.#deps.host;
     const ns = this.#names.namespace;
-    const containerName = new RegExp(`^/${ns}-w([1-9]\\d{0,15})$`);
-    const sliceName = new RegExp(`^${ns}-work-w([1-9]\\d{0,15})\\.slice$`);
     let remaining = 0;
     const listed = await host.run({ kind: 'list-containers', namespace: ns });
     const ids = listed.ok ? parseIdList(listed.stdout) : null;
@@ -488,20 +487,20 @@ export class LinuxExecutor {
       const d = r.ok ? parseInspect(r.stdout) : null;
       const labels = (d?.Config as Record<string, unknown> | undefined)?.Labels as
         Record<string, unknown> | undefined;
-      const m = typeof d?.Name === 'string' ? containerName.exec(d.Name) : null;
-      if (m === null || labels?.[NAMESPACE_LABEL] !== ns) {
+      const worker = typeof d?.Name === 'string' ? workerOrdinal(ns, 'container', d.Name) : null;
+      if (worker === null || labels?.[NAMESPACE_LABEL] !== ns) {
         remaining++;
         continue;
       }
-      if (keep.has(Number(m[1]))) continue;
+      if (keep.has(worker)) continue;
       if (!remove || !(await host.run({ kind: 'remove', containerId: id })).ok) remaining++;
     }
     const units = await host.run({ kind: 'list-units', patterns: this.#names.unitPatterns });
     const names = units.ok ? parseUnitList(units.stdout) : null;
     if (names === null || names.length > MAX_REAP_ENTRIES) return null;
     for (const unit of names) {
-      const m = sliceName.exec(unit);
-      if (m === null || keep.has(Number(m[1]))) continue;
+      const worker = workerOrdinal(ns, 'slice', unit);
+      if (worker === null || keep.has(worker)) continue;
       if (!remove) remaining++;
       else await host.run({ kind: 'stop-unit', unit });
     }

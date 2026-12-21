@@ -203,6 +203,14 @@ export interface Resident {
   sampleMark: number | null;
   registered: boolean;
   exitRequested: boolean;
+  /**
+   * Retiring while the executor holds a cancellation without its acknowledgement, and its own
+   * deadline is still ahead. The admission and transport deadlines can pass a timer turn before
+   * the executor's. A close then would end the worker as `closed` and hide the `cancel-timeout`
+   * kill that isolation owes. So no close is sent: the timer asks `enforceCancel` again, and
+   * closes the worker only if the executor holds no cancellation any more.
+   */
+  stalled: boolean;
   cause: RetireCause | null;
   lastRevision: number;
   evicting: boolean;

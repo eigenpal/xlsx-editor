@@ -35,6 +35,7 @@ import { REFUSAL_FEATURES } from './support-matrix-refusals.ts';
 import { CUSTOMIZATION_FEATURES } from './support-matrix-customization.ts';
 import { TABLE_FEATURES } from './support-matrix-tables.ts';
 import { FILE_REFUSAL_FEATURES, FILE_SAVE_FEATURES } from './support-matrix-files.ts';
+import { CHART_FEATURES } from './support-matrix-charts.ts';
 import { PIVOT_TABLE_FEATURES } from './support-matrix-pivot-tables.ts';
 
 export const SUPPORT_STATUSES = ['supported', 'partial', 'unsupported'] as const;
@@ -139,6 +140,11 @@ const EVERY_FIXTURE = [
   'pivot-shared-cache',
   'pivot-missing-records',
   'pivot-unknown-extensions',
+  'drawing-chart-shared',
+  'drawing-chart-sheet',
+  'drawing-chart-fallback',
+  'drawing-unknown-extension',
+  'drawing-diagram',
 ] as const;
 const FORMAT_EDIT_TESTS = [
   `${CORE}/store/__tests__/format-ops.test.ts`,
@@ -531,21 +537,7 @@ export const supportFeatures: readonly SupportFeature[] = [
       approximations: ['drawing-objects'],
     },
   },
-  {
-    id: 'drawings.charts',
-    name: 'Charts',
-    category: 'drawings',
-    status: 'unsupported',
-    notes:
-      'A save keeps the chart part. The grid does not draw it, and structural edits are refused. A sheet that the editor added in the session can be renamed and deleted, unless a chart can refer to it.',
-    evidence: {
-      tests: [
-        `${CORE}/layout/__tests__/drawings.test.ts`,
-        `${CORE}/store/__tests__/structure-refusals.test.ts`,
-        `${CORE}/store/__tests__/sheet-ops-added.test.ts`,
-      ],
-    },
-  },
+  ...CHART_FEATURES,
   // --- Viewer -----------------------------------------------------------------
   ...PANE_FEATURES,
   {
@@ -846,7 +838,7 @@ export const supportFeatures: readonly SupportFeature[] = [
     category: 'editing',
     status: 'supported',
     notes:
-      'References, merged cells (`x:mergeCell`), hyperlinks, defined names (`x:definedName`), and drawings move with the rows. A drawing part that the editor cannot read refuses the edit with `structure-blocked`. A drawing whose relationship part stays as bytes refuses it too. So does a drawing that relates to a part other than an image or a hyperlink, such as a diagram. The toolbar then disables the command with the reason. A formula or a defined name inside `mc:AlternateContent` keeps its text in each branch. An edit that would change that text is refused with `structure-blocked`, which names the cell, the name, or the wrapper of a workbook name list. So is an edit that moves or deletes a cell of a shared or array formula with a member there. So is an edit that changes the formula of any member of such a shared formula. A shared formula with master copies in two cells, or with more than four master texts, refuses the edit too. A data table formula refuses every edit of its sheet, also when it is inside `mc:AlternateContent`. The save check opened a copy of `structure` after a row delete, and a copy after a row insert. A stored sheet name of more than 31 characters refuses the edit with `sheet-name-too-long`. When a file gives the sheet name to another sheet too, in any case, the edit is refused with `sheet-name-ambiguous`, which names the other sheet. A hyperlink target such as `#Data!A5` moves with its cell.',
+      'References, merged cells (`x:mergeCell`), hyperlinks, defined names (`x:definedName`), and drawings move with the rows. A drawing part that the editor cannot read refuses the edit with `structure-blocked`. A drawing whose relationship part stays as bytes refuses it too. So does a drawing that relates to a part other than an image or a hyperlink, such as a diagram. So does a drawing hyperlink to a place in the workbook, such as `#A5`. So does a shape whose text links to a cell (`xdr:sp/@textlink`), also in an absolute anchor. A drawing part that another worksheet shows too refuses an edit that would move its anchors. An edit that moves none of its anchors keeps the part as it was. A drawing reference with a padded `r:id`, or two references that name different parts, refuses the edit too. References inside markup-compatibility wrappers count, also nested. A drawing of another sheet refuses the edit when a part that it links to names the sheet. It also refuses it when the editor cannot read such a part as text. This applies to any relationship type. So does its hyperlink to a place that names the sheet, also with percent escapes, such as `#%44ata!A5`. A hyperlink to a web address, such as `https://example.invalid/page#part`, refuses nothing for its fragment. The scan of the workbook still reads its text as written, so a web address that holds `Data!` refuses an edit of `Data`. The toolbar then disables the command with the reason. A formula or a defined name inside `mc:AlternateContent` keeps its text in each branch. An edit that would change that text is refused with `structure-blocked`, which names the cell, the name, or the wrapper of a workbook name list. So is an edit that moves or deletes a cell of a shared or array formula with a member there. So is an edit that changes the formula of any member of such a shared formula. A shared formula with master copies in two cells, or with more than four master texts, refuses the edit too. A data table formula refuses every edit of its sheet, also when it is inside `mc:AlternateContent`. The save check opened a copy of `structure` after a row delete, and a copy after a row insert. A stored sheet name of more than 31 characters refuses the edit with `sheet-name-too-long`. When a file gives the sheet name to another sheet too, in any case, the edit is refused with `sheet-name-ambiguous`, which names the other sheet. A hyperlink target such as `#Data!A5` moves with its cell.',
     evidence: {
       saveVerified: ['structure'],
       tests: [
@@ -857,6 +849,7 @@ export const supportFeatures: readonly SupportFeature[] = [
         `${CORE}/store/__tests__/sheet-name-fold.test.ts`,
         `${CORE}/store/__tests__/sheet-ops-links.test.ts`,
         `${CORE}/store/__tests__/drawing-kept-as-bytes.test.ts`,
+        `${CORE}/store/__tests__/drawing-link-refusals.test.ts`,
       ],
     },
   },
@@ -866,7 +859,7 @@ export const supportFeatures: readonly SupportFeature[] = [
     category: 'editing',
     status: 'supported',
     notes:
-      'References, merged cells (`x:mergeCell`), hyperlinks, defined names (`x:definedName`), and drawings move with the columns. A drawing part that the editor cannot read refuses the edit with `structure-blocked`. A drawing whose relationship part stays as bytes refuses it too. So does a drawing that relates to a part other than an image or a hyperlink, such as a diagram. The toolbar then disables the command with the reason. A formula or a defined name inside `mc:AlternateContent` keeps its text in each branch. An edit that would change that text is refused with `structure-blocked`, which names the cell, the name, or the wrapper of a workbook name list. So is an edit that moves or deletes a cell of a shared or array formula with a member there. So is an edit that changes the formula of any member of such a shared formula. A shared formula with master copies in two cells, or with more than four master texts, refuses the edit too. A data table formula refuses every edit of its sheet, also when it is inside `mc:AlternateContent`. The save check opened a copy of `structure` after a column insert, and a copy after a column delete. A stored sheet name of more than 31 characters refuses the edit with `sheet-name-too-long`. When a file gives the sheet name to another sheet too, in any case, the edit is refused with `sheet-name-ambiguous`, which names the other sheet. A hyperlink target such as `#Data!A5` moves with its cell.',
+      'References, merged cells (`x:mergeCell`), hyperlinks, defined names (`x:definedName`), and drawings move with the columns. A drawing part that the editor cannot read refuses the edit with `structure-blocked`. A drawing whose relationship part stays as bytes refuses it too. So does a drawing that relates to a part other than an image or a hyperlink, such as a diagram. So does a drawing hyperlink to a place in the workbook, such as `#A5`. So does a shape whose text links to a cell (`xdr:sp/@textlink`), also in an absolute anchor. A drawing part that another worksheet shows too refuses an edit that would move its anchors. An edit that moves none of its anchors keeps the part as it was. A drawing reference with a padded `r:id`, or two references that name different parts, refuses the edit too. References inside markup-compatibility wrappers count, also nested. A drawing of another sheet refuses the edit when a part that it links to names the sheet. It also refuses it when the editor cannot read such a part as text. This applies to any relationship type. So does its hyperlink to a place that names the sheet, also with percent escapes, such as `#%44ata!A5`. A hyperlink to a web address, such as `https://example.invalid/page#part`, refuses nothing for its fragment. The scan of the workbook still reads its text as written, so a web address that holds `Data!` refuses an edit of `Data`. The toolbar then disables the command with the reason. A formula or a defined name inside `mc:AlternateContent` keeps its text in each branch. An edit that would change that text is refused with `structure-blocked`, which names the cell, the name, or the wrapper of a workbook name list. So is an edit that moves or deletes a cell of a shared or array formula with a member there. So is an edit that changes the formula of any member of such a shared formula. A shared formula with master copies in two cells, or with more than four master texts, refuses the edit too. A data table formula refuses every edit of its sheet, also when it is inside `mc:AlternateContent`. The save check opened a copy of `structure` after a column insert, and a copy after a column delete. A stored sheet name of more than 31 characters refuses the edit with `sheet-name-too-long`. When a file gives the sheet name to another sheet too, in any case, the edit is refused with `sheet-name-ambiguous`, which names the other sheet. A hyperlink target such as `#Data!A5` moves with its cell.',
     evidence: {
       saveVerified: ['structure'],
       tests: [
@@ -877,6 +870,7 @@ export const supportFeatures: readonly SupportFeature[] = [
         `${CORE}/store/__tests__/sheet-name-fold.test.ts`,
         `${CORE}/store/__tests__/sheet-ops-links.test.ts`,
         `${CORE}/store/__tests__/drawing-kept-as-bytes.test.ts`,
+        `${CORE}/store/__tests__/drawing-link-refusals.test.ts`,
       ],
     },
   },
@@ -923,9 +917,9 @@ export const supportFeatures: readonly SupportFeature[] = [
     category: 'save',
     status: 'supported',
     notes:
-      'A save keeps unknown parts and elements. A text edit preserves shared string indexes across ignorable elements. The editor refuses text entries that require an ambiguous index. Macros and embedded objects stay inert.',
+      'A save keeps unknown parts and elements. A text edit preserves shared string indexes across ignorable elements. The editor refuses text entries that require an ambiguous index. Macros and embedded objects stay inert. A diagram keeps its four parts and its fallback drawing.',
     evidence: {
-      saveVerified: ['preserved-parts'],
+      saveVerified: ['preserved-parts', 'drawing-diagram'],
       tests: [
         `${CORE}/store/__tests__/shared-string-order.test.ts`,
         `${CORE}/store/__tests__/preserved-content.test.ts`,

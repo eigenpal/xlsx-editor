@@ -398,7 +398,13 @@ export interface XlsxEditorInstance {
    * subject, when the add changes the position of the sheet that the local scope of a defined
    * name inside `mc:AlternateContent` names. Also refused with `structure-blocked`, with the
    * `about` kind `macros`, when the workbook holds macros: macro code can read a sheet by its
-   * position.
+   * position. Refused with `sheet-range-blocked` when the new sheet falls between the ends of a
+   * sheet range (`Sheet1:Sheet3!A1`), so that the range would span it: in a formula, a defined
+   * name, a defined name inside `mc:AlternateContent`, a chart, or a part that a drawing links
+   * to. A chart or a linked part that the editor cannot read refuses it with the same code,
+   * because it can hold such a range: a chart has the `about` kind `chart` and
+   * `causeUnreadable`, and a linked part has the `about` kind `unchecked-link`. The new sheet
+   * goes after the shown sheet, so this applies when the shown sheet is not the last one.
    */
   addSheet(name?: string): EditResult;
   /**
@@ -447,14 +453,17 @@ export interface XlsxEditorInstance {
   deleteSheet(index: number): EditResult;
   /**
    * Move the sheet at position `index` to position `to`. The shown sheet stays shown.
-   * Sheet-scoped defined names and the active tab follow their sheets. Charts never refuse a
-   * move. A move to the same position changes nothing. One undo step. Marks the cached results
-   * stale when a formula or a defined name calls one of the functions that `addSheet` lists.
+   * Sheet-scoped defined names and the active tab follow their sheets. A chart or a linked part
+   * refuses a move when it holds a sheet range or when the editor cannot read it, as below. A
+   * move to the same position changes nothing. One undo step. Marks the cached results stale
+   * when a formula or a defined name calls one of the functions that `addSheet` lists.
    * Refused with:
    *
    * - `sheet-range-blocked` when the move changes the sheets between the ends of a sheet range
    *   (`Sheet1:Sheet3!A1`) of a formula or a defined name, or which end comes first in tab
-   *   order. Content that the editor does not rewrite and that holds a sheet range refuses too.
+   *   order. Content that the editor does not rewrite and that holds a sheet range refuses too:
+   *   a chart, also one that its content type does not name, and a part that a drawing links to.
+   *   A chart or a linked part that the editor cannot read refuses as `addSheet` states.
    * - `sheet-name-ambiguous` when another sheet has the same name in the same case, because the
    *   name cannot find this sheet.
    * - `sheet-name-too-long`, as `deleteSheet` states.

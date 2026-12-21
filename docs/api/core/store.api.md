@@ -1333,7 +1333,7 @@ type StructuralOps = {
 export const STRUCTURE_PERMIT: Readonly<Record<StructuralOpName, keyof SheetProtection>>;
 
 // @public
-export const STRUCTURE_SUBJECT_KINDS: readonly ['cell', 'wrapped-formula', 'cell-content', 'row', 'merged-range', 'columns', 'hyperlink', 'sheet-view', 'conditional-formatting', 'data-validation', 'filter', 'table', 'comment', 'drawing', 'linked-drawing', 'control', 'chart', 'pivot-table', 'other-sheet', 'not-worksheet', 'defined-name', 'sheet-content', 'workbook-content', 'macros'];
+export const STRUCTURE_SUBJECT_KINDS: readonly ['cell', 'wrapped-formula', 'cell-content', 'row', 'merged-range', 'columns', 'hyperlink', 'sheet-view', 'conditional-formatting', 'data-validation', 'filter', 'table', 'comment', 'drawing', 'linked-drawing', 'linked-content', 'unchecked-link', 'control', 'chart', 'pivot-table', 'other-sheet', 'not-worksheet', 'defined-name', 'sheet-content', 'workbook-content', 'macros'];
 
 // @public
 export function structureBlocker(pkg: XlsxPackage, sheet: string): OpRejection | undefined;

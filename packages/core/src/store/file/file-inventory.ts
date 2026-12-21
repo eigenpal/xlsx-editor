@@ -23,6 +23,7 @@
 
 import { readZip, DEFAULT_ZIP_LIMITS, type ZipLimits } from '@eigenpal/ooxml-core';
 import { NS } from '../package/namespaces.ts';
+import { EXTENSION_CHART_REL } from '../package/chart-relationship.ts';
 import { parseXmlPart } from '../package/tree.ts';
 import {
   contentTypeOf,
@@ -197,6 +198,7 @@ const FEATURE_OF_REL: ReadonlyMap<string, WorkbookFileFeature> = new Map([
 function featureOfRelationship(type: string): WorkbookFileFeature | undefined {
   if (type === SIGNATURE) return 'digital-signature';
   if (type === MACRO_PROJECT) return 'macros';
+  if (type === EXTENSION_CHART_REL) return 'charts';
   const name = type.startsWith(DOC_REL)
     ? type.slice(DOC_REL.length)
     : type.startsWith(STRICT_DOC_REL)

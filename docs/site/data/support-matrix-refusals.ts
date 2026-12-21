@@ -19,6 +19,7 @@ export const REFUSAL_FEATURES: readonly SupportFeature[] = [
       tests: [
         `${CORE}/editor/__tests__/macro-enabled.test.ts`,
         `${CORE}/store/__tests__/structure-refusals.test.ts`,
+        `${CORE}/store/__tests__/metadata-movement.test.ts`,
         `${CORE}/store/__tests__/structure-cases.test.ts`,
         `${CORE}/store/__tests__/structure-wrapped.test.ts`,
         `${CORE}/store/__tests__/drawing-link-refusals.test.ts`,

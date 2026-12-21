@@ -20,7 +20,7 @@ import { inheritedFormat } from '../workbook/inherited-format.ts';
 import { styleLists, workbookIndex } from '../workbook/workbook-index.ts';
 import { readFormulaInput } from '../formula/format.ts';
 import { formulaScope } from '../formula/references.ts';
-import { protectionChecks } from './sheet-protection.ts';
+import { protectionChecks, firstLock } from './sheet-protection.ts';
 import { encodeXstring } from '../workbook/xstring.ts';
 import type { FormulaWriteProblem } from '../formula/format.ts';
 import {
@@ -56,6 +56,7 @@ import { restoreStyles } from './styles-part.ts';
 import { patchProblem, type FormatPatch } from './format-patch.ts';
 import { applyStructure, restoreParts, type PartRestore } from '../structure/structure.ts';
 import { applySheetOp } from '../structure/sheet-ops.ts';
+import { countRefusedWrite } from '../structure/move-work.ts';
 import { restoreRows } from './restore-rows.ts';
 import { applyAxisSize, applyColumnWidths, applyFittedRowHeights } from './axis-size.ts';
 import { applyMerge } from './merge-cells.ts';
@@ -65,6 +66,8 @@ import { setCellValues } from './cell-batch.ts';
 import { setCellFormatIndexes } from './cell-format-index.ts';
 import { dimensionBounds, widenDimension, withDimensionRef } from './dimension.ts';
 import { IdSource, plainAttr, smlElement, withAttr, withChild } from './tree-edit.ts';
+
+declare const __XLSX_SHIPPING__: true | undefined; // `true` in the package build
 
 /** A value to store in a cell. `empty` clears the value and keeps the cell format. */
 export type CellInput =
@@ -694,10 +697,8 @@ export function applyOps(
       }
     }
     // The protection of the sheet refuses an op before it applies (`sheet-protection.ts`).
-    for (let k = i; k < end && protectionRefusal; k += 1) {
-      const locked = protectionRefusal(current, ops[k] as WorkbookOp);
-      if (locked) return { ok: false, rejection: locked };
-    }
+    const locked = protectionRefusal && firstLock(protectionRefusal, current, ops, i, end);
+    if (locked) return { ok: false, rejection: locked };
     const run = end - i > 1 ? ops.slice(i, end) : undefined;
     const batch = !run
       ? undefined
@@ -712,6 +713,7 @@ export function applyOps(
     if (run && !batch && op.op === 'applyFormat') unbatched = end;
     const r = batch ?? applyOp(current, op, openedParts);
     i = batch ? end : i + 1;
+    if (typeof __XLSX_SHIPPING__ === 'undefined' && !r.ok) countRefusedWrite(op);
     if (!r.ok) return r;
     current = r.pkg;
     steps.push(r.inverse);

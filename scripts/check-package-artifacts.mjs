@@ -128,6 +128,9 @@ for (const packageDir of packageDirs) {
       ) ||
       /countTableWork|tableWorkTestRecorder|tablePreviewTestFaults|tableDefinitionCacheTestHooks|tableSheetCacheTestHooks|definitionParses|styleFactsBuilds|styleFactsHits|contentTypeChecks/.test(
         content
+      ) ||
+      /countMoveWork|countRefusedWrite|countedRefusal|moveWork|movedReferences|untouchedReferences|refusedWrites|movedRefs|keptRefs|pairMoved/.test(
+        content
       )
     ) {
       errors.push(`${path.relative(root, artifact)} includes development work counters`);

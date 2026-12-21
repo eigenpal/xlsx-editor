@@ -843,6 +843,7 @@ export const supportFeatures: readonly SupportFeature[] = [
       saveVerified: ['structure'],
       tests: [
         `${CORE}/store/__tests__/structure-ops.test.ts`,
+        `${CORE}/store/__tests__/metadata-movement.test.ts`,
         `${CORE}/store/__tests__/structure-wrapped.test.ts`,
         `${CORE}/editor/__tests__/structure-editing.test.ts`,
         `${CORE}/automation/__tests__/structure-commands.test.ts`,
@@ -864,6 +865,7 @@ export const supportFeatures: readonly SupportFeature[] = [
       saveVerified: ['structure'],
       tests: [
         `${CORE}/store/__tests__/structure-ops.test.ts`,
+        `${CORE}/store/__tests__/metadata-movement.test.ts`,
         `${CORE}/store/__tests__/structure-wrapped.test.ts`,
         `${CORE}/editor/__tests__/structure-editing.test.ts`,
         `${CORE}/automation/__tests__/structure-commands.test.ts`,

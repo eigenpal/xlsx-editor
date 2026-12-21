@@ -23,6 +23,7 @@ run_check 'staged lint' bun lint --no-script --staged --fix --no-error-on-unmatc
 run_check 'TypeScript type check' bun run typecheck
 run_check 'lint' bun run lint
 run_check 'i18n validation' bun run i18n:validate
+run_check 'server function register' bun run check:server-functions
 run_check 'security grep' bun run check:security
 run_check 'action reads' bun run check:reads --staged
 run_check 'public terminology' bun run check:terminology

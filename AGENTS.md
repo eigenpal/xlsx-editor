@@ -152,6 +152,7 @@ bun run check:consumer-types
 bun run check:package-artifacts
 bun run check:server-boundaries
 bun run test:server-limits --mode pure
+bun run check:server-functions
 bun run test:server-calculation --mode pure
 bun run test:server-writer --mode pure
 bun run test:server-quantity --mode pure

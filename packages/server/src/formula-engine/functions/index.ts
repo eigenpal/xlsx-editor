@@ -42,6 +42,18 @@ export const FUNCTIONS: ReadonlyMap<string, FunctionEntry> = new Map([
   ...TIME,
 ]);
 
+// The server treats HYPERLINK and RTD (ECMA-376 Part 1, 18.17.7.145 and
+// 18.17.7.284) and the related extension calls as stored text only. An
+// optional handler must never change this decision or visit the arguments.
+const INERT: ReadonlySet<string> = new Set([
+  'CALL',
+  'HYPERLINK',
+  'REGISTER.ID',
+  'RTD',
+  'WEBSERVICE',
+  'PY', // Separate investigation. It stays outside the callable inventory.
+]);
+
 /** The functions whose result is a reference that the formula text does not name. */
 const DYNAMIC_RANGE: ReadonlySet<string> = new Set(['INDIRECT', 'OFFSET']);
 
@@ -54,6 +66,7 @@ export function callEntry(
   node: Extract<FormulaNode, { kind: 'call' }>,
   connected?: ReadonlyMap<string, FunctionEntry>
 ): FunctionEntry | Unsupported {
+  if (INERT.has(node.name)) return unsupported('function-not-calculated', subjectText(node.name));
   if (DYNAMIC_RANGE.has(node.name) && !connected?.has(node.name))
     return unsupported('outside-subset', 'dynamic-range');
   const entry = connected?.get(node.name) ?? FUNCTIONS.get(node.name);

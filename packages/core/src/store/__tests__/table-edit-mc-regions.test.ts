@@ -125,7 +125,7 @@ describe('a wrapped merged range or sheet filter', () => {
   });
 });
 
-describe('a wrapped pivot cache source', () => {
+describe('pivot cache sources', () => {
   const CACHE = 'xl/pivotCache/pivotCacheDefinition1.xml';
   // The pivot workbook with the table `SalesSource` over its source range `Data!A1:C4`.
   const base = (() => {
@@ -152,6 +152,8 @@ describe('a wrapped pivot cache source', () => {
   const cacheSource = (inner: string) => `<cacheSource type="worksheet">${inner}</cacheSource>`;
   const named = (name: string) => `<worksheetSource name="${name}"/>`;
   const ranged = (ref: string) => `<worksheetSource ref="${ref}" sheet="Data"/>`;
+  const rangeSets = (items: string) =>
+    `<cacheSource type="consolidation"><consolidation><rangeSets>${items}</rangeSets></consolidation></cacheSource>`;
   const rename = (name = 'Food'): WorkbookOp => ({
     op: 'renameTable',
     sheet: 'Data',
@@ -172,7 +174,51 @@ describe('a wrapped pivot cache source', () => {
     );
   });
 
+  // x:rangeSet (CT_RangeSet, ECMA-376 Part 1, 18.10.1.79) can name a table or a cell range.
+  const overlap = '<rangeSet sheet="Data" ref="A1:C2"/>';
+  const apart = '<rangeSet sheet="Data" ref="G1:I3"/>';
+  test('a column change checks every consolidation range on the sheet', () => {
+    const pkg = withSource(rangeSets(apart + overlap));
+    expect(outcome(pkg, renameColumn)).toBe('table-reference');
+    expect(outcome(pkg, rename())).toBe('ok');
+    expect(outcome(withSource(rangeSets(apart)), renameColumn)).toBe('ok');
+    const onOtherSheet = '<rangeSet sheet="Report" ref="A1:C2"/>';
+    expect(outcome(withSource(rangeSets(onOtherSheet)), renameColumn)).toBe('ok');
+  });
+
+  test('a consolidation name binds both the existing name and the proposed name', () => {
+    const pkg = withSource(rangeSets('<rangeSet name="salesSource"/>'));
+    expect(outcome(pkg, rename())).toBe('table-reference');
+    expect(outcome(pkg, { op: 'convertTableToRange', sheet: 'Data', table: 'SalesSource' })).toBe(
+      'table-reference'
+    );
+    const other = withSource(rangeSets('<rangeSet name="Food"/>'));
+    expect(outcome(other, rename())).toBe('table-reference');
+    expect(outcome(other, rename('OtherName'))).toBe('ok');
+  });
+
+  test('source names and sheet names decode one escape layer', () => {
+    const wrap = WRAPS['mc:Fallback only']!;
+    for (const source of [
+      (name: string) => wrap(cacheSource(named(name))),
+      (name: string) => rangeSets(`<rangeSet name="${name}"/>`),
+    ]) {
+      expect(outcome(withSource(source('S_x0061_lesSource')), rename())).toBe('table-reference');
+      expect(outcome(withSource(source('S_x005F_x0061_lesSource')), rename())).toBe('ok');
+    }
+    const cell = 'sheet="D_x0061_ta" ref="A1:C2"';
+    const sheet = cacheSource(wrap(`<worksheetSource ${cell}/>`));
+    expect(outcome(withSource(sheet), renameColumn)).toBe('table-reference');
+    const set = rangeSets(`<rangeSet ${cell}/>`);
+    expect(outcome(withSource(set), renameColumn)).toBe('table-reference');
+  });
+
   for (const [form, wrap] of Object.entries(WRAPS)) {
+    test(`a consolidation range inside or outside the wrapper, ${form}`, () => {
+      expect(outcome(withSource(rangeSets(wrap(overlap))), renameColumn)).toBe('table-reference');
+      expect(outcome(withSource(wrap(rangeSets(overlap))), renameColumn)).toBe('table-reference');
+      expect(outcome(withSource(rangeSets(wrap(apart))), renameColumn)).toBe('ok');
+    });
     test(`a source inside the cache source, ${form}`, () => {
       expect(outcome(withSource(cacheSource(wrap(named('SalesSource')))), rename())).toBe(
         'table-reference'
@@ -211,7 +257,7 @@ describe('a wrapped pivot cache source', () => {
     const rejection = (r as { rejection: OpRejection }).rejection;
     expect([rejection.subject, rejection.detail]).toEqual([
       'a pivot table cache',
-      `/${CACHE}: a source in an alternate form is the table SalesSource`,
+      `/${CACHE}: a source names the table SalesSource`,
     ]);
   });
 });

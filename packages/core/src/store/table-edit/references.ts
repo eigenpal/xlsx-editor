@@ -887,14 +887,14 @@ export function tableReferenceRejection(
         (!source.box || rangesMeet(source.box, range))
       )
         return refusal('a pivot table cache', `${partName}: the source range meets the table`);
-      // A source in Markup Compatibility content (`wrapped-content.ts`), as a plain one.
+      // Check wrapped worksheet sources and each consolidation range the same way.
       const wrapped = wrappedSources(part);
       if (!wrapped) return refusal('a pivot table cache', `${partName}: the cache does not read`);
       for (const other of wrapped) {
         if (other.name !== undefined && t.names.includes(fold(other.name)))
           return refusal(
             'a pivot table cache',
-            `${partName}: a source in an alternate form is the table ${other.name}`
+            `${partName}: a source names the table ${other.name}`
           );
         const box = tableRange(other.ref);
         if (
@@ -904,10 +904,7 @@ export function tableReferenceRejection(
           sheetsByStatedName(index, other.sheet).includes(tableSheet) &&
           (!box || rangesMeet(box, range))
         )
-          return refusal(
-            'a pivot table cache',
-            `${partName}: the range of a source in an alternate form meets the table`
-          );
+          return refusal('a pivot table cache', `${partName}: a source range meets the table`);
       }
     } else if ((change.kind === 'remove' || change.kind === 'columns') && isSlicerCacheType(type))
       return refusal('a slicer', `${partName}: a slicer cache can bind the table`);

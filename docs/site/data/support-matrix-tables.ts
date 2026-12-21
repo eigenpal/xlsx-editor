@@ -44,6 +44,7 @@ export const TABLE_FEATURES: readonly SupportFeature[] = [
         `${CORE}/store/__tests__/table-edit-ops.test.ts`,
         `${CORE}/store/__tests__/table-edit-preserve.test.ts`,
         `${CORE}/store/__tests__/table-edit-guard.test.ts`,
+        `${CORE}/store/__tests__/table-edit-mc-regions.test.ts`,
         `${CORE}/store/__tests__/table-edit-wrapped.test.ts`,
         `${CORE}/store/__tests__/table-edit-validate-headers.test.ts`,
         `${CORE}/store/__tests__/table-edit-reference-moves.test.ts`,

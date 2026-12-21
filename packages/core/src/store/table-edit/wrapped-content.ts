@@ -1,5 +1,5 @@
-// The merged ranges, sheet filters and pivot cache sources that a plain reader does not see,
-// because Markup Compatibility content wraps them (change `workbook-table-editing`, task 2.1).
+// Additional merged ranges, sheet filters and pivot cache sources for table reference checks
+// (change `workbook-table-editing`, task 2.1).
 //
 // `mc:AlternateContent` (ECMA-376 Part 3, 7.5) can hold an element in `mc:Choice` (7.6) and in
 // `mc:Fallback` (7.7), and an element of an ignorable namespace with `mc:ProcessContent` (7.3)
@@ -14,18 +14,22 @@
 //   18.3.1.25) and the content of an extension list are not the sheet filter, so they stay out;
 // - the source of a pivot cache (`x:worksheetSource`, `CT_WorksheetSource`, 18.10.1.95, with
 //   `@ref` an `ST_Ref`, 18.18.62, and `@name` and `@sheet`), in a wrapper of the cache root
-//   (`x:pivotCacheDefinition`, 18.10.1.67) or of the plain `x:cacheSource` (18.10.1.7).
+//   (`x:pivotCacheDefinition`, 18.10.1.67) or of the plain `x:cacheSource` (18.10.1.7);
+// - every `x:rangeSet` (CT_RangeSet, 18.10.1.79) in `x:rangeSets` (CT_RangeSets, 18.10.1.80)
+//   under `x:consolidation` (CT_Consolidation, 18.10.1.20), including plain ranges. The cache
+//   reader only checks the direct worksheet source. Both forms use ST_Xstring (22.9.2.19)
+//   for the name and sheet and ST_Ref (18.18.62) for the range.
 //
 // A wrapper that holds no such element costs nothing more than its walk, and a wrapped element
-// that does not meet the table refuses nothing. A plain sheet or cache is not walked: only the
-// children of the root in another namespace, and the children of the plain list that are not
-// its plain items, are. Each element of a walk counts as `referenceElements`.
+// that does not meet the table refuses nothing. Skip plain items the reader already covers,
+// worksheet cells and cache fields. Each element of a walk counts as `referenceElements`.
 
 import { XML_HARD_MAX_BYTES } from '@eigenpal/ooxml-core';
 import { decodeXml, type PackagePart } from '../package/package.ts';
 import { NS } from '../package/namespaces.ts';
 import { attr } from '../package/query.ts';
 import { parseXmlPart, type Element } from '../package/tree.ts';
+import { xstringAttr } from '../pivot/pivot-lexical.ts';
 import { carriers } from './formula-carriers.ts';
 
 /** A container whose content is not the sheet merge list or the sheet filter. */
@@ -34,18 +38,23 @@ const OUTSIDE = new Set(['customSheetView', 'extLst', 'sheetData']);
 const isX = (e: Element, local?: string): boolean =>
   e.ns === NS.x && (local === undefined || e.local === local);
 
-/** Each element that `accept` takes in a wrapper of `root`, or of its plain child `list`. */
-function wrapped(root: Element, accept: (e: Element) => boolean, list?: string): Element[] {
+/** Read wrappers of the root and its list. Skip the list items covered by the plain reader. */
+function wrapped(
+  root: Element,
+  accept: (e: Element) => boolean,
+  list?: string,
+  skipItem: (e: Element) => boolean = isX
+): Element[] {
   const out: Element[] = [];
   const keep = (found: readonly { el: Element; container: Element | undefined }[]) => {
     for (const f of found) if (!f.container) out.push(f.el);
   };
   // The children of the root in another namespace: `mc:AlternateContent`, a wrapper element.
   keep(carriers(root, accept, OUTSIDE, isX, OUTSIDE));
-  // The children of a plain list that are not its plain items.
   if (list !== undefined)
     for (const n of root.children)
-      if (n.type === 'element' && isX(n, list)) keep(carriers(n, accept, OUTSIDE, isX, OUTSIDE));
+      if (n.type === 'element' && isX(n, list))
+        keep(carriers(n, accept, OUTSIDE, skipItem, OUTSIDE));
   return out;
 }
 
@@ -59,7 +68,7 @@ export function wrappedFilters(root: Element): (string | undefined)[] {
   return wrapped(root, (e) => isX(e, 'autoFilter')).map((e) => attr(e, 'ref'));
 }
 
-/** A pivot cache source in wrapped content. */
+/** A wrapped worksheet source or a consolidation range. */
 export interface WrappedSource {
   readonly name: string | undefined;
   readonly sheet: string | undefined;
@@ -79,7 +88,7 @@ export function partRoot(part: PackagePart): Element | undefined {
 }
 
 /**
- * The sources of a pivot cache definition part in wrapped content, or undefined when the part
+ * The extra sources of a pivot cache definition part, or undefined when the part
  * does not read. The answer is kept with the part object, so a part is walked once.
  */
 export function wrappedSources(part: PackagePart): readonly WrappedSource[] | undefined {
@@ -87,9 +96,14 @@ export function wrappedSources(part: PackagePart): readonly WrappedSource[] | un
   if (kept !== undefined) return kept ?? undefined;
   const root = partRoot(part);
   const found = root
-    ? wrapped(root, (e) => isX(e, 'worksheetSource'), 'cacheSource').map((e) => ({
-        name: attr(e, 'name'),
-        sheet: attr(e, 'sheet'),
+    ? wrapped(
+        root,
+        (e) => isX(e, 'worksheetSource') || isX(e, 'rangeSet'),
+        'cacheSource',
+        (e) => isX(e) && e.local !== 'consolidation'
+      ).map((e) => ({
+        name: xstringAttr(e, 'name'),
+        sheet: xstringAttr(e, 'sheet'),
         ref: attr(e, 'ref'),
       }))
     : null;

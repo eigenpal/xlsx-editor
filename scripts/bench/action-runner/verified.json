@@ -21209,7 +21209,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/references.ts#tableReferenceRejection:store.sheetIndex:1"
       },
-      "fingerprint": "8671bffec8fca560628e739522e1856ab79bbc37815458442893bb349f20b9fb",
+      "fingerprint": "b86d915e9c51fd4e5e42ffd6852f88f16b665c7d6d34f09a804e62d28bd79dc3",
       "check": "table-ops.rename.applied",
       "adapter": "core",
       "state": "active",
@@ -21222,7 +21222,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/references.ts#tableReferenceRejection:store.workbookIndex:1"
       },
-      "fingerprint": "aeaa926f1cdcda32c42a9916063384ccf6f7ea2ebb1bfaa73134b78b0be68771",
+      "fingerprint": "6c3fe09d35080a82613846b174d1e64fba3013d4ea50051bf039450c177f3a3d",
       "check": "table-ops.rename.applied",
       "adapter": "core",
       "state": "active",
@@ -21300,7 +21300,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/references.ts#tableReferenceRejection:store.workbookIndex:1"
       },
-      "fingerprint": "aeaa926f1cdcda32c42a9916063384ccf6f7ea2ebb1bfaa73134b78b0be68771",
+      "fingerprint": "6c3fe09d35080a82613846b174d1e64fba3013d4ea50051bf039450c177f3a3d",
       "check": "table-ops.rename.table-formula",
       "adapter": "core",
       "state": "active",
@@ -21365,7 +21365,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/references.ts#tableReferenceRejection:store.sheetIndex:1"
       },
-      "fingerprint": "8671bffec8fca560628e739522e1856ab79bbc37815458442893bb349f20b9fb",
+      "fingerprint": "b86d915e9c51fd4e5e42ffd6852f88f16b665c7d6d34f09a804e62d28bd79dc3",
       "check": "table-ops.rename.cell-formula",
       "adapter": "core",
       "state": "active",
@@ -21378,7 +21378,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/references.ts#tableReferenceRejection:store.workbookIndex:1"
       },
-      "fingerprint": "aeaa926f1cdcda32c42a9916063384ccf6f7ea2ebb1bfaa73134b78b0be68771",
+      "fingerprint": "6c3fe09d35080a82613846b174d1e64fba3013d4ea50051bf039450c177f3a3d",
       "check": "table-ops.rename.cell-formula",
       "adapter": "core",
       "state": "active",
@@ -21768,7 +21768,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/references.ts#tableReferenceRejection:store.sheetIndex:1"
       },
-      "fingerprint": "8671bffec8fca560628e739522e1856ab79bbc37815458442893bb349f20b9fb",
+      "fingerprint": "b86d915e9c51fd4e5e42ffd6852f88f16b665c7d6d34f09a804e62d28bd79dc3",
       "check": "table-ops.rename-column.applied",
       "adapter": "core",
       "state": "active",
@@ -21781,7 +21781,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/references.ts#tableReferenceRejection:store.workbookIndex:1"
       },
-      "fingerprint": "aeaa926f1cdcda32c42a9916063384ccf6f7ea2ebb1bfaa73134b78b0be68771",
+      "fingerprint": "6c3fe09d35080a82613846b174d1e64fba3013d4ea50051bf039450c177f3a3d",
       "check": "table-ops.rename-column.applied",
       "adapter": "core",
       "state": "active",
@@ -21833,7 +21833,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/references.ts#tableReferenceRejection:store.sheetIndex:1"
       },
-      "fingerprint": "8671bffec8fca560628e739522e1856ab79bbc37815458442893bb349f20b9fb",
+      "fingerprint": "b86d915e9c51fd4e5e42ffd6852f88f16b665c7d6d34f09a804e62d28bd79dc3",
       "check": "table-ops.rename-column.formula",
       "adapter": "core",
       "state": "active",
@@ -21846,7 +21846,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/references.ts#tableReferenceRejection:store.workbookIndex:1"
       },
-      "fingerprint": "aeaa926f1cdcda32c42a9916063384ccf6f7ea2ebb1bfaa73134b78b0be68771",
+      "fingerprint": "6c3fe09d35080a82613846b174d1e64fba3013d4ea50051bf039450c177f3a3d",
       "check": "table-ops.rename-column.formula",
       "adapter": "core",
       "state": "active",
@@ -21911,7 +21911,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/references.ts#tableReferenceRejection:store.workbookIndex:1"
       },
-      "fingerprint": "aeaa926f1cdcda32c42a9916063384ccf6f7ea2ebb1bfaa73134b78b0be68771",
+      "fingerprint": "6c3fe09d35080a82613846b174d1e64fba3013d4ea50051bf039450c177f3a3d",
       "check": "table-ops.convert.table-formula",
       "adapter": "core",
       "state": "active",
@@ -21963,7 +21963,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/references.ts#tableReferenceRejection:store.sheetIndex:1"
       },
-      "fingerprint": "8671bffec8fca560628e739522e1856ab79bbc37815458442893bb349f20b9fb",
+      "fingerprint": "b86d915e9c51fd4e5e42ffd6852f88f16b665c7d6d34f09a804e62d28bd79dc3",
       "check": "table-ops.convert.applied",
       "adapter": "core",
       "state": "active",
@@ -21976,7 +21976,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/references.ts#tableReferenceRejection:store.workbookIndex:1"
       },
-      "fingerprint": "aeaa926f1cdcda32c42a9916063384ccf6f7ea2ebb1bfaa73134b78b0be68771",
+      "fingerprint": "6c3fe09d35080a82613846b174d1e64fba3013d4ea50051bf039450c177f3a3d",
       "check": "table-ops.convert.applied",
       "adapter": "core",
       "state": "active",
@@ -22067,7 +22067,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/references.ts#tableReferenceRejection:store.sheetIndex:1"
       },
-      "fingerprint": "8671bffec8fca560628e739522e1856ab79bbc37815458442893bb349f20b9fb",
+      "fingerprint": "b86d915e9c51fd4e5e42ffd6852f88f16b665c7d6d34f09a804e62d28bd79dc3",
       "check": "table-ops.delete.applied",
       "adapter": "core",
       "state": "active",
@@ -22080,7 +22080,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/references.ts#tableReferenceRejection:store.workbookIndex:1"
       },
-      "fingerprint": "aeaa926f1cdcda32c42a9916063384ccf6f7ea2ebb1bfaa73134b78b0be68771",
+      "fingerprint": "6c3fe09d35080a82613846b174d1e64fba3013d4ea50051bf039450c177f3a3d",
       "check": "table-ops.delete.applied",
       "adapter": "core",
       "state": "active",

@@ -105,7 +105,9 @@ import {
   sheetIndexOf,
   valueOpaque,
   snapshotState,
-  sortedKeys,
+  consumeSteps,
+  onceReady,
+  keySteps,
   type SnapshotState,
   type WorkbookSnapshot,
 } from './snapshot';
@@ -292,18 +294,35 @@ export function blocksOf(
 ): BoxIndex<Block> | null {
   const kept = state.blocks.get(ordinal);
   if (kept !== undefined) return kept;
-  const blocks = blockList(state, ordinal, index);
-  const found = (blocks && boxIndex(blocks, state.blockVisits)) ?? null;
-  state.blocks.set(ordinal, found);
-  return found;
+  return consumeSteps(blockSteps(state, ordinal, index));
+}
+
+function* blockSteps(
+  state: SnapshotState,
+  ordinal: number,
+  index: SheetIndex
+): Generator<undefined, BoxIndex<Block> | null> {
+  const kept = state.blocks.get(ordinal);
+  if (kept !== undefined) return kept;
+  return yield* onceReady(state.blocks, ordinal, makeBlocks(state, ordinal, index));
+}
+
+function* makeBlocks(state: SnapshotState, ordinal: number, index: SheetIndex) {
+  const blocks = yield* blockList(state, ordinal, index);
+  return (blocks && boxIndex(blocks, state.blockVisits)) ?? null;
 }
 
 /** The ranges of `blocksOf`, or undefined for a master with no range or too many ranges. */
-function blockList(state: SnapshotState, ordinal: number, index: SheetIndex): Block[] | undefined {
+function* blockList(
+  state: SnapshotState,
+  ordinal: number,
+  index: SheetIndex
+): Generator<undefined, Block[] | undefined> {
   const blocks: Block[] = [];
   // One range for each master and box: the branches of a wrapped master repeat its range.
   const seen = new Set<string>();
-  for (const key of sortedKeys(state, ordinal, index)) {
+  for (const key of yield* keySteps(state, ordinal, index)) {
+    yield undefined;
     const entry = index.cells.get(key)!;
     const formula = cellHasFormula(entry.el);
     // Value content in an element outside SpreadsheetML (`holdsWrappedValue` of core, read once
@@ -357,11 +376,16 @@ function formulaAt(
 }
 
 /** The sheet of a worksheet part: its cells, ranges, and formulas, or unavailable. */
-function sheetData(state: SnapshotState, ordinal: number, worksheet: boolean): SheetData {
+function* sheetData(
+  state: SnapshotState,
+  ordinal: number,
+  worksheet: boolean
+): Generator<undefined, SheetData> {
+  yield undefined;
   const { pkg, book } = state;
   const id = state.ids[ordinal]!;
   const index = sheetIndexOf(state, ordinal);
-  const keys = index ? sortedKeys(state, ordinal, index) : [];
+  const keys = index ? yield* keySteps(state, ordinal, index) : [];
   const formulas = new Map<number, FormulaRead | null>();
   const pending = new Map<number, PendingChild>();
   const masterKeys = new Map<number, number>();
@@ -385,6 +409,7 @@ function sheetData(state: SnapshotState, ordinal: number, worksheet: boolean): S
   const sharedChildren: { key: number; row: number; col: number; si: number }[] = [];
   const read = new Map<number, { f: Element; type: FormulaType; el: Element }>();
   for (const key of keys) {
+    yield undefined;
     const entry = index.cells.get(key)!;
     if (!cellHasFormula(entry.el)) continue;
     if (attr(entry.el, 't') === 'inlineStr') return unavailable();
@@ -409,6 +434,7 @@ function sheetData(state: SnapshotState, ordinal: number, worksheet: boolean): S
   // The shared children whose master text has no single value: each one is unknown.
   const uncertain = new Set<number>();
   for (const c of sharedChildren) {
+    yield undefined;
     const master = masters.get(c.si);
     const inside =
       master !== undefined &&
@@ -425,6 +451,7 @@ function sheetData(state: SnapshotState, ordinal: number, worksheet: boolean): S
     masterKeys.set(c.key, cellKey(master.row, master.col));
   }
   for (const [key, { f, type, el }] of read) {
+    yield undefined;
     const direct = child(el, 'x:f') !== undefined;
     const cached = child(el, 'x:v') ?? (direct ? undefined : wrappedValue(el));
     const stored =
@@ -442,7 +469,7 @@ function sheetData(state: SnapshotState, ordinal: number, worksheet: boolean): S
   }
   // A master with no range, or more ranges than an index takes: the sheet is unavailable, never
   // scanned for each read.
-  const indexed = blocksOf(state, ordinal, index);
+  const indexed = yield* blockSteps(state, ordinal, index);
   if (!indexed) return unavailable();
   return {
     id,
@@ -469,14 +496,17 @@ export function snapshotCellSource(snapshot: WorkbookSnapshot): CellSource | und
   const idOf = (entry: (typeof book.sheets)[number]): SheetId => ids[entry.index]!;
   // Each sheet is read once, on first use.
   const read = new Map<number, SheetData>();
-  const dataAt = (ordinal: number): SheetData => {
-    let data = read.get(ordinal);
-    if (!data) {
-      data = sheetData(state, ordinal, book.sheets[ordinal]!.kind === 'worksheet');
-      read.set(ordinal, data);
-    }
-    return data;
-  };
+  function* prepare(ordinal: number): Generator<undefined, SheetData> {
+    const found = read.get(ordinal);
+    if (found) return found;
+    return yield* onceReady(
+      read,
+      ordinal,
+      sheetData(state, ordinal, book.sheets[ordinal]!.kind === 'worksheet')
+    );
+  }
+  const dataAt = (ordinal: number): SheetData =>
+    read.get(ordinal) ?? consumeSteps(prepare(ordinal));
   const ordinals = new Map<SheetId, number>(ids.map((id, i) => [id, i]));
   const byId = (id: SheetId): SheetData | undefined => {
     const ordinal = ordinals.get(id);
@@ -659,6 +689,19 @@ export function snapshotCellSource(snapshot: WorkbookSnapshot): CellSource | und
     }
   }
 
+  function* positions(): Iterable<FormulaCell | undefined> {
+    for (let ordinal = 0; ordinal < ids.length; ++ordinal) {
+      yield undefined;
+      const data = dataAt(ordinal);
+      if (!data.index) continue;
+      for (const key of data.keys) {
+        yield undefined;
+        const entry = data.index.cells.get(key)!;
+        if (cellHasFormula(entry.el))
+          yield { sheet: data.id, row: entry.row, col: entry.col, available: data.available };
+      }
+    }
+  }
   const source: CellSource = {
     sheet(key: string): SheetLookup {
       const ordinal = byKey.get(key);
@@ -672,16 +715,17 @@ export function snapshotCellSource(snapshot: WorkbookSnapshot): CellSource | und
     pendingCodeUnits: (id, row, col) => byId(id)?.pending.get(cellKey(row, col))?.text.length ?? 0,
     name: (key, scope) =>
       allUncertain || uncertain.has(key) ? AMBIGUOUS_NAME : names.get(scope)?.get(key),
-    *formulas(): Iterable<FormulaCell> {
-      for (let ordinal = 0; ordinal < ids.length; ordinal += 1) {
-        const data = dataAt(ordinal);
-        if (!data.index) continue;
-        for (const key of data.keys) {
-          const entry = data.index.cells.get(key)!;
-          if (cellHasFormula(entry.el))
-            yield { sheet: data.id, row: entry.row, col: entry.col, available: data.available };
-        }
+    *formulas() {
+      for (const place of positions()) if (place) yield place;
+    },
+    *formulaSteps() {
+      // Bindings can refer forward to any sheet. Prepare these first so
+      // sheet lookup cannot trigger a second unmetered scan inside a bind.
+      for (let ordinal = 0; ordinal < ids.length; ++ordinal) {
+        yield undefined;
+        yield* prepare(ordinal);
       }
+      yield* positions();
     },
   };
   sharedMasters.set(source, (id, row, col) => {

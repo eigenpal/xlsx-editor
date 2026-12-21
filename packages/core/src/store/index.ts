@@ -59,7 +59,12 @@ export {
 export { sharedStringOrder, type SharedStringOrder } from './workbook/shared-string-order.ts';
 // The Table Definition part type tests, for a read-only reader of table names on the server.
 export { TABLE_REL, tableContentTypeTest } from './workbook/table-types.ts';
-export type { TableOp, TableRejectionCode, TableSelector } from './table-edit/table-op-types.ts';
+export type {
+  TableOp,
+  TableRejectionCode,
+  TableSelector,
+  TableSortKey,
+} from './table-edit/table-op-types.ts';
 export { STRUCTURE_SUBJECT_KINDS } from './store/ops.ts';
 export type {
   CellInput,

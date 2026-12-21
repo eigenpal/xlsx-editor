@@ -321,7 +321,7 @@ describe('decodeCommand: refusals', () => {
       'setCellValue',
       'clearValues',
     ]);
-    expect(names.length).toBe(33);
+    expect(names.length).toBe(34);
     for (const name of [
       'createTable',
       'resizeTable',
@@ -330,6 +330,7 @@ describe('decodeCommand: refusals', () => {
       'renameTableColumn',
       'convertTableToRange',
       'deleteTable',
+      'sortTable',
     ]) {
       expect(operationClass(name)).toBe('unsupported');
     }

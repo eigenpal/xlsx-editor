@@ -33,6 +33,7 @@ import {
 } from './site-cases.ts';
 import { OWNER } from './sites.ts';
 import { FORMAT_FAULTS } from './format-cases.ts';
+import { SORT_FAULTS } from './sort-cases.ts';
 
 export interface FaultResult {
   /** The constant name of the control. */
@@ -105,6 +106,7 @@ export const FAULTS: readonly (readonly [string, () => OwnerCase])[] = [
   ['plain-header-absent', () => withEdit('guard.plain-header', 'record')],
   // The style, guard and sheet list reads (`format-cases.ts`).
   ...FORMAT_FAULTS,
+  ...SORT_FAULTS,
 ];
 
 /** Runs every control. */

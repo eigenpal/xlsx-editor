@@ -25,6 +25,7 @@ import {
   workProbeTestRecorder,
 } from '../../../../packages/core/src/store/work-probe.ts';
 import { sheetIndexTestRecorder } from '../../../../packages/core/src/store/workbook/sheet-index.ts';
+import { sharedStringListTestRecorder } from '../../../../packages/core/src/store/workbook/shared-string-list.ts';
 import { tableDefinitionCacheTestHooks } from '../../../../packages/core/src/store/workbook/table-definition.ts';
 import { tableSheetCacheTestHooks } from '../../../../packages/core/src/store/workbook/table-index.ts';
 import { tableWorkTestRecorder } from '../../../../packages/core/src/store/workbook/table-work.ts';
@@ -128,6 +129,10 @@ function counters(): Record<string, number> {
   const index = sheetIndexTestRecorder();
   out.sheetIndexBuilds = index.builds;
   out.sheetIndexCells = index.cells;
+  const strings = sharedStringListTestRecorder();
+  out.sharedListBuilds = strings.builds;
+  out.sharedListVisits = strings.visits;
+  out.sharedListCopies = strings.copies;
   const edits = tableEditWorkTestRecorder().snapshot();
   for (const [k, v] of Object.entries(edits)) out[k] = v;
   // The table ops that `applyTableOp` ran, applied or refused.
@@ -148,6 +153,7 @@ function counters(): Record<string, number> {
 function resetCounters(): void {
   workProbeTestRecorder().reset();
   sheetIndexTestRecorder().reset();
+  sharedStringListTestRecorder().reset();
   tableEditWorkTestRecorder().reset();
   tableValidationTestRecorder().reset();
   protectionWorkTestRecorder().reset();

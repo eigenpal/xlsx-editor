@@ -1557,6 +1557,20 @@ export type TableOp =
     readonly sheet: string;
     readonly table: TableSelector;
     readonly confirm: 'delete-values';
+}
+/**
+* Put the records of the table in the order of `keys`: the first key first, and each later
+* key among the records that the earlier keys leave equal. Records that all keys leave equal
+* keep their order. A record is a whole row of the data rows, with its cells and its row
+* settings, so the header and totals rows stay in place. Text compares without case unless
+* `caseSensitive`. The sort is saved as the sort state of the table (`table-edit/sort.ts`).
+*/
+| {
+    readonly op: 'sortTable';
+    readonly sheet: string;
+    readonly table: TableSelector;
+    readonly keys: readonly TableSortKey[];
+    readonly caseSensitive?: boolean;
 };
 
 // @public
@@ -1591,6 +1605,14 @@ export type TableRejectionCode =
 
 // @public
 export type TableSelector = string;
+
+// @public
+export interface TableSortKey {
+    // (undocumented)
+    readonly column: number;
+    // (undocumented)
+    readonly descending?: boolean;
+}
 
 // @public
 export interface TemplateReset {

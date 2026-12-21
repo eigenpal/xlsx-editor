@@ -36,6 +36,17 @@ export class ReaderSets<K> {
     }
   }
 
+  *ids(key: K, step: Step): Generator<number> {
+    step();
+    const row = this.#rows.get(key);
+    if (typeof row === 'number') yield row;
+    else if (row)
+      for (const id of row) {
+        step();
+        yield id;
+      }
+  }
+
   visit(key: K, step: Step, accept: Visit): void {
     step();
     const row = this.#rows.get(key);
@@ -131,6 +142,32 @@ function change(n: Branch | null, edge: Edge, add: boolean, step: Step, depth = 
     return rotate(n, 'high');
   }
   return refresh(n);
+}
+
+// Batch metadata changes also need rectangle queries. This set stores
+// point changes as rectangles so a whole-column reader can find them
+// without scanning every changed cell or row.
+export class ChangedAreas {
+  readonly #roots = new Map<SheetId, Branch>();
+  put(sheet: SheetId, area: CellArea, step: Step) {
+    this.#roots.set(sheet, change(this.#roots.get(sheet) ?? null, { area, id: 0 }, true, step)!);
+  }
+  *intersects(sheet: SheetId, box: CellArea): Generator<undefined, boolean> {
+    const root = this.#roots.get(sheet);
+    if (!root) return false;
+    const pending = [root];
+    const overlaps = (a: CellArea) =>
+      a.left <= box.right && box.left <= a.right && a.top <= box.bottom && box.top <= a.bottom;
+    while (pending.length) {
+      yield undefined;
+      const n = pending.pop()!;
+      if (!overlaps(n)) continue;
+      if (overlaps(n.edge.area)) return true;
+      if (n.low) pending.push(n.low);
+      if (n.high) pending.push(n.high);
+    }
+    return false;
+  }
 }
 
 export class ReverseEdges {

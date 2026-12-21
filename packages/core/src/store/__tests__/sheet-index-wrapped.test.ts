@@ -8,7 +8,7 @@ import { saveXlsx } from '../package-write/save.ts';
 import { serializeXmlPart } from '../package-write/serialize.ts';
 import { parseXmlPart } from '../package/tree.ts';
 import { WorkbookDocumentStore } from '../store/document-store.ts';
-import { sheetIndex } from '../workbook/sheet-index.ts';
+import { indexedCellRows, sheetIndex } from '../workbook/sheet-index.ts';
 
 const X = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const MC = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
@@ -25,6 +25,30 @@ const indexOf = (data: string) => {
   return sheetIndex(read.part);
 };
 const codes = (data: string) => indexOf(data).problems.map((p) => p.code);
+
+test('indexed rows skip gaps and return stored cells in column order', () => {
+  const view = indexOf(
+    '<row r="2"><c r="B2"/><c r="D2"/></row><row r="5"/><row r="1048576"><c r="XFD1048576" s="1"/></row>'
+  );
+  const read = (a: number, b: number) =>
+    Array.from(indexedCellRows(view, a, b)!, (cells) => cells.map((c) => [c.row, c.col]));
+  expect(read(0, 1048575)).toEqual([
+    [
+      [1, 1],
+      [1, 3],
+    ],
+    [[1048575, 16383]],
+  ]);
+  expect(read(1, 1)).toEqual([
+    [
+      [1, 1],
+      [1, 3],
+    ],
+  ]);
+  expect(read(2, 1048574)).toEqual([]);
+  expect(read(1048575, 1)).toEqual([]);
+  expect(indexedCellRows({ ...view }, 0, 7)).toBeUndefined();
+});
 
 describe('content in an element that a reader can unwrap', () => {
   test('a row or a cell inside such an element is wrapped content', () => {

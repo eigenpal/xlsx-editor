@@ -23,7 +23,14 @@ import { harnessDigest } from '../supervisor/harness.ts';
 import { readScope } from '../supervisor/source.ts';
 import { changedFamilies, currentDigests, type Family } from './harness.ts';
 import { withoutSavePath } from '../workbook-save/subjects.ts';
-import { FIXED_SUBJECTS, SCOPE_DIRS, subjectProblems } from './subjects.ts';
+import { SCOPE_DIRS } from './subjects.ts';
+import {
+  FIXED_SUBJECTS,
+  subjectProblems,
+  revisionChecks,
+  loadedUpdateDigest,
+  updateDigest,
+} from './revision-checks.ts';
 import { changedAddedFamilies, currentAddedDigests, type AddedFamily } from './added-harness.ts';
 
 const ROOT = resolve(import.meta.dir, '../../../..');
@@ -86,6 +93,7 @@ async function observe(): Promise<{
   );
   const observations = [
     ...(await sourceChecks()),
+    ...(await revisionChecks()),
     ...(await readChecks()),
     ...(await uploadChecks()),
     ...(await editChecks()),
@@ -133,6 +141,7 @@ export async function runChecks(head: Inventory, browser: boolean): Promise<Chec
     bound.set(fixed.id, { kind: s.kind, fingerprint: s.fingerprint });
   });
 
+  const beforeUpdates = updateDigest();
   const harnessBefore = currentDigests();
   const addedBefore = currentAddedDigests();
   const { observations, faults, loaded, loadedAdded } = await observe();
@@ -141,6 +150,8 @@ export async function runChecks(head: Inventory, browser: boolean): Promise<Chec
     ...changedFamilies(loaded, harnessBefore, currentDigests()),
     ...changedAddedFamilies(loadedAdded, addedBefore, currentAddedDigests()),
   ];
+  if (loadedUpdateDigest !== beforeUpdates || beforeUpdates !== updateDigest())
+    return { records: [], errors: [...errors, 'workbook-read.harness-changed.revision'] };
   if (harnessChanged.length > 0)
     return {
       records: [],

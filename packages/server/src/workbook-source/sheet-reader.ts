@@ -75,6 +75,8 @@ import {
   decodeXml,
   decodeXstring,
   holdsWrappedValue,
+  intAttr,
+  is,
   moveFormula,
   parseXmlPart,
   relationshipsOf,
@@ -111,6 +113,7 @@ import {
   type SnapshotState,
   type WorkbookSnapshot,
 } from './snapshot';
+import { SheetKeys } from './sheet-keys';
 import { MAX_SHEET_BOXES, boxIndex, type Block, type BoxIndex } from './box-index';
 
 const FORMULA_TYPES: ReadonlySet<string> = new Set(['normal', 'shared', 'array', 'dataTable']);
@@ -136,11 +139,13 @@ interface SheetData {
   readonly available: boolean;
   readonly index: SheetIndex | undefined;
   /** The cell keys in ascending order: row by row. */
-  readonly keys: readonly number[];
+  readonly keys: SheetKeys;
   /** The array formula and data table ranges, indexed; undefined on an unavailable sheet. */
   readonly blocks: BoxIndex<Block> | undefined;
   /** Each formula cell by key; a shared child gets its entry on first read (`formulaAt`). */
-  readonly formulas: Map<number, FormulaRead | null>;
+  readonly formulas: WeakMap<Element['children'], FormulaRead | null>;
+  readonly missingString: boolean;
+  readonly highestStyle: number;
   /** The shared children whose formula is not moved yet, by key. */
   readonly pending: Map<number, PendingChild>;
   /** The key of the master of each shared formula child, by the key of the child. */
@@ -153,18 +158,6 @@ const AMBIGUOUS_NAME: NameInput = Object.freeze({ kind: 'ambiguous' });
 const EMPTY: SourceCell = Object.freeze({ kind: 'empty' });
 
 const rowOf = (key: number): number => Math.floor(key / MAX_COLS);
-
-/** The first index of a sorted list whose value is at least `value`. */
-function lowerBound(list: readonly number[], value: number): number {
-  let lo = 0;
-  let hi = list.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1;
-    if (list[mid]! < value) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
-}
 
 /** An `xsd:unsignedInt` of ASCII digits, leading zeros included, or undefined. */
 function unsignedInt(raw: string | undefined): number | undefined {
@@ -360,19 +353,35 @@ function formulaAt(
   data: SheetData,
   key: number
 ): FormulaRead | null | undefined {
-  const known = data.formulas.get(key);
+  const el = data.index?.cells.get(key)?.el;
+  if (!el) return undefined;
+  const known = data.formulas.get(el.children);
   if (known !== undefined) return known;
   const child = data.pending.get(key);
-  if (!child) return undefined;
+  // A formula can never become its imported result when a cache entry is absent.
+  if (!child) return cellHasFormula(el) ? null : undefined;
   state.work.translations += 1;
   state.work.translatedUnits += child.text.length;
   const moved = moveFormula(child.text, { rows: child.rows, cols: child.cols });
   const read = moved.ok
     ? Object.freeze({ text: moved.text, type: 'shared' as const, stored: child.stored })
     : null;
-  data.formulas.set(key, read);
+  data.formulas.set(el.children, read);
   data.pending.delete(key);
   return read;
+}
+
+function storedFormulaValue(state: SnapshotState, el: Element) {
+  const { pkg, book } = state;
+  const direct = child(el, 'x:f') !== undefined;
+  const cached = child(el, 'x:v') ?? (direct ? undefined : wrappedValue(el));
+  const stored =
+    cached && !valueOpaque(state, el)
+      ? readValue(cellValue(pkg, book, el, false).value)
+      : undefined;
+  const kept = stored && stored !== 'empty' ? Object.freeze(stored) : null;
+
+  return kept;
 }
 
 /** The sheet of a worksheet part: its cells, ranges, and formulas, or unavailable. */
@@ -385,11 +394,15 @@ function* sheetData(
   const { pkg, book } = state;
   const id = state.ids[ordinal]!;
   const index = sheetIndexOf(state, ordinal);
-  const keys = index ? yield* keySteps(state, ordinal, index) : [];
-  const formulas = new Map<number, FormulaRead | null>();
+  const keys = index ? yield* keySteps(state, ordinal, index) : SheetKeys.empty();
+  const formulas = new WeakMap<Element['children'], FormulaRead | null>();
   const pending = new Map<number, PendingChild>();
   const masterKeys = new Map<number, number>();
+  let missingString = false;
+  let highestStyle = 0;
   const unavailable = (): SheetData => ({
+    missingString: true,
+    highestStyle: Number.POSITIVE_INFINITY,
     id,
     available: false,
     index,
@@ -401,6 +414,10 @@ function* sheetData(
   });
   if (!worksheet || !index || index.problems.length > 0) return unavailable();
 
+  for (const entry of index.rows.values()) {
+    yield undefined;
+    highestStyle = Math.max(highestStyle, intAttr(entry, 's') ?? 0);
+  }
   // The text of a master is undefined when its `x:f` has an element child (`plainText`).
   const masters = new Map<
     number,
@@ -411,6 +428,9 @@ function* sheetData(
   for (const key of keys) {
     yield undefined;
     const entry = index.cells.get(key)!;
+    highestStyle = Math.max(highestStyle, intAttr(entry.el, 's') ?? 0);
+    if (attr(entry.el, 't') === 's' && cellValue(pkg, book, entry.el, false).problem)
+      missingString = true;
     if (!cellHasFormula(entry.el)) continue;
     if (attr(entry.el, 't') === 'inlineStr') return unavailable();
     const f = child(entry.el, 'x:f') ?? wrappedFormula(entry.el);
@@ -452,20 +472,15 @@ function* sheetData(
   }
   for (const [key, { f, type, el }] of read) {
     yield undefined;
-    const direct = child(el, 'x:f') !== undefined;
-    const cached = child(el, 'x:v') ?? (direct ? undefined : wrappedValue(el));
-    const stored =
-      cached && !valueOpaque(state, el)
-        ? readValue(cellValue(pkg, book, el, false).value)
-        : undefined;
-    const kept = stored && stored !== 'empty' ? Object.freeze(stored) : null;
+    const kept = storedFormulaValue(state, el);
     const move = moves.get(key);
     // A formula whose `x:f` has an element child, or a shared child of such a master, has no
     // single text (ECMA-376 Part 3, 9.2 to 9.4): the cell is unknown, never the joined text.
     const plain = move || uncertain.has(key) ? undefined : plainText(f);
     if (move) pending.set(key, { ...move, stored: kept });
-    else if (plain === undefined) formulas.set(key, null);
-    else formulas.set(key, Object.freeze({ text: decodeXstring(plain), type, stored: kept }));
+    else if (plain === undefined) formulas.set(el.children, null);
+    else
+      formulas.set(el.children, Object.freeze({ text: decodeXstring(plain), type, stored: kept }));
   }
   // A master with no range, or more ranges than an index takes: the sheet is unavailable, never
   // scanned for each read.
@@ -480,7 +495,81 @@ function* sheetData(
     formulas,
     pending,
     masters: masterKeys,
+    highestStyle,
+    missingString,
   };
+}
+
+const nameLookups = new WeakMap<SnapshotState, CellSource['name']>();
+
+function readNames({ book, pkg, ids }: SnapshotState): CellSource['name'] {
+  const idOf = (entry: (typeof book.sheets)[number]): SheetId => ids[entry.index]!;
+  const names = new Map<SheetId | null, Map<string, NameInput>>();
+  const addName = (scope: SheetId | null, name: string, input: NameInput) => {
+    let scoped = names.get(scope);
+    if (!scoped) names.set(scope, (scoped = new Map()));
+    const key = sheetNameKey(name);
+    scoped.set(key, scoped.has(key) ? AMBIGUOUS_NAME : Object.freeze(input));
+  };
+  const workbookRoot = xmlPartOf(pkg, book.mainPart)?.root;
+  // A defined name in a markup-compatibility branch (ECMA-376 Part 3, 7.5 and 9.3) can hide or
+  // replace another of its key, local or workbook: each such key is ambiguous in every scope. A
+  // wrapped `x:definedNames`, two of them, or a wrapped name with no `@name` make every name so.
+  const lists = markupCandidates(workbookRoot, 'definedNames');
+  const list =
+    lists.length === 1 && workbookRoot?.children.includes(lists[0]!) ? lists[0] : undefined;
+  const uncertain = new Set<string>();
+  let allUncertain = lists.length > 0 && !list;
+  if (list) {
+    const direct = new Set(children(list, 'x:definedName'));
+    for (const el of markupCandidates(list, 'definedName')) {
+      if (direct.has(el)) continue;
+      const raw = attr(el, 'name');
+      if (raw) uncertain.add(sheetNameKey(decodeXstring(raw)));
+      else allUncertain = true;
+    }
+  }
+  for (const el of children(list, 'x:definedName')) {
+    // The name and the text of a defined name are `ST_Xstring` (`CT_DefinedName`, 18.2.5).
+    const raw = attr(el, 'name');
+    if (!raw) continue;
+    const name = decodeXstring(raw);
+    const local = attr(el, 'localSheetId');
+    const position = unsignedInt(local);
+    if (local !== undefined && (position === undefined || book.sheets[position] === undefined))
+      continue;
+    // A name text with an element child has no single value (`plainText`; Part 3, 9.2 to 9.4):
+    // its key is ambiguous in every scope, as for a wrapped name.
+    const text = plainText(el);
+    if (text === undefined) {
+      uncertain.add(sheetNameKey(name));
+      continue;
+    }
+    addName(position === undefined ? null : idOf(book.sheets[position]!), name, {
+      kind: 'defined',
+      text: decodeXstring(text),
+    });
+  }
+  // The relationship type is exact (Part 4, 10.2.21). Compare the media type as the
+  // table reader does (ECMA-376 Part 2, 6.2.3 and Part 1, 12.3.21).
+  const isTable = tableContentTypeTest();
+  for (const entry of book.sheets) {
+    if (!entry.partName || entry.kind !== 'worksheet') continue;
+    for (const rel of relationshipsOf(pkg, entry.partName)) {
+      if (rel.external || rel.type !== TABLE_REL || !rel.target) continue;
+      if (!isTable(contentTypeOf(pkg, rel.target))) continue;
+      // Core keeps a table part as bytes; the bounded XML reader of core reads it here.
+      const bytes = binaryPartOf(pkg, rel.target);
+      const part = bytes ? parseXmlPart(rel.target, decodeXml(bytes)) : undefined;
+      const root = part?.ok ? part.part.root : undefined;
+      if (!root || root.ns !== NS.x || root.local !== 'table') continue;
+      const display = attr(root, 'displayName');
+      if (display) addName(null, decodeXstring(display), { kind: 'table' });
+    }
+  }
+
+  return (key, scope) =>
+    allUncertain || uncertain.has(key) ? AMBIGUOUS_NAME : names.get(scope)?.get(key);
 }
 
 /** A `CellSource` over a snapshot, or undefined for an object that no capture made. */
@@ -493,7 +582,6 @@ export function snapshotCellSource(snapshot: WorkbookSnapshot): CellSource | und
   const state: SnapshotState = found;
   const { pkg, book, ids } = state;
   const sheetNames = snapshot.sheets.map((sheet) => sheet.name);
-  const idOf = (entry: (typeof book.sheets)[number]): SheetId => ids[entry.index]!;
   // Each sheet is read once, on first use.
   const read = new Map<number, SheetData>();
   function* prepare(ordinal: number): Generator<undefined, SheetData> {
@@ -559,17 +647,17 @@ export function snapshotCellSource(snapshot: WorkbookSnapshot): CellSource | und
     const starts = [...(data.blocks?.meeting(area) ?? [])].sort((a, b) => a.top - b.top);
     let started = 0;
     let active: Block[] = [];
-    let i = lowerBound(keys, cellKey(area.top, area.left));
+    let i = keys.lowerBound(cellKey(area.top, area.left));
     let row = area.top;
     while (row <= area.bottom) {
       // The next key inside the columns of the area, found by search, never by a scan of a row.
       let keyRow = Infinity;
       while (i < keys.length) {
-        const r = rowOf(keys[i]!);
-        const c = keys[i]! % MAX_COLS;
+        const r = rowOf(keys.at(i)!);
+        const c = keys.at(i)! % MAX_COLS;
         if (r > area.bottom) break;
-        if (c < area.left) i = lowerBound(keys, cellKey(r, area.left));
-        else if (c > area.right) i = lowerBound(keys, cellKey(r + 1, area.left));
+        if (c < area.left) i = keys.lowerBound(cellKey(r, area.left));
+        else if (c > area.right) i = keys.lowerBound(cellKey(r + 1, area.left));
         else {
           keyRow = r;
           break;
@@ -593,8 +681,8 @@ export function snapshotCellSource(snapshot: WorkbookSnapshot): CellSource | und
         started += 1;
       }
       const cols: number[] = [];
-      while (i < keys.length && rowOf(keys[i]!) === row) {
-        const col = keys[i]! % MAX_COLS;
+      while (i < keys.length && rowOf(keys.at(i)!) === row) {
+        const col = keys.at(i)! % MAX_COLS;
         if (col > area.right) break;
         cols.push(col);
         i += 1;
@@ -625,69 +713,8 @@ export function snapshotCellSource(snapshot: WorkbookSnapshot): CellSource | und
     }
   }
 
-  const names = new Map<SheetId | null, Map<string, NameInput>>();
-  const addName = (scope: SheetId | null, name: string, input: NameInput) => {
-    let scoped = names.get(scope);
-    if (!scoped) names.set(scope, (scoped = new Map()));
-    const key = sheetNameKey(name);
-    scoped.set(key, scoped.has(key) ? AMBIGUOUS_NAME : Object.freeze(input));
-  };
-  const workbookRoot = xmlPartOf(pkg, book.mainPart)?.root;
-  // A defined name in a markup-compatibility branch (ECMA-376 Part 3, 7.5 and 9.3) can hide or
-  // replace another of its key, local or workbook: each such key is ambiguous in every scope. A
-  // wrapped `x:definedNames`, two of them, or a wrapped name with no `@name` make every name so.
-  const lists = markupCandidates(workbookRoot, 'definedNames');
-  const list =
-    lists.length === 1 && workbookRoot?.children.includes(lists[0]!) ? lists[0] : undefined;
-  const uncertain = new Set<string>();
-  let allUncertain = lists.length > 0 && !list;
-  if (list) {
-    const direct = new Set(children(list, 'x:definedName'));
-    for (const el of markupCandidates(list, 'definedName')) {
-      if (direct.has(el)) continue;
-      const raw = attr(el, 'name');
-      if (raw) uncertain.add(sheetNameKey(decodeXstring(raw)));
-      else allUncertain = true;
-    }
-  }
-  for (const el of children(list, 'x:definedName')) {
-    // The name and the text of a defined name are `ST_Xstring` (`CT_DefinedName`, 18.2.5).
-    const raw = attr(el, 'name');
-    if (!raw) continue;
-    const name = decodeXstring(raw);
-    const local = attr(el, 'localSheetId');
-    const position = unsignedInt(local);
-    if (local !== undefined && (position === undefined || book.sheets[position] === undefined))
-      continue;
-    // A name text with an element child has no single value (`plainText`; Part 3, 9.2 to 9.4):
-    // its key is ambiguous in every scope, as for a wrapped name.
-    const text = plainText(el);
-    if (text === undefined) {
-      uncertain.add(sheetNameKey(name));
-      continue;
-    }
-    addName(position === undefined ? null : idOf(book.sheets[position]!), name, {
-      kind: 'defined',
-      text: decodeXstring(text),
-    });
-  }
-  // The relationship type is exact (Part 4, 10.2.21). Compare the media type as the
-  // table reader does (ECMA-376 Part 2, 6.2.3 and Part 1, 12.3.21).
-  const isTable = tableContentTypeTest();
-  for (const entry of book.sheets) {
-    if (!entry.partName || entry.kind !== 'worksheet') continue;
-    for (const rel of relationshipsOf(pkg, entry.partName)) {
-      if (rel.external || rel.type !== TABLE_REL || !rel.target) continue;
-      if (!isTable(contentTypeOf(pkg, rel.target))) continue;
-      // Core keeps a table part as bytes; the bounded XML reader of core reads it here.
-      const bytes = binaryPartOf(pkg, rel.target);
-      const part = bytes ? parseXmlPart(rel.target, decodeXml(bytes)) : undefined;
-      const root = part?.ok ? part.part.root : undefined;
-      if (!root || root.ns !== NS.x || root.local !== 'table') continue;
-      const display = attr(root, 'displayName');
-      if (display) addName(null, decodeXstring(display), { kind: 'table' });
-    }
-  }
+  const name = nameLookups.get(state) ?? readNames(state);
+  nameLookups.set(state, name);
 
   function* positions(): Iterable<FormulaCell | undefined> {
     for (let ordinal = 0; ordinal < ids.length; ++ordinal) {
@@ -713,8 +740,7 @@ export function snapshotCellSource(snapshot: WorkbookSnapshot): CellSource | und
     cell,
     cells,
     pendingCodeUnits: (id, row, col) => byId(id)?.pending.get(cellKey(row, col))?.text.length ?? 0,
-    name: (key, scope) =>
-      allUncertain || uncertain.has(key) ? AMBIGUOUS_NAME : names.get(scope)?.get(key),
+    name,
     *formulas() {
       for (const place of positions()) if (place) yield place;
     },
@@ -732,11 +758,188 @@ export function snapshotCellSource(snapshot: WorkbookSnapshot): CellSource | und
     const master = byId(id)?.masters.get(cellKey(row, col));
     return master === undefined ? undefined : { row: rowOf(master), col: master % MAX_COLS };
   });
+  indexes.set(state, { read, prepare });
   sources.set(state, Object.freeze(source));
   return source;
 }
 
 const sources = new WeakMap<SnapshotState, CellSource>();
+
+// A formerly missing style can become valid in a different sheet.
+// Cell and row @s and column @style index x:cellXfs/x:xf from zero
+// (CT_Cell, CT_Row, CT_Col, CT_CellXfs, CT_Xf, ECMA-376 Part 1,
+// 18.3.1.4, 18.3.1.73, 18.3.1.13, 18.8.10 and 18.8.45).
+// Overestimating after a deletion only costs an extra invalidation.
+export function* canResolveStyle(
+  previous: WorkbookSnapshot,
+  current: WorkbookSnapshot
+): Generator<undefined, boolean> {
+  const prior = snapshotState(previous)!;
+  const state = snapshotState(current)!;
+  const part = xmlPartOf(prior.pkg, prior.book.stylesPart);
+  if (part === xmlPartOf(state.pkg, state.book.stylesPart)) return false;
+  const made = indexes.get(prior);
+  if (!made || made.read.size !== prior.ids.length) return true;
+  let highest = 0;
+  for (const data of made.read.values()) {
+    yield undefined;
+    highest = Math.max(highest, data.highestStyle);
+    // Column defaults can give a format to absent cells too. Consult
+    // them on a change to the style table only.
+    for (const group of data.index?.root.children ?? []) {
+      yield undefined;
+      if (group.type !== 'element' || !is(group, 'x:cols')) continue;
+      for (const col of group.children) {
+        yield undefined;
+        if (col.type === 'element' && is(col, 'x:col'))
+          highest = Math.max(highest, intAttr(col, 'style') ?? 0);
+      }
+    }
+  }
+  if (!highest) return false;
+  let count = 0;
+  for (const entry of child(part?.root, 'x:cellXfs')?.children ?? []) {
+    yield undefined;
+    if (entry.type === 'element' && is(entry, 'x:xf') && ++count > highest) return false;
+  }
+  return true;
+}
+
+/** Only after checking all workbook and sheet changes. A defined name
+ * resolves to the same scope while names, tables and sheet ids are unchanged. */
+export function advanceNames(
+  previous: WorkbookSnapshot,
+  current: WorkbookSnapshot,
+  stringsChanged: boolean
+): boolean {
+  const prior = snapshotState(previous);
+  const state = snapshotState(current);
+  if (!prior || !state || prior.opened !== state.opened) return false;
+  const made = indexes.get(prior);
+  if (stringsChanged) {
+    // Appending x:si preserves valid indices but can give an unresolved
+    // x:v its first value in any sheet. In that case reconsider all readers.
+    if (!made || made.read.size !== prior.ids.length) return false;
+    for (const data of made.read.values()) if (data.missingString) return false;
+  }
+  const lookup = nameLookups.get(prior);
+  if (lookup && !nameLookups.has(state)) nameLookups.set(state, lookup);
+  return !!snapshotCellSource(current);
+}
+
+interface SheetReads {
+  readonly read: Map<number, SheetData>;
+  readonly prepare: (ordinal: number) => Generator<undefined, SheetData>;
+}
+const indexes = new WeakMap<SnapshotState, SheetReads>();
+
+function simple(el: Element | undefined): boolean {
+  if (!el) return true;
+  if (holdsWrappedValue(el)) return false;
+  if (!cellHasFormula(el)) return true;
+  const f = child(el, 'x:f');
+  return !!f && (attr(f, 't') ?? 'normal') === 'normal' && attr(el, 't') !== 'inlineStr';
+}
+
+/**
+ * Transfer prepared keys, unchanged formula cells and ownership boxes
+ * between proven revisions. A shared, wrapped or array formula requires
+ * fresh group membership. The caller checks every sheet and the complete
+ * sequence of released ops first. New counters always belong to the new view.
+ */
+export function* advanceSheetReader(
+  previous: WorkbookSnapshot,
+  current: WorkbookSnapshot,
+  ordinal: number,
+  touched: ReadonlySet<number> | null,
+  step: () => void
+): Generator<undefined, boolean> {
+  const prior = snapshotState(previous);
+  const state = snapshotState(current);
+  const reader = state && indexes.get(state);
+  if (!prior || !state || !reader || prior.opened !== state.opened) return false;
+  const old = indexes.get(prior)?.read.get(ordinal);
+  if (!old || (!old.available && (!touched || touched.size > 0))) return false;
+  const next = reader.read.get(ordinal);
+  if (next) return next.available === old.available;
+  const index = sheetIndexOf(state, ordinal);
+  if (
+    touched &&
+    index &&
+    old.index &&
+    old.available &&
+    !index.problems.length &&
+    old.pending.size === 0 &&
+    old.id === state.ids[ordinal]
+  ) {
+    let keys = old.keys;
+    let keep = true;
+    let missingString = old.missingString;
+    let highestStyle = old.highestStyle;
+    for (const key of touched) {
+      yield undefined;
+      const before = old.index.cells.get(key)?.el;
+      const after = index.cells.get(key)?.el;
+      if (before === after) continue;
+      if (!simple(before) || !simple(after)) {
+        keep = false;
+        break;
+      }
+      if (!before || !after) keys = keys.with(key, !!after, step);
+      if (!after) continue;
+      highestStyle = Math.max(highestStyle, intAttr(after, 's') ?? 0);
+      if (attr(after, 't') === 's' && cellValue(state.pkg, state.book, after, false).problem)
+        missingString = true;
+      const f = child(after, 'x:f');
+      if (!f) continue;
+      // Pinning the implicit reference on a neighbouring x:c (CT_Cell,
+      // 18.3.1.4) changes only the attributes. Its x:f and x:v retain
+      // the same children array. A changed formula has a new array.
+      const plain = plainText(f);
+      old.formulas.set(
+        after.children,
+        plain === undefined
+          ? null
+          : Object.freeze({
+              text: decodeXstring(plain),
+              type: 'normal',
+              stored: storedFormulaValue(state, after),
+            })
+      );
+    }
+    if (keep && keys.length === index.cells.size && !reader.read.has(ordinal)) {
+      keys = state.keys.get(ordinal) ?? keys;
+      const blocks = state.blocks.get(ordinal) ?? old.blocks?.countWith(state.blockVisits);
+      if (!blocks) return false;
+      state.keys.set(ordinal, keys);
+      state.blocks.set(ordinal, blocks);
+      reader.read.set(ordinal, { ...old, index, keys, blocks, missingString, highestStyle });
+      return true;
+    }
+  }
+  const made = yield* reader.prepare(ordinal);
+  return made.available === old.available;
+}
+
+/** Enumerate the existing keys in a committed area. Count skipped columns too. */
+export function* preparedKeys(
+  snapshot: WorkbookSnapshot,
+  ordinal: number,
+  area: CellArea
+): Generator<number | undefined> {
+  const state = snapshotState(snapshot);
+  const keys = state?.keys.get(ordinal);
+  if (!keys) return;
+  for (
+    let i = keys.lowerBound(cellKey(area.top, area.left));
+    i < keys.length && rowOf(keys.at(i)!) <= area.bottom;
+    ++i
+  ) {
+    const key = keys.at(i)!;
+    const col = key % MAX_COLS;
+    yield col >= area.left && col <= area.right ? key : undefined;
+  }
+}
 
 type MasterLookup = (
   sheet: SheetId,

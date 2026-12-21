@@ -259,18 +259,6 @@ function storedValue(resolved: ReturnType<typeof cellValue>): Sized | undefined 
  */
 const itemValues = new WeakMap<Element, Sized>();
 
-/** The first index of a sorted list whose value is at least `value`. */
-function lowerBound(list: readonly number[], value: number): number {
-  let lo = 0;
-  let hi = list.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1;
-    if (list[mid]! < value) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
-}
-
 /** One page of the stored values of an area of a worksheet of a snapshot. */
 export function readStoredPage(
   snapshot: WorkbookSnapshot,
@@ -351,25 +339,25 @@ export function readStoredPage(
   if (!blocks) return refuse('unavailable-sheet');
   const keys = sortedKeys(state, sheet, index);
   const book = state.book;
-  let i = lowerBound(keys, cellKey(row, col));
+  let i = keys.lowerBound(cellKey(row, col));
   for (;;) {
     if (i >= keys.length) return finish(null);
     if (visits >= READ_MAX_VISITS) return finish({ row, col });
     visits += 1;
-    const key = keys[i]!;
+    const key = keys.at(i)!;
     const at = { row: Math.floor(key / MAX_COLS), col: key % MAX_COLS };
     if (at.row > r1) return finish(null);
     if (at.col < c0) {
       // Before the area on its row: search for the start of the area on that row.
       ({ row, col } = { row: at.row, col: c0 });
-      i = lowerBound(keys, cellKey(row, col));
+      i = keys.lowerBound(cellKey(row, col));
       continue;
     }
     if (at.col > c1) {
       // Past the area on its row: the row is done.
       if (at.row === r1) return finish(null);
       ({ row, col } = { row: at.row + 1, col: c0 });
-      i = lowerBound(keys, cellKey(row, col));
+      i = keys.lowerBound(cellKey(row, col));
       continue;
     }
     const entry = index.cells.get(key)!;

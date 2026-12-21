@@ -19,6 +19,13 @@ import { inputDigest } from '../supervisor/observe.ts';
 import { faultControls } from './faults.ts';
 import { changedFamilies, currentDigests, HARNESS_FILES } from './harness.ts';
 import { ADDED_HARNESS_FILES } from './added-harness.ts';
+import {
+  FIXED_SUBJECTS,
+  subjectProblems,
+  UPDATE_HARNESS_FILES,
+  loadedUpdateDigest,
+  updateDigest,
+} from './revision-checks.ts';
 import { withoutSavePath } from '../workbook-save/subjects.ts';
 import { runChecks, type CheckResult } from './index.ts';
 import { READ_CASES } from './read-checks.ts';
@@ -35,7 +42,6 @@ import {
 import { routeCounts } from './package-route.ts';
 import {
   ACCESS_RELEASE,
-  FIXED_SUBJECTS,
   OPEN_CAPTURE,
   OPEN_CHECK,
   OPEN_FACTORY,
@@ -52,7 +58,6 @@ import {
   UPLOAD_GUARD,
   UPLOAD_NEXT,
   UPLOAD_RETURN,
-  subjectProblems,
 } from './subjects.ts';
 
 const ROOT = resolve(import.meta.dir, '../../../..');
@@ -299,12 +304,15 @@ describe('harness identity', () => {
     const listed = new Set([
       ...Object.values(HARNESS_FILES).flat(),
       ...Object.values(ADDED_HARNESS_FILES).flat(),
+      ...UPDATE_HARNESS_FILES,
     ]);
     const own = readdirSync(import.meta.dir).filter(
       (n) => n.endsWith('.ts') && !n.endsWith('.test.ts') && n !== 'index.ts'
     );
     for (const name of own)
       expect(listed.has(`scripts/bench/action-owners/workbook-read/${name}`)).toBe(true);
+    expect(loadedUpdateDigest).toMatch(/^[a-f0-9]{64}$/);
+    expect(updateDigest()).toEqual(loadedUpdateDigest);
     const now = currentDigests();
     expect([...now.keys()].sort() as string[]).toEqual(Object.keys(HARNESS_FILES).sort());
     expect(changedFamilies(now, now, now)).toEqual([]);

@@ -43,6 +43,8 @@ export interface BoxVisits {
 
 export interface BoxIndex<T extends CellArea> {
   readonly size: number;
+  /** Keep immutable geometry but count reads in a separate snapshot. */
+  countWith(counter: BoxVisits): BoxIndex<T>;
   /** The first range in index order that holds the cell and that `accept` takes. */
   at(row: number, col: number, accept?: (box: T) => boolean): T | undefined;
   /** The ranges that meet an area, each once, in index order. */
@@ -72,42 +74,50 @@ export function boxIndex<T extends CellArea>(
   });
   const holds = (box: T, row: number, col: number) =>
     row >= box.top && row <= box.bottom && col >= box.left && col <= box.right;
-  return {
-    size: boxes.length,
-    at(row, col, accept) {
-      let found: number | undefined;
-      const check = (i: number) => {
-        counter.visits += 1;
-        const box = boxes[i]!;
-        if (holds(box, row, col) && (!accept || accept(box)) && (found === undefined || i < found))
-          found = i;
-      };
-      for (const i of tiles.get(tileKey(tileOf(row), tileOf(col))) ?? []) check(i);
-      for (const i of wide) check(i);
-      return found === undefined ? undefined : boxes[found];
-    },
-    meeting(area) {
-      const picked = new Set<number>();
-      const take = (i: number) => {
-        counter.visits += 1;
-        if (meets(boxes[i]!, area)) picked.add(i);
-      };
-      // The lists of the tiles, when they hold fewer ranges than the sheet; otherwise every range.
-      const lists: number[][] = [];
-      let listed = wide.length;
-      if (tilesOf(area) <= MAX_AREA_TILES)
-        for (let r = tileOf(area.top); r <= tileOf(area.bottom) && listed < boxes.length; r += 1)
-          for (let c = tileOf(area.left); c <= tileOf(area.right); c += 1) {
-            const list = tiles.get(tileKey(r, c));
-            if (list) (lists.push(list), (listed += list.length));
-          }
-      if (tilesOf(area) > MAX_AREA_TILES || listed >= boxes.length)
-        for (let i = 0; i < boxes.length; i += 1) take(i);
-      else {
-        for (const list of lists) for (const i of list) take(i);
-        for (const i of wide) take(i);
-      }
-      return [...picked].sort((a, b) => a - b).map((i) => boxes[i]!);
-    },
-  };
+  return countWith(counter);
+  function countWith(counter: BoxVisits): BoxIndex<T> {
+    return {
+      countWith,
+      size: boxes.length,
+      at(row, col, accept) {
+        let found: number | undefined;
+        const check = (i: number) => {
+          counter.visits += 1;
+          const box = boxes[i]!;
+          if (
+            holds(box, row, col) &&
+            (!accept || accept(box)) &&
+            (found === undefined || i < found)
+          )
+            found = i;
+        };
+        for (const i of tiles.get(tileKey(tileOf(row), tileOf(col))) ?? []) check(i);
+        for (const i of wide) check(i);
+        return found === undefined ? undefined : boxes[found];
+      },
+      meeting(area) {
+        const picked = new Set<number>();
+        const take = (i: number) => {
+          counter.visits += 1;
+          if (meets(boxes[i]!, area)) picked.add(i);
+        };
+        // The lists of the tiles, when they hold fewer ranges than the sheet; otherwise every range.
+        const lists: number[][] = [];
+        let listed = wide.length;
+        if (tilesOf(area) <= MAX_AREA_TILES)
+          for (let r = tileOf(area.top); r <= tileOf(area.bottom) && listed < boxes.length; r += 1)
+            for (let c = tileOf(area.left); c <= tileOf(area.right); c += 1) {
+              const list = tiles.get(tileKey(r, c));
+              if (list) (lists.push(list), (listed += list.length));
+            }
+        if (tilesOf(area) > MAX_AREA_TILES || listed >= boxes.length)
+          for (let i = 0; i < boxes.length; i += 1) take(i);
+        else {
+          for (const list of lists) for (const i of list) take(i);
+          for (const i of wide) take(i);
+        }
+        return [...picked].sort((a, b) => a - b).map((i) => boxes[i]!);
+      },
+    };
+  }
 }

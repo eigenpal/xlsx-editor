@@ -229,7 +229,12 @@ export interface ProvenWork {
 }
 
 export type ProvenSourceResult =
-  | { readonly ok: true; readonly source: CellSource; work(): ProvenWork }
+  | {
+      readonly ok: true;
+      readonly source: CellSource;
+      allowed(place: FormulaCell): boolean;
+      work(): ProvenWork;
+    }
   | {
       readonly ok: false;
       readonly refusal: 'unknown-snapshot' | 'proof-snapshot' | 'proof-revision';
@@ -334,5 +339,5 @@ export function provenCellSource(
       if (pending) yield unknownAt(pending);
     },
   };
-  return { ok: true, source, work: () => Object.freeze({ ...work }) };
+  return { ok: true, source, allowed, work: () => Object.freeze({ ...work }) };
 }

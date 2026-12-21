@@ -278,7 +278,7 @@ function inOrder(n: XmlNode, order: readonly string[]): boolean {
 export interface CellXml {
   readonly t: string | null;
   readonly v: string | null;
-  /** Formula text, or null when the cell has no formula. A shared child has ''. */
+  /** Stored formula text, or null for a cell without a formula. A shared child can omit its text. */
   readonly f: string | null;
   readonly ft: string | null;
   readonly ref: string | null;
@@ -330,13 +330,61 @@ function address(ref: string): [number, number] {
   return [Number(m[2]) - 1, col - 1];
 }
 
-function inRange(range: string, ref: string): boolean {
-  const [a, b = a] = range.split(':') as [string, string?];
-  const [r0, c0] = address(a);
-  const [r1, c1] = address(b);
-  const [r, col] = address(ref);
-  return r >= r0 && r <= r1 && col >= c0 && col <= c1;
+/** A range: 0-based, inclusive. */
+interface Range {
+  readonly top: number;
+  readonly left: number;
+  readonly bottom: number;
+  readonly right: number;
 }
+
+/** One end of an A1 reference (ECMA-376 Part 1, 18.17.2.3.1): `$`, letters of any case, a row. */
+const A1_END = /^(?:\$?([A-Za-z]{1,3}))?(?:\$?([0-9]+))?$/;
+
+/**
+ * The range of an `@ref` (`ST_Ref`, 18.18.62) in the A1 style (18.17.2.3.1): one cell, two cells,
+ * whole columns or whole rows, with ends in either order. Undefined when it names no range.
+ */
+export function refRange(ref: string): Range | undefined {
+  const ends = ref.split(':');
+  if (ends.length > 2) return undefined;
+  const read = (end: string) => {
+    const m = A1_END.exec(end);
+    if (m === null || (m[1] === undefined && m[2] === undefined)) return undefined;
+    let col: number | undefined;
+    if (m[1] !== undefined) {
+      col = 0;
+      for (const ch of m[1].toUpperCase()) col = col * 26 + (ch.charCodeAt(0) - 64);
+      if (col > 16384) return undefined;
+      col -= 1;
+    }
+    const row = m[2] === undefined ? undefined : Number(m[2]) - 1;
+    if (row !== undefined && !(row >= 0 && row < 1048576)) return undefined;
+    return { row, col };
+  };
+  const a = read(ends[0]!);
+  const b = read(ends[1] ?? ends[0]!);
+  if (a === undefined || b === undefined) return undefined;
+  const kind = (e: { row?: number; col?: number }) =>
+    e.row !== undefined && e.col !== undefined ? 'cell' : e.col !== undefined ? 'col' : 'row';
+  if (kind(a) !== kind(b) || (kind(a) !== 'cell' && ends.length !== 2)) return undefined;
+  const span = (x: number | undefined, y: number | undefined, last: number) =>
+    x === undefined || y === undefined ? [0, last] : [Math.min(x, y), Math.max(x, y)];
+  const [top, bottom] = span(a.row, b.row, 1048575);
+  const [left, right] = span(a.col, b.col, 16383);
+  return { top: top!, left: left!, bottom: bottom!, right: right! };
+}
+
+function inRange(range: Range, ref: string): boolean {
+  const [r, col] = address(ref);
+  return r >= range.top && r <= range.bottom && col >= range.left && col <= range.right;
+}
+
+const meet = (a: Range, b: Range) =>
+  a.top <= b.bottom && b.top <= a.bottom && a.left <= b.right && b.left <= a.right;
+
+/** The most master ranges of one sheet that the reader compares pair by pair. */
+const MAX_MASTERS = 2048;
 
 /** The target part of a relationship of `source`, resolved as OPC part names are. */
 function resolve(source: string, target: string): string {
@@ -497,8 +545,9 @@ export function inspect(bytes: Uint8Array): Inspection {
     if (!inOrder(ws, WORKSHEET_ORDER)) problems.push(`sheet ${name}: child order or count`);
     const scp = kid(ws, 'sheetCalcPr');
     if (scp !== undefined) sheetCalcPr.set(name, new Map(scp.attrs));
-    const masters = new Map<string, { ref: string; at: string }>();
-    const children: { si: string; at: string }[] = [];
+    const masters = new Map<number, { ref: string; at: string; range: Range | undefined }>();
+    const ranges: { ref: string; range: Range }[] = [];
+    const children: { si: number; at: string }[] = [];
     let lastRow = 0;
     for (const r of kids(kid(ws, 'sheetData') ?? ws, 'row')) {
       const rn = Number(r.attrs.get('r'));
@@ -540,21 +589,45 @@ export function inspect(bytes: Uint8Array): Inspection {
         }
         if (x.t === 'e' && !ERRORS.has(x.v ?? '')) problems.push(`${name}!${ref}: error text`);
         if (x.t === 'b' && x.v !== '0' && x.v !== '1') problems.push(`${name}!${ref}: boolean`);
+        // Only a formula with both attributes shares its text (x:f, CT_CellFormula,
+        // ECMA-376 Part 1, 18.3.1.40). Compare the xsd:unsignedInt values independently.
         if (x.ft === 'shared') {
-          if (x.si === null) problems.push(`${name}!${ref}: shared without si`);
+          if (x.si === null) {
+            if (!x.f) problems.push(`${name}!${ref}: missing formula and group`);
+            continue;
+          }
+          const si = Number(x.si);
+          if (!/^[ \t\n\r]*[+-]?[0-9]+[ \t\n\r]*$/.test(x.si) || si < 0 || si > 4294967295)
+            problems.push(`${name}!${ref}: invalid group`);
           else if (x.ref !== null) {
-            if (masters.has(x.si)) problems.push(`${name}: two masters of ${x.si}`);
+            if (masters.has(si)) problems.push(`${name}: two masters of ${si}`);
             if (!x.f) problems.push(`${name}!${ref}: master without text`);
-            masters.set(x.si, { ref: x.ref, at: ref });
-          } else children.push({ si: x.si, at: ref });
+            const range = refRange(x.ref);
+            if (range === undefined) problems.push(`${name}!${ref}: invalid range ${x.ref}`);
+            else {
+              if (!inRange(range, ref)) problems.push(`${name}!${ref}: master outside ${x.ref}`);
+              ranges.push({ ref: x.ref, range });
+            }
+            masters.set(si, { ref: x.ref, at: ref, range });
+          } else children.push({ si, at: ref });
         }
       }
     }
     for (const ch of children) {
       const m = masters.get(ch.si);
       if (m === undefined) problems.push(`${name}!${ch.at}: no master of ${ch.si}`);
-      else if (!inRange(m.ref, ch.at)) problems.push(`${name}!${ch.at}: outside ${m.ref}`);
+      else if (m.range !== undefined && !inRange(m.range, ch.at))
+        problems.push(`${name}!${ch.at}: outside ${m.ref}`);
     }
+    // Master ranges of one sheet shall not overlap (18.3.1.40).
+    if (ranges.length > MAX_MASTERS) problems.push(`sheet ${name}: too many masters to compare`);
+    else
+      for (let i = 0; i < ranges.length; i += 1)
+        for (let j = i + 1; j < ranges.length; j += 1)
+          if (meet(ranges[i]!.range, ranges[j]!.range))
+            problems.push(
+              `sheet ${name}: master ranges ${ranges[i]!.ref} and ${ranges[j]!.ref} overlap`
+            );
   }
   if (sstUnique !== undefined && Number(sstUnique) !== strings.length)
     problems.push(`shared strings: uniqueCount ${sstUnique} for ${strings.length} items`);
@@ -689,6 +762,21 @@ describe('the independent reader rejects what it must', () => {
     const nameLen = damaged[26]! | (damaged[27]! << 8);
     damaged[30 + nameLen + 2]! ^= 0xff;
     expect(() => readPackage(damaged)).toThrow();
+  });
+
+  test('an invalid group, duplicate masters and a missing formula each fail inspection', () => {
+    const rows = row(1, [
+      '<c r="A1"><f t="shared" si="07" ref="A1">1</f></c>',
+      '<c r="B1"><f t="shared" si=" +7 " ref="B1">2</f></c>',
+      '<c r="C1"><f t="shared" si="-7"/></c>',
+      '<c r="D1"><f t="shared"/></c>',
+    ]);
+    const result = inspect(buildXlsx({ sheets: [{ name: 'S', rows }] }));
+    expect(result.problems).toEqual([
+      'S: two masters of 7',
+      'S!C1: invalid group',
+      'S!D1: missing formula and group',
+    ]);
   });
 
   test('a broken package reports each problem', () => {

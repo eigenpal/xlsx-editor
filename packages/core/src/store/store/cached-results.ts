@@ -16,7 +16,14 @@
 //   (`ST_CellFormulaType`, 18.18.6) and its text (`CT_CellFormula`, 18.3.1.40), decoded as an
 //   `ST_Xstring` (22.9.2.19). A shared child ignores its own text: the master overrides, and the
 //   identity is the decoded master text moved by the offset of the child. The child must be in
-//   the range (`@ref`, `ST_Ref`) of the one master of its group, and group indexes (`@si`,
+//   the range (`@ref`, `ST_Ref`, 18.18.62) of the one master of its group, read as an A1
+//   reference (18.17.2.3.1) the way the server sheet reader reads it: `$` markers, column
+//   letters in either case, leading zeros in a row, whole columns or rows, and ends in either
+//   order. A group whose master range does not read so has no single master, and every child
+//   is refused with `shared-formula`. Master ranges of one sheet shall not overlap (18.3.1.40):
+//   a sheet where two do has no single master for any group, so every shared cell of it is
+//   refused. The check sorts the masters and reads a column index, never each pair of masters
+//   or each cell of a range. Group indexes (`@si`,
 //   `xsd:unsignedInt`) compare as numbers, so `007` names group 7. A cell whose formula differs
 //   is refused with `stale-revision`: the result belongs to another revision.
 // - Ownership: only a cell with one direct `x:f` takes a result. A cell inside the range of an
@@ -57,9 +64,10 @@ import type { Element, Node, XmlPart } from '../package/tree.ts';
 import { relationshipsOf, xmlPartOf, type XlsxPackage } from '../package/package.ts';
 import { NS } from '../package/namespaces.ts';
 import { attr, child } from '../package/query.ts';
-import { formatCellRef, parseCellRef } from '../cell-ref.ts';
+import { columnNumber, formatCellRef, MAX_COLS, MAX_ROWS, parseCellRef } from '../cell-ref.ts';
 import { moveFormula } from '../formula/format.ts';
 import type { RowEdit } from '../workbook/row-delta.ts';
+import { sharedIndexKey, sharedKeyOf } from '../workbook/shared-index.ts';
 import { cellKey, sheetIndex, type CellEntry, type SheetIndex } from '../workbook/sheet-index.ts';
 import {
   sheetByName,
@@ -277,7 +285,7 @@ function cellBlocker(el: Element, at: string): Refusal | undefined {
 /** The type of a direct `x:f`, `normal` when `@t` is absent. */
 const formulaType = (f: Element): string => attr(f, 't') ?? 'normal';
 
-/** A cell range of `ST_Ref` (18.18.62): one cell or two, 0-based and inclusive. */
+/** A cell range of `ST_Ref` (18.18.62): 0-based and inclusive. */
 interface Area {
   readonly top: number;
   readonly left: number;
@@ -285,19 +293,82 @@ interface Area {
   readonly right: number;
 }
 
+const isLetter = (c: number): boolean => (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+
+/**
+ * One end of an `@ref` in the A1 style (18.17.2.3.1): an optional `$` and column letters, which
+ * are not case-sensitive, then an optional `$` and a row digit sequence that is not zero. Either
+ * part can be absent, not both. The same rules as `refEnd` of the server sheet reader. It reads
+ * each code unit once; `parseCellRef` stays the reader of `x:c/@r`, which holds no `$`.
+ */
+function refEnd(text: string): { row?: number; col?: number } | undefined {
+  let i = text.charCodeAt(0) === 36 ? 1 : 0;
+  const lettersStart = i;
+  while (i < text.length && isLetter(text.charCodeAt(i))) i += 1;
+  const letters = text.slice(lettersStart, i);
+  if (letters.length > 3) return undefined;
+  // A `$` before the row. With no letters, a first `$` (`$1`) was the `$` of the row.
+  if (letters.length > 0 && text.charCodeAt(i) === 36) {
+    i += 1;
+    if (i === text.length) return undefined;
+  }
+  let row: number | undefined;
+  if (i < text.length) {
+    row = 0;
+    for (; i < text.length; i += 1) {
+      const c = text.charCodeAt(i);
+      if (c < 48 || c > 57) return undefined;
+      row = row * 10 + (c - 48);
+      if (row > MAX_ROWS) return undefined;
+    }
+    if (row < 1) return undefined;
+  }
+  const col = letters.length > 0 ? columnNumber(letters.toUpperCase()) : undefined;
+  if (col === 0) return undefined;
+  if (row === undefined && col === undefined) return undefined;
+  return {
+    ...(row !== undefined ? { row: row - 1 } : {}),
+    ...(col !== undefined ? { col: col - 1 } : {}),
+  };
+}
+
+/**
+ * The area of an `@ref`: one cell, two cells, whole columns (`B:B`), or whole rows (`1:2`), with
+ * ends in either order; undefined when it names no range: more than one `:`, a mix of a column
+ * and a row, or a column or a row alone with no `:`.
+ */
 function refArea(ref: string | undefined): Area | undefined {
   if (ref === undefined) return undefined;
-  const [a, b, extra] = ref.split(':');
-  if (extra !== undefined) return undefined;
-  const first = parseCellRef(a ?? '');
-  const last = b === undefined ? first : parseCellRef(b);
-  if (!first || !last) return undefined;
-  return {
-    top: Math.min(first.row, last.row),
-    left: Math.min(first.col, last.col),
-    bottom: Math.max(first.row, last.row),
-    right: Math.max(first.col, last.col),
-  };
+  const ends = ref.split(':');
+  if (ends.length > 2) return undefined;
+  const from = refEnd(ends[0]!);
+  const to = refEnd(ends[1] ?? ends[0]!);
+  if (!from || !to) return undefined;
+  const cells = from.row !== undefined && from.col !== undefined;
+  if (cells !== (to.row !== undefined && to.col !== undefined)) return undefined;
+  if (cells)
+    return {
+      top: Math.min(from.row!, to.row!),
+      left: Math.min(from.col!, to.col!),
+      bottom: Math.max(from.row!, to.row!),
+      right: Math.max(from.col!, to.col!),
+    };
+  if (ends.length !== 2) return undefined;
+  if (from.col !== undefined && to.col !== undefined)
+    return {
+      top: 0,
+      left: Math.min(from.col, to.col),
+      bottom: MAX_ROWS - 1,
+      right: Math.max(from.col, to.col),
+    };
+  if (from.row !== undefined && to.row !== undefined)
+    return {
+      top: Math.min(from.row, to.row),
+      left: 0,
+      bottom: Math.max(from.row, to.row),
+      right: MAX_COLS - 1,
+    };
+  return undefined;
 }
 
 const inArea = (a: Area, row: number, col: number): boolean =>
@@ -310,44 +381,76 @@ function arrayIsOwnCell(f: Element, row: number, col: number): boolean {
 }
 
 /**
- * A shared group index (`@si`, `xsd:unsignedInt` in `CT_CellFormula`): ASCII digits, leading
- * zeros included, at most 2^32 - 1, read as the source reader reads it. Undefined otherwise.
- */
-function groupIndex(raw: string | undefined): number | undefined {
-  if (raw === undefined || raw.length === 0) return undefined;
-  let value = 0;
-  for (let i = 0; i < raw.length; i += 1) {
-    const c = raw.charCodeAt(i);
-    if (c < 48 || c > 57) return undefined;
-    value = value * 10 + (c - 48);
-    if (value > 0xffffffff) return undefined;
-  }
-  return value;
-}
-
-/**
  * The master of one shared group: its cell, its range, and its decoded text, undefined when its
- * `x:f` has an element child. `null`: two masters name the group, so it has no single master.
+ * `x:f` has an element child. A null entry means the group has no single valid master.
  */
 type SharedMaster = { readonly entry: CellEntry; readonly area: Area; readonly text?: string };
 
-/** The masters of the shared groups of one worksheet by group index, in one pass over its cells. */
-function sharedMasters(index: SheetIndex): ReadonlyMap<number, SharedMaster | null> {
-  const out = new Map<number, SharedMaster | null>();
+/**
+ * Whether two of `areas` share a cell. The areas are sorted by top row; a segment tree over the
+ * columns keeps the greatest bottom row of the earlier areas that cover each column, so an area
+ * meets an earlier one when its columns hold a bottom row at or below its top row. The cost is
+ * `n log n` for `n` areas, whatever their size.
+ */
+function anyOverlap(areas: readonly Area[]): boolean {
+  if (areas.length < 2) return false;
+  const sorted = [...areas].sort((a, b) => a.top - b.top);
+  let size = 1;
+  while (size < MAX_COLS) size *= 2;
+  // `low[n]`: the greatest bottom row in the columns of node `n`; `tag[n]`: one that covers them
+  // all. -1 is none.
+  const low = new Int32Array(2 * size).fill(-1);
+  const tag = new Int32Array(2 * size).fill(-1);
+  const query = (n: number, l: number, r: number, a: Area): number => {
+    if (a.right < l || r < a.left) return -1;
+    if (a.left <= l && r <= a.right) return low[n]!;
+    const m = (l + r) >> 1;
+    return Math.max(tag[n]!, query(2 * n, l, m, a), query(2 * n + 1, m + 1, r, a));
+  };
+  const update = (n: number, l: number, r: number, a: Area): void => {
+    if (a.right < l || r < a.left) return;
+    if (a.left <= l && r <= a.right) {
+      low[n] = Math.max(low[n]!, a.bottom);
+      tag[n] = Math.max(tag[n]!, a.bottom);
+      return;
+    }
+    const m = (l + r) >> 1;
+    update(2 * n, l, m, a);
+    update(2 * n + 1, m + 1, r, a);
+    low[n] = Math.max(tag[n]!, low[2 * n]!, low[2 * n + 1]!);
+  };
+  for (const a of sorted) {
+    if (query(1, 0, size - 1, a) >= a.top) return true;
+    update(1, 0, size - 1, a);
+  }
+  return false;
+}
+
+/**
+ * The masters of the shared groups of one worksheet by group index, in one pass over its cells.
+ * Every group is null when two master ranges overlap (18.3.1.40).
+ */
+function sharedMasters(index: SheetIndex): ReadonlyMap<string, SharedMaster | null> {
+  const out = new Map<string, SharedMaster | null>();
+  const areas: Area[] = [];
   for (const entry of index.cells.values()) {
     const f = child(entry.el, 'x:f');
     if (!f || attr(f, 't') !== 'shared' || attr(f, 'ref') === undefined) continue;
-    const si = groupIndex(attr(f, 'si'));
     const area = refArea(attr(f, 'ref'));
-    if (si === undefined || !area) continue;
+    // Every master range counts for overlap, also one of a duplicate or an invalid group. A
+    // formula with no @si shares nothing (18.3.1.40): it is no master.
+    if (area && attr(f, 'si') !== undefined) areas.push(area);
+    const si = sharedKeyOf(f);
+    if (si === undefined) continue;
+    // A second master with a malformed range still makes the group ambiguous.
+    if (out.has(si) || !area || !inArea(area, entry.row, entry.col)) {
+      out.set(si, null);
+      continue;
+    }
     const plain = plainText(f);
-    out.set(
-      si,
-      out.has(si)
-        ? null
-        : { entry, area, text: plain === undefined ? undefined : decodeXstring(plain) }
-    );
+    out.set(si, { entry, area, text: plain === undefined ? undefined : decodeXstring(plain) });
   }
+  if (anyOverlap(areas)) for (const si of out.keys()) out.set(si, null);
   return out;
 }
 
@@ -361,30 +464,31 @@ function formulaIdentity(
   entry: CellEntry,
   f: Element,
   type: string,
-  masters: () => ReadonlyMap<number, SharedMaster | null>,
+  masters: () => ReadonlyMap<string, SharedMaster | null>,
   at: string
 ): string | Refusal {
   const own = plainText(f);
   if (own === undefined)
     return refusal('cell-alternate-content', 'the formula text holds markup', at);
-  if (type !== 'shared') {
+  // Only @t="shared" together with @si makes a cell share a formula
+  // (x:f, CT_CellFormula, ECMA-376 Part 1, 18.3.1.40). Keep the stored @t.
+  const raw = type === 'shared' ? attr(f, 'si') : undefined;
+  if (raw === undefined) {
     const text = decodeXstring(own);
     return text.length > 0 ? text : refusal('bad-reference', 'the formula has no text', at);
   }
-  const si = groupIndex(attr(f, 'si'));
+  const si = sharedIndexKey(raw);
   if (si === undefined)
-    return refusal('shared-formula', 'the shared formula has no group index (@si)', at);
+    return refusal('shared-formula', 'the shared formula has an invalid group index (@si)', at);
   const master = masters().get(si);
   if (master === null)
-    return refusal('shared-formula', 'two masters name the shared group of the cell', at);
+    return refusal('shared-formula', 'the shared group has no single valid master', at);
   if (!master || !inArea(master.area, entry.row, entry.col))
     return refusal('shared-formula', 'no master range of the shared group holds the cell', at);
   if (master.text === undefined)
     return refusal('cell-alternate-content', 'the shared master formula text holds markup', at);
-  if (master.entry === entry)
-    return master.text.length > 0
-      ? master.text
-      : refusal('bad-reference', 'the formula has no text', at);
+  if (!master.text.length) return refusal('bad-reference', 'the formula has no text', at);
+  if (master.entry === entry) return master.text;
   const moved = moveFormula(master.text, {
     rows: entry.row - master.entry.row,
     cols: entry.col - master.entry.col,
@@ -580,7 +684,7 @@ function sheetWithResults(
       s.sheet
     );
   const ids = new IdSource(part);
-  let masters: ReadonlyMap<number, SharedMaster | null> | undefined;
+  let masters: ReadonlyMap<string, SharedMaster | null> | undefined;
   const mastersOf = () => (masters ??= sharedMasters(index));
   // The new cells by their row element, and the direct `x:f` of each cell with a result.
   const rows = new Map<Element, { row: number; cells: Map<Element, Element> }>();

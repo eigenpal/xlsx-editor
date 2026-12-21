@@ -1,0 +1,86 @@
+/*
+Copyright (c) 2026 Eigenpal, Inc. All rights reserved.
+Licensed under the EigenPal Pro Evaluation License 1.0. See LICENSE.md in this package.
+Production use requires a commercial agreement: licensing@eigenpal.com
+*/
+// The worksheets whose part holds a formula that the snapshot source does not give (server task
+// 2.4; design section 5). One conservative check for pending work, completion, the worksheet
+// flags of a save and the sheets that a save names.
+//
+// A formula is an `x:f` (`CT_CellFormula`, ECMA-376 Part 1, 18.3.1.40) of a cell (`x:c`,
+// `CT_Cell`, 18.3.1.4) in a row (`x:row`, 18.3.1.73) of `x:sheetData` (18.3.1.80). The source
+// reads the cells of the sheet index of the snapshot (`sheetIndexOf`), and only those: it gives
+// the direct `x:f` of each indexed cell, and the `x:f` of each branch of an `mc:AlternateContent`
+// child of the cell (`wrappedFormulas` of core; Part 3, 7.5). Any other `x:f` of the part is a
+// formula that the source cannot see:
+// - one in a cell or a row that the index skips, such as a row whose `r` the index does not
+//   read (`CT_Row/@r` is an `xsd:unsignedInt`, which admits leading zeros; the index reads
+//   seven digits at most);
+// - one in a part with no single `x:sheetData` in place, which has no index;
+// - one inside an element of an ignorable namespace that `mc:ProcessContent` names (Part 3, 7.2,
+//   7.3, 9.2 to 9.4), which a reader that unwraps it calculates.
+// Such a worksheet is never complete, a session with an edit keeps pending work, and a save of
+// kept caches flags it.
+//
+// The walk visits each element of the part once and is kept per part root, so a part is walked
+// at most once while it does not change. It reads only elements that the bounded parse made.
+import {
+  NS,
+  wrappedFormulas,
+  xmlPartOf,
+  type Element,
+  type SheetIndex,
+} from '@xlsx-editor.dev/core/store';
+import type { SheetId } from '../formula-engine/source';
+import { sheetIndexOf, snapshotState, type WorkbookSnapshot } from '../workbook-source/snapshot';
+
+const walked = new WeakMap<Element, boolean>();
+
+const isSml = (n: Element['children'][number], local: string): n is Element =>
+  n.type === 'element' && n.ns === NS.x && n.local === local;
+
+/**
+ * Whether the worksheet root `root` holds an `x:f` that the source does not give: one that is not
+ * of a cell of `index`, the sheet index of the part (undefined: the part has none). An index of
+ * another root gives nothing.
+ */
+export function holdsUnseenFormula(root: Element, index: SheetIndex | undefined): boolean {
+  const known = walked.get(root);
+  if (known !== undefined) return known;
+  const seen = new Set<Element>();
+  if (index && index.root === root)
+    for (const { el } of index.cells.values()) {
+      for (const f of el.children) if (isSml(f, 'f')) seen.add(f);
+      for (const f of wrappedFormulas(el)) seen.add(f);
+    }
+  let unseen = false;
+  const stack: Element[] = [root];
+  while (stack.length > 0 && !unseen) {
+    for (const n of stack.pop()!.children) {
+      if (n.type !== 'element') continue;
+      if (isSml(n, 'f') && !seen.has(n)) {
+        unseen = true;
+        break;
+      }
+      if (n.children.length > 0) stack.push(n);
+    }
+  }
+  walked.set(root, unseen);
+  return unseen;
+}
+
+/**
+ * The modeled worksheets of `snapshot` whose part holds a formula that the source does not give,
+ * by the sheet index that the source reads. A worksheet whose part cannot be read counts too.
+ */
+export function unseenFormulaSheets(snapshot: WorkbookSnapshot): ReadonlySet<SheetId> {
+  const out = new Set<SheetId>();
+  const state = snapshotState(snapshot);
+  for (const s of snapshot.sheets) {
+    if (!s.worksheet) continue;
+    const partName = state?.book.sheets[s.ordinal]?.partName;
+    const root = state && partName ? xmlPartOf(state.pkg, partName)?.root : undefined;
+    if (!root || holdsUnseenFormula(root, sheetIndexOf(state!, s.ordinal))) out.add(s.id);
+  }
+  return out;
+}

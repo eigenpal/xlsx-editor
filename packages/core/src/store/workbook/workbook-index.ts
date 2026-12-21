@@ -10,7 +10,6 @@ import type { Element, XmlPart } from '../package/tree.ts';
 import {
   mainWorkbookPart,
   relationshipsOf,
-  relTarget,
   xmlPartOf,
   type XlsxPackage,
 } from '../package/package.ts';
@@ -76,9 +75,15 @@ export function workbookIndex(pkg: XlsxPackage): WorkbookIndex | undefined {
   const root = part.root;
   const sheets: SheetEntry[] = [];
   const sheetsEl = child(root, 'x:sheets');
+  // The relationships of the workbook part, read once: the first one with each id
+  // (`relationshipById`), so the index costs one pass over them, not one for each sheet.
+  const rels = relationshipsOf(pkg, mainPart);
+  const byId = new Map<string, (typeof rels)[number]>();
+  for (const r of rels) if (!byId.has(r.id)) byId.set(r.id, r);
   for (const el of children(sheetsEl, 'x:sheet')) {
     const relId = attr(el, 'r:id');
-    const partName = relId ? relTarget(pkg, mainPart, relId) : undefined;
+    const rel = relId ? byId.get(relId) : undefined;
+    const partName = rel && !rel.external ? rel.target : undefined;
     const target = xmlPartOf(pkg, partName);
     sheets.push({
       index: sheets.length,
@@ -90,7 +95,6 @@ export function workbookIndex(pkg: XlsxPackage): WorkbookIndex | undefined {
       kind: target?.root.kind === 'worksheet' ? 'worksheet' : 'other',
     });
   }
-  const rels = relationshipsOf(pkg, mainPart);
   const firstOf = (type: string): string | undefined => {
     const target = rels.find((r) => r.type === type && !r.external)?.target;
     return target && pkg.parts.has(target) ? target : undefined;

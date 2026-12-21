@@ -235,6 +235,28 @@ export const ACCESS_FAILURES = [
   'uncertain',
   /** Editable sessions only. The backend has no room to record the edit. */
   'write-capacity',
+  // Saves (`saves.ts`). The save policy and the supervisor give the first ten.
+  /** The edits are not calculated and the file asks for calculation on save. See `offers`. */
+  'calculation-required',
+  /** An unattended caller asked for a stale save. */
+  'unattended-stale',
+  'calculation-failed',
+  'calculation-unavailable',
+  /** The request names another revision than the one that the session delivered last. */
+  'stale-revision',
+  /** The writer stopped or no longer holds the session lease. */
+  'lease-lost',
+  /** The file is larger than the caller's `maxOutputBytes`. */
+  'too-large',
+  /** The workbook holds content that a save cannot keep safely. */
+  'unsupported',
+  'save-failed',
+  /** No save slot is free or the journal only supports replay. */
+  'save-capacity',
+  /** The delivery stayed open past its deadline, and it was released. */
+  'delivery-expired',
+  /** The delivered bytes do not match the saved header, or the copy failed during delivery. */
+  'delivery-failed',
 ] as const;
 export type AccessFailure = (typeof ACCESS_FAILURES)[number] | RefusalCode;
 
@@ -251,6 +273,95 @@ export interface OpenedSession<Summary> {
 export interface DeliveredPage<Page> {
   readonly revision: number;
   readonly page: Page;
+}
+
+/** The kinds of save that a host asks for. `after-calculation` is internal to the supervisor. */
+export const SAVE_KINDS = ['plain', 'stale-save', 'calculate-and-save'] as const;
+export type SaveKind = (typeof SAVE_KINDS)[number];
+
+/** The actions that a refused save can offer. */
+export const SAVE_OFFERS = ['calculate-and-save', 'stale-save'] as const;
+export type SaveOffer = (typeof SAVE_OFFERS)[number];
+
+/** The save failures that a backend can give in addition to `BackendFailure`. */
+export const SAVE_FAILURES = [
+  'calculation-required',
+  'unattended-stale',
+  'calculation-failed',
+  'calculation-unavailable',
+  'stale-revision',
+  'lease-lost',
+  'too-large',
+  'unsupported',
+  'save-failed',
+  'save-capacity',
+] as const;
+export type SaveBackendFailure = BackendFailure | (typeof SAVE_FAILURES)[number];
+
+/** One save as the backend receives it. The facade copied every field. */
+export interface BackendSaveRequest {
+  /** The handle generation: the writer generation of the open. */
+  readonly generation: string;
+  /** The session revision that the facade delivered last, which the host named. */
+  readonly revision: number;
+  readonly kind: SaveKind;
+  readonly unattended: boolean;
+  /** A positive count of bytes, at most `MAX_SAVE_OUTPUT_BYTES`. */
+  readonly maxOutputBytes: number;
+}
+
+/**
+ * The checks of one save, each valid only while its stage can run. Each confirms every grant
+ * decision of the save and the session. Call `execution` right before each step of execution
+ * work, `publication` right before the copy is published (after it is complete and fenced), and
+ * `delivery` before each read of a chunk. When one returns `false`, stop: the facade gives the
+ * host the refusal that the check found.
+ */
+export interface SaveChecks {
+  /** Restoring an existing session belongs to its holder, independently of any one save. */
+  readonly session: AbortSignal;
+  readonly execution: () => boolean;
+  readonly publication: () => boolean;
+  readonly delivery: () => boolean;
+}
+
+/** The copy of a saved file, as the backend lends it. The facade reads each field once. */
+export interface BackendCopy {
+  readonly chunks: AsyncIterable<Uint8Array>;
+  /** Releases the copy. Idempotent. The facade calls it on every exit of the delivery. */
+  release(): Promise<void>;
+}
+
+export type BackendSaveResult =
+  | {
+      readonly ok: true;
+      readonly epoch: number;
+      /** The header of the saved file. The facade checks each field once. */
+      readonly header: unknown;
+      readonly delivery: BackendCopy;
+    }
+  | {
+      readonly ok: false;
+      readonly failure: SaveBackendFailure;
+      readonly offers?: readonly SaveOffer[];
+    };
+
+/**
+ * A backend for editable sessions that also saves. The facade calls `save` for one save at a
+ * time per session, never while a read or a write of that session is in flight.
+ */
+export interface WorkbookSaveBackend<Summary, Request, Page, Answer> extends WorkbookEditBackend<
+  Summary,
+  Request,
+  Page,
+  Answer
+> {
+  save(
+    key: BackendKey,
+    request: BackendSaveRequest,
+    signal: AbortSignal,
+    checks: SaveChecks
+  ): Promise<BackendSaveResult>;
 }
 
 /** The edit failures that a backend can give in addition to `BackendFailure`. */

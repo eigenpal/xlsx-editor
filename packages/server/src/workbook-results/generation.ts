@@ -1,0 +1,178 @@
+/*
+Copyright (c) 2026 Eigenpal, Inc. All rights reserved.
+Licensed under the EigenPal Pro Evaluation License 1.0. See LICENSE.md in this package.
+Production use requires a commercial agreement: licensing@eigenpal.com
+*/
+// One immutable published result generation (server task 2.4; design section 2, step 5: "Publish
+// an immutable result layer outside the tree"). It is built once, at publication, from the
+// staged results of one run, and never changes.
+//
+// - The current typed values become a proof layer of the pinned snapshot (`proofLayer` of
+//   `workbook-source/proven-source.ts`), so later runs and the read path take them as proven. An
+//   unsupported result is a diagnostic and is not proven. An imported cache is never a staged
+//   result, so it is never proven (design section 3: "An imported cache alone supplies no proof").
+// - Completion is proven by one scan of the formula cells of the snapshot (`x:f`, `CT_CellFormula`,
+//   ECMA-376 Part 1, 18.3.1.40), bounded by `maxScan`. A sheet is complete when each of its formula
+//   cells is current; the workbook is complete when every sheet is. A formula cell that a run
+//   cannot calculate (report output, branches that disagree, an array or data table formula, a
+//   sheet the source cannot give) has no result, so its sheet stays incomplete. A scan that stops
+//   at its limit proves nothing: every sheet stays incomplete. A worksheet whose part holds a
+//   formula that the source does not give (`unseen-formulas.ts`) stays incomplete too.
+// - A sheet that is not a modeled worksheet has no formula cells in the snapshot source, but its
+//   part can hold some: a macro sheet kept as bytes. It is incomplete unless its part is absent,
+//   is not XML, or is a Chartsheet Part (Part 1, 12.3.2) or a Dialogsheet Part (12.3.7), whose
+//   roots hold no cells. This is the rule of the save-copy store of core, which refuses to record
+//   a complete workbook otherwise; a parsed part with no formula counts as incomplete too.
+import {
+  MAX_COLS,
+  MAX_ROWS,
+  cellKey,
+  contentTypeOf,
+  keyAddress,
+  partOf,
+} from '@xlsx-editor.dev/core/store';
+import type { SheetId } from '../formula-engine/source';
+import { proofLayer, type ProofEntry } from '../workbook-source/proven-source';
+import { snapshotCellSource } from '../workbook-source/sheet-reader';
+import { snapshotState, type WorkbookSnapshot } from '../workbook-source/snapshot';
+import { unseenFormulaSheets } from './unseen-formulas';
+import type {
+  CellOutcome,
+  GenerationCounts,
+  ResultGeneration,
+  ResultIdentity,
+  SheetCompletion,
+} from './types';
+
+/** The staged outcomes of one run: by sheet id, then by cell key. */
+export type StagedOutcomes = ReadonlyMap<SheetId, ReadonlyMap<number, CellOutcome>>;
+
+export type BuildResult =
+  | { readonly ok: true; readonly generation: ResultGeneration; readonly scanned: number }
+  | { readonly ok: false; readonly code: 'proof-refused' };
+
+/** A 0-based index below `max`: a cell key of another cell never aliases it. */
+export const inGrid = (n: unknown, max: number): n is number =>
+  typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < max;
+
+/** The media types of the sheet parts whose roots hold no cells, in ASCII lower case. */
+const CELL_FREE_SHEETS: ReadonlySet<string> = new Set([
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.chartsheet+xml',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.dialogsheet+xml',
+]);
+
+const asciiLower = (s: string) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
+
+/** Whether the part of a sheet that is not a modeled worksheet can hold formula cells. */
+function otherSheetMayHoldFormula(snapshot: WorkbookSnapshot, ordinal: number): boolean {
+  const state = snapshotState(snapshot);
+  const partName = state?.book.sheets[ordinal]?.partName;
+  if (!state || !partName || !partOf(state.pkg, partName)) return false;
+  const type = contentTypeOf(state.pkg, partName);
+  // A content type can carry parameters after `;`: the media type alone decides.
+  const media = type === undefined ? undefined : asciiLower(type.split(';')[0]!.trim());
+  return media === undefined || (!CELL_FREE_SHEETS.has(media) && media.endsWith('xml'));
+}
+
+/**
+ * Whether a sheet of `snapshot` that is not a modeled worksheet can hold a formula cell. The same
+ * conservative test makes such a sheet incomplete in a generation, so pending work and completion
+ * agree (an opaque worksheet with the only formula of the workbook is pending work).
+ */
+export function otherSheetsMayHoldFormulas(snapshot: WorkbookSnapshot): boolean {
+  return snapshot.sheets.some((s) => !s.worksheet && otherSheetMayHoldFormula(snapshot, s.ordinal));
+}
+
+interface Placed {
+  readonly sheet: SheetId;
+  readonly row: number;
+  readonly col: number;
+  readonly outcome: CellOutcome;
+}
+
+/** The generation of `staged` over `snapshot`, or a refusal of the proof layer. */
+export function buildGeneration(
+  identity: ResultIdentity,
+  sequence: number,
+  snapshot: WorkbookSnapshot,
+  given: StagedOutcomes,
+  maxScan: number
+): BuildResult {
+  // A frozen copy: the generation never sees a later change of the maps of the run.
+  const own = new Map<SheetId, ReadonlyMap<number, CellOutcome>>();
+  for (const [sheet, cells] of given) own.set(sheet, new Map(cells));
+  const staged: StagedOutcomes = own;
+  function* proven(): Iterable<ProofEntry> {
+    for (const [sheet, cells] of staged)
+      for (const [key, outcome] of cells)
+        if (outcome.kind === 'current') yield { sheet, ...keyAddress(key), value: outcome.value };
+  }
+  const made = proofLayer(snapshot, sequence, proven());
+  if (!made.ok) return { ok: false, code: 'proof-refused' };
+
+  // The completion scan: every formula cell of the snapshot, in the order of the source.
+  const base = snapshotCellSource(snapshot);
+  const incomplete = new Set<SheetId>();
+  let scanned = 0;
+  let current = 0;
+  let unsupported = 0;
+  let missing = 0;
+  let scanLimited = base === undefined;
+  if (base)
+    for (const place of base.formulas()) {
+      if (scanned >= maxScan) {
+        scanLimited = true;
+        break;
+      }
+      scanned += 1;
+      const outcome = place.available
+        ? staged.get(place.sheet)?.get(cellKey(place.row, place.col))
+        : undefined;
+      if (outcome?.kind === 'current') current += 1;
+      else {
+        incomplete.add(place.sheet);
+        if (outcome?.kind === 'unsupported') unsupported += 1;
+        else missing += 1;
+      }
+    }
+  for (const s of snapshot.sheets)
+    if (!s.worksheet && otherSheetMayHoldFormula(snapshot, s.ordinal)) incomplete.add(s.id);
+  for (const id of unseenFormulaSheets(snapshot)) incomplete.add(id);
+  const sheets: readonly SheetCompletion[] = Object.freeze(
+    snapshot.sheets.map((s) =>
+      Object.freeze({
+        ordinal: s.ordinal,
+        id: s.id,
+        complete: !scanLimited && !incomplete.has(s.id),
+      })
+    )
+  );
+  const counts: GenerationCounts = Object.freeze({ current, unsupported, missing, scanned });
+
+  // The outcomes in sheet order, then row, then column: a cell key orders rows first.
+  const placed: Placed[] = [];
+  for (const s of snapshot.sheets) {
+    const cells = staged.get(s.id);
+    if (!cells) continue;
+    for (const key of [...cells.keys()].sort((a, b) => a - b))
+      placed.push(Object.freeze({ sheet: s.id, ...keyAddress(key), outcome: cells.get(key)! }));
+  }
+  Object.freeze(placed);
+
+  const generation: ResultGeneration = Object.freeze({
+    identity,
+    sequence,
+    snapshot,
+    proof: made.layer,
+    complete: !scanLimited && incomplete.size === 0,
+    scanLimited,
+    counts,
+    sheets,
+    outcome: (sheet: SheetId, row: number, col: number) =>
+      inGrid(row, MAX_ROWS) && inGrid(col, MAX_COLS)
+        ? staged.get(sheet)?.get(cellKey(row, col))
+        : undefined,
+    outcomes: () => placed.values(),
+  });
+  return { ok: true, generation, scanned };
+}

@@ -8,15 +8,16 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * connection and operation runner over its gate link, and the operation-ended event. Pure
  * construction: the supervisor owns every state change.
  */
-import type { EndCause } from '../admission/codes';
+import type { EndCause, RefusalReason } from '../admission/codes';
 import type { AdmissionController } from '../admission/controller';
 import type { AdmissionEffect, FinishReport } from '../admission/controller-types';
 import type { HandoffContext, HandoffOutcome, LaunchContext } from '../residency/hooks';
 import type { Lease } from '../residency/manager';
+import type { ResidencyReason } from '../residency/types';
 import type { InFlightBudget } from '../transport/budget';
 import type { TransportClock } from '../transport/clock';
 import { createTransportConnection } from '../transport/connection';
-import { isPositiveId, type CommandKind, type RetireCause } from './codes';
+import { isPositiveId, type CommandKind, type RetireCause, type SupervisorRefusal } from './codes';
 import type { ResidentOutcome, ResidentWorkerPort } from './executor-port';
 import type { SupervisorLimits, SupervisorOwnLimits } from './limits';
 import type { MaintenanceDeps } from './maintenance';
@@ -29,6 +30,7 @@ import {
   type Resident,
   type SessionKeyInput,
   type ScheduledCommand,
+  type SubmitResult,
   chargedCpuMicros,
 } from './supervisor-types';
 import type { SupervisorEvent, SupervisorTelemetry } from './telemetry';
@@ -121,7 +123,8 @@ export function stopWorker(resident: Resident): Promise<ResidentOutcome> {
 /** A queued job entry. Its sink set starts with the first request. */
 export function newJobEntry(
   command: ScheduledCommand,
-  job: Pick<JobEntry, 'job' | 'resident' | 'body' | 'replyMaxBytes' | 'query' | 'lease'>
+  job: Pick<JobEntry, 'job' | 'resident' | 'body' | 'replyMaxBytes' | 'query' | 'lease'>,
+  stream?: JobEntry['stream']
 ): JobEntry {
   let resolveDone!: () => void;
   const done = new Promise<void>((r) => {
@@ -129,6 +132,7 @@ export function newJobEntry(
   });
   return {
     ...job,
+    ...(stream === undefined ? {} : { stream }),
     kind: command.kind,
     session: command.session,
     page: null,
@@ -627,3 +631,26 @@ export function maintenanceDeps(
   const runner = resident.runner as OperationRunner;
   return { runner, limits, ioChunkBytes: limits.residency.ioChunkBytes, ended };
 }
+
+/** The workers that run an operation now. */
+export function activeOperations(workers: Iterable<Resident>): number {
+  let active = 0;
+  for (const resident of workers) if (resident.runner?.active) active++;
+  return active;
+}
+
+/** Emits one `refused` event and gives the refused answer of a submit. */
+export function refusal(
+  telemetry: SupervisorTelemetry,
+  atMs: number,
+  reason: SupervisorRefusal,
+  admission: RefusalReason | 'none' = 'none',
+  residency: ResidencyReason | 'none' = 'none'
+): SubmitResult {
+  telemetry.emit({ kind: 'refused', atMs, reason, admission, residency });
+  return { ok: false, reason, admission, residency };
+}
+
+/** The arguments of `refusal` after the telemetry and the time. */
+export type RefusalArgs =
+  Parameters<typeof refusal> extends [unknown, unknown, ...infer R] ? R : never;

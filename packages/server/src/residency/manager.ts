@@ -733,6 +733,11 @@ export class ResidencyManager {
     };
   }
 
+  /** Cancel a waiting request without affecting an active copy. */
+  cancelQueuedSave(session: number): void {
+    this.#saves.cancelQueued(session, 'closed');
+  }
+
   /**
    * Reserves the one save slot for a resident session. Refuses an output bound above the slot before
    * queuing. Waits in a bounded queue while another save holds the slot.

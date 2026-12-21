@@ -12,6 +12,7 @@ import { createManualClock } from '../../transport/clock';
 import { createTransportConnection } from '../../transport/connection';
 import { createMemoryLinkPair } from '../../transport/memory-link';
 import { startCapsule } from '../capsule';
+import { COMMAND_KINDS } from '../codes';
 import { capsuleRun } from '../capsule-payload';
 import { resolveSupervisorLimits } from '../limits';
 import {
@@ -52,7 +53,7 @@ describe('command metadata', () => {
       good.subarray(0, 27),
       new Uint8Array([...good, 0]),
       Uint8Array.from(good, (b, i) => (i === 0 ? 2 : b)),
-      Uint8Array.from(good, (b, i) => (i === 1 ? 9 : b)),
+      Uint8Array.from(good, (b, i) => (i === 1 ? COMMAND_KINDS.length + 1 : b)),
       Uint8Array.from(good, (b, i) => (i === 2 ? 1 : b)),
       Uint8Array.from(good, (b, i) => (i >= 4 && i < 12 ? 0 : b)),
       Uint8Array.from(good, (b, i) => (i >= 12 && i < 16 ? 0 : b)),

@@ -150,8 +150,9 @@ export const STUDY_KINDS = Object.freeze({
     testMeter: false,
     timeoutMs: 600_000,
   } satisfies AvailableStudyKind),
-  // Server-workbook-calculation task 2.3: edit, replay and recover a small synthetic workbook
-  // through the production supervisor of editable sessions and the writer payload. It keeps the
+  // Server-workbook-calculation tasks 2.3 and 2.4: edit, replay, recover and save a small
+  // synthetic workbook through the production supervisor of editable sessions and the writer
+  // payload, and reopen a delivered copy on a new worker. It keeps the
   // pinned limits profile of the workbook study, so both studies run in the same envelope.
   writer: Object.freeze({
     available: true,
@@ -160,8 +161,17 @@ export const STUDY_KINDS = Object.freeze({
     profileModule: 'scripts/server-calculation/profile.ts',
     catalogModule: 'scripts/server-writer/cases.ts',
     profileId: 'server-calculation/open-read/1',
-    evidenceSchema: 'server-writer-evidence/1',
-    cases: Object.freeze(['edit-receipts', 'history', 'owner-refusal', 'revocation', 'recover']),
+    evidenceSchema: 'server-writer-evidence/2',
+    cases: Object.freeze([
+      'edit-receipts',
+      'history',
+      'owner-refusal',
+      'revocation',
+      'recover',
+      'save-unchanged',
+      'save-stale',
+      'save-history',
+    ]),
     testMeter: false,
     timeoutMs: 600_000,
   } satisfies AvailableStudyKind),

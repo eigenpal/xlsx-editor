@@ -102,9 +102,15 @@ export interface WorkbookWriter {
   /**
    * The checkpoint image of the committed revision: the package bytes that a save writes, for
    * `journal.checkpoint`. Null while a command is prepared or after dispose. `openWriter` over
-   * these bytes at this revision gives the same content with empty history stacks.
+   * these bytes at this revision gives the same content with empty history stacks. `snapshot` is
+   * the snapshot of the committed view (`view().snapshot`), the same object: a save compares it
+   * with its pin, so bytes of another writer at the same revision never pass as these.
    */
-  checkpoint(): { readonly revision: WriterRevision; readonly bytes: Uint8Array } | null;
+  checkpoint(): {
+    readonly revision: WriterRevision;
+    readonly bytes: Uint8Array;
+    readonly snapshot: WorkbookSnapshot | null;
+  } | null;
   /** Receive each store change after its durable commit, in order. */
   subscribe(listener: (change: WriterChange) => void): () => void;
   counters(): WriterCounters;
@@ -495,12 +501,12 @@ function makeWriter(
     history: () => Object.freeze({ ...committedHistory, entries: sequences.entries }),
     view: () => view,
     checkpoint() {
-      if (state !== 'ready' || !store) return null;
+      if (state !== 'ready' || !store || !view) return null;
       // The save copy keeps the flags that a save sets, such as an invalid pivot cache, so a
       // writer reopened from the checkpoint keeps them too.
       const bytes = saveXlsx(store.saveCopy());
       c.checkpoints += 1;
-      return Object.freeze({ revision, bytes });
+      return Object.freeze({ revision, bytes, snapshot: view.snapshot });
     },
     subscribe(listener) {
       if (state === 'disposed') return () => {};

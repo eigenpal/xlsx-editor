@@ -110,6 +110,16 @@ The internal service uses a dedicated supervisor with `sessionFormat: 'editable'
 - A `write-capacity` refusal leaves the last confirmed revision available for reads. The supervisor reserves room for the durable record and for replay. It keeps the original journal during eviction. A worker restart restores the original workbook and replays its commands, including undo and redo.
 - The journal covers worker loss while the supervisor runs. It cannot restore a session after supervisor process loss. The host must accept responsibility for retained changes before a session releases its storage. A receipt does not save a new workbook file.
 
+## Save a copy
+
+Call `save(handle, token, input)` on the editable session. Grant `workbook.read` and `output.deliver` on the same document. Set `revision` to the last confirmed revision. Set a positive `maxOutputBytes` within the supervisor limit. Keep the abort signal active until delivery ends.
+
+- A `plain` save can return an unchanged file. If an edit needs calculation, check the offers on the refusal.
+- Use `stale-save` only when a person accepts the old results. Set `unattended` to `true` for background work. This excludes the stale option.
+- Grant `workbook.calculate` for `calculate-and-save`. A required calculation can return `calculation-unavailable`. The current worker uses supplied results in tests. It cannot run the evaluator for a save.
+
+Check the copy status for incomplete results. Read `chunks` once. Accept the file only after the iteration completes. Discard partial bytes on any error. Call `release()` if you do not read the file. Saving leaves the session and its history in place.
+
 ## Connected edit checks
 
 Run `bun run test:server-writer --mode pure` for in-process checks. After the [isolation checks](../../scripts/server-limits/README.md), use a clean checkout and the approved profile.
@@ -128,7 +138,7 @@ bun run test:server-writer --mode accept \
   --evidence "$RUN/evidence.json" --report "$RUN/report.json"
 ```
 
-The five cases check receipts, history, owner refusal, access revocation and worker recovery. The recovery case checks the committed value and the original receipt.
+The eight cases check receipts, history, owner refusal, access revocation, worker recovery, unchanged copies, stale saves and history after saving. Recovery must return the committed value and the original receipt.
 
 ## Formula checks
 

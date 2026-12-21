@@ -319,14 +319,14 @@ export class OperationRunner {
         return;
       }
       reply = meta;
-      if (request.job > 0) {
+      if (request.job > 0 && request.command !== 'save') {
         // A client reply is held until the executor decided the operation.
         const pages = await holdReply(body, request.replyMaxBytes);
         if (pages === null) overflow = true;
         else held = { body, pages };
         return;
       }
-      // A maintenance consumer streams: it writes storage page by page, in order.
+      // Checkpoint and save replies go to unpublished storage one page at a time.
       if (ticket.cancelled) {
         body.discard();
         return;
@@ -345,7 +345,7 @@ export class OperationRunner {
     const outcome = await exchange.settled;
     await replied;
     // The next operation starts after a maintenance consumer returned.
-    if (request.job === 0) await consumed;
+    if (request.job === 0 || request.command === 'save') await consumed;
     let end = classify(record, outcome, reply);
     const decided = end === 'completed' || end === 'refused';
     // A reply that broke its bound is a failed operation. A cancel that the runner sent wins

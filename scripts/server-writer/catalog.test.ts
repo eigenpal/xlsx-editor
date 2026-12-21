@@ -16,6 +16,7 @@ import {
   COUNT_KEYS,
   OUTCOME_CODES,
   SAMPLE_PLAN,
+  SAVE_CASES,
   STEP_CODE,
   expectedCounts,
 } from './cases';
@@ -77,11 +78,34 @@ describe('the writer kind and catalog', () => {
     expect(CASE_PLAN['owner-refusal']).toMatchObject({ commits: 0, writesRefused: 2 });
     expect(CASE_PLAN.revocation).toMatchObject({ writesRefused: 1, readsRefused: 1 });
     expect(CASE_PLAN.recover).toMatchObject({ losses: 1, duplicates: 1 });
+    // Two unchanged copies and a reopen; a refused plain save, a refused unattended one, a stale
+    // copy and a reopen; two stale copies around a retry and an undo, and an old revision.
+    expect(CASE_PLAN['save-unchanged']).toMatchObject({
+      saves: 2,
+      saveGrantRefusals: 1,
+      reopens: 1,
+    });
+    expect(CASE_PLAN['save-stale']).toMatchObject({
+      saves: 1,
+      saveRefusals: 1,
+      savesEarlyRefused: 1,
+      reopens: 1,
+    });
+    expect(CASE_PLAN['save-history']).toMatchObject({ saves: 2, savesEarlyRefused: 1, reopens: 0 });
+    expect([...SAVE_CASES]).toEqual(CASE_IDS.filter((id) => CASE_PLAN[id].saves > 0));
     for (const id of CASE_IDS) {
       const c = expectedCounts(id);
       expect(c.evaluations).toBe(0);
-      // One upload and one backend open in every case, the recovery too.
-      expect([c.backendOpens, c.uploadChunks]).toEqual([1, 2]);
+      // One upload and one backend open in every session, the recovery too; a reopen is a
+      // second session. Only a save case reopens.
+      const sessions = 1 + CASE_PLAN[id].reopens;
+      expect([c.backendOpens, c.uploadChunks]).toEqual([sessions, 2 * sessions]);
+      expect(sessions === 1 || SAVE_CASES.includes(id)).toBe(true);
+      // Only a save case saves; every delivered copy is read to its end and released.
+      if (!SAVE_CASES.includes(id)) expect([c.saves, c.backendSaves]).toEqual([0, 0]);
+      expect(c.copiesCompleted).toBe(c.copiesDelivered);
+      expect(c.copiesReleased).toBe(c.copiesDelivered);
+      expect(c.saves).toBe(c.backendSaves + c.savesRefused - CASE_PLAN[id].saveRefusals);
       expect(c.writesDelivered).toBe(c.committed + c.duplicates + c.answersRefused);
       expect(ACTIVATION_PLAN[id].reduce((n, a) => n + a.writes, 0)).toBe(c.writesDelivered);
       expect(ACTIVATION_PLAN[id].reduce((n, a) => n + a.views, 0)).toBe(c.pagesDelivered);

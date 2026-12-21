@@ -27,6 +27,8 @@ import {
   CASE_IDS,
   CASE_STEPS,
   type WriterCaseId,
+  CASE_PLAN,
+  SAMPLE_PLAN,
   expectedCounts,
   expectedLaunches,
 } from './cases';
@@ -35,6 +37,7 @@ import {
   EVIDENCE_SCHEMA,
   type WriterCaseRecord,
   evaluateWriterEvidence,
+  reopenIndices,
 } from './evidence';
 import { expectedTelemetry } from './events';
 
@@ -43,8 +46,20 @@ export { PINS };
 /** The event summary of a passing case. A planned loss retires as `connection-closed`. */
 export function goodTelemetry(id: WriterCaseId): Record<string, number> {
   const t: Record<string, number> = { ...expectedTelemetry(id) };
-  t['retired.connection-closed'] = expectedLaunches(id) - 1;
+  t['retired.connection-closed'] = CASE_PLAN[id].losses;
   return t;
+}
+
+/** The synthetic length of every copy of a synthetic save case. No run fixes it. */
+export const SYNTHETIC_COPY_BYTES = 3500;
+
+/** The byte counts of a passing synthetic case. */
+export function goodBytes(id: WriterCaseId) {
+  const p = CASE_PLAN[id];
+  return {
+    copyBytes: p.saves * SYNTHETIC_COPY_BYTES,
+    reopenBytes: p.reopens > 0 ? SYNTHETIC_COPY_BYTES : 0,
+  };
 }
 
 /** A case record that every check accepts, with `edit` applied. */
@@ -56,19 +71,31 @@ export function goodRecord(
   return {
     case: id,
     preflight: { controllers: ['cpu', 'memory', 'pids'], reaped: 'clean' },
-    samples: goodSamples(BOUNDARY_CASE[id]),
+    // The readings of the workbook case, with the names of the writer plan.
+    samples: goodSamples(BOUNDARY_CASE[id]).map((s, i) => ({ ...s, step: SAMPLE_PLAN[id][i]![0] })),
     exercise: {
       case: id,
       steps: CASE_STEPS[id].map((step) => ({ step, outcome: 'ok' })),
-      counts: { ...expectedCounts(id) },
+      counts: { ...expectedCounts(id, goodBytes(id)) },
       pass: true,
     },
     fault: null,
     eventsDropped: 0,
     telemetry: goodTelemetry(id),
+    // The opens of the workbook case, with the modes of the writer plan; a reopen read the copy.
     activations: goodActivations(BOUNDARY_CASE[id]).map((a, i) => ({
       ...a,
+      mode: plan[i]!.mode,
       views: plan[i]!.views,
+      ...(reopenIndices(id).includes(i)
+        ? {
+            work: {
+              ...a.work,
+              compressedBytes: SYNTHETIC_COPY_BYTES,
+              temporaryBytes: a.work.temporaryBytes - a.work.compressedBytes + SYNTHETIC_COPY_BYTES,
+            },
+          }
+        : {}),
     })),
     activationFaults: 0,
     supervisorClose: {

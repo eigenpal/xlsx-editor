@@ -14,8 +14,15 @@ import {
   MAX_STUDY_EVIDENCE_BYTES,
   MAX_STUDY_RESULTS_BYTES,
 } from '../server-isolation/study-envelope';
-import { ACTIVATION_PLAN, CASE_IDS, UPLOAD_BYTES, expectedCounts, expectedLaunches } from './cases';
-import { type Gap, checkCase, checkWriterEvidence } from './evidence';
+import {
+  ACTIVATION_PLAN,
+  CASE_IDS,
+  CASE_PLAN,
+  UPLOAD_BYTES,
+  expectedCounts,
+  expectedLaunches,
+} from './cases';
+import { type Gap, checkCase, checkWriterEvidence, reopenIndices } from './evidence';
 import { expectedTelemetry } from './events';
 import { INPUT_PATH, exercise } from './exercise';
 import type { WriterExercise } from './exercise-types';
@@ -35,7 +42,12 @@ describe('the writer exercise in process', () => {
     for (const id of CASE_IDS) {
       const r = await runWriterCase(id, inProcessParts(id), exercise, BOUNDS);
       expect({ id, fault: r.fault, gaps: checkCase(r) }).toEqual({ id, fault: null, gaps: [] });
-      expect(r.exercise!.counts).toEqual({ ...expectedCounts(id) });
+      // The bytes of the copies are those of the run. The other counts are exact.
+      const counts = r.exercise!.counts;
+      const bytes = { copyBytes: counts.copyBytes!, reopenBytes: counts.reopenBytes! };
+      expect(counts).toEqual({ ...expectedCounts(id, bytes) });
+      expect(bytes.copyBytes > 0).toBe(CASE_PLAN[id].saves > 0);
+      expect(bytes.reopenBytes > 0).toBe(CASE_PLAN[id].reopens > 0);
       expect(r.exercise!.steps.every((s) => s.outcome === 'ok')).toBe(true);
       expect(r.launches).toBe(expectedLaunches(id));
       // One cold open; one recovery open after the loss, with the same work: the journal
@@ -43,7 +55,18 @@ describe('the writer exercise in process', () => {
       expect(r.activations.map((a) => [a.mode, a.views])).toEqual(
         ACTIVATION_PLAN[id].map((a) => [a.mode, a.views])
       );
-      for (const a of r.activations) expect({ ...a.work }).toEqual({ ...FIXTURE_OPEN_WORK });
+      // A reopen reads the delivered copy: its bytes, every part and every cell of the input.
+      const reopens = reopenIndices(id);
+      r.activations.forEach((a, i) => {
+        if (!reopens.includes(i)) expect({ ...a.work }).toEqual({ ...FIXTURE_OPEN_WORK });
+        else
+          expect([a.work.compressedBytes, a.work.entries, a.work.xmlParts, a.work.cells]).toEqual([
+            bytes.reopenBytes,
+            FIXTURE_OPEN_WORK.entries,
+            FIXTURE_OPEN_WORK.xmlParts,
+            FIXTURE_OPEN_WORK.cells,
+          ]);
+      });
       // The double retires a lost worker as `connection-closed`; production may say `lost`.
       const summary: Record<string, number> = { ...r.telemetry };
       summary[LOSS_CAUSES[1]] = 0;

@@ -309,6 +309,16 @@ export function clearRange(pkg: XlsxPackage, sheet: string, ref: string): OpResu
   const unshared = unshareChildren(target.part, sheet, masters);
   if ('code' in unshared) return { ok: false, rejection: unshared };
   const part: XmlPart = unshared.part;
+  // The row element before the op of each row that the unshare changed. Where the clear changes
+  // that row too, the row that it replaces is the copy that the unshare made, which no revision
+  // holds. So its restore takes the row element before the op, in the place of the clear's own
+  // restore, and the unshare restore of that row is not recorded again: each row is restored
+  // once. The order of the restores does not change, so a row without `@r` (`CT_Row`, 18.3.1.73)
+  // is restored after the row before it, as `restoreRow` requires.
+  const restored = new Map<number, Element>();
+  for (const op of unshared.inverse)
+    if (op.op === 'restoreRow' && op.node) restored.set(op.row, op.node);
+  const moved = new Set<number>();
   const index = sheetIndex(part);
   const ids = new IdSource(part);
   const rows = new Map<Element, Element | null>();
@@ -379,7 +389,9 @@ export function clearRange(pkg: XlsxPackage, sheet: string, ref: string): OpResu
           ? withAttr(cleared, 'r', String(row + 1))
           : cleared
     );
-    inverse.push({ op: 'restoreRow', sheet, row: row + 1, node: rowEl });
+    const before = restored.get(row + 1);
+    if (before) moved.add(row + 1);
+    inverse.push({ op: 'restoreRow', sheet, row: row + 1, node: before ?? rowEl });
   }
   if (rows.size === 0 && masters.length === 0)
     return { ok: true, pkg, inverse: [], value: false, formula: false };
@@ -415,7 +427,8 @@ export function clearRange(pkg: XlsxPackage, sheet: string, ref: string): OpResu
     if (after) children.push(after);
   });
   const next = withSheetData(part, { ...original, children }, ids, edits);
-  for (const op of unshared.inverse) inverse.push(op);
+  for (const op of unshared.inverse)
+    if (op.op !== 'restoreRow' || !moved.has(op.row)) inverse.push(op);
   return {
     ok: true,
     pkg: withPart(pkg, { kind: 'xml', partName: next.partName, xml: next }),

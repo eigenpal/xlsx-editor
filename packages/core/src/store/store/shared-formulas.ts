@@ -322,16 +322,19 @@ export function unshareChildren(
     group.cells.set(entry.el, cell);
   }
   const sheetData = child(part.root, 'x:sheetData')!;
-  const children: Node[] = sheetData.children.slice();
+  // One pass over the rows of `x:sheetData`: each changed row is found by identity, not by a
+  // search of the row list, so the cost grows with the rows, not with the rows times the
+  // changed rows.
   const inverse: HistoryOp[] = [];
-  for (const [rowEl, group] of rows) {
-    const at = childIndex(sheetData, rowEl);
-    children[at] = {
+  const children: Node[] = sheetData.children.map((rowEl) => {
+    const group = rowEl.type === 'element' ? rows.get(rowEl) : undefined;
+    if (!group || rowEl.type !== 'element') return rowEl;
+    inverse.push({ op: 'restoreRow', sheet, row: group.row + 1, node: rowEl });
+    return {
       ...rowEl,
       children: rowEl.children.map((n) => (n.type === 'element' ? (group.cells.get(n) ?? n) : n)),
     };
-    inverse.push({ op: 'restoreRow', sheet, row: group.row + 1, node: rowEl });
-  }
+  });
   const root = withChild(part.root, childIndex(part.root, sheetData), { ...sheetData, children });
   return { part: { partName: part.partName, root, nextId: ids.next }, inverse };
 }

@@ -56,7 +56,7 @@ import {
   evaluateWriterEvidence,
 } from './evidence';
 import { resultRows } from '../server-calculation/evidence';
-import { expectedEvents, sequenceFaults, summarizeWriterActivations } from './events';
+import { expectedEvents, generalEvent, sequenceFaults, summarizeWriterActivations } from './events';
 import type { WriterExercise, WriterResult, WriterRig } from './exercise-types';
 
 /** The most steps that a copied result keeps: one more than the longest case, so a long list fails. */
@@ -323,7 +323,7 @@ export async function runWriterCase(
     exercise: result,
     fault,
     eventsDropped,
-    telemetry: summarizeTelemetry(events.recorded, residencyEvents.recorded),
+    telemetry: summarizeTelemetry(events.recorded.filter(generalEvent), residencyEvents.recorded),
     activations: summary.activations,
     activationFaults: summary.faults + sequenceFaults(id, events.recorded) + windowFaults,
     supervisorClose,

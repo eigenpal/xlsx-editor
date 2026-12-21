@@ -129,6 +129,74 @@ describe('the exact event sequence of each case', () => {
 
   // The reviewer controls, and more: each must fail.
   const controls: readonly (readonly [string, WriterCaseId, () => Change])[] = [
+    [
+      'recovery without an attempt',
+      'recover',
+      () => (e, send) => !(e.kind === 'writer-attempt' && e.worker === null) && send(e),
+    ],
+    [
+      'a refused job reported as executed',
+      'recover',
+      () => (e, send) => send(e.kind === 'writer-stopped' ? { ...e, job: 1 } : e),
+    ],
+    [
+      'an undo attached to the edit',
+      'history',
+      () => (e, send) =>
+        send(e.kind === 'journal-appended' && e.command === 'undo' ? { ...e, origin: 1 } : e),
+    ],
+    [
+      'a repeated journal sequence',
+      'history',
+      () => (e, send) => send(e.kind === 'journal-appended' ? { ...e, sequence: 4 } : e),
+    ],
+    [
+      'an answer of another job',
+      'save-history',
+      () => (e, send) => send(e.kind === 'writer-answered' ? { ...e, job: 0 } : e),
+    ],
+    [
+      'an unlinked duplicate',
+      'edit-receipts',
+      () => (e, send) => send(e.answer === 'duplicate' ? { ...e, origin: null } : e),
+    ],
+    [
+      'a different refusal',
+      'edit-receipts',
+      () => (e, send) => send(e.code === 'request-reused' ? { ...e, code: 'stale-revision' } : e),
+    ],
+    [
+      'recovery of an old revision',
+      'recover',
+      () => (e, send) => send(e.kind === 'writer-replayed' ? { ...e, revision: 1 } : e),
+    ],
+    [
+      'a new copy opened as the old writer',
+      'save-unchanged',
+      () => (e, send) => send(e.kind === 'workbook-opened' ? { ...e, writer: 1 } : e),
+    ],
+    [
+      'a stale save marked current',
+      'save-stale',
+      () => (e, send) =>
+        send(e.kind === 'save-ended' && e.outcome === 'saved' ? { ...e, caches: 'current' } : e),
+    ],
+    [
+      'a missing delivery',
+      'save-history',
+      () => (e, send) => e.kind !== 'delivery-ended' && send(e),
+    ],
+    [
+      'a partial delivery',
+      'save-unchanged',
+      () => (e, send) =>
+        send(e.kind === 'delivery-ended' ? { ...e, bytes: (e.bytes as number) - 1 } : e),
+    ],
+    [
+      'a held copy after delivery',
+      'save-stale',
+      () => (e, send) => send(e.kind === 'delivery-ended' ? { ...e, released: false } : e),
+    ],
     ['confirm omitted', 'recover', () => (e, send) => e.command !== 'confirm' && send(e)],
     [
       'confirm moved to the recovered duplicate',

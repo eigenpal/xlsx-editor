@@ -59,6 +59,8 @@ export interface DiagnosticEvent {
   readonly handoff: number | null;
   readonly related: number | null;
   readonly operation: number | null;
+  readonly session?: number | null;
+  readonly receipt?: number | null;
   readonly action: number | null;
   /** A count in the unit of the kind (`KIND_VALUE`), or null. */
   readonly value: number | null;
@@ -79,6 +81,8 @@ export interface EventInput {
   readonly handoff?: unknown;
   readonly related?: unknown;
   readonly operation?: unknown;
+  readonly session?: unknown;
+  readonly receipt?: unknown;
   readonly action?: unknown;
   readonly value?: number | null;
   readonly causes?: readonly number[];
@@ -269,6 +273,8 @@ export function createRecorder(options: RecorderOptions): Recorder {
       const raw = input[field];
       if (raw === undefined || raw === null) {
         if (required.includes(field)) return 'invalid';
+        // Writer-only links do not enlarge unrelated worker and admission records.
+        if (field === 'session' || field === 'receipt') continue;
         out[field] = null;
         continue;
       }

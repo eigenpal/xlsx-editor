@@ -20,8 +20,6 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 import { AdmissionController } from '../admission/controller';
 import type { AdmissionEffect } from '../admission/controller-types';
 import type {
-  CheckpointContext,
-  CheckpointOutcome,
   ExitContext,
   ExitOutcome,
   LaunchContext,
@@ -49,7 +47,6 @@ import {
 import { isExecutorProof } from '../isolation/proof';
 import type { ResidentExecutorPort, ResidentOutcome, ResidentRecord } from './executor-port';
 import type { SupervisorLimits } from './limits';
-import { maintenance } from './maintenance';
 import {
   Transitions,
   beganEvent,
@@ -195,7 +192,9 @@ export class WorkbookSupervisor {
         retire: (r) => this.#lose(r, 'terminate'),
         discard: (r) => this.#lose(r, 'discard'),
         maintenance: (r) => this.#maintenanceDeps(r),
-        submit: (command, content) => this.#submit(command, content),
+        observing: () => this.#telemetry.notifying,
+        observe: (event, fromObserver) => this.#telemetry.emit(event, fromObserver),
+        submit: (command, content, observation) => this.#submit(command, content, observation),
         submitSave: (command, intent) => this.#submit(command, intent),
         cancel: (s, id) => this.cancel(s, id),
         clock: this.#clock,
@@ -327,7 +326,11 @@ export class WorkbookSupervisor {
   }
 
   /** `intent`: a write or save of the writer coordinator, which holds the session and its lease. */
-  #submit(input: ScheduledCommand, intent?: string | SaveIntent): SubmitResult {
+  #submit(
+    input: ScheduledCommand,
+    intent?: string | SaveIntent,
+    observation?: { job: number | null }
+  ): SubmitResult {
     this.#telemetry.add('submitted');
     const snapshot = snapshotCommand(input);
     if (this.#sealed) return this.#refuse('closed');
@@ -378,6 +381,7 @@ export class WorkbookSupervisor {
       }
       this.#telemetry.add(admitted.outcome === 'coalesced' ? 'coalesced' : 'duplicates');
     }
+    if (observation) observation.job = admitted.job;
     this.#push(admitted.effects);
     this.#push(this.#admission.dispatch());
     // Intake ends this submit paused: every resume still queued for the session is obsolete,
@@ -733,7 +737,10 @@ export class WorkbookSupervisor {
   #hooks(handoff: SupervisorOptions['handoff']): ResidencyHooks {
     return {
       launch: (context) => this.#launch(context),
-      checkpoint: (context) => this.#checkpoint(context),
+      checkpoint: (context) =>
+        this.#workbooks.checkpointSession(context, this.#bySession.get(context.session), (r) =>
+          this.#maintenanceDeps(r)
+        ),
       exit: (context) => this.#exit(context),
       handoff: sessionHandoff(handoff, this.#writers),
     };
@@ -846,21 +853,6 @@ export class WorkbookSupervisor {
       if (result.op > 0) this.#executor.forgetJob(result.op);
       if (result.end === 'killed' || result.end === 'worker-lost') this.#lose(resident, 'lost');
     });
-  }
-
-  async #checkpoint(context: CheckpointContext): Promise<CheckpointOutcome> {
-    const resident = this.#bySession.get(context.session);
-    if (resident === undefined || resident.state !== 'live' || resident.runner === null) {
-      this.#telemetry.add('checkpointsFailed');
-      return { kind: 'failed' };
-    }
-    const outcome =
-      (this.#writers
-        ? await this.#writers.checkpoint(context)
-        : this.#workbooks.checkpoint(resident)) ??
-      (await maintenance.checkpoint(this.#maintenanceDeps(resident), context));
-    this.#telemetry.add(outcome.kind === 'durable' ? 'checkpointsDurable' : 'checkpointsFailed');
-    return outcome;
   }
 
   async #exit(context: ExitContext): Promise<ExitOutcome> {

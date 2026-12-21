@@ -18,10 +18,16 @@ import {
   JOB_PHASES,
   KILL_REASONS,
   LIMIT_EVENTS,
+  HISTORY_CODES,
+  OPEN_MODES,
+  OPEN_WORK_KEYS,
   OPERATION_ENDS,
+  RECEIPT_CODES,
+  REPLAY_MODES,
   RESIDENCY_REASONS,
   RESIDENCY_STEPS,
   RETIRE_CAUSES,
+  SAVE_COPY_CODES,
   SUPERVISOR_REFUSALS,
   WORKER_PHASES,
 } from './codes.ts';
@@ -131,6 +137,7 @@ export const EVENT_KINDS = [
   'coalesce',
   'operation-begin',
   'operation-end',
+  'operation-skipped',
   'worker-ready',
   'retire',
   'reclaim',
@@ -144,6 +151,24 @@ export const EVENT_KINDS = [
   'pids-observed',
   'worker-cpu',
   'worker-op',
+  'workbook-open',
+  'open-work',
+  'synced-revision',
+  'replay-summary',
+  'write-attempt',
+  'write-stopped',
+  'journal-effect',
+  'writer-open',
+  'writer-checkpoint',
+  'save-meta',
+  'copy-delivery',
+  'copy-release',
+  'replay-commands',
+  'journal-append',
+  'edit-receipt',
+  'edit-history',
+  'save-copy',
+  'writer-replay',
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
@@ -202,6 +227,7 @@ export const KIND_CODES: Readonly<Record<EventKind, readonly string[]>> = Object
   coalesce: COALESCE_CODES,
   'operation-begin': COMMAND_KINDS,
   'operation-end': OPERATION_ENDS,
+  'operation-skipped': COMMAND_KINDS,
   'worker-ready': [],
   retire: RETIRE_CAUSES,
   reclaim: [],
@@ -215,6 +241,47 @@ export const KIND_CODES: Readonly<Record<EventKind, readonly string[]>> = Object
   'pids-observed': [],
   'worker-cpu': [],
   'worker-op': WORKER_OP_CODES,
+  'workbook-open': OPEN_MODES,
+  'open-work': OPEN_WORK_KEYS,
+  'synced-revision': [],
+  'replay-summary': [],
+  'write-attempt': [],
+  'write-stopped': [
+    ...SUPERVISOR_REFUSALS,
+    'uncertain',
+    'write-failed',
+    'write-capacity',
+    'cpu-budget',
+    'elapsed-budget',
+    'cpu-limit',
+    'memory-limit',
+  ],
+  'journal-effect': HISTORY_CODES.flatMap((h) => ['accepted-' + h, 'no-op-' + h]),
+  'writer-open': OPEN_MODES,
+  'writer-checkpoint': ['durable', 'failed'],
+  'save-meta': ['none', 'current', 'kept'],
+  'copy-delivery': [
+    'delivered',
+    'invalid',
+    'aborted',
+    'timeout',
+    'revoked',
+    'lease-lost',
+    'released',
+    'read',
+    'length',
+    'digest',
+    'consumed',
+    'concurrent',
+    'returned',
+  ],
+  'copy-release': ['released', 'failed'],
+  'replay-commands': REPLAY_MODES,
+  'journal-append': [],
+  'edit-receipt': RECEIPT_CODES,
+  'edit-history': HISTORY_CODES,
+  'save-copy': SAVE_COPY_CODES,
+  'writer-replay': REPLAY_MODES,
 });
 
 /**
@@ -251,6 +318,7 @@ export const KIND_VALUE: Readonly<Record<EventKind, ValueUnit>> = Object.freeze(
   'operation-begin': 'ms',
   /** The reply bytes of the operation. */
   'operation-end': 'bytes',
+  'operation-skipped': 'none',
   'worker-ready': 'none',
   retire: 'none',
   /** The workers whose reclamation a clean reap confirmed. */
@@ -281,16 +349,59 @@ export const KIND_VALUE: Readonly<Record<EventKind, ValueUnit>> = Object.freeze(
   'worker-cpu': 'micros',
   /** Work units for `work`, the dropped records for `dropped`, else 0. A 0 is measured. */
   'worker-op': 'count',
+  /** A worker completed and decoded an open of this mode. Its counts follow as `open-work`. */
+  'workbook-open': 'none',
+  /**
+   * One work count of the open just before it, named by the code: a count of items, or bytes for
+   * a key that ends in `Bytes`. A whole number, read outside the package data.
+   */
+  'open-work': 'count',
+  /**
+   * One durable journal frame of a write (`writer-trace.ts`), before its answer: the frame
+   * sequence, or null when the author cannot read it. A sequence is a count, never an identity.
+   */
+  'synced-revision': 'count',
+  'replay-summary': 'count',
+  'write-attempt': 'none',
+  'write-stopped': 'none',
+  'journal-effect': 'count',
+  'writer-open': 'count',
+  'writer-checkpoint': 'count',
+  'save-meta': 'bytes',
+  'copy-delivery': 'bytes',
+  'copy-release': 'none',
+  'replay-commands': 'count',
+  'journal-append': 'count',
+  /**
+   * The answer of one write: the receipt revision of a committed or duplicate answer, or the
+   * committed revision of a refusal. A revision is a count. A receipt key never crosses.
+   */
+  'edit-receipt': 'count',
+  /** The history effect of one committed answer, named by the code. */
+  'edit-history': 'none',
+  /** The end of one save: the revision of its header, or null when no header came back. */
+  'save-copy': 'count',
+  /** A writer open that replayed its journal: the revision that the replay reached. */
+  'writer-replay': 'count',
 });
 
 /**
- * The kinds whose value may be null: a supervisor job end carries no job CPU, and an operation
- * without its record has no elapsed time. A null value is unavailable, never zero.
+ * The kinds whose value may be null: a supervisor job end carries no job CPU, an operation
+ * without its record has no elapsed time, a journal frame of the harness has no sequence, and a
+ * save that got no header has no revision. A null value is unavailable, never zero.
  */
-export const VALUE_OPTIONAL: readonly EventKind[] = ['end', 'elapsed'];
+export const VALUE_OPTIONAL: readonly EventKind[] = [
+  'end',
+  'elapsed',
+  'journal-append',
+  'writer-checkpoint',
+  'save-copy',
+];
 
 /** The subject fields of an event. Each holds a run-local ordinal or null. */
 export const SUBJECT_FIELDS = [
+  'session',
+  'receipt',
   'job',
   'attempt',
   'worker',
@@ -303,6 +414,8 @@ export type SubjectField = (typeof SUBJECT_FIELDS)[number];
 
 /** The identity kind of each subject field. `related` names another job. */
 export const SUBJECT_KIND: Readonly<Record<SubjectField, IdentityKind>> = Object.freeze({
+  session: 'session',
+  receipt: 'request',
   job: 'job',
   attempt: 'attempt',
   worker: 'worker',
@@ -335,6 +448,7 @@ export const KIND_REQUIRES: Readonly<Record<EventKind, readonly SubjectField[]>>
   coalesce: ['job'],
   'operation-begin': ['operation', 'worker'],
   'operation-end': ['operation', 'worker'],
+  'operation-skipped': ['worker'],
   'worker-ready': ['worker'],
   retire: ['worker'],
   reclaim: [],
@@ -348,6 +462,24 @@ export const KIND_REQUIRES: Readonly<Record<EventKind, readonly SubjectField[]>>
   'pids-observed': ['worker'],
   'worker-cpu': ['worker'],
   'worker-op': ['operation'],
+  'workbook-open': ['worker'],
+  'open-work': ['worker'],
+  'synced-revision': [],
+  'replay-summary': [],
+  'write-attempt': ['action'],
+  'write-stopped': ['action'],
+  'journal-effect': ['action', 'session', 'receipt'],
+  'writer-open': ['worker', 'session'],
+  'writer-checkpoint': [],
+  'save-meta': ['action', 'session'],
+  'copy-delivery': ['action', 'session'],
+  'copy-release': ['action', 'session'],
+  'replay-commands': ['worker', 'session'],
+  'journal-append': [],
+  'edit-receipt': [],
+  'edit-history': [],
+  'save-copy': [],
+  'writer-replay': [],
 });
 
 /**
@@ -396,6 +528,22 @@ export const FINDING_CODES = [
   'owner-record-mismatch',
   'owner-record-missing',
   'retire-unmatched',
+  'open-work-incomplete',
+  'open-work-mismatch',
+  'receipt-revision-gap',
+  'attempt-mismatch',
+  'delivery-mismatch',
+  'checkpoint-mismatch',
+  'writer-open-mismatch',
+  'receipt-unjournaled',
+  'mutation-duplicated',
+  'append-unanswered',
+  'duplicate-unlinked',
+  'history-mismatch',
+  'save-revision-mismatch',
+  'replay-mismatch',
+  'loss-unrecovered',
+  'writer-source-mismatch',
   'count-overflow',
   'namespace-full',
   'findings-truncated',

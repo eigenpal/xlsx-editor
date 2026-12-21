@@ -20,7 +20,11 @@ export type Preparation =
   | (Extract<WriteResult, { ok: false }> & { readonly started: boolean });
 
 export interface PreparePort {
-  submit(command: SupervisorCommand<'write'>, content: string): SubmitResult;
+  submit(
+    command: SupervisorCommand<'write'>,
+    content: string,
+    observation?: { job: number | null }
+  ): SubmitResult;
   cancel(session: number, request: number): void;
 }
 
@@ -39,7 +43,8 @@ export async function prepareWrite(
   port: PreparePort,
   input: WriteRequest,
   revision: number,
-  active: () => boolean
+  active: () => boolean,
+  observation?: { job: number | null }
 ): Promise<Preparation> {
   const { tenant, workbook, session, request, signal, bytes, checkExecution } = input;
   const content = createHash('sha256').update(bytes).digest('hex');
@@ -71,7 +76,8 @@ export async function prepareWrite(
         return true;
       },
     },
-    content
+    content,
+    observation
   );
   if (!submit.ok) {
     return {

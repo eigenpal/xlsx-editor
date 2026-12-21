@@ -15,7 +15,12 @@ import type { TransportClock } from '../transport/clock';
 import { isRevision } from '../workbook/protocol';
 import { SAVE_HEADER_BYTES } from '../workbook-wire/save';
 import { isPositiveId } from './codes';
-import { deliverCopy } from './save-delivery';
+import { deliverCopy, type DeliveryObservation } from './save-delivery';
+
+export interface SaveObservation {
+  writer: number | null;
+  observe(result: DeliveryObservation): void;
+}
 import { saveOperation, type SavePort } from './save-operation';
 import type { SaveRequest, SaveResult } from './save-types';
 import type { Resident } from './supervisor-types';
@@ -118,12 +123,17 @@ export class SaveCoordinator {
     else await Promise.all(Array.from(this.#pending.values(), (j) => j.stopped));
   }
 
-  async save(raw: SaveRequest, editing: (session: number) => boolean): Promise<SaveResult> {
+  async save(
+    raw: SaveRequest,
+    editing: (session: number) => boolean,
+    observation?: SaveObservation
+  ): Promise<SaveResult> {
     const abort = new AbortController();
     const input = snapshot(raw, abort.signal);
     if (!input) return invalid;
     const port = this.#p;
     const { session, kind, unattended, maxOutputBytes, signal } = input;
+    if (observation) observation.writer = port.storage.observations(session)?.ordinal ?? null;
     if (port.sealed()) return { ok: false, reason: 'closed' };
     if (signal.aborted) return aborted;
     if (
@@ -169,7 +179,7 @@ export class SaveCoordinator {
       }
     };
     try {
-      const result = await this.#execute(input, resident, ended);
+      const result = await this.#execute(input, resident, ended, observation);
       if (!result.ok) return result;
       if (signal.aborted || port.closing(session) || port.sealed()) {
         await result.delivery.release();
@@ -193,7 +203,8 @@ export class SaveCoordinator {
   async #execute(
     input: SaveRequest,
     resident: Resident,
-    ended: () => Promise<void>
+    ended: () => Promise<void>,
+    observation?: SaveObservation
   ): Promise<SaveResult> {
     const port = this.#p;
     const { session, revision, signal } = input;
@@ -259,6 +270,7 @@ export class SaveCoordinator {
             timeoutMs: limits.admission.jobElapsedMs,
             allowed: () => live() && gateAllows(input.checkDelivery) && live(),
             ended,
+            ...(observation && { observed: observation.observe }),
           });
           published = true;
           return { ok: true, header, delivery };

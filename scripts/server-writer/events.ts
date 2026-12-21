@@ -36,6 +36,23 @@ export interface WriterActivations {
 const isPositive = (v: unknown): v is number =>
   typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
 
+// The general study counts operations. The exact sequence below checks all
+// writer events, including the attempt that could not start a worker job.
+const WRITER_KINDS = [
+  'writer-attempt',
+  'writer-stopped',
+  'writer-answered',
+  'journal-appended',
+  'writer-replayed',
+  'save-ended',
+  'delivery-ended',
+] as const satisfies readonly SupervisorEvent['kind'][];
+type WriterKind = (typeof WRITER_KINDS)[number];
+
+export function generalEvent(event: SupervisorEvent): boolean {
+  return !WRITER_KINDS.some((kind) => event.kind === kind);
+}
+
 /** Pair the events of one case. Pure; reads only the contract fields of each event. */
 export function summarizeWriterActivations(events: readonly SupervisorEvent[]): WriterActivations {
   let faults = 0;
@@ -49,7 +66,7 @@ export function summarizeWriterActivations(events: readonly SupervisorEvent[]): 
     const r = e as unknown as Record<string, unknown>;
     const w = r.worker;
     const confirm = r.command === 'confirm';
-    if (!confirm) others.push(e);
+    if (!confirm && generalEvent(e)) others.push(e);
     if (r.kind === 'worker-ready' && isPositive(w)) ready.add(w);
     if (r.kind === 'worker-retired' && isPositive(w)) ready.delete(w);
     if (r.kind === 'operation-began') {
@@ -112,8 +129,11 @@ export interface ExpectedEvent {
     | 'job-ended'
     | 'workbook-opened'
     | 'worker-ready'
-    | 'worker-retired';
-  /** The worker in launch order (1 for the cold open), or null for a job end. */
+    | 'worker-retired'
+    | WriterKind;
+  /** Exact writer fields from the workload, independent of the recorded events. */
+  readonly fields?: Readonly<Record<string, string | number | boolean | null>>;
+  /** The worker in launch order (1 for the cold open), or null without a worker. */
   readonly worker: number | null;
   /** The command of an operation event. */
   readonly command?: 'open' | 'write' | 'confirm' | 'view' | 'save';
@@ -136,6 +156,12 @@ const CLOSED: readonly string[] = Object.freeze(['close']);
 export function expectedEvents(id: WriterCaseId): readonly ExpectedEvent[] {
   const out: ExpectedEvent[] = [];
   let worker = 1;
+  let writer = 0;
+  let action = 0;
+  let revision = 1;
+  let saves = 0;
+  let answers = 0;
+  const refused = ['request-reused', 'stale-revision', 'store-refused'];
   const operation = (command: 'open' | 'write' | 'confirm' | 'view' | 'save') => {
     out.push({ kind: 'operation-began', worker, command });
     out.push({ kind: 'operation-ended', worker, command });
@@ -143,23 +169,115 @@ export function expectedEvents(id: WriterCaseId): readonly ExpectedEvent[] {
   };
   const open = (mode: 'new' | 'recover') => {
     operation('open');
-    out.push({ kind: 'workbook-opened', worker, mode });
+    if (mode === 'new') {
+      writer++;
+      revision = 1;
+    }
+    out.push({ kind: 'workbook-opened', worker, mode, fields: { writer, revision } });
+    if (mode === 'recover')
+      out.push({
+        kind: 'writer-replayed',
+        worker,
+        fields: { mode, writer, revision, commands: revision - 1 },
+      });
     out.push({ kind: 'worker-ready', worker });
   };
   open('new');
   for (const step of OPERATION_PLAN[id]) {
     if (step === 'loss') {
       out.push({ kind: 'worker-retired', worker, causes: LOST });
+      action++;
+      out.push({ kind: 'writer-attempt', worker: null, fields: { writer, action, worker: null } });
+      out.push({
+        kind: 'writer-stopped',
+        worker: null,
+        fields: { writer, action, reason: 'not-resident', job: null },
+      });
       worker++;
       open('recover');
     } else if (step === 'reopen') {
       out.push({ kind: 'worker-retired', worker, causes: CLOSED });
       worker++;
       open('new');
-    } else if (step === 'view' || step === 'save') operation(step);
-    else {
+    } else if (step === 'view') operation(step);
+    else if (step === 'save') {
+      operation(step);
+      action++;
+      saves++;
+      if (id === 'save-stale' && saves === 1) {
+        out.push({
+          kind: 'save-ended',
+          worker: null,
+          fields: {
+            writer,
+            action,
+            outcome: 'calculation-required',
+            revision: null,
+            caches: null,
+            bytes: null,
+          },
+        });
+      } else {
+        out.push({
+          kind: 'save-ended',
+          worker: null,
+          fields: {
+            writer,
+            action,
+            outcome: 'saved',
+            revision,
+            caches: revision === 1 ? 'none' : 'kept',
+          },
+        });
+        out.push({
+          kind: 'delivery-ended',
+          worker: null,
+          fields: { writer, action, outcome: 'delivered', released: true },
+        });
+      }
+    } else {
+      action++;
+      out.push({ kind: 'writer-attempt', worker, fields: { writer, action } });
       operation('write');
-      if (step === 'commit') operation('confirm');
+      if (step === 'commit') {
+        const command = revision === 1 ? 'edit' : revision === 2 ? 'undo' : 'redo';
+        revision++;
+        const effect = {
+          writer,
+          action,
+          origin: action,
+          revision,
+          command,
+          history: command === 'edit' ? 'added' : 'moved',
+          outcome: 'accepted',
+        };
+        out.push({ kind: 'journal-appended', worker, fields: effect });
+        operation('confirm');
+        out.push({
+          kind: 'writer-answered',
+          worker,
+          fields: { ...effect, answer: 'committed', code: 'none' },
+        });
+      } else {
+        // Only the first retry reuses the first edit. The remaining requests
+        // in the receipt exercise have distinct reasons for refusal.
+        const first = answers++ === 0;
+        out.push({
+          kind: 'writer-answered',
+          worker,
+          fields: {
+            writer,
+            action,
+            revision,
+            origin: first ? 1 : null,
+            command: first ? 'edit' : 'none',
+            answer: first ? 'duplicate' : 'refused',
+            outcome: 'none',
+            history: 'none',
+            code: first ? 'none' : refused[answers - 2]!,
+          },
+        });
+      }
     }
   }
   out.push({ kind: 'worker-retired', worker, causes: CLOSED });
@@ -183,6 +301,8 @@ export function sequenceFaults(id: WriterCaseId, events: readonly SupervisorEven
   let lastAt = 0;
   let lastOp = 0;
   let lastJob = 0;
+  let sequence = 0;
+  let copyBytes: number | null = null;
   let endedJob: number | null = null;
   let running: { op: number; job: number } | null = null;
   const workers = new Map<number, unknown>();
@@ -204,7 +324,29 @@ export function sequenceFaults(id: WriterCaseId, events: readonly SupervisorEven
         }
       } else ok &&= r.worker === known;
     }
+    if (t.fields) for (const [key, value] of Object.entries(t.fields)) ok &&= r[key] === value;
     switch (t.kind) {
+      case 'journal-appended':
+        ok &&=
+          r.job === lastJob &&
+          isPositive(r.bytes) &&
+          isPositive(r.sequence) &&
+          (sequence === 0 || r.sequence === sequence + 1);
+        if (isPositive(r.sequence)) sequence = r.sequence;
+        break;
+      case 'writer-answered':
+        ok &&= r.job === lastJob;
+        break;
+      case 'save-ended':
+        if (t.fields?.outcome === 'saved') {
+          ok &&= isPositive(r.bytes);
+          copyBytes = isPositive(r.bytes) ? r.bytes : null;
+        }
+        break;
+      case 'delivery-ended':
+        ok &&= copyBytes !== null && r.bytes === copyBytes;
+        copyBytes = null;
+        break;
       case 'operation-began': {
         const maintenance = t.command === 'open' || t.command === 'confirm';
         const job = r.job;

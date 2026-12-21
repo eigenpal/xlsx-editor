@@ -19,7 +19,12 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * - `view` checks a read and builds its fixed body; `check` decodes the held page against its
  *   query before admission decides, and a page that fails ends the job `failed`.
  */
-import type { CheckpointOutcome, CheckpointRecord, LaunchContext } from '../residency/hooks';
+import type {
+  CheckpointContext,
+  CheckpointOutcome,
+  CheckpointRecord,
+  LaunchContext,
+} from '../residency/hooks';
 import type { ResidencyReason } from '../residency/types';
 import type { JournalStorage } from '../journal/storage';
 import type { WriterStorage } from './writer-storage';
@@ -621,6 +626,10 @@ export class WorkbookSessions {
     resident.lastRevision = summary.revision;
     this.#d.telemetry.emit({
       kind: 'workbook-opened',
+      ...(writer && {
+        writer: this.#writers?.observations(resident.session)?.ordinal,
+        revision: summary.revision,
+      }),
       atMs: this.#d.clock.now(),
       worker: resident.worker,
       mode,
@@ -630,6 +639,17 @@ export class WorkbookSessions {
           OPEN_FRAME_BYTES + work.compressedBytes + work.expandedBytes + work.peakXmlDecodeBytes,
       }),
     });
+    // A writer that restored or recovered replayed its journal to this revision.
+    if (writer && mode !== 'new')
+      this.#d.telemetry.emit({
+        kind: 'writer-replayed',
+        writer: this.#writers?.observations(resident.session)?.ordinal ?? null,
+        atMs: this.#d.clock.now(),
+        worker: resident.worker,
+        mode,
+        revision: summary.revision,
+        commands: writer.replayInfo().replay.commands,
+      });
     return true;
   }
 
@@ -662,6 +682,31 @@ export class WorkbookSessions {
     const prefix = `${owner.tenant}:${owner.workbook === undefined ? '' : `${owner.workbook}:`}`;
     for (const key of this.#firstLoads.keys()) if (key.startsWith(prefix)) return true;
     return false;
+  }
+
+  /** One checkpoint outcome, paired with the storage owner and the current writer. */
+  async checkpointSession(
+    context: CheckpointContext,
+    resident: Resident | undefined,
+    deps: (resident: Resident) => MaintenanceDeps
+  ): Promise<CheckpointOutcome> {
+    let outcome: CheckpointOutcome = { kind: 'failed' };
+    if (resident?.state === 'live' && resident.runner !== null) {
+      outcome =
+        (this.#writers ? await this.#writers.checkpoint(context) : this.checkpoint(resident)) ??
+        (await maintenance.checkpoint(deps(resident), context));
+    }
+    const durable = outcome.kind === 'durable';
+    this.#d.telemetry.add(durable ? 'checkpointsDurable' : 'checkpointsFailed');
+    this.#d.telemetry.emit({
+      kind: 'checkpoint-ended',
+      atMs: this.#d.clock.now(),
+      writer: this.#writers?.observations(context.session)?.ordinal ?? null,
+      worker: resident?.worker ?? null,
+      outcome: durable ? 'durable' : 'failed',
+      revision: durable ? (resident?.summary?.revision ?? null) : null,
+    });
+    return outcome;
   }
 
   /** The durable state of a workbook session, or `null` for an `opaque` one. */

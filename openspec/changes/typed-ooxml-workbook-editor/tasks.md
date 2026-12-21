@@ -64,7 +64,9 @@
 - [x] 7.7 Add the support matrix data in `docs/site/data/` with its evidence, and the CI check that ties it to the save-verified records of design D5a.
 - [x] 7.7a Add the `edit` and `view` modes of the editor: refusals with `view-mode`, the toolbar state, the adapter `mode` prop, and their tests.
 - [x] 7.7b Enforce sheet protection (`x:sheetProtection`): refusals with `locked` in the store, the toolbar state and the protection notice, the snapshot `protection` and `activeCellLocked`, and their tests.
-- [ ] 7.8 Stop for hands-on feedback on core editing. Record and resolve the blocking findings. The collaboration change starts only after this checkpoint.
+- [x] 7.8 Stop for hands-on feedback on core editing. Record and resolve the blocking findings. The collaboration change starts only after this checkpoint.
+
+The delegated browser check covered both adapters. It included cell entry, formatting, refusal, undo, redo, save and reopen. It found a blocking error when a click followed a commit before the next screen update. The next edit went to the cell that Enter or Tab selected. The editor now selects the cell visible under the pointer. The [regression cases](../../../packages/core/src/editor/__tests__/press-after-commit.test.ts) cover row growth, scrolling, text undo and surface changes.
 
 ## 8. Adapters and documentation
 

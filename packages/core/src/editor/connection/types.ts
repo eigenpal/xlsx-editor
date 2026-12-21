@@ -360,6 +360,23 @@ export type ConnectionPhase =
   | 'failed'
   | 'disposed';
 
+/** The message of the visible worksheet while the editor follows a writer. @internal */
+export type ConnectionNotice =
+  | 'waiting'
+  | 'stale'
+  | 'calculating'
+  | 'receiving'
+  | 'unconfirmed'
+  | 'visible'
+  | 'current'
+  | 'incomplete'
+  | 'error'
+  | 'cancelled'
+  | 'failed'
+  | 'offline'
+  | 'unauthorized'
+  | 'retry';
+
 /** The state of the view that the editor shows. */
 export type ViewState = 'none' | 'loading' | 'current' | 'stale' | 'failed';
 

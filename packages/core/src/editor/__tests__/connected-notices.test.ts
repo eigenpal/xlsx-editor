@@ -1,0 +1,191 @@
+import { afterEach, expect, test } from 'bun:test';
+import { buildXlsx, c, row } from '../../../../../scripts/fixtures/builder.ts';
+import { flushEditor } from './flush-editor';
+import { mountConnected } from './connected-mount';
+import { connectEditor, type ClientMessage, type XlsxEditorInstance } from '../index';
+import type { CalculationState, ConnectionNotice } from '../connection/types';
+import { statusSlice, statusView } from '../chrome-status';
+import { GEN, ManualScheduler, opened, page, receipt } from '../connection/__tests__/harness';
+
+const book = buildXlsx({
+  sheets: [{ name: 'Items', rows: row(1, [c('A1', 2), c('B1', 10, { f: 'A1*5' })]) }],
+});
+const editors: XlsxEditorInstance[] = [];
+afterEach(() => {
+  for (const editor of editors.splice(0)) editor.destroy();
+});
+
+async function session(bytes = book) {
+  const { viewer, scroller, win } = await mountConnected(editors, bytes);
+  const sent: ClientMessage[] = [];
+  const result = connectEditor(viewer, {
+    transport: { send: (message) => sent.push(message) },
+    scheduler: new ManualScheduler(),
+  });
+  if (!result.ok) throw Error(result.code);
+  const { connection: conn } = result;
+  conn.receive(opened(1));
+  conn.setView('Items', { top: 0, left: 0, bottom: 3, right: 3 });
+  const run = (state: CalculationState, runId = 1, revision = 1) =>
+    conn.receive({ kind: 'calculation', generation: GEN, revision, runId, state });
+  const viewId = () => sent.filter((m) => m.kind === 'view').at(-1)!.viewId;
+  const notice = (code: ConnectionNotice | undefined, tone?: 'error' | 'info' | 'success') => {
+    const snap = viewer.snapshot();
+    expect(snap.connectionNotice).toBe(code);
+    const strip = statusView(statusSlice(snap), false, (key) => 'local:' + key);
+    if (strip.kind !== 'strip') throw Error('missing status');
+    const first = strip.notices[0]!;
+    if (!code) {
+      expect(first.on).toBe(snap.stale);
+      expect(first.tone).toBeUndefined();
+      return;
+    }
+    expect(first.on).toBe(true);
+    expect(first.tone).toBe(tone);
+    expect(first.text).toBe('local:status.connection.' + code + '.text');
+    expect(first.brief).toBe('local:status.connection.' + code + '.short');
+  };
+  return { viewer, conn, run, notice, viewId, scroller, win };
+}
+
+test('the translated notice follows the edit, receipt, calculation and matching result page', async () => {
+  const { viewer, conn, run, notice, viewId } = await session();
+  notice(undefined);
+  viewer.enterValue('4', { row: 0, col: 0 });
+  notice('waiting', 'info');
+  conn.receive(receipt(1, 1));
+  notice('stale');
+  run('queued', 1, 2);
+  notice('calculating', 'info');
+  run('calculating', 1, 2);
+  notice('calculating', 'info');
+  const old = viewId();
+  run('current', 1, 2);
+  notice('receiving', 'info');
+  const values = [
+    { row: 0, col: 1, state: 'current' as const, valueKind: 'number' as const, text: '20' },
+  ];
+  conn.receive(page(old, 2, 1, 0, true, values));
+  notice('receiving', 'info');
+  conn.receive(page(viewId(), 2, 1, 0, true, values));
+  notice('current', 'success');
+  expect(viewer.snapshot().stale).toBe(false);
+  conn.setView('Items', { top: 499999, bottom: 500001, left: 0, right: 3 });
+  notice('receiving', 'info');
+  conn.receive(page(viewId(), 2, 1, 0, true));
+  notice('visible', 'info');
+  expect(viewer.snapshot().stale).toBe(true);
+  conn.channelDown();
+  notice('offline');
+  conn.disconnect();
+  notice(undefined);
+  expect(viewer.snapshot().resultsWithheld).toBeUndefined();
+  expect(viewer.snapshot().stale).toBe(true);
+});
+
+test('a later run can be cancelled or fail and a partial page cannot prove the whole sheet', async () => {
+  const { conn, run, notice, viewId } = await session();
+  run('current');
+  conn.receive(page(viewId(), 1, 1, 0, true, [{ row: 0, col: 1, state: 'stale', text: '' }]));
+  notice('incomplete');
+  run('current', 2);
+  conn.receive(
+    page(viewId(), 1, 2, 0, true, [
+      { row: 0, col: 1, state: 'current', valueKind: 'error', text: '#DIV/0!' },
+    ])
+  );
+  notice('error', 'error');
+  run('queued', 3);
+  run('cancelled', 3);
+  notice('cancelled');
+  run('failed', 4);
+  notice('failed', 'error');
+  run('unsupported', 5);
+  notice('incomplete');
+  conn.receive({ kind: 'denied', code: 'revoked' });
+  notice('unauthorized', 'error');
+});
+
+test('an edit awaiting a reply cannot mask authorization loss or a request to resync', async () => {
+  const { conn, viewer, notice } = await session();
+  viewer.enterValue('4', { row: 0, col: 0 });
+  conn.receive({ kind: 'refused', generation: GEN, requestId: 1, code: 'closed', revision: 1 });
+  notice('retry');
+  conn.receive({ kind: 'denied', code: 'expired' });
+  notice('unauthorized', 'error');
+});
+
+for (const scope of ['book', 'sheet'])
+  for (const reason of ['offline', 'denied']) {
+    test('stored values keep the ' + scope + ' warning when ' + reason, async () => {
+      // x:calcPr (CT_CalcPr, 18.2.2) and x:sheetCalcPr (CT_SheetCalcPr, 18.3.1.79)
+      // can mark the stored x:v of a formula cell for recalculation on load.
+      const flag = 'fullCalcOnLoad="1"';
+      const { viewer, conn, scroller, notice } = await session(
+        buildXlsx({
+          calcPr: scope === 'book' ? 'calcMode="manual" ' + flag : 'calcMode="manual"',
+          sheets: [
+            {
+              name: 'Items',
+              rows: row(1, [c('A1', 4), c('B1', 10, { f: 'A1*5' })]),
+              ...(scope === 'sheet' ? { calcPr: flag } : {}),
+            },
+          ],
+        })
+      );
+      if (reason === 'offline') conn.channelDown();
+      else conn.receive({ kind: 'denied', code: 'revoked' });
+      flushEditor(viewer);
+      if (reason === 'offline') notice('offline');
+      else notice('unauthorized', 'error');
+      expect(scroller.querySelector('[data-cell="B1"]')?.textContent).toContain('10');
+      const strip = statusView(statusSlice(viewer.snapshot()), false, (key) => key);
+      if (strip.kind !== 'strip') throw Error('missing status');
+      expect(strip.notices.filter((n) => n.on).map((n) => n.text)).toContain('status.stale');
+    });
+  }
+for (const replaceFormula of [true, false])
+  test(
+    'no calculation notice on a sheet without formulas, after replacement = ' + replaceFormula,
+    async () => {
+      const { viewer, conn, notice, viewId, run } = await session(
+        replaceFormula
+          ? book
+          : buildXlsx({ sheets: [{ name: 'Items', rows: row(1, [c('A1', 2)]) }] })
+      );
+      expect(viewer.enterValue('6', { row: 0, col: 1 }).ok).toBe(true);
+      notice('waiting', 'info');
+      conn.receive(receipt(1, 1));
+      expect(viewer.snapshot().stale).toBe(false);
+      notice(undefined);
+      run('current', 1, 2);
+      conn.receive(page(viewId(), 2, 1, 0, true));
+      notice(undefined);
+    }
+  );
+for (const sameFrame of [true, false])
+  test(
+    'a taller status strip keeps the draft visible when the receipt and resize share a frame = ' +
+      sameFrame,
+    async () => {
+      const { viewer, scroller, win, conn } = await session();
+      let height = 522;
+      Object.defineProperty(scroller, 'clientHeight', { get: () => height });
+      flushEditor(viewer);
+      expect(viewer.enterValue('4', { row: 0, col: 0 }).ok).toBe(true);
+      viewer.select({ row: 25, col: 2 });
+      flushEditor(viewer);
+      viewer.beginEdit('7');
+      flushEditor(viewer);
+      const active = () =>
+        parseFloat(scroller.querySelector<HTMLElement>('.xlsx-active-cell')?.style.height ?? '0');
+      expect(active()).toBeCloseTo(20);
+      conn.receive(receipt(1, 1));
+      if (!sameFrame) flushEditor(viewer);
+      height = 504;
+      win.dispatchEvent(new win.Event('resize'));
+      flushEditor(viewer);
+      expect(active()).toBeCloseTo(20);
+      expect(viewer.snapshot().editText).toBe('7');
+    }
+  );

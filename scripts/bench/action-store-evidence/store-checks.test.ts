@@ -1,4 +1,4 @@
-// The store evidence (change `workbook-action-performance`, tasks 1.2, 1.3 and 2.2): every
+// The store evidence (change `workbook-action-performance`, tasks 1.2, 1.3, 2.2 and 2.3): every
 // consumer at the covered functions, of the store and of the layout, has a verified check with
 // its calls and a fault control,
 // and the verifier refuses a missing record, an unverified outcome, a missing call, a check
@@ -24,6 +24,10 @@ import {
   type StoreCase,
   type StoreCheck,
 } from './store-checks.ts';
+import { GEOMETRY_WINDOW, geometryCases, type GeometryWindow } from './geometry-checks.ts';
+import type { Call } from './kit.ts';
+import { buildXlsx } from '../../fixtures/builder.ts';
+import { readXlsx } from '../../../packages/core/src/store/package/package.ts';
 
 const ROOT = join(import.meta.dir, '../../..');
 const IDS = Object.keys(STORE_CONSUMERS);
@@ -154,6 +158,52 @@ describe('the input digest covers the executed calls', () => {
       const after = withPart(withPart(before!, sheetOf(edited!)), edited!.parts.get(styles)!);
       return call('touchedPartViolation', touchedPartViolation)(before!, after, [name]);
     });
+  });
+
+  test('another window of a geometry layout with the same result, or another profile', () => {
+    const before = storeChecks(geometryCases());
+    // A larger window, scrolled: the first rows keep their sizes, and the digest changes.
+    const view = { width: 800, height: 400, scrollX: 120, scrollY: 160 };
+    const moved = storeChecks(geometryCases({ ...GEOMETRY_WINDOW, view }));
+    expect(moved.length).toBe(before.length);
+    for (const [i, r] of moved.entries()) {
+      expect({ check: r.check, actual: r.actual }).toEqual({
+        check: before[i]!.check,
+        actual: before[i]!.actual,
+      });
+      expect(r.actual).toBe(r.expected);
+      expect(r.inputDigest).not.toBe(before[i]!.inputDigest);
+    }
+    // Another profile is another input: the digest changes, and the sizes snap to its pixels,
+    // so the records are not verified.
+    const profile = { ...GEOMETRY_WINDOW.profile, pixelsPerInch: 144 };
+    for (const [i, r] of storeChecks(geometryCases({ ...GEOMETRY_WINDOW, profile })).entries()) {
+      expect(r.inputDigest).not.toBe(before[i]!.inputDigest);
+      expect(r.actual).not.toBe(r.expected);
+    }
+    // Another measurer identity is refused, so no record can claim the fixed one.
+    const other = { ...GEOMETRY_WINDOW, measurer: 'other' } as unknown as GeometryWindow;
+    for (const r of storeChecks(geometryCases(other))) expect(r.actual).toBe('error');
+  });
+
+  test('each layout call of a geometry check passes its window as arguments', () => {
+    const view = { width: 640, height: 320, scrollX: 40, scrollY: 80 };
+    const w: GeometryWindow = { ...GEOMETRY_WINDOW, view };
+    for (const k of geometryCases(w)) {
+      const read = readXlsx(buildXlsx(k.books[0]!));
+      if (!read.ok) throw new Error('the check workbook did not read');
+      const layouts: unknown[][] = [];
+      const call: Call = (name, fn) => {
+        return (...args) => {
+          if (name.startsWith('layout')) layouts.push(args.slice(-4));
+          return fn(...args);
+        };
+      };
+      k.run([read.pkg], call);
+      // The cold check lays out once; each edit check lays out before and after its edit.
+      expect(layouts.length).toBe(k.check === 'layout.geometry.cold' ? 1 : 2);
+      for (const args of layouts) expect(args).toEqual([w.sheet, view, w.profile, w.measurer]);
+    }
   });
 
   test('an argument without a known origin fails the check', () => {

@@ -129,6 +129,21 @@ const work = {
   /** `withChild` (`store/store/tree-edit.ts`): the child lists copied and the nodes they hold. */
   childListCopies: 0,
   childNodesCopied: 0,
+  /**
+   * The row axis of the layout geometry (`layout/sheet-layout.ts`): the full builds, which read
+   * every row of the sheet, the derivations from a row delta, which read only the changed rows,
+   * and the full builds that had a delta but could not prove a derivation (`rowAxisFallbacks`).
+   */
+  rowAxisBuilds: 0,
+  rowAxisDeltas: 0,
+  rowAxisFallbacks: 0,
+  /**
+   * `axisWithSizes` (`layout/axis.ts`): the blocks that a derivation rebuilt, the segments that
+   * they hold, and the block references of the new axis. Every other block is shared.
+   */
+  rowAxisBlocksCopied: 0,
+  rowAxisSegmentsCopied: 0,
+  rowAxisReferencesCopied: 0,
 };
 
 /** The name of one work counter. */

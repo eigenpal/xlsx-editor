@@ -259,8 +259,10 @@ describe('a derived sheet index', () => {
     });
     expect(b).toEqual(a);
     // The copied slots grow only with the occupied slots of the path: 4 nodes of 32 at most.
+    // The measured slots of the two paths are pinned (task 2.4): a fuller node shows here.
     expect(s1).toBeLessThanOrEqual(128);
     expect(s2).toBeLessThanOrEqual(128);
+    expect([s1, s2]).toEqual([37, 69]);
   });
 
   test('a removal and a shrink move the bounds back; an insert moves them out', () => {

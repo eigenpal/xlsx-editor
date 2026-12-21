@@ -16,6 +16,12 @@
 // commit checks the edited worksheet again and reuses the verdict of every other worksheet
 // (`structureSheetReuses`). The window layout counters of a commit are about three times those
 // of a selection move. The other cases start from the grid pins and list each difference.
+// The layout derives the row axis of each commit, undo and redo from the changed row (task 2.3,
+// `rowAxisDeltas`): it measures the changed row or reads its cached height, and reads no other
+// row. A changed row that keeps its size copies no block of the axis. An open and the first
+// switch to a sheet build the axis in full (`rowAxisBuilds`). The `master` commit writes
+// `x:sheetData` twice in one transaction, so its row delta starts from a revision that no
+// layout read, and the axis is built in full (`rowAxisFallbacks`, reason `no-previous-axis`).
 // The formula scan visits eight surrounding elements, then the row and three pairs of
 // cell and value elements for each data row. The layout variant adds 30 pairs, a drawing,
 // 21 merge elements and three rule elements. The scan skips text inside inline strings.
@@ -29,6 +35,7 @@ export type CasePins = Partial<Record<ActionName, Partial<ActionWork>>>;
 export const GRID_500: CasePins = {
   open: {
     rowsMeasured: 500,
+    rowAxisBuilds: 1,
     sheetIndexes: 1,
     cellsIndexed: 1500,
     layoutLooked: 123,
@@ -52,7 +59,7 @@ export const GRID_500: CasePins = {
   },
   commit: {
     rowsMeasured: 1,
-    rowsCached: 499,
+    rowAxisDeltas: 1,
     layoutLooked: 380,
     layoutResolved: 380,
     layoutSearches: 240,
@@ -89,7 +96,7 @@ export const GRID_500: CasePins = {
   },
   commitText: {
     rowsMeasured: 1,
-    rowsCached: 499,
+    rowAxisDeltas: 1,
     layoutLooked: 363,
     layoutResolved: 360,
     layoutSearches: 240,
@@ -135,7 +142,8 @@ export const GRID_500: CasePins = {
     layoutRuleChecks: 120,
   },
   undo: {
-    rowsCached: 500,
+    rowsCached: 1,
+    rowAxisDeltas: 1,
     layoutLooked: 122,
     layoutResolved: 120,
     layoutSearches: 80,
@@ -171,7 +179,8 @@ export const GRID_500: CasePins = {
     columnSetCells: 6,
   },
   redo: {
-    rowsCached: 500,
+    rowsCached: 1,
+    rowAxisDeltas: 1,
     layoutLooked: 121,
     layoutResolved: 120,
     layoutSearches: 80,
@@ -224,7 +233,6 @@ export const GRID_2000: CasePins = {
   },
   commit: {
     ...GRID_500.commit,
-    rowsCached: 1999,
     cellsIndexed: 0,
     layoutSearchSteps: 480,
     sheetFactsVisits: 0,
@@ -235,7 +243,6 @@ export const GRID_2000: CasePins = {
   },
   commitText: {
     ...GRID_500.commitText,
-    rowsCached: 1999,
     cellsIndexed: 0,
     layoutSearchSteps: 480,
     sheetFactsVisits: 0,
@@ -250,7 +257,6 @@ export const GRID_2000: CasePins = {
   },
   undo: {
     ...GRID_500.undo,
-    rowsCached: 2000,
     cellsIndexed: 0,
     layoutSearchSteps: 160,
     sheetFactsVisits: 0,
@@ -261,7 +267,6 @@ export const GRID_2000: CasePins = {
   },
   redo: {
     ...GRID_500.redo,
-    rowsCached: 2000,
     cellsIndexed: 0,
     layoutSearchSteps: 160,
     sheetFactsVisits: 0,
@@ -410,6 +415,8 @@ export const FORMULAS: CasePins = {
     columnSetBuilds: 1,
     columnSetCells: 2502,
     touchedDeltaMisses: 1,
+    rowAxisBuilds: 1,
+    rowAxisFallbacks: 1,
   },
 };
 
@@ -434,8 +441,6 @@ export const LAYOUT: CasePins = {
   },
   commit: {
     ...GRID_500.commit,
-    rowsMeasured: 10,
-    rowsCached: 490,
     cellsIndexed: 0,
     layoutLooked: 332,
     layoutResolved: 326,
@@ -456,8 +461,6 @@ export const LAYOUT: CasePins = {
   },
   commitText: {
     ...GRID_500.commitText,
-    rowsMeasured: 11,
-    rowsCached: 489,
     cellsIndexed: 0,
     layoutLooked: 315,
     layoutResolved: 306,
@@ -484,8 +487,6 @@ export const LAYOUT: CasePins = {
   },
   undo: {
     ...GRID_500.undo,
-    rowsMeasured: 10,
-    rowsCached: 490,
     cellsIndexed: 0,
     layoutLooked: 106,
     layoutResolved: 102,
@@ -501,8 +502,6 @@ export const LAYOUT: CasePins = {
   },
   redo: {
     ...GRID_500.redo,
-    rowsMeasured: 10,
-    rowsCached: 490,
     cellsIndexed: 0,
     layoutLooked: 105,
     layoutResolved: 102,
@@ -562,6 +561,7 @@ export const SHEETS: CasePins = {
     structureSheetVisits: 10,
     columnSetBuilds: 1,
     columnSetCells: 50,
+    rowAxisBuilds: 1,
   },
   switchBack: {
     layoutLooked: 121,

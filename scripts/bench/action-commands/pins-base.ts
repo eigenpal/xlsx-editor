@@ -10,6 +10,7 @@ export type CommandPins = Partial<Record<CommandName, Partial<ActionWork>>>;
 export const FORMULAS_500: CommandPins = {
   open: {
     rowsMeasured: 500,
+    rowAxisBuilds: 1,
     sheetIndexes: 2,
     cellsIndexed: 2050,
     layoutLooked: 163,
@@ -33,7 +34,7 @@ export const FORMULAS_500: CommandPins = {
   },
   staleCommit: {
     rowsMeasured: 1,
-    rowsCached: 499,
+    rowAxisDeltas: 1,
     layoutLooked: 500,
     layoutResolved: 500,
     layoutSearches: 240,
@@ -71,7 +72,7 @@ export const FORMULAS_500: CommandPins = {
   },
   formulaInsert: {
     rowsMeasured: 1,
-    rowsCached: 499,
+    rowAxisDeltas: 1,
     layoutLooked: 166,
     layoutResolved: 166,
     layoutSearches: 80,
@@ -107,7 +108,8 @@ export const FORMULAS_500: CommandPins = {
     formulaScanElements: 14,
   },
   formulaUndo: {
-    rowsCached: 500,
+    rowsCached: 1,
+    rowAxisDeltas: 1,
     layoutLooked: 162,
     layoutResolved: 160,
     layoutSearches: 80,
@@ -143,7 +145,8 @@ export const FORMULAS_500: CommandPins = {
     formulaScanElements: 14,
   },
   formulaRedo: {
-    rowsCached: 500,
+    rowsCached: 1,
+    rowAxisDeltas: 1,
     layoutLooked: 163,
     layoutResolved: 163,
     layoutSearches: 80,
@@ -180,7 +183,7 @@ export const FORMULAS_500: CommandPins = {
   },
   textInsert: {
     rowsMeasured: 1,
-    rowsCached: 499,
+    rowAxisDeltas: 1,
     layoutLooked: 162,
     layoutResolved: 162,
     layoutSearches: 80,
@@ -220,7 +223,7 @@ export const FORMULAS_500: CommandPins = {
   },
   paste: {
     rowsMeasured: 3,
-    rowsCached: 497,
+    rowAxisDeltas: 1,
     layoutLooked: 335,
     layoutResolved: 335,
     layoutSearches: 160,
@@ -257,7 +260,7 @@ export const FORMULAS_500: CommandPins = {
   },
   clear: {
     rowsMeasured: 3,
-    rowsCached: 497,
+    rowAxisDeltas: 1,
     layoutLooked: 156,
     layoutResolved: 156,
     layoutSearches: 80,
@@ -294,6 +297,8 @@ export const FORMULAS_500: CommandPins = {
   },
   font: {
     rowsMeasured: 500,
+    rowAxisBuilds: 1,
+    rowAxisFallbacks: 1,
     layoutLooked: 157,
     layoutResolved: 157,
     layoutSearches: 80,
@@ -329,6 +334,8 @@ export const FORMULAS_500: CommandPins = {
   },
   columnWidth: {
     rowsCached: 500,
+    rowAxisBuilds: 1,
+    rowAxisFallbacks: 1,
     layoutLooked: 157,
     layoutResolved: 156,
     layoutSearches: 80,
@@ -354,6 +361,7 @@ export const FORMULAS_500: CommandPins = {
   },
   insertColumns: {
     rowsMeasured: 500,
+    rowAxisBuilds: 1,
     sheetIndexes: 1,
     cellsIndexed: 1996,
     layoutLooked: 158,
@@ -385,6 +393,7 @@ export const FORMULAS_500: CommandPins = {
   },
   deleteColumns: {
     rowsMeasured: 500,
+    rowAxisBuilds: 1,
     sheetIndexes: 1,
     cellsIndexed: 1996,
     layoutLooked: 162,
@@ -417,6 +426,7 @@ export const FORMULAS_500: CommandPins = {
   insertRows: {
     rowsMeasured: 240,
     rowsCached: 260,
+    rowAxisBuilds: 1,
     sheetIndexes: 1,
     cellsIndexed: 1996,
     layoutLooked: 154,
@@ -479,6 +489,7 @@ export const FORMULAS_500: CommandPins = {
   deleteRows: {
     rowsMeasured: 240,
     rowsCached: 260,
+    rowAxisBuilds: 1,
     sheetIndexes: 1,
     cellsIndexed: 1996,
     layoutLooked: 162,

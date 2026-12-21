@@ -68,6 +68,7 @@ import { CLEAR_CASES, CLEAR_CONSUMERS } from './clear-checks.ts';
 import { EDIT_CASES, EDIT_CONSUMERS } from './edit-checks.ts';
 import { SAVE_CASES, SAVE_CONSUMERS } from './save-checks.ts';
 import { LAYOUT_CASES, LAYOUT_CONSUMERS } from './layout-checks.ts';
+import { GEOMETRY_CASES, GEOMETRY_CONSUMERS } from './geometry-checks.ts';
 
 /** One executed check of one consumer site. */
 export interface StoreCheck {
@@ -146,6 +147,7 @@ export const STORE_CONSUMERS: Readonly<Record<string, readonly string[]>> = {
   ...EDIT_CONSUMERS,
   ...SAVE_CONSUMERS,
   ...LAYOUT_CONSUMERS,
+  ...GEOMETRY_CONSUMERS,
 };
 
 export type { StoreCase };
@@ -492,6 +494,7 @@ export const STORE_CASES: readonly StoreCase[] = [
   ...EDIT_CASES,
   ...SAVE_CASES,
   ...LAYOUT_CASES,
+  ...GEOMETRY_CASES,
 ];
 
 /** The allowlist of check IDs, in run order. */

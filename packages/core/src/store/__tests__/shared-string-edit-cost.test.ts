@@ -243,6 +243,8 @@ describe('the text index of the shared string table', () => {
     expect(index.appended).toBe(1);
     expect(index.nodes).toBeLessThanOrEqual(8);
     expect(index.slots).toBeLessThanOrEqual(8 * 32);
+    // The measured copies of this table are pinned (task 2.4): a deeper path shows here.
+    expect([leftWork.nodes, leftWork.slots, index.nodes, index.slots]).toEqual([5, 100, 3, 66]);
   });
 
   test('texts of one hash share a bucket, which an append copies and never changes', () => {

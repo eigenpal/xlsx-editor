@@ -4,6 +4,8 @@
 // is stale, missing, outside the repository or without its test. Small, trusted, in memory.
 import { describe, expect, test } from 'bun:test';
 import { resultProblems } from './observe';
+import { syntaxProblems } from './syntax';
+import { readFormulaInput, moveCopiedFormula } from '../../packages/core/src/store/formula/format';
 import { createHash } from 'node:crypto';
 import { FUNCTION_REGISTER, INVENTORY } from '../../packages/server/src/function-register/index';
 import { EVIDENCE } from '../../packages/server/src/function-register/evidence/index';
@@ -47,6 +49,68 @@ describe('the repository', () => {
     expect(rows).toEqual(INVENTORY.map((r) => ({ ...r })));
     expect(moduleProblems(registerMd, readText(OUT))).toEqual([]);
     expect(quotedUnder(functionsMd, 'Additional cases to investigate')).toHaveLength(19);
+  });
+});
+
+describe('formula entry stays separate from execution', () => {
+  test('rejects a signature that names another function, with or without a saved prefix', () => {
+    const entry = FUNCTION_REGISTER.entries.get('LET')!;
+    for (const spelling of [
+      'SUM',
+      '_xlfn.SUM',
+      '_xlfn._xlws.SUM',
+      '_xlpm.LET',
+      '_xlfn._xlfn.LET',
+      '_xlfn.LET',
+    ]) {
+      const row = {
+        ...entry,
+        signatures: [
+          {
+            id: 'one',
+            source: 'synthetic review',
+            minArgs: 1,
+            maxArgs: 1,
+            optional: [],
+            modes: ['default'],
+            review: {
+              spelling,
+              aliases: [],
+              argumentKinds: ['number'],
+              evaluationOrder: 'left to right',
+              resultShape: 'scalar',
+              dependencies: 'arguments',
+              volatility: 'Inputs' as const,
+              cost: 'one step per argument',
+            },
+          },
+        ],
+      };
+      expect(syntaxProblems({ ...FUNCTION_REGISTER, list: [row] })).toEqual(
+        spelling === '_xlfn.LET' ? [] : ['LET/one: saved spelling differs from input']
+      );
+    }
+  });
+  test('refuses a new spelling, an incorrect translation and an unverified extension', () => {
+    const changed = {
+      ...FUNCTION_REGISTER,
+      list: FUNCTION_REGISTER.list.map((row) =>
+        row.key === 'LET' ? { ...row, status: 'verified' as const } : row
+      ),
+    };
+    const problems = syntaxProblems(
+      changed,
+      (text) => (text === '_xlfn.SUM(A1)' ? { ok: true, text } : readFormulaInput(text)),
+      (text, offset) => (text === 'ACOS(A1)' ? { ok: true, text } : moveCopiedFormula(text, offset))
+    );
+    expect(new Set(problems)).toEqual(
+      new Set([
+        'LET: verified without input syntax',
+        '_xlfn.SUM: expected unsupported-function on entry',
+        'ACOS: wrong copied spelling',
+        'acos: wrong copied spelling',
+      ])
+    );
   });
 });
 

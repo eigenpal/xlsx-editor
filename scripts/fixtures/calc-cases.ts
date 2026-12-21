@@ -72,10 +72,16 @@ export const FUNCTION_TASKS: ReadonlyMap<string, string> = new Map([
 ]);
 
 /** The SHA-256 of the fixture that the measured differences were measured on. */
-export const MEASURED_WORKBOOK = 'bdf6ac0c56228183a4c9e1bcbed31ea0d684f55c54890e84087058f2229e49ab';
+export const MEASURED_WORKBOOK = '556f0ab13e99fd495a8c6959d87d5964e2e5c9d2269d9417a419e5bbc12c6d55';
 
 /** The function group tasks that have landed. Each task of section 6 adds itself. */
-export const LANDED_TASKS: ReadonlySet<string> = new Set<string>(['6.1', '6.2', '6.3']);
+export const LANDED_TASKS: ReadonlySet<string> = new Set<string>([
+  '6.1',
+  '6.2',
+  '6.3',
+  '6.4',
+  '6.5',
+]);
 
 const n = (v: string): CalculatedCell => ({ t: 'n', v });
 const s = (v: string): CalculatedCell => ({ t: 'str', v });
@@ -524,7 +530,7 @@ export const CALC_CASES: ReadonlyMap<string, CalcCase> = new Map<string, CalcCas
       expect: differs(
         'Designs D1 and D5: NOW is the now that the caller injects, one for each run',
         'now',
-        n('46375.9859007099'),
+        n('46375.9997892547'),
         'The engine gives every NOW of a run the one now that the caller injects (D1 and D5), here the now of the record, read from Time!A1. The measured cell holds a later instant.'
       ),
     },
@@ -657,6 +663,76 @@ export const CALC_CASES: ReadonlyMap<string, CalcCase> = new Map<string, CalcCas
   [
     'SumIferrorFallbackRange!C2',
     decided('6.2', 'D5, a range fallback of IFERROR in SUM', ['SUM', 'IFERROR']),
+  ],
+  // Task 6.4: VLOOKUP (18.17.7.343) alone and inside an aggregate, over a reference and over an
+  // array. The reference and the array give the same results, an argument of the aggregate, not
+  // a value in a reference. No B1 gives the number 0 (design D3), which COUNT and COUNTA count:
+  // the record decides it (design D5). 18.17.7.343 returns the value of the cell, so a TRUE B1
+  // gives TRUE, which SUM, COUNT, AVERAGE, and COUNTA count (18.17.7.306, 18.17.7.52,
+  // 18.17.7.18, 18.17.7.53); the measured cell of VLOOKUP alone holds the number 1. SUM and
+  // AVERAGE count an argument that is the text of a number (18.17.7.306, 18.17.7.18), so a "3"
+  // gives 3; the measured cells hold #VALUE!. COUNT and COUNTA count it. MATCH with an empty
+  // match-type gives #N/A, as 0. INDEX of two areas uses area 1: 14 and 6.
+  ...(['LogicalRef', 'LogicalArray', 'TextRef', 'TextArray', 'EmptyRef'] as const).flatMap(
+    (source) =>
+      (
+        [
+          ['', undefined],
+          ['Sum', 'SUM'],
+          ['Count', 'COUNT'],
+          ['Average', 'AVERAGE'],
+          ['Counta', 'COUNTA'],
+        ] as const
+      ).map(([prefix, fn]): readonly [string, CalcCase] => {
+        const key = `${prefix}Vlookup${source}!E1`;
+        const rule = fn
+          ? `D5, the result of VLOOKUP in ${fn} (18.17.7.343)`
+          : 'D5, the result of VLOOKUP (18.17.7.343)';
+        const calls = fn ? [fn, 'VLOOKUP'] : ['VLOOKUP'];
+        if (!fn && source.startsWith('Logical'))
+          return [
+            key,
+            {
+              task: '6.4',
+              rule,
+              calls,
+              expect: differs(
+                'Part 1, 18.17.7.343: VLOOKUP returns the value from the column that it finds',
+                b(true),
+                n('1'),
+                'The selected value is TRUE, so VLOOKUP gives TRUE. The measured cell holds the number 1 (t="n").'
+              ),
+            },
+          ];
+        if ((fn === 'SUM' || fn === 'AVERAGE') && source.startsWith('Text'))
+          return [
+            key,
+            {
+              task: '6.4',
+              rule,
+              calls,
+              expect: differs(
+                `Part 1, ${fn === 'SUM' ? '18.17.7.306' : '18.17.7.18'}: an argument that is the text of a number is counted`,
+                n('3'),
+                e('#VALUE!'),
+                `VLOOKUP gives the text "3", an argument of ${fn}, so ${fn} gives 3. The measured cell holds #VALUE!.`
+              ),
+            },
+          ];
+        return [key, decided('6.4', rule, calls)];
+      })
+  ),
+  [
+    'MatchEmptyType!A1',
+    decided('6.4', 'D5, MATCH with an empty match-type (18.17.7.204)', ['MATCH']),
+  ],
+  [
+    'IndexAreaDefault!F1',
+    decided('6.4', 'D5, INDEX of two areas with no position (18.17.7.166)', ['SUM', 'INDEX']),
+  ],
+  [
+    'IndexAreaPosition!F1',
+    decided('6.4', 'D5, INDEX of two areas with no area-number (18.17.7.166)', ['SUM', 'INDEX']),
   ],
 ]);
 

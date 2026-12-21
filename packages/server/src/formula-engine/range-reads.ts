@@ -98,10 +98,14 @@ export interface RangeReader extends ReferenceReader {
   read(sheet: SheetId, row: number, col: number, prefix?: string): OperandValue | Unsupported;
   /**
    * Visit each value of a value: each existing cell of a reference in sheet order, each item of
-   * an array, or the value itself. A visit that gives `false` stops the walk. Stops at the first
-   * unsupported input and gives it.
+   * an array, or the value itself, with its row and column: in the sheet for a reference, in the
+   * array for an array, 0 and 0 for one value. A visit that gives `false` stops the walk. Stops
+   * at the first unsupported input and gives it.
    */
-  values(value: StackValue, visit: (value: OperandValue) => unknown): Unsupported | undefined;
+  values(
+    value: StackValue,
+    visit: (value: OperandValue, row: number, col: number) => unknown
+  ): Unsupported | undefined;
 }
 
 /** `outside-subset` with a subject of design D7. */
@@ -299,18 +303,19 @@ export function rangeReader(options: RangeReadOptions): RangeReader {
 
   const values = (
     value: StackValue,
-    visit: (value: OperandValue) => unknown
+    visit: (value: OperandValue, row: number, col: number) => unknown
   ): Unsupported | undefined => {
     if (value.kind === 'unsupported') return value;
     if (value.kind === 'array') {
       for (let i = 0; i < value.items.length; i += 1) {
         counter.step();
-        if (visit(value.items[i]!) === false) return undefined;
+        if (visit(value.items[i]!, Math.floor(i / value.cols), i % value.cols) === false)
+          return undefined;
       }
       return undefined;
     }
     if (value.kind !== 'reference') {
-      visit(value);
+      visit(value, 0, 0);
       return undefined;
     }
     for (const area of value.areas) {
@@ -324,7 +329,7 @@ export function rangeReader(options: RangeReadOptions): RangeReader {
         const v = inputOf(value.sheet, row, col, input, area.prefix);
         if (v.kind === 'unsupported') return v;
         // A visit that gives `false` stops the read: no later position is taken.
-        if (visit(v) === false) return undefined;
+        if (visit(v, row, col) === false) return undefined;
       }
     }
     return undefined;

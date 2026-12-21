@@ -2,9 +2,9 @@
   "version": 1,
   "fixtures": {
     "formula-calc": {
-      "workbook": "bdf6ac0c56228183a4c9e1bcbed31ea0d684f55c54890e84087058f2229e49ab",
+      "workbook": "556f0ab13e99fd495a8c6959d87d5964e2e5c9d2269d9417a419e5bbc12c6d55",
       "locale": "en-US",
-      "now": 46375.9859007097,
+      "now": 46375.9997892546,
       "cells": {
         "Ops": {
           "A1": {
@@ -677,11 +677,11 @@
         "Time": {
           "A1": {
             "t": "n",
-            "v": "46375.9859007097"
+            "v": "46375.9997892546"
           },
           "A2": {
             "t": "n",
-            "v": "46375.9859007099"
+            "v": "46375.9997892547"
           },
           "A3": {
             "t": "n",
@@ -938,6 +938,174 @@
           "C2": {
             "t": "n",
             "v": "7"
+          }
+        },
+        "VlookupLogicalRef": {
+          "E1": {
+            "t": "n",
+            "v": "1"
+          }
+        },
+        "SumVlookupLogicalRef": {
+          "E1": {
+            "t": "n",
+            "v": "1"
+          }
+        },
+        "CountVlookupLogicalRef": {
+          "E1": {
+            "t": "n",
+            "v": "1"
+          }
+        },
+        "AverageVlookupLogicalRef": {
+          "E1": {
+            "t": "n",
+            "v": "1"
+          }
+        },
+        "CountaVlookupLogicalRef": {
+          "E1": {
+            "t": "n",
+            "v": "1"
+          }
+        },
+        "VlookupLogicalArray": {
+          "E1": {
+            "t": "n",
+            "v": "1"
+          }
+        },
+        "SumVlookupLogicalArray": {
+          "E1": {
+            "t": "n",
+            "v": "1"
+          }
+        },
+        "CountVlookupLogicalArray": {
+          "E1": {
+            "t": "n",
+            "v": "1"
+          }
+        },
+        "AverageVlookupLogicalArray": {
+          "E1": {
+            "t": "n",
+            "v": "1"
+          }
+        },
+        "CountaVlookupLogicalArray": {
+          "E1": {
+            "t": "n",
+            "v": "1"
+          }
+        },
+        "VlookupTextRef": {
+          "E1": {
+            "t": "str",
+            "v": "3"
+          }
+        },
+        "SumVlookupTextRef": {
+          "E1": {
+            "t": "e",
+            "v": "#VALUE!"
+          }
+        },
+        "CountVlookupTextRef": {
+          "E1": {
+            "t": "n",
+            "v": "1"
+          }
+        },
+        "AverageVlookupTextRef": {
+          "E1": {
+            "t": "e",
+            "v": "#VALUE!"
+          }
+        },
+        "CountaVlookupTextRef": {
+          "E1": {
+            "t": "n",
+            "v": "1"
+          }
+        },
+        "VlookupTextArray": {
+          "E1": {
+            "t": "str",
+            "v": "3"
+          }
+        },
+        "SumVlookupTextArray": {
+          "E1": {
+            "t": "e",
+            "v": "#VALUE!"
+          }
+        },
+        "CountVlookupTextArray": {
+          "E1": {
+            "t": "n",
+            "v": "1"
+          }
+        },
+        "AverageVlookupTextArray": {
+          "E1": {
+            "t": "e",
+            "v": "#VALUE!"
+          }
+        },
+        "CountaVlookupTextArray": {
+          "E1": {
+            "t": "n",
+            "v": "1"
+          }
+        },
+        "VlookupEmptyRef": {
+          "E1": {
+            "t": "n",
+            "v": "0"
+          }
+        },
+        "SumVlookupEmptyRef": {
+          "E1": {
+            "t": "n",
+            "v": "0"
+          }
+        },
+        "CountVlookupEmptyRef": {
+          "E1": {
+            "t": "n",
+            "v": "1"
+          }
+        },
+        "AverageVlookupEmptyRef": {
+          "E1": {
+            "t": "n",
+            "v": "0"
+          }
+        },
+        "CountaVlookupEmptyRef": {
+          "E1": {
+            "t": "n",
+            "v": "1"
+          }
+        },
+        "MatchEmptyType": {
+          "A1": {
+            "t": "e",
+            "v": "#N/A"
+          }
+        },
+        "IndexAreaDefault": {
+          "F1": {
+            "t": "n",
+            "v": "14"
+          }
+        },
+        "IndexAreaPosition": {
+          "F1": {
+            "t": "n",
+            "v": "6"
           }
         }
       }

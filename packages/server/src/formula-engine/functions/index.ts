@@ -18,8 +18,10 @@ import type { FormulaNode } from '../../formula/parser';
 import { subjectText } from '../reasons';
 import { AGGREGATE } from './aggregate';
 import { LOGICAL } from './logical';
+import { LOOKUP } from './lookup';
 import { MATH } from './math';
 import { TEXT } from './text';
+import { TIME } from './time';
 import type { FunctionEntry } from './table';
 
 export type {
@@ -36,6 +38,8 @@ export const FUNCTIONS: ReadonlyMap<string, FunctionEntry> = new Map([
   ...MATH,
   ...LOGICAL,
   ...TEXT,
+  ...LOOKUP,
+  ...TIME,
 ]);
 
 /** The functions whose result is a reference that the formula text does not name. */

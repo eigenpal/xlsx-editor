@@ -47,6 +47,8 @@ export interface FunctionContext {
   readonly values: ReferenceReader['values'];
   /** The kind of the argument that the call is in. */
   readonly kind: ParameterKind;
+  /** The now of the run, a serial date-time (18.17.4.1), when the caller gives one. */
+  readonly now?: number;
 }
 
 /**

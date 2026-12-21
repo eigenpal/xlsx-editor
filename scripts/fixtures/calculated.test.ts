@@ -222,6 +222,12 @@ describe('the calculation cases', () => {
       'Functions!C5',
       'Functions!C24',
       'Time!A2',
+      'VlookupLogicalRef!E1',
+      'VlookupLogicalArray!E1',
+      'SumVlookupTextRef!E1',
+      'AverageVlookupTextRef!E1',
+      'SumVlookupTextArray!E1',
+      'AverageVlookupTextArray!E1',
     ]);
     expect(MEASURED_WORKBOOK).toBe(calcWorkbookHash());
   });
@@ -295,7 +301,7 @@ describe('the calculation cases', () => {
   });
 
   test('a case whose function group has not landed expects function-not-calculated', () => {
-    expect([...LANDED_TASKS]).toEqual(['6.1', '6.2', '6.3']);
+    expect([...LANDED_TASKS]).toEqual(['6.1', '6.2', '6.3', '6.4', '6.5']);
     const at = (key: string, landed?: ReadonlySet<string>) =>
       currentExpect(CALC_CASES.get(key)!, landed);
     expect(at('SumIfRange!C2', new Set())).toEqual({

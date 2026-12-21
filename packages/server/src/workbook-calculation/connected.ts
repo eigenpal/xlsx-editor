@@ -17,6 +17,7 @@ import { RevisionGraph, type GraphRevision } from './revision';
 export interface Candidate extends Evaluation {
   readonly frame: GraphRevision;
   readonly excluded: ReadonlySet<number>;
+  readonly deferred?: RunScope['deferred'];
   /** All publishable results, including untouched results from earlier runs. */
   entries(): Iterable<readonly [number, FormulaResult]>;
 }
@@ -102,11 +103,24 @@ export class ConnectedCalculation {
       const prior = this.#proof;
       const run = yield* execute(frame, scope, prior, budget, this.#functions);
       const excluded = yield* omitted(frame, run, budget);
+      if (scope.deferred) {
+        let checkpoint = budget.visits;
+        for (const id of scope.deferred) {
+          budget.step();
+          excluded.add(id);
+          if (budget.visits - checkpoint >= 2048) {
+            yield;
+            budget.check();
+            checkpoint = budget.visits;
+          }
+        }
+      }
       const self = this;
       const candidate: Candidate = {
         ...run,
         frame,
         excluded,
+        deferred: scope.targets || scope.dirtySheet !== undefined ? undefined : scope.deferred,
         *entries() {
           const check = () => {
             if (self.#pending !== candidate) throw new GraphStopped('invalid-source');
@@ -180,6 +194,7 @@ export class ConnectedCalculation {
       }
       budget.check();
       if (this.#pending !== candidate || !publish()) return false;
+      frame.index.tableReaders.confirm(frame.revision, candidate.deferred);
       done = true;
       return true;
     } finally {

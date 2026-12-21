@@ -2912,6 +2912,1865 @@
       "inputDigest": "dd74a77961bcb813e4e88d7ac2ce6e826f1666e6b6eea47712d62dfa01c732cb",
       "expected": "v-b963ec93cf50f66e5d2b1415dddfc9c1296d90af",
       "actual": "v-b963ec93cf50f66e5d2b1415dddfc9c1296d90af"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/nodeStreamLink:destroy@object>inline"
+      },
+      "fingerprint": "b748629e57d97c7f235ed95d5a657db255bc4b034eb3be0799ace2374c9b1798",
+      "check": "isolation.stream-link.destroy.active",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "f05f810f23c9f09d347fda28203682c727161863a13c1fea3a1fb0b2d7bc96b7",
+      "expected": "destroyed-y.l0.h0000.write-false",
+      "actual": "destroyed-y.l0.h0000.write-false"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/nodeStreamLink:destroy@object>inline"
+      },
+      "fingerprint": "b748629e57d97c7f235ed95d5a657db255bc4b034eb3be0799ace2374c9b1798",
+      "check": "isolation.stream-link.destroy.disposed",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "fd950b56b79f1afd654c6c3f08f6203040e780e0ecdec3457397432ef7516a30",
+      "expected": "noop-y.h0000",
+      "actual": "noop-y.h0000"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/MemoryEnd:destroy>MemoryEnd.destroy"
+      },
+      "fingerprint": "d7d2dc41456c656c0ff29eb3fbef8058991ac12c582571086a2f6c7124dcb310",
+      "check": "isolation.memory-end.destroy.active",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "98ef99bac8d8a0f4adbaa2f532fd51e990bb4c0aa8e5f2a15e6cd34e426b8d7b",
+      "expected": "peer-end1.peer-data0.write-false",
+      "actual": "peer-end1.peer-data0.write-false"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/MemoryEnd:destroy>MemoryEnd.destroy"
+      },
+      "fingerprint": "d7d2dc41456c656c0ff29eb3fbef8058991ac12c582571086a2f6c7124dcb310",
+      "check": "isolation.memory-end.destroy.disposed",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "f77d7f68c36f2f0705f95bdae60c9287403fb9b09dccd4c68e4d25cb1cf03aaa",
+      "expected": "peer-end1.queue0.noop-y",
+      "actual": "peer-end1.queue0.noop-y"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/Connection:close>Connection.close"
+      },
+      "fingerprint": "a08d618588af98fc79b6895b8ec99ce8e71e681cb90e059f98583f6adfb6f930",
+      "check": "isolation.connection.close.active",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "1e49dd6b39899711096957163200779333a66460ca1115d5839864656151495c",
+      "expected": "closed.local-close.peer-close.budget0",
+      "actual": "closed.local-close.peer-close.budget0"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/Connection:close>Connection.close"
+      },
+      "fingerprint": "a08d618588af98fc79b6895b8ec99ce8e71e681cb90e059f98583f6adfb6f930",
+      "check": "isolation.connection.close.disposed",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "dba2bcc6e289dc7a36c2afe8ae54fd7574f0be1c8bbcd7f987a062ec63dbc274",
+      "expected": "closed.noop-y.budget0",
+      "actual": "closed.noop-y.budget0"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/runGate:destroy@object>inline"
+      },
+      "fingerprint": "aec801bf57750242113a3e783605d6e4c32dd39e904b6c12295c8b8572921a8e",
+      "check": "isolation.gate-link.destroy.active",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "0c31a18b711ce94daf6df50b75fdb92a367ea623617155d475ef4945798c8294",
+      "expected": "end1.write-false",
+      "actual": "end1.write-false"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/runGate:destroy@object>inline"
+      },
+      "fingerprint": "aec801bf57750242113a3e783605d6e4c32dd39e904b6c12295c8b8572921a8e",
+      "check": "isolation.gate-link.destroy.disposed",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "54417973e54a42dc126d1be2d8c7b95754f54f5a8a1ff381311973373bf9ebbe",
+      "expected": "end1.noop-y",
+      "actual": "end1.noop-y"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/runGate:destroy@object>inline"
+      },
+      "fingerprint": "aec801bf57750242113a3e783605d6e4c32dd39e904b6c12295c8b8572921a8e",
+      "check": "isolation.gate-link.destroy.before-open.active",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "449245ffc0ea26d9698c5b6ffe222094e0c6435a31a35b097dc582abd309326b",
+      "expected": "end0.deferred-end1",
+      "actual": "end0.deferred-end1"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/SupervisorLink:destroy>SupervisorLink.destroy"
+      },
+      "fingerprint": "471b0ecf2d384ddfc2604ac141d63e5711704a28232c745df79d6152de6ba154",
+      "check": "isolation.supervisor-link.destroy.active",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "ae3cf0fa2eb9597a47b3364e145c63984001bdc16022f5f9d7e9fe68449e4aec",
+      "expected": "end1.write-false.data0",
+      "actual": "end1.write-false.data0"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/SupervisorLink:destroy>SupervisorLink.destroy"
+      },
+      "fingerprint": "471b0ecf2d384ddfc2604ac141d63e5711704a28232c745df79d6152de6ba154",
+      "check": "isolation.supervisor-link.destroy.disposed",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "e08af51cb60caffd6b2b87763e917959ff1f518ee1501883cb79cf7382f5f199",
+      "expected": "end1.noop-y",
+      "actual": "end1.noop-y"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/SupervisorLink:destroy>SupervisorLink.destroy"
+      },
+      "fingerprint": "471b0ecf2d384ddfc2604ac141d63e5711704a28232c745df79d6152de6ba154",
+      "check": "isolation.supervisor-link.destroy.output-closed.active",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "1a90790e6a428b7b78bc06bf108fb119e4c2f6bc0536cb977fdd871652e6499b",
+      "expected": "end0.error1",
+      "actual": "end0.error1"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/WorkerRun:close>WorkerRun.close"
+      },
+      "fingerprint": "f202d9e2bfafcd0002ede2e20915354ae50e9c0533bb00b394ba3ef81f6db2c5",
+      "check": "isolation.worker-run.close.active",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "06a489413bedd8da6fe7282c1cdf8ef9835f8a8d2676c285d76857d09b14c82f",
+      "expected": "exited.closed.verified.containers0",
+      "actual": "exited.closed.verified.containers0"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/WorkerRun:close>WorkerRun.close"
+      },
+      "fingerprint": "f202d9e2bfafcd0002ede2e20915354ae50e9c0533bb00b394ba3ef81f6db2c5",
+      "check": "isolation.worker-run.close.disposed",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "ceb06ee2689798e96d083c6fb1cf9cad7acfdc04032cddda9915a52a6ad17ceb",
+      "expected": "same-outcome-y.host-calls0",
+      "actual": "same-outcome-y.host-calls0"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/WorkerRun:close>WorkerRun.close"
+      },
+      "fingerprint": "f202d9e2bfafcd0002ede2e20915354ae50e9c0533bb00b394ba3ef81f6db2c5",
+      "check": "isolation.worker-run.close.before-release.active",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "64a60f6c22be5a1700055ae5367a58b179986dad9f397f79609bf2afefa10c45",
+      "expected": "refused.executor-closed",
+      "actual": "refused.executor-closed"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/ResidentWorker:close>ResidentWorker.close"
+      },
+      "fingerprint": "6fc8bcef3c1a28a22aebb1d414e861cc771d4c74db9f95368d28936bc08cb0be",
+      "check": "isolation.resident.close.active",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "7f3cd566b8e6d53c478b4b0fad125375c6053a4aed048b1f29a02821f4716327",
+      "expected": "ended.closed.verified.slots0",
+      "actual": "ended.closed.verified.slots0"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/ResidentWorker:close>ResidentWorker.close"
+      },
+      "fingerprint": "6fc8bcef3c1a28a22aebb1d414e861cc771d4c74db9f95368d28936bc08cb0be",
+      "check": "isolation.resident.close.disposed",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "376d37880804ba445bf33cf47c3e20d30781887966676f70e0e04e29af60c815",
+      "expected": "same-outcome-y.host-calls0",
+      "actual": "same-outcome-y.host-calls0"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/ResidentWorker:close>ResidentWorker.close"
+      },
+      "fingerprint": "6fc8bcef3c1a28a22aebb1d414e861cc771d4c74db9f95368d28936bc08cb0be",
+      "check": "isolation.resident.close.busy.active",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "0e2bac0f2fc189527a38416ec1fa8d4db0b7400cfac9746747b6d67353cbfcde",
+      "expected": "ended.closed.interrupted",
+      "actual": "ended.closed.interrupted"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/LinuxExecutor:close>LinuxExecutor.close"
+      },
+      "fingerprint": "3fb610511e41b7f692e514a50b05e962b5ab9696c4250421f382d6d1aed9b3fa",
+      "check": "isolation.executor.close.active",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "19c9c53bfdb9348967133c9a93ceb77bc0ea4c25c078358e29fb87d4788db92f",
+      "expected": "clean.worker-closed.containers0.staged0.refuse-launch",
+      "actual": "clean.worker-closed.containers0.staged0.refuse-launch"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/LinuxExecutor:close>LinuxExecutor.close"
+      },
+      "fingerprint": "3fb610511e41b7f692e514a50b05e962b5ab9696c4250421f382d6d1aed9b3fa",
+      "check": "isolation.executor.close.disposed",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "28ac3e04a2b326e16b0c7f74bd6c570b11e7e965e0a0342ed1c352ec0beb29fc",
+      "expected": "clean.host-calls0",
+      "actual": "clean.host-calls0"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/LinuxExecutor:close>LinuxExecutor.close"
+      },
+      "fingerprint": "3fb610511e41b7f692e514a50b05e962b5ab9696c4250421f382d6d1aed9b3fa",
+      "check": "isolation.executor.close.remove-fails.active",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "cb508084013f45076c50bc136860a925ce0b48c30ba6fe8e51c59768fb68d5f7",
+      "expected": "leftovers",
+      "actual": "leftovers"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:1"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkData.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "1a1c0e86f34cf5403f22d8dd468be1bc7a7baf935d00949050f2e517b42fb9a2",
+      "expected": "h1000.l1.s0.bytes-ok",
+      "actual": "h1000.l1.s0.bytes-ok"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:1"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkData.inactive",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "0084225c63db706c00b16eed1b96973cd9d0c9510c357d75084368efe83855e4",
+      "expected": "h0000.l0.s1",
+      "actual": "h0000.l0.s1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:1"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkData.reopened",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "9dec668c12dd25ea5330c6d5ce1b586de8e379a6d900cccdfaafc96e865b5498",
+      "expected": "h1000.l1.s0.bytes-ok.prior0",
+      "actual": "h1000.l1.s0.bytes-ok.prior0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:1"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkData.disposed",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "604a641405a341ac2d72ed6e160ed9dbbd742e062f0d4c56bb9e65c777a15735",
+      "expected": "h0000.l0.destroyed-y.again-y",
+      "actual": "h0000.l0.destroyed-y.again-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:1"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkData.object-mode.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "3e634b943c7ae3af2a1be558282ceba8284823c347ccb94a4777fdd816bec104",
+      "expected": "h0001.l0.refused",
+      "actual": "h0001.l0.refused"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:2"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkEnd.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "29c09e1c02da833cae516eb695c1bb09131ec3b4d07481246f55b9bce072b539",
+      "expected": "h0010.l1.s0.bytes-none",
+      "actual": "h0010.l1.s0.bytes-none"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:2"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkEnd.inactive",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "56a6eb0323ae0bc10119f1fb5cd41a7a18f672ffd2d159f37a1929c8f405cc38",
+      "expected": "h0000.l0.s1",
+      "actual": "h0000.l0.s1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:2"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkEnd.reopened",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "eefa1b2ea82be2d11b67c8e8249d2bc40c0d593f5b7d516aa95e8f1cb1ddbdd5",
+      "expected": "h0010.l1.s0.bytes-none.prior0",
+      "actual": "h0010.l1.s0.bytes-none.prior0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:2"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkEnd.disposed",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "2aaaac5542a20a6abe9f2acd9f4ccaff214269fef97aa3dac419af687834679a",
+      "expected": "h0000.l0.destroyed-y.again-y",
+      "actual": "h0000.l0.destroyed-y.again-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:2"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkEnd.object-mode.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "1459037d8860c366574174af3010a73c1d166282e55c4f17f5617315cd57bfab",
+      "expected": "h0001.l0.refused",
+      "actual": "h0001.l0.refused"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:3"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkReadError.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "106c3e1e33a0015e820c041f673430a08680fcbbe22fa246a1aef8aefea99511",
+      "expected": "h0001.l1.s0.bytes-none",
+      "actual": "h0001.l1.s0.bytes-none"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:3"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkReadError.inactive",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "1df459094d668bf875550e24d5d4b086fd6dd974a8693d8039d3a0938c231dc4",
+      "expected": "h0000.l0.s1",
+      "actual": "h0000.l0.s1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:3"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkReadError.reopened",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "d5936b15fe8671d13ceb051c6514420c26c783c8cc85756f2d5bf398e759ba73",
+      "expected": "h0001.l1.s0.bytes-none.prior0",
+      "actual": "h0001.l1.s0.bytes-none.prior0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:3"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkReadError.disposed",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "5f5af8487c3b270d0867b5efcbd9b2f94081256524c7bbc08610eef32bab1a16",
+      "expected": "h0000.l0.destroyed-y.again-y",
+      "actual": "h0000.l0.destroyed-y.again-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:3"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkReadError.object-mode.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "d664d1e8ea1e586d7fe2e10a4b2b385fe0484283b9aaac5dee671f1dd70703cc",
+      "expected": "h0001.l0.refused",
+      "actual": "h0001.l0.refused"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:4"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkDrain.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "98951497fbdb6dc7e3133d59accd1f8502b9fc060710d9addac938067c08ff84",
+      "expected": "h0100.l1.s0.bytes-none",
+      "actual": "h0100.l1.s0.bytes-none"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:4"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkDrain.inactive",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "48b7059dc2f110b52136854d423ea44b2794c3f2d87a92c454bbd510572aa111",
+      "expected": "h0010.l1.s1",
+      "actual": "h0010.l1.s1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:4"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkDrain.reopened",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "f3e5dccc2894d4db3ce28d544dd42bca0ebc007ad7d21b3855cba53aee452c97",
+      "expected": "h0100.l1.s0.bytes-none.prior0",
+      "actual": "h0100.l1.s0.bytes-none.prior0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:4"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkDrain.disposed",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "29b412e102aa0c80cea6916d41ebf36215342b644d6df5bcb0f5c89f490cfada",
+      "expected": "h0000.l0.destroyed-y.again-y",
+      "actual": "h0000.l0.destroyed-y.again-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:4"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkDrain.object-mode.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "abf2b482ad09acd01f38c42d744053a3c795bf6328bd2fcb36bb38269b0fb2ff",
+      "expected": "h0001.l0.refused",
+      "actual": "h0001.l0.refused"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:5"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkWriteError.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "d4451a1bc4bd6384a7764297bef7f3f82aae0650425bacc6516a51d700aa749d",
+      "expected": "h0001.l1.s0.bytes-none",
+      "actual": "h0001.l1.s0.bytes-none"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:5"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkWriteError.inactive",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "cfab5ecbbbc334692c5493764741c8562d88651848332c17afaae791111b2b06",
+      "expected": "h0000.l0.s1",
+      "actual": "h0000.l0.s1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:5"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkWriteError.reopened",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "00f9790807a30b0de89be4238e6157f5b30a460df1315f954f2147fbac6ff03a",
+      "expected": "h0001.l1.s0.bytes-none.prior0",
+      "actual": "h0001.l1.s0.bytes-none.prior0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:5"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkWriteError.disposed",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "6aa40cf1082f6c7decad2b6f71f32f3c3941446eb6e9c8503cc52cfcb918e614",
+      "expected": "h0000.l0.destroyed-y.again-y",
+      "actual": "h0000.l0.destroyed-y.again-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:5"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkWriteError.object-mode.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "65b47c1896bc913be77823ba1baface540a8d1cd8cc25d9f83f6253cfacecca8",
+      "expected": "h0001.l0.refused",
+      "actual": "h0001.l0.refused"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:6"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkClose.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "462717b7d57a061514803d92bc0ce0b1ac46e37bd35f7a085af661673a55aa0d",
+      "expected": "h0010.l1.s0.bytes-none",
+      "actual": "h0010.l1.s0.bytes-none"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:6"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkClose.inactive",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "f247f1bde778dcc920064f0a1eb1da44c2c381d1c3b863567bfe76898fbf85b6",
+      "expected": "h0000.l0.s1",
+      "actual": "h0000.l0.s1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:6"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkClose.reopened",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "966bcfbbaa305637d61394bc317ab626947ed9eb0c746a86a5a2dd8e27c5d5b9",
+      "expected": "h0010.l1.s0.bytes-none.prior0",
+      "actual": "h0010.l1.s0.bytes-none.prior0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:6"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkClose.disposed",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "b887f039dc3567526076df7507446ae9b4918d955c0f6a95eaebdfb364ee37c9",
+      "expected": "h0000.l0.destroyed-y.again-y",
+      "actual": "h0000.l0.destroyed-y.again-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/transport/link.ts#nodeStreamLink:editor.on:6"
+      },
+      "fingerprint": "115a54e9fc1a966517c7d845e173f000b58c7f644aae052fe6eeff7fde217f3d",
+      "check": "isolation.stream-link.linkClose.object-mode.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "ef3e30f9861c6723ea5adce827df8da5a9de936326e8ec13fc8cafba59522d9e",
+      "expected": "h0001.l0.refused",
+      "actual": "h0001.l0.refused"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/gate.ts#runGate:adapter.addEventListener:1"
+      },
+      "fingerprint": "622101463cbd5bee9cc74ac8d4a50b3a943e90c9d1cf63a722f1d024f231246a",
+      "check": "isolation.gate-abort.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "38e757f7fd1a17c0e2d6ca7df405ccb80d7243966d85c62d2662366bd24d0168",
+      "expected": "e1.c1.a1.x0",
+      "actual": "e1.c1.a1.x0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/gate.ts#runGate:adapter.addEventListener:1"
+      },
+      "fingerprint": "622101463cbd5bee9cc74ac8d4a50b3a943e90c9d1cf63a722f1d024f231246a",
+      "check": "isolation.gate-abort.inactive",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "d3dab79f5e43026bbd494079d7e81ea4677e2cc3a0c4aeb95d4561d3ac60fe87",
+      "expected": "e1.c0.a0.x0.signal-y",
+      "actual": "e1.c0.a0.x0.signal-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/gate.ts#runGate:adapter.addEventListener:1"
+      },
+      "fingerprint": "622101463cbd5bee9cc74ac8d4a50b3a943e90c9d1cf63a722f1d024f231246a",
+      "check": "isolation.gate-abort.reopened",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "78034d205fe4947f484c1af2faa0d0af7fd5d523986d28ea985352c791e5d5c7",
+      "expected": "e1.c1.a1.x0.prior-e1",
+      "actual": "e1.c1.a1.x0.prior-e1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/gate.ts#runGate:adapter.addEventListener:1"
+      },
+      "fingerprint": "622101463cbd5bee9cc74ac8d4a50b3a943e90c9d1cf63a722f1d024f231246a",
+      "check": "isolation.gate-abort.disposed",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "741ec9ba7bf01714858622843a31af8dac03932c2ef7ed8a769719daf8372f93",
+      "expected": "e0.c0.a0.x2.after0",
+      "actual": "e0.c0.a0.x2.after0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/gate.ts#runGate:adapter.addEventListener:1"
+      },
+      "fingerprint": "622101463cbd5bee9cc74ac8d4a50b3a943e90c9d1cf63a722f1d024f231246a",
+      "check": "isolation.gate-abort.begin-single.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "96affc839058daa0d49431b6ab7ccf0231dbbe445cd47ecd1a9faa5103bbabd5",
+      "expected": "e0.c0.a0.x2",
+      "actual": "e0.c0.a0.x2"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/test-payload.ts#run:adapter.addEventListener:1"
+      },
+      "fingerprint": "a0632b2616cd83dd4e1c42dbeca980141a013eb4545d1e93fd1afb1b9b403ee7",
+      "check": "isolation.payload.resident.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "0ecddf6f704636a963fb25a72625d0d66aaa73982dcb07649a293ca99fbbf74b",
+      "expected": "v0.l1.prompt-y",
+      "actual": "v0.l1.prompt-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/test-payload.ts#run:adapter.addEventListener:1"
+      },
+      "fingerprint": "a0632b2616cd83dd4e1c42dbeca980141a013eb4545d1e93fd1afb1b9b403ee7",
+      "check": "isolation.payload.resident.inactive",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "75b4e074ff2d9f895969890e558a27d8fb9e8d4f7188915201de49c781f66979",
+      "expected": "settled-once.again0",
+      "actual": "settled-once.again0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/test-payload.ts#run:adapter.addEventListener:1"
+      },
+      "fingerprint": "a0632b2616cd83dd4e1c42dbeca980141a013eb4545d1e93fd1afb1b9b403ee7",
+      "check": "isolation.payload.resident.reopened",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "644709e4a1cda28d732426bf36878c98eeefc20ad34a88fabd7e1123397035f4",
+      "expected": "v0.l1.prompt-y.prior-settled",
+      "actual": "v0.l1.prompt-y.prior-settled"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/test-payload.ts#run:adapter.addEventListener:1"
+      },
+      "fingerprint": "a0632b2616cd83dd4e1c42dbeca980141a013eb4545d1e93fd1afb1b9b403ee7",
+      "check": "isolation.payload.resident.disposed",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "471c4874bac17db063802126f243607c75e557618dc28294b89a8497eb1b8ed6",
+      "expected": "timers0.again0",
+      "actual": "timers0.again0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/test-payload.ts#run:adapter.addEventListener:1"
+      },
+      "fingerprint": "a0632b2616cd83dd4e1c42dbeca980141a013eb4545d1e93fd1afb1b9b403ee7",
+      "check": "isolation.payload.resident.pre-aborted.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "38c3dcf9a48675f464e80042c4288dcd6dc347e75d6b30fa7681a4e408f7858f",
+      "expected": "v0.l0.prompt-y",
+      "actual": "v0.l0.prompt-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/test-payload.ts#run:adapter.addEventListener:2"
+      },
+      "fingerprint": "a0632b2616cd83dd4e1c42dbeca980141a013eb4545d1e93fd1afb1b9b403ee7",
+      "check": "isolation.payload.await-cancel.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "049bbbabda42696cb261b0506f6d805542a1899b782fa9da270f2fd4c712f959",
+      "expected": "v0.l1.prompt-y",
+      "actual": "v0.l1.prompt-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/test-payload.ts#run:adapter.addEventListener:2"
+      },
+      "fingerprint": "a0632b2616cd83dd4e1c42dbeca980141a013eb4545d1e93fd1afb1b9b403ee7",
+      "check": "isolation.payload.await-cancel.inactive",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "87a4b4c5aff1931ea209cfb52679873857401fe55d02a3791c95ce7ec2ae7f5a",
+      "expected": "settled-once.again0",
+      "actual": "settled-once.again0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/test-payload.ts#run:adapter.addEventListener:2"
+      },
+      "fingerprint": "a0632b2616cd83dd4e1c42dbeca980141a013eb4545d1e93fd1afb1b9b403ee7",
+      "check": "isolation.payload.await-cancel.reopened",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "b41267178253193796fa8eac4ade48f01191989615b66f661be89390997be253",
+      "expected": "v0.l1.prompt-y.prior-settled",
+      "actual": "v0.l1.prompt-y.prior-settled"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/test-payload.ts#run:adapter.addEventListener:2"
+      },
+      "fingerprint": "a0632b2616cd83dd4e1c42dbeca980141a013eb4545d1e93fd1afb1b9b403ee7",
+      "check": "isolation.payload.await-cancel.disposed",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "af3e260ded8a81e75e148633fd2b2e6290c8bf287a0340f983081e790d98ac8d",
+      "expected": "timers0.again0",
+      "actual": "timers0.again0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/test-payload.ts#run:adapter.addEventListener:2"
+      },
+      "fingerprint": "a0632b2616cd83dd4e1c42dbeca980141a013eb4545d1e93fd1afb1b9b403ee7",
+      "check": "isolation.payload.await-cancel.pre-aborted.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "0047384d45c0eed46f087c22775cbc1e33d53ad05970406c216274db60d98950",
+      "expected": "v0.l0.prompt-y",
+      "actual": "v0.l0.prompt-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/test-payload.ts#waitForAbort:adapter.addEventListener:1"
+      },
+      "fingerprint": "9628a5b3fd4989534932a784ab92887e029d49d16107477c88e43ad37d57b01d",
+      "check": "isolation.payload.wait-for-abort.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "3ec6b02a21496b6b4bd2d27b68e7699cb595e741acab5204497ccc0e93a6c0a3",
+      "expected": "vrej.l1.prompt-y",
+      "actual": "vrej.l1.prompt-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/test-payload.ts#waitForAbort:adapter.addEventListener:1"
+      },
+      "fingerprint": "9628a5b3fd4989534932a784ab92887e029d49d16107477c88e43ad37d57b01d",
+      "check": "isolation.payload.wait-for-abort.inactive",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "2cecc6d5fc62384b835159488eb039139eaca353506a774e73f3d129f6931a16",
+      "expected": "settled-once.again0",
+      "actual": "settled-once.again0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/test-payload.ts#waitForAbort:adapter.addEventListener:1"
+      },
+      "fingerprint": "9628a5b3fd4989534932a784ab92887e029d49d16107477c88e43ad37d57b01d",
+      "check": "isolation.payload.wait-for-abort.reopened",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "122f02d314f61e3aae8467b91fc37010ea31d00be7d73b4cd1cc1f3c061fd7c5",
+      "expected": "vrej.l1.prompt-y.prior-settled",
+      "actual": "vrej.l1.prompt-y.prior-settled"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/test-payload.ts#waitForAbort:adapter.addEventListener:1"
+      },
+      "fingerprint": "9628a5b3fd4989534932a784ab92887e029d49d16107477c88e43ad37d57b01d",
+      "check": "isolation.payload.wait-for-abort.disposed",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "cf1cea2d3e2b608d4a3495e6491c2d969a6bb3cff967e048f0383833809d377d",
+      "expected": "timers0.again0",
+      "actual": "timers0.again0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/test-payload.ts#waitForAbort:adapter.addEventListener:1"
+      },
+      "fingerprint": "9628a5b3fd4989534932a784ab92887e029d49d16107477c88e43ad37d57b01d",
+      "check": "isolation.payload.wait-for-abort.pre-aborted.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "f3f6f6065f5b60eac6da37279874ec281749a2c5bf010464aa6ea23bcdc57c19",
+      "expected": "vrej.l0.prompt-y",
+      "actual": "vrej.l0.prompt-y"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/server/src/isolation/gate.ts#processGateIo:dynamic-import:1"
+      },
+      "fingerprint": "2461651faa8d64428d39a1b567d2e8ae46cfb2c46a3d9561df4d7d6370ab7e70",
+      "check": "isolation.gate-load.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "dfb0297c7be395af7a057ff197c6f376cf3c0069bfac8d8bd8a4d464ad2ab71c",
+      "expected": "run-fn.value-7",
+      "actual": "run-fn.value-7"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/server/src/isolation/gate.ts#processGateIo:dynamic-import:1"
+      },
+      "fingerprint": "2461651faa8d64428d39a1b567d2e8ae46cfb2c46a3d9561df4d7d6370ab7e70",
+      "check": "isolation.gate-load.missing.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "b246f288379046c16c14c2c4345f786b14534e81c8bf5e8ba13001ac043499ed",
+      "expected": "rejected",
+      "actual": "rejected"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/gate.ts#processGateIo:editor.on:1"
+      },
+      "fingerprint": "73f514601f0d54c98448500506df082ad8a1be6926e0545317eaff942e1b727c",
+      "check": "isolation.gate-io.drain.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "e2f1df1b42f261d2c3a53ae82676d8fa73f20c57c9984c83ef9eb2f729f2861b",
+      "expected": "done-0-21.x0.l1111",
+      "actual": "done-0-21.x0.l1111"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/gate.ts#processGateIo:editor.on:2"
+      },
+      "fingerprint": "73f514601f0d54c98448500506df082ad8a1be6926e0545317eaff942e1b727c",
+      "check": "isolation.gate-io.data.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "fb2845929627d9dc9755a9d99c7006c42b546182eda095ffc3972cdd595057fc",
+      "expected": "loaded-y.done-0-21.x0.l1111",
+      "actual": "loaded-y.done-0-21.x0.l1111"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/gate.ts#processGateIo:editor.on:1"
+      },
+      "fingerprint": "73f514601f0d54c98448500506df082ad8a1be6926e0545317eaff942e1b727c",
+      "check": "isolation.gate-io.drain.disposed",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "240cb81353024cb742c1fa718dec018add3d3e64c5aaa01882d254286eb9ebb7",
+      "expected": "x0.closed-y.open-input",
+      "actual": "x0.closed-y.open-input"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/gate.ts#processGateIo:editor.on:2"
+      },
+      "fingerprint": "73f514601f0d54c98448500506df082ad8a1be6926e0545317eaff942e1b727c",
+      "check": "isolation.gate-io.data.disposed",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "c31064851dcbc7289bc6c8f911014dfc9d6a8b6a35fe1ecc3f46ed983789cf6e",
+      "expected": "x0.closed-y.open-input",
+      "actual": "x0.closed-y.open-input"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/gate.ts#processGateIo:editor.on:3"
+      },
+      "fingerprint": "73f514601f0d54c98448500506df082ad8a1be6926e0545317eaff942e1b727c",
+      "check": "isolation.gate-io.end.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "ee15e3c04f3be3d523423955c9e1974bc134381c965986c2d609cca4a012ade8",
+      "expected": "end1.err0.x4.l1111",
+      "actual": "end1.err0.x4.l1111"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/gate.ts#processGateIo:editor.on:3"
+      },
+      "fingerprint": "73f514601f0d54c98448500506df082ad8a1be6926e0545317eaff942e1b727c",
+      "check": "isolation.gate-io.end.disposed",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "29d0f5a28ef3f58a3c78a91651f4f5f6dd2ceabc002fe982c7c34882975b3f4f",
+      "expected": "x4.closed-y",
+      "actual": "x4.closed-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/gate.ts#processGateIo:editor.on:4"
+      },
+      "fingerprint": "73f514601f0d54c98448500506df082ad8a1be6926e0545317eaff942e1b727c",
+      "check": "isolation.gate-io.error.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "655c42a49a3a7b5099f6e056e2d34d5f9ea872ee90d099ff1dcb4c9d11caffed",
+      "expected": "end0.err1.x4.l1111",
+      "actual": "end0.err1.x4.l1111"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/gate.ts#processGateIo:editor.on:4"
+      },
+      "fingerprint": "73f514601f0d54c98448500506df082ad8a1be6926e0545317eaff942e1b727c",
+      "check": "isolation.gate-io.error.disposed",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "8cdc7f6acb30e2756188a7a80e337301733db0c0e48df9d7690a8abd01fef952",
+      "expected": "x4.closed-y",
+      "actual": "x4.closed-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/gate.ts#processGateIo:editor.on:1"
+      },
+      "fingerprint": "73f514601f0d54c98448500506df082ad8a1be6926e0545317eaff942e1b727c",
+      "check": "isolation.gate-io.drain.reopened",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "ded0d6641277ae88acc7c634d47c7af95ac4b70b425285b37ad13aba8cb9c78e",
+      "expected": "done-0-21.x0.l1111.prior-closed",
+      "actual": "done-0-21.x0.l1111.prior-closed"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/gate.ts#processGateIo:editor.on:2"
+      },
+      "fingerprint": "73f514601f0d54c98448500506df082ad8a1be6926e0545317eaff942e1b727c",
+      "check": "isolation.gate-io.data.reopened",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "4c7f7bb74f9cf87c8643c6d42d197a6d18e19a47c44f033d49b5d87bc7ea7a76",
+      "expected": "loaded-y.done-0-21.x0.l1111.prior-closed",
+      "actual": "loaded-y.done-0-21.x0.l1111.prior-closed"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/gate.ts#processGateIo:editor.on:3"
+      },
+      "fingerprint": "73f514601f0d54c98448500506df082ad8a1be6926e0545317eaff942e1b727c",
+      "check": "isolation.gate-io.end.reopened",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "3ca819ee18209989adb980f8f4fd3a859dc292e46fe489038dafeb246a27bb50",
+      "expected": "end1.err0.x4.l1111.prior-closed",
+      "actual": "end1.err0.x4.l1111.prior-closed"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/gate.ts#processGateIo:editor.on:4"
+      },
+      "fingerprint": "73f514601f0d54c98448500506df082ad8a1be6926e0545317eaff942e1b727c",
+      "check": "isolation.gate-io.error.reopened",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "9d2ebb0596ad8a2421271f135686201e1d94c78c3cd42611f8cd58284c5a2544",
+      "expected": "end0.err1.x4.l1111.prior-closed",
+      "actual": "end0.err1.x4.l1111.prior-closed"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/gate.ts#processGateIo:editor.on:1"
+      },
+      "fingerprint": "73f514601f0d54c98448500506df082ad8a1be6926e0545317eaff942e1b727c",
+      "check": "isolation.gate-io.drain.inactive",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "48d6b76631d8658c6ebf218f769fb832f55c4487215cea213a4b106ed1ec67da",
+      "expected": "x2.sink-y.handler0.writes0.exits1",
+      "actual": "x2.sink-y.handler0.writes0.exits1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/gate.ts#processGateIo:editor.on:2"
+      },
+      "fingerprint": "73f514601f0d54c98448500506df082ad8a1be6926e0545317eaff942e1b727c",
+      "check": "isolation.gate-io.data.inactive",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "f277299c995a227f2d2818b1fd729f8ed116946493121bb377c5532db6e76d9c",
+      "expected": "x2.sink-y.writes0.exits1",
+      "actual": "x2.sink-y.writes0.exits1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/gate.ts#processGateIo:editor.on:3"
+      },
+      "fingerprint": "73f514601f0d54c98448500506df082ad8a1be6926e0545317eaff942e1b727c",
+      "check": "isolation.gate-io.end.inactive",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "cbe33d805488b9e435823dfab407d97d0a6980d10cb01a3387d8e4c23a262a05",
+      "expected": "x2.sink-y.writes0.exits1",
+      "actual": "x2.sink-y.writes0.exits1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/gate.ts#processGateIo:editor.on:4"
+      },
+      "fingerprint": "73f514601f0d54c98448500506df082ad8a1be6926e0545317eaff942e1b727c",
+      "check": "isolation.gate-io.error.inactive",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "f0ae659fc5e96e117077a49364bb105b4068cf589a0e87783eb8c34f271b025d",
+      "expected": "x2.sink-y.writes0.exits1",
+      "actual": "x2.sink-y.writes0.exits1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/gate.ts#processGateIo:editor.on:1"
+      },
+      "fingerprint": "73f514601f0d54c98448500506df082ad8a1be6926e0545317eaff942e1b727c",
+      "check": "isolation.gate-io.drain.small-write.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "aefbb8df9281a7dd7fe9e5c63bb78283b77cb5e827e98fefc5a53c9e4dba81fb",
+      "expected": "done-0-801.x0.l1111",
+      "actual": "done-0-801.x0.l1111"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/gate.ts#processGateIo:editor.on:2"
+      },
+      "fingerprint": "73f514601f0d54c98448500506df082ad8a1be6926e0545317eaff942e1b727c",
+      "check": "isolation.gate-io.data.bad-release.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "26adacf7d82ff3be70885f4b03a4f76105388c6c96a84f2df3af3a127b3ef7df",
+      "expected": "loaded-n.x2.l1111",
+      "actual": "loaded-n.x2.l1111"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/node-host.ts#createNodeHostRunner:editor.on:1"
+      },
+      "fingerprint": "4baaf72e21403bf7b2e424abdec095b33c4a86bbcd69ac19bd50923acecbee93",
+      "check": "isolation.host.input-error.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "36459a390b8c05b6cd2b9fb71d91592aaa48e0ffc4786dac7fd254ee22639226",
+      "expected": "closed-before-exit-y",
+      "actual": "closed-before-exit-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/node-host.ts#createNodeHostRunner:editor.on:1"
+      },
+      "fingerprint": "4baaf72e21403bf7b2e424abdec095b33c4a86bbcd69ac19bd50923acecbee93",
+      "check": "isolation.host.input-error.reopened",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "7aba68f7a1ac82eb1cff8d05725741fde94cb7332c6d1f4f05c08644e5f42a7b",
+      "expected": "closed-before-exit-y.prior-x1",
+      "actual": "closed-before-exit-y.prior-x1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/node-host.ts#createNodeHostRunner:editor.on:1"
+      },
+      "fingerprint": "4baaf72e21403bf7b2e424abdec095b33c4a86bbcd69ac19bd50923acecbee93",
+      "check": "isolation.host.input-error.disposed",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "12e1032eab369157c20c088f276a8dbda07e0be7e6221dbcc21d334f09e3f2ec",
+      "expected": "x1.closed-y.late-exit-y",
+      "actual": "x1.closed-y.late-exit-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/node-host.ts#createNodeHostRunner:editor.on:1"
+      },
+      "fingerprint": "4baaf72e21403bf7b2e424abdec095b33c4a86bbcd69ac19bd50923acecbee93",
+      "check": "isolation.host.input-error.inactive",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "7f1051123b2dfba5ca569fb837563c0d2d8006a4f42f3e77183b4ffd7bd4fca2",
+      "expected": "refused-y.closed-y",
+      "actual": "refused-y.closed-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/node-host.ts#createNodeHostRunner:editor.on:2"
+      },
+      "fingerprint": "4baaf72e21403bf7b2e424abdec095b33c4a86bbcd69ac19bd50923acecbee93",
+      "check": "isolation.host.drain.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "4b9307f704a18aeae2c56f297d6e41b902b1c041cb6d64fe81b171af25148fa0",
+      "expected": "write-false.drain1",
+      "actual": "write-false.drain1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/node-host.ts#createNodeHostRunner:editor.on:2"
+      },
+      "fingerprint": "4baaf72e21403bf7b2e424abdec095b33c4a86bbcd69ac19bd50923acecbee93",
+      "check": "isolation.host.drain.reopened",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "dee5026ba6d77f26ef40f026b92de1b7b1b9f58aac8b9d4234cd71dcb700dcf4",
+      "expected": "write-false.drain1.prior-x1",
+      "actual": "write-false.drain1.prior-x1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/node-host.ts#createNodeHostRunner:editor.on:2"
+      },
+      "fingerprint": "4baaf72e21403bf7b2e424abdec095b33c4a86bbcd69ac19bd50923acecbee93",
+      "check": "isolation.host.drain.disposed",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "bcaa63be0a22caad104123ec48f7ae7739e03eb8889b6fdaea46572fa38f6400",
+      "expected": "x1.closed-y.late-exit-y.drain0",
+      "actual": "x1.closed-y.late-exit-y.drain0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/node-host.ts#createNodeHostRunner:editor.on:2"
+      },
+      "fingerprint": "4baaf72e21403bf7b2e424abdec095b33c4a86bbcd69ac19bd50923acecbee93",
+      "check": "isolation.host.drain.inactive",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "148dbbb0eee3c0a798092eb6bf52246e0f65baa9c42719454a0b46cfd10aa1f7",
+      "expected": "refused-y.drain0",
+      "actual": "refused-y.drain0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/node-host.ts#createNodeHostRunner:editor.on:3"
+      },
+      "fingerprint": "4baaf72e21403bf7b2e424abdec095b33c4a86bbcd69ac19bd50923acecbee93",
+      "check": "isolation.host.stdout.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "9b8aef56d48cac9fb30bee700284edaee43fde4970deba56ae7676bd919ed211",
+      "expected": "echo-ok",
+      "actual": "echo-ok"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/node-host.ts#createNodeHostRunner:editor.on:3"
+      },
+      "fingerprint": "4baaf72e21403bf7b2e424abdec095b33c4a86bbcd69ac19bd50923acecbee93",
+      "check": "isolation.host.stdout.reopened",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "09087b3a616797d2ce280a61a35cb8f81d732da065959b355c7c05c0fbfb9c28",
+      "expected": "echo-ok.prior-x1",
+      "actual": "echo-ok.prior-x1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/node-host.ts#createNodeHostRunner:editor.on:3"
+      },
+      "fingerprint": "4baaf72e21403bf7b2e424abdec095b33c4a86bbcd69ac19bd50923acecbee93",
+      "check": "isolation.host.stdout.disposed",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "6f5bd6a15dc3863807a1310b418fadf253151a6b0ab556aa88dca80786116733",
+      "expected": "x1.closed-y.late-exit-y.frozen-y",
+      "actual": "x1.closed-y.late-exit-y.frozen-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/node-host.ts#createNodeHostRunner:editor.on:3"
+      },
+      "fingerprint": "4baaf72e21403bf7b2e424abdec095b33c4a86bbcd69ac19bd50923acecbee93",
+      "check": "isolation.host.stdout.inactive",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "99e5b2e44c363e29a509dea2a9e212509558897d35646d3d47f63e5da7b16af2",
+      "expected": "stopped-y.frozen-y",
+      "actual": "stopped-y.frozen-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/node-host.ts#createNodeHostRunner:editor.on:4"
+      },
+      "fingerprint": "4baaf72e21403bf7b2e424abdec095b33c4a86bbcd69ac19bd50923acecbee93",
+      "check": "isolation.host.stderr.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "ab14776a0c42eb411ad2a4e29f124d0bb29965fe33ffb26f622d4d64eea3fa60",
+      "expected": "marker-ok",
+      "actual": "marker-ok"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/node-host.ts#createNodeHostRunner:editor.on:4"
+      },
+      "fingerprint": "4baaf72e21403bf7b2e424abdec095b33c4a86bbcd69ac19bd50923acecbee93",
+      "check": "isolation.host.stderr.reopened",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "206a7dfe78a905752d64fa006170ec9eb88c6823802a3b52bd8c29cdea70eef2",
+      "expected": "marker-ok.prior-x1",
+      "actual": "marker-ok.prior-x1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/node-host.ts#createNodeHostRunner:editor.on:4"
+      },
+      "fingerprint": "4baaf72e21403bf7b2e424abdec095b33c4a86bbcd69ac19bd50923acecbee93",
+      "check": "isolation.host.stderr.disposed",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "19698d072d3f90f3816363dfdc8a80098e49f94a09a757f0c1f879d684e74b0a",
+      "expected": "x1.closed-y.late-exit-y.frozen-y",
+      "actual": "x1.closed-y.late-exit-y.frozen-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/node-host.ts#createNodeHostRunner:editor.on:4"
+      },
+      "fingerprint": "4baaf72e21403bf7b2e424abdec095b33c4a86bbcd69ac19bd50923acecbee93",
+      "check": "isolation.host.stderr.inactive",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "52a27ed5a5a3dd6a4f4c43e17bf5c36f096eb112488c5d49af6931a0d33d792c",
+      "expected": "stopped-y.frozen-y",
+      "actual": "stopped-y.frozen-y"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/node-host.ts#createNodeHostRunner:editor.on:1"
+      },
+      "fingerprint": "4baaf72e21403bf7b2e424abdec095b33c4a86bbcd69ac19bd50923acecbee93",
+      "check": "isolation.host.input-error.open-peer.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "065d59227051a1ebfff4c8a44608a0840ad762a2cf2446252f588cc6c337da95",
+      "expected": "closed-before-exit-n",
+      "actual": "closed-before-exit-n"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/node-host.ts#createNodeHostRunner:editor.on:2"
+      },
+      "fingerprint": "4baaf72e21403bf7b2e424abdec095b33c4a86bbcd69ac19bd50923acecbee93",
+      "check": "isolation.host.drain.small-write.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "b4445172b79aae996b67657a77604cfd8fb2d055095b524f242e2fc0c6b3bbdc",
+      "expected": "write-true.drain0",
+      "actual": "write-true.drain0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/node-host.ts#createNodeHostRunner:editor.on:3"
+      },
+      "fingerprint": "4baaf72e21403bf7b2e424abdec095b33c4a86bbcd69ac19bd50923acecbee93",
+      "check": "isolation.host.stdout.bad-id.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "7968c9a5aab1c24b35fdc055c0f945c98e018cd2909e1f6f11f2ce6b168b285e",
+      "expected": "attach-null",
+      "actual": "attach-null"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/isolation/node-host.ts#createNodeHostRunner:editor.on:4"
+      },
+      "fingerprint": "4baaf72e21403bf7b2e424abdec095b33c4a86bbcd69ac19bd50923acecbee93",
+      "check": "isolation.host.stderr.bad-id.active",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "38f18ff39797d0909eaa41f245e9a9be468278b3f2a603492eb369c79ded91f9",
+      "expected": "attach-null",
+      "actual": "attach-null"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/supervisor/capsule.ts#CapsuleState.operation:adapter.addEventListener:1"
+      },
+      "fingerprint": "5d501812be193f92d483ce87da6cb62e635ffcac617143aa02e9894091c7e796",
+      "check": "supervisor.capsule.operation.active.cancel",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "1ae6ae4ea1295d89e114932cfffebb80a29825a29fe70e92e8031d7527dfd0e8",
+      "expected": "end-cancelled.added-1.unpaired-1",
+      "actual": "end-cancelled.added-1.unpaired-1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/supervisor/capsule.ts#CapsuleState.operation:adapter.addEventListener:1"
+      },
+      "fingerprint": "5d501812be193f92d483ce87da6cb62e635ffcac617143aa02e9894091c7e796",
+      "check": "supervisor.capsule.operation.active.pre-aborted",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "96bf368ddab10d15ea827647649b400b707a9e2a5ba36bd681a9fbe7f57202a4",
+      "expected": "end-cancelled.added-0.unpaired-1",
+      "actual": "end-cancelled.added-0.unpaired-1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/supervisor/capsule.ts#CapsuleState.operation:adapter.addEventListener:1"
+      },
+      "fingerprint": "5d501812be193f92d483ce87da6cb62e635ffcac617143aa02e9894091c7e796",
+      "check": "supervisor.capsule.operation.inactive.late-abort",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "0172d8fa85063662b14401bf6caf6f61e7ef9e27fc9ffed3ccddd2fd75290617",
+      "expected": "end-ok.reply-ok.effect-none.held-0",
+      "actual": "end-ok.reply-ok.effect-none.held-0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/supervisor/capsule.ts#CapsuleState.operation:adapter.addEventListener:1"
+      },
+      "fingerprint": "5d501812be193f92d483ce87da6cb62e635ffcac617143aa02e9894091c7e796",
+      "check": "supervisor.capsule.operation.reopened.cancel",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "671252b80f73186b98ef4afe6750261d779d51d94069130aeb4d90a9b5314301",
+      "expected": "prior-none.end-cancelled.unpaired-1",
+      "actual": "prior-none.end-cancelled.unpaired-1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/supervisor/capsule.ts#CapsuleState.operation:adapter.addEventListener:1"
+      },
+      "fingerprint": "5d501812be193f92d483ce87da6cb62e635ffcac617143aa02e9894091c7e796",
+      "check": "supervisor.capsule.operation.disposed.close",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "e811b0e0671e7a59e5e122f060827f88099ed3bca10dc7f79cc502952ef98982",
+      "expected": "end-closed.effect-none.held-0.next-closed.next-added-0",
+      "actual": "end-closed.effect-none.held-0.next-closed.next-added-0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/supervisor/capsule.ts#CapsuleState.#run:adapter.addEventListener:1"
+      },
+      "fingerprint": "b1d25808f77e3f504ace8b8e51d32a1f01ea0b5f3390ab5b64258ed65cd46156",
+      "check": "supervisor.capsule.run.active.cancel",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "3762326f7bb4685545932c3653b87c0ec2d3218cd1625e44c4837c37a6b84358",
+      "expected": "calls-1.handler-aborted.end-cancelled.reply-refused",
+      "actual": "calls-1.handler-aborted.end-cancelled.reply-refused"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/supervisor/capsule.ts#CapsuleState.#run:adapter.addEventListener:1"
+      },
+      "fingerprint": "b1d25808f77e3f504ace8b8e51d32a1f01ea0b5f3390ab5b64258ed65cd46156",
+      "check": "supervisor.capsule.run.active.pre-aborted",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "ab40306a4d1f107ab1d6f51b56671b2696a7490c0df4c5b0d297c3514f0461e4",
+      "expected": "calls-0.handler-none.end-cancelled.reply-refused",
+      "actual": "calls-0.handler-none.end-cancelled.reply-refused"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/supervisor/capsule.ts#CapsuleState.#run:adapter.addEventListener:1"
+      },
+      "fingerprint": "b1d25808f77e3f504ace8b8e51d32a1f01ea0b5f3390ab5b64258ed65cd46156",
+      "check": "supervisor.capsule.run.inactive.late-abort",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "d619fe79f8734052511d49388d04196463649c3523ceecc102f99152fc959914",
+      "expected": "end-ok.reply-ok.effect-none.handler-clear.held-0",
+      "actual": "end-ok.reply-ok.effect-none.handler-clear.held-0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/supervisor/capsule.ts#CapsuleState.#run:adapter.addEventListener:1"
+      },
+      "fingerprint": "b1d25808f77e3f504ace8b8e51d32a1f01ea0b5f3390ab5b64258ed65cd46156",
+      "check": "supervisor.capsule.run.reopened.cancel",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "f074d69f0fe4bf54021bec2f12d2bf1374962eb9b8771efbb3b8e820255fd1d9",
+      "expected": "prior-none.handler-aborted.end-cancelled.reply-refused",
+      "actual": "prior-none.handler-aborted.end-cancelled.reply-refused"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/supervisor/capsule.ts#CapsuleState.#run:adapter.addEventListener:1"
+      },
+      "fingerprint": "b1d25808f77e3f504ace8b8e51d32a1f01ea0b5f3390ab5b64258ed65cd46156",
+      "check": "supervisor.capsule.run.disposed.close",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "8138a9b119c2ffba443ee9a3c23c6360ba82f05bd850c55d95646397d595e336",
+      "expected": "handler-aborted.end-cancelled.effect-none.held-0",
+      "actual": "handler-aborted.end-cancelled.effect-none.held-0"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/CapsuleState:close>CapsuleState.close"
+      },
+      "fingerprint": "851a313c9a056144c3b4afd5b5818a720069aed94b5f00a6bf335ba6ecd937f6",
+      "check": "supervisor.capsule.close.active.waiting",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3f1fe1e3a80cead1d506b6affdfecd98a9805aba19a7e1956d667575acb1b2fd",
+      "expected": "wait-closed.req-connection-closed.why-local-close.next-closed",
+      "actual": "wait-closed.req-connection-closed.why-local-close.next-closed"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/CapsuleState:close>CapsuleState.close"
+      },
+      "fingerprint": "851a313c9a056144c3b4afd5b5818a720069aed94b5f00a6bf335ba6ecd937f6",
+      "check": "supervisor.capsule.close.active.peer-first",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "d882130098e6d149fbcfc2de9091256c3f2ea7fe55b68a5f607d235d457f95c4",
+      "expected": "wait-closed.why-peer-close.close-ok.next-closed",
+      "actual": "wait-closed.why-peer-close.close-ok.next-closed"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/CapsuleState:close>CapsuleState.close"
+      },
+      "fingerprint": "851a313c9a056144c3b4afd5b5818a720069aed94b5f00a6bf335ba6ecd937f6",
+      "check": "supervisor.capsule.close.disposed.again",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "d4a9694f0d684941789c1cdb8a3a9fa58ae00f94320af0614342723442bce556",
+      "expected": "again-ok.count-same.record-same.why-local-close.next-closed",
+      "actual": "again-ok.count-same.record-same.why-local-close.next-closed"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/supervisor/capsule-payload.ts#capsuleRun:adapter.addEventListener:1"
+      },
+      "fingerprint": "66b60bcf20515174ed0a9e336dbf8660cff0dfe096e65b5fa8bad7fb9b9ba9ce",
+      "check": "supervisor.capsule-run.active.input-end",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "12d625620fbbeceb94973357d60ecfeb095dd2812f2447b2c65ace06d071d99d",
+      "expected": "ready-yes.added-1.run-0.done-2.exit-0.held-0",
+      "actual": "ready-yes.added-1.run-0.done-2.exit-0.held-0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/supervisor/capsule-payload.ts#capsuleRun:adapter.addEventListener:1"
+      },
+      "fingerprint": "66b60bcf20515174ed0a9e336dbf8660cff0dfe096e65b5fa8bad7fb9b9ba9ce",
+      "check": "supervisor.capsule-run.active.mode-refused",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "75e7bfdce6540d481912cc6d9034e4dd9509a7d817924b38d025f7374e164350",
+      "expected": "ready-no.added-0.run-throw.done-1.exit-1",
+      "actual": "ready-no.added-0.run-throw.done-1.exit-1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/supervisor/capsule-payload.ts#capsuleRun:adapter.addEventListener:1"
+      },
+      "fingerprint": "66b60bcf20515174ed0a9e336dbf8660cff0dfe096e65b5fa8bad7fb9b9ba9ce",
+      "check": "supervisor.capsule-run.active.single-job-refused",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "626121aca0e5e5c3698ab539e9d14af812fddf45fed512b530ed682401a40d4b",
+      "expected": "ready-no.added-0.run-throw.done-1.exit-1",
+      "actual": "ready-no.added-0.run-throw.done-1.exit-1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/supervisor/capsule-payload.ts#capsuleRun:adapter.addEventListener:1"
+      },
+      "fingerprint": "66b60bcf20515174ed0a9e336dbf8660cff0dfe096e65b5fa8bad7fb9b9ba9ce",
+      "check": "supervisor.capsule-run.inactive.link-ended",
+      "adapter": "server",
+      "state": "inactive",
+      "inputDigest": "b9a6fd8b5beaac1e3759176dc94ccfccd9bc2a7856ea70d67ce5340df2e28b99",
+      "expected": "ready-yes.run-0.done-0.exit-0.late-none.held-0",
+      "actual": "ready-yes.run-0.done-0.exit-0.late-none.held-0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/supervisor/capsule-payload.ts#capsuleRun:adapter.addEventListener:1"
+      },
+      "fingerprint": "66b60bcf20515174ed0a9e336dbf8660cff0dfe096e65b5fa8bad7fb9b9ba9ce",
+      "check": "supervisor.capsule-run.reopened.second-gate",
+      "adapter": "server",
+      "state": "reopened",
+      "inputDigest": "aacc43c92a06ab02cb851b8186acb321dcdbb0f48b3d657ffd5925bb2aae167c",
+      "expected": "prior-none.ready-yes.run-0.done-2.exit-0.held-0",
+      "actual": "prior-none.ready-yes.run-0.done-2.exit-0.held-0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/supervisor/capsule-payload.ts#capsuleRun:adapter.addEventListener:1"
+      },
+      "fingerprint": "66b60bcf20515174ed0a9e336dbf8660cff0dfe096e65b5fa8bad7fb9b9ba9ce",
+      "check": "supervisor.capsule-run.disposed.after-exit",
+      "adapter": "server",
+      "state": "disposed",
+      "inputDigest": "0893f31feda53405265ca608fbe119a09d671b7121cd086e6f3a409b9d8900d9",
+      "expected": "late-none.exits-1.held-0",
+      "actual": "late-none.exits-1.held-0"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/WorkbookSupervisor:close>WorkbookSupervisor.close"
+      },
+      "fingerprint": "6b316bc406cd14d1feda8f4e829f97b843af191ed68916ebcee92f2de4883929",
+      "check": "supervisor.workbook-supervisor.close.active.running",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "55ade6f9da5ac294db7c370e13c0c5aedfb243a309c186af4a7896966bb1775d",
+      "expected": "res-1.jobs-1.unver-0.end-cancelled.shut-yes.w-0.reap-clean",
+      "actual": "res-1.jobs-1.unver-0.end-cancelled.shut-yes.w-0.reap-clean"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/WorkbookSupervisor:close>WorkbookSupervisor.close"
+      },
+      "fingerprint": "6b316bc406cd14d1feda8f4e829f97b843af191ed68916ebcee92f2de4883929",
+      "check": "supervisor.workbook-supervisor.close.active.handed-off",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "fb8bee2333fb1a17b0357ac727c1aed836b977cc322d0f7082444b646aa92cf1",
+      "expected": "res-1.keep-0.kib-0.slots-0.w-0.reap-clean",
+      "actual": "res-1.keep-0.kib-0.slots-0.w-0.reap-clean"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/WorkbookSupervisor:close>WorkbookSupervisor.close"
+      },
+      "fingerprint": "6b316bc406cd14d1feda8f4e829f97b843af191ed68916ebcee92f2de4883929",
+      "check": "supervisor.workbook-supervisor.close.active.handoff-refused",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "1d64b70989cf0e651b37e83b6d2b240dcd6aa73d7581bc957e6e6ac7ca2d2580",
+      "expected": "res-1.keep-1.kib-4.slots-0.w-0.reap-clean",
+      "actual": "res-1.keep-1.kib-4.slots-0.w-0.reap-clean"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/WorkbookSupervisor:close>WorkbookSupervisor.close"
+      },
+      "fingerprint": "6b316bc406cd14d1feda8f4e829f97b843af191ed68916ebcee92f2de4883929",
+      "check": "supervisor.workbook-supervisor.close.active.idle",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "5d2acc2e7f0b93468176091d117748756256c012d923539237d57d8284a2bb24",
+      "expected": "res-0.jobs-0.unver-0.launch-0.reap-clean",
+      "actual": "res-0.jobs-0.unver-0.launch-0.reap-clean"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/WorkbookSupervisor:close>WorkbookSupervisor.close"
+      },
+      "fingerprint": "6b316bc406cd14d1feda8f4e829f97b843af191ed68916ebcee92f2de4883929",
+      "check": "supervisor.workbook-supervisor.close.active.group-remains",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "33a5d28d74cf75b6d9e470ef3bf17b7c840e8ab911098c8a393addc9373c8bbe",
+      "expected": "res-1.jobs-0.unver-1",
+      "actual": "res-1.jobs-0.unver-1"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/WorkbookSupervisor:close>WorkbookSupervisor.close"
+      },
+      "fingerprint": "6b316bc406cd14d1feda8f4e829f97b843af191ed68916ebcee92f2de4883929",
+      "check": "supervisor.workbook-supervisor.close.disposed.again",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "fb83e0ccd7acba63e5393034d471ddc685ad12d5cd2e9d2bb7b68e8ab6ae46da",
+      "expected": "promise-same.report-same.submit-closed.open-closed.launch-same",
+      "actual": "promise-same.report-same.submit-closed.open-closed.launch-same"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/openWorkerLink:close@object>connection.value.close()"
+      },
+      "fingerprint": "81fd7edda1d6b8f8367eb4886e41faffa1288e58531ab1ae04a0c753443c4152",
+      "check": "supervisor.worker-link.close.active.local",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "d2664074a35eec692f51c696efc4ded28e20d360906ad2672042da02a75a3367",
+      "expected": "reserved-yes.why-peer-close.lost-0.budget-0.peer-closed.port-0",
+      "actual": "reserved-yes.why-peer-close.lost-0.budget-0.peer-closed.port-0"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/openWorkerLink:close@object>connection.value.close()"
+      },
+      "fingerprint": "81fd7edda1d6b8f8367eb4886e41faffa1288e58531ab1ae04a0c753443c4152",
+      "check": "supervisor.worker-link.close.active.peer-first",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "235b28f0708aea8c0b0903a8efc71f7402424541293568d1f1393a85519f262f",
+      "expected": "lost-1.after-1.budget-0",
+      "actual": "lost-1.after-1.budget-0"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/openWorkerLink:close@object>connection.value.close()"
+      },
+      "fingerprint": "81fd7edda1d6b8f8367eb4886e41faffa1288e58531ab1ae04a0c753443c4152",
+      "check": "supervisor.worker-link.close.active.no-link",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "0b678d1166d1b69a5b39e27829e9754a581bdfe894a8d10200206ed3392ef583",
+      "expected": "opened-no.budget-0",
+      "actual": "opened-no.budget-0"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/openWorkerLink:close@object>connection.value.close()"
+      },
+      "fingerprint": "81fd7edda1d6b8f8367eb4886e41faffa1288e58531ab1ae04a0c753443c4152",
+      "check": "supervisor.worker-link.close.disposed.again",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "76e569ec66ee924eeb75339fa501cf492892cb7104b45c2d8ff43c7dfc867bc1",
+      "expected": "again-ok.lost-0.budget-same.releases-1",
+      "actual": "again-ok.lost-0.budget-same.releases-1"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/FileRegionStore:dispose>FileRegionStore.dispose"
+      },
+      "fingerprint": "aaeda13a45cdb6bbc6e20ae45104e680fd6af11d95e45615ae4fe2af9d221fdc",
+      "check": "supervisor.region-store.dispose.active.after-io",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "96a27b12290aad801666c7e6be86d858254db87761118cf1ef0ea4d64086f4f1",
+      "expected": "trip-equal.layout-kept.file-removed.write-closed.read-closed",
+      "actual": "trip-equal.layout-kept.file-removed.write-closed.read-closed"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/FileRegionStore:dispose>FileRegionStore.dispose"
+      },
+      "fingerprint": "aaeda13a45cdb6bbc6e20ae45104e680fd6af11d95e45615ae4fe2af9d221fdc",
+      "check": "supervisor.region-store.dispose.active.file-gone",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "ecb4787d2d22aabb0482c43155a68c7699df42cde4f319bf86f071edf63a9794",
+      "expected": "dispose-rejected.again-ok.file-absent.sync-closed",
+      "actual": "dispose-rejected.again-ok.file-absent.sync-closed"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:server/FileRegionStore:dispose>FileRegionStore.dispose"
+      },
+      "fingerprint": "aaeda13a45cdb6bbc6e20ae45104e680fd6af11d95e45615ae4fe2af9d221fdc",
+      "check": "supervisor.region-store.dispose.disposed.again",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "1fc783a4d84aee3c3502401474ea2c20e92c6d4ec4140989729071261d69a0b2",
+      "expected": "again-ok.file-absent.dir-0.sync-closed",
+      "actual": "again-ok.file-absent.dir-0.sync-closed"
     }
   ]
 }

@@ -13,7 +13,7 @@ import {
 } from '../action-inventory/index.ts';
 import { currentEvidence } from './current.ts';
 import type { Options } from './options.ts';
-import { priorEvidence } from './prior.ts';
+import { needsPage, priorEvidence } from './prior.ts';
 import { inspectedRecords } from './reviewed.ts';
 import { READ_INPUTS } from './watch.ts';
 import { checkWork } from './work.ts';
@@ -35,11 +35,11 @@ export function needsBrowser(head: Inventory, base: Inventory | undefined, optio
   if (!base || options.mode !== '--reads' || process.env.XLSX_WATCH_CHILD === '1') return false;
   const changed = (current: Inventory, prior: Inventory) => {
     const previous = subjectsOf(prior);
-    return current.routes.some(
-      (route) =>
-        route.adapters.some((a) => a === 'react' || a === 'vue') &&
-        previous.get(route.id)?.fingerprint !== route.fingerprint
-    );
+    for (const site of subjectsOf(current).values()) {
+      if (site.adapters.some(needsPage) && previous.get(site.id)?.fingerprint !== site.fingerprint)
+        return true;
+    }
+    return false;
   };
   return changed(head, base) || changed(base, head);
 }
@@ -77,7 +77,7 @@ export async function inspectReads(root: string, options: Options) {
   const subjects = subjectsOf(head);
   const baseEvidence = browser
     ? prior
-    : prior?.filter((r) => r.adapter === 'core' || !subjects.has(r.subject.id));
+    : prior?.filter((r) => !needsPage(r.adapter) || !subjects.has(r.subject.id));
   const errors: string[] = [];
   const evidence: OutcomeEvidence[] = [];
   const omissions: string[] = [];
@@ -88,6 +88,15 @@ export async function inspectReads(root: string, options: Options) {
   } else {
     evidence.push(...active.records);
     errors.push(...active.errors);
+    // Both server owners include local lifecycle cases. Run them together with their
+    // worker checks even when the editor bindings need no browser dispatch.
+    const { runChecks: isolation } = await import('../action-owners/isolation/index.ts');
+    const { runChecks: supervisor } = await import('../action-owners/supervisor/index.ts');
+    for (const run of [isolation, supervisor]) {
+      const checked = await run(head, true);
+      evidence.push(...checked.records);
+      errors.push(...checked.errors);
+    }
   }
   if (browser) {
     const { browserEvidence } = await import('./browser-evidence.ts');

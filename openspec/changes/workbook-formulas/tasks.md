@@ -23,8 +23,8 @@ Each task lands as one pull request of about 300 changed lines, with its tests. 
 
 ## 5. Graph and bounds
 
-- [ ] 5.1 Add `packages/server/src/formula-engine/graph.ts` with `buildFormulaGraph`, the interval lists, and the build caps, and with `reachFormulas` and its result: `order`, `circular`, `blocked`, and `steps`. The steps of `reachFormulas` count against the step cap, by design D6. `buildFormulaGraph` and `reachFormulas` take the `limits` of `runFormulas`.
-- [ ] 5.2 Add `packages/server/src/formula-engine/run.ts` with `runFormulas`, `unreached-sheet`, the `circular` and `blocked` cells of `reachFormulas`, a step count that starts at `steps`, the stored-value inputs, the `input-not-calculated` readers, the run caps, and the `limit` result, by designs D1 and D6. Add a test that `A3` `=SUM(A1:A3)` gives `circular-reference`. Add the property test of D6, with a simple name in its inputs, fixed seeds, an inline `mulberry32`, no new dependency, and 200 cases, and the test against the record of design D7.
+- [x] 5.1 Add `packages/server/src/formula-engine/graph.ts` with `buildFormulaGraph`, the interval lists, and the build caps, and with `reachFormulas` and its result: `order`, `circular`, `blocked`, and `steps`. The steps of `reachFormulas` count against the step cap, by design D6. `buildFormulaGraph` and `reachFormulas` take the `limits` of `runFormulas`.
+- [x] 5.2 Add `packages/server/src/formula-engine/run.ts` with `runFormulas`, `unreached-sheet`, the `circular` and `blocked` cells of `reachFormulas`, a step count that starts at `steps`, the stored-value inputs, the `input-not-calculated` readers, the run caps, and the `limit` result, by designs D1 and D6. Add a test that `A3` `=SUM(A1:A3)` gives `circular-reference`. Add the property test of D6, with a simple name in its inputs, fixed seeds, an inline `mulberry32`, no new dependency, and 200 cases, and the test against the record of design D7.
 
 ## 6. Functions
 

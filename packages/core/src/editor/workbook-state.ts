@@ -1,13 +1,19 @@
 // The part of the snapshot that the whole workbook gives: its kind, whether it is
 // macro-enabled, its protection, the refusal of a rename or a delete of any sheet, the parts past
-// a limit, and the theme colors. `editor-model.ts` builds the rest of the snapshot.
+// a limit, and the theme colors. `editor-model.ts` builds the rest of the snapshot. A connected
+// session adds the stale state of an input that waits for its receipt (`connectedStale`).
 
 import {
   contentTypeOf,
   readWorkbookProtection,
+  sheetIndex,
+  xmlPartOf,
+  type SheetEntry,
   type WorkbookIndex,
   type XlsxPackage,
 } from '../store/index.ts';
+import { sheetMayHoldFormula } from '../store/store/calc.ts';
+import type { CellEditing } from './cell-editing.ts';
 import { isMacroEnabledType, isTemplateType } from '../store/package/main-part-type.ts';
 import { workbookTheme } from '../cascade/index.ts';
 import { fileSheetRefusal } from './editor-sheets.ts';
@@ -55,4 +61,27 @@ export function workbookState(pkg: XlsxPackage, index: WorkbookIndex): WorkbookS
 /** The kind of a package's main part. A macro-enabled template is a template. */
 export function workbookKindOf(pkg: XlsxPackage, index: WorkbookIndex): WorkbookKind {
   return isTemplateType(contentTypeOf(pkg, index.mainPart)) ? 'template' : 'workbook';
+}
+
+/**
+ * The snapshot's `stale` while a connected session (`connected-editor.ts`) has an input that
+ * waits for its receipt: true when the shown sheet holds a formula cell, as the stale notice
+ * counts them (`sheetState`). The store has no stale flag for that input yet, and the shown
+ * formula values can already be out of date. Null leaves the sheet's own state.
+ */
+export function connectedStale(
+  edits: CellEditing,
+  pkg: XlsxPackage | undefined,
+  entry: SheetEntry | undefined
+): { readonly stale: boolean } | null {
+  const route = edits.route;
+  if (!route || !pkg || !entry) return null;
+  if (!route.waiting()) {
+    if (route.useStoredValues()) return null;
+    const result = route.results();
+    if (result?.complete && entry.name === result.sheet) return { stale: false };
+  }
+  const part = xmlPartOf(pkg, entry.partName);
+  const holds = part !== undefined && (sheetIndex(part).formulas > 0 || sheetMayHoldFormula(part));
+  return holds ? { stale: true } : null;
 }

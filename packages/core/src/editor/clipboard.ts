@@ -181,6 +181,9 @@ function sourceSubject(snap: Snapshot): string {
   return `${snap.sheet}!${ref}`;
 }
 
+import { connectedValues } from './connected-values.ts';
+import { shownFormula } from '../layout/formula-result.ts';
+
 /** What the clipboard reads and calls on the editor. */
 export interface ClipboardHost {
   readonly edits: CellEditing;
@@ -458,6 +461,7 @@ export class WorkbookClipboard {
     // each row once in full, so the result depends only on the range; a copy past it is refused.
     const rules = !this.#host.conditionalCut.holds(target.store, target.entry.partName);
     const budget: CheckBudget = { left: LAYOUT_CHECK_BUDGET, everyRow: true };
+    const resultAt = connectedValues(this.#host.edits.route, target, target.entry);
     const cells: CopiedCell[] = [];
     const lines: string[] = [];
     for (let r = start.row; r <= end.row; r += 1) {
@@ -474,7 +478,9 @@ export class WorkbookClipboard {
           continue;
         }
         const s = attr(entry.el, 's');
-        const value = cellValue(pkg, index, entry.el, false).value;
+        // Keep the authored expression for local moves, but copy the same
+        // text the grid shows, including a withheld (empty) result.
+        const value = shownFormula(cellValue(pkg, index, entry.el, false), resultAt, r, c).value;
         const f = child(entry.el, 'x:f');
         let input: CellInput;
         if (f) {

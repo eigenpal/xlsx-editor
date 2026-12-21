@@ -7,8 +7,8 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * The ordered client command of a connected workbook session: the typed subset that a client can
  * send, its persisted receipt, and the typed refusals of the command boundary.
  *
- * Internal to the server. There is no published wire format and no client yet. The boundary owns an
- * allowlist: a client batch carries only `setCellValue`, and undo and redo carry no operations. Every
+ * Internal to the server. An edit carries only `setCellValue` and `clearValues` operations.
+ * Undo and redo carry no operations. Every
  * other store operation is refused before it reaches `WorkbookDocumentStore.transact`.
  *
  * Revisions are logical edit revisions. The first is 1 at open (`OPEN_REVISION`). They are
@@ -49,16 +49,16 @@ export type ClientCellValue =
   | { readonly type: 'date'; readonly iso: string }
   | { readonly type: 'empty' };
 
-/**
- * The only operation that a client batch can carry. `ref` is one cell as an `ST_CellRef`
- * (ECMA-376 Part 1, 18.18.7), in the canonical form: uppercase, no `$`, no leading zero.
- */
-export interface ClientOp {
-  readonly op: 'setCellValue';
-  readonly sheet: string;
-  readonly ref: string;
-  readonly value: ClientCellValue;
-}
+/** Write one cell or clear the contents of a rectangle. ECMA-376 Part 1, 18.3.1.4
+ * (x:c, CT_Cell), 18.18.7 (ST_CellRef) and 18.18.62 (ST_Ref). */
+export type ClientOp =
+  | {
+      readonly op: 'setCellValue';
+      readonly sheet: string;
+      readonly ref: string;
+      readonly value: ClientCellValue;
+    }
+  | { readonly op: 'clearValues'; readonly sheet: string; readonly ref: string };
 
 /**
  * The selection that the history keeps with an edit (the core `HistorySelection`). 0-based cells and

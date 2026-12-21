@@ -176,6 +176,19 @@ export const STUDY_KINDS = Object.freeze({
     timeoutMs: 600_000,
   } satisfies AvailableStudyKind),
   // Manual calculation and recovery share a profile, a payload and one sealed report.
+  connected: Object.freeze({
+    available: true,
+    supervisor: 'scripts/server-connected/study.ts',
+    payload: 'packages/server/src/supervisor/payload-writer.ts',
+    profileModule: 'scripts/server-calculation/profile.ts',
+    catalogModule: 'scripts/server-connected/cases.ts',
+    profileId: 'server-calculation/open-read/1',
+    evidenceSchema: 'server-connected-session/1',
+    cases: Object.freeze(['connected-manual']),
+    completeCases: true,
+    testMeter: false,
+    timeoutMs: 720_000,
+  } satisfies AvailableStudyKind),
   quantity: Object.freeze({
     available: true,
     supervisor: 'scripts/server-quantity/study.ts',

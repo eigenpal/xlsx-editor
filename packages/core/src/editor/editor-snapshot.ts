@@ -1,0 +1,78 @@
+// Compose the immutable view that an adapter publishes after each command.
+// This reads one mirror and its pinned calculation results. It never writes
+// a calculated value to the workbook.
+import type { NumberLocale } from '../cascade/index.ts';
+import type { CellEditing } from './cell-editing.ts';
+import type { ConditionalCut } from './conditional-cut.ts';
+import { connectedValues } from './connected-values.ts';
+import type { ShownGeneralText } from './decimal-selection.ts';
+import { NO_SHEET_STATE, sheetState, type EditorSnapshot } from './editor-model.ts';
+import type { Opened } from './opened-workbook.ts';
+import { selectionSqref } from './selection-ranges.ts';
+import type { SheetView } from './surface-render.ts';
+import { NO_WORKBOOK_STATE, connectedStale, workbookState } from './workbook-state.ts';
+
+export function editorSnapshot(
+  state: EditorSnapshot,
+  patch: Partial<EditorSnapshot>,
+  o: Opened | null,
+  active: number,
+  view: SheetView | undefined,
+  edits: CellEditing,
+  conditionalCut: ConditionalCut,
+  numberLocale: NumberLocale,
+  shown: () => ShownGeneralText | undefined
+): EditorSnapshot {
+  const entry = o?.index.sheets[active];
+  // While a load runs, the old workbook's cell state shows nothing that a command reads.
+  const loading = (patch.status ?? state.status) === 'loading';
+  const sheet =
+    o && view && entry && !loading
+      ? sheetState(
+          o,
+          entry,
+          view.selection,
+          numberLocale,
+          edits.pending,
+          shown(),
+          connectedValues(edits.route, o, entry)
+        )
+      : NO_SHEET_STATE;
+  return {
+    ...state,
+    sheets: o?.sheets ?? [],
+    activeSheet: o ? active : -1,
+    selection: view?.selection ?? null,
+    selectionRef: view ? selectionSqref(view.selection) : null,
+    ...conditionalCut.apply(sheet, o?.store, o?.index.sheets[active]?.partName),
+    ...connectedStale(edits, o?.pkg, entry),
+    ...(edits.route && {
+      resultsWithheld: edits.route.waiting() || !edits.route.useStoredValues(),
+    }),
+    zoom: view?.zoom ?? 1,
+    headings: view?.headings ?? true,
+    editing: edits.editing,
+    editText: edits.draft,
+    editChanged: edits.changed,
+    composing: edits.composing,
+    // A connected route admits a step on the history that its waiting commands leave, so the
+    // toolbar shows Undo and Redo by the same projection (`connected-history.ts`).
+    ...historyState(o, edits),
+    revision: o?.store.revision ?? 0,
+    ...(o ? workbookState(o.pkg, o.index) : NO_WORKBOOK_STATE),
+    refusal: edits.refusal,
+    editDropped: edits.dropped,
+    numberLocale: numberLocale,
+    ...patch,
+  };
+}
+
+/** Whether Undo and Redo are available: by the route's projection, else by the store. */
+function historyState(
+  o: Opened | null,
+  edits: CellEditing
+): Pick<EditorSnapshot, 'canUndo' | 'canRedo'> {
+  const projected = o ? edits.route?.history?.(o.store) : undefined;
+  if (projected) return { canUndo: projected.undo > 0, canRedo: projected.redo > 0 };
+  return { canUndo: o?.store.canUndo ?? false, canRedo: o?.store.canRedo ?? false };
+}

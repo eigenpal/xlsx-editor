@@ -9,11 +9,12 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // again on the typed objects, so no other op, value type or field reaches the store, and the store
 // never keeps an object that the caller can still change:
 //
-// - an edit holds only `setCellValue` ops (`x:c`, `CT_Cell`, ECMA-376 Part 1, 18.3.1.4), each with
-//   one of the value types of core `CellInput`, copied with only the fields of its type;
+// - an edit sets one cell (x:c, CT_Cell, ECMA-376 Part 1, 18.3.1.4), or clears
+//   cell contents in a rectangle (ST_Ref, 18.18.62). Only setCellValue holds input.
 // - a selection (`x:selection`, 18.3.1.78; its ranges an `ST_Sqref`, 18.18.76) is copied as a
 //   core `HistorySelection` with 0-based integer cells, at most 64 ranges, as the store keeps;
 // - each field is read once, so a value that is checked is the value that is used.
+import { rangeBounds } from '@xlsx-editor.dev/core/store';
 import type {
   CellInput,
   HistorySelection,
@@ -74,12 +75,18 @@ function copyValue(raw: unknown): CellInput | Fault {
 }
 
 /** A copy of one op of the allowlist, or the fault of the op. */
-function copyOp(raw: unknown): WorkbookOp | Fault {
+type UserEdit = Extract<WorkbookOp, { op: 'setCellValue' | 'clearValues' }>;
+function copyOp(raw: unknown): UserEdit | Fault {
   if (!isRecord(raw)) return 'malformed';
-  const { op, sheet, ref, value } = raw;
-  if (op !== 'setCellValue') return typeof op === 'string' ? 'unsupported-operation' : 'malformed';
+  const { op, sheet, ref } = raw;
+  if (op !== 'setCellValue' && op !== 'clearValues')
+    return typeof op === 'string' ? 'unsupported-operation' : 'malformed';
   if (typeof sheet !== 'string' || typeof ref !== 'string') return 'malformed';
-  const copied = copyValue(value);
+  if (op === 'clearValues') {
+    if (Object.hasOwn(raw, 'value') || ref.length > 21 || !rangeBounds(ref)) return 'malformed';
+    return Object.freeze({ op, sheet, ref });
+  }
+  const copied = copyValue(raw.value);
   if (typeof copied === 'string') return copied;
   return Object.freeze({ op, sheet, ref, value: copied });
 }
@@ -149,7 +156,7 @@ export function copyEdit(
   for (let i = 0; i < count; i += 1) {
     const op = copyOp(ops[i]);
     if (typeof op === 'string') return op;
-    const name = (op as Extract<WorkbookOp, { op: 'setCellValue' }>).sheet;
+    const name = op.sheet;
     if (sheet === undefined && !mixed) sheet = name;
     else if (sheet !== name) ((mixed = true), (sheet = undefined));
     copied.push(op);

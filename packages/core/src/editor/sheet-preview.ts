@@ -13,6 +13,8 @@
 import { EN_US, type NumberLocale } from '../cascade/index.ts';
 import { layoutSheet, zoomProfile, type TextMeasurer } from '../layout/index.ts';
 import { paintSheet } from '../output/index.ts';
+import { connectedValues } from './connected-values.ts';
+import type { EditRoute } from './editing-host.ts';
 import { hostWindowOf } from './host-realm.ts';
 import type { Opened } from './opened-workbook.ts';
 
@@ -52,6 +54,7 @@ export interface PreviewSource {
   readonly locale: NumberLocale | undefined;
   /** The position of the shown sheet. */
   readonly active: number;
+  readonly route?: EditRoute | null;
 }
 
 /**
@@ -82,6 +85,7 @@ export function renderSheetPreview(
     measurer,
     profile,
     locale: source.locale ?? EN_US,
+    resultAt: connectedValues(source.route, opened, entry),
   });
   if (!layout) return false;
   const own = element.childElementCount === 1 ? element.firstElementChild : null;

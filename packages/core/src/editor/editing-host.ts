@@ -6,14 +6,17 @@ import type { GridPoint, GridSelection } from '../contracts/index.ts';
 import type {
   HistorySelection,
   SheetEntry,
+  TransactOptions,
   WorkbookDocumentStore,
+  WorkbookOp,
   WorkbookIndex,
   XlsxPackage,
 } from '../store/index.ts';
 import type { NumberLocale } from '../cascade/index.ts';
 import type { Merges } from './selection.ts';
-import type { EditorTranslate } from './cell-input.ts';
+import type { EditorTranslate, EditResult } from './cell-input.ts';
 import type { ShownGeneralText } from './decimal-selection.ts';
+import type { ConnectedCellResults } from './connected-editor.ts';
 
 /** The workbook and the shown sheet that an edit applies to. */
 export interface EditTarget {
@@ -64,6 +67,8 @@ export interface EditingHost {
    */
   confirm?(text: string): void;
   publish(): void;
+  /** A result can arrive without a store change. */
+  resultsChanged?(): void;
   /** Publish the open edit's text alone: a key in the cell editor changes nothing else. */
   publishDraft(): void;
   schedule(): void;
@@ -105,4 +110,35 @@ export interface RunHistory {
    * redo keeps the sheet that the editor shows.
    */
   readonly after: (before: HistorySelection) => HistorySelection | null;
+}
+
+/**
+ * A connected session (`connected-editor.ts`, server task 5.1): it sends the edits and the
+ * history steps of the editing commands to the host in place of the store. Each method returns
+ * null when the session does not take the command, such as after another workbook opened:
+ * the command then applies to the store as without a session.
+ */
+export interface EditRoute {
+  /** Stop retries before this workbook leaves the editor. */
+  workbookClosed(): void;
+  /** Send `ops`, with the options that the store would get, or refuse them. */
+  edit(target: EditTarget, ops: readonly WorkbookOp[], options: TransactOptions): EditResult | null;
+  /** Send an undo or a redo, or refuse it. */
+  step(target: EditTarget, step: 'undo' | 'redo'): EditResult | null;
+  /**
+   * The undo and redo steps once the commands that wait for the route land, by which `step`
+   * admits a step. The snapshot shows Undo and Redo by it in place of the store's history.
+   * Undefined when the route does not hold `store`.
+   */
+  history?(
+    store: WorkbookDocumentStore
+  ): { readonly undo: number; readonly redo: number } | undefined;
+  /** Whether a save of the store is refused: the host saves a connected workbook. */
+  savesInHost(): boolean;
+  /** Whether an input waits for its receipt, so the shown formula values can be out of date. */
+  waiting(): boolean;
+  /** The results that paint reads for the shown cells, or null. */
+  useStoredValues(): boolean;
+  results(): ConnectedCellResults | null;
+  viewport?(sheet: string, panes: import('./connection/viewport.ts').VisiblePanes): void;
 }

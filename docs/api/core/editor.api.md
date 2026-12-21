@@ -80,6 +80,44 @@ export const AUTO_COLOR = "auto";
 export function blockNextClick(from: Node): void;
 
 // @public
+export interface CalculateMessage {
+    // (undocumented)
+    readonly generation: string;
+    // (undocumented)
+    readonly kind: 'calculate';
+    // (undocumented)
+    readonly revision: number;
+    // (undocumented)
+    readonly scope: {
+        readonly kind: 'workbook';
+    } | {
+        readonly kind: 'sheet';
+        readonly sheet: string;
+    };
+}
+
+// @public
+export interface CalculationMessage {
+    // (undocumented)
+    readonly generation: string;
+    // (undocumented)
+    readonly kind: 'calculation';
+    readonly reason?: CalculationReason;
+    // (undocumented)
+    readonly revision: number;
+    // (undocumented)
+    readonly runId: number;
+    // (undocumented)
+    readonly state: CalculationState;
+}
+
+// @public
+export type CalculationReason = 'forbidden' | 'busy' | 'limits' | 'unavailable';
+
+// @public
+export type CalculationState = 'stored' | 'stale' | 'queued' | 'calculating' | 'current' | 'unsupported' | 'cancelled' | 'failed';
+
+// @public
 export interface CellAddress {
     // (undocumented)
     readonly col: number;
@@ -625,6 +663,9 @@ export const CLEAR_CHIP_HEX: {
     readonly none: 'FFFFFF';
 };
 
+// @public (undocumented)
+export type ClientMessage = HelloMessage | CommandMessage | ViewMessage | PageAckMessage | CalculateMessage | ReleaseViewMessage;
+
 // @public
 export const CLIPBOARD_TYPE = "application/x-xlsx-editor";
 
@@ -729,6 +770,23 @@ export interface ColorSwatch {
 // @public
 export function columnLetters(column: number): string;
 
+// @public
+export interface CommandMessage {
+    // (undocumented)
+    readonly baseRevision: number;
+    // (undocumented)
+    readonly command: ConnectionCommand;
+    // (undocumented)
+    readonly generation: string;
+    // (undocumented)
+    readonly kind: 'command';
+    // (undocumented)
+    readonly requestId: number;
+}
+
+// @public
+export type CommandSize = (command: ConnectionCommand) => number;
+
 // @internal
 export function commitFocusedRename(from: Node): boolean;
 
@@ -737,6 +795,152 @@ export function composesKey(event: {
     readonly isComposing?: boolean;
     readonly keyCode?: number;
 }, composing: boolean): boolean;
+
+// @public
+export interface ConnectedInput {
+    // (undocumented)
+    readonly cancelRequested: boolean;
+    // (undocumented)
+    readonly command: ConnectionCommand;
+    // (undocumented)
+    readonly inputId: number;
+    // (undocumented)
+    readonly state: 'queued' | 'in-flight';
+}
+
+// @public
+export function connectEditor(editor: XlsxEditorInstance, options: EditorConnectionOptions): ConnectEditorResult;
+
+// @public (undocumented)
+export type ConnectEditorResult = {
+    readonly ok: true;
+    readonly connection: EditorConnection;
+} | {
+    readonly ok: false;
+    readonly code: EditorConnectionCode;
+};
+
+// @public
+export interface ConnectedUnconfirmed {
+    // (undocumented)
+    readonly command: ConnectionCommand;
+    // (undocumented)
+    readonly inputId: number;
+    // (undocumented)
+    readonly reason: string;
+}
+
+// @public
+export interface ConnectionCell {
+    // (undocumented)
+    readonly col: number;
+    // (undocumented)
+    readonly row: number;
+    // (undocumented)
+    readonly state: 'stored' | 'stale' | 'current' | 'error';
+    // (undocumented)
+    readonly text: string;
+    readonly valueKind?: 'number' | 'string' | 'boolean' | 'error' | 'date' | 'none';
+}
+
+// @public
+export type ConnectionCommand = {
+    readonly kind: 'edit';
+    readonly ops: readonly ConnectionOp[];
+    readonly selectionBefore: HistorySelection | null;
+    readonly selectionAfter: HistorySelection | null;
+} | {
+    readonly kind: 'undo' | 'redo';
+};
+
+// @public
+export type ConnectionFault = 'history-base-changed' | 'queue-full' | 'command-too-large' | 'flow-violation' | 'resync-exhausted' | 'retry-exhausted' | 'generation-changed' | 'view-gap' | 'view-too-large' | 'view-refused' | 'bad-message' | 'unauthorized' | 'revoked' | 'expired';
+
+// @public
+export type ConnectionInvalidation = {
+    readonly scope: 'workbook';
+} | {
+    readonly scope: 'ranges';
+    readonly ranges: readonly {
+        readonly sheet: string;
+        readonly range: ConnectionRange;
+    }[];
+};
+
+// @public
+export type ConnectionOp = {
+    readonly op: 'setCellValue';
+    readonly sheet: string;
+    readonly ref: string;
+    readonly value: CellInput;
+} | {
+    readonly op: 'clearValues';
+    readonly sheet: string;
+    readonly ref: string;
+};
+
+// @public
+export type ConnectionPhase = 'idle' | 'connecting' | 'online' | 'offline' | 'resync-required' | 'unauthorized' | 'failed' | 'disposed';
+
+// @public
+export interface ConnectionRange {
+    // (undocumented)
+    readonly bottom: number;
+    // (undocumented)
+    readonly left: number;
+    // (undocumented)
+    readonly right: number;
+    // (undocumented)
+    readonly top: number;
+}
+
+// @public
+export interface ConnectionReceipt {
+    // (undocumented)
+    readonly baseRevision: number;
+    readonly contentDigest: string;
+    // (undocumented)
+    readonly outcome: 'accepted' | 'no-op';
+    // (undocumented)
+    readonly requestId: number;
+    readonly revision: number;
+}
+
+// @public
+export type ConnectionRefusalCode = 'malformed' | 'too-large' | 'unsupported-operation' | 'internal-operation' | 'mixed-sheets' | 'too-many-ranges' | 'stale-generation' | 'request-gap' | 'request-reused' | 'request-expired' | 'stale-revision' | 'busy' | 'closed' | 'store-refused' | 'forbidden';
+
+// @public
+export interface ConnectionScheduler {
+    // (undocumented)
+    clearTimeout(handle: unknown): void;
+    // (undocumented)
+    setTimeout(run: () => void, ms: number): unknown;
+}
+
+// @public (undocumented)
+export interface ConnectionStatus {
+    // (undocumented)
+    readonly calculation: CalculationState;
+    readonly calculationReason: CalculationReason | null;
+    readonly error: ConnectionRefusalCode | ConnectionFault | null;
+    // (undocumented)
+    readonly generation: string | null;
+    readonly heldPages: number;
+    readonly pending: number;
+    readonly pendingBytes: number;
+    // (undocumented)
+    readonly phase: ConnectionPhase;
+    readonly revision: number;
+    // (undocumented)
+    readonly view: ViewState;
+    readonly viewRefusal: ViewRefusalCode | null;
+}
+
+// @public
+export interface ConnectionTransport {
+    // (undocumented)
+    send(message: ClientMessage): void;
+}
 
 // @public
 export function contentFieldText(text: string): string;
@@ -767,6 +971,9 @@ export type CopyResult = {
 };
 
 // @public
+export function createWatchClient(options: WatchClientOptions): WatchClient;
+
+// @public
 export function createWorkbookFileSession(editor: XlsxEditorInstance, options?: WorkbookFileSessionOptions): WorkbookFileSession;
 
 // @public
@@ -792,6 +999,14 @@ export interface DecimalSteps {
 
 // @public
 export function defaultChromeGroups(): readonly ChromeGroup[];
+
+// @public
+export interface DeniedMessage {
+    // (undocumented)
+    readonly code: 'unauthorized' | 'revoked' | 'expired';
+    // (undocumented)
+    readonly kind: 'denied';
+}
 
 // @public
 export type DestinationWrite = {
@@ -849,6 +1064,79 @@ export interface EditorCommandSlice {
 
 // @internal
 export function editorCommandSlice(snapshot: EditorSnapshot, slot: ChromeSlotId, host: ToolbarHost, t: EditorTranslate): EditorCommandSlice;
+
+// @public
+export interface EditorConnection {
+    calculate(scope?: {
+        kind: 'workbook';
+    } | {
+        kind: 'sheet';
+        sheet: string;
+    }): EditorConnectionResult;
+    cancel(inputId: number): boolean;
+    // (undocumented)
+    channelDown(): void;
+    // (undocumented)
+    channelUp(): void;
+    discardQueued(): number;
+    disconnect(): void;
+    receive(raw: unknown): void;
+    resync(): void;
+    save(): Promise<EditorConnectionSave>;
+    setView(sheet: string, range: ConnectionRange): EditorConnectionResult;
+    // (undocumented)
+    state(): EditorConnectionState;
+    // (undocumented)
+    subscribe(listener: () => void): () => void;
+}
+
+// @public
+export type EditorConnectionCode = 'bad-options' | 'not-ready' | 'not-initial' | 'already-connected' | 'connected-unsupported' | 'mirror-diverged' | 'queue-full' | 'command-too-large' | 'unauthorized' | 'offline' | 'bad-view' | 'save-unavailable' | 'save-running' | 'pending-input' | 'save-refused' | 'save-failed' | 'not-current' | 'not-mirrored' | 'document-replaced' | 'disconnected';
+
+// @public
+export interface EditorConnectionOptions {
+    readonly followViewport?: boolean;
+    readonly save?: (at: HostSaveRequest) => Promise<HostSaveOutcome>;
+    readonly scheduler?: ConnectionScheduler;
+    readonly sizeOf?: CommandSize;
+    readonly transport: ConnectionTransport;
+}
+
+// @public (undocumented)
+export type EditorConnectionResult = {
+    readonly ok: true;
+} | {
+    readonly ok: false;
+    readonly code: EditorConnectionCode;
+};
+
+// @public (undocumented)
+export type EditorConnectionSave = {
+    readonly ok: true;
+    readonly outcome: 'saved' | 'calculation-required';
+    readonly revision: number;
+} | {
+    readonly ok: false;
+    readonly code: EditorConnectionCode;
+    readonly revision: number | null;
+};
+
+// @public (undocumented)
+export interface EditorConnectionState {
+    // (undocumented)
+    readonly connection: ConnectionStatus;
+    readonly ended: EditorConnectionCode | null;
+    // (undocumented)
+    readonly mirror: MirrorState;
+    readonly mirrorRevision: number | null;
+    // (undocumented)
+    readonly pending: readonly ConnectedInput[];
+    readonly refusal: EditorConnectionCode | null;
+    // (undocumented)
+    readonly saving: boolean;
+    // (undocumented)
+    readonly unconfirmed: readonly ConnectedUnconfirmed[];
+}
 
 // @public
 export interface EditorEvents {
@@ -936,6 +1224,8 @@ export interface EditorSnapshot {
     readonly pivotNotice: PivotNotice | null;
     readonly protection: SheetProtection | null;
     readonly refusal: EditRefusal | null;
+    // @internal
+    readonly resultsWithheld?: boolean;
     readonly revision: number;
     readonly selection: GridSelection | null;
     readonly selectionContentBlocked: string | null;
@@ -1217,7 +1507,40 @@ export function guardToolbarMousedown(e: ChromePress): void;
 export function hasOpenNestedPopup(panel: Element | null): boolean;
 
 // @public
+export interface HelloMessage {
+    // (undocumented)
+    readonly generation: string | null;
+    // (undocumented)
+    readonly kind: 'hello';
+    // (undocumented)
+    readonly lastRequestId: number;
+}
+
+// @public
 export function hexFromText(text: string): string | null;
+
+// @public
+export interface HistoryCell {
+    // (undocumented)
+    readonly col: number;
+    // (undocumented)
+    readonly row: number;
+}
+
+// @public
+export interface HistorySelection {
+    // (undocumented)
+    readonly active: HistoryCell;
+    readonly activeRange?: number;
+    // (undocumented)
+    readonly anchor: HistoryCell;
+    // (undocumented)
+    readonly focus: HistoryCell;
+    readonly range: RangeBox;
+    readonly ranges?: readonly RangeBox[];
+    // (undocumented)
+    readonly sheet: string;
+}
 
 // @public
 export interface HistoryShortcutKeys {
@@ -1237,6 +1560,19 @@ export function historyShortcutOf(event: HistoryShortcutKeys): 'undo' | 'redo' |
 // @public
 export function hostDocumentOf(node: Node | null | undefined): Document;
 
+// @public (undocumented)
+export type HostMessage = OpenedMessage | ReceiptMessage | RefusedMessage | InvalidatedMessage | CalculationMessage | PageMessage | DeniedMessage | ViewRefusedMessage;
+
+// @public (undocumented)
+export type HostSaveOutcome = 'saved' | 'calculation-required' | 'refused';
+
+// @public (undocumented)
+export interface HostSaveRequest {
+    // (undocumented)
+    readonly generation: string;
+    readonly revision: number;
+}
+
 // @public
 export type HostWindow = Window & typeof globalThis;
 
@@ -1248,6 +1584,18 @@ export function inlineStep(key: string, el: Element): -1 | 0 | 1;
 
 // @internal
 export function insertFieldText(el: HTMLTextAreaElement, text: string): boolean;
+
+// @public
+export interface InvalidatedMessage {
+    // (undocumented)
+    readonly generation: string;
+    // (undocumented)
+    readonly invalidation: ConnectionInvalidation;
+    // (undocumented)
+    readonly kind: 'invalidated';
+    // (undocumented)
+    readonly revision: number;
+}
 
 // @internal
 export function isApplePlatform(nav: {
@@ -1625,6 +1973,9 @@ export interface MergeOptions {
 // @public
 export const MIN_ZOOM = 0.1;
 
+// @public
+export type MirrorState = 'unbound' | 'in-step' | 'diverged';
+
 // @internal
 export interface ModeProp {
     apply(mode: EditorMode): void;
@@ -1762,6 +2113,23 @@ export function observeMenuBar(el: HTMLElement, measure: () => void): () => void
 // @internal
 export function observeToolbar(el: HTMLElement, measure: () => void): () => void;
 
+// @public
+export interface OpenedMessage {
+    // (undocumented)
+    readonly calculation: CalculationState;
+    // (undocumented)
+    readonly generation: string;
+    // (undocumented)
+    readonly kind: 'opened';
+    // (undocumented)
+    readonly lastRequestId: number;
+    readonly oldestRequestId: number;
+    // (undocumented)
+    readonly receipts: readonly ConnectionReceipt[];
+    // (undocumented)
+    readonly revision: number;
+}
+
 // @internal
 export function openPickedWorkbook(editor: XlsxEditorInstance, file: Blob | Uint8Array): Promise<EditorSnapshot>;
 
@@ -1777,6 +2145,39 @@ export interface OutsidePressOptions {
 
 // @internal
 export function packageFailureText(failure: Pick<EditorFailure, 'limit' | 'part'>, t: EditorTranslate): string;
+
+// @public
+export interface PageAckMessage {
+    // (undocumented)
+    readonly generation: string;
+    // (undocumented)
+    readonly kind: 'page-ack';
+    readonly runId: number;
+    // (undocumented)
+    readonly sequence: number;
+    // (undocumented)
+    readonly viewId: number;
+}
+
+// @public
+export interface PageMessage {
+    readonly bytes: number;
+    // (undocumented)
+    readonly cells: readonly ConnectionCell[];
+    // (undocumented)
+    readonly generation: string;
+    // (undocumented)
+    readonly kind: 'page';
+    // (undocumented)
+    readonly last: boolean;
+    // (undocumented)
+    readonly revision: number;
+    readonly runId: number;
+    // (undocumented)
+    readonly sequence: number;
+    // (undocumented)
+    readonly viewId: number;
+}
 
 // @public
 export function parseCellInput(text: string, locale: NumberLocale, options?: CellEntryOptions): CellInput;
@@ -1923,8 +2324,25 @@ export function pressFieldBox(el: HTMLTextAreaElement | null, e: FieldBoxPress):
 // @public
 export function previewNumberFormat(editor: XlsxEditorInstance, code: string): NumberFormatPreview;
 
+// @public
+export type RangeBox = readonly [top: number, left: number, bottom: number, right: number];
+
 // @internal
 export const REACT_MENU_PART_NAMES: MenuPartNames;
+
+// @public
+export interface ReceiptMessage {
+    // (undocumented)
+    readonly duplicate: boolean;
+    // (undocumented)
+    readonly generation: string;
+    // (undocumented)
+    readonly invalidation: ConnectionInvalidation;
+    // (undocumented)
+    readonly kind: 'receipt';
+    // (undocumented)
+    readonly receipt: ConnectionReceipt;
+}
 
 // @public
 export interface RecoveryCopy {
@@ -1968,6 +2386,20 @@ export type RefusalSubject = StructureSubject;
 export function refusalText(refusal: EditRefusal, t: EditorTranslate, locale?: NumberLocale): string;
 
 // @public
+export interface RefusedMessage {
+    // (undocumented)
+    readonly code: ConnectionRefusalCode;
+    // (undocumented)
+    readonly generation: string;
+    // (undocumented)
+    readonly kind: 'refused';
+    // (undocumented)
+    readonly requestId: number;
+    // (undocumented)
+    readonly revision: number;
+}
+
+// @public
 export function refusesEditText(code: EditRefusalCode): boolean;
 
 // @public
@@ -1991,6 +2423,16 @@ export interface RegionKey {
 
 // @internal
 export function relabelEditor(editor: object): boolean;
+
+// @public
+export interface ReleaseViewMessage {
+    // (undocumented)
+    readonly generation: string;
+    // (undocumented)
+    readonly kind: 'release-view';
+    // (undocumented)
+    readonly viewId: number;
+}
 
 // @internal
 export const RENAME_COMMIT_EVENT = "xlsx-sheet-rename-commit";
@@ -2189,6 +2631,7 @@ export const statusSlice: (s: EditorSnapshot) => {
     editDropped: boolean;
     numberLocale: NumberLocale;
     stale: boolean;
+    resultsWithheld: boolean | undefined;
     pivotKind: "missing" | "stale" | "stored" | "unavailable" | null;
     pivotName: string;
     pivotSheet: string;
@@ -2484,17 +2927,333 @@ export function trapTabWithin(panel: HTMLElement, event: KeyboardEvent): boolean
 // @internal
 export function trimToolbarGroup<G extends ToolbarFitGroup>(group: G, part: 'bar' | 'panel'): G;
 
+// @public
+export interface ViewMessage {
+    readonly credit: number;
+    // (undocumented)
+    readonly generation: string;
+    // (undocumented)
+    readonly kind: 'view';
+    // (undocumented)
+    readonly range: ConnectionRange;
+    // (undocumented)
+    readonly revision: number;
+    // (undocumented)
+    readonly sheet: string;
+    // (undocumented)
+    readonly viewId: number;
+}
+
+// @public
+export type ViewRefusalCode = 'unknown-sheet' | 'too-large' | 'forbidden' | 'unavailable' | 'closed';
+
+// @public
+export interface ViewRefusedMessage {
+    // (undocumented)
+    readonly code: ViewRefusalCode;
+    // (undocumented)
+    readonly generation: string;
+    // (undocumented)
+    readonly kind: 'view-refused';
+    // (undocumented)
+    readonly revision: number;
+    // (undocumented)
+    readonly viewId: number;
+}
+
+// @public
+export type ViewState = 'none' | 'loading' | 'current' | 'stale' | 'failed';
+
 // @internal
 export const VUE_MENU_PART_NAMES: MenuPartNames;
 
 // @internal
 export function warnPartTranslateError(part: string, warned: Set<string>, warn: (message: string) => void): (key: string, error: unknown) => void;
 
+// @public
+export interface WatchAckMessage {
+    // (undocumented)
+    readonly kind: 'watch-ack';
+    // (undocumented)
+    readonly sequence: number;
+    // (undocumented)
+    readonly version: number;
+    // (undocumented)
+    readonly watchId: number;
+}
+
+// @public
+export type WatchAuthorization = 'audit';
+
+// @public
+export type WatchCallRefusal = 'target' | 'too-large' | 'too-many' | 'busy' | 'unknown' | 'denied' | 'closed' | 'disposed';
+
+// @public (undocumented)
+export type WatchCallResult = {
+    readonly ok: true;
+    readonly key: number;
+} | {
+    readonly ok: false;
+    readonly code: WatchCallRefusal;
+};
+
+// @public
+export interface WatchClient {
+    cell(key: number, row: number, col: number): WatchedCell;
+    channelDown(): void;
+    // (undocumented)
+    counters(): WatchClientCounters;
+    dispose(): void;
+    // (undocumented)
+    list(): readonly WatchSnapshot[];
+    observeSession(generation: string): boolean;
+    // (undocumented)
+    read(key: number): WatchSnapshot | null;
+    receive(raw: unknown): void;
+    remove(key: number): boolean;
+    replace(key: number, target: WatchTarget): WatchCallResult;
+    // (undocumented)
+    status(): WatchClientStatus;
+    subscribe(listener: () => void): () => void;
+    watch(target: WatchTarget): WatchCallResult;
+}
+
+// @public
+export interface WatchClientCounters {
+    // (undocumented)
+    readonly acks: number;
+    // (undocumented)
+    readonly bad: number;
+    // (undocumented)
+    readonly late: number;
+    // (undocumented)
+    readonly pages: number;
+    // (undocumented)
+    readonly received: number;
+    // (undocumented)
+    readonly resyncs: number;
+    // (undocumented)
+    readonly sendFailures: number;
+}
+
+// @public (undocumented)
+export type WatchClientMessage = WatchSubscribeMessage | WatchUnsubscribeMessage | WatchAckMessage | WatchResyncMessage;
+
+// @public (undocumented)
+export interface WatchClientOptions {
+    // (undocumented)
+    readonly authorization: WatchAuthorization;
+    readonly credit?: number;
+    // (undocumented)
+    readonly session: WatchSessionIdentity;
+    // (undocumented)
+    readonly transport: WatchTransport;
+}
+
+// @public
+export type WatchClientPhase = 'waiting' | 'ready' | 'offline' | 'denied' | 'closed' | 'disposed';
+
+// @public (undocumented)
+export interface WatchClientStatus {
+    readonly channel: number;
+    readonly code: WatchDenialCode | 'shutdown' | 'epoch' | 'closed' | 'session' | null;
+    // (undocumented)
+    readonly phase: WatchClientPhase;
+}
+
+// @public
+export interface WatchClosedMessage {
+    // (undocumented)
+    readonly channel: number;
+    // (undocumented)
+    readonly code: 'shutdown' | 'epoch' | 'closed';
+    // (undocumented)
+    readonly kind: 'watch-closed';
+}
+
+// @public (undocumented)
+export type WatchDenialCode = 'unauthorized' | 'revoked' | 'expired';
+
+// @public
+export interface WatchDeniedMessage {
+    // (undocumented)
+    readonly channel: number;
+    // (undocumented)
+    readonly code: WatchDenialCode;
+    // (undocumented)
+    readonly kind: 'watch-denied';
+}
+
+// @public
+export type WatchedCell = {
+    readonly kind: 'missing';
+} | {
+    readonly kind: 'empty';
+    readonly fresh: 'current' | 'stale';
+} | {
+    readonly kind: 'cell';
+    readonly fresh: 'current' | 'stale';
+    readonly cell: ConnectionCell;
+};
+
 // @internal
 export function watchFontErrors(instance: Pick<XlsxEditorInstance, 'subscribe' | 'snapshot' | 'fontReport'>, report: (failure: EditorFailure) => void): () => void;
 
 // @internal
 export function watchGridSetup(element: HTMLElement, part: string, stylesheet: string): () => void;
+
+// @public (undocumented)
+export type WatchHostMessage = WatchReadyMessage | WatchPageMessage | WatchStaleMessage | WatchRefusedMessage | WatchRemovedMessage | WatchDeniedMessage | WatchClosedMessage;
+
+// @public
+export interface WatchPageMessage {
+    // (undocumented)
+    readonly bytes: number;
+    // (undocumented)
+    readonly cells: readonly ConnectionCell[];
+    // (undocumented)
+    readonly channel: number;
+    // (undocumented)
+    readonly kind: 'watch-page';
+    // (undocumented)
+    readonly last: boolean;
+    // (undocumented)
+    readonly revision: number;
+    // (undocumented)
+    readonly runId: number;
+    // (undocumented)
+    readonly sequence: number;
+    // (undocumented)
+    readonly version: number;
+    // (undocumented)
+    readonly watchId: number;
+}
+
+// @public
+export interface WatchReadyMessage {
+    // (undocumented)
+    readonly channel: number;
+    // (undocumented)
+    readonly kind: 'watch-ready';
+    // (undocumented)
+    readonly maxCredit: number;
+    // (undocumented)
+    readonly maxTotalCells: number;
+    // (undocumented)
+    readonly maxWatchCells: number;
+    // (undocumented)
+    readonly maxWatches: number;
+}
+
+// @public (undocumented)
+export type WatchRefusalCode = 'forbidden' | 'unknown-sheet' | 'too-large' | 'too-many' | 'busy' | 'unavailable';
+
+// @public
+export interface WatchRefusedMessage {
+    // (undocumented)
+    readonly channel: number;
+    // (undocumented)
+    readonly code: WatchRefusalCode;
+    // (undocumented)
+    readonly kind: 'watch-refused';
+    // (undocumented)
+    readonly watchId: number;
+}
+
+// @public
+export interface WatchRemovedMessage {
+    // (undocumented)
+    readonly channel: number;
+    // (undocumented)
+    readonly kind: 'watch-removed';
+    // (undocumented)
+    readonly watchId: number;
+}
+
+// @public
+export interface WatchResyncMessage {
+    // (undocumented)
+    readonly kind: 'watch-resync';
+    // (undocumented)
+    readonly version: number;
+    // (undocumented)
+    readonly watchId: number;
+}
+
+// @public
+export interface WatchSessionIdentity {
+    // (undocumented)
+    readonly generation: string;
+}
+
+// @public (undocumented)
+export interface WatchSnapshot {
+    readonly cells: number;
+    // (undocumented)
+    readonly key: number;
+    readonly refusal: WatchRefusalCode | null;
+    readonly revision: number | null;
+    // (undocumented)
+    readonly runId: number | null;
+    // (undocumented)
+    readonly state: WatchState;
+    // (undocumented)
+    readonly target: WatchTarget;
+}
+
+// @public
+export interface WatchStaleMessage {
+    // (undocumented)
+    readonly channel: number;
+    // (undocumented)
+    readonly kind: 'watch-stale';
+    // (undocumented)
+    readonly revision: number;
+    // (undocumented)
+    readonly version: number;
+    // (undocumented)
+    readonly watchId: number;
+}
+
+// @public
+export type WatchState = 'waiting' | 'loading' | 'current' | 'stale' | 'refused' | 'ended';
+
+// @public
+export interface WatchSubscribeMessage {
+    readonly credit: number;
+    // (undocumented)
+    readonly kind: 'watch';
+    // (undocumented)
+    readonly range: ConnectionRange;
+    // (undocumented)
+    readonly replaces?: number;
+    // (undocumented)
+    readonly sheet: string;
+    // (undocumented)
+    readonly watchId: number;
+}
+
+// @public
+export interface WatchTarget {
+    // (undocumented)
+    readonly range: ConnectionRange;
+    // (undocumented)
+    readonly sheet: string;
+}
+
+// @public
+export interface WatchTransport {
+    // (undocumented)
+    watch(message: WatchClientMessage): boolean;
+}
+
+// @public (undocumented)
+export interface WatchUnsubscribeMessage {
+    // (undocumented)
+    readonly kind: 'unwatch';
+    // (undocumented)
+    readonly watchId: number;
+}
 
 // @internal
 export function whenOpenSettles(editor: Pick<XlsxEditorInstance, 'subscribe' | 'snapshot'>, fire: () => void): () => void;

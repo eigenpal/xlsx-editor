@@ -168,6 +168,29 @@ export interface CellTextLayout {
     };
 }
 
+// @public (undocumented)
+export type CellValue = {
+    readonly kind: 'empty';
+} | {
+    readonly kind: 'number';
+    readonly value: number;
+} | {
+    readonly kind: 'string';
+    readonly text: string;
+    readonly runs?: readonly TextRun[];
+} | {
+    readonly kind: 'boolean';
+    readonly value: boolean;
+} | {
+    readonly kind: 'error';
+    readonly code: string;
+}
+/** `t="d"`: the ISO 8601 text as stored. The number format converts it to a serial. */
+| {
+    readonly kind: 'date';
+    readonly iso: string;
+};
+
 // @public
 export function columnPixels(width: number, mdw: number): number;
 
@@ -342,6 +365,12 @@ export interface FontSource {
 }
 
 // @public
+export type FormulaResultReader = ((row: number, col: number, formula: boolean) => CellValue | null | undefined) & {
+    readonly rows?: ResultRows;
+    readonly view?: object;
+};
+
+// @public
 export interface FrozenPanes {
     readonly cols: number;
     readonly firstCol: number;
@@ -419,6 +448,8 @@ export interface LayoutOptions {
     // (undocumented)
     readonly measurer: TextMeasurer;
     readonly profile: GridProfile;
+    // @internal
+    readonly resultAt?: FormulaResultReader | undefined;
 }
 
 // @public (undocumented)
@@ -668,6 +699,14 @@ interface ResolvedFont {
 }
 
 // @public
+export interface ResultRows {
+    // (undocumented)
+    readonly bottom: number;
+    // (undocumented)
+    readonly top: number;
+}
+
+// @public
 type Rgb = string;
 
 // @public
@@ -836,6 +875,11 @@ interface TextPad {
     readonly char: string;
     // (undocumented)
     readonly index: number;
+}
+
+// @public
+export interface TextRun {
+    readonly text: string;
 }
 
 // @public

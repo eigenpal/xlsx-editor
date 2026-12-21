@@ -131,7 +131,7 @@ See [Contributing](CONTRIBUTING.md) for setup, tests, and the [Contributor Licen
 
 ## License
 
-The repository uses [Apache 2.0](LICENSE), except for the files that the license scope notice in [`LICENSE`](LICENSE) excludes. [`@xlsx-editor.dev/editor-api`](packages/editor-api/LICENSE.md) uses the EigenPal Pro License: production use requires a commercial agreement. Contact [licensing@eigenpal.com](mailto:licensing@eigenpal.com). Third-party material keeps its own terms.
+The repository uses [Apache 2.0](LICENSE), except for the files that the license scope notice in [`LICENSE`](LICENSE) excludes. [`@xlsx-editor.dev/editor-api`](packages/editor-api/LICENSE.md) and [`@xlsx-editor.dev/server`](packages/server/LICENSE.md) use the EigenPal Pro License: production use requires a commercial agreement. Contact [licensing@eigenpal.com](mailto:licensing@eigenpal.com). Third-party material keeps its own terms.
 
 ## Security and feedback
 

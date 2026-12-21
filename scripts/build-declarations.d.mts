@@ -1,5 +1,5 @@
-// Copied from docx-editor/scripts/build-declarations.d.mts at a59ace33 (EigenPal). Difference:
-// `declarationExtensions` takes the formats of the build.
+// Copied from docx-editor/scripts/build-declarations.d.mts at a59ace33 (EigenPal). Differences:
+// `declarationExtensions` takes the formats of the build, and `moduleMarkerFooter` is declared.
 import type { Options } from 'tsup';
 
 /** Per-config declaration settings. See scripts/build-declarations.mjs. */
@@ -50,3 +50,9 @@ export declare function publishedDeclaration(specifier: string, fromDir: string)
 
 /** The `@packageDocumentation` comment of an entry's source, or null. */
 export declare function packageDocumentationOf(source: string): string | null;
+
+/** `export {};` for an entry chunk that exports nothing, so it stays a module; otherwise empty. */
+export declare function moduleMarkerFooter(chunk: {
+  isEntry: boolean;
+  exports: readonly string[];
+}): string;

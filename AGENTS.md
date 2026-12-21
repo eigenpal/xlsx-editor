@@ -62,7 +62,7 @@ Work in this order. Do not start a lower item while a higher one has a known def
 | `i18n` | Shared strings | publishable |
 | `editor-api` | `XlsxEditor` automation object model. EigenPal Pro License | private |
 | `pro` | `./diagrams`, `./pivots`, data preparation, analysis, auditing, dashboards, review and collaboration. EigenPal Pro License | planned |
-| `server` | Connected workbook edits, recalculation and expensive jobs. EigenPal Pro License | planned |
+| `server` | Connected workbook edits, recalculation and expensive jobs. EigenPal Pro License | private, package boundary only |
 | `xlsx-to-pdf` | XLSX to PDF on Node.js. EigenPal Pro License | not yet created |
 
 **The engine must resolve to ONE copy.** It holds the text shaper and identity-keyed layout caches. So `core` is a **peer** of `react`, `vue`, `pro`, and `server`, never a regular `dependency`.
@@ -150,6 +150,7 @@ bun run notices:generate
 bun run api:check
 bun run check:consumer-types
 bun run check:package-artifacts
+bun run check:server-boundaries
 bun run check:shipped-shaper
 bun run check:package-size
 bun run check:consumer-install

@@ -83,6 +83,7 @@ Base features come first. Collaboration starts in its own change after core edit
    bun run api:check
    bun run check:consumer-types
    bun run check:package-artifacts
+   bun run check:server-boundaries
    bun run check:shipped-shaper
    bun run check:package-size
    bun run check:consumer-install
@@ -435,7 +436,7 @@ You must sign the [Contributor License Agreement](CLA.md). The CLA assistant add
 
 ## License
 
-Contributions to `packages/editor-api/`, `packages/pro/`, and `packages/xlsx-to-pdf/` use the EigenPal Pro License. Other code contributions use [Apache 2.0](LICENSE). Third-party material keeps its own terms.
+Contributions to `packages/editor-api/`, `packages/server/`, `packages/pro/`, and `packages/xlsx-to-pdf/` use the EigenPal Pro License. Other code contributions use [Apache 2.0](LICENSE). Third-party material keeps its own terms.
 
 ## Report bugs
 

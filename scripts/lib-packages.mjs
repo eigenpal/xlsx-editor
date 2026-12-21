@@ -1,13 +1,10 @@
-// Copied from pptx-editor/scripts/lib-packages.mjs at e22f3f3b (EigenPal). Differences: the list
-// names the XLSX Editor packages that exist: i18n, core, react, vue, and editor-api; it adds
-// `PUBLISHED_PACKAGES`; and the comment says that DOCX Editor keeps its package list without
-// entries, where the source says "the same list".
+// Copied from pptx-editor/scripts/lib-packages.mjs at e22f3f3b (EigenPal).
+// This version lists the six workbook packages and adds `PUBLISHED_PACKAGES`.
+// The related package list is in docx-editor/scripts/lib/packages.mjs at adf0e178 (EigenPal).
 //
-// The packages with public entry points: each publishable package, and the private
-// `@xlsx-editor.dev/editor-api`, whose API is reviewed in the same snapshots. One list for
-// api-extractor, notices, and release checks; `PUBLISHED_PACKAGES` leaves out the private one
-// for the checks that install the packed tarballs (DOCX Editor keeps its package list, without
-// entries, in `scripts/lib/packages.mjs` at adf0e178).
+// API reports, notices and release checks use all packages with public entry points.
+// They include the private packages `@xlsx-editor.dev/editor-api` and `@xlsx-editor.dev/server`.
+// Checks that install tarballs use `PUBLISHED_PACKAGES` to exclude private packages.
 export const PACKAGES = [
   {
     name: '@xlsx-editor.dev/i18n',
@@ -27,6 +24,13 @@ export const PACKAGES = [
     name: '@xlsx-editor.dev/editor-api',
     root: 'packages/editor-api',
     slug: 'editor-api',
+    entries: ['index'],
+    private: true,
+  },
+  {
+    name: '@xlsx-editor.dev/server',
+    root: 'packages/server',
+    slug: 'server',
     entries: ['index'],
     private: true,
   },

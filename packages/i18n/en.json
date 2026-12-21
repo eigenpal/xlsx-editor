@@ -86,7 +86,7 @@
   "status": {
     "empty": "Open a workbook to show it here.",
     "loading": "Opening the workbook",
-    "stale": "Formula results may be out of date. the editor shows the stored results and does not recalculate them.",
+    "stale": "Formula results may be out of date. The editor shows the stored results and does not recalculate them.",
     "staleShort": "Formula results can be out of date.",
     "protected": "This sheet is protected. Locked cells and locked actions cannot be edited.",
     "protectedShort": "This sheet is protected.",

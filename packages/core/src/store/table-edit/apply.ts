@@ -33,7 +33,8 @@ import {
   xmlPartOf,
   type XlsxPackage,
 } from '../package/package.ts';
-import { sheetListAmbiguity, tablePartsAmbiguity } from './list-children.ts';
+import { sheetListAmbiguity } from './list-children.ts';
+import { tableListProblem } from './table-links.ts';
 import { setCellValues } from '../store/cell-batch.ts';
 import { clearRange } from '../store/clear-range.ts';
 import type { OpRejection, OpResult } from '../store/ops.ts';
@@ -90,9 +91,8 @@ export function applyTableOp(
 
 /**
  * Why a table op cannot act on the worksheet `sheetPart`, before it builds any part:
- * - its table list depends on Markup Compatibility (`tablePartsAmbiguity`). The table index and
- *   the range checks read only a plain list, so the op could miss a table that the list names
- *   (`table-unverified`);
+ * - its table list depends on Markup Compatibility or omits a table relationship.
+ *   The range checks could miss a table (`table-unverified`).
  * - its cell index has a problem (`workbook/sheet-index.ts`), such as rows or cells in a wrapper
  *   that `mc:ProcessContent` unwraps (ECMA-376 Part 3, 7.3 and 9.2) or a duplicate cell. The
  *   index then does not place each cell, so a clear, a header write or a formula check could
@@ -100,7 +100,7 @@ export function applyTableOp(
  */
 function listBlocker(pkg: XlsxPackage, sheet: string, sheetPart: string): OpResult | undefined {
   const part = xmlPartOf(pkg, sheetPart);
-  const why = part ? tablePartsAmbiguity(part.root) : 'the worksheet cannot be read';
+  const why = part ? tableListProblem(pkg, part) : 'the worksheet cannot be read';
   if (why) return refusal('table-unverified', sheet, `${sheetPart}: ${why}`);
   const problem = sheetIndex(part!).problems[0];
   return problem

@@ -7,12 +7,14 @@
 // refuses conservatively. Records stay editable, and the list stays as the file wrote it.
 
 import { beforeEach, describe, expect, test } from 'bun:test';
-import { readXlsx, type XlsxPackage } from '../package/package.ts';
+import { readXlsx, xmlPartOf, type XlsxPackage } from '../package/package.ts';
 import { saveXlsx } from '../package-write/save.ts';
 import { serializeXmlPart } from '../package-write/serialize.ts';
 import { WorkbookDocumentStore, changedParts } from '../store/document-store.ts';
 import type { OpRejection, WorkbookOp } from '../store/ops.ts';
 import { tableGuardRejection } from '../table-edit/header-guard.ts';
+import { tableListProblem } from '../table-edit/table-links.ts';
+import { newTableXml } from '../table-edit/table-xml.ts';
 import { tableEditWorkTestRecorder } from '../table-edit/table-edit-work.ts';
 import { decodeXstring } from '../workbook/xstring.ts';
 import {
@@ -21,6 +23,7 @@ import {
   fruitXml,
   open,
   sheetPart,
+  TABLE_REL,
   tablesOn,
 } from './table-edit-helpers.ts';
 
@@ -74,6 +77,131 @@ const listOf = (s: string) =>
   /<mc:AlternateContent[\s\S]*<\/mc:AlternateContent>|<tableParts[\s\S]*<\/tableParts>/.exec(
     s
   )?.[0];
+
+// A worksheet relationship can still identify a table definition (ECMA-376 Part 1,
+// 12.3.21) when x:tableParts (CT_TableParts, 18.3.1.95) omits the reference.
+describe('a table relationship missing from the worksheet list', () => {
+  for (const [kind, tableParts] of [
+    ['missing', ''],
+    ['empty', '<tableParts count="0"/>'],
+  ] as const) {
+    test(`${kind} list: the guard protects headers and the table range`, () => {
+      const store = new WorkbookDocumentStore(open(fruitWorkbook({ tableParts })));
+      refused(store, 'table-unverified', set('C2', 'z'), set('A1', 'Product'));
+      refused(store, 'table-unverified', { op: 'clearValues', sheet: 'S', ref: 'A1:B3' });
+      refused(store, 'table-overlap', { op: 'mergeCells', sheet: 'S', ref: 'A3:A4' });
+      refused(store, 'table-unverified', {
+        op: 'createTable',
+        sheet: 'S',
+        ref: 'A1:B3',
+        name: 'NewFruit',
+        hasHeaders: true,
+      });
+      expect(store.canUndo).toBe(false);
+      const part = '/xl/tables/table1.xml';
+      const rels = '/xl/worksheets/_rels/sheet1.xml.rels';
+      const before = store.package;
+      applied(store, set('A2', 'Plums'), { op: 'mergeCells', sheet: 'S', ref: 'D2:D3' });
+      expect(store.undo().ok).toBe(true);
+      expect(store.redo().ok).toBe(true);
+      const back = reload(store.package);
+      expect(cellText(back, 'S', 1, 0)).toBe('Plums');
+      expect(text(back, part)).toBe(text(before, part));
+      expect(text(back, rels)).toBe(text(before, rels));
+      expect(tablesOn(back, 'S')).toHaveLength(0);
+    });
+  }
+
+  for (const [name, id, target] of [
+    ['a missing id', '', '../tables/table1.xml'],
+    ['an unresolvable target', 'rIdBroken', '../../../tables/table1.xml'],
+  ] as const) {
+    test(`a second table link with ${name} leaves the range unknown`, () => {
+      const wb = fruitWorkbook();
+      const store = new WorkbookDocumentStore(
+        open({
+          ...wb,
+          sheets: wb.sheets.map((s) =>
+            s.name === 'S' ? { ...s, rels: [...s.rels!, [id, TABLE_REL, target] as const] } : s
+          ),
+        })
+      );
+      refused(store, 'table-unverified', set('C1', 'New heading'));
+      refused(store, 'table-unverified', { op: 'mergeCells', sheet: 'S', ref: 'H1:H2' });
+      expect(store.canUndo).toBe(false);
+      applied(store, {
+        op: 'setCellValue',
+        sheet: 'Other',
+        ref: 'A2',
+        value: { type: 'number', value: 8 },
+      });
+    });
+  }
+
+  test('a listed table cannot expand over a second, unlisted table', () => {
+    const wb = fruitWorkbook();
+    const second = newTableXml(4, 'Notes', [0, 2, 1, 2], ['Note']);
+    const pkg = open({
+      ...wb,
+      sheets: wb.sheets.map((s) =>
+        s.name === 'S'
+          ? { ...s, rels: [...s.rels!, ['rIdT2', TABLE_REL, '../tables/table2.xml'] as const] }
+          : s
+      ),
+      extraParts: [
+        ...wb.extraParts!,
+        ['xl/tables/table2.xml', wb.extraParts![0]![1], new TextEncoder().encode(second)],
+      ],
+    });
+    expect(tablesOn(pkg, 'S').map((t) => t.displayName)).toEqual(['Fruit']);
+    const store = new WorkbookDocumentStore(pkg);
+    refused(store, 'table-unverified', set('C1', 'New heading'));
+    refused(store, 'table-unverified', {
+      op: 'resizeTable',
+      sheet: 'S',
+      table: 'Fruit',
+      ref: 'A1:C3',
+    });
+    applied(store, set('A2', 'Plums'), set('C2', 'New note'));
+  });
+
+  test('an ordinary edit reuses the list check until the list or relationships change', () => {
+    const store = new WorkbookDocumentStore(open(fruitWorkbook()));
+    applied(store, set('A2', 'Plums'));
+    expect(work.snapshot().tableLinkChecks).toBe(1);
+    applied(store, set('A3', 'Limes'));
+    expect(work.snapshot().tableLinkChecks).toBe(1);
+    applied(store, {
+      op: 'createTable',
+      sheet: 'S',
+      name: 'Notes',
+      ref: 'C1:C2',
+      hasHeaders: true,
+    });
+    expect(work.snapshot().tableLinkChecks).toBe(2);
+    refused(store, 'table-header', set('C1', 'Note heading'));
+    expect(work.snapshot().tableLinkChecks).toBe(2);
+  });
+
+  test('a change to either the list or the relationship part requires a new check', () => {
+    const book = open(fruitWorkbook());
+    const sheet = xmlPartOf(book, sheetPart(book, 'S'))!;
+    const missing = open(fruitWorkbook({ tableParts: '' }));
+    const noList = xmlPartOf(missing, sheetPart(missing, 'S'))!;
+    const other = fruitWorkbook();
+    const revised = open({
+      ...other,
+      sheets: other.sheets.map((s) =>
+        s.name === 'S' ? { ...s, rels: [['rIdT2', TABLE_REL, '../tables/table1.xml']] } : s
+      ),
+    });
+    expect(tableListProblem(book, sheet)).toBeUndefined();
+    expect(tableListProblem(book, noList)).toBeDefined();
+    expect(tableListProblem(revised, sheet)).toBeDefined();
+    expect(tableListProblem(book, sheet)).toBeUndefined();
+    expect(work.snapshot().tableLinkChecks).toBe(3);
+  });
+});
 
 describe('a worksheet whose table list depends on Markup Compatibility', () => {
   for (const [kind, tableParts] of Object.entries(WRAPPED))

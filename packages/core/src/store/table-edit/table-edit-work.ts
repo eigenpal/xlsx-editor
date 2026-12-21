@@ -19,7 +19,9 @@ const tableEditWork = {
   guardSheets: 0,
   /** Changed worksheet parts without `x:tableParts`, which the header guard did not read. */
   guardSkips: 0,
-  /** Changed worksheet parts whose table list depends on Markup Compatibility. */
+  /** Pairs of table lists and relationship parts checked for omitted table references. */
+  tableLinkChecks: 0,
+  /** Changed worksheet parts with ambiguous or incomplete table lists. */
   guardWrapped: 0,
   /** Tables whose header row or merges the guard compared. */
   guardTables: 0,

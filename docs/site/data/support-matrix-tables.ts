@@ -37,13 +37,14 @@ export const TABLE_FEATURES: readonly SupportFeature[] = [
     category: 'editing',
     status: 'partial',
     notes:
-      'A host can create a table with headers, resize it, append empty rows or rename the table or a column. Conversion keeps the cells. Deletion requires confirmation and clears the values. The store refuses a direct header edit and changes that can alter unresolved references. These operations have no connected session command or toolbar control.',
+      'A host can create a table with headers, resize it, append empty rows or rename the table or a column. Conversion keeps the cells. Deletion requires confirmation and clears the values. The store refuses a direct header edit and changes that can alter unresolved references. An incomplete table list blocks table operations on that worksheet. These operations have no connected session command or toolbar control.',
     docsLink: '/docs/table-editing',
     evidence: {
       tests: [
         `${CORE}/store/__tests__/table-edit-ops.test.ts`,
         `${CORE}/store/__tests__/table-edit-preserve.test.ts`,
         `${CORE}/store/__tests__/table-edit-guard.test.ts`,
+        `${CORE}/store/__tests__/table-edit-wrapped.test.ts`,
         `${CORE}/store/__tests__/table-edit-validate-headers.test.ts`,
         `${CORE}/store/__tests__/table-edit-reference-moves.test.ts`,
         `${CORE}/store/__tests__/table-edit-reference-groups.test.ts`,

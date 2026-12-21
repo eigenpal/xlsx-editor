@@ -59,4 +59,6 @@ Use `convertTableToRange` to keep the cell values and formats. To clear the valu
 
 ## Handle a refusal
 
+A worksheet can link to a table that its table list omits. The store then refuses table operations on that worksheet. It also protects the linked headers and refuses new merged cells that overlap the table. You can still edit ordinary records when the store can identify each table range.
+
 Keep the original workbook and inspect `result.rejection.code`. For example, `table-overlap` can indicate a conflicting range. A `table-reference` refusal means the edit can change the meaning of a reference. A `table-unverified` refusal means the store cannot prove the edit is safe. Do not retry a refused operation as a sequence of cell writes.

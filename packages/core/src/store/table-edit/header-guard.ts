@@ -9,8 +9,8 @@
 //   table range is refused with `table-overlap`, so a merge cannot drop the values of records
 //   or break a header row. A merged range that the file already had is not refused.
 //
-// Work. The guard reads only the changed worksheet parts. A part without `x:tableParts`
-// (`CT_TableParts`, 18.3.1.95) before and after the edit costs one lookup. For a part with
+// Work. The guard checks the changed worksheets. It checks each x:tableParts list
+// (CT_TableParts, 18.3.1.95) against its relationship part once per pair. For a part with
 // tables, the guard finds each table part through `x:tablePart/@r:id` (`CT_TablePart`,
 // 18.3.1.94) and takes its range and header row from `tablePartPlace`, which keeps them with the
 // part object: no table part is read again and no table index is built. It then asks whether
@@ -25,7 +25,7 @@
 //
 // Markup Compatibility (ECMA-376 Part 3: `mc:AlternateContent`, 7.5; `mc:ProcessContent`, 7.3)
 // can make the table list of a sheet, or the columns of a table, depend on the consumer. The
-// table index reads only a plain list, so for such a sheet the guard places every table that a
+// table index reads only a plain list. For an ambiguous or incomplete list, the guard places every table that a
 // relationship of the sheet names (the type of Part 4, 10.2.21), and refuses conservatively: an
 // edit that changes the list, the relationships or a table part (`table-unverified`), a change of
 // a header cell of a table (`table-unverified`, as the column names cannot be compared), and a
@@ -36,7 +36,13 @@
 // Undo and redo put back parts of an earlier revision, which passed this guard when they were
 // made, so the store does not call it for them.
 
-import { relationshipsOf, relsPartName, xmlPartOf, type XlsxPackage } from '../package/package.ts';
+import {
+  partOf,
+  relationshipsOf,
+  relsPartName,
+  xmlPartOf,
+  type XlsxPackage,
+} from '../package/package.ts';
 import type { Element, XmlPart } from '../package/tree.ts';
 import { attr, child, children } from '../package/query.ts';
 import type { OpRejection } from '../store/ops.ts';
@@ -52,7 +58,8 @@ import {
 import { lowerBoundInt } from '../workbook/row-trie.ts';
 import { NS } from '../package/namespaces.ts';
 import { TABLE_REL } from '../workbook/table-types.ts';
-import { holdsTableList, tablePartsAmbiguity } from './list-children.ts';
+import { holdsTableList } from './list-children.ts';
+import { tableListProblem, writtenTableIds } from './table-links.ts';
 import { tableChecks } from './checks.ts';
 import { sameNumberFormat } from './validate-headers.ts';
 import { countTableEdit } from './table-edit-work.ts';
@@ -212,7 +219,7 @@ const listElements = (root: Element): Element[] =>
   );
 
 /**
- * The guard of a worksheet whose table list depends on Markup Compatibility (`why`). It places
+ * The guard of a worksheet with an ambiguous or incomplete table list (`why`). It places
  * every table that a relationship of the sheet names, as the list cannot say which it names.
  */
 function wrappedRejection(
@@ -229,8 +236,8 @@ function wrappedRejection(
   if (was.length !== is.length || was.some((e, i) => e !== is[i]))
     return unverified(name, `${why}, and the edit changes it`);
   const rels = relsPartName(name);
-  const relsPart = after.parts.get(rels);
-  if (before.parts.get(rels) !== relsPart || (relsPart && relsPart.kind !== 'xml'))
+  const relsPart = partOf(after, rels);
+  if (partOf(before, rels) !== relsPart || (relsPart && relsPart.kind !== 'xml'))
     return unverified(name, `${why}, and its relationships are changed or cannot be read`);
   const places: TablePlace[] = [];
   for (const r of relationshipsOf(after, name)) {
@@ -242,6 +249,8 @@ function wrappedRejection(
     if (!place) return unverified(name, `${why}, and its table ${r.id} cannot be read`);
     places.push(place);
   }
+  if (relsPart && writtenTableIds(relsPart.xml).length !== places.length)
+    return unverified(name, `${why}, and a table relationship cannot be resolved`);
   if (typeof __XLSX_SHIPPING__ === 'undefined') {
     countTableEdit('guardWrapped');
     countTableEdit('guardTables', places.length);
@@ -264,7 +273,7 @@ export function tableGuardRejection(
     const part = xmlPartOf(after, name);
     if (part?.root.kind !== 'worksheet') continue;
     const old = xmlPartOf(before, name);
-    const why = tablePartsAmbiguity(part.root) ?? (old && tablePartsAmbiguity(old.root));
+    const why = tableListProblem(after, part) ?? (old && tableListProblem(before, old));
     if (why) {
       if (typeof __XLSX_SHIPPING__ === 'undefined') countTableEdit('guardSheets');
       const r = wrappedRejection(before, after, name, old, part, why);

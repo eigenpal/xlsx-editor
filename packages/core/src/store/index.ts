@@ -19,7 +19,23 @@ export { cellKey, keyAddress, sheetIndex } from './workbook/sheet-index.ts';
 export type { CellEntry, SheetIndex, SheetProblem } from './workbook/sheet-index.ts';
 export * from './workbook/inherited-format.ts';
 export * from './workbook/xstring.ts';
-export * from './formula/tokenizer.ts';
+export {
+  MAX_FORMULA_DEPTH,
+  MAX_FORMULA_LENGTH,
+  MAX_FORMULA_TOKENS,
+  sheetNameNeedsQuotes,
+  tokenizeFormula,
+} from './formula/tokenizer.ts';
+export type {
+  FormulaProblem,
+  FormulaToken,
+  PlainTokenKind,
+  RefAxis,
+  RefEnd,
+  ReferenceToken,
+  SheetPrefix,
+  TokenizeResult,
+} from './formula/tokenizer.ts';
 export * from './formula/format.ts';
 export * from './formula/grammar.ts';
 export { sharedFormulaText } from './store/shared-formulas.ts';

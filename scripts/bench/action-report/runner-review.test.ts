@@ -24,6 +24,12 @@ const cellsRecords = (report: Report) =>
   report.work.filter(
     (record) => record.read === 'store.sheet-index' && record.counter === 'cells-indexed'
   );
+/** The rows that each commit indexes again: the commit derives its index (`row-delta.ts`). */
+const reindexedRecords = (report: Report) =>
+  report.work.filter(
+    (record) =>
+      record.read === 'store.sheet-index-delta' && record.counter === 'sheet-index-rows-reindexed'
+  );
 
 beforeAll(async () => {
   const report = await collect({
@@ -54,6 +60,7 @@ describe('a report of the real runner', () => {
   test('two samples with one index observation each', () => {
     expect(fresh().actions.filter((action) => action.parent === null)).toHaveLength(2);
     expect(cellsRecords(fresh())).toHaveLength(2);
+    expect(reindexedRecords(fresh()).map((record) => record.count)).toEqual([1, 1]);
   });
 });
 
@@ -100,9 +107,9 @@ describe('each corruption fails the review', () => {
   });
 
   test('one index observation set to zero', () => {
-    const result = fails((report) => void (cellsRecords(report)[1]!.count = 0));
-    const cells = result.decisions.find((d) => d.counter === 'cells-indexed')!;
-    expect([cells.actual, cells.outcome, cells.reason]).toEqual([0, 'fail', 'under-limit']);
+    const result = fails((report) => void (reindexedRecords(report)[1]!.count = 0));
+    const rows = result.decisions.find((d) => d.counter === 'sheet-index-rows-reindexed')!;
+    expect([rows.actual, rows.outcome, rows.reason]).toEqual([0, 'fail', 'under-limit']);
   });
 
   test('the last lifecycle record turned back to started', () => {

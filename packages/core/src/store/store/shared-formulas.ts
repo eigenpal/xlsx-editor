@@ -215,8 +215,8 @@ export function unshareChildren(
   // New cells by their row element, in document order.
   const rows = new Map<Element, { row: number; cells: Map<Element, Element> }>();
   const index = sheetIndex(part);
-  for (const key of index.order) {
-    const entry = index.cells.get(key)!;
+  // The cells in document order, with no copy of the keys (`SheetIndex.cells`).
+  for (const entry of index.cells.values()) {
     const cf = child(entry.el, 'x:f');
     if (!cf || attr(cf, 't') !== 'shared' || attr(cf, 'ref') !== undefined) continue;
     const si = attr(cf, 'si');

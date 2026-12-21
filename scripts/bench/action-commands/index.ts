@@ -43,11 +43,32 @@ export const COMMAND_FIXTURES: ReadonlyMap<string, CommandWorkbookSpec> = new Ma
 /**
  * The counters that no command case runs, with the reason. Each other counter must be nonzero in
  * at least one command of the fixtures, so a pinned 0 has an exercised observation point. The
- * layout case of `scripts/bench/action-cases/` exercises these two.
+ * layout case of `scripts/bench/action-cases/` exercises the first two.
  */
 export const UNEXERCISED_COUNTERS: ReadonlyMap<ActionCounter, string> = new Map([
   ['layoutMergesRead', 'the command workbooks hold no merged range'],
   ['layoutDrawingsRead', 'the command workbooks hold no drawing'],
+  // An index that `sheetIndex` made reads its facts, hidden rows and row keys from its row
+  // tree. Only another index object reads cells or rows for them: the negative controls, and
+  // the tests `sheet-index-delta.test.ts` (`store/workbook/__tests__/`) and
+  // `sheet-facts-delta.test.ts` (`editor/__tests__/`), exercise these.
+  ['sheetFactsVisits', 'only an index object that sheetIndex did not make reads cells'],
+  ['hiddenLinesRows', 'only an index object that sheetIndex did not make reads rows'],
+  ['hiddenLinesCols', 'no command reads the hidden lines of a sheet with x:cols'],
+  ['sortedKeysBuilds', 'only an index object that sheetIndex did not make sorts keys'],
+  ['sortedKeysEntries', 'only an index object that sheetIndex did not make sorts keys'],
+  ['sheetIndexFallbacks', 'every recorded command derives its index'],
+  ['sheetIndexOrderCopies', 'no command reads SheetIndex.order'],
+  ['sheetIndexOrderEntries', 'no command reads SheetIndex.order'],
+  // A block list copies blocks only when an edit changes a row that holds a formula master or a
+  // cell that refuses a clear. `row-item-list.test.ts` (`store/__tests__/`) exercises them.
+  ['rowItemListCopies', 'no recorded command edits a row that holds a listed cell'],
+  ['rowItemReferencesCopied', 'no recorded command edits a row that holds a listed cell'],
+  ['rowItemsCopied', 'no recorded command edits a row that holds a listed cell'],
+  // A row delta that the touched part check cannot prove needs an edit that writes a row out
+  // of place. No command writes one; `incremental-row-checks.test.ts` (`store/__tests__/`)
+  // exercises it with a delta built by hand.
+  ['touchedDeltaUnproven', 'every recorded command writes rows in place'],
 ]);
 
 /** The spec and pins of a fixture ID. Throws for an unknown ID. */

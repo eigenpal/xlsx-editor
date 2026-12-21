@@ -30,6 +30,7 @@ import { workbookIndex } from '../workbook/workbook-index.ts';
 import { cellHasFormula } from '../workbook/cell-formula.ts';
 import { IdSource, plainAttr, smlElement, withAttr, withChild } from './tree-edit.ts';
 import { countWork } from '../work-probe.ts';
+import { carryFact, changedOutsideRows, derivedFact, type RowFactRule } from './row-facts.ts';
 // Defined as `true` in the package build, so each work probe below is dead code there
 // (`work-probe.ts`).
 declare const __XLSX_SHIPPING__: true | undefined;
@@ -107,7 +108,96 @@ export function rowChange(
   return { value: true, formula: rowHasFormula(before) || rowHasFormula(after) };
 }
 
-const formulaParts = new WeakMap<XmlPart, boolean>();
+/**
+ * What a part revision holds of formula cells, by the rule of {@link partHasFormula}.
+ *
+ * - Exact: `rows` typed `x:row` children of the first `x:sheetData` hold a formula cell in their
+ *   subtree, and `outside` says whether the rest of the tree holds one.
+ * - Inexact: the tree holds a formula cell. The scan stopped at the first one, so the count is
+ *   unknown.
+ */
+export type FormulaFact =
+  | { readonly exact: true; readonly rows: number; readonly outside: boolean }
+  | { readonly exact: false };
+
+const NO_FORMULA: FormulaFact = Object.freeze({ exact: true, rows: 0, outside: false });
+const SOME_FORMULA: FormulaFact = Object.freeze({ exact: false });
+
+const formulaParts = new WeakMap<XmlPart, FormulaFact>();
+
+/**
+ * How the formula fact derives from a row delta (`row-facts.ts`). The rows of the cell table
+ * partition its cells (Part 1, 18.3.1.73 and 18.3.1.80), so the count of rows with a formula
+ * changes by the rows that the delta replaces, and the rest of the tree stays as it was.
+ *
+ * - The first scan of a revision with no cached fact stops at the first formula cell, as before.
+ *   It gives an inexact fact, or an exact fact with no formula.
+ * - A step reads only the changed rows, before and after, with the scan rule, and any other
+ *   child of the root that changed. An exact fact stays exact. An inexact fact stays true
+ *   while the delta removes no formula, or adds one.
+ * - A delta that removes a formula from an inexact fact cannot prove an answer, so the owner
+ *   scans the whole part once and counts every row. The fact is exact from then on.
+ *
+ * @internal Exported for the derivation tests.
+ */
+export const FORMULA_FACT_RULE: RowFactRule<FormulaFact> = {
+  name: 'formula',
+  build(part, reason) {
+    if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('formulaScans');
+    if (reason === 'unproven') return countedFormulaFact(part.root);
+    return treeHasFormula(part.root, false) ? SOME_FORMULA : NO_FORMULA;
+  },
+  step(previous, delta, next) {
+    // The delta covers the rows only. Another child of the root that changed, such as an
+    // `x:dimension` that a write widened, keeps the fact only when it holds no formula cell
+    // before and after.
+    const outside = changedOutsideRows(delta.previous, next);
+    if (!outside) return undefined;
+    for (const [before, after] of outside)
+      if (childHasFormula(next.root, before) || childHasFormula(next.root, after)) return undefined;
+    let removed = 0;
+    let added = 0;
+    for (const c of delta.changes) {
+      if (c.before && treeHasFormula(c.before, false)) removed += 1;
+      if (c.after && treeHasFormula(c.after, false)) added += 1;
+    }
+    if (!previous.exact) return removed === 0 || added > 0 ? previous : undefined;
+    const rows = previous.rows - removed + added;
+    if (rows < 0) return undefined;
+    if (rows === previous.rows) return previous;
+    return { exact: true, rows, outside: previous.outside };
+  },
+};
+
+/**
+ * Whether one child of a root holds a formula cell by the scan rule, read as the scan reads it
+ * from the root: a child `x:c` is a cell.
+ */
+const childHasFormula = (root: Element, n: Node): boolean =>
+  n.type === 'element' && treeHasFormula({ ...root, children: [n] }, false);
+
+/**
+ * The exact formula fact of a tree: each typed row child of its first `x:sheetData` is read
+ * alone, and the rest of the tree is read once, with the row children left out. The answer is
+ * that of one scan of the whole tree, because the rule reads the subtree of a row the same way
+ * in both.
+ */
+function countedFormulaFact(root: Element): FormulaFact {
+  const sheetData = child(root, 'x:sheetData');
+  if (!sheetData) return { exact: true, rows: 0, outside: treeHasFormula(root, false) };
+  let rows = 0;
+  const other: Node[] = [];
+  for (const n of sheetData.children)
+    if (n.type === 'element' && n.kind === 'row') {
+      if (treeHasFormula(n, false)) rows += 1;
+    } else other.push(n);
+  const at = root.children.indexOf(sheetData);
+  const rest: Element = {
+    ...root,
+    children: root.children.map((n, i) => (i === at ? { ...sheetData, children: other } : n)),
+  };
+  return { exact: true, rows, outside: treeHasFormula(rest, false) };
+}
 
 /**
  * Whether a parsed sheet part holds a formula cell: an `x:f` inside an `x:c` (`CT_Cell`, Part 1,
@@ -122,15 +212,20 @@ const formulaParts = new WeakMap<XmlPart, boolean>();
  * place inside another cell counts too. Rule and validation formulas (`x:formula`, `x:formula1`,
  * `xm:f`) are not in a cell and have no cached value. It reads the nodes that exist, a fixed
  * number of times each, with an explicit stack, so the parser's element count cap bounds it.
- * Cached per part revision.
+ * Cached per part revision. A revision that a write made from a cached one reads only the rows
+ * that the write changed ({@link FORMULA_FACT_RULE}).
  */
 export function partHasFormula(part: XmlPart): boolean {
-  const hit = formulaParts.get(part);
-  if (hit !== undefined) return hit;
-  if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('formulaScans');
-  const found = treeHasFormula(part.root, false);
-  formulaParts.set(part, found);
-  return found;
+  const fact = derivedFact(part, formulaParts, FORMULA_FACT_RULE, undefined);
+  return !fact.exact || fact.outside || fact.rows > 0;
+}
+
+/**
+ * Derives the formula fact of a part that a write has just made, while its row delta reaches
+ * the previous revision (`carryFact`). It builds nothing.
+ */
+export function carryFormulaFact(part: XmlPart): void {
+  carryFact(part, formulaParts, FORMULA_FACT_RULE);
 }
 
 /**

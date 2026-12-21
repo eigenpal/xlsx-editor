@@ -3,10 +3,15 @@
 // Same role as pptx-editor/packages/core/src/store/store/part-checks.ts at 1943d2c9 (EigenPal):
 // a transaction that leaves a part broken is refused like a refused op. The checks cost time in
 // proportion to the touched content: for a worksheet, the cells of the rows whose element
-// changed are read, and the row order is read once, as the edit itself copied the row list. A
-// row or a cell without `@r` takes the number after the one before it. A rule that failed
-// before the transaction in an untouched row does not refuse it, and neither does a bad format
-// or shared string index that the part already held (`heldBadIndexes`).
+// changed are read. A row or a cell without `@r` takes the number after the one before it. A
+// rule that failed before the transaction in an untouched row does not refuse it, and neither
+// does a bad format or shared string index that the part already held (`heldBadIndexes`).
+//
+// The changed rows of a worksheet come from the row delta of its part (`row-delta.ts`) when the
+// delta and the two sheet indexes prove them (`deltaRows`). Else one walk of every child of
+// `x:sheetData` finds them and checks their order (`walkedRows`). Both give the same rows,
+// numbers and refusals, so the delta removes only the walk. The work probe counts each
+// fallback with its reason class.
 //
 // Every text and attribute value of a changed row, of an appended shared string, and of a new style
 // record must be text that XML 1.0 can hold (`xmlInvalidAt`), so no committed transaction can make
@@ -23,7 +28,7 @@
 // transaction does not refuse it. Nor may it add a second content type override for one part
 // name.
 
-import type { Element, Node } from '../package/tree.ts';
+import type { Element, Node, XmlPart } from '../package/tree.ts';
 
 import {
   CONTENT_TYPES_PART,
@@ -38,31 +43,131 @@ import { xmlInvalidAt } from '../workbook/xstring.ts';
 import { attr, child, children } from '../package/query.ts';
 import { NS } from '../package/namespaces.ts';
 import { prefixValueError } from '../package/xml-names.ts';
-import { parseCellRef } from '../cell-ref.ts';
+import { MAX_ROWS, parseCellRef } from '../cell-ref.ts';
 import { sharedStringItems, styleLists, workbookIndex } from '../workbook/workbook-index.ts';
+import { sheetIndex } from '../workbook/sheet-index.ts';
+import { rowDeltaOf, type RowDelta, type RowDeltaMiss } from '../workbook/row-delta.ts';
+import { stringItemList } from '../workbook/shared-string-list.ts';
 import { countWork } from '../work-probe.ts';
 // Defined as `true` in the package build, so each work probe below is dead code there
 // (`work-probe.ts`).
 declare const __XLSX_SHIPPING__: true | undefined;
 
+/** The changed rows of a worksheet part, in document order, with the number of each. */
+interface ChangedRows {
+  readonly changed: readonly Element[];
+  readonly numberOf: ReadonlyMap<Element, number>;
+}
+
+/** Whether a node is an `x:row` element (ECMA-376 Part 1, 18.3.1.73, `CT_Row`). */
+const isRow = (node: Node): node is Element =>
+  node.type === 'element' && node.kind === 'row' && node.ns === NS.x && node.local === 'row';
+
 /**
- * Rows of `after` whose element is not in `before`, by identity, or a message when a new child
- * of `x:sheetData` is not an `x:row` element.
+ * The rows of `after` whose element is not in `before`, by identity, and the number of each, or
+ * the refusal. One walk of every child of both lists. A new child of `x:sheetData` that is not
+ * an `x:row` element refuses (ECMA-376 Part 1, 18.3.1.80, `CT_SheetData` holds only `row`). A
+ * row without `@r` is the row after the one before it, so it counts in the order too. A changed
+ * row with a number that does not follow the number before it refuses. A row whose `@r` is not
+ * an integer gets no number and no order check: its own check reports the row as `-1`.
  */
-function changedRows(before: Element | undefined, after: Element): Element[] | string {
+function walkedRows(before: Element | undefined, after: Element): ChangedRows | string {
   const old = new Set(before?.children ?? []);
   if (typeof __XLSX_SHIPPING__ === 'undefined')
     countWork('touchedRowVisits', before?.children.length ?? 0);
-  const out: Element[] = [];
+  const changed: Element[] = [];
   for (const node of after.children) {
     if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('touchedRowVisits');
     if (old.has(node)) continue;
-    if (node.type !== 'element' || node.kind !== 'row' || node.ns !== NS.x || node.local !== 'row')
-      return 'a new child of sheetData is not a row element';
-    out.push(node);
+    if (!isRow(node)) return 'a new child of sheetData is not a row element';
+    changed.push(node);
   }
-  return out;
+  if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('touchedChangedRows', changed.length);
+  const changedSet = new Set(changed);
+  const numberOf = new Map<Element, number>();
+  let lastRow = 0;
+  for (const node of after.children) {
+    if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('touchedRowVisits');
+    if (node.type !== 'element' || node.kind !== 'row') continue;
+    const raw = attr(node, 'r');
+    const r = raw === undefined ? lastRow + 1 : Number(raw);
+    if (!Number.isInteger(r)) continue;
+    if (r <= lastRow && changedSet.has(node)) return `row ${r} is out of order`;
+    if (changedSet.has(node)) numberOf.set(node, r);
+    lastRow = r;
+  }
+  return { changed, numberOf };
 }
+
+/** The changes of a delta, as `deltaRows` reads them, or undefined when they are not proven. */
+function provenChanges(
+  delta: RowDelta,
+  before: Element,
+  after: Element,
+  oldPart: XmlPart,
+  part: XmlPart
+): ChangedRows | undefined {
+  const prev = sheetIndex(oldPart);
+  const next = sheetIndex(part);
+  if (prev.sheetData !== before || next.sheetData !== after) return undefined;
+  if (prev.problems.length > 0 || next.problems.length > 0) return undefined;
+  let added = 0;
+  let removed = 0;
+  let lastRow = 0;
+  const changed: Element[] = [];
+  const numberOf = new Map<Element, number>();
+  for (const { row, before: was, after: now } of delta.changes) {
+    if (!Number.isInteger(row) || row <= lastRow || row > MAX_ROWS) return undefined;
+    lastRow = row;
+    if (prev.rows.get(row - 1) !== was || next.rows.get(row - 1) !== now) return undefined;
+    if (!was) added += 1;
+    if (!now) removed += 1;
+    if (!now || now === was) continue;
+    // A row with `@r` holds its number in both revisions, so it is in `before` only at `row`,
+    // where `was` is. A row without `@r` takes its number from its place, so it could be in
+    // `before` at another row: only the walk can tell.
+    if (!isRow(now) || attr(now, 'r') === undefined) return undefined;
+    changed.push(now);
+    numberOf.set(now, row);
+  }
+  // The delta lists every changed row; the counts of rows and of all children check that the
+  // lists agree with the indexes.
+  if (next.rows.size !== prev.rows.size + added - removed) return undefined;
+  if (after.children.length !== before.children.length + added - removed) return undefined;
+  return { changed, numberOf };
+}
+
+/**
+ * The changed rows of a worksheet part and their numbers, from the row delta of `part`, or the
+ * reason class of a fallback to `walkedRows`: `miss` when the part has no usable delta from the
+ * `x:sheetData` of `oldPart`, `unproven` when the delta does not prove the rows.
+ *
+ * Proof. The delta (`row-delta.ts`) states that each child of `x:sheetData` that it does not
+ * list is the same node in both revisions, and lists each changed row with its 1-based number.
+ * The delta is used only when it steps from `before` to `after` themselves, and both sheet
+ * indexes hold no problem. With no problem, every row has a valid number (`CT_Row/@r` is an
+ * `xsd:unsignedInt`, ECMA-376 Part 1, 18.3.1.73) and the rows go up in document order, so no row
+ * is out of order, and the walk would refuse none. Each listed row is checked against the index
+ * of its revision, and the number of rows and of children against the counts of the delta. The
+ * new rows are then the listed rows that are not the same element as before, in document order,
+ * which is row order.
+ */
+function deltaRows(
+  oldPart: XmlPart | undefined,
+  part: XmlPart,
+  before: Element | undefined,
+  after: Element,
+  deltaOf: (next: XmlPart) => RowDelta | { readonly miss: RowDeltaMiss }
+): ChangedRows | 'miss' | 'unproven' {
+  if (!oldPart || !before) return 'miss';
+  const delta = deltaOf(part);
+  if ('miss' in delta || delta.previousSheetData !== before || delta.sheetData !== after)
+    return 'miss';
+  return provenChanges(delta, before, after, oldPart, part) ?? 'unproven';
+}
+
+/** No changed row: the walk finds every child of `after` in `before`, so it refuses nothing. */
+const NO_ROWS: ChangedRows = { changed: [], numberOf: new Map() };
 
 /** Whether a node holds a text or an attribute value that XML 1.0 cannot hold. */
 function holdsInvalidXml(node: Node, depth = 0): boolean {
@@ -270,6 +375,11 @@ function overrideCounts(pkg: XlsxPackage): Map<string, number> {
 /** Every bad index counts as held. */
 const ALL_HELD = { has: (_key: string) => true };
 
+/** The `x:si` children of a table part, as `children(root, 'x:si')` gives them. */
+function itemsOf(part: XmlPart | undefined): readonly Element[] {
+  return part?.root.kind === 'sst' ? stringItemList(part) : children(part?.root, 'x:si');
+}
+
 /**
  * The first rule a transaction broke in the parts it touched, or undefined. An undo or a redo
  * (`history`) puts back nodes of an earlier revision: a bad index that such a node holds was
@@ -279,7 +389,8 @@ export function touchedPartViolation(
   before: XlsxPackage,
   after: XlsxPackage,
   parts: readonly string[],
-  history = false
+  history = false,
+  deltaOf: (next: XmlPart) => RowDelta | { readonly miss: RowDeltaMiss } = rowDeltaOf
 ): string | undefined {
   if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('touchedPartChecks');
   const index = workbookIndex(after);
@@ -303,8 +414,10 @@ export function touchedPartViolation(
     if (name === index.sharedStringsPart) {
       // Items are only ever appended: check the new ones. Only `x:si` counts, so an item
       // added before `x:extLst`, or after text between items, is still checked.
-      const old = children(xmlPartOf(before, name)?.root, 'x:si').length;
-      const items = children(xmlPartOf(after, name)?.root, 'x:si');
+      // The cached item list of each revision (`shared-string-list.ts`): an append gives the
+      // list of its new revision, so this check reads only the new items.
+      const old = itemsOf(xmlPartOf(before, name)).length;
+      const items = itemsOf(xmlPartOf(after, name));
       const root = xmlPartOf(after, name)?.root;
       for (let i = old; i < items.length; i += 1) {
         if (holdsInvalidXml(items[i]!))
@@ -327,29 +440,28 @@ export function touchedPartViolation(
     const part = xmlPartOf(after, name);
     const sheetData = part ? child(part.root, 'x:sheetData') : undefined;
     if (!sheetData) continue;
-    const old = child(xmlPartOf(before, name)?.root, 'x:sheetData');
+    const oldPart = xmlPartOf(before, name);
+    const old = child(oldPart?.root, 'x:sheetData');
     limits ??= {
       cellXfs: styleLists(after, index).cellXfs.length,
       strings: sharedStringItems(after, index).length,
     };
     if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('touchedSheetParts');
-    const changed = changedRows(old, sheetData);
-    if (typeof changed === 'string') return `${name}: ${changed}`;
-    if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('touchedChangedRows', changed.length);
-    const changedSet = new Set(changed);
-    // A row without `@r` is the row after the one before it, so it counts in the order too.
-    const numberOf = new Map<Element, number>();
-    let lastRow = 0;
-    for (const node of sheetData.children) {
-      if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('touchedRowVisits');
-      if (node.type !== 'element' || node.kind !== 'row') continue;
-      const raw = attr(node, 'r');
-      const r = raw === undefined ? lastRow + 1 : Number(raw);
-      if (!Number.isInteger(r)) continue;
-      if (r <= lastRow && changedSet.has(node)) return `${name}: row ${r} is out of order`;
-      if (changedSet.has(node)) numberOf.set(node, r);
-      lastRow = r;
+    // A transaction that kept `x:sheetData` (a width or a dimension edit) changed no row.
+    const fromDelta =
+      old === sheetData ? NO_ROWS : deltaRows(oldPart, part!, old, sheetData, deltaOf);
+    if (typeof __XLSX_SHIPPING__ === 'undefined') {
+      if (fromDelta === NO_ROWS) countWork('touchedSameRows');
+      else if (fromDelta === 'miss') countWork('touchedDeltaMisses');
+      else if (fromDelta === 'unproven') countWork('touchedDeltaUnproven');
+      else {
+        countWork('touchedDeltaParts');
+        countWork('touchedChangedRows', fromDelta.changed.length);
+      }
     }
+    const rows = typeof fromDelta === 'object' ? fromDelta : walkedRows(old, sheetData);
+    if (typeof rows === 'string') return `${name}: ${rows}`;
+    const { changed, numberOf } = rows;
     let held: Set<string> | undefined;
     const lim = limits;
     const heldOf = history
@@ -367,7 +479,7 @@ export function touchedPartViolation(
       const prefix = undeclaredPrefix(row, dataScope);
       if (prefix) return `${name}: ${prefix}`;
     }
-    const oldChildren = new Set(xmlPartOf(before, name)?.root.children ?? []);
+    const oldChildren = new Set(oldPart?.root.children ?? []);
     for (const node of part!.root.children) {
       if (node === sheetData || oldChildren.has(node)) continue;
       const prefix = undeclaredPrefix(node, sheetScope);

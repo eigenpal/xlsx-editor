@@ -9,7 +9,8 @@ import { xmlPartOf, type PackagePart, type XlsxPackage } from '../package/packag
 import { attr, child } from '../package/query.ts';
 import { formatCellRef, parseCellRef } from '../cell-ref.ts';
 import { sheetByName, workbookIndex, type WorkbookIndex } from '../workbook/workbook-index.ts';
-import { sheetIndex } from '../workbook/sheet-index.ts';
+import { adoptRowDelta, cellKey, sheetIndex, type SheetIndex } from '../workbook/sheet-index.ts';
+import { recordRowDelta, type RowEdit } from '../workbook/row-delta.ts';
 import { wrappedArrayRefs } from '../workbook/cell-formula.ts';
 import {
   childIndex,
@@ -25,6 +26,8 @@ import type { CellInput, OpRejection } from './ops.ts';
 import { NS } from '../package/namespaces.ts';
 import { keepsSubtreeMemo } from '../package/subtree-memo-policy.ts';
 import { countWork } from '../work-probe.ts';
+import { cellsOfRow, carryFact, cleanRows, derivedFact, type RowFactRule } from './row-facts.ts';
+import { RowItemList } from './row-item-list.ts';
 // Defined as `true` in the package build, so each work probe below is dead code there
 // (`work-probe.ts`).
 declare const __XLSX_SHIPPING__: true | undefined;
@@ -58,10 +61,24 @@ export function sheetTarget(pkg: XlsxPackage, name: string): SheetTarget | OpRej
   return { index, part, sheetData: cells.sheetData };
 }
 
-/** Rebuild the worksheet part with a new `x:sheetData`. */
-export function withSheetData(part: XmlPart, sheetData: Element, ids: IdSource): XmlPart {
+/**
+ * Rebuild the worksheet part with a new `x:sheetData`. `rows` lists every `x:row` that the new
+ * `x:sheetData` changed, with its places (`row-delta.ts`): the sheet index of the new part is
+ * then derived from the index of `part` (`adoptRowDelta`). Without `rows` the next read of the
+ * index builds it in full.
+ */
+export function withSheetData(
+  part: XmlPart,
+  sheetData: Element,
+  ids: IdSource,
+  rows?: readonly RowEdit[]
+): XmlPart {
   const old = child(part.root, 'x:sheetData')!;
   const root = withChild(part.root, childIndex(part.root, old), sheetData);
+  if (rows) {
+    recordRowDelta(part, old, sheetData, rows);
+    adoptRowDelta(sheetData);
+  }
   return { partName: part.partName, root, nextId: ids.next };
 }
 
@@ -469,54 +486,122 @@ export function isIsoDate(s: string): boolean {
   return s[19] === '.' && s.length > 20 && digitsAt(s, 20, s.length - 20, 0, 999_999_999);
 }
 
-type ArrayRanges = readonly (readonly [number, number, number, number, string])[] & {
-  /** The masters of the worksheet. */
-  readonly masters: number;
-  /** The masters whose `@ref` names no range of the grid. */
-  readonly unreadable: number;
+/**
+ * One array or data table master of a worksheet: the 0-based cell that holds it, and its range
+ * as 0-based bounds and the reference that the reader understood, or no range when its `@ref`
+ * names none. `unreadable` marks a reference that is not one range of the grid.
+ */
+export interface ArrayMaster {
+  readonly row: number;
+  readonly col: number;
+  readonly range: readonly [number, number, number, number, string] | undefined;
+  readonly unreadable: boolean;
+}
+
+/**
+ * The masters of a worksheet revision in index order, in blocks (`row-item-list.ts`), and
+ * whether its sheet index is clean. The weight of the list is the count of unreadable masters.
+ */
+export interface ArrayFacts {
+  readonly items: RowItemList<ArrayMaster>;
+  readonly clean: boolean;
+}
+
+const arrayRanges = new WeakMap<XmlPart, ArrayFacts>();
+
+/**
+ * The array and data table masters of one cell, in the order of the build: a direct `x:f`, then
+ * each one inside an `mc:AlternateContent` child.
+ */
+function arrayMastersOf(row: number, col: number, el: Element, out: ArrayMaster[]): void {
+  const add = (ref: string): void => {
+    const parts = ref.split(':');
+    const [a, b = a] = parts;
+    const from = parseCellRef(a!);
+    const to = parseCellRef(b!);
+    // A reference of more than two parts is not a range (ST_Ref): the first two still count,
+    // as an edit inside them is refused, and the master counts as unreadable too.
+    const unreadable = !from || !to || parts.length > 2;
+    if (!from || !to) {
+      out.push({ row, col, range: undefined, unreadable });
+      return;
+    }
+    // The range as the reader understood it, not the raw `@ref`: a refusal names it.
+    const one = from.row === to.row && from.col === to.col;
+    const text = one ? formatCellRef(from) : `${formatCellRef(from)}:${formatCellRef(to)}`;
+    out.push({ row, col, range: [from.row, from.col, to.row, to.col, text], unreadable });
+  };
+  const f = child(el, 'x:f');
+  const ref = attr(f, 'ref');
+  const t = attr(f, 't');
+  if ((t === 'array' || t === 'dataTable') && ref) add(ref);
+  for (const wrapped of wrappedArrayRefs(el)) add(wrapped);
+}
+
+/** The weight of a master in its list: 1 when its `@ref` names no range of the grid. */
+const unreadableWeight = (m: ArrayMaster): number => (m.unreadable ? 1 : 0);
+
+/**
+ * How the masters of a worksheet derive from a row delta (`row-facts.ts`), as the cell lists
+ * of the clear check (`clear-range.ts#cellListRule`): a master is a fact of its cell element
+ * (`CT_CellFormula`, Part 1, 18.3.1.40), and a cell belongs to its row (Part 1, 18.3.1.73). A
+ * step copies only the blocks of the list that hold or gain a master of a changed row.
+ *
+ * @internal Exported for the derivation tests.
+ */
+export const ARRAY_FACT_RULE: RowFactRule<ArrayFacts, SheetIndex> = {
+  name: 'arrays',
+  build(_part, _reason, index) {
+    const items: ArrayMaster[] = [];
+    if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('arrayRangesBuilds');
+    for (const entry of index.cells.values()) {
+      if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('arrayRangesVisits');
+      arrayMastersOf(entry.row, entry.col, entry.el, items);
+    }
+    return {
+      items: RowItemList.of(items, unreadableWeight),
+      clean: index.problems.length === 0,
+    };
+  },
+  step(previous, delta) {
+    if (!previous.clean) return undefined;
+    const items = previous.items.patch(
+      masterKey,
+      delta,
+      (row, rowEl) => {
+        const cells = cellsOfRow(row, rowEl);
+        if (!cells) return undefined;
+        if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('arrayRangesVisits', cells.length);
+        const out: ArrayMaster[] = [];
+        for (const { col, el } of cells) arrayMastersOf(row, col, el, out);
+        return out;
+      },
+      unreadableWeight
+    );
+    if (!items) return undefined;
+    return items === previous.items ? previous : { items, clean: true };
+  },
+  accept: (_facts, touched, index) => cleanRows(index, touched),
 };
 
-const arrayRanges = new WeakMap<XmlPart, ArrayRanges>();
+const masterKey = (m: ArrayMaster): number => cellKey(m.row, m.col);
 
 /**
  * The array and data table ranges (`x:f/@t` of `array` or `dataTable`, with `@ref`) of a
  * worksheet, as 0-based bounds and the reference. A master in a direct `x:f` or inside an
- * `mc:AlternateContent` child of its cell counts. Read once per part from its cells that exist.
+ * `mc:AlternateContent` child of its cell counts. Read once per part from its cells that exist,
+ * or from the changed rows of a part that a write made from a cached one (`ARRAY_FACT_RULE`).
  */
-function arrayRangesOf(part: XmlPart): ArrayRanges {
-  let ranges = arrayRanges.get(part);
-  if (!ranges) {
-    const found: (readonly [number, number, number, number, string])[] = [];
-    let masters = 0;
-    let unreadable = 0;
-    const add = (ref: string): void => {
-      masters += 1;
-      const parts = ref.split(':');
-      const [a, b = a] = parts;
-      const from = parseCellRef(a!);
-      const to = parseCellRef(b!);
-      // A reference of more than two parts is not a range (ST_Ref): the first two still count,
-      // as an edit inside them is refused, and the master counts as unreadable too.
-      if (!from || !to || parts.length > 2) unreadable += 1;
-      if (!from || !to) return;
-      // The range as the reader understood it, not the raw `@ref`: a refusal names it.
-      const one = from.row === to.row && from.col === to.col;
-      const text = one ? formatCellRef(from) : `${formatCellRef(from)}:${formatCellRef(to)}`;
-      found.push([from.row, from.col, to.row, to.col, text]);
-    };
-    const cells = sheetIndex(part).cells;
-    if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('arrayRangesBuilds');
-    for (const entry of cells.values()) {
-      if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('arrayRangesVisits');
-      const f = child(entry.el, 'x:f');
-      const ref = attr(f, 'ref');
-      const t = attr(f, 't');
-      if ((t === 'array' || t === 'dataTable') && ref) add(ref);
-      for (const wrapped of wrappedArrayRefs(entry.el)) add(wrapped);
-    }
-    arrayRanges.set(part, (ranges = Object.assign(found, { masters, unreadable })));
-  }
-  return ranges;
+function arrayRangesOf(part: XmlPart): RowItemList<ArrayMaster> {
+  return derivedFact(part, arrayRanges, ARRAY_FACT_RULE, sheetIndex(part)).items;
+}
+
+/**
+ * Derives the array and data table ranges of a worksheet part that a write has just made, while
+ * its row delta reaches the previous revision (`carryFact`). It builds nothing.
+ */
+export function carryArrayRanges(part: XmlPart): void {
+  carryFact(part, arrayRanges, ARRAY_FACT_RULE);
 }
 
 /**
@@ -527,8 +612,8 @@ export function arrayRangeCount(part: XmlPart): {
   readonly all: number;
   readonly unreadable: number;
 } {
-  const ranges = arrayRangesOf(part);
-  return { all: ranges.masters, unreadable: ranges.unreadable };
+  const masters = arrayRangesOf(part);
+  return { all: masters.length, unreadable: masters.weight };
 }
 
 /**
@@ -542,8 +627,11 @@ export function arrayFormulaIn(
   bottom: number,
   right: number
 ): string | undefined {
-  for (const [r0, c0, r1, c1, ref] of arrayRangesOf(part))
+  for (const { range } of arrayRangesOf(part)) {
+    if (!range) continue;
+    const [r0, c0, r1, c1, ref] = range;
     if (top <= r1 && bottom >= r0 && left <= c1 && right >= c0) return ref;
+  }
   return undefined;
 }
 

@@ -72,17 +72,24 @@ function readerCase(id: ReadCase): Case {
   const notifications = write && id !== 'grid.inactive' ? 1 : 0;
   const reads = id === 'grid.warm' ? 10 : id === 'grid.commands' ? 1 : notifications;
   // A direct write has no keyboard draft. One paint follows the command. No hidden line
-  // index is built, as the same visible row remains active.
+  // index is built, as the same visible row remains active. A write to the active sheet, or to
+  // a reopened workbook, comes before any read of the formula fact of that sheet, so the store
+  // has no fact to derive from the row delta (`row-fact-carry.ts`): the write scans the sheet
+  // once, as before the incremental indexes. The inactive case derives it.
+  const firstScan =
+    id === 'grid.inactive'
+      ? {}
+      : { formulaScans: 1, formulaScanElements: 3508, formulaFactDeltas: 0 };
   const pin = {
-    ...(write ? GRID_500.commit : {}),
+    ...(write ? { ...GRID_500.commit, ...firstScan } : {}),
     hiddenLinesBuilds: 0,
     hiddenLinesRows: 0,
     layoutLooked: cells,
     layoutResolved: cells,
     layoutRuleChecks: cells,
     layoutSearches: 80,
-    layoutSearchSteps: 859,
-    layoutKeySteps: 199,
+    layoutSearchSteps: 160,
+    layoutKeySteps: 120,
   };
   return { id, ...READS[id], pin, listener: { reads, notifications } };
 }

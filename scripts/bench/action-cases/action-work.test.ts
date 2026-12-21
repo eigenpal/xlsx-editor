@@ -71,23 +71,19 @@ describe('action work', () => {
     // selection move grows only by its binary search steps.
     const grows = (action: ActionName) =>
       actionCounterNames().filter((n) => small[action]![n] !== large[action]![n]);
-    expect(grows('commit')).toEqual([
-      'rowsCached',
-      'cellsIndexed',
-      'layoutSearchSteps',
-      'blockedCellsVisits',
-      'masterCellsVisits',
-      'arrayRangesVisits',
-      'formulaScanElements',
-      'sheetFactsVisits',
-      'hiddenLinesRows',
-      'sortedKeysEntries',
-      'touchedRowVisits',
-      'childNodesCopied',
-    ]);
-    expect(grows('select')).toEqual(['layoutSearchSteps']);
-    // The cells of the sheet bound each scan of a commit exactly once.
-    expect(large.commit!.blockedCellsVisits).toBe(firstSheetCells({ rows: 2000 }));
+    // The sheet index, the edit state caches, the formula fact, the facts, the hidden lines and
+    // the keys of the window do not grow: each is derived from the changed row (`row-delta.ts`,
+    // `store/row-facts.ts`), the touched part check reads only the changed row, and the window
+    // searches the columns of each row. The tree copies of the derived index grow only with the
+    // occupied slots on the path of the row: at most 4 nodes of 32 slots. The row cache of the
+    // layout and the copy of the row list still grow with the rows.
+    expect(grows('commit')).toEqual(['rowsCached', 'sheetIndexSlotsCopied', 'childNodesCopied']);
+    expect(grows('select')).toEqual([]);
+    // Each edit state cache of a commit reads the cells of the changed row only: one row of the
+    // sheet, at 500 and at 2000 rows.
+    expect(large.commit!.blockedCellsVisits).toBe(small.commit!.blockedCellsVisits);
+    expect(large.commit!.blockedCellsVisits).toBe(firstSheetCells({ rows: 2000 }) / 2000);
+    expect(large.commit!.touchedRowVisits).toBe(0);
   }, 120_000);
 
   test('formulas: shared, ordinary and array formulas, a refusal and a shared master edit', async () => {
@@ -102,8 +98,11 @@ describe('action work', () => {
       0
     );
     // After the first value commit sets `fullCalcOnLoad`, a commit does not scan for formulas.
+    // A workbook without formulas does not scan either: the formula fact of the edited sheet
+    // is derived from its changed row.
     expect(work.commit!.formulaScans).toBe(0);
-    expect(GRID_500.commit!.formulaScans).toBe(1);
+    expect(GRID_500.commit!.formulaScans ?? 0).toBe(0);
+    expect(GRID_500.commit!.formulaFactDeltas).toBe(1);
   }, 60_000);
 
   test('layout: wrapped rows, merged ranges, rules and anchored shapes', async () => {
@@ -119,8 +118,10 @@ describe('action work', () => {
   test('sheets: nine other worksheets', async () => {
     const work = await once('sheets.500', () => runActionCase({ rows: 500, otherSheets: 9 }));
     expectPins(work, SHEETS);
-    // Each commit runs the structure check over all ten worksheets.
-    expect(work.commit!.structureSheetVisits).toBe(10);
+    // Each commit runs the structure check over all ten worksheets: it checks the edited sheet
+    // again and reuses the verdict of each of the nine others.
+    expect(work.commit!.structureSheetVisits).toBe(1);
+    expect(work.commit!.structureSheetReuses).toBe(9);
     // A visited sheet builds nothing again.
     expect(work.revisit!.sheetIndexes + work.revisit!.sheetFactsBuilds).toBe(0);
   }, 60_000);
@@ -199,9 +200,14 @@ describe('negative controls', () => {
         // The injected fault: one more facts build, over a copy of an index of 1,500 cells.
         sheetFacts({ ...index });
       });
-      expect(workExcess(GRID_500.commit!, work)).toEqual([
+      // Every counter that the pin leaves out has a limit of 0. The commit reads no cell for its
+      // facts; the copy is not an index that `sheetIndex` made, so its facts read its cells. The
+      // spread reads `order`, an own property of the index, so it makes the order once.
+      expect(workExcess(full(GRID_500.commit!), work)).toEqual([
         'sheetFactsBuilds: 2 > 1',
-        'sheetFactsVisits: 3000 > 1500',
+        'sheetFactsVisits: 1500 > 0',
+        'sheetIndexOrderCopies: 1 > 0',
+        'sheetIndexOrderEntries: 1500 > 0',
       ]);
       expect(workExcess(GRID_500.commit!, full(GRID_500.commit!))).toEqual([]);
     } finally {
@@ -214,7 +220,7 @@ describe('negative controls', () => {
     delete report.cellsIndexed;
     report.touchedRowVisits = -1;
     report.sortedKeysEntries = Number.NaN;
-    expect(workExcess(GRID_500.commit!, report)).toEqual([
+    expect(workExcess(full(GRID_500.commit!), report)).toEqual([
       'cellsIndexed: missing or not a count',
       'sortedKeysEntries: missing or not a count',
       'touchedRowVisits: missing or not a count',

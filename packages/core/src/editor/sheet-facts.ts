@@ -12,33 +12,110 @@ import {
   type XlsxPackage,
 } from '../store/index.ts';
 import { sheetGeometry, type GridMetrics, type SheetLayout } from '../layout/index.ts';
+import { columnAxisOf, flag, numberAttr } from '../layout/grid-geometry.ts';
+import type { AxisIndex } from '../layout/axis.ts';
 import { frozenPanes } from '../layout/panes.ts';
+import { child } from '../store/package/query.ts';
+import type { Element } from '../store/package/tree.ts';
+import { indexTree, rowRecordOf, valuedColumnsOf } from '../store/workbook/sheet-index.ts';
+import {
+  columnRows,
+  setHas,
+  setNext,
+  setPrev,
+  setSize,
+  type RowSet,
+} from '../store/workbook/column-sets.ts';
 import { countWork } from '../store/work-probe.ts';
 // Defined as `true` in the package build, so each work probe below is dead code there
 // (`work-probe.ts`).
 declare const __XLSX_SHIPPING__: true | undefined;
 
+/** The valued cells of one row or one column, as positions along it. */
+export interface ValuedLine {
+  /** The number of valued cells. */
+  readonly size: number;
+  has(v: number): boolean;
+  /** The least position at or after `v`, or undefined. */
+  next(v: number): number | undefined;
+  /** The greatest position at or before `v`, or undefined. */
+  prev(v: number): number | undefined;
+}
+
 export interface SheetFacts {
   /** The last row and column that hold a cell, or -1 on an empty sheet. */
   readonly lastRow: number;
   readonly lastCol: number;
-  /** The rows of each column that hold a cell, ascending. */
-  readonly rowsOfCol: ReadonlyMap<number, Int32Array>;
-  /** The columns of each row that hold a cell, ascending. */
-  readonly colsOfRow: ReadonlyMap<number, Int32Array>;
+  /** The rows of a column that hold a cell. */
+  column(col: number): ValuedLine;
+  /** The columns of a row that hold a cell. */
+  row(row: number): ValuedLine;
 }
 
+/** The line of an ascending list. */
+function listLine(list: Int32Array): ValuedLine {
+  return {
+    size: list.length,
+    has: (v) => {
+      const i = lowerBound(list, v);
+      return i < list.length && list[i] === v;
+    },
+    next: (v) => {
+      const i = lowerBound(list, Math.ceil(v));
+      return i < list.length ? list[i] : undefined;
+    },
+    prev: (v) => {
+      const i = lowerBound(list, Math.floor(v) + 1);
+      return i > 0 ? list[i - 1] : undefined;
+    },
+  };
+}
+
+/** The line of a set of rows. */
+function setLine(set: RowSet): ValuedLine {
+  return {
+    size: setSize(set),
+    has: (v) => setHas(set, v),
+    next: (v) => setNext(set, v),
+    prev: (v) => setPrev(set, v),
+  };
+}
+
+const NO_CELLS = new Int32Array(0);
 const cache = new WeakMap<SheetIndex, SheetFacts>();
 
-/** The facts of a sheet. Cost is in proportion to its cells. */
+/**
+ * The facts of a sheet. Over an index that `sheetIndex` made, the bounds come from the summary
+ * of its row tree, the columns of a row from its row record, and the rows of a column from the
+ * column sets of the index, which each edit updates by its changed rows
+ * (`store/workbook/column-sets.ts`). So the cost does not depend on the size of the sheet. Any
+ * other index object costs its cells.
+ */
 export function sheetFacts(sheet: SheetIndex): SheetFacts {
   const hit = cache.get(sheet);
   if (hit) return hit;
+  if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('sheetFactsBuilds');
+  const rows = indexTree(sheet);
+  const columns = rows && valuedColumnsOf(sheet);
+  const facts: SheetFacts =
+    rows && columns
+      ? {
+          lastRow: rows.tree?.lastValueRow ?? -1,
+          lastCol: rows.tree?.lastValueCol ?? -1,
+          column: (col) => setLine(columnRows(columns, col)),
+          row: (row) => listLine(rowRecordOf(sheet, row)?.valueCols ?? NO_CELLS),
+        }
+      : factsOfCells(sheet);
+  cache.set(sheet, facts);
+  return facts;
+}
+
+/** The facts of any index object, from its cells. */
+function factsOfCells(sheet: SheetIndex): SheetFacts {
   const byCol = new Map<number, number[]>();
   const byRow = new Map<number, number[]>();
   let lastRow = -1;
   let lastCol = -1;
-  if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('sheetFactsBuilds');
   for (const entry of sheet.cells.values()) {
     if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('sheetFactsVisits');
     if (!entry.el.children.some((n) => n.type === 'element')) continue;
@@ -52,10 +129,16 @@ export function sheetFacts(sheet: SheetIndex): SheetFacts {
     cols.push(entry.col);
   }
   const sorted = (m: Map<number, number[]>) =>
-    new Map([...m].map(([k, v]) => [k, Int32Array.from(v).sort()]));
-  const facts = { lastRow, lastCol, rowsOfCol: sorted(byCol), colsOfRow: sorted(byRow) };
-  cache.set(sheet, facts);
-  return facts;
+    new Map([...m].map(([k, v]) => [k, listLine(Int32Array.from(v).sort())]));
+  const rowsOfCol = sorted(byCol);
+  const colsOfRow = sorted(byRow);
+  const none = listLine(NO_CELLS);
+  return {
+    lastRow,
+    lastCol,
+    column: (col) => rowsOfCol.get(col) ?? none,
+    row: (row) => colsOfRow.get(row) ?? none,
+  };
 }
 
 /** The rows and columns that take no space: `@hidden`, or a size of 0. */
@@ -81,28 +164,71 @@ const NOMINAL: GridMetrics = {
   rowScale: 1,
 };
 const hiddenCache = new WeakMap<SheetIndex, HiddenLines>();
+/** The column axis of each `x:cols` element, with the `x:sheetFormatPr` that it was read with. */
+const columnCache = new WeakMap<Element, { formatPr: Element | undefined; axis: AxisIndex }>();
+
+/** The column axis of a worksheet at the nominal metrics, cached per `x:cols` element. */
+function nominalColumns(root: Element): AxisIndex {
+  const cols = child(root, 'x:cols');
+  const formatPr = child(root, 'x:sheetFormatPr');
+  const hit = cols && columnCache.get(cols);
+  if (hit && hit.formatPr === formatPr) return hit.axis;
+  if (typeof __XLSX_SHIPPING__ === 'undefined')
+    countWork('hiddenLinesCols', cols?.children.length ?? 0);
+  const axis = columnAxisOf(root, NOMINAL);
+  if (cols) columnCache.set(cols, { formatPr, axis });
+  return axis;
+}
+
+/**
+ * Whether row `i` of an index that `sheetIndex` made has a size of 0, by the rule of
+ * `sheetGeometry` at the nominal metrics: `@hidden`, a `@ht` (`CT_Row`, ECMA-376 Part 1,
+ * 18.3.1.73) that snaps to 0, or, for a row without either, a custom default row height
+ * (`x:sheetFormatPr/@defaultRowHeight` with `@customHeight`, 18.3.1.81) that snaps to 0.
+ */
+function zeroRows(sheet: SheetIndex): (i: number) => boolean {
+  const ptPerPx = 72 / NOMINAL.pixelsPerInch;
+  const snap = (pt: number) => Math.floor((pt / ptPerPx) * NOMINAL.rowScale + 1e-9) * ptPerPx;
+  const formatPr = child(sheet.root, 'x:sheetFormatPr');
+  const customDefault = flag(formatPr, 'customHeight')
+    ? numberAttr(formatPr, 'defaultRowHeight', 0, 409)
+    : undefined;
+  const defaultZero = snap(customDefault ?? NOMINAL.defaultRowHeight) === 0;
+  return (i) => {
+    const el = rowRecordOf(sheet, i)?.el;
+    if (!el) return defaultZero;
+    if (flag(el, 'hidden')) return true;
+    const ht = numberAttr(el, 'ht', 0, 409);
+    return ht !== undefined ? snap(ht) === 0 : defaultZero;
+  };
+}
 
 /**
  * The hidden rows and columns of a sheet, read from its tree, so they hold for the newest
  * revision even before the next layout. Cached per sheet index revision. The rows and columns
  * before a frozen band do not show (`layout/panes.ts`, approximation "Frozen band origin"), so
- * they count as hidden, and the keys skip them.
+ * they count as hidden, and the keys skip them. Over an index that `sheetIndex` made, a row
+ * reads its row record, so a build reads no row; any other index object reads its rows.
  */
 export function hiddenLines(sheet: SheetIndex): HiddenLines {
   const hit = hiddenCache.get(sheet);
   if (hit) return hit;
-  if (typeof __XLSX_SHIPPING__ === 'undefined') {
-    countWork('hiddenLinesBuilds');
-    countWork('hiddenLinesRows', sheet.rows.size);
-  }
-  const g = sheetGeometry(sheet, NOMINAL);
   const { firstRow, firstCol } = frozenPanes(sheet.root);
-  const lines: HiddenLines = {
-    row: (i) => i < firstRow || g.rows.sizeOf(i) === 0,
-    col: (i) => i < firstCol || g.columns.sizeOf(i) === 0,
-    firstRow,
-    firstCol,
-  };
+  if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('hiddenLinesBuilds');
+  let row: (i: number) => boolean;
+  let col: (i: number) => boolean;
+  if (indexTree(sheet)) {
+    const zero = zeroRows(sheet);
+    const columns = nominalColumns(sheet.root);
+    row = (i) => i < firstRow || zero(i);
+    col = (i) => i < firstCol || columns.sizeOf(i) === 0;
+  } else {
+    if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('hiddenLinesRows', sheet.rows.size);
+    const g = sheetGeometry(sheet, NOMINAL);
+    row = (i) => i < firstRow || g.rows.sizeOf(i) === 0;
+    col = (i) => i < firstCol || g.columns.sizeOf(i) === 0;
+  }
+  const lines: HiddenLines = { row, col, firstRow, firstCol };
   hiddenCache.set(sheet, lines);
   return lines;
 }
@@ -150,8 +276,7 @@ export function dataEdge(
   const vertical = dRow !== 0;
   const hidden = vertical ? lines.row : lines.col;
   const min = (vertical ? lines.firstRow : lines.firstCol) ?? 0;
-  const all = vertical ? facts.rowsOfCol.get(at.col) : facts.colsOfRow.get(at.row);
-  const line = all ? all.filter((v) => !hidden(v)) : new Int32Array(0);
+  const valued = vertical ? facts.column(at.col) : facts.row(at.row);
   const pos = vertical ? at.row : at.col;
   const max = (vertical ? MAX_ROWS : MAX_COLS) - 1;
   const dir = (vertical ? dRow : dCol) > 0 ? 1 : -1;
@@ -167,18 +292,26 @@ export function dataEdge(
     }
     return undefined;
   };
-  const has = (v: number): boolean => {
-    const i = lowerBound(line, v);
-    return i < line.length && line[i] === v;
+  // The line: the valued cells that are not hidden.
+  const has = (v: number): boolean => !hidden(v) && valued.has(v);
+  /** The first position of the line from `v` on in `d`, or undefined. */
+  const seek = (v: number, d: 1 | -1): number | undefined => {
+    let x = d > 0 ? valued.next(v) : valued.prev(v);
+    // Each step passes one hidden valued cell, so the cells of the line bound the search.
+    for (let k = 0; x !== undefined && k < valued.size; k += 1) {
+      if (!hidden(x)) return x;
+      x = d > 0 ? valued.next(x + 1) : valued.prev(x - 1);
+    }
+    return undefined;
   };
   const edge = () => set(shown(dir > 0 ? max : min, dir > 0 ? -1 : 1) ?? pos);
   const next = shown(pos + dir, dir as 1 | -1);
   if (next === undefined) return set(pos);
-  if (line.length === 0) return edge();
+  if (valued.size === 0) return edge();
   if (has(pos) && has(next)) {
     // Walk to the end of the run: values on consecutive shown lines.
     let cur = next;
-    for (let k = 0; k < line.length; k += 1) {
+    for (let k = 0; k < valued.size; k += 1) {
       const after = shown(cur + dir, dir as 1 | -1);
       if (after === undefined || !has(after)) break;
       cur = after;
@@ -186,9 +319,8 @@ export function dataEdge(
     return set(cur);
   }
   // The next cell with a value in the direction, or the edge.
-  const i = lowerBound(line, dir > 0 ? next : next + 1);
-  if (dir > 0) return i < line.length ? set(line[i]!) : edge();
-  return i - 1 >= 0 ? set(line[i - 1]!) : edge();
+  const found = seek(next, dir as 1 | -1);
+  return found !== undefined ? set(found) : edge();
 }
 
 /** Rows and columns past the content and the window that the scroll extent adds. */

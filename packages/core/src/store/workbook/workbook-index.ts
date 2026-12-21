@@ -16,6 +16,7 @@ import {
 } from '../package/package.ts';
 import { attr, boolAttr, child, children, intAttr } from '../package/query.ts';
 import { NS, REL } from '../package/namespaces.ts';
+import { stringItemList } from './shared-string-list.ts';
 
 /** The visibility of a sheet tab: `x:sheet/@state` (`ST_SheetState`; default `visible`). */
 export type SheetState = 'visible' | 'hidden' | 'veryHidden';
@@ -176,21 +177,16 @@ export function localNameKeys(
 
 // ---------------------------------------------------------------- shared strings
 
-const sstCache = new WeakMap<XmlPart, readonly Element[]>();
 const NO_ITEMS: readonly Element[] = Object.freeze([]);
 
 /**
  * The `x:si` items of the shared string table, in order. Empty when the part is absent. The same
- * array for the same part revision, so callers can key caches on it.
+ * array for the same part revision, so callers can key caches on it (`shared-string-list.ts`).
  */
 export function sharedStringItems(pkg: XlsxPackage, index: WorkbookIndex): readonly Element[] {
   const part = xmlPartOf(pkg, index.sharedStringsPart);
   if (!part || part.root.kind !== 'sst') return NO_ITEMS;
-  const hit = sstCache.get(part);
-  if (hit) return hit;
-  const items = children(part.root, 'x:si');
-  sstCache.set(part, items);
-  return items;
+  return stringItemList(part);
 }
 
 // ---------------------------------------------------------------- styles

@@ -15,6 +15,7 @@ import { rowChange } from './calc.ts';
 import { sheetTarget, withPart, withSheetData } from './cells.ts';
 import { IdSource, withAttr } from './tree-edit.ts';
 import type { HistoryOp, OpResult } from './ops.ts';
+import type { RowEdit } from '../workbook/row-delta.ts';
 
 type RestoreRow = Extract<HistoryOp, { op: 'restoreRow' }>;
 
@@ -44,10 +45,15 @@ export function restoreRows(pkg: XlsxPackage, ops: readonly RestoreRow[]): OpRes
   let removed = false;
   let value = false;
   let formula = false;
+  // Every changed row with its places, for the sheet index of the new part (`row-delta.ts`).
+  const edits: RowEdit[] = [];
   const insertUpTo = (limit: number) => {
     for (const [row, node] of pending) {
       if (row >= limit) break;
-      if (node) children.push(node);
+      if (node) {
+        edits.push({ row, before: null, after: node, afterAt: children.length });
+        children.push(node);
+      }
       pending.delete(row);
     }
   };
@@ -63,7 +69,9 @@ export function restoreRows(pkg: XlsxPackage, ops: readonly RestoreRow[]): OpRes
   for (const row of [...wanted.keys()].sort((a, b) => a - b))
     if (!existing.has(row)) pending.set(row, wanted.get(row)!);
   lastRow = 0;
-  for (const node of target.sheetData.children) {
+  const kids = target.sheetData.children;
+  for (let at = 0; at < kids.length; at += 1) {
+    const node = kids[at]!;
     if (node.type !== 'element' || node.kind !== 'row') {
       children.push(node);
       continue;
@@ -74,7 +82,10 @@ export function restoreRows(pkg: XlsxPackage, ops: readonly RestoreRow[]): OpRes
     insertUpTo(row);
     if (!wanted.has(row)) {
       // After a removed row, a row without `@r` takes its number as `@r`, so it keeps it.
-      children.push(removed && raw === undefined ? withAttr(node, 'r', String(row)) : node);
+      const kept = removed && raw === undefined ? withAttr(node, 'r', String(row)) : node;
+      if (kept !== node)
+        edits.push({ row, before: node, after: kept, beforeAt: at, afterAt: children.length });
+      children.push(kept);
       continue;
     }
     const next = wanted.get(row)!;
@@ -83,6 +94,13 @@ export function restoreRows(pkg: XlsxPackage, ops: readonly RestoreRow[]): OpRes
     const change = rowChange(node, next);
     value ||= change.value;
     formula ||= change.formula;
+    edits.push({
+      row,
+      before: node,
+      after: next,
+      beforeAt: at,
+      ...(next ? { afterAt: children.length } : {}),
+    });
     if (next) children.push(next);
   }
   insertUpTo(Infinity);
@@ -94,7 +112,7 @@ export function restoreRows(pkg: XlsxPackage, ops: readonly RestoreRow[]): OpRes
       formula ||= change.formula;
     }
   const sheetData = { ...target.sheetData, children };
-  const part = withSheetData(target.part, sheetData, new IdSource(target.part));
+  const part = withSheetData(target.part, sheetData, new IdSource(target.part), edits);
   const inverse: HistoryOp[] = [];
   for (const [row, node] of before) inverse.push({ op: 'restoreRow', sheet, row, node });
   return {

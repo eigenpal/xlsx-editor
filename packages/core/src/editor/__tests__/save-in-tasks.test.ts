@@ -279,9 +279,10 @@ describe('the save of the toolbar', () => {
     const read = readXlsx(file());
     if (!read.ok) throw new Error('read');
     let serialized = 0;
+    // A save writes the save copy of the store (`WorkbookDocumentStore.saveCopy`).
     const store = {
       revision: 1,
-      get package() {
+      saveCopy() {
         serialized += 1;
         return read.pkg;
       },
@@ -424,7 +425,7 @@ describe('the save of the toolbar', () => {
       partName: 'xl/media/broken.bin',
       bytes: null,
     });
-    return { revision: 1, package: read.pkg } as unknown as WorkbookDocumentStore;
+    return { revision: 1, saveCopy: () => read.pkg } as unknown as WorkbookDocumentStore;
   }
 
   /** The editing stand-in of a save, which keeps each refusal. */
@@ -463,7 +464,7 @@ describe('the save of the toolbar', () => {
         return null;
       },
     } as unknown as CellEditing;
-    const store = { revision: 1, package: null } as unknown as WorkbookDocumentStore;
+    const store = { revision: 1, saveCopy: () => null } as unknown as WorkbookDocumentStore;
     expect(await saveInSlices(store, edits, null, () => true)).toBeNull();
     expect(refusals).toEqual([expect.objectContaining({ code: 'save-failed' })]);
   });

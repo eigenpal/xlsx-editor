@@ -131,3 +131,37 @@ export {
   type WorkbookSourceRefusal,
 } from './file/save-session.ts';
 export type { WorkbookByteCapture, WorkbookSourceBytes } from './file/source-bytes.ts';
+// The report preview of pivot tables: stored output only, never a refresh. Not
+// `pivotWorkTestRecorder`: a work counter for tests stays off the entry.
+export {
+  pivotOutputOwner,
+  pivotTablePreview,
+  type PivotCacheEntry,
+  type PivotLocation,
+  type PivotOutputState,
+  type PivotReportFields,
+  type PivotReportProblem,
+  type PivotReportProblemCode,
+  type PivotStaleReason,
+  type PivotTablePreview,
+  type PivotTablePreviewOptions,
+  type PivotTableReport,
+  type PivotWorkbookProblem,
+} from './pivot/pivot-preview.ts';
+export type {
+  PivotCacheDefinition,
+  PivotCacheField,
+  PivotCacheSource,
+  PivotItem,
+  PivotRecordsState,
+  PivotSourceAvailability,
+  PivotUnreadContent,
+} from './pivot/pivot-cache.ts';
+export type { PivotPartFailure } from './pivot/pivot-parts.ts';
+export {
+  DEFAULT_PIVOT_RECORD_LIMITS,
+  readPivotCacheRecords,
+  type PivotRecordLimits,
+  type PivotRecordsRefusal,
+  type PivotRecordsResult,
+} from './pivot/pivot-records.ts';

@@ -86,7 +86,7 @@
   "status": {
     "empty": "Open a workbook to show it here.",
     "loading": "Opening the workbook",
-    "stale": "Formula results can be out of date: the editor shows the stored results and does not recalculate them.",
+    "stale": "Formula results may be out of date. The editor shows the stored results and does not recalculate them.",
     "staleShort": "Formula results can be out of date.",
     "protected": "This sheet is protected. Locked cells and locked actions cannot be edited.",
     "protectedShort": "This sheet is protected.",
@@ -94,6 +94,34 @@
     "viewWaitsShort": "View mode waits for the cell edit.",
     "conditionalHidden": "This sheet has conditional formatting that the grid can leave out. Where it does, a cell can show its own format or the format of another rule. A save keeps every rule.",
     "conditionalHiddenShort": "The grid can leave out some conditional formatting.",
+    "pivot": {
+      "named": "The pivot table {name} on {sheet}",
+      "unnamed": "An unnamed pivot table on {sheet}",
+      "stored": "{table} shows stored values. The editor does not refresh pivot tables.",
+      "stale": "{table} may be out of date. {reason}. The editor shows stored values.",
+      "missing": "{table} has no stored cells. Saving keeps the pivot table.",
+      "unavailable": "{table} has unreadable output. The grid shows the stored cells. Saving keeps the pivot table.",
+      "reason": {
+        "sourceEdited": "An edit may have changed its source cells",
+        "sourceSheetEdited": "An edit changed a possible source sheet",
+        "sourceFormula": "A source formula may give a different result",
+        "outputEdited": "An edit may have changed its stored values",
+        "cacheInvalid": "The file marks its data for refresh"
+      },
+      "otherStale": "{count, plural, one {# pivot table on another sheet} other {# pivot tables on other sheets}} can also be out of date. This sheet can contain source cells.",
+      "more": {
+        "stale": "{count, plural, one {# other pivot table can} other {# other pivot tables can}} also be out of date.",
+        "unavailable": "{count, plural, one {# other pivot table has} other {# other pivot tables have}} output that the editor cannot read.",
+        "missing": "{count, plural, one {# other pivot table has} other {# other pivot tables have}} no stored cells.",
+        "stored": "{count, plural, one {# other pivot table shows} other {# other pivot tables show}} only stored output."
+      },
+      "brief": {
+        "stale": "A pivot table can be out of date.",
+        "unavailable": "The editor cannot read a pivot table.",
+        "missing": "A pivot table has no stored cells.",
+        "stored": "Pivot tables show only stored output."
+      }
+    },
     "failed": {
       "package": "This file is not a workbook that the editor can open.",
       "fonts": "The fonts that show the workbook did not load.",

@@ -156,9 +156,9 @@ describe('XlsxEditor', () => {
     );
     expect(notice.querySelector('.xlsx-notice-brief')!.getAttribute('aria-hidden')).toBe('true');
     expect(notice.querySelector('.xlsx-notice-full')!.textContent).toContain(
-      'the editor shows the stored results'
+      'out of date. The editor shows the stored results'
     );
-    expect(notice.title).toContain('the editor shows the stored results');
+    expect(notice.title).toContain('out of date. The editor shows the stored results');
     expect(view.container.querySelector('.xlsx-status-strip')).toBe(strip);
     expect(grid.previousElementSibling).toBe(strip);
     // With no message, the strip takes no room: no height, padding, or line. Its line shows

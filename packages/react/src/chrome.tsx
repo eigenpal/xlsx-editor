@@ -144,9 +144,9 @@ function StatusMessagePart() {
   // covers no cell. A refusal shows in full on its own row. When more than one message shows, a
   // notice shows its short text and keeps its full text in `title`. The short text is visual only
   // (`Notice`), so a notice's live text never changes while its state stays the same, and a screen
-  // reader announces it once. The stale notice, the protection of the shown sheet, the conditional
-  // formatting that the grid can leave out, the parts past a limit of the read, and a wait of the
-  // `mode` prop stay mounted while the workbook is open (`statusView`).
+  // reader announces it once. The stale notice, the pivot table notice, the protection of the
+  // shown sheet, the conditional formatting that the grid can leave out, the parts past a limit of
+  // the read, and a wait of the `mode` prop stay mounted while the workbook is open (`statusView`).
   const view = statusView(snap, modeWaits, t);
   if (view.kind === 'strip')
     return (

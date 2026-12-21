@@ -4,8 +4,9 @@
 //   bun run fixtures:build --check    fail when a committed fixture differs from its build
 //
 // Each fixture also needs a reference PDF next to it (`AGENTS.md`, "Fidelity"). The calculation
-// fixture (`calc-catalog.ts`, in `fixtures/calc/`) and the generated new workbooks
-// (`file-catalog.ts`, in `fixtures/files/`) are not rendered, so they have none.
+// fixture (`calc-catalog.ts`, in `fixtures/calc/`), the generated new workbooks
+// (`file-catalog.ts`, in `fixtures/files/`), and the pivot table reports (`pivot-catalog.ts`, in
+// `fixtures/pivot/`) are not rendered, so they have none.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';

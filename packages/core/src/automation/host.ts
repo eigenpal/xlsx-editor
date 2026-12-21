@@ -888,7 +888,16 @@ export function createStoreAutomationHost(store: WorkbookDocumentStore): Automat
     save() {
       if (disposed)
         return { ok: false, error: automationError('disposed', 'this host was disposed') };
-      return { ok: true, bytes: saveXlsx(store.package) };
+      // A save copy that cannot be written and checked (`WorkbookDocumentStore.saveCopy`), or a
+      // workbook that cannot serialize, is content outside what this host saves: no bytes.
+      try {
+        return { ok: true, bytes: saveXlsx(store.saveCopy()) };
+      } catch {
+        return {
+          ok: false,
+          error: automationError('unsupported', 'the workbook cannot be saved', 'save-failed'),
+        };
+      }
     },
     dispose() {
       disposed = true;

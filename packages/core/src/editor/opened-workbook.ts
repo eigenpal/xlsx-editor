@@ -20,4 +20,14 @@ export interface Opened {
    * among them is a sheet that an add op of the session made (`EditorSheet.editRefusal`).
    */
   readonly openedParts: ReadonlySet<string>;
+  /**
+   * The package as the session opened it, kept only when it holds a pivot table: the pivot table
+   * notice compares with it. Null for a workbook with none.
+   */
+  readonly openedPackage: XlsxPackage | null;
+  /**
+   * Whether the opened package holds a pivot table (`hasPivotReports`), read once at open. No
+   * typed op of core adds a pivot table, so a workbook with none reads no report preview.
+   */
+  readonly hasReports: boolean;
 }

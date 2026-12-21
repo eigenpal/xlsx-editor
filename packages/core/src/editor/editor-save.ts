@@ -2,7 +2,7 @@
 // the package is immutable, so the bytes describe it as it was then, and an edit made while
 // the save runs belongs to the next save.
 
-import { saveXlsxSteps, type WorkbookDocumentStore } from '../store/index.ts';
+import { saveXlsx, saveXlsxSteps, type WorkbookDocumentStore } from '../store/index.ts';
 import type { CellEditing } from './cell-editing.ts';
 import type { SavedWorkbook } from './editor-instance.ts';
 import { runStepsInSlices } from './sliced-steps.ts';
@@ -56,6 +56,25 @@ function ownBytes(saved: SavedWorkbook | null, written: WrittenBytes): SavedWork
 }
 
 /**
+ * Saves `store` at once, after the caller committed any open cell edit. The save copy
+ * (`WorkbookDocumentStore.saveCopy`) that cannot be written and checked, or a workbook that cannot
+ * serialize, is a refused save with the code `save-failed` and its cause in `detail`, as
+ * {@link saveInSlices} refuses it. No bytes are returned then.
+ */
+export function saveAtOnce(
+  store: WorkbookDocumentStore,
+  edits: CellEditing
+): Uint8Array<ArrayBuffer> | null {
+  let bytes: Uint8Array<ArrayBuffer>;
+  try {
+    bytes = saveXlsx(store.saveCopy());
+  } catch (cause) {
+    return edits.refuseSave({ code: 'save-failed', detail: String(cause) });
+  }
+  return edits.saved(bytes);
+}
+
+/**
  * Saves `store`, or refuses as `save` refuses: no workbook is ready, or an open cell edit does
  * not commit. A workbook that cannot serialize is a refused save too, with the cause in the
  * `detail` of the refusal, unless another workbook replaced it. `isCurrent` tells whether the
@@ -86,10 +105,11 @@ export function saveInSlices(
   const ended = () => {
     if (runningSaves.get(store)?.revision === revision) runningSaves.delete(store);
   };
-  // The save rules run when the steps are made, so a workbook can already fail here.
+  // The save copy (`WorkbookDocumentStore.saveCopy`) and the save rules run when the steps are
+  // made, so a workbook can already fail here.
   let steps: ReturnType<typeof saveXlsxSteps>;
   try {
-    steps = saveXlsxSteps(store.package);
+    steps = saveXlsxSteps(store.saveCopy());
   } catch (cause) {
     return Promise.resolve(edits.refuseSave({ code: 'save-failed', detail: String(cause) }));
   }

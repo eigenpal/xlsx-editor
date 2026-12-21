@@ -8,7 +8,7 @@ Each task lands as one pull request of about 300 changed lines, with its tests. 
 ## 2. Parser
 
 - [x] 2.1 Add `packages/server/src/formula/parser.ts` with the operators, the precedence, the number literals, and an explicit stack, by design D2. Test 4,000 unary minus operators with no stack overflow.
-- [ ] 2.2 Add to the parser the references, union and intersection, array constants, function calls, and the prefixes, by design D2.
+- [x] 2.2 Add to the parser the references, union and intersection, array constants, function calls, and the prefixes, by design D2.
 
 ## 3. Values
 

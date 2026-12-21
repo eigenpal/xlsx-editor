@@ -26,7 +26,11 @@ export const TIME: ReadonlyMap<string, FunctionEntry> = new Map<string, Function
     'NOW',
     eager(0, 0, ONE, (_args, context) => {
       const now = nowOf(context);
-      return typeof now === 'number' ? numberResult(now) : now;
+      // Part 4, 15.3.4 ends the 1900 scale at 23:59:59 on the
+      // last day. No instant on the 1904 scale reaches this serial.
+      // TODAY still has a valid day for the final fraction of a second.
+      if (typeof now !== 'number') return now;
+      return now > 2_958_465 + 86_399 / 86_400 ? unsupported('no-clock') : numberResult(now);
     }),
   ],
   [

@@ -49,6 +49,20 @@ export function runProperties(snapshot: WorkbookSnapshot, utcMillis: number) {
   )
     return { ok: false, code: 'settings-conflict' } as const;
   if (!precision) return { ok: false, code: 'precision-unverified' } as const;
-  const epoch = date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30);
+  // The writer accepts Transitional workbooks. Part 4, 15.3.4
+  // replaces the base dates and bounds in Part 1, 18.17.4.1.
+  // The 1900 system reserves serial 60 for the extra February day
+  // (core number-format/__tests__/format.test.ts). No UTC instant
+  // has that date. Keep the 1904 scale continuous even before its epoch.
+  if (
+    utcMillis < (date1904 ? Date.parse('0001-01-01T00:00:00Z') : Date.UTC(1900, 0, 1)) ||
+    utcMillis >= Date.UTC(10000, 0, 1)
+  )
+    return { ok: true, iterate, now: undefined } as const;
+  const epoch = date1904
+    ? Date.UTC(1904, 0, 1)
+    : utcMillis < Date.UTC(1900, 2, 1)
+      ? Date.UTC(1899, 11, 31)
+      : Date.UTC(1899, 11, 30);
   return { ok: true, iterate, now: (utcMillis - epoch) / 86_400_000 } as const;
 }

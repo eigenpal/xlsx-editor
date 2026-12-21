@@ -1833,6 +1833,58 @@
       "inputDigest": "dd74a77961bcb813e4e88d7ac2ce6e826f1666e6b6eea47712d62dfa01c732cb",
       "expected": "v-b963ec93cf50f66e5d2b1415dddfc9c1296d90af",
       "actual": "v-b963ec93cf50f66e5d2b1415dddfc9c1296d90af"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/package-write/save.ts#applySaveRules:store.workbookIndex:1"
+      },
+      "fingerprint": "2d363770e4ccac97beedc9eb1833e11ec14c474bd8c536c1546df120dbbfc396",
+      "check": "store.save.string-counts",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "c971d656e36caa38577980ea040276a0cdf024cb656602f8e6d4e60ec75a18d4",
+      "expected": "v-9df91fe78d402308ef506059aeeeaa15f8607bd2",
+      "actual": "v-9df91fe78d402308ef506059aeeeaa15f8607bd2"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/package-write/save.ts#applySaveRules:store.workbookIndex:1"
+      },
+      "fingerprint": "2d363770e4ccac97beedc9eb1833e11ec14c474bd8c536c1546df120dbbfc396",
+      "check": "store.save.string-order-hidden",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "430777d49620169bb42b021604745ffe8f2fe35edaeac9cf06885a30f81c7ba7",
+      "expected": "v-a682dceb2232e3c76fa7ed21ab970cc383459add",
+      "actual": "v-a682dceb2232e3c76fa7ed21ab970cc383459add"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/package-write/save.ts#applySaveRules:store.workbookIndex:1"
+      },
+      "fingerprint": "2d363770e4ccac97beedc9eb1833e11ec14c474bd8c536c1546df120dbbfc396",
+      "check": "store.save.string-counts-extension",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "9df6d9298ce895c0deba608d3a94864e93973dcf7ffb469fd742545f635f9fd0",
+      "expected": "v-9df91fe78d402308ef506059aeeeaa15f8607bd2",
+      "actual": "v-9df91fe78d402308ef506059aeeeaa15f8607bd2"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/package-write/save.ts#applySaveRules:store.workbookIndex:1"
+      },
+      "fingerprint": "2d363770e4ccac97beedc9eb1833e11ec14c474bd8c536c1546df120dbbfc396",
+      "check": "store.save.string-order-hidden-extension",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "6df171b65e456e2e478bc4077569d1923e3ad92fd623226d9b15e84b442cd8ce",
+      "expected": "v-b5e64cf241db066f7ca14e2eb1fa0c40371c51bb",
+      "actual": "v-b5e64cf241db066f7ca14e2eb1fa0c40371c51bb"
     }
   ]
 }

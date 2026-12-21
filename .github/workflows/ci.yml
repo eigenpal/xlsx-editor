@@ -45,6 +45,25 @@ jobs:
           # `0` is falsy in expressions, so `x && 0 || 1` is always 1: test the other case.
           fetch-depth: ${{ matrix.check != 'changeset' && matrix.check != 'fidelity' && matrix.check != 'e2e' && matrix.check != 'policy' && 1 || 0 }}
           persist-credentials: false
+      # The target branch can advance after a PR opens. Use the first parent of
+      # the tested merge and verify that the second parent is the submitted change.
+      - name: Identify the base for action comparisons
+        id: action_base
+        if: matrix.check == 'policy' || matrix.check == 'e2e'
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BASE: ${{ github.event.before }}
+        run: |
+          base=$PUSH_BASE
+          if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
+            read -r revision base head extra <<< "$(git log -1 --format='%H %P')"
+            if [[ $revision != "$GITHUB_SHA" || -z $head || $head != "$PR_HEAD" || -n $extra ]]; then
+              echo "Expected a test merge with the submitted revision as its second parent." >&2
+              exit 1
+            fi
+          fi
+          [[ $base =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$base" >> "$GITHUB_OUTPUT"
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -95,7 +114,7 @@ jobs:
         id: work
         if: matrix.check == 'policy'
         env:
-          ACTION_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          ACTION_BASE: ${{ steps.action_base.outputs.sha }}
         run: |
           out=$(mktemp -d action-costs-XXXXXXXX)
           echo "directory=$out" >> "$GITHUB_OUTPUT"
@@ -239,7 +258,7 @@ jobs:
       - name: Compare action callers and browser outcomes with the base
         if: matrix.check == 'e2e'
         env:
-          ACTION_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          ACTION_BASE: ${{ steps.action_base.outputs.sha }}
         run: bun run bench:actions --coverage --browser --list --base "$ACTION_BASE"
       # The happy path of the chat example (scripts/verify-chat.ts): the editor in a panel beside
       # a chat, at half the window, a phone-wide window, and the keys between the two.

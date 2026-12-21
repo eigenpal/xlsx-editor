@@ -17,10 +17,8 @@
  * Honesty rule: when in doubt, downgrade. A `partial` that turns out to be `supported` is good
  * news; a `supported` that turns out to be partial loses trust.
  *
- * Notes rule: notes render inside a table cell, so keep them short. Write Simplified Technical
- * English: active voice, one idea for each sentence, 26 words or fewer for each sentence. Put
- * file names, XML names, and attribute names in code font. Name the observable behavior, not the
- * internal lane or code path. A pull request that changes user-visible behavior changes its rows.
+ * Keep notes short. Use active Simplified Technical English, one idea and at most 26 words per sentence.
+ * Mark file, XML and attribute names as code. Update the rows with each visible change.
  */
 
 import { FORMULA_BAR_FEATURES } from './support-matrix-formula-bar.ts';
@@ -899,10 +897,12 @@ export const supportFeatures: readonly SupportFeature[] = [
     name: 'Content that the engine does not model',
     category: 'save',
     status: 'supported',
-    notes: 'A save keeps unknown parts and elements. Macros and embedded objects stay inert.',
+    notes:
+      'A save keeps unknown parts and elements. A text edit preserves shared string indexes across ignorable elements. The editor refuses text entries that require an ambiguous index. Macros and embedded objects stay inert.',
     evidence: {
       saveVerified: ['preserved-parts'],
       tests: [
+        `${CORE}/store/__tests__/shared-string-order.test.ts`,
         `${CORE}/store/__tests__/preserved-content.test.ts`,
         `${CORE}/store/__tests__/cell-children.test.ts`,
         `${CORE}/store/__tests__/package-read.test.ts`,

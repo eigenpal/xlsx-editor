@@ -427,13 +427,15 @@ describe('undo of a structural op', () => {
 
 describe('value edits over metadata', () => {
   // The value edits leave every kind of metadata where it is: it belongs to the cells, not to
-  // their values. A merge of record cells is refused where it would meet a merged range.
+  // their values. A merge of record cells is refused where it would meet a merged range, and
+  // where it would meet a table (`table-edit/header-guard.ts`): a table holds no merged cell.
   const expectedOf = (kind: MetadataKind, what: string): string => {
     const merged = kind.sheet.merges !== undefined;
     const locked = kind.sheet.beforeMerges?.includes('<sheetProtection sheet="1"') ?? false;
     // On a protected sheet, the first op of each edit is refused for its locked cell.
     if (locked) return 'locked cell';
     if (what === 'clear and merge record cells' && merged) return 'merge-overlap';
+    if (what === 'clear and merge record cells' && kind.id === 'table') return 'table-overlap';
     return 'stays';
   };
   for (const kind of METADATA)
@@ -451,10 +453,13 @@ describe('value edits over metadata', () => {
         if (expected !== 'stays') {
           expect(r.ok).toBe(false);
           expect(store.package).toBe(before);
-          // A refused edit writes nothing, checks no touched part, and adds no history.
+          // A refused edit writes nothing and adds no history. An op refusal checks no touched
+          // part; the table guard refuses after the touched-part checks of the transaction.
           expect([store.canUndo, store.canRedo]).toEqual([false, false]);
+          const checked = expected === 'table-overlap' ? 1 : 0;
           expect([probe.snapshot().touchedPartChecks, probe.snapshot().touchedSheetParts]).toEqual([
-            0, 0,
+            checked,
+            checked,
           ]);
           if (r.ok) return;
           const [code, lock] = expected.split(' ');
@@ -572,11 +577,11 @@ describe('the movement counters of formula text', () => {
 
 // ---------------------------------------------------------------- gaps
 
-describe('gaps: value edits of a table header row', () => {
+describe('value edits of a table header row', () => {
   // ECMA-376 Part 1, 18.5.1.3: `x:tableColumn/@name` "is what shall be displayed in the header
-  // row". The store does not tie the header cells to the column names, so these edits apply
-  // and leave the table part as it was. The map records them as gaps, not as supported edits;
-  // a change of the store fails this test and updates the map.
+  // row". The table guard (`table-edit/header-guard.ts`) sends an edit of a header row to the
+  // header check (`table-edit/validate-headers.ts`), which refuses a header cell whose text is no
+  // longer the name of its column. `renameTableColumn` changes both together.
   const table = METADATA.find((k) => k.id === 'table')!;
   const edits: readonly (readonly [string, readonly WorkbookOp[]])[] = [
     [
@@ -593,35 +598,36 @@ describe('gaps: value edits of a table header row', () => {
     ['a clear of the header row', [{ op: 'clearValues', sheet: 'Data', ref: 'C3:E3' }]],
   ];
   for (const [what, ops] of edits)
-    test(`${what} applies, and the column names stay`, () => {
+    test(`${what} is refused, and the workbook stays`, () => {
       const store = storeOfKind(table);
       const before = store.package;
-      const part = before.parts.get('/xl/tables/table1.xml');
       expect(cell(before, 'Data', 'D3')).toBeDefined();
-      expect(store.transact(ops).ok).toBe(true);
-      expect(store.package).not.toBe(before);
-      expect(store.package.parts.get('/xl/tables/table1.xml')).toBe(part);
+      const r = store.transact(ops);
+      expect(r.ok ? 'ok' : r.rejection.code).toBe('table-header');
+      expect(store.package).toBe(before);
     });
-  test('a merge of cleared record cells inside the table applies', () => {
+  test('a merge of cleared record cells inside the table is refused', () => {
+    // `x:mergeCell` (18.3.1.54): the table guard refuses a new merged range that meets a table.
     const store = storeOfKind(table);
+    const before = store.package;
     const r = store.transact([
       { op: 'clearValues', sheet: 'Data', ref: 'D4:E5' },
       { op: 'mergeCells', sheet: 'Data', ref: 'D4:E5' },
     ]);
-    expect(r.ok).toBe(true);
-    expect(child(sheetRoot(store.package, 'Data'), 'x:mergeCells')).toBeDefined();
+    expect(r.ok ? 'ok' : r.rejection.code).toBe('table-overlap');
+    expect(store.package).toBe(before);
+    expect(child(sheetRoot(store.package, 'Data'), 'x:mergeCells')).toBeUndefined();
   });
 });
 
 describe('movements without a typed op', () => {
-  test('the store has no sort, table resize, fill, range move, or cut that carries metadata', () => {
+  test('the store has no sort, fill, range move, or cut that carries metadata', () => {
     // A type-level check: none of these names is a `WorkbookOp`. The map runs nothing for them.
     type Names = WorkbookOp['op'];
     const absent: {
       readonly [K in (typeof ABSENT_MOVEMENTS)[number]]: K extends Names ? never : true;
     } = {
       sort: true,
-      resizeTable: true,
       fill: true,
       cutWithMetadata: true,
       moveRange: true,

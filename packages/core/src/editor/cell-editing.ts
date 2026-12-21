@@ -992,6 +992,7 @@ export class CellEditing {
     if (repeat && refusal.code === 'loading') return { ok: false, refusal };
     this.#refusal = refusal;
     this.#refusedBy = by;
+    this.#editor?.describeRefusal(text);
     if (!repeat) this.#host.say(text);
     this.#host.publish();
     return { ok: false, refusal };

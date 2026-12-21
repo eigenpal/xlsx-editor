@@ -37,7 +37,7 @@ import { rangeBounds, type RangeBox } from '../store/clear-range.ts';
 import { withAttr } from '../store/tree-edit.ts';
 import { sheetByName, workbookIndex } from '../workbook/workbook-index.ts';
 import { sheetIndex } from '../workbook/sheet-index.ts';
-import { cellHasFormula } from '../workbook/cell-formula.ts';
+import { cellMayHoldFormula } from '../workbook/cell-formula.ts';
 import { formatCellRef } from '../cell-ref.ts';
 import type { WorkbookOp } from '../store/ops.ts';
 
@@ -321,16 +321,19 @@ function formulaInResets(
         )
       )
         continue;
-      if (cellHasFormula(cell.el)) return `${entry!.name}!${formatCellRef(cell)}`;
+      if (cellMayHoldFormula(cell.el)) return `${entry!.name}!${formatCellRef(cell)}`;
     }
   }
   return undefined;
 }
 
-/** Whether a sheet can hold a formula that the formula count leaves out (`mc:AlternateContent`). */
+/**
+ * Whether a sheet can hold a formula that the formula count leaves out: a cell with a child in
+ * another namespace (`mc:AlternateContent`, or an `mc:ProcessContent` wrapper), which the cell rule
+ * (`cellMayHoldFormula`) reads.
+ */
 function hasWrapped(sheet: ReturnType<typeof sheetIndex>): boolean {
   for (const cell of sheet.cells.values())
-    for (const n of cell.el.children)
-      if (n.type === 'element' && n.ns === NS.mc && n.local === 'AlternateContent') return true;
+    for (const n of cell.el.children) if (n.type === 'element' && n.ns !== NS.x) return true;
   return false;
 }

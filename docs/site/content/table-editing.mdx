@@ -1,0 +1,66 @@
+---
+title: 'Edit workbook tables'
+description: 'Create a table, change its range or headers, and choose whether to keep the cell values when removing it.'
+category: 'Reference'
+---
+
+Pass a `TableOp` to `WorkbookDocumentStore.transact` in a host that owns the workbook store. Group related changes in one transaction. If a check fails, the store rejects the whole transaction. A successful transaction makes one undo step.
+
+## Create a table and rename a column
+
+Run this example with the core package. It creates a workbook with one record. The first transaction creates the table and adds an empty row. The second changes the heading in B1 from `Quantity` to `Count`.
+
+```ts
+import { blankWorkbook, readXlsx, saveXlsx, WorkbookDocumentStore } from '@xlsx-editor.dev/core/store';
+
+const fresh = blankWorkbook('Stock');
+if (!fresh.ok) throw new Error('Could not create Stock');
+const opened = readXlsx(fresh.bytes);
+if (!opened.ok) throw new Error('Could not read Stock');
+const store = new WorkbookDocumentStore(opened.pkg);
+const sheet = 'Stock';
+const table = 'Items';
+const records = store.transact([
+  { op: 'setCellValue', sheet, ref: 'A1', value: { type: 'string', value: 'Item' } },
+  { op: 'setCellValue', sheet, ref: 'B1', value: { type: 'string', value: 'Quantity' } },
+  { op: 'setCellValue', sheet, ref: 'A2', value: { type: 'string', value: 'Pens' } },
+  { op: 'setCellValue', sheet, ref: 'B2', value: { type: 'number', value: 3 } },
+  { op: 'createTable', sheet, name: table, ref: 'A1:B2', hasHeaders: true },
+  { op: 'appendTableRows', sheet, table, count: 1 },
+]);
+if (!records.ok) throw new Error(records.rejection.code);
+
+const rename = store.transact([
+  { op: 'renameTableColumn', sheet, table, column: 2, name: 'Count' },
+]);
+if (!rename.ok) throw new Error(rename.rejection.code);
+const bytes = saveXlsx(store.package);
+```
+
+Open `bytes` to check the table at A1:B3. To restore `Quantity` in the store, call `store.undo()`. Call `store.redo()` to restore `Count`. Save again to include the new state.
+
+Use one rectangular range with an existing header row and at least one record. Choose a unique table name. A defined name can also prevent the use of that name. The append operation extends the table over empty rows. It does not insert worksheet rows.
+
+## Change a range or name
+
+Use the table's display name for `table`. The match ignores case. Pass the worksheet name as `sheet` in each operation.
+
+| Operation | Arguments | Effect |
+| --- | --- | --- |
+| `resizeTable` | `ref: 'A1:C4'` | Change the range. Keep the top left cell and supply a header for each added column. |
+| `renameTable` | `name: 'StockItems'` | Change the name and display name. Use the new name for subsequent operations. |
+| `renameTableColumn` | `column: 2, name: 'Count'` | Change the column name and its header cell. |
+
+The number in `column` is the stored column ID. It can differ from the position in the table. Use `renameTableColumn` for header text. Repeating the exact name preserves the header cell. Changing a name cannot replace a header formula. A direct edit of a protected table header returns `table-header`. Press Escape to cancel an open cell edit.
+
+## Remove a table
+
+Use `convertTableToRange` to keep the cell values and formats. To clear the values too, use `deleteTable` with `confirm: 'delete-values'`. Neither operation deletes worksheet rows.
+
+## Handle a refusal
+
+A pivot cache can use a table name or a range of cells. The store checks each consolidation range and each alternative source. It refuses a column rename when a source range overlaps the table. A range on a different worksheet does not block the rename.
+
+A worksheet can link to a table that its table list omits. The store then refuses table operations on that worksheet. It also protects the linked headers and refuses new merged cells that overlap the table. You can still edit ordinary records when the store can identify each table range.
+
+Keep the original workbook and inspect `result.rejection.code`. For example, `table-overlap` can indicate a conflicting range. A `table-reference` refusal means the edit can change the meaning of a reference. A `table-unverified` refusal means the store cannot prove the edit is safe. Do not retry a refused operation as a sequence of cell writes.

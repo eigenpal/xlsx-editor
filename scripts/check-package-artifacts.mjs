@@ -133,7 +133,7 @@ for (const packageDir of packageDirs) {
       /countTableWork|tableWorkTestRecorder|tablePreviewTestFaults|tableDefinitionCacheTestHooks|tableSheetCacheTestHooks|definitionParses|styleFactsBuilds|styleFactsHits|contentTypeChecks/.test(
         content
       ) ||
-      /countMoveWork|countRefusedWrite|countedRefusal|moveWork|movedReferences|untouchedReferences|refusedWrites|movedRefs|keptRefs|pairMoved/.test(
+      /countMoveWork|countRefusedWrite|countedRefusal|moveWork|movedReferences|untouchedReferences|refusedWrites|movedRefs|keptRefs|pairMoved|countTableEdit|tableEditWork|tableChecksTestHook|countValidationWork|tableValidationTestRecorder/.test(
         content
       )
     ) {

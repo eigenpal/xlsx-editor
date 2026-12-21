@@ -227,7 +227,18 @@
       "loading": "The command was not applied: a workbook is loading.",
       "go-to-reference": "Nothing was selected: type a cell, a range, whole columns or rows, or a defined name, such as B2, B2:C5, C:E, or Sheet2!A1.",
       "go-to-name": "Nothing was selected: the defined name {subject} is not one range on a visible worksheet here. Type a range, or check the name and the sheet before it.",
-      "go-to-sheet": "Nothing was selected: no visible worksheet has the name {subject}. Type the name of a worksheet tab before the exclamation mark."
+      "go-to-sheet": "Nothing was selected: no visible worksheet has the name {subject}. Type the name of a worksheet tab before the exclamation mark.",
+      "table-name-invalid": "The table was not changed: the name is not a valid table name.",
+      "table-name-taken": "The table was not changed: another table or a defined name has that name.",
+      "table-headers-invalid": "The table was not changed: each header cell needs a short text that no other header cell of the table has.",
+      "table-header": "You cannot edit a table header directly. To cancel an open cell edit, press Escape.",
+      "table-overlap": "The edit was not applied: the range would meet a table, a merged range, a filter, or a formula range.",
+      "table-range-invalid": "The table was not changed: the range cannot hold the table.",
+      "table-unknown": "The table was not changed: the sheet has no table with that name.",
+      "table-unverified": "The editor cannot verify the table content. To cancel an open cell edit, press Escape.",
+      "table-reference": "The table was not changed: a reference names the table, and the editor cannot update that reference.",
+      "table-destructive": "The table was not deleted: deleting a table clears its values, so the edit needs a confirmation.",
+      "unsupported-op": "The edit was not applied: the editor does not know that edit."
     },
     "refusedUnnamed": {
       "shared-formula": "The edit was not applied: it would change a formula range that the editor cannot rewrite or remove. Edit another cell.",
@@ -352,6 +363,8 @@
       "merge": "The cells were not merged or unmerged: the sheet is protected."
     },
     "saveRefused": {
+      "table-unverified": "The workbook was not saved: the editor cannot verify the table content. Press Escape to cancel the edit.",
+      "table-header": "The workbook was not saved: you cannot edit a table header directly. Press Escape to cancel the edit.",
       "loading": "The workbook was not saved: a workbook is loading.",
       "not-editable": "The workbook was not saved: no workbook is open.",
       "save-failed": "The workbook was not saved: the editor could not build the saved workbook. Your edits stay on this page.",

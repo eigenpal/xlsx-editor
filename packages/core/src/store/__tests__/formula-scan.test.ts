@@ -18,7 +18,7 @@ import {
   sheetMayHoldFormula,
   workbookHasFormula,
 } from '../store/calc.ts';
-import { cellHasFormula, wrappedFormula } from '../workbook/cell-formula.ts';
+import { cellHasFormula, cellMayHoldFormula, wrappedFormula } from '../workbook/cell-formula.ts';
 import { parseXmlPart } from '../package/tree.ts';
 import type { CellInput, WorkbookOp } from '../store/ops.ts';
 import { op, storeOf } from './structure-helpers.ts';
@@ -63,6 +63,17 @@ const wrappedFormulaRow = (f: string) =>
   `<row r="2"><c r="A2"><mc:AlternateContent xmlns:mc="${MC}" xmlns:x14="${X14}">` +
   `<mc:Choice Requires="x14">${f}</mc:Choice></mc:AlternateContent><v>2</v></c></row>`;
 
+/**
+ * An element of an ignorable namespace that `mc:ProcessContent` names (ECMA-376 Part 3, 7.2,
+ * 7.3): a consumer that unwraps it reads its children as children of the cell (9.2).
+ */
+const processed = (inner: string) =>
+  `<add:wrapper xmlns:add="urn:example:added" xmlns:mc="${MC}" mc:Ignorable="add" ` +
+  `mc:ProcessContent="add:wrapper">${inner}</add:wrapper>`;
+
+/** A typed cell whose only `x:f` is in `content`, in another namespace. */
+const processedRow = (content: string) => `<row r="2"><c r="A2">${content}<v>2</v></c></row>`;
+
 /** Each form of a formula that the sheet index does not count, with the same form without one. */
 const FORMS: readonly (readonly [string, FixtureWorkbook, FixtureWorkbook])[] = [
   ['rows inside mc:AlternateContent', book(wrappedRows(FORMULA)), book(wrappedRows(VALUE))],
@@ -72,6 +83,31 @@ const FORMS: readonly (readonly [string, FixtureWorkbook, FixtureWorkbook])[] = 
     'a formula inside mc:AlternateContent in a cell',
     book(wrappedFormulaRow('<f>1+1</f>')),
     book(wrappedFormulaRow('<is><t>x</t></is>')),
+  ],
+  [
+    'a formula inside an mc:ProcessContent wrapper in a cell',
+    book(processedRow(processed('<f>SUM(A1)</f>'))),
+    book(processedRow(processed('<add:note/>'))),
+  ],
+  [
+    'a formula in a wrapper nested in a wrapper',
+    book(processedRow(processed(processed('<f>SUM(A1)</f>')))),
+    book(processedRow(processed(processed('')))),
+  ],
+  [
+    'a formula in an mc:ProcessContent wrapper inside mc:AlternateContent',
+    book(
+      processedRow(
+        `<mc:AlternateContent xmlns:mc="${MC}" xmlns:x14="${X14}"><mc:Choice Requires="x14">` +
+          `${processed('<f>SUM(A1)</f>')}</mc:Choice></mc:AlternateContent>`
+      )
+    ),
+    book(
+      processedRow(
+        `<mc:AlternateContent xmlns:mc="${MC}" xmlns:x14="${X14}"><mc:Choice Requires="x14">` +
+          `${processed('<v>2</v>')}</mc:Choice></mc:AlternateContent>`
+      )
+    ),
   ],
 ];
 
@@ -544,6 +580,7 @@ describe('the formula scan of the calculation chain', () => {
 describe('the formula cell rule', () => {
   const W = (inner: string) =>
     `<mc:AlternateContent xmlns:mc="${MC}" xmlns:x14="${X14}">${inner}</mc:AlternateContent>`;
+  const P = processed;
   const FORMS: readonly (readonly [string, string, boolean, string | undefined])[] = [
     ['an x:f child', '<f>1+1</f><v>2</v>', true, undefined],
     [
@@ -586,6 +623,24 @@ describe('the formula cell rule', () => {
       'OUTER()',
     ],
     ['a value only', '<v>2</v>', false, undefined],
+    // Content in another namespace that `mc:ProcessContent` can unwrap (Part 3, 7.3, 9.2). The
+    // formula bar reads no text from it.
+    ['an x:f in a processed wrapper', P('<f>1+5</f>') + '<v>6</v>', true, undefined],
+    ['an x:f in a processed wrapper in a processed wrapper', P(P('<f>1+6</f>')), true, undefined],
+    [
+      'an x:f in a processed wrapper in a Choice',
+      W(`<mc:Choice Requires="x14">${P('<f>1+7</f>')}</mc:Choice>`),
+      true,
+      undefined,
+    ],
+    ['an ignorable note with no formula', P('<add:note/>') + '<v>2</v>', false, undefined],
+    ['a value in a processed wrapper', P('<v>2</v>'), false, undefined],
+    [
+      'an x:f under x:extLst in a processed wrapper',
+      P('<extLst><f>1</f></extLst>'),
+      false,
+      undefined,
+    ],
     [
       'a value in a wrapper with no formula',
       W('<mc:Choice Requires="x14"><v>2</v><is><t>x</t></is></mc:Choice>'),
@@ -600,7 +655,8 @@ describe('the formula cell rule', () => {
       if (!read.ok) throw new Error(read.reason);
       const rowEl = child(child(read.part.root, 'x:sheetData')!, 'x:row')!;
       const cell = child(rowEl, 'x:c')!;
-      expect(cellHasFormula(cell)).toBe(formula);
+      expect(cellMayHoldFormula(cell)).toBe(formula);
+      expect(cellHasFormula(cell)).toBe(formula && !inner.includes('ProcessContent'));
       expect(cellOrNestedHasFormula(cell)).toBe(formula);
       expect(rowHasFormula(rowEl)).toBe(formula);
       expect(partHasFormula(read.part)).toBe(formula);

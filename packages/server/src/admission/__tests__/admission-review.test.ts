@@ -8,7 +8,11 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // request identity, shared input budgets, quarantine, scoping, rates and finite bounds.
 // Synthetic metadata and a manual clock only. Each case has a control.
 import { describe, expect, test } from 'bun:test';
-import type { AdmissionEffect, AdmissionRequest } from '../controller-types';
+import {
+  type AdmissionEffect,
+  type AdmissionRequest,
+  MAX_CONTENT_CHARS,
+} from '../controller-types';
 import { AdmissionController } from '../controller';
 import { type AdmissionLimits, resolveAdmissionLimits } from '../limits';
 import { MIB, ManualClock, PROVEN, calc, edit } from './admission-fixtures';
@@ -216,6 +220,27 @@ describe('request identity', () => {
     expect(admission.submit(edit({ revision: 2 }))).toMatchObject({ reason: 'request-reused' });
     expect(admission.submit(edit({ bodyBytes: 2048 }))).toMatchObject({ reason: 'request-reused' });
     expect(admitted(admission, edit()).outcome).toBe('duplicate');
+  });
+
+  test('the content is part of the identity: live, after a failure and after a cancel', () => {
+    const { admission } = setup();
+    const first = admitted(admission, edit({ content: 'a' }));
+    expect(admission.submit(edit({ content: 'b' }))).toMatchObject({ reason: 'request-reused' });
+    expect(admission.submit(edit())).toMatchObject({ reason: 'request-reused' });
+    expect(admitted(admission, edit({ content: 'a' })).outcome).toBe('duplicate');
+    admission.dispatch();
+    admission.finish(first.job, 1, { outcome: 'failed', cpuMicros: 0 });
+    expect(admission.submit(edit({ content: 'b' }))).toMatchObject({ reason: 'request-reused' });
+    const retry = admitted(admission, edit({ content: 'a' }));
+    expect(retry.outcome).toBe('queued');
+    admission.cancel(retry.job);
+    expect(admission.submit(edit({ content: 'b' }))).toMatchObject({ reason: 'request-reused' });
+    expect(admitted(admission, edit({ content: 'a' })).outcome).toBe('queued');
+    // The ledger keeps the content for each identity: it has a bound.
+    const long = 'x'.repeat(MAX_CONTENT_CHARS + 1);
+    expect(admission.submit(edit({ request: 9, content: long }))).toMatchObject({
+      reason: 'invalid-request',
+    });
   });
 
   test('a merged request keeps its identity, is counted once and completes with its run', () => {
@@ -547,5 +572,65 @@ describe('callbacks, outcomes and scope', () => {
     expect(ofKind(admission.dispatch(), 'ended')).toMatchObject([
       { cause: 'expired', invalidationsRetained: true },
     ]);
+  });
+});
+
+describe('read-only edits', () => {
+  test('a read that succeeds after a stop request ends cancelled, so its exact retry runs', () => {
+    for (const readOnly of [true, false]) {
+      const { admission } = setup();
+      const req = edit({ request: 7, readOnly, bodyBytes: 52, content: 'aa' });
+      const { job } = admitted(admission, req);
+      admission.dispatch();
+      admission.cancel(job);
+      const done = admission.finish(job, 1, { outcome: 'completed', cpuMicros: 0 });
+      expect(ofKind(done.effects, 'ended')[0]?.cause).toBe(readOnly ? 'cancelled' : 'completed');
+      expect(admission.submit(req)).toMatchObject(
+        readOnly ? { ok: true, outcome: 'queued' } : { reason: 'duplicate-request' }
+      );
+    }
+  });
+
+  test('a read-only flag that is not a boolean refuses the request', () => {
+    const bad = { ...edit(), readOnly: 1 } as unknown as AdmissionRequest;
+    expect(setup().admission.submit(bad)).toMatchObject({ reason: 'invalid-request' });
+  });
+});
+
+describe('operations that never began', () => {
+  test('withdraw their attempt, so the same input runs again', () => {
+    for (const notStarted of [true, false]) {
+      const { admission } = setup();
+      const answers: string[] = [];
+      for (let request = 1; request <= 4; request++) {
+        const sent = admission.submit(
+          edit({ request, readOnly: true, bodyBytes: 52, content: 'ab' })
+        );
+        if (!sent.ok) {
+          answers.push(sent.reason);
+          continue;
+        }
+        admission.dispatch();
+        admission.finish(sent.job, 1, { outcome: 'cancelled', cpuMicros: 0, notStarted });
+        answers.push(admission.records().at(-1)?.cancelReason ?? 'none');
+      }
+      expect(answers).toEqual(
+        notStarted ? ['client', 'client', 'client', 'client'] : ['none', 'none', 'none', 'attempts']
+      );
+    }
+  });
+
+  test('keep an elapsed budget or an earlier cancel reason', () => {
+    const { clock, admission } = setup();
+    const late = admitted(admission, calc({ request: 1 })).job;
+    admission.dispatch();
+    clock.advance(60_000);
+    admission.finish(late, 1, { outcome: 'cancelled', cpuMicros: 0, notStarted: true });
+    expect(admission.records().at(-1)?.cancelReason).toBe('elapsed-budget');
+    const preempted = admitted(admission, calc({ request: 2, session: 2, workbook: 2 })).job;
+    admission.dispatch();
+    admission.cancel(preempted, 'preempted');
+    admission.finish(preempted, 1, { outcome: 'cancelled', cpuMicros: 0, notStarted: true });
+    expect(admission.records().at(-1)?.cancelReason).toBe('preempted');
   });
 });

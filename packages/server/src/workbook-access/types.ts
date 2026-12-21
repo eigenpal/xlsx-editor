@@ -1,0 +1,239 @@
+/*
+Copyright (c) 2026 Eigenpal, Inc. All rights reserved.
+Licensed under the EigenPal Pro Evaluation License 1.0. See LICENSE.md in this package.
+Production use requires a commercial agreement: licensing@eigenpal.com
+*/
+/**
+ * Types of the workbook read access boundary (server-workbook-calculation task 2.2).
+ *
+ * The facade sits between a trusted host and one injected backend (the supervisor adapter). It
+ * holds no workbook data: it never parses, decodes or inspects an upload, a summary or a page.
+ * It checks the host grant with the real authority gate at every stage, bounds the work it
+ * admits, and releases every resource on every exit. Scheduling, sessions and budgets are
+ * project decisions: ECMA-376 does not cover them.
+ */
+
+import type { DocumentId } from '../authority/identity.ts';
+import type { AuthorityStage, RefusalCode } from '../authority/types.ts';
+import type { OwnerKey } from './ordinals.ts';
+
+export type { OwnerKey } from './ordinals.ts';
+
+/** Run-local numeric keys that the facade mints. Never reused, never derived from file data. */
+export interface BackendKey {
+  /**
+   * One stable ordinal per tenant. It stays the same across sessions until the backend confirms
+   * with `ownerForgotten` that it holds no memory of the tenant.
+   */
+  readonly tenant: number;
+  /**
+   * One stable ordinal per document of a tenant, never shared with another tenant. It stays the
+   * same across reopens until the backend confirms with `ownerForgotten` that it forgot it.
+   */
+  readonly workbook: number;
+  /** A fresh ordinal for each open. Never reused, so a late reply cannot reach a new session. */
+  readonly session: number;
+}
+
+/**
+ * The explicit upload that the host chose, as the backend sees it. The facade owns the source
+ * iterator: it checks the grant before and after each pull, bounds each chunk and the total, and
+ * gives the backend a copy of each chunk, so a later change by the host cannot reach it.
+ */
+export interface BackendUpload {
+  readonly declaredBytes: number;
+  readonly chunks: AsyncIterable<Uint8Array>;
+}
+
+/** A measured resource limit or admission decision. No worker or host text can pass through. */
+export const RESOURCE_FAILURES = [
+  'cpu-limit',
+  'memory-limit',
+  'pids-limit',
+  'cpu-budget',
+  'elapsed-budget',
+  'budget-exhausted',
+  'maintenance-budget',
+  'memory-soft-limit',
+  'memory-unmeasured',
+  'quarantined',
+  'attempts',
+  'retry-rate',
+  'ledger-full',
+] as const;
+export type ResourceFailure = (typeof RESOURCE_FAILURES)[number];
+export function isResourceFailure(reason: unknown): reason is ResourceFailure {
+  return typeof reason === 'string' && RESOURCE_FAILURES.some((code) => code === reason);
+}
+
+/** Resource and capacity failures reach the host. Unknown backend failures stay private. */
+export const BACKEND_FAILURES = [
+  ...RESOURCE_FAILURES,
+  'refused',
+  'busy',
+  'package',
+  'limits',
+  'capacity',
+  'storage',
+  'worker',
+  'cancelled',
+] as const;
+export type BackendFailure = (typeof BACKEND_FAILURES)[number];
+
+export type BackendOpenResult<Summary> =
+  | {
+      readonly ok: true;
+      /** The backend's load identity, such as the worker launch number. */
+      readonly epoch: number;
+      /** The edit revision that the backend loaded. */
+      readonly revision: number;
+      readonly summary: Summary;
+    }
+  | { readonly ok: false; readonly failure: BackendFailure };
+
+export type BackendReadResult<Page> =
+  | {
+      readonly ok: true;
+      readonly epoch: number;
+      readonly revision: number;
+      readonly page: Page;
+    }
+  | { readonly ok: false; readonly failure: BackendFailure };
+
+/**
+ * The narrow port of one backend. The facade calls `open` at most once per session, and `read`
+ * only for an open session. After `open` started, it calls `close` on every exit until one call
+ * succeeds: again after a refused handoff, and not at all when `isReleased` confirms a release.
+ */
+export interface WorkbookReadBackend<Summary, Request, Page> {
+  /**
+   * Copies and bounds an untrusted read request for the session `key`. Gives `null` to refuse it.
+   * Synchronous, so the copy exists before the first await of the read.
+   */
+  parseRead(input: unknown, key: BackendKey): Request | null;
+  /**
+   * Opens the session from the upload. `checkExecution` checks the grant at `execution` and the
+   * session again. Call it right before each step of execution work, such as a launch or a retry
+   * after a recovery. When it returns `false`, stop and return any failure: the facade gives the
+   * host the exact refusal that the check found, and closes the backend session. It returns
+   * `false` after the open ends, and after the upload stopped.
+   */
+  open(
+    key: BackendKey,
+    upload: BackendUpload,
+    signal: AbortSignal,
+    checkExecution?: () => boolean
+  ): Promise<BackendOpenResult<Summary>>;
+  /**
+   * Reads one page. `checkExecution` checks the grant at `execution` and the session again. Call
+   * it right before each retry after a recovery. When it returns `false`, stop and return any
+   * failure: the facade gives the host the exact refusal that the check found. It returns `false`
+   * after the read ends.
+   */
+  read(
+    key: BackendKey,
+    request: Request,
+    signal: AbortSignal,
+    checkExecution?: () => boolean
+  ): Promise<BackendReadResult<Page>>;
+  /** Releases a page that the facade did not deliver. */
+  discard?(page: Page): void;
+  /**
+   * Releases the backend session. Idempotent on the backend side. A throw or a rejection means
+   * the backend refused the handoff and still holds the session: the facade keeps its document
+   * lock and retries on a later close or dispose.
+   */
+  close(key: BackendKey): Promise<void>;
+  /**
+   * Optional, trusted and synchronous: `true` only when the backend definitively released the
+   * session of `key` on its own (expiry or loss) or after a refused handoff. The facade then frees
+   * the document lock and the slot without a close. It must not throw, and any answer other than
+   * `true` means "not released". Called for at most `maxSessions` keys per sweep.
+   */
+  isReleased?(key: BackendKey): boolean;
+  /**
+   * Optional, trusted and synchronous: `true` only when the backend holds no memory of the owner
+   * (`workbook` absent: the tenant itself): no budget, charge, failure, quota, request identity or
+   * floor under these ordinals, and no work that can add one. The facade then may drop the owner,
+   * and a later open of it gets new ordinals. Without this method, or on any other answer or a
+   * throw, the owner keeps its ordinals: the facade refuses new owners when its tables are full,
+   * rather than forget a budget. Called only for owners without a session, at most
+   * `RECLAIM_CHECKS` times for one open.
+   */
+  ownerForgotten?(owner: OwnerKey): boolean;
+}
+
+/** What the host chooses for one open. Never taken from workbook data. */
+export interface OpenReadInput {
+  /** The grant token of the session owner. */
+  readonly token: string;
+  /** Must equal the tenant of the grant. */
+  readonly tenant: string;
+  /** Must equal the principal of the grant: the one owner of the session. */
+  readonly principal: string;
+  /** Must equal the document of the grant. */
+  readonly document: DocumentId;
+  readonly upload: {
+    readonly declaredBytes: number;
+    readonly chunks: AsyncIterable<Uint8Array>;
+  };
+}
+
+/**
+ * A read session. A handle is the identity: a copy with the same fields is refused, and a
+ * handle of a closed session never names a later session.
+ */
+export interface ReadSessionHandle {
+  readonly session: string;
+  /** New for each open. */
+  readonly generation: string;
+}
+
+/** Why the facade refused. Authority codes pass through unchanged. */
+export const ACCESS_FAILURES = [
+  ...RESOURCE_FAILURES,
+  'invalid-request',
+  'limit-exceeded',
+  'document-busy',
+  'busy',
+  'upload-too-large',
+  'upload-incomplete',
+  'upload-chunk-too-large',
+  /** A chunk of zero bytes. Each pull must make progress, so pulls are bounded by the size. */
+  'upload-chunk-empty',
+  /** The host upload stream failed. */
+  'upload-failed',
+  /** A host callback of the facade, such as the generation source, failed. */
+  'host-failed',
+  'wrong-principal',
+  'tenant-mismatch',
+  'document-mismatch',
+  'unknown-session',
+  'session-closed',
+  'session-reloaded',
+  'backend-failed',
+  /** The backend has no safe worker or storage slot for the session. */
+  'capacity',
+  /** The backend cancelled the work. */
+  'cancelled',
+  /** The backend released the session on its own, such as after an idle expiry or a loss. */
+  'session-released',
+  /** The backend refused the close handoff. The session keeps its lock until a retry. */
+  'close-failed',
+] as const;
+export type AccessFailure = (typeof ACCESS_FAILURES)[number] | RefusalCode;
+
+export type AccessResult<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly failure: AccessFailure; readonly stage: AuthorityStage };
+
+export interface OpenedSession<Summary> {
+  readonly handle: ReadSessionHandle;
+  readonly revision: number;
+  readonly summary: Summary;
+}
+
+export interface DeliveredPage<Page> {
+  readonly revision: number;
+  readonly page: Page;
+}

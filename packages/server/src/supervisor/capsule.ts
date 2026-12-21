@@ -7,8 +7,9 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * The worker capsule: the worker side of the supervisor (design section 6). It runs inside the
  * isolated worker, after the release barrier, over the byte link that the gate gives to the
  * payload. It holds one transport responder and dispatches each validated command to a bounded
- * handler. It knows no workbook feature yet. Trusted application callbacks (`compute`,
- * `checkpoint`, `restore`) carry those concerns, so the writer step adds them here.
+ * handler. Workbook concerns stay in the injected handlers: trusted callbacks (`compute`,
+ * `checkpoint`, `restore`) and the typed workbook handlers (`open`, `view`) of
+ * `workbook/handlers.ts`. The capsule parses no workbook bytes itself.
  *
  * Each transport request pairs with one executor operation of the same ordinal and attempt. The
  * capsule runs a command only when both exist, and it settles the operation only after the reply
@@ -51,6 +52,19 @@ export interface CheckpointBody {
   readonly body: OutgoingBody;
 }
 
+/** The answer of a workbook handler: the exact reply bytes, or a typed refusal. */
+export type HandlerReply =
+  | { readonly ok: true; readonly bytes: Uint8Array }
+  | { readonly ok: false; readonly reason: 'invalid' | 'too-large' };
+
+/** The context of a workbook handler. `limitBytes` is the reply bound of the request. */
+export interface WorkbookHandlerContext {
+  readonly revision: number;
+  readonly body: IncomingBody;
+  readonly signal: AbortSignal;
+  readonly limitBytes: number;
+}
+
 /** Trusted application callbacks. Each one is optional: a missing one refuses as `unsupported`. */
 export interface CapsuleHandlers {
   compute?(context: { readonly revision: number; readonly signal: AbortSignal }): unknown;
@@ -63,6 +77,10 @@ export interface CapsuleHandlers {
     readonly body: IncomingBody;
     readonly signal: AbortSignal;
   }): unknown;
+  /** Opens the framed stored input. Replies with the fixed open summary. */
+  open?(context: WorkbookHandlerContext): HandlerReply | Promise<HandlerReply>;
+  /** Reads one bounded page of stored values for one fixed query. */
+  view?(context: WorkbookHandlerContext): HandlerReply | Promise<HandlerReply>;
 }
 
 /** One executor operation, as the gate gives it to the payload. */
@@ -313,6 +331,28 @@ class CapsuleState implements Capsule {
           if (signal.aborted) return cancelled();
           op.phase?.('finishing');
           return reply(request, 'ok', 'none', meta.revision, 0);
+        }
+        case 'open':
+        case 'view': {
+          const handler = meta.command === 'open' ? handlers.open : handlers.view;
+          if (handler === undefined) return refuse('unsupported');
+          const limitBytes = meta.replyMaxBytes;
+          const made = await handler({
+            revision: meta.revision,
+            body: request.body,
+            signal,
+            limitBytes,
+          });
+          if (signal.aborted) return cancelled();
+          if (!made.ok) return refuse(made.reason === 'too-large' ? 'too-large' : 'invalid');
+          const bytes = made.bytes;
+          if (!(bytes instanceof Uint8Array) || bytes.length > limitBytes)
+            return refuse('too-large');
+          op.phase?.('finishing');
+          return reply(request, 'ok', 'none', meta.revision, 0, {
+            maxBytes: bytes.length,
+            chunks: [bytes],
+          });
         }
       }
     } catch {

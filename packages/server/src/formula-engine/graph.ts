@@ -575,6 +575,11 @@ export function buildFormulaGraph(
         });
         continue;
       }
+      // The work of the source for this read first, even when the read gives no formula.
+      counter.charge(
+        'build-code-units',
+        source.pendingCodeUnits?.(ref.sheet, ref.row, ref.col) ?? 0
+      );
       const cell = source.cell(ref.sheet, ref.row, ref.col);
       if (cell.kind !== 'formula') {
         formulas.push({

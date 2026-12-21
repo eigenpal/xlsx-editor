@@ -64,6 +64,9 @@ export interface CellFormatResult {
 // @public
 type CellIsOperator = 'lessThan' | 'lessThanOrEqual' | 'equal' | 'notEqual' | 'greaterThanOrEqual' | 'greaterThan' | 'between' | 'notBetween';
 
+// @public
+export function cellStringItem(pkg: XlsxPackage, index: WorkbookIndex, cell: Element_2): Element_2 | undefined;
+
 // @public (undocumented)
 export type CellValue = {
     readonly kind: 'empty';
@@ -468,6 +471,9 @@ export interface StringItem {
 
 // @public
 export function stringItem(item: Element_2 | undefined): StringItem;
+
+// @public
+export function stringItemHidesText(item: Element_2 | undefined): boolean;
 
 // @public
 export function subsecondDigits(code: string): number;

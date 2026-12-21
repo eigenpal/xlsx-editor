@@ -184,6 +184,18 @@ async function buildEntries(
     const r = await Bun.build({
       entrypoints: [entry],
       target: 'node',
+      // Use the portable entry for synchronous ZIP operations. The runtime entry also
+      // loads a thread API through a dynamic module loader. Neither belongs in a payload.
+      plugins: [
+        {
+          name: 'portable-zip',
+          setup(builder) {
+            builder.onResolve({ filter: /^fflate$/ }, () => ({
+              path: Bun.resolveSync('fflate/browser', join(root, 'packages/ooxml-core')),
+            }));
+          },
+        },
+      ],
       format: 'esm',
       // Syntax minification folds the meter switch and removes the dead code. Names and layout
       // stay readable.

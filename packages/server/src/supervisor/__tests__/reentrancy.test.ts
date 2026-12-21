@@ -108,7 +108,12 @@ describe('reply release after the admission decision', () => {
     await h.exec.flush();
     expect(first.out.reply).toBeNull();
     expect(first.out.ended).toEqual([
-      { cause: 'cancelled', invalidationsRetained: true, shutdown: false },
+      {
+        cause: 'cancelled',
+        cancelReason: 'cpu-budget',
+        invalidationsRetained: true,
+        shutdown: false,
+      },
     ]);
     expect(h.supervisor.counters().supervisor.events.repliesWithheld).toBe(1);
   });

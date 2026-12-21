@@ -18,6 +18,7 @@ import type {
 import { emptyJobRecord } from '../../isolation/counters';
 import { type ProvenIsolation, issueProof, revokeProof } from '../../isolation/proof';
 import type { ResidentState } from '../../isolation/resident';
+import { DESIGN_RESIDENCY_PROFILE } from '../../residency/limits';
 import {
   checkRange,
   layoutFor,
@@ -39,7 +40,11 @@ import type {
   ResidentRecord,
   ResidentWorkerPort,
 } from '../executor-port';
-import { type SupervisorLimitsInput, resolveSupervisorLimits } from '../limits';
+import {
+  type SupervisorLimits,
+  type SupervisorLimitsInput,
+  resolveSupervisorLimits,
+} from '../limits';
 import { type SupervisorOptions, WorkbookSupervisor } from '../supervisor';
 import type { SupervisorEvent } from '../telemetry';
 
@@ -74,6 +79,26 @@ export const TINY: SupervisorLimitsInput = {
     computeBytes: 2 * MIB,
   },
 };
+
+export type ResidencyInput = NonNullable<SupervisorLimitsInput['residency']>;
+
+/**
+ * TINY with some residency limits changed and every other limit kept: for example a larger idle
+ * region, so a small real workbook input fits its own revision 1 checkpoint. Unless the caller
+ * names it, the total storage grows to hold every fixed region (active, idle and the save slot).
+ */
+export function tinyWith(residency: Partial<ResidencyInput> = {}): SupervisorLimitsInput {
+  const merged = { ...TINY.residency, ...residency } as Record<string, number | undefined>;
+  if (residency.totalStorageBytes === undefined) {
+    const d = DESIGN_RESIDENCY_PROFILE;
+    const regions =
+      (merged.activeSessions ?? d.activeSessions) * (merged.activeStorageBytes ?? 0) +
+      (merged.idleSessions ?? d.idleSessions) * (merged.idleStorageBytes ?? 0) +
+      (merged.saveSlotBytes ?? 0);
+    merged.totalStorageBytes = Math.max(merged.totalStorageBytes ?? 0, regions);
+  }
+  return { ...TINY, residency: merged as ResidencyInput };
+}
 
 /** The design hard profile, as isolation proves it. */
 export const GOOD_PROFILE: Omit<ProvenIsolation, 'kind'> = {
@@ -122,6 +147,11 @@ export interface WorkerScript {
   sampledMemoryBytes?: number | null;
   /** Readings fail: the executor keeps the last value and its reading count stays. */
   samplesFail?: boolean;
+  /**
+   * The final readings of each completed operation, as a late watchdog tick would leave them:
+   * `cpuMicros` (`null`: unavailable) and `elapsedMs`. Absent: the readings of the fake clock.
+   */
+  finalReading?: { readonly cpuMicros?: number | null; readonly elapsedMs?: number };
 }
 
 interface ActiveOp {
@@ -166,6 +196,8 @@ export class FakeWorker implements ResidentWorkerPort {
   /** Successful readings, at most one per clock time, as the executor samples on its tick. */
   #samples = 0;
   #sampledAtMs = Number.NEGATIVE_INFINITY;
+  /** The value of the last reading: a record reports it until the next reading, as an executor. */
+  #latched: number | null = null;
   constructor(exec: FakeExecutor, script: WorkerScript, handlers: CapsuleHandlers) {
     this.#exec = exec;
     this.#releasedAtMs = exec.clock.now();
@@ -235,11 +267,14 @@ export class FakeWorker implements ResidentWorkerPort {
           status,
           kill,
           phase: 'working',
-          cpuMicros: active.cpuMicros,
+          cpuMicros:
+            this.#script.finalReading?.cpuMicros === undefined
+              ? active.cpuMicros
+              : this.#script.finalReading.cpuMicros,
           jobCpuMicros: active.cpuMicros,
           cpuBudgetMicros: active.cpuBudget,
           elapsedBudgetMs: active.elapsedBudget,
-          elapsedMs: clock.now() - active.startedAtMs,
+          elapsedMs: this.#script.finalReading?.elapsedMs ?? clock.now() - active.startedAtMs,
           cancelAckMs: active.cancelAt === null ? null : clock.now() - active.cancelAt,
           result,
           memoryPeakSampledBytes: this.#sampled(),
@@ -339,6 +374,7 @@ export class FakeWorker implements ResidentWorkerPort {
     if (sampled !== null && !this.#script.samplesFail && now > this.#sampledAtMs) {
       this.#samples++;
       this.#sampledAtMs = now;
+      this.#latched = sampled;
     }
     const op = this.#active;
     return Object.freeze({
@@ -350,7 +386,7 @@ export class FakeWorker implements ResidentWorkerPort {
       residentCpuMicros: this.groupCpuMicros,
       lifetimeMs: Math.max(0, this.#exec.clock.now() - this.#releasedAtMs),
       idleMs: null,
-      sampledMemoryBytes: sampled,
+      sampledMemoryBytes: this.#samples === 0 ? sampled : this.#latched,
       memorySampleOrdinal: this.#samples,
       workerMemoryPeakBytes: sampled,
       heapReportedBytes: this.heapBytes,
@@ -377,15 +413,12 @@ export class FakeWorker implements ResidentWorkerPort {
 
 export class FakeExecutor implements ResidentExecutorPort {
   readonly clock: ManualClock;
-  readonly limits = (() => {
-    const r = resolveSupervisorLimits(TINY);
-    if (!r.ok) throw new Error(r.reason);
-    return r.value;
-  })();
+  readonly limits: SupervisorLimits;
   readonly workers: FakeWorker[] = [];
   readonly forgotten: number[] = [];
   readonly scripts: WorkerScript[] = [];
-  handlers: CapsuleHandlers;
+  /** One set for every worker, or a factory: a fresh closure per worker, as in a process. */
+  handlers: CapsuleHandlers | (() => CapsuleHandlers);
   reapCode: ReapCode = 'clean';
   reaps = 0;
   closes = 0;
@@ -394,16 +427,24 @@ export class FakeExecutor implements ResidentExecutorPort {
   watchdogLateMs = 0;
   jobCpuMicros = 30_000_000;
 
-  constructor(clock: ManualClock, handlers: CapsuleHandlers) {
+  constructor(
+    clock: ManualClock,
+    handlers: CapsuleHandlers | (() => CapsuleHandlers),
+    input: SupervisorLimitsInput = TINY
+  ) {
     this.clock = clock;
     this.handlers = handlers;
+    const r = resolveSupervisorLimits(input);
+    if (!r.ok) throw new Error(r.reason);
+    this.limits = r.value;
   }
 
   startResident(spec: { readonly mode: number }): Result<ResidentWorkerPort, RefusalCode> {
     if (spec.mode !== 0) return { ok: false, reason: 'job-invalid' };
     const live = this.workers.filter((w) => w.state !== 'ended').length;
     if (live >= 2) return { ok: false, reason: 'worker-slots-full' };
-    const worker = new FakeWorker(this, this.scripts.shift() ?? {}, this.handlers);
+    const handlers = typeof this.handlers === 'function' ? this.handlers() : this.handlers;
+    const worker = new FakeWorker(this, this.scripts.shift() ?? {}, handlers);
     this.workers.push(worker);
     return { ok: true, value: worker };
   }
@@ -440,19 +481,25 @@ export interface Harness {
   advance(ms: number): Promise<void>;
 }
 
+/**
+ * The in-process supervisor. `residency` changes TINY residency limits for the executor, the
+ * store layout and the supervisor together, so all three agree.
+ */
 export function harness(
-  handlers: CapsuleHandlers = {},
-  extra: Partial<SupervisorOptions> = {}
+  handlers: CapsuleHandlers | (() => CapsuleHandlers) = {},
+  extra: Partial<SupervisorOptions> = {},
+  residency: Partial<ResidencyInput> = {}
 ): Harness {
+  const limits = tinyWith(residency);
   const clock = createManualClock(1_000);
-  const exec = new FakeExecutor(clock, handlers);
+  const exec = new FakeExecutor(clock, handlers, limits);
   const store = new MemoryStore(layoutFor(exec.limits.residency));
   const events: SupervisorEvent[] = [];
   const created = WorkbookSupervisor.create({
     executor: exec,
     store,
     clock,
-    limits: TINY,
+    limits,
     onEvent: (event) => events.push(event),
     ...extra,
   });
@@ -475,12 +522,22 @@ export function harness(
 /** A sink that records the end and copies reply pages. */
 export function recordingSink(): {
   sink: import('../supervisor').CommandSink;
-  ended: { cause: string; invalidationsRetained: boolean; shutdown: boolean }[];
+  ended: {
+    cause: string;
+    cancelReason?: string;
+    invalidationsRetained: boolean;
+    shutdown: boolean;
+  }[];
   reply: { status: string; reason: string; bytes: number[] } | null;
 } {
   const out: {
     sink: import('../supervisor').CommandSink;
-    ended: { cause: string; invalidationsRetained: boolean; shutdown: boolean }[];
+    ended: {
+      cause: string;
+      cancelReason?: string;
+      invalidationsRetained: boolean;
+      shutdown: boolean;
+    }[];
     reply: { status: string; reason: string; bytes: number[] } | null;
   } = {
     ended: [],

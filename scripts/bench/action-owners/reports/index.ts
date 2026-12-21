@@ -26,6 +26,7 @@ import { SHIPPED_CASES, shippedRecords } from './shipped.ts';
 import { CALLER_CASES } from './caller-cases.ts';
 import { INVALIDATION_CASES } from './invalidation-cases.ts';
 import { SESSION_TEMPLATE_CASES } from './session-cases.ts';
+import { REPORT_BOOK, REPORT_STRINGS } from '../workbook-read/subjects.ts';
 import { inPivotSources, ownedCaller, OWNER, SITES } from './sites.ts';
 
 /** Every check ID, in a fixed order. */
@@ -63,7 +64,25 @@ export function siteProblems(head: Inventory): string[] {
   }
   const unlisted = (id: string, owner: string, more: readonly string[] = []) =>
     !SITES[id] &&
+    // The server read checks own these two callers. Verify their exact preview paths below.
+    id !== REPORT_BOOK &&
+    id !== REPORT_STRINGS &&
     (ownedCaller(id) || inPivotSources(id) || inPivotSources(owner) || more.some(inPivotSources));
+  const preview = 'packages/core/src/store/pivot/pivot-preview.ts#';
+  for (const id of [REPORT_BOOK, REPORT_STRINGS]) {
+    const site = consumers.get(id);
+    // An inventory can omit the server package. Its owner checks for missing sites.
+    if (!site) continue;
+    const steps = ['pivotTablePreview', 'previewWithBudget'];
+    if (id === REPORT_STRINGS) steps.push('buildPreview', 'workbookFacts');
+    if (
+      !sameList(
+        site.via,
+        steps.map((step) => preview + step)
+      )
+    )
+      problems.push(`${OWNER}: the workbook read reaches the report preview another way`);
+  }
   const extra =
     head.consumers.some((c) => unlisted(c.id, c.site, c.via)) ||
     head.dynamic.some((d) => unlisted(d.id, d.site)) ||

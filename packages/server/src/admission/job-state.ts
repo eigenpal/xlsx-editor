@@ -23,17 +23,25 @@ import {
   isPositiveId,
   saturatingAdd,
 } from './codes';
-import type { AdmissionRequest, Intake, JobRecord } from './controller-types';
+import {
+  type AdmissionRequest,
+  type Intake,
+  type JobRecord,
+  MAX_CONTENT_CHARS,
+} from './controller-types';
 import type { Gauge } from './counters';
 import type { AdmissionLimits } from './limits';
 import type { WorkerMemory } from './memory-budget';
 import type { PinLedger } from './pin-ledger';
 import {
   type InputEntry,
+  type RequestLink,
   type SessionRecord,
   type WorkbookLedger,
   closeInput,
   inputElapsedMs,
+  inputTag,
+  ledgerKey,
   openInput,
 } from './workbook-ledger';
 
@@ -48,6 +56,8 @@ export interface Job {
   readonly worker: number;
   readonly bodyBytes: number;
   readonly scope: number;
+  /** See `AdmissionRequest.readOnly`. */
+  readonly readOnly: boolean;
   readonly enqueuedAtMs: number;
   readonly retryOf: number | undefined;
   readonly ledger: WorkbookLedger;
@@ -67,6 +77,8 @@ export interface Job {
   ackDeadlineMs: number;
   cancelReason: CancelReason | undefined;
   cpuAttemptMicros: number;
+  /** A final reading at the time limit also counts when the host clock lags or the client cancelled. */
+  elapsedExhausted?: boolean;
 }
 
 export interface Lane {
@@ -112,11 +124,22 @@ export const UNREPORTED_CAUSES: ReadonlySet<EndCause> = new Set<EndCause>([
   'pids-limit',
 ]);
 
-export const LIMIT_CAUSE: Readonly<Record<Exclude<LimitEvent, 'none'>, EndCause>> = {
+const LIMIT_CAUSE: Readonly<Record<Exclude<LimitEvent, 'none' | 'elapsed'>, EndCause>> = {
   memory: 'memory-limit',
   cpu: 'cpu-limit',
   pids: 'pids-limit',
 };
+
+/** Attribute a confirmed cut-off only to work that had started on this worker. */
+export function lossCause(job: Job, limit: LimitEvent, terminating: boolean): EndCause {
+  if (job.startedAtMs === undefined) return 'lost';
+  if (limit === 'elapsed') {
+    // The executor can stop the job between two host ticks. Preserve an earlier client cancel.
+    job.elapsedExhausted = true;
+    job.cancelReason ??= 'elapsed-budget';
+  } else if (limit !== 'none') return LIMIT_CAUSE[limit];
+  return terminating ? 'terminated' : 'lost';
+}
 
 /** The record of an ended job. It holds run-local job ordinals and fixed codes only. */
 export function jobRecord(job: Job, cause: EndCause, now: number, settled: Settled): JobRecord {
@@ -141,6 +164,21 @@ export function jobRecord(job: Job, cause: EndCause, now: number, settled: Settl
   });
 }
 
+/** True while a job or a lane of the owner remains (`workbook` absent: any of the tenant). */
+export function ownerLive(
+  jobs: Iterable<Job>,
+  lanes: Iterable<Lane>,
+  tenant: number,
+  workbook: number | undefined
+): boolean {
+  const key = workbook === undefined ? undefined : ledgerKey(tenant, workbook);
+  for (const job of jobs)
+    if (job.tenant === tenant && (workbook === undefined || job.workbook === workbook)) return true;
+  for (const lane of lanes)
+    if (lane.tenant === tenant && (key ?? lane.ledgerKey) === lane.ledgerKey) return true;
+  return false;
+}
+
 export function validRequest(req: AdmissionRequest): boolean {
   if (req.queue !== 'calculation' && req.queue !== 'edit') return false;
   if (req.trust !== 'untrusted' && req.trust !== 'trusted-synthetic') return false;
@@ -151,8 +189,32 @@ export function validRequest(req: AdmissionRequest): boolean {
   if (!isCount(req.metadataBytes) || !isCount(req.bodyBytes) || !isCount(req.memoryBytes)) {
     return false;
   }
+  const readOnly: unknown = req.readOnly;
+  if (readOnly !== undefined && typeof readOnly !== 'boolean') return false;
+  const tag: unknown = req.inputTag;
+  if (tag !== undefined && (typeof tag !== 'string' || !/^[0-9a-f]{64}$/.test(tag))) return false;
+  const content: unknown = req.content;
+  if (content !== undefined && (typeof content !== 'string' || content.length > MAX_CONTENT_CHARS))
+    return false;
   if (req.queue === 'calculation') return req.bodyBytes === 0;
   return req.bodyBytes > 0 && req.memoryBytes >= req.bodyBytes;
+}
+
+/** A new live link of a request identity to the job that serves it. */
+export function newLink(req: AdmissionRequest, job: number): RequestLink {
+  const { queue, revision, bodyBytes, scope, content } = req;
+  return { queue, revision, bodyBytes, scope, content, job, live: true, cause: undefined };
+}
+
+/** True when a known request identity names the same work: queue, revision, size, scope, content. */
+export function sameWork(link: RequestLink, req: AdmissionRequest): boolean {
+  return (
+    link.queue === req.queue &&
+    link.revision === req.revision &&
+    link.bodyBytes === req.bodyBytes &&
+    link.scope === req.scope &&
+    link.content === req.content
+  );
 }
 
 /**
@@ -182,6 +244,7 @@ export function settleJob(
   const input = job.input;
   input.cpuMicros = saturatingAdd(input.cpuMicros, charge);
   closeInput(input, now);
+  if (job.elapsedExhausted) input.elapsedMs = Math.max(input.elapsedMs, limits.jobElapsedMs);
   for (const debt of job.provisional) {
     job.ledger.settleProvisional(debt.input, debt.ms, cause !== 'completed');
   }
@@ -228,6 +291,7 @@ export function moveInput(job: Job, to: InputEntry, now: number): void {
   if (solo && ms > 0) {
     from.elapsedMs = before;
     from.provisionalMs = saturatingAdd(from.provisionalMs, ms);
+    from.debts = (from.debts ?? 0) + 1;
     job.provisional.push({ input: from, ms });
   }
   openInput(to, now);
@@ -303,7 +367,7 @@ export function mergeCheck(req: AdmissionRequest, into: Job): RefusalReason | un
   const link = into.ledger.checkLink(into.record, req.request);
   if (link !== true) return link;
   if (req.revision === into.revision) return undefined;
-  const input = into.ledger.checkInput(req.queue, req.revision);
+  const input = into.ledger.checkInput(req.queue, req.revision, inputTag(req));
   return input === true ? undefined : input;
 }
 

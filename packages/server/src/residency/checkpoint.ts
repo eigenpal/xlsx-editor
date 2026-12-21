@@ -14,7 +14,8 @@ export async function verifyCheckpoint(
   ledger: StorageLedger,
   active: Reservation,
   limitBytes: number,
-  outcome: CheckpointOutcome | null
+  outcome: CheckpointOutcome | null,
+  stop?: () => boolean
 ): Promise<{ ok: true; value: CheckpointRecord } | { ok: false; reason: ResidencyReason }> {
   if (outcome === null || outcome.kind !== 'durable')
     return { ok: false, reason: 'checkpoint-failed' };
@@ -34,7 +35,7 @@ export async function verifyCheckpoint(
     return { ok: false, reason: 'checkpoint-invalid' };
   }
   if (extent.length > limitBytes) return { ok: false, reason: 'checkpoint-too-large' };
-  const digest = await ledger.digest(active, extent);
+  const digest = await ledger.digest(active, extent, stop);
   if (!digest.ok) {
     return {
       ok: false,

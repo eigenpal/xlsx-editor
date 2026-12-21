@@ -152,6 +152,7 @@ bun run check:consumer-types
 bun run check:package-artifacts
 bun run check:server-boundaries
 bun run test:server-limits --mode pure
+bun run test:server-calculation --mode pure
 bun run bench:calc-graph --mode work
 bun run check:shipped-shaper
 bun run check:package-size

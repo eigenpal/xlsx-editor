@@ -1,5 +1,5 @@
 // The fixed study kinds and the per-run study configuration of the guarded host launcher
-// (server-workbook-calculation task 1.4; workbook-formulas task 7.1). Development-only.
+// (server-workbook-calculation tasks 1.4 and 2.2; workbook-formulas task 7.1). Development-only.
 // ECMA-376 is silent on server resources: design section 6 of server-workbook-calculation,
 // "Resource limits and failure containment", makes them project decisions.
 //
@@ -133,6 +133,20 @@ export const STUDY_KINDS = Object.freeze({
     cases: Object.freeze(['normal', 'slowdown-4x']),
     completeCases: true,
     testMeter: true,
+    timeoutMs: 600_000,
+  } satisfies AvailableStudyKind),
+  // Server-workbook-calculation task 2.2: open and read a small synthetic workbook through the
+  // production supervisor and payload. The payload is the production build: no test meter.
+  workbook: Object.freeze({
+    available: true,
+    supervisor: 'scripts/server-calculation/study.ts',
+    payload: 'packages/server/src/supervisor/payload-workbook.ts',
+    profileModule: 'scripts/server-calculation/profile.ts',
+    catalogModule: 'scripts/server-calculation/cases.ts',
+    profileId: 'server-calculation/open-read/1',
+    evidenceSchema: 'server-calculation-evidence/5',
+    cases: Object.freeze(['stored-values', 'read-pages', 'owner-refusal', 'recover', 'revocation']),
+    testMeter: false,
     timeoutMs: 600_000,
   } satisfies AvailableStudyKind),
 });

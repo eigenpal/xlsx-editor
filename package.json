@@ -87,6 +87,7 @@
     "test:e2e:chat": "bun scripts/verify-chat.ts",
     "test:hang:browser": "bun scripts/hang/run.ts",
     "test:server-limits": "bun scripts/server-limits/run.ts",
+    "test:server-calculation": "bun scripts/server-calculation/run.ts",
     "bench:calc-graph": "bun scripts/bench/calc-graph-bench.ts",
     "bench:edit": "bun scripts/bench/edit-bench.ts",
     "bench:actions": "bun scripts/bench/action-runner/main.ts",

@@ -156,7 +156,12 @@ export const RESIDENCY_STEPS = exactly<ResidencyStep>()([
 export const QUEUE_KINDS = exactly<QueueKind>()(['calculation', 'edit']);
 export const WORK_TRUST = exactly<WorkTrust>()(['untrusted', 'trusted-synthetic']);
 /** The independent limit events, without `none`. */
-export const LIMIT_EVENTS = exactly<Exclude<LimitEvent, 'none'>>()(['memory', 'cpu', 'pids']);
+export const LIMIT_EVENTS = exactly<Exclude<LimitEvent, 'none'>>()([
+  'memory',
+  'cpu',
+  'pids',
+  'elapsed',
+]);
 
 /** The number keys of the executor snapshot. Its tables and its `jobs` list are apart. */
 export const ISOLATION_SCALARS = exactly<

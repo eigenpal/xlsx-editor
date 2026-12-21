@@ -8,8 +8,14 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * internal records of one resident worker and one admitted job (design section 6). Records hold
  * run-local ordinals and fixed codes. A sink is held only until its job ends.
  */
-import type { EndCause, JobPhase, LimitEvent, RefusalReason } from '../admission/codes';
-import type { HandoffContext, HandoffOutcome } from '../residency/hooks';
+import type {
+  CancelReason,
+  EndCause,
+  JobPhase,
+  LimitEvent,
+  RefusalReason,
+} from '../admission/codes';
+import type { CheckpointRecord, HandoffContext, HandoffOutcome } from '../residency/hooks';
 import type { AdmissionController } from '../admission/controller';
 import type { Lease, ResidencyManager } from '../residency/manager';
 import type { InFlightBudget } from '../transport/budget';
@@ -37,6 +43,7 @@ import type {
 import type { SupervisorLimitsInput } from './limits';
 import type { HeldReply, OperationRunner, OperationTicket } from './runner';
 import type { SupervisorCounterSnapshot, SupervisorEvent } from './telemetry';
+import type { OpenSummary, ViewPage, ViewQuery, WorkbookInput } from '../workbook/protocol';
 
 /**
  * Receives the outcome of one request. The supervisor never retains a sink after its end.
@@ -65,8 +72,20 @@ export interface CommandSink {
     readonly revision: number;
     readonly body: IncomingBody;
   }): void | Promise<void>;
+  /**
+   * The page of a view, checked against its query before release. Only the first request of a
+   * coalesced run receives it. A page that fails the check never reaches here: the job ends
+   * `failed`. A view gives no `reply` body.
+   */
+  view?(page: ViewPage): void;
   ended(end: {
     readonly cause: EndCause;
+    /**
+     * Why admission stopped the job, when it asked: `cpu-budget` or `elapsed-budget` for a budget
+     * used up (the final CPU reading included), `client`, `superseded` or `preempted` otherwise.
+     * Absent when nothing asked. A durable edit can still end `completed`: `cause` decides.
+     */
+    readonly cancelReason?: CancelReason;
     readonly invalidationsRetained: boolean;
     /** The supervisor was closing. The job did not fail by itself. */
     readonly shutdown: boolean;
@@ -76,7 +95,7 @@ export interface CommandSink {
 /**
  * One client request. Budgets and charges, as admission applies them:
  *
- * - Admission counts budgets per input: the queue kind (edit or calculation) and the revision.
+ * - Admission counts budgets by queue kind, verified input tag when present, and revision.
  *   Every job at the same input shares the charges (and the quarantine) until one completes.
  * - Elapsed time: an input is charged for each interval in which at least one of its jobs is
  *   live, queued or running. Overlapping jobs share an interval once, and an idle gap costs
@@ -96,11 +115,47 @@ export interface SupervisorCommand {
   readonly workbook: number;
   readonly session: number;
   readonly request: number;
-  /** A compute: the edit revision. An echo: its base revision. */
+  /** A compute: the edit revision. An echo: its base revision. A view: the query's revision. */
   readonly revision: number;
   /** Echo only. The transport pulls it only after the job starts. */
   readonly body?: OutgoingBody;
+  /**
+   * View only, in a `workbook` session. The supervisor checks it, encodes it into the fixed
+   * body itself, and gives the sink the checked page through `view`. The revision must equal
+   * the session's open revision.
+   */
+  readonly query?: ViewQuery;
   readonly sink: CommandSink;
+  /**
+   * Host only, never sent. Called with no arguments immediately before the operation begins on
+   * its worker, at each attempt, also after a wait. Only `true` allows; a throw or any other value
+   * denies, and the job ends `cancelled` without a page or reply. Absent: no call.
+   */
+  readonly checkExecution?: () => boolean;
+}
+
+/** `open` of a `workbook` session: a new session needs its input, a known one refuses one. */
+export interface OpenRequest extends SessionKeyInput {
+  readonly input?: WorkbookInput;
+  /**
+   * Host disposal for this activation, read once at the call. Already aborted: `aborted` with no
+   * slot. During the upload: the upload stops before a worker starts. After a worker started: the
+   * activation ends, and the supervisor closes the session before `open` answers `aborted`
+   * (`residency` names a refused close). After `open` answered: no effect; use `closeSession`.
+   */
+  readonly signal?: AbortSignal;
+  /**
+   * Host only, never sent. Called with no arguments immediately before a worker starts for this
+   * activation (new, restore or recover), after any wait. Only `true` allows; a throw or any
+   * other value denies: no worker starts and `open` answers `execution-denied`. Absent: no call.
+   */
+  readonly checkExecution?: () => boolean;
+}
+
+export interface OpenedSession {
+  readonly mode: 'new' | 'restore' | 'recover' | 'resident';
+  /** What the worker read at open, without evaluation. Absent in an `opaque` session. */
+  readonly workbook?: OpenSummary;
 }
 
 export type SubmitResult =
@@ -152,6 +207,14 @@ export interface SupervisorOptions {
    * rejects, and an event dropped at that bound, count in `supervisor.events.observerFailures`.
    */
   readonly onResidencyEvent?: (event: ResidencyEvent) => void;
+  /**
+   * `opaque` (default): a session holds whatever the payload keeps; `view` refuses. `workbook`:
+   * a new session opens from a host input that the launch hook stores as checkpoint revision 1,
+   * restore and recover reopen that extent, and views read stored values.
+   */
+  readonly sessionFormat?: 'opaque' | 'workbook';
+  /** Collect boundary memory readings for the isolated workbook open study. */
+  readonly measureWorkbookOpen?: boolean;
 }
 
 export interface SupervisorCounters {
@@ -215,6 +278,9 @@ export interface Resident {
   lastRevision: number;
   evicting: boolean;
   outcome: Promise<ResidentOutcome> | null;
+  /** A `workbook` session: the stored checkpoint that the worker opened, and its summary. */
+  snapshot: CheckpointRecord | null;
+  summary: OpenSummary | null;
 }
 
 export interface JobEntry {
@@ -226,10 +292,15 @@ export interface JobEntry {
   readonly replyMaxBytes: number;
   readonly sinks: Map<number, CommandSink>;
   readonly firstRequest: number;
+  /** The host gate of the first request (`SupervisorCommand.checkExecution`), if any. */
+  readonly check: (() => boolean) | undefined;
   lease: Lease | null;
   ticket: OperationTicket | null;
   /** The held reply between the operation end and the admission end. Released once. */
   held: HeldReply | null;
+  /** A view: its checked query, and its page once the reply passed the check. */
+  readonly query: ViewQuery | null;
+  page: ViewPage | null;
   op: number;
   opSettled: boolean;
   ended: boolean;
@@ -240,7 +311,7 @@ export interface JobEntry {
 }
 
 /** Scopes from a fixed catalog: only requests with the same scope join one run. */
-export const SCOPE: Readonly<Record<ClientCommandKind, number>> = { echo: 1, compute: 2 };
+export const SCOPE: Readonly<Record<ClientCommandKind, number>> = { echo: 1, compute: 2, view: 3 };
 
 /**
  * The limit that admission may charge. Only the outside evidence of the executor counts: an
@@ -257,7 +328,7 @@ export function progressPhase(record: ResidentRecord, command: CommandKind): Job
 /**
  * One new outside memory reading for admission, or null when there is none. The executor keeps
  * its last reading when a sample fails, so the value alone does not show a new measurement: only
- * a reading whose `memorySampleOrdinal` advanced past `lastMark` is new. A missing or invalid
+ * a reading that started after `lastMark` is new. A missing or invalid
  * ordinal fails closed: no reading, so the admission sample ages out. The worker heap is a
  * diagnostic: it is passed only when the worker reported one, never as zero.
  */
@@ -272,9 +343,18 @@ export function memoryReading(
   return heap === null ? { measuredBytes } : { measuredBytes, heapBytes: heap };
 }
 
-/** The reading count of a record, or null when it is missing or invalid. */
-export function sampleMark(record: ResidentRecord): number | null {
-  const ordinal: unknown = record.memorySampleOrdinal;
+/**
+ * Use the start number of the latest successful reading. At the end of a load,
+ * mark every reading already started, including one still in progress. A sync
+ * executor has a single count because its read starts and finishes together.
+ */
+export function sampleMark(record: ResidentRecord, afterLoad = false): number | null {
+  const starts = record.memoryReadsStarted;
+  const sampled = record.sampledMemoryReadOrdinal;
+  const sync = starts === undefined && sampled === undefined;
+  if (!sync && (!Number.isSafeInteger(starts) || starts! < 0)) return null;
+  const ordinal: unknown = sync ? record.memorySampleOrdinal : afterLoad ? starts : sampled;
+  if (!sync && typeof ordinal === 'number' && ordinal > starts!) return null;
   return typeof ordinal === 'number' && Number.isSafeInteger(ordinal) && ordinal >= 0
     ? ordinal
     : null;
@@ -295,6 +375,7 @@ export function limitOf(outcome: ResidentOutcome): Exclude<LimitEvent, 'pids'> {
   const attribution = outcome.record.attribution;
   if (attribution === 'memory-limit') return 'memory';
   if (attribution === 'cpu-budget') return 'cpu';
+  if (attribution === 'elapsed-budget') return 'elapsed';
   return 'none';
 }
 

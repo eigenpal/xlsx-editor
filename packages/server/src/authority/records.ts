@@ -54,6 +54,10 @@ export interface PinnedSnapshot {
  */
 export interface AccessDecision {
   readonly id: string;
+  /** The tenant of the grant that admitted the decision. */
+  readonly tenant: TenantId;
+  /** The principal of the grant that admitted the decision. */
+  readonly principal: PrincipalId;
   readonly document: DocumentId;
   readonly operation: DocumentOperation;
   readonly snapshots: readonly PinnedSnapshot[];

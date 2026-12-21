@@ -64,7 +64,10 @@ export interface SheetProblem {
     | 'cell-in-wrong-row'
     | 'cell-out-of-order'
     | 'duplicate-cell'
-    /** Rows or cells inside a markup-compatibility wrapper: kept verbatim, not indexed. */
+    /**
+     * Rows or cells inside a markup-compatibility wrapper, or inside an element of another
+     * namespace that a reader can unwrap: kept verbatim, not indexed.
+     */
     | 'wrapped-content';
   /** The cell reference or the row number, as the file wrote it, when there is one. */
   readonly at?: string;
@@ -337,6 +340,31 @@ export function sheetIndexTestRecorder(): {
 }
 
 /**
+ * Whether a child of `x:sheetData` or `x:row` that is not a row or a cell can hold rows or cells:
+ * `mc:AlternateContent` (ECMA-376 Part 3, 7.5), or an element of another namespace with a
+ * possible row (x:row, CT_Row, Part 1, 18.3.1.73) or cell (x:c, CT_Cell, 18.3.1.4).
+ * A ProcessContent name pair on an ancestor can expose children of an ignored element
+ * (Part 3, 7.3, 9.2, 9.4). The first SpreadsheetML element on each path ends that search.
+ * Text inside an opaque note cannot turn into a row or cell. Visit each element at most once.
+ */
+function holdsWrappedContent(node: Element): boolean {
+  if (node.ns === NS.mc) return true;
+  if (node.ns === NS.x) return false;
+  const stack: Element[] = [node];
+  for (let el = stack.pop(); el; el = stack.pop()) {
+    for (const k of el.children) {
+      if (k.type !== 'element') continue;
+      if (k.ns === NS.x) {
+        if (k.local === 'row' || k.local === 'c') return true;
+        continue;
+      }
+      stack.push(k);
+    }
+  }
+  return false;
+}
+
+/**
  * The record of one `x:row` at 0-based `row`, with the problems of its cells added to
  * `problems`. The one rule of a full build and of a derived index.
  */
@@ -351,7 +379,8 @@ function indexRow(rowNode: Element, row: number, problems: SheetProblem[]): RowR
   for (const cellNode of rowNode.children) {
     if (cellNode.type !== 'element') continue;
     if (cellNode.kind !== 'cell') {
-      if (cellNode.ns === NS.mc) problems.push({ code: 'wrapped-content', at: String(row + 1) });
+      if (holdsWrappedContent(cellNode))
+        problems.push({ code: 'wrapped-content', at: String(row + 1) });
       continue;
     }
     const ref = attr(cellNode, 'r');
@@ -403,7 +432,7 @@ function buildCore(sheetData: Element | undefined): Core {
   for (const rowNode of sheetData?.children ?? []) {
     if (rowNode.type !== 'element') continue;
     if (rowNode.kind !== 'row') {
-      if (rowNode.ns === NS.mc) problems.push({ code: 'wrapped-content' });
+      if (holdsWrappedContent(rowNode)) problems.push({ code: 'wrapped-content' });
       continue;
     }
     const rawR = attr(rowNode, 'r');

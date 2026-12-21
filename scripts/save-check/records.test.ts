@@ -8,6 +8,9 @@ import { FIXTURES, fixtureFile } from '../fixtures/catalog.ts';
 import { SAVE_FIXTURES, fixtureSource } from '../fixtures/save-catalog.ts';
 import { fixtureCopies, readRecords, recordProblems } from './records.ts';
 
+/** The folders of the save fixtures that are not rendered. */
+const SAVE_FOLDERS = ['files', 'pivot', 'drawing', 'items'];
+
 describe('save-verified records', () => {
   test('every fixture is save-verified by a current record', () => {
     expect(SAVE_FIXTURES.flatMap((f) => recordProblems(f.name))).toEqual([]);
@@ -36,18 +39,15 @@ describe('save-verified records', () => {
     expect(files.filter((f) => !names.has(join(dir, f)))).toEqual([]);
   });
 
-  test.each(['files', 'pivot', 'drawing'])(
-    'every workbook in fixtures/%s has a save check',
-    (folder) => {
-      const names = new Set(SAVE_FIXTURES.map((f) => fixtureSource(f.name)));
-      const dir = join('fixtures', folder);
-      const files = readdirSync(join(import.meta.dir, '..', '..', dir)).filter((f) =>
-        /\.xls[xm]$/.test(f)
-      );
-      expect(files.length).toBeGreaterThan(0);
-      expect(files.filter((f) => !names.has(join(dir, f)))).toEqual([]);
-    }
-  );
+  test.each(SAVE_FOLDERS)('every workbook in fixtures/%s has a save check', (folder) => {
+    const names = new Set(SAVE_FIXTURES.map((f) => fixtureSource(f.name)));
+    const dir = join('fixtures', folder);
+    const files = readdirSync(join(import.meta.dir, '..', '..', dir)).filter((f) =>
+      /\.xls[xm]$/.test(f)
+    );
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.filter((f) => !names.has(join(dir, f)))).toEqual([]);
+  });
 
   test('a missing, stale, or failed record is reported', () => {
     expect(recordProblems('basic-values', {})).toEqual(['basic-values: no save-check record']);

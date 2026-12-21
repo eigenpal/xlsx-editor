@@ -88,11 +88,12 @@ export async function inspectReads(root: string, options: Options) {
   } else {
     evidence.push(...active.records);
     errors.push(...active.errors);
-    // Both server owners include local lifecycle cases. Run them together with their
+    // The server owners include local lifecycle cases. Run them together with their
     // worker checks even when the editor bindings need no browser dispatch.
     const { runChecks: isolation } = await import('../action-owners/isolation/index.ts');
     const { runChecks: supervisor } = await import('../action-owners/supervisor/index.ts');
-    for (const run of [isolation, supervisor]) {
+    const { runChecks: workbookRead } = await import('../action-owners/workbook-read/index.ts');
+    for (const run of [isolation, supervisor, workbookRead]) {
       const checked = await run(head, true);
       evidence.push(...checked.records);
       errors.push(...checked.errors);

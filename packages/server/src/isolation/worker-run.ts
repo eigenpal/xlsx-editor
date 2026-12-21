@@ -25,7 +25,13 @@ import {
   type ShutdownReason,
   type WorkerPhase,
 } from './codes';
-import { type CgroupReader, type GroupUsage, isWithin, limitsMatch } from './cgroup';
+import {
+  type CgroupReader,
+  type GroupUsage,
+  type MemoryFaults,
+  isWithin,
+  limitsMatch,
+} from './cgroup';
 import type { LinuxExecutorConfig } from './config';
 import type { ByteLink } from './byte-link';
 import { type ContainerPlan, type InspectCheck, checkCreatedContainer } from './container-plan';
@@ -102,14 +108,31 @@ export type WorkerOutcome =
       readonly record: JobRecord;
     };
 
-/** Outside readings of one watchdog tick. */
+/**
+ * The enforcement readings of one watchdog tick: the CPU counter and the time. Diagnostic
+ * readings (memory and `pids.events`) never delay a tick: they arrive through their own hooks.
+ */
 export interface TickReadings {
   readonly cpuMicros: number | null;
-  readonly memoryBytes: number | null;
-  readonly memoryPeakBytes: number | null;
-  /** The `max` count of `pids.events`. An observation, never a cause. */
-  readonly pidsMaxEvents: number | null;
   readonly now: number;
+}
+
+/**
+ * Longest wait for the CPU reading of one tick, in milliseconds. A slower reading is a missed
+ * reading for that tick, and the tick still decides time, cancellation and ceilings.
+ */
+export const CPU_READ_TIMEOUT_MS = 20;
+
+/**
+ * Outside readings at an operation boundary: just before an operation begins and just after it
+ * ends. Each value is `null` on its own when its file is unreadable.
+ */
+export interface BoundaryReading {
+  readonly cpuMicros: number | null;
+  /** `memory.peak` of the worker group: its exact high-water since creation, at this read. */
+  readonly memoryPeakBytes: number | null;
+  /** The cumulative `memory.stat` fault counters of the worker group. */
+  readonly faults: MemoryFaults | null;
 }
 
 /** What a resident hook asks the run to do after a tick. */
@@ -124,6 +147,23 @@ export interface ResidentHooks {
   /** A resident control message. Returns false for a protocol violation. */
   message(m: WorkerMessage): boolean;
   tick(r: TickReadings): TickAction;
+  /**
+   * A `memory.current` reading starts now. The hook returns a token that ties the reading to the
+   * operation that is current at this moment, or to none.
+   */
+  memoryStart(): number;
+  /**
+   * The reading of `memoryStart` arrived, apart from the other readings of the tick, so a slow
+   * reading of another file never moves it into a later operation. Called once for each start.
+   */
+  memoryEnd(token: number, current: number | null, peak: number | null): void;
+  /**
+   * A tick took no memory reading, because the previous one has not arrived: a missed reading
+   * for the operation that is current now.
+   */
+  memoryMissed(): void;
+  /** A `pids.events` `max` count arrived, or `null` when unreadable. An observation only. */
+  pidsEnd(count: number | null): void;
   /** The worker ended or was refused. `usage` holds the group readings after exit, or `null`. */
   ended(
     attribution: ExitAttribution | null,
@@ -179,6 +219,11 @@ export class WorkerRun {
   /** Test builds with a meter sink only. */
   readonly #meter: MeterReceiver | null;
   #sampling = false;
+  /** The CPU reading that a tick started and that has not arrived. Never started twice. */
+  #cpuRead: Promise<number | null> | null = null;
+  /** A diagnostic reading is in flight. A stuck one is skipped, never repeated or awaited. */
+  #memoryReading = false;
+  #pidsReading = false;
   #resolve!: (o: WorkerOutcome) => void;
   readonly outcome: Promise<WorkerOutcome>;
 
@@ -562,26 +607,72 @@ export class WorkerRun {
   }
 
   async #sampleOnce(policy: WatchdogPolicy): Promise<void> {
-    const cpu = await this.#ctx.cgroup.cpuMicros(this.#sliceDir);
+    // Enforcement first: the CPU reading is bounded, and the time, CPU, cancellation and ceiling
+    // decisions use it and the clock alone. No diagnostic reading is awaited before them.
+    const cpu = await this.#readCpuBounded();
     const now = this.#ctx.clock.now();
     const reason = policy.sample(cpu, now);
     if (reason !== null) return this.#kill(reason);
     if (this.#hooks === null || this.#ending || this.#record.kill !== null) return;
-    const [memory, pidsMaxEvents] = await Promise.all([
-      this.#ctx.cgroup.memory(this.#sliceDir),
-      this.#ctx.cgroup.pidsMaxEvents(this.#sliceDir),
-    ]);
-    if (this.#ending || this.#record.kill !== null) return;
-    const action = this.#hooks.tick({
-      cpuMicros: cpu,
-      memoryBytes: memory.current,
-      memoryPeakBytes: memory.peak,
-      pidsMaxEvents,
-      now,
+    const action = this.#hooks.tick({ cpuMicros: cpu, now });
+    if (action !== null) {
+      if ('kill' in action) await this.#kill(action.kill);
+      else this.shutdown(action.shutdown);
+      return;
+    }
+    this.#readDiagnostics(this.#hooks);
+  }
+
+  /**
+   * The CPU counter of one tick, or `null` for a missed reading: unreadable, slower than
+   * `CPU_READ_TIMEOUT_MS`, or not started because the reading of an earlier tick has not
+   * arrived. A late value is never used, so a stale counter cannot delay a CPU kill.
+   */
+  async #readCpuBounded(): Promise<number | null> {
+    if (this.#cpuRead !== null) return null;
+    const read = this.#ctx.cgroup.cpuMicros(this.#sliceDir).catch(() => null);
+    this.#cpuRead = read;
+    void read.then(() => {
+      if (this.#cpuRead === read) this.#cpuRead = null;
     });
-    if (action === null) return;
-    if ('kill' in action) await this.#kill(action.kill);
-    else this.shutdown(action.shutdown);
+    const first = await new Promise<{ readonly v: number | null } | null>((resolve) => {
+      const timer = this.#ctx.scheduler.after(CPU_READ_TIMEOUT_MS, () => resolve(null));
+      void read.then((v) => {
+        timer.cancel();
+        resolve({ v });
+      });
+    });
+    return first === null ? null : first.v;
+  }
+
+  /**
+   * Start the diagnostic readings of a tick, detached: the sampler never awaits them. Each kind
+   * has at most one reading in flight. The memory reading takes its operation token when it
+   * starts and reaches the hook as soon as it arrives.
+   */
+  #readDiagnostics(hooks: ResidentHooks): void {
+    if (this.#memoryReading) hooks.memoryMissed();
+    else {
+      this.#memoryReading = true;
+      const token = hooks.memoryStart();
+      void this.#ctx.cgroup
+        .memory(this.#sliceDir)
+        .catch(() => ({ current: null, peak: null }))
+        .then((m) => {
+          this.#memoryReading = false;
+          hooks.memoryEnd(token, m.current, m.peak);
+        });
+    }
+    if (!this.#pidsReading) {
+      this.#pidsReading = true;
+      void this.#ctx.cgroup
+        .pidsMaxEvents(this.#sliceDir)
+        .catch(() => null)
+        .then((count) => {
+          this.#pidsReading = false;
+          hooks.pidsEnd(count);
+        });
+    }
   }
 
   /** Monotonic time of the release, or `null` before it. */
@@ -638,6 +729,21 @@ export class WorkerRun {
   /** Group CPU from outside, in microseconds, or `null`. */
   readCpu(): Promise<number | null> {
     return this.#ctx.cgroup.cpuMicros(this.#sliceDir);
+  }
+
+  /**
+   * The readings of an operation boundary, from outside, in one round: `cpu.stat`, `memory.peak`
+   * and `memory.stat` of the worker group, each read once and bounded. Only resident operations
+   * call it, at begin and at end; the watchdog tick never reads `memory.stat`.
+   */
+  async readBoundary(): Promise<BoundaryReading> {
+    const cgroup = this.#ctx.cgroup;
+    const [cpuMicros, memoryPeakBytes, faults] = await Promise.all([
+      cgroup.cpuMicros(this.#sliceDir),
+      cgroup.memoryPeak(this.#sliceDir),
+      cgroup.memoryFaults(this.#sliceDir),
+    ]);
+    return { cpuMicros, memoryPeakBytes, faults };
   }
 
   /** Kill the worker group for a supervisor reason. */

@@ -6,12 +6,15 @@
 export type { CascadeProblem, CascadeProblemCode } from './problems.ts';
 export {
   type CellValue,
+  cellStringItem,
   cellValue,
   /** The `xsd:double` reader, shared with the cell editor that reads typed numbers. */
   parseDouble,
   type ResolvedValue,
   sheetStale,
   stringItem,
+  /** Whether a string item holds text that `stringItem` does not read. */
+  stringItemHidesText,
   type StringItem,
   type TextRun,
 } from './values.ts';

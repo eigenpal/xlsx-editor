@@ -31,7 +31,28 @@ export interface MaintenanceDeps {
   readonly limits: SupervisorLimits;
   readonly ioChunkBytes: number;
   /** Reports the end of a maintenance operation: telemetry, the ledger entry and loss. */
-  readonly ended: (command: 'checkpoint' | 'restore', result: OperationResult) => void;
+  readonly ended: (command: 'checkpoint' | 'restore' | 'open', result: OperationResult) => void;
+}
+
+/**
+ * True when a completed maintenance operation stayed inside its budgets by its final readings.
+ * The watchdog checks only on its ticks, so an operation can complete past a budget between two
+ * of them. The rule of the watchdog applies: a budget is used up at the limit itself. A missing
+ * final CPU reading counts as the whole budget, so it fails too. Applies to open, restore and
+ * checkpoint, also in a recovery.
+ */
+export function withinBudget(result: OperationResult, limits: SupervisorLimits): boolean {
+  return result.end === 'completed' && !maintenanceExhausted(result, limits);
+}
+
+/** A refused load used the same worker resources as a successful one. Count it before returning. */
+export function maintenanceExhausted(result: OperationResult, limits: SupervisorLimits): boolean {
+  if (result.end !== 'completed' && result.end !== 'refused') return false;
+  const record = result.record;
+  if (record === null || record.cpuMicros === null) return true;
+  const cpu = Math.min(record.cpuBudgetMicros, limits.own.maintenanceCpuMicros);
+  const elapsed = Math.min(record.elapsedBudgetMs, limits.own.maintenanceElapsedMs);
+  return !(record.cpuMicros < cpu && record.elapsedMs < elapsed);
 }
 
 async function checkpoint(
@@ -98,7 +119,7 @@ async function checkpoint(
   const result = await ticket.done;
   deps.ended('checkpoint', result);
   const meta = reply as ReplyMetadata | null;
-  if (result.end !== 'completed' || !intact || meta === null || first < 0 || length === 0) {
+  if (!withinBudget(result, deps.limits) || !intact || meta === null || first < 0 || !length) {
     return { kind: 'failed' };
   }
   if (!isPositiveId(meta.revision)) return { kind: 'failed' };
@@ -113,11 +134,12 @@ async function checkpoint(
   };
 }
 
+/** Restores a checkpoint in the worker. `over-budget`: it loaded past a maintenance budget. */
 async function restore(
   deps: MaintenanceDeps,
   storage: RegionAccess,
   record: CheckpointRecord
-): Promise<boolean> {
+): Promise<boolean | 'over-budget'> {
   const { offset, length } = record.extent;
   const chunk = deps.ioChunkBytes;
   async function* chunks(): AsyncIterable<Uint8Array> {
@@ -149,6 +171,7 @@ async function restore(
   const result = await ticket.done;
   deps.ended('restore', result);
   const meta = reply as ReplyMetadata | null;
+  if (maintenanceExhausted(result, deps.limits)) return 'over-budget';
   return result.end === 'completed' && meta !== null && meta.revision === record.revision;
 }
 

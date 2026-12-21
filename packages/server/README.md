@@ -14,7 +14,7 @@ The server side of XLSX Editor. It runs on Node.js only. It uses the EigenPal Pr
 
 ## Status
 
-The package entry exports nothing yet. It does not open, edit, or calculate a workbook. The browser packages show the value that the file stores, with or without this package.
+The public entry exports no methods. The internal worker can open a workbook and read the values that the file stores. The browser packages can show these stored values without a server.
 
 ## Host access
 
@@ -53,6 +53,51 @@ The package is private: it is not published to npm. Import it from a workspace o
 ## Browser builds
 
 The export map refuses the `browser` condition and each runtime without the `node` condition. A browser or browser worker build that imports this package, directly or through a lazy import, fails to resolve it. `bun run check:server-boundaries` builds the browser demos of both adapters and refuses a module or a reference of this package in their initial and deferred chunks.
+
+## Workbook snapshots
+
+The worker opens one workbook revision in a store. It reads stored values without loading a formula parser or evaluator. Only a trusted host can attach the internal read service to a dedicated supervisor.
+
+The host checks access before it accepts an upload, starts work, publishes a result and delivers it. It checks access again when queued work starts and when a worker restarts. A closed session cannot read another session's pages.
+
+The host receives separate reasons for temporary contention, resource limits and quarantined uploads. A retry of the same input keeps its charges. A replacement with different verified bytes gets its own record. The isolated open study requests extra memory readings. A normal page request does not wait for them.
+
+A page contains at most 4,096 cells and 256 KiB. Each page visits at most 65,536 existing positions. A page can be empty and still have a continuation. Pass its original cursor to the same session until there is no continuation. A cursor must match the revision, generation, sheet and area. The service refuses a page limit too small for one cell.
+
+- An open or a capture is refused as `ambiguous-workbook` when the sheet entries have no single order, for example a sheet entry in a markup-compatibility wrapper. No sheet then gets the position of another sheet.
+- A read of a sheet that the store indexes with a problem, such as a duplicate cell or a wrapped cell element, is refused as `unavailable-sheet`. A worksheet with no `x:sheetData`, with two, or with one in a markup-compatibility wrapper is refused in the same way. A read never returns a page that claims to be complete for such a sheet.
+- Each formula value is marked `stored`, because the file holds it, and `stale` when a `fullCalcOnLoad` flag asks for calculation or the cell has no stored value. A flag never makes a value current. A flag value can have XML whitespace. A flag in a markup-compatibility wrapper also asks for calculation, because a reader can take that branch.
+- The `stale` field of a sheet is the raw request: the workbook flag or the `x:sheetCalcPr` flag of the sheet, whether or not the sheet holds a formula. This flag marks formula cells and array output as `stale`. Report output can also have its own stale state.
+- A cell of pivot table output has `derived: 'report'`. A cell inside the range of an array formula or a data table has `derived: 'array'`, except the master cell that holds the formula, which is a formula cell. The marker does not depend on a flag. Pivot table output keeps the rules of its cell and is also `stale` when the report preview finds a reason that the output can be out of date, such as a source edit or an invalid cache, or when the owner of the output is ambiguous. A report in the `unverified` state is stored output that is neither current nor stale. Array output is `stale` when a flag asks for calculation. The report of a sheet is found by its decoded name. A report of the sheet with no readable location owns the whole sheet, so every cell of that sheet is unknown to a run and stale on a read.
+- Each value of a page is frozen, so a reader cannot change what a later read shows.
+- A value with no single meaning reads as `unknown`. Examples are value content in a markup-compatibility wrapper, a string item with hidden text, and a shared string index when the order of the items is not proven.
+- The calculation source reads a formula cell outside a run only from a proof of the same snapshot. Without a proof the reader is `unknown-input`. A proof is refused for a cell that is not a normal or shared formula, for pivot table output, and for a value that is not finite or is too long.
+- The output of a pivot table is unknown to a run, also where it holds a formula. A formula cell whose markup-compatibility branches disagree is shown with the formula of its first branch, but a run does not calculate it or read it. The branches agree only when one wrapper holds Choice branches and one Fallback, and each branch holds the same formula. A shared formula child reads the formula of its master, so a child of such a master, or of a master in pivot table output, is not calculated or read either.
+- A defined name in a markup-compatibility wrapper makes its name ambiguous in every scope, so a formula that uses it is not calculated. A wrapped list of names makes every name ambiguous.
+- One calculation source is made for each snapshot. A shared formula child gets the formula of its master moved to it on first read, once for each snapshot. `work()` reports the moves and their code units. A child whose formula cannot move is unknown.
+- A sheet holds at most 256 array formula and data table ranges, and the index checks only the ranges near a cell. The branches of a wrapped master count as one range. A sheet with more ranges is unavailable to a run and refused by a read.
+
+Limitations: a proof layer comes from tests only until the result layer exists. A read lists only existing cells with a value or a formula. A text over 64 KiB of UTF-8 is reported as `too-large` with its length in `codeUnits` only. `codeUnits` counts UTF-16 code units, not bytes.
+
+## Workbook read checks
+
+Run `bun run test:server-calculation --mode pure` for small in-process checks. To verify the worker, first run the [isolation checks](../../scripts/server-limits/README.md). Use the same approved profile and a clean checkout.
+
+```sh
+READ_SHA256=$(bun -e "import {profileSha256} from './scripts/server-calculation/profile.ts'; console.log(profileSha256())")
+bun scripts/server-isolation/study.ts --kind workbook \
+  --seccomp "$WORKER_PROFILE" --seccomp-sha256 "$WORKER_PROFILE_SHA256" \
+  --profile-sha256 "$READ_SHA256"
+```
+
+Set `RUN` to the output directory from this run. Check both records together.
+
+```sh
+bun run test:server-calculation --mode accept \
+  --evidence "$RUN/evidence.json" --report "$RUN/report.json"
+```
+
+The five cases check stored values, paging, ownership, recovery and access revocation. Recovery must continue the same revision without a second upload. Every open must report zero evaluations. Each run must release its workers and storage.
 
 ## Formula checks
 

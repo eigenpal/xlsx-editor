@@ -7,6 +7,7 @@ import { CALC_FIXTURE, CALC_FIXTURE_PATH, calcWorkbook } from './calc-catalog.ts
 import { FIXTURES, fixtureFile, type Fixture } from './catalog.ts';
 import { FILE_FIXTURE_DIR, FILE_FIXTURES } from './file-catalog.ts';
 import { DRAWING_FIXTURE_DIR, DRAWING_FIXTURES } from './drawing-catalog.ts';
+import { ITEMS_FIXTURE_DIR, ITEMS_FIXTURES } from './items-catalog.ts';
 import { PIVOT_FIXTURE_DIR, PIVOT_FIXTURES } from './pivot-catalog.ts';
 
 /**
@@ -42,6 +43,7 @@ export const SAVE_FIXTURES: readonly SaveFixture[] = [
   ...FILE_FIXTURES,
   ...PIVOT_FIXTURES,
   ...DRAWING_FIXTURES,
+  ...ITEMS_FIXTURES,
 ];
 
 /** The bytes of a fixture as `scripts/fixtures/build.ts` writes them. */
@@ -57,5 +59,7 @@ export function fixtureSource(name: string): string {
     return join(PIVOT_FIXTURE_DIR, fixtureFile(name));
   if (DRAWING_FIXTURES.some((f) => f.name === name))
     return join(DRAWING_FIXTURE_DIR, fixtureFile(name));
+  if (ITEMS_FIXTURES.some((f) => f.name === name))
+    return join(ITEMS_FIXTURE_DIR, fixtureFile(name));
   return join('fixtures', fixtureFile(name));
 }

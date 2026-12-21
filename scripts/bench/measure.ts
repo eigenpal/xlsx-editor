@@ -48,7 +48,7 @@ export const median = (xs: readonly number[]): number => {
   const s = [...xs].sort((a, b) => a - b);
   return s[Math.floor(s.length / 2)] ?? 0;
 };
-/** The p95, at the rank of DOCX Editor's `summarize`, or null with fewer than 20 samples. */
+/** Return the 95th percentile by the nearest-rank method, or null for fewer than 20 samples. */
 export const p95 = (xs: readonly number[]): number | null => {
   if (xs.length < MIN_SAMPLES.p95) return null;
   const s = [...xs].sort((a, b) => a - b);

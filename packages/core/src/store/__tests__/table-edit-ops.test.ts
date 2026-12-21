@@ -284,13 +284,12 @@ describe('resizeTable and appendTableRows', () => {
       table: 'Fruit',
       ref: 'A1:B4',
     });
+    // CT_Table puts x:sortState before x:tableColumns (ECMA-376 Part 1, 18.5.1.2).
     const sorted = storeOf({
-      table: fruitXml()
-        .replace('</tableColumns>', '</tableColumns>')
-        .replace(
-          '<tableStyleInfo',
-          '<sortState ref="A2:B3"><sortCondition ref="A2:A3"/></sortState><tableStyleInfo'
-        ),
+      table: fruitXml().replace(
+        '<tableColumns',
+        '<sortState ref="A2:B3"><sortCondition ref="A2:A3"/></sortState><tableColumns'
+      ),
     });
     refused(sorted, 'table-unverified', {
       op: 'appendTableRows',

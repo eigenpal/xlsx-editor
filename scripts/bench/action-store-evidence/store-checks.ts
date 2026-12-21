@@ -54,6 +54,7 @@ import {
 import { workbookIndex } from '../../../packages/core/src/store/workbook/workbook-index.ts';
 import type { Call, StoreCase } from './check-case.ts';
 import { TABLE_CASES, TABLE_CONSUMERS } from './table-checks.ts';
+import { SAVE_CASES, SAVE_CONSUMERS } from './save-checks.ts';
 
 export type { StoreCase } from './check-case.ts';
 
@@ -114,6 +115,7 @@ export const STORE_CONSUMERS: Readonly<Record<string, readonly string[]>> = {
   [TOUCHED_STRINGS]: ROW_CALLS,
   [STRUCTURE]: ['structureBlocker', 'structureChecks', 'structureSheetVisits'],
   ...TABLE_CONSUMERS,
+  ...SAVE_CONSUMERS,
 };
 
 const sheet = (name: string, rows: string) => ({ name, rows });
@@ -404,8 +406,8 @@ const CASES: readonly StoreCase[] = [
   },
 ];
 
-/** The fixed checks, in run order: the store checks, then the table checks. */
-export const STORE_CASES: readonly StoreCase[] = [...CASES, ...TABLE_CASES];
+/** The fixed checks, in run order: the store, table and save checks. */
+export const STORE_CASES: readonly StoreCase[] = [...CASES, ...TABLE_CASES, ...SAVE_CASES];
 
 /** The allowlist of check IDs, in run order. */
 export const STORE_CHECK_IDS: readonly string[] = STORE_CASES.map((k) => k.check);

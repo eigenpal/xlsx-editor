@@ -11,8 +11,9 @@
 // or callback comes from the command line. Without `--case` every case of the kind runs, in
 // catalog order.
 //
-// Before it changes anything, the launcher refuses (exit 5) when the kind is reserved, a case is
-// outside the kind's fixed synthetic list, a source is missing, the system call profile does not
+// Before it changes anything, the launcher refuses (exit 5) when the kind is unknown, a case is
+// outside the kind's fixed synthetic list, a kind that needs every case (`completeCases`) gets a
+// subset, a source is missing, the system call profile does not
 // match its pin, the kind's limits profile does not match the operator pin, the kind's case
 // catalog differs from the table, or the commit is unknown or tracked files differ from it. It
 // defers (exit 3) on a busy host: the guards of the task 1.3 probe, another run's units, or the
@@ -66,6 +67,7 @@ import {
   type StudyKind,
   type StudyPins,
   availableKind,
+  caseRefusal,
   checkStudyEvidence,
   checkStudyResults,
   expectedSliceFiles,
@@ -163,6 +165,7 @@ export function parseStudyArgs(
 export type StudyRefusal =
   | 'kind-unavailable'
   | 'cases-unknown'
+  | 'cases-incomplete'
   | 'source-missing'
   | 'seccomp-unverified'
   | 'profile-unverified'
@@ -197,6 +200,8 @@ export async function preflightStudy(
 ): Promise<{ ok: true; value: StudyPreflight } | { ok: false; reason: StudyRefusal }> {
   const spec = availableKind(args.kind);
   if (spec === null) return { ok: false, reason: 'kind-unavailable' };
+  const refused = caseRefusal(spec, args.cases);
+  if (refused !== null) return { ok: false, reason: refused };
   const cases = selectCases(spec, args.cases);
   if (cases === null) return { ok: false, reason: 'cases-unknown' };
   for (const source of [spec.supervisor, spec.payload, spec.profileModule, spec.catalogModule])

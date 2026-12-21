@@ -38,7 +38,7 @@ The live checks require a Linux host with delegated cgroup v2 controllers and a 
 for payload in test echo synthetic
 do
   bun scripts/server-isolation/live-probe.ts \
-    --seccomp "$PROFILE" --seccomp-sha256 "$PROFILE_SHA256" --payload "$payload" || exit 1
+    --seccomp "$WORKER_PROFILE" --seccomp-sha256 "$WORKER_PROFILE_SHA256" --payload "$payload" || exit 1
 done
 ```
 
@@ -54,9 +54,27 @@ The package is private: it is not published to npm. Import it from a workspace o
 
 The export map refuses the `browser` condition and each runtime without the `node` condition. A browser or browser worker build that imports this package, directly or through a lazy import, fails to resolve it. `bun run check:server-boundaries` builds the browser demos of both adapters and refuses a module or a reference of this package in their initial and deferred chunks.
 
-## Worker checks
+## Formula checks
 
-Run `bun run test:server-limits` to test the supervisor with synthetic jobs and deliberate failures. This command reports live evidence as absent. It starts no workers. Use the [isolated checks](../../scripts/server-limits/README.md) to verify worker limits, recovery and cleanup on a supported host.
+Run `bun run bench:calc-graph --mode work` for small synthetic examples. Each example must finish at its expected work count and stop one unit below that count. This command makes no timing claim.
+
+Use the [isolated checks](../../scripts/server-limits/README.md) to verify limits, recovery and cleanup first. Run the full calibration only in a clean checkout on that host. Supply the same approved profile and digest as for the worker checks.
+
+```sh
+CALC_SHA256=$(bun -e "import {profileSha256} from './scripts/bench/calc-graph/profile.ts'; console.log(profileSha256())")
+bun scripts/server-isolation/study.ts --kind formula \
+  --seccomp "$WORKER_PROFILE" --seccomp-sha256 "$WORKER_PROFILE_SHA256" \
+  --profile-sha256 "$CALC_SHA256"
+```
+
+Set `RUN` to the output directory from this run. Check both records before using the results.
+
+```sh
+bun run bench:calc-graph --mode accept \
+  --evidence "$RUN/evidence.json" --report "$RUN/report.json"
+```
+
+The study builds three graphs and runs five calculations. Each workload reaches its own limit. The study measures each workload at one CPU and at one quarter of a CPU. Only the normal pass has a 250 ms target. Repeated operations measure the slowdown. Input preparation and answer checks stay outside the measured operation.
 
 ## License
 

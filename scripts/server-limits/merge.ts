@@ -25,6 +25,7 @@ import {
   pinGaps,
   studyReapGaps,
 } from './case-check';
+import { STUDY_KINDS, type StudyKind } from '../server-isolation/study-envelope';
 import { CASE_IDS, CASE_OWNERS, type Gap } from './cases';
 import { type JsonRead, type Rec, own, readBoundedJson, rec } from './json';
 import { MAX_PART_BYTES, MAX_REAP_BYTES, type MergeResult, mergeParts } from './part';
@@ -39,7 +40,7 @@ export const MAX_STUDY_BYTES = 2 * MAX_PART_BYTES + 64 * 1024;
 export const MAX_REPORT_BYTES = 256 * 1024;
 
 /** The study kind of the launcher, its namespace verdict and the sibling namespaces it reaps. */
-const STUDY_KIND = 'limits';
+const STUDY_KIND: StudyKind = 'limits';
 const STUDY_OWNERS = [...new Set(Object.values(CASE_OWNERS))];
 export type MergeArgs =
   | { ok: true; mode: 'parts'; parts: { part: string; reap: string }[]; out: string }
@@ -94,18 +95,23 @@ function sameJson(a: unknown, b: unknown): boolean {
 }
 
 /**
- * Gaps of the launcher report of one limits study. It must show: the limits kind in a fresh
+ * Gaps of the launcher report of one study. It must show the expected kind in a fresh
  * namespace, the profile of this checkout, the six pins of the study header, both envelope groups
- * verified from outside, a zero supervisor exit, results read and checked as exactly the nine
- * cases in `CASE_IDS` order, all passed, the evidence read and accepted by the launcher, the store
+ * verified from outside, a zero supervisor exit, results for exactly the selected study
+ * cases in catalog order, all passed, the evidence read and accepted by the launcher, the store
  * removed, no unexpected output, no error, and a clean reap of the namespace and of exactly its
  * sibling namespaces.
  */
-export function reportGaps(report: Rec | null, header: { profile: unknown; pins: unknown }): Gap[] {
+export function reportGaps(
+  report: Rec | null,
+  header: { profile: unknown; pins: unknown },
+  kind: StudyKind = STUDY_KIND
+): Gap[] {
+  const cases: readonly string[] = STUDY_KINDS[kind].cases;
   if (report === null) return [{ code: 'report-unreadable', field: 'report' }];
   const gaps: Gap[] = [];
   const fail = (field: string) => gaps.push({ code: 'report-failed', field: `report.${field}` });
-  if (own(report, 'kind') !== STUDY_KIND) fail('kind');
+  if (own(report, 'kind') !== kind) fail('kind');
   if (own(report, 'namespace') !== 'fresh') fail('namespace');
   // The launcher runs only when every study guard holds (`studyGuards`).
   if (!guardsPassed(rec(own(report, 'guards')), STUDY_GUARDS)) fail('guards');
@@ -123,7 +129,7 @@ export function reportGaps(report: Rec | null, header: { profile: unknown; pins:
   if (own(report, 'evidence') !== 'read') fail('evidence');
   if (own(report, 'storeRemoved') !== true) fail('storeRemoved');
   if (own(report, 'unexpectedOutputs') !== 0) fail('unexpectedOutputs');
-  const n = CASE_IDS.length;
+  const n = cases.length;
   const check = rec(own(report, 'check'));
   if (
     own(check, 'ok') !== true ||
@@ -141,7 +147,7 @@ export function reportGaps(report: Rec | null, header: { profile: unknown; pins:
     rows.length === n &&
     rows.every((row, i) => {
       const r = rec(row);
-      return own(r, 'case') === CASE_IDS[i] && own(r, 'pass') === true;
+      return own(r, 'case') === cases[i] && own(r, 'pass') === true;
     });
   if (!listed) fail('cases');
   gaps.push(...studyReapGaps(rec(own(report, 'reap')), 'reap'));

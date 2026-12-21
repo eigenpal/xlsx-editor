@@ -10,7 +10,7 @@ Follow the [cross-change order](../workbook-pro-modules/sequence.md). Complete p
 
 ## 2. First calculation and storage safety
 
-- [ ] 2.1 Complete [workbook-formulas](../workbook-formulas/tasks.md) inside the isolated server package. Keep its entry points private.
+- [x] 2.1 Complete [workbook-formulas](../workbook-formulas/tasks.md) inside the isolated server package. Keep its entry points private.
 - [ ] 2.2 Connect the read-only source to bounded workbook snapshots. Separate imported caches from proven results. Test open without evaluation.
 - [ ] 2.3 Implement revision checks, durable edit receipts, checkpoint replay, undo and redo. Refuse invalid touched parts atomically.
 - [ ] 2.4 Add a result layer and save-copy transactions for typed caches, incomplete flags, save policy and chain cleanup. Cover numeric, logical, text and error caches. Test pending saves with supplied results before the live evaluator connects.

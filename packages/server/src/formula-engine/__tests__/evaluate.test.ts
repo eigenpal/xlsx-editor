@@ -168,7 +168,7 @@ describe('engine limits (design D6)', () => {
       MAX_GRAPH_REFERENCES,
       MAX_RUN_STEPS,
       MAX_TEXT_CODE_UNITS,
-    ]).toEqual([100_000, 50_000_000, 4_000_000, 10_000_000, 10_000_000]);
+    ]).toEqual([12_500, 250_000, 40_000, 200_000, 8_000_000]);
     expect([...ENGINE_CAPS.values()].map((c) => c.cap)).toEqual([
       'formula-cells',
       'build-code-units',

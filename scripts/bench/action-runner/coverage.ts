@@ -122,6 +122,21 @@ export async function inspectReads(root: string, options: Options) {
     const formatChecks = await formatDialog(head, browser);
     evidence.push(...formatChecks.records);
     errors.push(...formatChecks.errors);
+    const { runChecks: saveKeys } = await import('../action-owners/save-keys/index.ts');
+    const keyChecks = await saveKeys(head, browser);
+    evidence.push(...keyChecks.records);
+    errors.push(...keyChecks.errors);
+    const { runChecks: commands } = await import('../action-owners/commands/index.ts');
+    const commandChecks = await commands(head, browser);
+    evidence.push(...commandChecks.records);
+    errors.push(...commandChecks.errors);
+    // The grid clipboard, press and context menu routes, `attach` and `setMode`: a group of its
+    // own, so no input of another owner changes. Its core checks run on every call, and its
+    // adapter hosts only with `browser`, each in a child process with its own DOM.
+    const { runChecks: clipboard } = await import('../action-owners/clipboard/index.ts');
+    const clipboardChecks = await clipboard(head, browser);
+    evidence.push(...clipboardChecks.records);
+    errors.push(...clipboardChecks.errors);
   }
   if (browser) {
     const { browserEvidence } = await import('./browser-evidence.ts');

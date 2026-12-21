@@ -256,8 +256,13 @@ describe('refusalText', () => {
   test('each cut code has a whole-sentence cut message, and any other cut code a generic one', () => {
     const cut = (en as { editing: { cutRefused: Record<string, string> } }).editing.cutRefused;
     expect(Object.keys(cut).sort()).toEqual([...CUT_REFUSAL_CODES, 'other'].sort());
-    for (const text of Object.values(cut))
+    // A failed clipboard write and a changed cell edit also stop a cut of the text of a cell
+    // edit, so their messages name no cells.
+    const { 'clipboard-write': write, 'stale-revision': stale, ...cells } = cut;
+    for (const text of Object.values(cells))
       expect(text.startsWith('The cells were not cut: ')).toBe(true);
+    expect(write).toStartWith('Nothing was cut: ');
+    expect(stale).toStartWith('Nothing was cut: ');
     // A copy code of a cut names the cut, not a copy; a code with no cut text is generic.
     expect(
       refusalText({ code: 'copy-unreadable-formula', command: 'cut', subject: 'S!A2' }, english)

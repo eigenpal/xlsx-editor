@@ -77,8 +77,6 @@ export interface GridPointerHost {
   /** Commit the open cell edit; false when the store refused it. */
   commitOpenEdit(): boolean;
   focus(): void;
-  /** The refusal that the editor shows now, or null. */
-  refusal(): EditRefusal | null;
   /** Show a refusal again, through the refusal channel. */
   showRefusal(refusal: EditRefusal): void;
   /** Whether a host listens to `contextMenu`, so a press of its gesture selects nothing. */
@@ -90,9 +88,10 @@ export interface GridPointerHost {
   resize(axis: ResizeAxis, first: number, last: number, size: number | 'fit'): void;
   /**
    * The mode and the protection of the shown sheet: a heading edge starts no resize in view
-   * mode, nor on a protected sheet that does not allow that size (`resizable`).
+   * mode, nor on a protected sheet that does not allow that size (`resizable`). The status of
+   * the open says whether the grid context menu has a target (`menuSelection`).
    */
-  sizeState(): Pick<EditorSnapshot, 'mode' | 'protection'>;
+  sizeState(): Pick<EditorSnapshot, 'mode' | 'protection' | 'status'>;
 }
 
 /**
@@ -212,8 +211,10 @@ export class GridPointer {
 
   /**
    * A secondary press that opens the grid context menu (`grid-context-menu.ts`): commit the open
-   * cell edit, focus the grid, and select what the press hits when the selection does not hold
-   * it, so the menu acts on the cells under the pointer. A press inside the selection keeps it.
+   * cell edit, select what the press hits when the selection does not hold it, so the menu acts
+   * on the cells under the pointer, then focus the grid. A press inside the selection keeps it.
+   * The press selects on the sheet and selection that it read: the focus listeners of the host
+   * page run after it, and before the menu opens, which then takes the keyboard.
    * Returns what the press hit and the selection after it, or null when it hit nothing or the
    * store refused the commit.
    */
@@ -221,7 +222,6 @@ export class GridPointer {
     const at = this.hit(e);
     const cur = this.#host.current();
     if (!at || !cur || !this.#host.commitOpenEdit()) return null;
-    this.#host.focus();
     const target =
       at.kind === 'cells'
         ? null
@@ -244,7 +244,18 @@ export class GridPointer {
       if (target) this.#host.setSelection(target, target.active, target.active);
       else this.#host.select((at as { cell: GridPoint }).cell);
     }
-    return { hit: at, selection: this.#host.current()?.selection ?? cur.selection };
+    const selection = this.#host.current()?.selection ?? cur.selection;
+    this.#host.focus();
+    return { hit: at, selection };
+  }
+
+  /**
+   * The selection of the shown sheet while a workbook is open and no other one loads, or null:
+   * the cells that a command of the grid context menu acts on.
+   */
+  menuSelection(): GridSelection | null {
+    if (this.#host.sizeState().status !== 'ready') return null;
+    return this.#host.current()?.selection ?? null;
   }
 
   down(e: PointerEvent): void {
@@ -269,12 +280,11 @@ export class GridPointer {
     const heading = at.kind === 'columns' || at.kind === 'rows';
     const edge = heading && e.pointerType !== 'touch' ? this.#resize.edgeAt(e, painted) : null;
     if (!this.#host.commitOpenEdit()) return true;
-    const before = this.#host.refusal();
-    this.#host.focus();
-    const made = this.#host.refusal();
+    // The press selects on the sheet and selection that it read, then the grid takes the
+    // keyboard: the focus listeners of the host page run after the selection, so they never move
+    // the press to another sheet, and a refusal that the focus makes stays in view.
     this.#select(e, at, cur, edge && painted ? { edge, painted } : null);
-    // A refusal that the focus change made stays in view after the selection.
-    if (made && made !== before && this.#host.refusal() !== made) this.#host.showRefusal(made);
+    this.#host.focus();
     return true;
   }
 

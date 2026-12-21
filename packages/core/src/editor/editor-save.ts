@@ -56,22 +56,28 @@ function ownBytes(saved: SavedWorkbook | null, written: WrittenBytes): SavedWork
 }
 
 /**
- * Saves `store` at once, after the caller committed any open cell edit. The save copy
- * (`WorkbookDocumentStore.saveCopy`) that cannot be written and checked, or a workbook that cannot
- * serialize, is a refused save with the code `save-failed` and its cause in `detail`, as
- * {@link saveInSlices} refuses it. No bytes are returned then.
+ * The save of `store` at once (`save`). The store is the one that showed when the save started,
+ * and the listeners hear the commit of the open cell edit only after the save returns (the
+ * command boundary). A save whose workbook went (`isCurrent`) does not touch the refusals of
+ * the editor, which then shows another workbook or none.
  */
-export function saveAtOnce(
-  store: WorkbookDocumentStore,
-  edits: CellEditing
+export function saveNow(
+  edits: CellEditing,
+  store: WorkbookDocumentStore | null,
+  isCurrent: () => boolean
 ): Uint8Array<ArrayBuffer> | null {
+  if (!store) return edits.refuseSave(null);
+  const open = edits.commitOpenEdit();
+  if (!open.ok) return edits.refuseSave(open.refusal);
+  // The same save-copy validation and cache invalidation apply to both save paths.
   let bytes: Uint8Array<ArrayBuffer>;
   try {
     bytes = saveXlsx(store.saveCopy());
   } catch (cause) {
+    if (!isCurrent()) return null;
     return edits.refuseSave({ code: 'save-failed', detail: String(cause) });
   }
-  return edits.saved(bytes);
+  return isCurrent() ? edits.saved(bytes) : bytes;
 }
 
 /**
@@ -83,15 +89,15 @@ export function saveAtOnce(
  * finished save of the same revision gets its own copy of those bytes.
  */
 export function saveInSlices(
-  store: WorkbookDocumentStore | null,
   edits: CellEditing,
   host: HTMLElement | null,
+  store: WorkbookDocumentStore | null,
   isCurrent: () => boolean
 ): Promise<SavedWorkbook | null> {
   if (!store) return Promise.resolve(edits.refuseSave(null));
   const open = edits.commitOpenEdit();
   if (!open.ok) return Promise.resolve(edits.refuseSave(open.refusal));
-  edits.saved(null);
+  if (isCurrent()) edits.saved(null);
   const revision = store.revision;
   const running = runningSaves.get(store);
   if (running?.revision === revision) {
@@ -100,8 +106,13 @@ export function saveInSlices(
     return joined;
   }
   const finished = finishedSaves.get(store);
-  if (finished?.revision === revision)
-    return Promise.resolve({ bytes: finished.bytes.slice(), revision, stillOpen: isCurrent() });
+  if (finished?.revision === revision) {
+    // The bytes and the revision are those of the call. Whether the workbook is still open is
+    // read after the call returned: the listeners of its commit hear it then (the command
+    // boundary), and can close the workbook, open another, or destroy the editor.
+    const bytes = finished.bytes.slice();
+    return Promise.resolve().then(() => ({ bytes, revision, stillOpen: isCurrent() }));
+  }
   const ended = () => {
     if (runningSaves.get(store)?.revision === revision) runningSaves.delete(store);
   };
@@ -111,6 +122,7 @@ export function saveInSlices(
   try {
     steps = saveXlsxSteps(store.saveCopy());
   } catch (cause) {
+    if (!isCurrent()) return Promise.resolve(null);
     return Promise.resolve(edits.refuseSave({ code: 'save-failed', detail: String(cause) }));
   }
   const written: WrittenBytes = {};

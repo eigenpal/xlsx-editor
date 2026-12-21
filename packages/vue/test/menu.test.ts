@@ -187,6 +187,33 @@ describe('menu bar', () => {
     expect(focused()).toBe(trigger(bar, 'file'));
   });
 
+  test('Edit > Cut in a cell edit keeps the text when the clipboard write fails, and says so', async () => {
+    const { view, bar, viewer } = await open(() => h(XlsxEditorMenu));
+    viewer.beginEdit('12345');
+    await nextTick();
+    const input = view.container.querySelector<HTMLTextAreaElement>('.xlsx-cell-editor')!;
+    // The fake clipboard of this test goes when it ends, as in the Paste test.
+    const nav = input.ownerDocument.defaultView!.navigator as unknown as Record<string, unknown>;
+    const was = Object.getOwnPropertyDescriptor(nav, 'clipboard');
+    Object.defineProperty(nav, 'clipboard', {
+      configurable: true,
+      value: { writeText: () => Promise.reject(new Error('no permission')) },
+    });
+    try {
+      input.setSelectionRange(0, 2);
+      await click(trigger(bar, 'edit'));
+      await click(bar.querySelector<HTMLElement>('[data-slot="edit.cut"]')!);
+      await waitFor(() => expect(viewer.snapshot().refusal?.code).toBe('clipboard-write'));
+      expect(input.value).toBe('12345');
+      expect(viewer.snapshot().editText).toBe('12345');
+      await waitFor(() => expect(view.container.textContent).toContain('Nothing was cut'));
+    } finally {
+      if (was) Object.defineProperty(nav, 'clipboard', was);
+      else delete nav.clipboard;
+    }
+    expect(Object.getOwnPropertyDescriptor(nav, 'clipboard')).toEqual(was);
+  });
+
   test('a picked file that the editor cannot open keeps the workbook and shows a refusal', async () => {
     const { view, viewer } = await open(() => h(XlsxEditorMenu));
     viewer.beginEdit('kept');

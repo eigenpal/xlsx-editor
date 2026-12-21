@@ -321,15 +321,22 @@ export function rowHeadWidth(lastRow: number, zoom: number): number {
   return Math.round((digits * 7 + 12) * zoom);
 }
 
-/** A function that adds an event listener and pushes its removal to `cleanups`. */
-export function listener(cleanups: (() => void)[]) {
+/**
+ * A function that adds an event listener and pushes its removal to `cleanups`. `command` runs
+ * each handler call, as one command of the editor (`command-boundary.ts`).
+ */
+export function listener(
+  cleanups: (() => void)[],
+  command: (run: () => void) => void = (run) => run()
+) {
   return <K extends keyof HTMLElementEventMap>(
     target: HTMLElement,
     type: K,
     fn: (e: HTMLElementEventMap[K]) => void,
     opts?: AddEventListenerOptions
   ): void => {
-    target.addEventListener(type, fn, opts);
-    cleanups.push(() => target.removeEventListener(type, fn, opts));
+    const run = (e: HTMLElementEventMap[K]): void => command(() => fn(e));
+    target.addEventListener(type, run, opts);
+    cleanups.push(() => target.removeEventListener(type, run, opts));
   };
 }

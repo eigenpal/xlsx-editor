@@ -42,6 +42,7 @@ import {
   type Observed,
 } from './save-cases.ts';
 import * as S from './subjects.ts';
+import { EVENT_SCENARIO, eventChecks, eventInputs, eventScenario } from './event-cases.ts';
 
 export type { Faults } from './save-cases.ts';
 
@@ -512,6 +513,7 @@ export function coreChecks(): FileCheck[] {
   const macroParts = entryCount(template({ macro: true }));
   const none = null;
   return [
+    ...eventChecks(),
     ...life('files.session.on-load', SESSION_SCENARIO, S.SESSION_ON_LOAD, {
       inactive: { created: 1, live: 1, notes: 0, detached: false, save: none },
       active: { live: 1, notes: 1, detached: true, save: none, code: 'refused' },
@@ -684,6 +686,8 @@ export function coreChecks(): FileCheck[] {
 /** The fixture bytes of each scenario, for the input digests. */
 export function scenarioInputs(scenario: string): Uint8Array[] {
   switch (scenario) {
+    case EVENT_SCENARIO:
+      return eventInputs();
     case SESSION_SCENARIO:
       return [plainBook(1), plainBook(2), plainBook(3), plainBook(4), plainBook(6)];
     case LOAD_SCENARIO:
@@ -705,6 +709,8 @@ export function scenarioInputs(scenario: string): Uint8Array[] {
 export async function runScenario(scenario: string, faults: Faults = {}): Promise<Observed> {
   try {
     switch (scenario) {
+      case EVENT_SCENARIO:
+        return await withEditor((editor) => eventScenario(editor, substituteFonts(), faults));
       case SESSION_SCENARIO:
         return await sessionScenario(faults);
       case LOAD_SCENARIO:
@@ -727,6 +733,7 @@ export async function runScenario(scenario: string, faults: Faults = {}): Promis
 
 /** The scenarios, in run order. */
 export const CORE_SCENARIOS = [
+  EVENT_SCENARIO,
   INVENTORY_SCENARIO,
   TEMPLATE_SCENARIO,
   SAVE_SCENARIO,
@@ -745,6 +752,24 @@ export const CORE_CONTROLS: readonly {
   readonly faults: Faults;
   readonly detects: readonly string[];
 }[] = [
+  {
+    id: 'files.control.event-unsubscribe',
+    scenario: EVENT_SCENARIO,
+    faults: { leakEditorListener: true },
+    detects: ['files.event.inactive', 'files.event.reopened'],
+  },
+  {
+    id: 'files.control.event-no-commit',
+    scenario: EVENT_SCENARIO,
+    faults: { skipListenerCommit: true },
+    detects: ['files.event.active', 'files.event.reopened'],
+  },
+  {
+    id: 'files.control.event-no-destroy',
+    scenario: EVENT_SCENARIO,
+    faults: { skipListenerDestroy: true },
+    detects: ['files.event.disposed'],
+  },
   {
     id: 'files.control.session-editor-listener-leak',
     scenario: SESSION_SCENARIO,

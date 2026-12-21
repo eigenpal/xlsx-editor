@@ -140,6 +140,28 @@ bun run test:server-writer --mode accept \
 
 The eight cases check receipts, history, owner refusal, access revocation, worker recovery, unchanged copies, stale saves and history after saving. Recovery must return the committed value and the original receipt.
 
+## Manual calculation checks
+
+Run `bun run test:server-quantity --mode pure` for the synthetic checks. Run both cases together after the [isolation checks](../../scripts/server-limits/README.md). Use a clean checkout and the approved worker profile.
+
+```sh
+QUANTITY_SHA256=$(bun -e "import {profileSha256} from './scripts/server-calculation/profile.ts'; console.log(profileSha256())")
+bun scripts/server-isolation/study.ts --kind quantity \
+  --seccomp "$WORKER_PROFILE" --seccomp-sha256 "$WORKER_PROFILE_SHA256" \
+  --profile-sha256 "$QUANTITY_SHA256"
+```
+
+Set `RUN` to the output directory from this run.
+
+```sh
+bun run test:server-quantity --mode accept \
+  --evidence "$RUN/evidence.json" --report "$RUN/report.json"
+```
+
+The manual case changes the quantity in B2 from 2 to 4. D2 and D4 become stale until the explicit calculation. The worker evaluates those two cells and reuses D3. The total changes from 31 to 41. A second request and a second reader must cause zero evaluations.
+
+The recovery case removes the worker after the edit. A replacement worker replays the edit and returns the original receipt on retry. Its first calculation must evaluate all three formulas. Both cases check the complete saved copy, undo, redo and reopen. The [calculation trace](../../scripts/server-diagnostics/calculation/README.md) explains the separate in-process checks.
+
 ## Formula checks
 
 Run `bun run bench:calc-graph --mode work` for small synthetic examples. Each example must finish at its expected work count and stop one unit below that count. This command makes no timing claim.

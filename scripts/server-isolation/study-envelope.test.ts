@@ -71,8 +71,14 @@ const config = () =>
 const clone = () => JSON.parse(JSON.stringify(config()));
 
 describe('the study kinds', () => {
-  test('are a frozen allowlist for limits, formula, workbook and writer studies', () => {
-    expect(Object.keys(STUDY_KINDS)).toEqual(['limits', 'formula', 'workbook', 'writer']);
+  test('are a frozen allowlist for all registered studies', () => {
+    expect(Object.keys(STUDY_KINDS)).toEqual([
+      'limits',
+      'formula',
+      'workbook',
+      'writer',
+      'quantity',
+    ]);
     expect(
       Object.isFrozen(STUDY_KINDS) && Object.isFrozen(limits) && Object.isFrozen(limits.cases)
     ).toBe(true);
@@ -91,7 +97,16 @@ describe('the study kinds', () => {
       testMeter: false,
     });
     expect(Object.isFrozen(STUDY_KINDS.writer.cases)).toBe(true);
-    expect(SEALED_EVIDENCE_KINDS).toEqual(['workbook', 'writer']);
+    expect(availableKind('quantity')).toMatchObject({
+      payload: STUDY_KINDS.writer.payload,
+      profileModule: STUDY_KINDS.writer.profileModule,
+      profileId: STUDY_KINDS.writer.profileId,
+      cases: ['quantity-manual', 'quantity-recover'],
+      testMeter: false,
+      completeCases: true,
+      evidenceSchema: 'server-quantity-evidence/1',
+    });
+    expect(SEALED_EVIDENCE_KINDS).toEqual(['workbook', 'writer', 'quantity']);
     expect(Object.isFrozen(SEALED_EVIDENCE_KINDS)).toBe(true);
     expect(limits).toMatchObject({
       supervisor: 'scripts/server-limits/study.ts',

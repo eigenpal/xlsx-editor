@@ -58,6 +58,16 @@ Use the table's display name for `table`. The match ignores case. Pass the works
 
 The number in `column` is the stored column ID. It can differ from the position in the table. Use `renameTableColumn` for header text. Repeating the exact name preserves the header cell. Changing a name cannot replace a header formula. A direct edit of a protected table header returns `table-header`. Press Escape to cancel an open cell edit.
 
+## Paste below a table
+
+A paste never changes the range of a table. Rows that you paste below the last row stay outside the table. Formulas that refer to the table by name do not include them. The status strip then shows a notice with the name and the range of the table. It keeps the pasted data as it is. Check those formulas before you use their results.
+
+A later paste under those rows also gives the notice. An empty cell between the table and the data ends its column, so data that an empty row sets apart gives none. One paste reads at most 4,096 cells between the table and the pasted data. Past that limit, no notice shows.
+
+In a connected editor, the notice shows after the writer confirms the paste. A paste that waits, or that the writer refuses, or that you cancel, gives no notice.
+
+A host can read `snapshot().pasteBelowTable` to show its own notice. It gives the name (`table`) and `range` of the first affected table. The `count` gives the number of affected tables. It is `null` for every other paste, for a connected paste that waits, and after the next change of the workbook. A redo of the paste gives it again, also after several undo and redo steps. A host that owns the workbook store can use `resizeTable` to include the rows.
+
 ## Sort complete records
 
 Use `sortTable` to sort a table by its stored values. The following example puts larger quantities first. For equal quantities, it orders the item names from A to Z. It uses the two column IDs from the example above.

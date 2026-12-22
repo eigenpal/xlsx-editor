@@ -1226,6 +1226,7 @@ export interface EditorSnapshot {
     readonly modeRequests: number;
     readonly numberLocale: NumberLocale;
     readonly partsPastLimit: readonly PartPastLimit[];
+    readonly pasteBelowTable: PasteBelowTable | null;
     readonly pivotNotice: PivotNotice | null;
     readonly protection: SheetProtection | null;
     readonly refusal: EditRefusal | null;
@@ -2204,6 +2205,13 @@ export interface PartPastLimit {
 export function partTranslator(inherited: TFunction, t: ChromePartTranslate | undefined, onError?: (key: string, error: unknown) => void): TFunction;
 
 // @public
+export interface PasteBelowTable {
+    readonly count: number;
+    readonly range: string;
+    readonly table: string;
+}
+
+// @public
 export interface PasteData {
     readonly html?: boolean;
     readonly text?: string;
@@ -2616,7 +2624,7 @@ export interface StatusNotice {
     // (undocumented)
     readonly brief: string;
     // (undocumented)
-    readonly id: 'connection' | 'stale' | 'pivot' | 'protected' | 'conditionalHidden' | 'pastLimit' | 'viewWaits';
+    readonly id: 'connection' | 'pasteBelowTable' | 'stale' | 'pivot' | 'protected' | 'conditionalHidden' | 'pastLimit' | 'viewWaits';
     // (undocumented)
     readonly on: boolean;
     // (undocumented)
@@ -2640,6 +2648,7 @@ export const statusSlice: (s: EditorSnapshot) => {
     stale: boolean;
     resultsWithheld: boolean | undefined;
     connectionNotice: ConnectionNotice | undefined;
+    pasteBelowTable: PasteBelowTable | null;
     pivotKind: "missing" | "stale" | "stored" | "unavailable" | null;
     pivotName: string;
     pivotSheet: string;

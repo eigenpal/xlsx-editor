@@ -122,10 +122,14 @@ describe('XlsxEditor', () => {
 
   test('a value edit in a workbook with a formula shows the stale notice', async () => {
     const { view, viewer } = await open();
-    const notice = () => view.container.querySelector('.xlsx-notice');
-    // The status node is mounted before the notice, so its text is announced when it arrives.
-    expect(notice()?.getAttribute('role')).toBe('status');
-    expect(notice()?.textContent).toBe('');
+    const nodes = [...view.container.querySelectorAll('.xlsx-notice')];
+    // The status nodes are mounted before a notice, so its text is announced when it arrives.
+    expect(nodes.length).toBeGreaterThan(0);
+    for (const node of nodes) {
+      expect(node.getAttribute('role')).toBe('status');
+      expect(node.textContent).toBe('');
+    }
+    const notice = () => nodes.find((n) => n.textContent !== '');
     act(() => void viewer.enterValue('7'));
     await waitFor(() =>
       expect(notice()?.textContent).toContain('Formula results can be out of date')
@@ -149,7 +153,9 @@ describe('XlsxEditor', () => {
     await waitFor(() => expect(strip.querySelector('.xlsx-refusal')).not.toBeNull());
     // Both messages share the one line: the notice shows its short text, the full one in title.
     // The short text is visual only: the live text of the notice stays the full text.
-    const notice = strip.querySelector('.xlsx-notice') as HTMLElement;
+    const notice = [...strip.querySelectorAll<HTMLElement>('.xlsx-notice')].find(
+      (n) => n.textContent !== ''
+    )!;
     expect(notice.hasAttribute('data-short')).toBe(true);
     expect(notice.querySelector('.xlsx-notice-brief')!.textContent).toBe(
       'Formula results can be out of date.'
@@ -194,6 +200,12 @@ describe('XlsxEditor', () => {
     );
     // A notice that shows alone wraps instead of being cut.
     expect(css).toMatch(/\n\.xlsx-notice:not\(\[data-short\]\) \{[^}]*white-space: normal;/);
+    // A long name with no space in it wraps too.
+    expect(css).toMatch(/\n\.xlsx-notice:not\(\[data-short\]\) \{[^}]*overflow-wrap: anywhere;/);
+    // So does a full text after another notice (`scripts/verify-status-notices.ts` lays it out).
+    expect(css).toMatch(
+      /\n\.xlsx-notice:not\(:empty\) ~ \.xlsx-notice:not\(:empty\):not\(\[data-short\]\) \{\s*flex-shrink: 1;\s*\}/
+    );
     // The one exception is the visually hidden full text inside a notice: 1px, clipped to
     // nothing, and placed in its notice, which is the positioned parent.
     const exception = /(?:^|\n)\.xlsx-notice\[data-short\] \.xlsx-notice-full \{[^}]*\}/;

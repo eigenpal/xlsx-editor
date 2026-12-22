@@ -68,6 +68,7 @@ export type { CellFont, EditingHost, EditRoute, EditTarget, RunHistory } from '.
 import type { EditingHost, EditRoute, EditTarget, RunHistory } from './editing-host.ts';
 
 export { inGrid, REANNOUNCE, type RefusedBy } from './editing-checks.ts';
+import { stepPaste } from './paste-below-table.ts';
 import { inGrid, NAMED_COMMANDS, NAMES_COMMAND, ONCE, type RefusedBy } from './editing-checks.ts';
 
 export { editingOf, registerEditing, relabelEditor } from './editing-registry.ts';
@@ -665,7 +666,7 @@ export class CellEditing {
     // position of its sheet, so the name at that position after a redo is the new name.
     const before = this.#host.target()?.index;
     const at = before?.sheets.findIndex((s) => s.name === sheet) ?? -1;
-    const r = this.#settle(undefined, undo ? store.undo() : store.redo());
+    const r = this.#settle(undefined, stepPaste(this, store, step));
     if (!r.ok) return r;
     const renamed = !undo && label === 'renameSheet' && at >= 0;
     const changed = renamed ? (this.#host.target()?.index.sheets[at]?.name ?? sheet) : sheet;
@@ -924,12 +925,11 @@ export class CellEditing {
   }
 
   /**
-   * Apply an undo or a redo whose receipt a connected session verified. An open edit stays
-   * open, so the selection does not move under it.
+   * Apply a step whose receipt a connected session verified. An open edit keeps the selection.
    */
   replayStep(store: WorkbookDocumentStore, step: 'undo' | 'redo'): EditResult {
     if (!this.#editing) return this.#step(store, step);
-    return this.#settle(undefined, step === 'undo' ? store.undo() : store.redo());
+    return this.#settle(undefined, stepPaste(this, store, step));
   }
 
   /** Publish and paint again after the connected state changed. */

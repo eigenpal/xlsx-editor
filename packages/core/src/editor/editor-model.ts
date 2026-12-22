@@ -3,6 +3,7 @@
 // active cell.
 
 import type { SubstituteFontFailure } from './substitute-fonts.ts';
+import type { PasteBelowTable } from './paste-below-table.ts';
 import { pivotNotice, type PivotNotice, type PivotNoticeSource } from './pivot-feedback.ts';
 import type { GridPoint, GridSelection } from '../contracts/index.ts';
 import {
@@ -426,6 +427,13 @@ export interface EditorSnapshot {
    */
   readonly pivotNotice: PivotNotice | null;
   /**
+   * Set when the last paste on the shown sheet put data below a table: the data is not in the
+   * table (`x:table/@ref`, `CT_Table`, ECMA-376 Part 1, 18.5.1.2), and a paste never expands
+   * it. Null for every other paste, for a connected paste that waits, and after the next change
+   * of the workbook. The status bar shows a notice.
+   */
+  readonly pasteBelowTable: PasteBelowTable | null;
+  /**
    * The color scheme of the workbook theme as `RRGGBB`, in theme index order: `lt1`, `dk1`,
    * `lt2`, `dk2`, then the six accents (`a:clrScheme`, `CT_ColorScheme`, ECMA-376 Part 1,
    * 20.1.6.2). An entry that the theme lacks is undefined. The list is empty with no workbook
@@ -573,6 +581,7 @@ export const EMPTY_SNAPSHOT: EditorSnapshot = Object.freeze({
   themeColors: [],
   partsPastLimit: [],
   pivotNotice: null,
+  pasteBelowTable: null,
 });
 
 /** The zoom limits of `x:sheetView/@zoomScale` (10 to 400%). */

@@ -12,6 +12,7 @@ import {
   toolbarRowsState,
   type ToolbarHost,
 } from './toolbar-commands.ts';
+import { pasteBelowTableText } from './paste-below-table.ts';
 import { pivotNoticeText } from './pivot-feedback.ts';
 
 /** Whether two slices hold the same values, key by key. @internal */
@@ -36,6 +37,8 @@ export const statusSlice = (s: EditorSnapshot) => ({
   stale: s.stale,
   resultsWithheld: s.resultsWithheld,
   connectionNotice: s.connectionNotice,
+  // One object for each paste, so it changes only with the notice.
+  pasteBelowTable: s.pasteBelowTable,
   // The fields of the pivot table notice, so an equal notice in a new object changes nothing.
   pivotKind: s.pivotNotice?.kind ?? null,
   pivotName: s.pivotNotice?.name ?? '',
@@ -277,6 +280,7 @@ export interface StatusNotice {
   readonly tone?: 'info' | 'success' | 'error';
   readonly id:
     | 'connection'
+    | 'pasteBelowTable'
     | 'stale'
     | 'pivot'
     | 'protected'
@@ -308,6 +312,17 @@ function noticeTone(key: NonNullable<EditorSnapshot['connectionNotice']>): Statu
 }
 
 /**
+ * The connection notices that tell the user how to keep or recover their work. No other message
+ * shortens them, because a failed session accepts no edit that can end that message.
+ */
+const RECOVERY_NOTICES: ReadonlySet<EditorSnapshot['connectionNotice']> = new Set([
+  'failed',
+  'offline',
+  'retry',
+  'unauthorized',
+] as const);
+
+/**
  * What `StatusMessage` shows: the strip of a ready workbook (a refusal on its own row, and the
  * notices), or the message of an editor with no grid (its text, and the refusals under it).
  * @internal
@@ -330,8 +345,9 @@ export type StatusView =
  * The status strip of `snap` (`statusSlice`), with `modeWaits` when a change of the `mode` prop
  * to view mode waits for the open cell edit. While a workbook is ready, the strip shows every
  * notice, empty when it is off, so a screen reader announces each one when its text arrives.
- * When more than one message shows, a notice shows its short text. Without a grid, a refusal
- * shows under the message: a refused save, or an open edit that a load or `close()` dropped.
+ * When more than one message shows, a notice shows its short text, except a connection notice
+ * that tells how to recover (`RECOVERY_NOTICES`). Without a grid, a refusal shows under the
+ * message: a refused save, or an open edit that a load or `close()` dropped.
  * @internal
  */
 export function statusView(
@@ -355,11 +371,15 @@ export function statusView(
           t
         )
       : null;
+    const pasted = snap.pasteBelowTable ? pasteBelowTableText(snap.pasteBelowTable, t) : null;
     const connection = snap.connectionNotice;
+    const recovery = RECOVERY_NOTICES.has(connection);
     // A connection warning cannot replace a warning about stored values still on screen.
     const stale = snap.stale && (!connection || !snap.resultsWithheld);
     const shown = [
       refusal !== null,
+      // The result of the command that just ran comes before the states of the sheet.
+      pasted !== null,
       stale || !!connection,
       pivot !== null,
       snap.protected,
@@ -371,44 +391,51 @@ export function statusView(
     const before = (at: number) => shown.slice(0, at).some(Boolean);
     const notices: StatusNotice[] = [
       {
+        id: 'pasteBelowTable',
+        on: pasted !== null,
+        short: before(1) || recovery,
+        text: pasted?.text ?? '',
+        brief: pasted?.brief ?? '',
+      },
+      {
         id: 'stale',
         on: stale,
-        short: before(1) || !!connection,
+        short: before(2) || !!connection,
         text: t(snap.resultsWithheld ? 'status.staleShort' : 'status.stale'),
         brief: t('status.staleShort'),
       },
       {
         id: 'pivot',
         on: pivot !== null,
-        short: before(2),
+        short: before(3),
         text: pivot?.text ?? '',
         brief: pivot?.brief ?? '',
       },
       {
         id: 'protected',
         on: snap.protected,
-        short: before(3),
+        short: before(4),
         text: t('status.protected'),
         brief: t('status.protectedShort'),
       },
       {
         id: 'conditionalHidden',
         on: snap.conditionalHidden,
-        short: before(4),
+        short: before(5),
         text: t('status.conditionalHidden'),
         brief: t('status.conditionalHiddenShort'),
       },
       {
         id: 'pastLimit',
         on: pastLimit,
-        short: before(5),
+        short: before(6),
         text: pastLimitText(snap.partsPastLimit, t),
         brief: t('status.pastLimit.short'),
       },
       {
         id: 'viewWaits',
         on: modeWaits,
-        short: before(6),
+        short: before(7),
         text: t('status.viewWaits'),
         brief: t('status.viewWaitsShort'),
       },
@@ -418,7 +445,7 @@ export function statusView(
       notices.unshift({
         id: 'connection',
         on: !!connection,
-        short: before(1),
+        short: before(2) && !recovery,
         text: connection ? t(`status.connection.${connection}.text`) : '',
         brief: connection ? t(`status.connection.${connection}.short`) : '',
         tone: connection && noticeTone(connection),

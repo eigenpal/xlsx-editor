@@ -146,6 +146,11 @@
         "short": "Reconnect to confirm edits"
       }
     },
+    "pasteBelowTable": {
+      "text": "The data that you pasted below the table {table} ({range}) is not in the table. Formulas that refer to the table by name do not include that data. Check them before you use their results.",
+      "more": "{count, plural, one {# other table also has pasted data below it} other {# other tables also have pasted data below them}}.",
+      "short": "Some pasted data is not in the table above it."
+    },
     "protected": "This sheet is protected. Locked cells and locked actions cannot be edited.",
     "protectedShort": "This sheet is protected.",
     "viewWaits": "View mode starts when you commit or cancel the cell edit.",

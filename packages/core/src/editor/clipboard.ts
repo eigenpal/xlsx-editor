@@ -62,6 +62,7 @@ import {
   type CellInput,
   type Element,
   type FormulaWriteProblem,
+  type HistorySelection,
   type WorkbookDocumentStore,
   type WorkbookOp,
   type XlsxPackage,
@@ -94,6 +95,7 @@ import { cellContent, selectionRef, typedInput } from './editor-model.ts';
 import { copiedDateText } from './typed-forms.ts';
 import { formatsFit, pastedFormatOps, type FormattedCell } from './entry-ops.ts';
 import type { ConditionalCut } from './conditional-cut.ts';
+import { carryPaste, notePaste, pastedBlock, type PastedBlock } from './paste-below-table.ts';
 import { copyDeps, depsHold, sameNode, usesLocalName, type CopyDeps } from './clipboard-deps.ts';
 
 /** The private clipboard type of a copy: it holds only the token of the copy. @public */
@@ -323,6 +325,8 @@ export class WorkbookClipboard {
   /** The store revision at which the outline of the source range shows, or null when it ended. */
   #markAt: number | null = null;
   #spent: SpentCopy | null = null;
+  /** The block of the copied cells that a paste writes now (`#pasteCopied`). */
+  #copied: PastedBlock | null = null;
 
   constructor(host: ClipboardHost) {
     this.#host = host;
@@ -664,7 +668,7 @@ export class WorkbookClipboard {
       return edits.refuse(spent.refusal);
     const snapshot = this.#snapshot;
     if (snapshot && data.token && data.token === snapshot.token && snapshot.store === target.store)
-      return this.#pasteInternal(target, snapshot);
+      return this.#pasteCopied(target, snapshot);
     if (data.text) {
       const waiting = snapshot?.cutAt != null && snapshot.cutAt === target.revision;
       const r = this.#pastePlain(target, data.text);
@@ -706,6 +710,21 @@ export class WorkbookClipboard {
     if (meetsMerge(this.#host.merges(), at.row, at.col, rows, cols))
       return { code: 'merged-range' };
     return null;
+  }
+
+  /**
+   * Paste a copy, with its block at hand for the note of the paste. A copy made by a listener of
+   * the paste changes nothing here. A connected session refuses this lane, so no block waits.
+   */
+  #pasteCopied(target: EditTarget, snap: Snapshot): EditResult {
+    const { rows, cols, cells } = snap;
+    const area = { at: target.selection.active, rows, cols };
+    this.#copied = pastedBlock(target, area, (r, c) => cells[r * cols + c]!.input.type !== 'empty');
+    try {
+      return this.#pasteInternal(target, snap);
+    } finally {
+      this.#copied = null;
+    }
   }
 
   #pasteInternal(target: EditTarget, snap: Snapshot): EditResult {
@@ -850,15 +869,33 @@ export class WorkbookClipboard {
     const formats = pastedFormatOps(pkg, sheet, formatted);
     if (formatsFit(pkg, formats, formatted.length, (o) => target.store.dryRun(o)))
       for (const op of formats) ops.push(op);
+    // A row can have fewer cells than the widest row: the rest of its cells get no text.
+    const area = { at, rows: rows.length, cols };
+    const block = pastedBlock(target, area, (r, c) => !!rows[r]![c]);
+    // A connected session notes the paste itself, when it applies the receipt. A paste with no op,
+    // of the text that the cells hold already, changes nothing: it is in the workbook now.
+    const waits = edits.route !== null && ops.length > 0;
     const r =
       ops.length > 0
-        ? edits.run(ops, pastedHistory(sheet, at, rows.length, cols), 'paste')
+        ? edits.run(ops, pastedHistory(sheet, at, rows.length, cols, block), 'paste')
         : ({ ok: true } as const);
-    if (r.ok) this.#selectPasted(at, rows.length, cols);
+    if (!r.ok) return r;
+    this.#selectPasted(at, rows.length, cols, waits ? null : { block });
     return r;
   }
 
-  #selectPasted(at: GridPoint, rows: number, cols: number): void {
+  /**
+   * Select a pasted range, after a note of the data that the paste leaves below a table
+   * (`paste-below-table.ts`): `noted` is null for a paste that is not in the workbook yet.
+   */
+  #selectPasted(
+    at: GridPoint,
+    rows: number,
+    cols: number,
+    noted: { readonly block: PastedBlock | null } | null = { block: this.#copied }
+  ): void {
+    const store = this.#host.target()?.store;
+    if (noted && store) notePaste(this.#host.edits, store, noted.block);
     this.#host.select(at, pastedEnd(at, rows, cols));
   }
 }
@@ -871,19 +908,30 @@ const pastedEnd = (at: GridPoint, rows: number, cols: number): GridPoint => ({
 
 /**
  * The history of a paste: a redo selects the pasted range, as the paste does, and an undo
- * selects the selection before the paste.
+ * selects the selection before the paste. The selection after carries `block` to a connected
+ * session, which applies the paste later.
  */
-function pastedHistory(sheet: string, at: GridPoint, rows: number, cols: number): RunHistory {
+function pastedHistory(
+  sheet: string,
+  at: GridPoint,
+  rows: number,
+  cols: number,
+  block: PastedBlock | null = null
+): RunHistory {
   const end = pastedEnd(at, rows, cols);
   return {
     sheet,
-    after: () => ({
-      sheet,
-      range: [at.row, at.col, end.row, end.col],
-      active: { row: at.row, col: at.col },
-      anchor: { row: at.row, col: at.col },
-      focus: end,
-    }),
+    after: () => {
+      const after: HistorySelection = {
+        sheet,
+        range: [at.row, at.col, end.row, end.col],
+        active: { row: at.row, col: at.col },
+        anchor: { row: at.row, col: at.col },
+        focus: end,
+      };
+      carryPaste(after, block);
+      return after;
+    },
   };
 }
 

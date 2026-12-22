@@ -158,6 +158,11 @@ const enJson: {
                 short: string;
             };
         };
+        pasteBelowTable: {
+            text: string;
+            more: string;
+            short: string;
+        };
         protected: string;
         protectedShort: string;
         viewWaits: string;

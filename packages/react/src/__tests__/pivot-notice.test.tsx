@@ -59,13 +59,13 @@ const notices = (container: HTMLElement) =>
     full: n.querySelector('.xlsx-notice-full')?.textContent ?? '',
   }));
 
-const pivotText = (container: HTMLElement) => notices(container)[1]!.full;
+const pivotText = (container: HTMLElement) => notices(container)[2]!.full;
 
 describe('the pivot table notice of the React adapter', () => {
   test('the report sheet shows stored output; a source edit shows stale output; undo restores it', async () => {
     const { view, viewer } = await open(buildPivotWorkbook());
     // The source sheet shows the notice mounted with no text, so a later text is announced.
-    expect(notices(view.container)[1]).toEqual({ role: 'status', full: '' });
+    expect(notices(view.container)[2]).toEqual({ role: 'status', full: '' });
     act(() => void viewer.setActiveSheet(1));
     expect(pivotText(view.container)).toBe(STORED);
     act(() => void viewer.setActiveSheet(0));

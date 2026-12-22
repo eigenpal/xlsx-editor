@@ -26,7 +26,7 @@ export const COPY_CONSUMERS: Readonly<Record<string, readonly string[]>> = {
 };
 
 const noop = () => {};
-function clipboardOf(store: WorkbookDocumentStore) {
+export function clipboardOf(store: WorkbookDocumentStore) {
   let active = { row: 0, col: 0 };
   const host: EditingHost = {
     target() {
@@ -63,15 +63,16 @@ function clipboardOf(store: WorkbookDocumentStore) {
   const select = (point: GridPoint) => {
     active = point;
   };
+  const edits = new CellEditing(host);
   const clipboard = new WorkbookClipboard({
     ...host,
-    edits: new CellEditing(host),
+    edits,
     select,
     announce: noop,
     repaint: noop,
     conditionalCut: new ConditionalCut(noop),
   });
-  return { clipboard, select };
+  return { clipboard, select, edits };
 }
 
 // Read the destination from the XML. A private paste must write an independent formula.

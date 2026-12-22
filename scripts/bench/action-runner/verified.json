@@ -26069,9 +26069,35 @@
     {
       "subject": {
         "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/connected-display.ts#connectedText:store.sheetIndex:1"
+      },
+      "fingerprint": "1813cd766d363215a85ff28bb0a5937bab69ed43c0babb48531e3fa8e08518a1",
+      "check": "connection-reads.text.active.first",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "04ba29f1ff8161525990ba0329e00480501f35b9f456a49a9133e348a45c8c19",
+      "expected": "v-bc405e23d6034fbe87fd37015a5ab37bb3186c70",
+      "actual": "v-bc405e23d6034fbe87fd37015a5ab37bb3186c70"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/connected-display.ts#connectedText:store.sheetIndex:1"
+      },
+      "fingerprint": "1813cd766d363215a85ff28bb0a5937bab69ed43c0babb48531e3fa8e08518a1",
+      "check": "connection-reads.text.active.alternate",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "55168f2d36d6a5785e43f8a835a5832ea58950ba68c2fec40341b84d586b543f",
+      "expected": "v-6a75fe6024ec543e0c34e591564c246eee318d59",
+      "actual": "v-6a75fe6024ec543e0c34e591564c246eee318d59"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
         "id": "consumer:packages/core/src/editor/connected-editor.ts#ConnectedSession.constructor:editor.subscribe:1"
       },
-      "fingerprint": "952d1031cb94c2bf2aa984bfc60dce4821de36403a47d93733485ff7119ffab1",
+      "fingerprint": "7cbb8c23a2a9eedbd68c411dde347b737291982c523637604f40952b49d18667",
       "check": "connection-reads.listen.active.disconnect",
       "adapter": "core",
       "state": "active",
@@ -26084,7 +26110,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/connected-editor.ts#ConnectedSession.constructor:editor.subscribe:1"
       },
-      "fingerprint": "952d1031cb94c2bf2aa984bfc60dce4821de36403a47d93733485ff7119ffab1",
+      "fingerprint": "7cbb8c23a2a9eedbd68c411dde347b737291982c523637604f40952b49d18667",
       "check": "connection-reads.listen.active.replace",
       "adapter": "core",
       "state": "active",
@@ -26097,7 +26123,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/connected-editor.ts#ConnectedSession.constructor:editor.subscribe:1"
       },
-      "fingerprint": "952d1031cb94c2bf2aa984bfc60dce4821de36403a47d93733485ff7119ffab1",
+      "fingerprint": "7cbb8c23a2a9eedbd68c411dde347b737291982c523637604f40952b49d18667",
       "check": "connection-reads.listen.inactive.disconnect",
       "adapter": "core",
       "state": "inactive",
@@ -26110,7 +26136,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/connected-editor.ts#ConnectedSession.constructor:editor.subscribe:1"
       },
-      "fingerprint": "952d1031cb94c2bf2aa984bfc60dce4821de36403a47d93733485ff7119ffab1",
+      "fingerprint": "7cbb8c23a2a9eedbd68c411dde347b737291982c523637604f40952b49d18667",
       "check": "connection-reads.listen.inactive.replace",
       "adapter": "core",
       "state": "inactive",
@@ -26123,7 +26149,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/connected-editor.ts#ConnectedSession.constructor:editor.subscribe:1"
       },
-      "fingerprint": "952d1031cb94c2bf2aa984bfc60dce4821de36403a47d93733485ff7119ffab1",
+      "fingerprint": "7cbb8c23a2a9eedbd68c411dde347b737291982c523637604f40952b49d18667",
       "check": "connection-reads.listen.reopened.disconnect",
       "adapter": "core",
       "state": "reopened",
@@ -26136,7 +26162,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/connected-editor.ts#ConnectedSession.constructor:editor.subscribe:1"
       },
-      "fingerprint": "952d1031cb94c2bf2aa984bfc60dce4821de36403a47d93733485ff7119ffab1",
+      "fingerprint": "7cbb8c23a2a9eedbd68c411dde347b737291982c523637604f40952b49d18667",
       "check": "connection-reads.listen.reopened.replace",
       "adapter": "core",
       "state": "reopened",
@@ -26149,7 +26175,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/connected-editor.ts#ConnectedSession.constructor:editor.subscribe:1"
       },
-      "fingerprint": "952d1031cb94c2bf2aa984bfc60dce4821de36403a47d93733485ff7119ffab1",
+      "fingerprint": "7cbb8c23a2a9eedbd68c411dde347b737291982c523637604f40952b49d18667",
       "check": "connection-reads.listen.disposed.disconnect",
       "adapter": "core",
       "state": "disposed",
@@ -26162,7 +26188,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/connected-editor.ts#ConnectedSession.constructor:editor.subscribe:1"
       },
-      "fingerprint": "952d1031cb94c2bf2aa984bfc60dce4821de36403a47d93733485ff7119ffab1",
+      "fingerprint": "7cbb8c23a2a9eedbd68c411dde347b737291982c523637604f40952b49d18667",
       "check": "connection-reads.listen.disposed.replace",
       "adapter": "core",
       "state": "disposed",

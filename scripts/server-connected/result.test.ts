@@ -46,8 +46,10 @@ test('an off-screen total requires its own revision, run and cell proof', () => 
     maxTotalCells: 8,
     maxCredit: 4,
   });
+  let text: ConnectedCellResults['text'];
   const shown = (input = false, runId = 1) => {
     const results = view(undefined, {
+      ...(text ? { text } : {}),
       range: { top: 499999, left: 0, bottom: 500000, right: 4 },
       runId,
       input: (sheet, row, col, source) =>
@@ -78,6 +80,9 @@ test('an off-screen total requires its own revision, run and cell proof', () => 
   expect(shown(false, 2).text).toBe('—');
   page({ state: 'current', text: '41' }, 2);
   expect(shown(false, 2).text).toBe('41');
+  text = (sheet, cell) => sheet + ' ' + Number(cell.text).toFixed(2);
+  expect(shown(false, 2).text).toBe('Items 41.00');
+  text = undefined;
   for (const old of ['stored', 'stale', 'error'] as const) {
     page({ state: old, text: '31' }, 2);
     expect(shown(false, 2)).toEqual({ tag: 'Incomplete', text: '—', incomplete: true });
@@ -203,4 +208,27 @@ test('a saved copy keeps the calculation status that came with its own bytes', (
   expect(savedCopy('incomplete').name).toBe('Items-incomplete.xlsx');
   expect(savedCopy('complete').name).toBe('Items.xlsx');
   expect(savedCopy('unchanged').message).toContain('original values');
+});
+
+test('each shown total uses the number format, and a hidden total never reads it', () => {
+  const read: string[] = [];
+  const text: ConnectedCellResults['text'] = (sheet, cell) => {
+    read.push(cell.state);
+    return sheet === 'Items' ? '€' + Number(cell.text).toFixed(2) : cell.text;
+  };
+  const raw = '119.77199999999999';
+  const current = view({ state: 'current', valueKind: 'number', text: raw }, { text });
+  const stored = view({ state: 'stored', text: '55.129999999999995' }, { text });
+  const opened = { ...stored, state: 'stored', current: false, complete: false } as const;
+  expect(showTotal(true, 0, 'current', current)).toMatchObject({ tag: 'Current', text: '€119.77' });
+  expect(showTotal(true, 0, 'stored', opened)).toMatchObject({ tag: 'Stored', text: '€55.13' });
+  expect(showTotal(true, 0, 'current', stored)).toMatchObject({ tag: 'Entered', text: '€55.13' });
+  expect(read).toEqual(['current', 'stored', 'stored']);
+  const stale = view({ state: 'stale', text: raw }, { text, complete: false });
+  expect(showTotal(true, 0, 'current', stale).text).toBe('—');
+  expect(showTotal(true, 0, 'stale', current).text).toBe('—');
+  expect(showTotal(true, 1, 'current', current).text).toBe('—');
+  expect(showTotal(false, 0, 'current', current).text).toBe('—');
+  expect(showTotal(true, 0, 'current', { ...current, current: false }).text).toBe('—');
+  expect(read).toHaveLength(3);
 });

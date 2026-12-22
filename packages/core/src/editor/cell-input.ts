@@ -14,7 +14,12 @@ import {
 import type { ChromeDisabledReason } from './toolbar-commands.ts';
 import { DECIMAL_REASON_KEYS, MAX_DECIMAL_STEP_CELLS, groupDigits } from './decimal-reasons.ts';
 import { MAX_SELECTION_RANGES } from './selection.ts';
-import { readNumberForm, type CellEntryOptions, type NumberFormatRef } from './typed-forms.ts';
+import {
+  readNumberForm,
+  type CellEntryOptions,
+  type CellReadOptions,
+  type NumberFormatRef,
+} from './typed-forms.ts';
 
 /**
  * What a structural refusal names, as a kind of content and a display name: the sheet name,
@@ -62,17 +67,18 @@ export function parseCellInput(
  * Read the text of the cell editor as a store input and the number format of its form. A
  * number form is a plain number, a percent (`12%`), a currency amount (`$5.50`, `5,50 €`), a
  * number with group separators (`1,234.5`), a negative in parentheses (`(100)`), a fraction with
- * a whole part (`1 1/2`), a date (`2026-11-12`, or the day and month order of the locale's short
- * date, built-in format 14), a time (`13:45`, `1:45 PM`), an elapsed time (`36:00`), or a date
- * and a time. The locale gives the decimal and group separators. When the locale's short date
- * has no day and month order, only ISO 8601 dates read as dates. Text of more than 64
- * characters, and a form that does not read whole, stays a string. The cell's own format rules
- * (the Text format, a non-General format) apply in `typedInput`, not here.
+ * a whole part (`1 1/2`), a date, a time (`13:45`, `1:45 PM`), an elapsed time (`36:00`), or a
+ * date and a time. A date is `2026-11-12`, or numbers in the day and month order of the cell's
+ * own code (`options.formatCode`), else of the locale's short date (built-in format 14). When
+ * neither has an order, only ISO 8601 dates read as dates. The locale gives the decimal and group
+ * separators. Text of more than 64 characters, and a form that does not read whole, stays a
+ * string. The cell's other format rules (the Text format, a non-General format) apply in
+ * `typedInput`, not here.
  */
 export function readCellEntry(
   text: string,
   locale: NumberLocale,
-  options: CellEntryOptions = {}
+  options: CellReadOptions = {}
 ): TypedEntry {
   if (text.length === 0) return { value: { type: 'empty' } };
   // A lone `=` holds no formula: it is stored as the text `=`.

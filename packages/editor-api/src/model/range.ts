@@ -275,7 +275,11 @@ function classify(value: unknown): Classified {
   return readsAsValue(value) ? { refuse: 'typed-text' } : { write: { type: 'string', value } };
 }
 
-/** Whether a typed entry would read `text` as something other than that text. */
+/**
+ * Whether a typed entry in a General cell would read `text`, in en-US, as something other than
+ * that text. The date order of the cell's own format does not count: `30/12/2026` is stored as
+ * text, also in a `dd/mm/yyyy` cell.
+ */
 function readsAsValue(text: string): boolean {
   // A typed entry drops the spaces around a value, so ` 12 ` reads as 12.
   const trimmed = text.trim();

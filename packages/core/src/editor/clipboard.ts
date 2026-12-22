@@ -103,7 +103,7 @@ export const CLIPBOARD_TYPE = 'application/x-xlsx-editor';
 
 /** What a copy or a cut puts on the clipboard. @public */
 export interface ClipboardContent {
-  /** Tab-separated shown text, rows joined by CR LF, for `text/plain`. */
+  /** Tab-separated shown text (ISO 8601 for a date), rows joined by CR LF, for `text/plain`. */
   readonly text: string;
   /** The token of the copy, for the type `CLIPBOARD_TYPE`. */
   readonly token: string;
@@ -513,7 +513,7 @@ export class WorkbookClipboard {
           value.kind === 'empty' || !rules
             ? base
             : conditionalFormat(pkg, index, sheet.root, r, c, value, base, budget);
-        // A shown date that reads back to another day copies its edit text (`copiedDateText`).
+        // A date copies as its ISO 8601 edit text, unless its shown text is safe (`copiedDateText`).
         const serial =
           value.kind === 'number'
             ? value.value

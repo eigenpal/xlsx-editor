@@ -109,7 +109,7 @@ describe('clipboard text export', () => {
       ].join(''),
     });
     v.select({ row: 0, col: 0 }, { row: 1, col: 2 });
-    expect(copied(v).text).toBe("'=1+1\t-5\t'@cmd\r\n03-15-23\t\ta b");
+    expect(copied(v).text).toBe("'=1+1\t-5\t'@cmd\r\n2023-03-15\t\ta b");
   });
 
   test('the escape keeps a signed number and marks text that only looks like one', () => {

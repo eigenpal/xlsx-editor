@@ -658,7 +658,9 @@ export function cellIsDate(pkg: XlsxPackage, partName: string | undefined, at: G
  * Part 1, 18.8.31), an entry stays text. A formula, an empty entry, and an entry with a leading
  * `'` are the exceptions; the `'` is not stored. A typed form such as `12%` implies a number
  * format. Only a cell with the General format keeps that format; a cell with another format
- * keeps its own. A plain-text paste reads each cell the same way.
+ * keeps its own. A date such as `05/12/2026` reads in the day and month order of the cell's own
+ * code (`x:numFmt/@formatCode`, `CT_NumFmt`, Part 1, 18.8.30), so it stores the day that the cell
+ * then shows, else in the order of the locale. A plain-text paste reads each cell the same way.
  */
 export function typedInput(
   pkg: XlsxPackage,
@@ -670,10 +672,10 @@ export function typedInput(
 ): TypedEntry {
   if (cellIsDate(pkg, partName, at) && isIsoDate(text))
     return { value: { type: 'date', iso: text } };
-  const entry = readCellEntry(text, locale, { date1904: index.date1904 });
   // The format as the file states it. A built-in id other than 0 (General) and 49 (`@`) is
   // another format, also an id with no code in the locale.
   const { numFmtId, formatCode } = resolvedFormatAt(pkg, index, partName, at);
+  const entry = readCellEntry(text, locale, { date1904: index.date1904, formatCode });
   const code = formatCode ?? (numFmtId === 0 ? 'General' : numFmtId === 49 ? '@' : undefined);
   if (code === '@') {
     const kind = entry.value.type;

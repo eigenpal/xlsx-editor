@@ -3,19 +3,20 @@
 // form (ECMA-376 Part 1, 18.8.30), and the inverse: the edit text of a stored number with a
 // date, time, or percent format, in a form that reads back to the same value.
 //
-// Each function uses no regular expression and takes time linear in its input: a typed text
-// of at most `MAX_ENTRY_LENGTH` characters, or a format code. No count from the input bounds
-// a loop.
+// Each function takes time linear in its input: a typed text of at most `MAX_ENTRY_LENGTH`
+// characters, a format code, or the text of one number. The readers of typed text use no regular
+// expression. No count from the input bounds a loop.
 
 import {
   builtinFormatCode,
   dateToSerial,
-  isDateFormat,
   parseDouble,
   serialToDate,
-  subsecondDigits,
   type NumberLocale,
 } from '../cascade/index.ts';
+import { numericDateOrder, type NumericDateOrder } from '../cascade/number-format/date-order.ts';
+import { copiesNegativeValue, dateSectionOf } from '../cascade/number-format/format.ts';
+import type { Section } from '../store/number-format/parse.ts';
 import type { FormatPatch } from '../store/index.ts';
 
 /** The longest text that reads as a typed number form. Longer text stays a string. */
@@ -38,6 +39,15 @@ export interface CellEntryOptions {
    * such a date as text.
    */
   readonly year?: number;
+}
+
+/** The entry options of a cell: also the number format code that the workbook gives it. */
+export interface CellReadOptions extends CellEntryOptions {
+  /**
+   * The code of the cell's `x:numFmt` (ECMA-376 Part 1, 18.8.30). Absent for a built-in id with
+   * no `x:numFmt`: the UI language can change the code of such an id, so the locale orders it.
+   */
+  readonly formatCode?: string | undefined;
 }
 
 /** The currency symbols that a typed amount can carry, before or after the number. */
@@ -77,7 +87,7 @@ const FMT = {
 export function readNumberForm(
   text: string,
   locale: NumberLocale,
-  options: CellEntryOptions = {}
+  options: CellReadOptions = {}
 ): NumberForm | undefined {
   if (text.length > MAX_ENTRY_LENGTH) return undefined;
   const form = readFormOf(text, locale, options);
@@ -87,13 +97,9 @@ export function readNumberForm(
 function readFormOf(
   text: string,
   locale: NumberLocale,
-  options: CellEntryOptions
+  options: CellReadOptions
 ): NumberForm | undefined {
-  return (
-    readAmount(text, locale) ??
-    readFraction(text) ??
-    readDateTime(text, locale, options.date1904 === true, options.year)
-  );
+  return readAmount(text, locale) ?? readFraction(text) ?? readDateTime(text, locale, options);
 }
 
 const isDigitCode = (c: number): boolean => c >= 48 && c <= 57;
@@ -303,11 +309,52 @@ function dateShape(locale: NumberLocale): CodeShape | undefined {
 }
 
 /**
- * A date: ISO 8601 `YYYY-MM-DD` (also with `/`), or two or three numbers in the locale's order,
- * separated by `/` or `-`, or by `.` when the locale's short date uses `.` (and only with a
+ * The order of the numbers of a typed date, from the first of these that states one:
+ *
+ * 1. The number format code of the cell (`formatCode`), so a date reads as the cell shows it.
+ * 2. The short date of the locale (`dateShape`).
+ *
+ * A `.` between the numbers reads only through a source that uses `.` itself, so `05.12.2026`
+ * in an `mm/dd/yyyy` cell takes the order of a locale with `dd.mm.yyyy`. The numbers never
+ * select the order: a date that is not valid in it stays text, and no other order is tried.
+ */
+function entryOrder(
+  parts: readonly string[],
+  sep: string,
+  locale: NumberLocale,
+  formatCode: string | undefined
+): string | undefined {
+  const cell = formatCode === undefined ? undefined : numericDateOrder(formatCode);
+  if (cell && ordersEntry(cell, parts, sep))
+    return cell.order.includes('y') ? cell.order : `${cell.order}y`;
+  const shape = dateShape(locale);
+  return shape && (sep !== '.' || shape.dot) ? shape.order : undefined;
+}
+
+/**
+ * Whether the order of a cell format applies to an entry of this form. A format with the year
+ * first says nothing about `05/12/2026` or `05/12`, and `yyyy` says nothing about `05/12/26`.
+ */
+function ordersEntry(cell: NumericDateOrder, parts: readonly string[], sep: string): boolean {
+  if (sep === '.' && !cell.dot) return false;
+  const yearFirst = cell.order.startsWith('y');
+  if (parts.length === 2) return !yearFirst;
+  const long = parts.findIndex((p) => p.length > 2);
+  if (long < 0) return !yearFirst || cell.shortYear;
+  return long === (cell.order.includes('y') ? cell.order.indexOf('y') : 2);
+}
+
+/**
+ * A date: ISO 8601 `YYYY-MM-DD` (also with `/`), or two or three numbers in the order of the
+ * cell format or the locale (`entryOrder`), separated by `/` or `-`, or by `.` (only with a
  * year). A two-digit year from 00 to 29 is in the 2000s, from 30 to 99 in the 1900s.
  */
-function readDate(text: string, locale: NumberLocale, year: number): TypedDate | undefined {
+function readDate(
+  text: string,
+  locale: NumberLocale,
+  year: number,
+  formatCode: string | undefined
+): TypedDate | undefined {
   let sep: string | undefined;
   for (const ch of ['/', '-', '.'])
     if (text.includes(ch)) {
@@ -327,9 +374,8 @@ function readDate(text: string, locale: NumberLocale, year: number): TypedDate |
       withYear: true,
     };
   }
-  const shape = dateShape(locale);
-  if (shape === undefined || (sep === '.' && !shape.dot)) return undefined;
-  const { order } = shape;
+  const order = entryOrder(parts, sep, locale, formatCode);
+  if (order === undefined) return undefined;
   if (parts.length === 2) {
     if (sep === '.') return undefined;
     const dm = order.replace('y', '');
@@ -356,8 +402,7 @@ function readDate(text: string, locale: NumberLocale, year: number): TypedDate |
 function readDateTime(
   text: string,
   locale: NumberLocale,
-  date1904: boolean,
-  year: number | undefined
+  options: CellReadOptions
 ): NumberForm | undefined {
   const time = readTime(text);
   // An elapsed time with no seconds keeps the form it is typed in: `[h]:mm`, which no built-in
@@ -382,9 +427,10 @@ function readDateTime(
   const datePart = space < 0 ? text : text.slice(0, space);
   const timePart = space < 0 ? undefined : readTime(text.slice(space + 1));
   if (space >= 0 && (!timePart || timePart.elapsed)) return undefined;
-  const date = readDate(datePart, locale, year ?? new Date().getFullYear());
+  const year = options.year ?? new Date().getFullYear();
+  const date = readDate(datePart, locale, year, options.formatCode);
   if (!date) return undefined;
-  const serial = dateToSerial(isoDate(date.year, date.month, date.day), date1904);
+  const serial = dateToSerial(isoDate(date.year, date.month, date.day), options.date1904 === true);
   if (serial === undefined) return undefined;
   if (timePart)
     return { value: serial + timePart.fraction, format: dateTimeFormat(locale, timePart) };
@@ -478,8 +524,8 @@ function plainDate(code: string, shape: CodeShape): boolean {
  * value within that rounding, else the text is the number with the locale decimal separator:
  * serial 60 of the 1900 system, a value past 9999-12-31, or a value with a fraction of a second
  * in a format that shows it (`mm:ss.0`). The editor writes nothing for an unchanged edit text,
- * so the rounding changes no value. Only the first section of the code counts, as for a
- * positive value.
+ * so the rounding changes no value. A date or a time follows the section of the code that shows
+ * the value (`dateSectionOf`). A percent follows the first section, as for a positive value.
  */
 export function numberEditText(
   value: number,
@@ -488,32 +534,68 @@ export function numberEditText(
   date1904: boolean
 ): string {
   const plain = String(value).replace('.', locale.decimal);
-  const shape = codeShape(code);
+  const date = dateSectionOf(value, code, true);
+  const percent = date === undefined && codeShape(code).percent;
   // A format that shows fractions of a second (`mm:ss.0`) shows more than whole seconds: when
   // the shown fraction is not zero, no form reads back to it, so the text is the plain number.
   // The value rounds to the shown digits as the cell rounds it (`renderDate`).
-  const unit = 10 ** subsecondDigits(code);
+  const unit = 10 ** (date?.subsec ?? 0);
   if (unit > 1 && Math.round(Number((value * 86400 * unit).toPrecision(15))) % unit !== 0)
     return plain;
-  const form = isDateFormat(code)
-    ? shape.elapsed
+  const form = date
+    ? isElapsed(date)
       ? elapsedText(value)
-      : dateTimeText(value, date1904, !shape.order.includes('d') && !shape.order.includes('y'))
-    : shape.percent
+      : dateTimeText(value, date1904, !showsDay(date))
+    : percent
       ? `${String(Number((value * 100).toPrecision(15))).replace('.', locale.decimal)}%`
       : undefined;
   if (form === undefined) return plain;
   const back = readNumberForm(form, locale, { date1904 });
   if (!back) return plain;
   // Half a second for a time, else one unit in the 15th significant digit.
-  const tolerance = shape.percent ? Math.abs(value) * 1e-14 : 0.5 / 86400;
+  const tolerance = percent ? Math.abs(value) * 1e-14 : 0.5 / 86400;
   return Math.abs(back.value - value) <= tolerance ? form : plain;
 }
 
+/** Whether a date section shows an elapsed time: `[h]`, `[mm]`, or `[ss]`. */
+const isElapsed = (s: Section): boolean => s.tokens.some((t) => t.kind === 'elapsed');
+
+/** Whether a date section shows a day or a year, and not only a clock or a month. */
+const showsDay = (s: Section): boolean =>
+  s.tokens.some((t) => t.kind === 'date' && (t.part === 'd' || t.part === 'y'));
+
+/** A locale whose short date states no order: only a date with a four-digit year first reads. */
+const NO_DATE_ORDER: NumberLocale = { decimal: '.', group: ',', builtins: { 14: '' } };
+
 /**
- * The plain text of a copied date: the shown text when it reads back to the same day, else the
- * edit text (`numberEditText`). A day and a month with no year (`2-Jan`), or a two-digit year
- * outside 1930 to 2029, does not read back. A time or an elapsed time keeps its shown text.
+ * A negative number as plain text for another cell or editor: the exact value, with the decimal
+ * separator of the locale. With three decimals, that separator can be the group separator of
+ * another editor, which would read `-1,125` as -1125. So -1.125 gives `-1125E-3`, which has no
+ * separator and reads to the same double in every number locale. The digits stay text, because
+ * more than 15 digits can change in a conversion to a number.
+ */
+function negativeText(value: number, locale: NumberLocale): string {
+  const text = String(value);
+  const [, whole, decimals, exponent = '0'] = /^-(\d+)\.(\d{3})(?:e([-+]\d+))?$/.exec(text) ?? [];
+  if (whole === undefined) return text.replace('.', locale.decimal);
+  return `-${`${whole}${decimals}`.replace(/^0+/, '')}E${Number(exponent) - 3}`;
+}
+
+/**
+ * The plain text of a copied date: the shown text when it reads back to the same second in every
+ * number locale and every cell, else the edit text (`numberEditText`), an ISO 8601 date. The
+ * target of the paste is not known here: it can be a cell with another day and month order
+ * (`entryOrder`), or an editor with another locale. So only a date with a four-digit year first,
+ * such as `2026/12/5`, keeps its shown text. A day and a month with no year (`2-Jan`) never
+ * does. A time that the date format does not show is part of the text in every date format, so a
+ * paste loses no data. The section that shows the value decides (`dateSectionOf`): a value that
+ * shows as `-`, as nothing, as a time, or as an elapsed time keeps its shown text. So a value
+ * that the format hides, such as a zero in `dd/mm/yyyy;;`, copies as empty text, as it does with
+ * `0;;`.
+ *
+ * A negative number is no date. When a date or time section shows it, also with a sign (`-3:00`),
+ * or a number section shows it without its sign, the text is the exact value (`negativeText`), such
+ * as `-0.25` (`copiesNegativeValue`).
  */
 export function copiedDateText(
   shown: string,
@@ -522,12 +604,12 @@ export function copiedDateText(
   locale: NumberLocale,
   date1904: boolean
 ): string {
-  if (!isDateFormat(code)) return shown;
-  const shape = codeShape(code);
-  if (shape.elapsed || (!shape.order.includes('d') && !shape.order.includes('y'))) return shown;
-  const day = (serial: number): number => Math.floor(Math.round(serial * 86400) / 86400);
-  const back = readNumberForm(shown, locale, { date1904 });
-  if (back && day(back.value) === day(value)) return shown;
+  if (copiesNegativeValue(value, code)) return negativeText(value, locale);
+  const date = dateSectionOf(value, code, false);
+  if (!date || isElapsed(date) || !showsDay(date)) return shown;
+  const seconds = (serial: number): number => Math.round(serial * 86400);
+  const back = readNumberForm(shown, NO_DATE_ORDER, { date1904 });
+  if (back && seconds(back.value) === seconds(value)) return shown;
   return numberEditText(value, code, locale, date1904);
 }
 
@@ -584,8 +666,6 @@ interface CodeShape {
   /** Whether the section has a `.` as a literal, such as the separator of `dd.mm.yyyy`. */
   readonly dot: boolean;
   readonly percent: boolean;
-  /** Whether the section has an elapsed time bracket: `[h]`, `[mm]`, or `[ss]`. */
-  readonly elapsed: boolean;
 }
 
 /**
@@ -597,34 +677,20 @@ function codeShape(code: string): CodeShape {
   let order = '';
   let dot = false;
   let percent = false;
-  let elapsed = false;
   let quoted = false;
-  let bracket = '';
   let inBracket = false;
   let escaped = false;
   for (const ch of code.toLowerCase()) {
     if (escaped) escaped = false;
     else if (quoted) quoted = ch !== '"';
-    else if (inBracket) {
-      if (ch !== ']') bracket += ch;
-      else {
-        inBracket = false;
-        const first = bracket[0];
-        if (
-          (first === 'h' || first === 'm' || first === 's') &&
-          [...bracket].every((c) => c === first)
-        )
-          elapsed = true;
-      }
-    } else if (ch === ';') break;
+    else if (inBracket) inBracket = ch !== ']';
+    else if (ch === ';') break;
     else if (ch === '"') quoted = true;
-    else if (ch === '[') {
-      inBracket = true;
-      bracket = '';
-    } else if (ch === '\\' || ch === '_' || ch === '*') escaped = true;
+    else if (ch === '[') inBracket = true;
+    else if (ch === '\\' || ch === '_' || ch === '*') escaped = true;
     else if (ch === '.') dot = true;
     else if (ch === '%') percent = true;
     else if ((ch === 'd' || ch === 'm' || ch === 'y') && !order.includes(ch)) order += ch;
   }
-  return { order, dot, percent, elapsed };
+  return { order, dot, percent };
 }

@@ -57,7 +57,7 @@ const TOO_LONG = (code: string): CascadeProblem => ({
 const isProblem = (v: ParsedFormat | CascadeProblem): v is CascadeProblem => 'code' in v;
 
 /** The parsed code, or its problem. Cached by code; a code over the length cap is not cached. */
-function parsed(code: string): ParsedFormat | CascadeProblem {
+export function parsedFormat(code: string): ParsedFormat | CascadeProblem {
   if (code.length > MAX_CODE_LENGTH) return TOO_LONG(code);
   const hit = cache.get(code);
   if (hit !== undefined) return hit;
@@ -79,7 +79,7 @@ export function formatValue(
 ): FormattedValue {
   if (typeof value === 'boolean') return { text: value ? 'TRUE' : 'FALSE' };
   if (typeof value === 'number' && !Number.isFinite(value)) return { text: '#NUM!' };
-  const format = parsed(code);
+  const format = parsedFormat(code);
   const sep = { decimal: options.locale.decimal, group: options.locale.group };
   if (isProblem(format)) {
     const text =
@@ -193,11 +193,86 @@ function selectSection(
 }
 
 /**
+ * The date section that tells how to edit and copy a number, or undefined when the number is not
+ * a date or a time under this code. It is the section that shows the number, by its condition or
+ * its sign (ECMA-376 Part 1, 18.8.31), as in `[=0]"-";mm/dd/yyyy`. A section that shows no number,
+ * such as the `"-"` or the empty section of a zero, hides the number: with `hidden`, the first
+ * section then counts, so an edit still shows a date.
+ */
+export function dateSectionOf(value: number, code: string, hidden: boolean): Section | undefined {
+  const format = parsedFormat(code);
+  if (isProblem(format)) return undefined;
+  const first = format.sections[0]!;
+  const shown = selectSection(format, value)?.section ?? first;
+  if (shown.kind === 'date') return shown;
+  return hidden && !showsNumber(shown) && first.kind === 'date' ? first : undefined;
+}
+
+/** Whether a token shows the number: a digit, `General`, or `@`, and not literal text. */
+const isNumberToken = (t: Section['tokens'][number]): boolean =>
+  t.kind === 'digit' || t.kind === 'general' || t.kind === 'text';
+
+const showsNumber = (s: Section): boolean => s.tokens.some(isNumberToken);
+
+/**
+ * Whether a copy gives the exact value of this negative number, and not its shown text. It does
+ * for a code with a date section, in these cases:
+ *
+ * - A date or time section shows the number, also with a sign, as `[h]:mm;-[h]:mm` shows -0.125
+ *   as `-3:00`. No entry form reads a negative date or time, so its shown text pastes as text.
+ * - No section takes the number, so the cell shows `####`.
+ * - A number section shows the number without its sign, as `dd/mm/yyyy;@` shows -5 as `5`. The
+ *   second section applies to a negative number and adds no sign (ECMA-376 Part 1, 18.8.31).
+ *
+ * A number section that shows the sign keeps its shown text, as a number format does. A section
+ * with only literal text, or an empty one, hides the number, so the shown text stays too.
+ */
+export function copiesNegativeValue(value: number, code: string): boolean {
+  if (!(value < 0)) return false;
+  const format = parsedFormat(code);
+  if (isProblem(format) || !format.sections.some((s) => s.kind === 'date')) return false;
+  const chosen = selectSection(format, value);
+  if (!chosen || chosen.section.kind === 'date') return true;
+  return chosen.absolute && showsNumber(chosen.section) && !hasSign(chosen.section);
+}
+
+/**
+ * Whether the literal text of a number section marks the number as negative: a minus sign before
+ * or after the number, or a `(` before it, as in `-0`, `0-`, `"-$"0`, and `(0.00)`. A literal with
+ * a letter or a digit is a label, so the hyphen of `"non-date "0` is no sign. The parser gives one
+ * token for each escaped or plain character, so a letter as a token of its own makes a label of
+ * the literals next to it (`\n\o\-0`). A longer token, such as the currency of `[$USD]-0`, does
+ * not.
+ */
+function hasSign(section: Section): boolean {
+  const { tokens } = section;
+  const numbers = tokens.map(isNumberToken);
+  const first = numbers.indexOf(true);
+  const last = numbers.lastIndexOf(true);
+  let run: string[] = [];
+  const signed = (before: boolean): boolean =>
+    !run.some((text) => /^[\p{L}\p{N}]$/u.test(text)) &&
+    run.some(
+      (text) => !/[\p{L}\p{N}]/u.test(text) && (before ? /[-\u2212(]/ : /[-\u2212]/).test(text)
+    );
+  for (const [i, t] of tokens.entries()) {
+    if (t.kind === 'lit' && t.pad === undefined) {
+      run.push(t.text);
+      continue;
+    }
+    // Text between two digits is no sign, as in `000-0000`.
+    if (i <= first ? signed(true) : i > last && signed(false)) return true;
+    run = [];
+  }
+  return signed(false);
+}
+
+/**
  * True when the first section of the code formats a date or time: the section that a
  * non-negative value, such as a converted `t="d"` date, uses.
  */
 export function isDateFormat(code: string): boolean {
-  const format = parsed(code);
+  const format = parsedFormat(code);
   return !isProblem(format) && format.sections[0]!.kind === 'date';
 }
 
@@ -206,12 +281,12 @@ export function isDateFormat(code: string): boolean {
  * `mm:ss.0`, or 0 for a code that shows none or is not valid.
  */
 export function subsecondDigits(code: string): number {
-  const format = parsed(code);
+  const format = parsedFormat(code);
   return isProblem(format) ? 0 : format.sections[0]!.subsec;
 }
 
 /** The problem of a code that falls back to `General`, or undefined for a valid code. */
 export function formatCodeProblem(code: string): CascadeProblem | undefined {
-  const format = parsed(code);
+  const format = parsedFormat(code);
   return isProblem(format) ? format : undefined;
 }

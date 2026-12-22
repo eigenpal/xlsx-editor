@@ -33,10 +33,18 @@ The editor SHALL turn every cell edit into typed store ops, with one undo step f
 
 #### Scenario: A date in the order of the number locale
 
-- **WHEN** a user types `11/12/2026` with a number locale whose short date (built-in format 14) orders the month first, and with one whose short date orders the day first
+- **WHEN** a user types `11/12/2026` into a cell with the General format or a built-in date format, with a number locale whose short date (built-in format 14) orders the month first, and with one whose short date orders the day first
 - **THEN** the cell holds the serial of 12 November 2026 with the first locale, and of 11 December 2026 with the second
 - **AND** with a locale whose short date gives no day and month order, the text stays text, and only an ISO 8601 date reads as a date
 - **AND** `1.2.10` reads as a date only with a locale whose short date uses `.`
+
+#### Scenario: A date in the order of the cell format
+
+- **WHEN** a user types or pastes `05/12/2026` as plain text into a cell whose `x:numFmt/@formatCode` (`CT_NumFmt`, ECMA-376 Part 1, 18.8.30) is `dd/mm/yyyy`, with any number locale
+- **THEN** the cell holds the serial of 5 December 2026 in the date system of the workbook, and keeps its number format
+- **AND** `2026-12-05` gives the same serial, and `12/30/2026` stays text, because no other order is tried
+- **AND** a format that shows a month name, that shows the year first for an entry with the year last, or whose sections state different orders gives no order, so the number locale orders the date
+- **AND** an entry with a leading apostrophe, or in a cell with the Text format, stays text
 
 #### Scenario: Re-edit a typed date, time, or percent
 

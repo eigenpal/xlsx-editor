@@ -15,7 +15,7 @@ import {
   type XlsxPackage,
 } from '../store/index.ts';
 import { cellFormat, cellValue, formatCodeOf, type NumberLocale } from '../cascade/index.ts';
-import { parseCellInput } from './cell-input.ts';
+import { readCellEntry } from './cell-input.ts';
 import { numberEditText } from './typed-forms.ts';
 
 /**
@@ -48,7 +48,8 @@ export function cellContent(
   // read as the characters they stand for.
   if (text) return `=${decodeXstring(text)}`;
   const v = cellValue(pkg, index, entry.el, false).value;
-  const code = formatCodeOf(cellFormat(pkg, index, attr(entry.el, 's')).format, locale);
+  const format = cellFormat(pkg, index, attr(entry.el, 's')).format;
+  const code = formatCodeOf(format, locale);
   switch (v.kind) {
     case 'empty':
       return '';
@@ -60,8 +61,12 @@ export function cellContent(
           ? `'${v.text}`
           : v.text;
       // A text that would read back as another type (a number, a formula, a boolean, or a
-      // text with its own leading `'`) takes a leading `'`, so an edit keeps it text.
-      const back = parseCellInput(v.text, locale, { date1904: index.date1904 });
+      // text with its own leading `'`) takes a leading `'`, so an edit keeps it text. A date
+      // reads in the order of the cell's own code, as `typedInput` reads it.
+      const back = readCellEntry(v.text, locale, {
+        date1904: index.date1904,
+        formatCode: format.formatCode,
+      }).value;
       return back.type === 'string' && back.value === v.text ? v.text : `'${v.text}`;
     }
     case 'boolean':

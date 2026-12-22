@@ -1,6 +1,6 @@
-// The copied text of a date: a shown date that reads back to the same day copies
-// as shown; any other date copies its edit text, so a plain-text paste into another workbook
-// stores the same value (`copiedDateText`).
+// The copied text of a date: a shown date with a four-digit year first copies as shown; any
+// other date copies its ISO 8601 edit text, so a plain-text paste into any cell of any workbook
+// stores the same day (`copiedDateText`).
 
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -9,10 +9,14 @@ import { Window } from 'happy-dom';
 import { strFromU8, unzipSync } from 'fflate';
 import { buildXlsx, c, row } from '../../../../../scripts/fixtures/builder.ts';
 import { createXlsxEditor, type XlsxEditorInstance } from '../index.ts';
+import { exportCellText } from '../clipboard.ts';
+import { readCellEntry } from '../cell-input.ts';
 import { copiedDateText } from '../typed-forms.ts';
 import { flushEditor } from './flush-editor.ts';
 import type { FontSource } from '../../layout/index.ts';
-import { EN_US, type NumberLocale } from '../../cascade/index.ts';
+import { EN_US, formatValue, type NumberLocale } from '../../cascade/index.ts';
+
+const DE: NumberLocale = { decimal: ',', group: '.', builtins: { 14: 'dd.mm.yyyy' } };
 
 const fontsDir = join(
   dirname(Bun.resolveSync('@docx-editor.dev/fonts/package.json', import.meta.dir)),
@@ -95,9 +99,9 @@ async function roundTrip(entry: string, locale?: NumberLocale) {
 }
 
 describe('copied date text', () => {
-  test('a date that reads back to the same day copies as shown', async () => {
+  test('a date copies as ISO 8601, and a time as shown', async () => {
     const out = await roundTrip('2026-11-12');
-    expect(out.text).toBe('11-12-26');
+    expect(out.text).toBe('2026-11-12');
     expect(out.pasted).toBe(out.stored);
     expect((await roundTrip('13:45')).text).toBe('13:45');
     expect((await roundTrip('36:00')).text).toBe('36:00');
@@ -130,6 +134,248 @@ describe('copied date text', () => {
     const out = from.copy();
     if (!out.ok) throw new Error(out.refusal.code);
     expect(out.content.text).toBe('2035-06-01');
+  });
+
+  test('copiedDateText keeps a shown date only when no locale or cell reads another day', () => {
+    const copy = (shown: string, code: string, locale = EN_US, value = 46361) =>
+      copiedDateText(shown, value, code, locale, false);
+    for (const locale of [EN_US, GB]) {
+      expect(copy('12-05-26', 'mm-dd-yy', locale)).toBe('2026-12-05');
+      expect(copy('05/12/2026', 'dd/mm/yyyy', locale)).toBe('2026-12-05');
+      expect(copy('26/12/05', 'yy/mm/dd', locale)).toBe('2026-12-05');
+      expect(copy('2026/05/12', 'yyyy/dd/mm', locale)).toBe('2026-12-05');
+      expect(copy('05/12', 'dd/mm', locale)).toBe('2026-12-05');
+      expect(copy('2026-12-05', 'yyyy-mm-dd', locale)).toBe('2026-12-05');
+      expect(copy('2026/12/5', 'yyyy/m/d', locale)).toBe('2026/12/5');
+      // The day and the month are equal, but a column copies in one form.
+      expect(copy('05/05/2026', 'dd/mm/yyyy', locale, 46147)).toBe('2026-05-05');
+      expect(copy('05/12/2026 6:00 PM', 'dd/mm/yyyy h:mm AM/PM', locale, 46361.75)).toBe(
+        '2026-12-05 18:00'
+      );
+    }
+    expect(copiedDateText('05/12/2026', 46361 - 1462, 'dd/mm/yyyy', EN_US, true)).toBe(
+      '2026-12-05'
+    );
+  });
+
+  test('copiedDateText reads the section that shows the value', () => {
+    const copy = (shown: string, value: number, code: string) =>
+      copiedDateText(shown, value, code, EN_US, false);
+    for (const code of [
+      '[=0]"-";mm/dd/yyyy',
+      '[=0]"";mm/dd/yyyy',
+      '[<1]hh:mm;mm/dd/yyyy',
+      '[>=1]mm/dd/yyyy;hh:mm',
+      '[<100]0;[<1000]0.0;mm/dd/yyyy',
+      'mm/dd/yyyy;;',
+      'mm/dd/yyyy;-0;"-";@',
+      '[Red][=0]"-";[$-409]mm/dd/yyyy',
+    ])
+      expect([code, copy('12/05/2026', 46361, code)]).toEqual([code, '2026-12-05']);
+    // The section shows no date, so the shown text stays.
+    expect(copy('-', 0, '[=0]"-";mm/dd/yyyy')).toBe('-');
+    expect(copy('', 0, 'mm/dd/yyyy;;')).toBe('');
+    expect(copy('12:00', 0.5, '[<1]hh:mm;mm/dd/yyyy')).toBe('12:00');
+    expect(copy('12:00', 0.5, '[>=1]mm/dd/yyyy;hh:mm')).toBe('12:00');
+    expect(copy('36:00', 1.5, '[<2][h]:mm;mm/dd/yyyy')).toBe('36:00');
+    expect(copy('5', 5, '[<100]0;mm/dd/yyyy')).toBe('5');
+    expect(copy('-5', -5, 'mm/dd/yyyy;-0')).toBe('-5');
+  });
+
+  /** The text that a cell shows, and the text that it copies. */
+  const shownAndCopied = (value: number, code: string, locale = EN_US, date1904 = false) => {
+    const { text } = formatValue(value, code, { locale, date1904 });
+    return [text, copiedDateText(text, value, code, locale, date1904)];
+  };
+
+  test('a negative number in a date format keeps its sign', () => {
+    for (const date1904 of [false, true]) {
+      const pair = (value: number, code: string, locale = EN_US) =>
+        shownAndCopied(value, code, locale, date1904);
+      for (const code of ['m/d/yyyy;@', 'hh:mm;@', '[h]:mm;@', 'dd/mm/yyyy;0', '[<0]0;dd/mm/yyyy'])
+        expect([code, ...pair(-5, code)]).toEqual([code, '5', '-5']);
+      expect(pair(-5.25, 'dd/mm/yyyy;"x"@')).toEqual(['x5.25', '-5.25']);
+      expect(pair(-5.25, 'm/d/yyyy;@', DE)).toEqual(['5,25', '-5,25']);
+      // A date or time section cannot show it (`####`), or shows the date of the number 5.
+      for (const code of ['dd/mm/yyyy', 'hh:mm', '[h]:mm', '[=0]"-";mm/dd/yyyy'])
+        expect([code, ...pair(-5, code)]).toEqual([code, '', '-5']);
+      expect(pair(-5, 'dd/mm/yyyy;dd/mm/yyyy')[1]).toBe('-5');
+      // The shown text has the sign.
+      expect(pair(-5, 'dd/mm/yyyy;-0')).toEqual(['-5', '-5']);
+      expect(pair(-5, 'dd/mm/yyyy;(0.0)')).toEqual(['(5.0)', '(5.0)']);
+      expect(pair(-1234.5, '[<1000]#,##0.00;dd/mm/yyyy')).toEqual(['-1,234.50', '-1,234.50']);
+    }
+  });
+
+  test('a negative date or time gives its value, also when the format shows its sign', () => {
+    const shown: Record<string, string> = {
+      '[h]:mm;-[h]:mm': '-27:00',
+      '[h]:mm;[Red]-[h]:mm': '-27:00',
+      '[h]:mm;([h]:mm)': '(27:00)',
+      'hh:mm;-hh:mm': '-03:00',
+      '[<0]-hh:mm;hh:mm': '-03:00',
+      'hh:mm;"-"hh:mm;"-"': '-03:00',
+    };
+    for (const date1904 of [false, true]) {
+      for (const [code, text] of Object.entries(shown)) {
+        expect([code, ...shownAndCopied(-1.125, code, EN_US, date1904)]).toEqual([
+          code,
+          text,
+          '-1125E-3',
+        ]);
+        expect(shownAndCopied(-0.4, code, EN_US, date1904)[1]).toBe('-0.4');
+        expect(shownAndCopied(-0.4, code, DE, date1904)[1]).toBe('-0,4');
+      }
+      const day = shownAndCopied(-5, 'dd/mm/yyyy;-dd/mm/yyyy', EN_US, date1904);
+      expect(day).toEqual([date1904 ? '-06/01/1904' : '-05/01/1900', '-5']);
+      // A time of zero or more keeps its shown text.
+      expect(shownAndCopied(0.125, '[h]:mm;-[h]:mm', EN_US, date1904)).toEqual(['3:00', '3:00']);
+      expect(shownAndCopied(0, 'hh:mm;-hh:mm', EN_US, date1904)).toEqual(['00:00', '00:00']);
+      // An empty section still hides the number.
+      expect(shownAndCopied(-0.125, '[h]:mm;;', EN_US, date1904)).toEqual(['', '']);
+    }
+  });
+
+  test('a number section with a sign keeps its shown text, also when it is rounded', () => {
+    expect(shownAndCopied(-1.125, 'dd/mm/yyyy;-0')).toEqual(['-1', '-1']);
+    expect(shownAndCopied(-1.125, '0;-0')).toEqual(['-1', '-1']);
+  });
+
+  test('a minus sign or a parenthesis is a sign, and a hyphen in a label is not', () => {
+    for (const [section, shown] of [
+      ['-0', '-5'],
+      ['\\-0', '-5'],
+      ['"-"0', '-5'],
+      ['0-', '5-'],
+      ['-$#,##0.00', '-$5.00'],
+      ['"-$"#,##0.00', '-$5.00'],
+      ['[$USD] -0', 'USD -5'],
+      ['"USD "(0.00)', 'USD (5.00)'],
+      ['_($* (#,##0.00)', ' $(5.00)'],
+      ['\u22120', '\u22125'],
+      ['-@', '-5'],
+      ['[$USD]-0', 'USD-5'],
+      ['0-_)', '5- '],
+      ['_-* -0_-', ' -5 '],
+      ['-0" days"', '-5 days'],
+    ] as const)
+      expect([section, ...shownAndCopied(-5, `dd/mm/yyyy;${section}`)]).toEqual([
+        section,
+        shown,
+        shown,
+      ]);
+    for (const [section, shown] of [
+      ['"non-date "0', 'non-date 5'],
+      ['"no date - "0', 'no date - 5'],
+      ['"(est) "0', '(est) 5'],
+      ['0"-day"', '5-day'],
+      ['0" (est)"', '5 (est)'],
+      ['0-0', '0-5'],
+      ['0.0E-0', '5.0E0'],
+      ['"non-date "@', 'non-date 5'],
+      // Each escaped character is a token of its own.
+      ['\\n\\o\\-\\ 0', 'no- 5'],
+      ['\\n\\o\\ \\-0', 'no -5'],
+      ['0\\-\\x', '5-x'],
+      // A pad is a space as wide as the character, not the character.
+      ['_-0', ' 5'],
+    ] as const)
+      expect([section, ...shownAndCopied(-5, `dd/mm/yyyy;${section}`)]).toEqual([
+        section,
+        shown,
+        '-5',
+      ]);
+  });
+
+  test('a negative number with three decimals has no separator, and each copy reads back', () => {
+    const SPACED: NumberLocale = { ...DE, group: '\u202f' };
+    const locales = [EN_US, GB, DE, SPACED];
+    const text = (value: number, locale: NumberLocale) =>
+      exportCellText(shownAndCopied(value, 'hh:mm', locale)[1]!, true);
+    for (const [value, copied] of [
+      [-1.125, '-1125E-3'],
+      [-0.125, '-125E-3'],
+      [-0.001, '-1E-3'],
+      [-999.999, '-999999E-3'],
+      [-1234567.125, '-1234567125E-3'],
+      [-1.125e-7, '-1125E-10'],
+      [-1.125e21, '-1125E18'],
+      // More digits than a number holds exactly as an integer.
+      [-12345678901234.125, '-12345678901234125E-3'],
+      [-9012205025977.543, '-9012205025977543E-3'],
+    ] as const)
+      for (const from of locales) {
+        expect(text(value, from)).toBe(copied);
+        for (const to of locales)
+          expect(readCellEntry(copied, to)).toEqual({ value: { type: 'number', value } });
+      }
+    // Any other number keeps the separator and all its digits. In another locale it is the same
+    // number or text, never another number.
+    for (const value of [-5, -1125, -1.5, -5.25, -1.1255, -1 / 3, -0.1 - 0.2, -1e-7, -1.5e-7]) {
+      for (const from of locales) {
+        const copied = text(value, from);
+        expect(copied).toBe(String(value).replace('.', from.decimal));
+        expect(readCellEntry(copied, from).value).toEqual({ type: 'number', value });
+        for (const to of locales) {
+          const read = readCellEntry(copied, to).value;
+          expect(read).toEqual(
+            read.type === 'number' ? { type: 'number', value } : { type: 'string', value: copied }
+          );
+        }
+      }
+    }
+  });
+
+  test('a value that its format hides copies as it shows', () => {
+    for (const date1904 of [false, true])
+      for (const [value, code, shown] of [
+        [0, 'dd/mm/yyyy;;', ''],
+        [0, 'dd/mm/yyyy;;;', ''],
+        [0, '[=0]"";dd/mm/yyyy', ''],
+        [0, 'dd/mm/yyyy;;"-";@', '-'],
+        [0, 'dd/mm/yyyy;;"none"', 'none'],
+        [-5, 'dd/mm/yyyy;;', ''],
+        [-5, 'dd/mm/yyyy;"none"', 'none'],
+        // A number format acts the same way.
+        [0, '0;;', ''],
+        [-5, '0;;', ''],
+        // With no date section, the copy is the shown text, also with no sign.
+        [-5, '0;0', '5'],
+      ] as const)
+        expect([code, ...shownAndCopied(value, code, EN_US, date1904)]).toEqual([
+          code,
+          shown,
+          shown,
+        ]);
+    // A zero that the format does not hide has a value in the text.
+    expect(shownAndCopied(0, 'dd/mm/yyyy;@')).toEqual(['00/01/1900', '0:00']);
+    expect(shownAndCopied(0, 'dd/mm/yyyy;@', EN_US, true)).toEqual(['01/01/1904', '1904-01-01']);
+  });
+
+  test('a value with no ISO 8601 form copies as a plain number', () => {
+    expect(shownAndCopied(60, 'dd/mm/yyyy')).toEqual(['29/02/1900', '60']);
+    const half = 46361 + 0.5 / 86400;
+    const code = 'dd/mm/yyyy hh:mm:ss.0';
+    expect(shownAndCopied(half, code)[1]).toBe(String(half));
+    expect(shownAndCopied(half, code, DE)[1]).toBe(String(half).replace('.', ','));
+  });
+
+  test('copiedDateText gives a time that the cell does not show, in every date format', () => {
+    for (const [shown, code] of [
+      ['12-05-26', 'mm-dd-yy'],
+      ['05/12/2026', 'dd/mm/yyyy'],
+      ['2026-12-05', 'yyyy-mm-dd'],
+      ['2026/12/5', 'yyyy/m/d'],
+      ['12/05/2026', '[=0]"-";mm/dd/yyyy'],
+    ] as const)
+      expect([code, copiedDateText(shown, 46361.75, code, EN_US, false)]).toEqual([
+        code,
+        '2026-12-05 18:00',
+      ]);
+    // The shown text has the whole value.
+    expect(copiedDateText('2026/12/05 18:00', 46361.75, 'yyyy/mm/dd hh:mm', EN_US, false)).toBe(
+      '2026/12/05 18:00'
+    );
   });
 
   test('copiedDateText keeps text that is not a date format', () => {

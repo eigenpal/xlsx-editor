@@ -525,7 +525,7 @@ describe('the bar with a fixed block', () => {
     expect(widths.get('a')).toBe(100);
   });
 
-  test('the bar watches its fixed block', () => {
+  test('the bar watches its fixed block', async () => {
     const watched: Element[] = [];
     const view = win as unknown as { ResizeObserver: unknown };
     const original = view.ResizeObserver;
@@ -537,7 +537,9 @@ describe('the bar with a fixed block', () => {
     };
     try {
       const el = bar(400, ['a'], 50);
-      observeToolbar(el, () => undefined)();
+      const stop = observeToolbar(el, () => undefined);
+      await new Promise((resolve) => win.requestAnimationFrame(resolve));
+      stop();
       expect(watched.map((w) => w.hasAttribute(TOOLBAR_FIXED_ATTRIBUTE))).toEqual([
         false,
         false,

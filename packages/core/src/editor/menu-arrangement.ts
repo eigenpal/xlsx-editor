@@ -33,7 +33,7 @@ import {
   type ChromeMenu,
   type ChromeMenuEntry,
 } from './chrome-menus.ts';
-import { groupsThatFit } from './toolbar-layout.ts';
+import { groupsThatFit, observeBarBoxes } from './toolbar-layout.ts';
 import { windowScale } from './host-frame.ts';
 
 // ---------------------------------------------------------------------------------------------
@@ -331,16 +331,11 @@ export function measureMenuBar(
 }
 
 /**
- * Watch the bar row `el`, each menu it shows, and its fixed block for a change of size. Returns
- * the stop. @internal
+ * Watch the bar row `el`, each menu it shows, and its fixed block for a change of size
+ * (`observeBarBoxes`). Returns the stop. @internal
  */
 export function observeMenuBar(el: HTMLElement, measure: () => void): () => void {
-  const Observer = el.ownerDocument.defaultView?.ResizeObserver;
-  const observer = Observer ? new Observer(measure) : null;
-  observer?.observe(el);
-  for (const m of el.querySelectorAll(`${BAR_MENUS}, :scope > [${MENU_FIXED_ATTRIBUTE}]`))
-    observer?.observe(m);
-  return () => observer?.disconnect();
+  return observeBarBoxes(el, `${BAR_MENUS}, :scope > [${MENU_FIXED_ATTRIBUTE}]`, measure);
 }
 
 /**

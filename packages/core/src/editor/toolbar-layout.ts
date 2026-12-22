@@ -289,18 +289,37 @@ export function measureToolbarFit(
 }
 
 /**
+ * Watch the bar `el` and its boxes that match `boxes` for a change of size, and call `measure`.
+ * Returns the stop function.
+ *
+ * A change in width can move a control while the browser delivers a resize notification.
+ * Watching those boxes again inside the callback can cause a resize loop error.
+ * The caller already measured the row. Start observing in the next frame. The first
+ * notification includes each box's size, so it covers any change before that frame.
+ * @internal
+ */
+export function observeBarBoxes(el: HTMLElement, boxes: string, measure: () => void): () => void {
+  const view = el.ownerDocument.defaultView;
+  if (!view?.ResizeObserver) return () => {};
+  const observer = new view.ResizeObserver(measure);
+  const frame = view.requestAnimationFrame(() => {
+    observer.observe(el);
+    for (const box of el.querySelectorAll(boxes)) observer.observe(box);
+  });
+  return () => {
+    view.cancelAnimationFrame(frame);
+    observer.disconnect();
+  };
+}
+
+/**
  * Watch the bar `el`, each group that it shows, and its fixed block for a change of size, as
- * when fonts load or a value changes, and call `measure`. Returns the stop function. @internal
+ * when fonts load or a value changes, and call `measure` (`observeBarBoxes`). Returns the stop
+ * function. @internal
  */
 export function observeToolbar(el: HTMLElement, measure: () => void): () => void {
-  const Observer = el.ownerDocument.defaultView?.ResizeObserver;
-  const observer = Observer ? new Observer(measure) : null;
-  observer?.observe(el);
-  for (const g of el.querySelectorAll(
-    `:scope > [data-group], :scope > [${TOOLBAR_FIXED_ATTRIBUTE}]`
-  ))
-    observer?.observe(g);
-  return () => observer?.disconnect();
+  const boxes = `:scope > [data-group], :scope > [${TOOLBAR_FIXED_ATTRIBUTE}]`;
+  return observeBarBoxes(el, boxes, measure);
 }
 
 /** The part of a key event that the focus moves read. @internal */

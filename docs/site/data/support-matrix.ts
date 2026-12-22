@@ -607,6 +607,7 @@ export const supportFeatures: readonly SupportFeature[] = [
       tests: [
         `${CORE}/editor/__tests__/toolbar-commands.test.ts`,
         `${CORE}/editor/__tests__/toolbar-arrange.test.ts`,
+        `${CORE}/editor/__tests__/bar-observer.test.ts`,
         `packages/react/src/__tests__/toolbar.test.tsx`,
         `packages/react/src/__tests__/toolbar-parts.test.tsx`,
         `packages/vue/test/toolbar-parts.test.ts`,

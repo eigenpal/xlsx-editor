@@ -528,8 +528,13 @@ export interface XlsxEditorInstance {
    * that is one signed number with a digit after its sign and an optional currency symbol, such
    * as `-1,234.50`, `-$1,234.50`, or `-1.2E+03` (`-1+2` and `-$A$1` get it). A tab or a line
    * break inside the shown text becomes a space in `text` (approximation `copied-line-breaks`).
-   * A date whose shown text does not read back to the same day, such as `2-Jan` or a two-digit
-   * year outside 1930 to 2029, gives its edit text, such as `2035-06-01`.
+   * A date gives its ISO 8601 text in `text`, such as `2026-12-05`, or `2026-12-05 18:00` when
+   * it has a time, also a time that the cell does not show. Only a date that the cell shows with
+   * a four-digit year first, such as `2026/12/5`, and with its whole value keeps its shown text.
+   * A negative number that a date or time section shows gives its value, such as `-0.25`, also
+   * when the section shows a sign (`-6:00`). So does one that another section of a date format
+   * shows without its sign.
+   * A value that its format hides, such as a zero in `dd/mm/yyyy;;`, gives an empty text.
    * Refused with `merged-range` when the range meets a merged range, `copy-too-large` for more
    * than `MAX_FORMAT_NEW_CELLS` cells, `copy-conditional-limit` when the range has more
    * conditional formatting than one copy can check, `copy-array-formula` when it meets an array

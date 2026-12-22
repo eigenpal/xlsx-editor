@@ -58,9 +58,9 @@ Each part is also a named export: `XlsxEditorRoot`, `XlsxEditorViewport`, `XlsxE
 
 ### Number locale
 
-`numberLocale` sets the separators and built-in format codes of the shown values. `currencySymbol` sets the symbol of the currency entries of the list. The number locale also sets how typed values read: the separators, and the day and month order of a typed date, from built-in format 14.
+`numberLocale` sets the separators and built-in format codes of the shown values. `currencySymbol` sets the symbol of the currency entries of the list. The number locale also sets how typed values read: the separators, and the day and month order of a typed date, from built-in format 14. A custom date format of the cell sets the order before the number locale does. See [Day and month order](editing-cells.md#day-and-month-order).
 
-A typed date and time takes built-in format 22 when format 22 is a plain date in the order of format 14 and one clock. Typed seconds add `:ss`, and a typed AM or PM replaces the clock of format 22. Otherwise it takes the code of format 14 and the typed clock, such as `dd/mm/yyyy h:mm AM/PM`, or `yyyy-mm-dd` and the clock when format 14 has no date order. Format 14 has an order only when it is a day, a month, and a year with one separator. With no order, only an ISO 8601 date reads as a date, and it takes `yyyy-mm-dd`.
+A typed date and time takes built-in format 22 when format 22 is a plain date in the order of format 14 and one clock. Typed seconds add `:ss`, and a typed AM or PM replaces the clock of format 22. Otherwise it takes the code of format 14 and the typed clock, such as `dd/mm/yyyy h:mm AM/PM`, or `yyyy-mm-dd` and the clock when format 14 has no date order. Format 14 has an order only when it is a day, a month, and a year with one separator. With no order there or in the cell format, only an ISO 8601 date reads as a date. In a General cell, it takes `yyyy-mm-dd`.
 
 A different value applies in place. An open cell edit keeps the number locale it opened with; the next edit reads the new one. The value is compared by its separators, codes, and currency symbol, so an inline object with the same value changes nothing.
 

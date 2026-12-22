@@ -10,7 +10,20 @@ A typed formula can call only the predefined functions of ECMA-376 Part 1, 18.17
 
 ## Typed values
 
-Typed text in a number form stores a number: a percent (`12%`), a currency amount (`$5.50`), a grouped number (`1,234.5`), a negative in parentheses (`(100)`), a fraction with a whole part (`1 1/2`), a date (`2026-11-12`), a time (`13:45`), an elapsed time (`36:00`), or a date and a time (`2026-11-12 13:45`). A date or a time stores its serial number in the date system of the workbook (`x:workbookPr/@date1904`, ECMA-376 Part 1, 18.17.4.1). The `numberLocale` prop sets the separators and the day and month order of a date. A date with no year, such as `3/15`, takes the current year of the host clock. A cell with the General format also takes the number format of the form, in the same undo step. A cell with another number format keeps it. A cell with the Text format keeps your text, but a formula stays a formula.
+Typed text in a number form stores a number: a percent (`12%`), a currency amount (`$5.50`), a grouped number (`1,234.5`), a negative in parentheses (`(100)`), a fraction with a whole part (`1 1/2`), a date (`2026-11-12`), a time (`13:45`), an elapsed time (`36:00`), or a date and a time (`2026-11-12 13:45`). A date or a time stores its serial number in the date system of the workbook (`x:workbookPr/@date1904`, ECMA-376 Part 1, 18.17.4.1). The `numberLocale` prop sets the separators. A date with no year, such as `3/15`, takes the current year of the host clock. A cell with the General format also takes the number format of the form, in the same undo step. A cell with another number format keeps it. A cell with the Text format keeps your text, but a formula stays a formula.
+
+### Day and month order
+
+An ISO 8601 date such as `2026-12-05` reads the same in every cell. So does `2026/12/05`: a date with a four-digit year first is always year, month, day, also in a `yyyy/dd/mm` cell. For a date such as `05/12/2026`, the editor uses the first of these orders:
+
+1. The custom number format of the cell. In a `dd/mm/yyyy` cell, `05/12/2026` is 5 December 2026. In an `mm/dd/yyyy` cell, it is 12 May 2026.
+2. The short date of the `numberLocale` prop, which is built-in format 14. The default is US English, with the month first.
+
+A number format has an order when it shows the day and the month as numbers, once each. Text in quotes does not change this, so `"Due "dd/mm` has an order. In a format with no year, a letter outside quotes gives none, because it can be the year of another calendar. So `d日m月` has no order and uses the number locale, but `d"日"m"月"` has the day first. A format such as `e/m/d`, with a year of another calendar, has none. A format with a month name, such as `d-mmm-yy`, has none. A format with the year first, such as `yyyy-mm-dd`, does not order `05/12/2026`. A cell with a built-in date format uses the order of the number locale, because the language of the application can change those formats.
+
+The editor never selects an order from the numbers. A date that is not valid in its order, such as `12/30/2026` in a `dd/mm/yyyy` cell, stays text, with no message. A `.` separates a date only when the cell format or the short date uses `.`, and the date reads in the order of the one that does. So with a `dd.mm.yyyy` short date, `05.12.2026` in an `mm/dd/yyyy` cell is 5 December 2026, but `05/12/2026` is 12 May 2026. A paste of plain text reads each value in the order of the cell that receives it.
+
+### Exceptions
 
 On a sheet whose protection does not allow formatting cells, or in a workbook whose list of cell formats or number formats is full, or whose styles part the editor cannot read, the cell keeps its format and stores the number. So does a code of the number locale that the editor cannot read. To keep any entry as text, start it with an apostrophe (`'007`). In a date cell (`x:c/@t="d"`), ISO 8601 text such as `2024-03-01` stays a date.
 

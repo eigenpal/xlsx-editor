@@ -352,7 +352,7 @@ describe('numberEditText', () => {
     expect(numberEditText(46338 - 1462, 'mm-dd-yy', EN_US, true)).toBe('2026-11-12');
   });
 
-  test('an elapsed-time format shows the hours, and only the first section counts', () => {
+  test('an elapsed-time format shows the hours, and a percent follows the first section', () => {
     expect(edit(1.5, '[h]:mm')).toBe('36:00');
     expect(edit(1.5, '[mm]:ss')).toBe('36:00');
     expect(edit(0.5, '[h]:mm:ss')).toBe('12:00');
@@ -671,7 +671,7 @@ describe('typed entry: protection, Text cells, and re-edit', () => {
     expect(savedCell(bytes, 'A2').id).toBe(14);
   });
 
-  test('a date and a time copies in the locale order and pastes back to the same serial', async () => {
+  test('a date and a time copies in an order that every cell reads, and pastes back to the same serial', async () => {
     for (const [short, typed] of [
       ['yyyy-mm-dd', '2026-11-12 13:45:30'],
       ['dd.mm.yyyy', '2026-11-12 13:45:30'],
@@ -691,8 +691,10 @@ describe('typed entry: protection, Text cells, and re-edit', () => {
       const out = viewer.copy();
       if (!out.ok) throw new Error(out.refusal.code);
       viewer.select({ row: 2, col: 0 });
-      // The copy keeps the typed clock.
-      if (typed.endsWith('PM')) expect(out.content.text).toContain('PM');
+      // A copy with the year first keeps the typed clock. Another order copies as ISO 8601.
+      expect(out.content.text).toMatch(/^2026[-/]11[-/]12/);
+      if (short.startsWith('yyyy-') && typed.endsWith('PM'))
+        expect(out.content.text).toContain('PM');
       expect(viewer.paste({ text: out.content.text }).ok).toBe(true);
       const bytes = viewer.save()!;
       const v = (ref: string) => /<v>([^<]*)<\/v>/.exec(savedCell(bytes, ref).cell)?.[1];
@@ -713,7 +715,7 @@ describe('typed entry: protection, Text cells, and re-edit', () => {
     expect(viewer.enterValue('12.11.2026')).toEqual({ ok: true });
     const out = viewer.copy();
     if (!out.ok) throw new Error(out.refusal.code);
-    expect(out.content.text).toBe('12.11.2026');
+    expect(out.content.text).toBe('2026-11-12');
     viewer.select({ row: 0, col: 2 });
     expect(viewer.paste({ text: out.content.text }).ok).toBe(true);
     const bytes = viewer.save()!;
@@ -734,7 +736,7 @@ describe('typed entry: protection, Text cells, and re-edit', () => {
     expect(viewer.enterValue('12.11.2026')).toEqual({ ok: true });
     const out = viewer.copy();
     if (!out.ok) throw new Error(out.refusal.code);
-    expect(out.content.text).toBe('12.11.2026');
+    expect(out.content.text).toBe('2026-11-12');
     // In the US English locale the file code is the locale code, so the id stays.
     viewer.setNumberLocale(EN_US);
     viewer.select({ row: 0, col: 2 });

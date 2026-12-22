@@ -462,7 +462,7 @@ The editor SHALL read pasted plain text as tab-separated rows of typed input, an
 
 ### Requirement: Clipboard text export
 
-The editor SHALL write a copied range as tab-separated shown text, with an apostrophe before the shown text of any value that starts with `=`, `+`, `-`, `@`, tab, or CR, except the shown text of a number or a date that is a plain signed number, such as `-1,234.50` or `-$1,234.50`. A tab or a line break inside the shown text of a cell SHALL become a space (approximation `copied-line-breaks`). A date whose shown text does not read back to the same day SHALL give its ISO 8601 edit text.
+The editor SHALL write a copied range as tab-separated shown text, with an apostrophe before the shown text of any value that starts with `=`, `+`, `-`, `@`, tab, or CR, except the shown text of a number or a date that is a plain signed number, such as `-1,234.50` or `-$1,234.50`. A tab or a line break inside the shown text of a cell SHALL become a space (approximation `copied-line-breaks`). A date with an ISO 8601 form SHALL give text that every cell and number locale reads as the same day.
 
 #### Scenario: A text that looks like a formula
 
@@ -473,6 +473,39 @@ The editor SHALL write a copied range as tab-separated shown text, with an apost
 
 - **WHEN** the user copies a cell that holds 1 June 2035 with the format `mm-dd-yy`
 - **THEN** the plain text on the clipboard is `2035-06-01`, not `06-01-35`
+
+#### Scenario: A copied date with the year first
+
+- **WHEN** the user copies a cell that shows a date with a four-digit year first, such as `2026/12/5`, that reads back to the same day and time
+- **THEN** the plain text on the clipboard is the shown text; every other date gives its ISO 8601 edit text
+
+#### Scenario: A copied date in a later section of the format
+
+- **WHEN** the user copies a cell that holds 5 December 2026 with a format whose first section does not show the value (ECMA-376 Part 1, 18.8.31), such as `[=0]"-";mm/dd/yyyy`
+- **THEN** the plain text on the clipboard is `2026-12-05`, and a zero in the same format gives `'-`, with the apostrophe of this requirement
+
+#### Scenario: A value in a date format with no ISO 8601 form
+
+- **WHEN** the user copies serial 60 of the 1900 date system, a date whose format shows a fraction of a second that is not zero, a negative number that a date or time section shows, also with a sign, such as -0.25 in `[h]:mm;-[h]:mm`, or a negative number that a number or text section of a date format shows without its sign, such as -5 in `m/d/yyyy;@`
+- **THEN** the plain text on the clipboard is the number, such as `60`, `-0.25`, or `-5`, with the decimal separator of the number locale of the editor
+- **AND** a negative number with three decimals has no separator, such as `-1125E-3` for -1.125, so every number locale reads the same number
+- **AND** a hyphen in a label of the format, such as `"non-date "0`, is not a sign
+- **AND** a negative number that a number section shows with its sign, such as -1.125 in `dd/mm/yyyy;-0`, gives its shown text, `-1`, as a number format does
+
+#### Scenario: A value that a date format hides
+
+- **WHEN** the user copies a zero with the format `dd/mm/yyyy;;`, whose section for zeros is empty (ECMA-376 Part 1, 18.8.31)
+- **THEN** the text of that cell on the clipboard is empty, as with the format `0;;`, and a paste that uses the copied cells keeps the zero
+
+#### Scenario: A copied date with a time that the cell does not show
+
+- **WHEN** the user copies a cell that holds 5 December 2026 at 18:00 with a format that shows only the date, such as `dd/mm/yyyy` or `yyyy-mm-dd`
+- **THEN** the plain text on the clipboard is `2026-12-05 18:00`
+
+#### Scenario: A copied date in a cell with another order
+
+- **WHEN** the user copies a cell that holds 5 December 2026 or 30 December 2026 with built-in format 14, `dd/mm/yyyy`, or `mm/dd/yyyy`, and pastes the plain text into a cell with another of these formats, also in an editor with another number locale
+- **THEN** the plain text on the clipboard is `2026-12-05` or `2026-12-30`, and the target cell holds the same day
 
 #### Scenario: A text with a line break
 

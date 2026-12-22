@@ -137,6 +137,12 @@ export interface EditRoute {
   savesInHost(): boolean;
   /** Whether an input waits for its receipt, so the shown formula values can be out of date. */
   waiting(): boolean;
+  /**
+   * Whether a step sent now goes to the writer at once and acts on the last change that the editor
+   * shows. False offline, while the session connects, while an input waits, and after the session
+   * lost its access or its revision. The step can still be admitted then, and wait.
+   */
+  takesStepNow?(): boolean;
   /** The results that paint reads for the shown cells, or null. */
   useStoredValues(): boolean;
   /** Return a status key without scanning a worksheet or contacting the writer. */

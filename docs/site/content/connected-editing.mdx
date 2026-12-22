@@ -38,7 +38,7 @@ A pending notice means the editor has sent an edit or queued it for confirmation
 
 The editor confirms the sheet only when a matching view covers all its formulas. A partial view can show confirmed values without confirming other cells. A formula error in the view has a separate notice. After cancellation or a failed calculation, check the inputs and calculate again.
 
-Both adapters use the `status.connection` messages in the locale catalog. Supply the full and short messages together. The status strip shows the short message when another notice takes space. The messages for a failed calculation, an offline editor, lost access and a required reconnection always show in full. A screen reader receives the full message.
+Both adapters use the `status.connection` messages in the locale catalog. Supply the full and short messages together. The status strip shows the short message when another notice takes space. The messages for a failed calculation, an offline editor, lost access and a required reconnection come before the other notices and always show in full. A screen reader receives the full message.
 
 ### Calculate and save
 

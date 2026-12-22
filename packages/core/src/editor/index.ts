@@ -98,6 +98,7 @@ export {
 } from './editor-model.ts';
 export type { PasteBelowTable } from './paste-below-table.ts';
 export type { PivotNotice } from './pivot-feedback.ts';
+export type { FormulaReplacement } from './formula-replacement.ts';
 export type { PivotStaleReason } from '../store/index.ts';
 export {
   loadSubstituteFonts,

@@ -690,6 +690,7 @@ describe('the notice text and the status strip', () => {
     if (view.kind !== 'strip') throw new Error(view.kind);
     expect(view.notices.map((n) => n.id)).toEqual([
       'pasteBelowTable',
+      'formulaReplaced',
       'stale',
       'pivot',
       'protected',
@@ -697,7 +698,7 @@ describe('the notice text and the status strip', () => {
       'pastLimit',
       'viewWaits',
     ]);
-    const pivot = view.notices[2]!;
+    const pivot = view.notices[3]!;
     expect(pivot).toMatchObject({
       on: true,
       short: false,
@@ -705,11 +706,11 @@ describe('the notice text and the status strip', () => {
     });
     const waits = statusView(statusSlice(viewer.snapshot()), true, englishText);
     if (waits.kind !== 'strip') throw new Error(waits.kind);
-    expect(waits.notices[6]).toMatchObject({ on: true, short: true });
+    expect(waits.notices[7]).toMatchObject({ on: true, short: true });
     // With no pivot table, the notice is mounted with no text.
     viewer.setActiveSheet(DATA);
     const none = statusView(statusSlice(viewer.snapshot()), false, englishText);
     if (none.kind !== 'strip') throw new Error(none.kind);
-    expect(none.notices[2]).toMatchObject({ id: 'pivot', on: false, text: '' });
+    expect(none.notices[3]).toMatchObject({ id: 'pivot', on: false, text: '' });
   });
 });

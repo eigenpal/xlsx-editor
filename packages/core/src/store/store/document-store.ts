@@ -253,6 +253,8 @@ function referenceEditOf(ops: readonly WorkbookOp[]): ReferenceEdit | undefined 
 }
 
 interface HistoryEntry {
+  /** The identity of the entry: a move between the stacks keeps it (`historyDepth`). */
+  readonly id: object;
   /** The ops that undo the entry, in the order to apply them. */
   readonly inverse: readonly HistoryOp[];
   /** The charged bytes of what the entry holds now (`inverseCharge`, `undo`). */
@@ -597,13 +599,15 @@ export class WorkbookDocumentStore {
   }
 
   static {
-    // The depths for the connected editor, and the next steps for the notice of a paste, read
-    // through a module that no entry exports.
+    // The depths for the connected editor, the newest undo entry for the notice of a replaced
+    // formula, and the next steps for the notice of a paste, read through a module that no entry
+    // exports.
     setHistoryDepthReader(
       (store) => ({
         undo: store.#undo.length,
         redo: store.#redo.length,
         limit: HISTORY_LIMIT,
+        newest: store.#undo.at(-1)?.id,
       }),
       (store) => ({
         undo: store.#undo[store.#undo.length - 1]?.selectionAfter,
@@ -759,6 +763,7 @@ export class WorkbookDocumentStore {
     this.#countReferenceEdit(references);
     if (charge) {
       const entry: HistoryEntry = {
+        id: {},
         inverse: r.inverse,
         charge: charge.undo,
         ...meta,
@@ -838,8 +843,8 @@ export class WorkbookDocumentStore {
     // weight that the entry was admitted with. The limit never refuses a step: an entry that
     // holds more than that estimate and no longer fits is dropped, with the entries beyond it on
     // the stack that it would join, which no longer apply without it.
-    // It keeps its frozen selections and copies none: `selectionAfter` names the step on both
-    // stacks (`historySteps`).
+    // It keeps its identity (`historyDepth`) and its frozen selections, and copies none:
+    // `selectionAfter` names the step on both stacks (`historySteps`).
     const { inverse, charge: held, ...meta } = entry;
     // The moved entry holds its undo charge. Its other charges matter only for the redo of the
     // entry that created the shared string table (`#tableRedo`): only then the charge reads the

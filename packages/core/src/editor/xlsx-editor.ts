@@ -1,12 +1,9 @@
-// The workbook editor facade (tasks 6.4 and 7.2). It opens a workbook into a
-// `WorkbookDocumentStore`, holds the view state, and mounts the grid surface: a sticky stage that
-// paints the visible window into a canvas, with its cell texts as accessible rows. The adapters
-// render chrome from `snapshot()` and hold no state. Every edit is one store transaction with its
-// undo step; a refused edit returns its typed reason and shows it. DOM code resolves its document
-// and window from the host element at use time (`host-realm.ts`), also in a pop-out or an iframe.
+// The editor owns the workbook store, the view and the grid. Adapters render each snapshot.
+// Each edit makes one undo step or shows the reason for refusal. The host element gives the
+// document and window at use time, including in a separate window or a frame (host-realm.ts).
 
 import type { GridPoint, GridSelection } from '../contracts/index.ts';
-import { sheetIndex, workbookIndex, xmlPartOf } from '../store/index.ts';
+import { sheetIndex, workbookIndex, xmlPartOf, type StoreChange } from '../store/index.ts';
 import { EN_US, sameNumberLocale, type NumberLocale } from '../cascade/index.ts';
 import { mergedRanges, zoomProfile, type SheetLayout } from '../layout/index.ts';
 import { forgetLongTexts } from '../layout/cell-text.ts';
@@ -20,7 +17,7 @@ import { scrollViewToShow, viewStateOf } from './view-map.ts';
 import { bindSurface, layoutWindow, openingView, paintWindow } from './surface-render.ts';
 import type { SheetView } from './surface-render.ts';
 import { shownGeneralOf } from './decimal-selection.ts';
-import { GridPointer, type OpsChange } from './grid-pointer.ts';
+import { GridPointer } from './grid-pointer.ts';
 import { englishText } from './english.ts';
 import { followSheets, SheetCommands, sheetStepAnnouncement } from './sheet-commands.ts';
 import { WorkbookClipboard, type CopyResult, type PasteData } from './clipboard.ts';
@@ -225,7 +222,7 @@ export class Editor implements XlsxEditorInstance {
   readonly subscribe: XlsxEditorInstance['subscribe'] = this.events.subscribe;
   readonly on: XlsxEditorInstance['on'] = this.events.on;
 
-  // Without a translator, the English catalog, as DOCX Editor's core does (`createT(en)`).
+  // Use the English catalog when the host supplies no translator.
   private readonly t = (key: string, params?: Readonly<Record<string, string | number>>): string =>
     (this.options.translate ?? englishText)(key, params);
 
@@ -481,10 +478,11 @@ export class Editor implements XlsxEditorInstance {
   // ------------------------------------------------------------------ editing
 
   /** The store revision changed: follow it, and paint the new values. */
-  private onStoreChange(store: Opened['store'], change: OpsChange): void {
+  private onStoreChange(store: Opened['store'], change: StoreChange): void {
     const o = this.opened;
     if (!o || o.store !== store) return;
     this.live.storeChanging(() => this.selectionText(true, o));
+    o.replacements.follow(o.pkg, store, change);
     const index = workbookIndex(store.package);
     if (!index) return;
     // A sheet op or its undo moves sheets: each view and the shown sheet follow their sheet.

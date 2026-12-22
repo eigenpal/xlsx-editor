@@ -376,6 +376,12 @@ class ConnectedSession implements EditRoute, EditorConnection {
     return this.#current() && this.#controller.status().pending > 0;
   }
 
+  takesStepNow(): boolean {
+    if (!this.#current() || this.#mirror !== 'in-step') return false;
+    const { phase, pending } = this.#controller.status();
+    return phase === 'online' && pending === 0;
+  }
+
   useStoredValues(): boolean {
     return this.#mirror !== 'diverged' && this.#controller.status().calculation === 'stored';
   }

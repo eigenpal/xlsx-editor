@@ -76,7 +76,7 @@ describe('a paste that leaves data below a table', () => {
     expect(notice(v)).toBeNull();
     expect(paste(v, 3, 0, 'Plums\t4\nFigs\t6\n').ok).toBe(true);
     expect(notice(v)).toEqual(FRUIT);
-    const [first, stale] = strip(v).notices;
+    const [first, , stale] = strip(v).notices;
     expect(first).toMatchObject({
       id: 'pasteBelowTable',
       on: true,

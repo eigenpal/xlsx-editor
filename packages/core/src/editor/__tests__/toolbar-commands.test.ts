@@ -4,8 +4,6 @@
 // before the press, and every label and disabled reason is a key of the shared catalog.
 
 import { afterEach, describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
 import { Window } from 'happy-dom';
 import {
   buildXlsx,
@@ -41,24 +39,10 @@ import {
   type XlsxEditorInstance,
 } from '../index.ts';
 import { NUMBER_FORMAT_CHOICES } from '../number-format-commands.ts';
+import { FONTS } from './connected-mount.ts';
 import { flushEditor } from './flush-editor.ts';
-import type { FontSource } from '../../layout/index.ts';
 import { STRUCTURE_SUBJECT_KINDS } from '../../store/index.ts';
 import { NO_DECIMAL_STEPS } from '../decimal-selection.ts';
-
-const fontsDir = join(
-  dirname(Bun.resolveSync('@docx-editor.dev/fonts/package.json', import.meta.dir)),
-  'assets'
-);
-const FONTS: FontSource[] = [
-  {
-    family: 'Carlito',
-    bold: false,
-    italic: false,
-    bytes: new Uint8Array(readFileSync(join(fontsDir, 'Carlito-Regular.ttf'))),
-    origin: 'substitute',
-  },
-];
 
 /** The English catalog, with `{name}` parameters filled in. */
 function english(key: string, params?: Readonly<Record<string, string | number>>): string {
@@ -113,6 +97,7 @@ const readySnapshot = (): EditorSnapshot => ({
   partsPastLimit: [],
   pivotNotice: null,
   pasteBelowTable: null,
+  formulaReplacement: null,
   themeColors: [],
   sheets: [],
   activeSheet: 0,

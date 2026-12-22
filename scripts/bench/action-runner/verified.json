@@ -7598,7 +7598,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/load-steps.ts#readWorkbookForLoad:store.workbookIndex:1"
       },
-      "fingerprint": "a979f473ec0f3e7ba2d0890ca678f28a6ebfa3069748683b848c0349607aac7e",
+      "fingerprint": "cc1ae87d3d456a8a7bca4970d86e1bee33d5697caacf35cffebc54702cc40adf",
       "check": "reports.load.reports",
       "adapter": "core",
       "state": "active",
@@ -7611,7 +7611,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/load-steps.ts#readWorkbookForLoad:store.workbookIndex:1"
       },
-      "fingerprint": "a979f473ec0f3e7ba2d0890ca678f28a6ebfa3069748683b848c0349607aac7e",
+      "fingerprint": "cc1ae87d3d456a8a7bca4970d86e1bee33d5697caacf35cffebc54702cc40adf",
       "check": "reports.load.plain",
       "adapter": "core",
       "state": "active",
@@ -7624,7 +7624,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/load-steps.ts#readWorkbookForLoad:store.workbookIndex:1"
       },
-      "fingerprint": "a979f473ec0f3e7ba2d0890ca678f28a6ebfa3069748683b848c0349607aac7e",
+      "fingerprint": "cc1ae87d3d456a8a7bca4970d86e1bee33d5697caacf35cffebc54702cc40adf",
       "check": "reports.load.no-workbook",
       "adapter": "core",
       "state": "active",
@@ -8807,7 +8807,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/document-store.ts#WorkbookDocumentStore.transact:store.workbookIndex:1"
       },
-      "fingerprint": "e1ada0ee8f5d48aa0336c414295aa1a904de377e3bdf61e9c833959e16b63642",
+      "fingerprint": "2c46a9dbd3f6b80f0d17f047ac3a8e41f45486ed7236adccea79442767ee3d76",
       "check": "store.history.unknown-sheet",
       "adapter": "core",
       "state": "active",
@@ -8846,7 +8846,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/document-store.ts#WorkbookDocumentStore.transact:store.workbookIndex:1"
       },
-      "fingerprint": "e1ada0ee8f5d48aa0336c414295aa1a904de377e3bdf61e9c833959e16b63642",
+      "fingerprint": "2c46a9dbd3f6b80f0d17f047ac3a8e41f45486ed7236adccea79442767ee3d76",
       "check": "store.history.cell",
       "adapter": "core",
       "state": "active",
@@ -14059,7 +14059,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/xlsx-editor.ts#Editor.onStoreChange:store.workbookIndex:1"
       },
-      "fingerprint": "55f5ab6e4b8d8ef0bf4e77fcd6c5d273c960a153ff558961d993ec45e7e5101c",
+      "fingerprint": "4722b8bf8b8f843c6e0727a2d55d034ec9cd5009c15063d2a53fccc7c528731d",
       "check": "commands.core.store-change.sheet-shows",
       "adapter": "core",
       "state": "active",
@@ -28990,6 +28990,409 @@
       "inputDigest": "0f0a19719e2ff1081c51f055fcb65154111b54077a7cb7d6462f8a21a4ab4253",
       "expected": "row-start",
       "actual": "row-start"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#FormulaReplacements.follow:store.sheetIndex:1"
+      },
+      "fingerprint": "195462765aa83b52ffe282b39fa9bdda0cc9676841df3fd2a8d687f5426dae9e",
+      "check": "formula-replacement.edit.block",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "37442c41e0a5eea0a4a59c2ca13b6ac4f2cecb762b9bc57b7799c1d91a2c4596",
+      "expected": "v-bf614160a85427ffcc2eefeb312f526f80e5cebe",
+      "actual": "v-bf614160a85427ffcc2eefeb312f526f80e5cebe"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#FormulaReplacements.follow:store.sheetIndex:1"
+      },
+      "fingerprint": "195462765aa83b52ffe282b39fa9bdda0cc9676841df3fd2a8d687f5426dae9e",
+      "check": "formula-replacement.edit.one",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "f3d1d12dbb3f667205474987eaae4c4b0c4da9b01ebb5a83bbb79636e263658a",
+      "expected": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe",
+      "actual": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#FormulaReplacements.follow:store.sheetIndex:1"
+      },
+      "fingerprint": "195462765aa83b52ffe282b39fa9bdda0cc9676841df3fd2a8d687f5426dae9e",
+      "check": "formula-replacement.edit.total",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "a0530735af49b536089977d9f276716915d8e3f3eb0637132d32a9dcec722459",
+      "expected": "v-9ab766ff7695ca41b2590b5326b67a348214b151",
+      "actual": "v-9ab766ff7695ca41b2590b5326b67a348214b151"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#FormulaReplacements.follow:store.sheetIndex:1"
+      },
+      "fingerprint": "195462765aa83b52ffe282b39fa9bdda0cc9676841df3fd2a8d687f5426dae9e",
+      "check": "formula-replacement.redo.block",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "835d43be26d21fce6583338af518b33b43a6c6770f6522827c3176286e195cec",
+      "expected": "v-c9976f12bc822b3812ba7fdb2f65ec00bc2aa0d7",
+      "actual": "v-c9976f12bc822b3812ba7fdb2f65ec00bc2aa0d7"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#FormulaReplacements.follow:store.sheetIndex:1"
+      },
+      "fingerprint": "195462765aa83b52ffe282b39fa9bdda0cc9676841df3fd2a8d687f5426dae9e",
+      "check": "formula-replacement.redo.one",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8801b3f530f288c25771493065c815bcc443ab30999d0575b80868442f20dca8",
+      "expected": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe",
+      "actual": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#FormulaReplacements.follow:store.sheetIndex:2"
+      },
+      "fingerprint": "c05d1c093b6a26da63e3194af8aabca9736f20c9086314df6904bf96490e2d2a",
+      "check": "formula-replacement.edit.block",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "37442c41e0a5eea0a4a59c2ca13b6ac4f2cecb762b9bc57b7799c1d91a2c4596",
+      "expected": "v-bf614160a85427ffcc2eefeb312f526f80e5cebe",
+      "actual": "v-bf614160a85427ffcc2eefeb312f526f80e5cebe"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#FormulaReplacements.follow:store.sheetIndex:2"
+      },
+      "fingerprint": "c05d1c093b6a26da63e3194af8aabca9736f20c9086314df6904bf96490e2d2a",
+      "check": "formula-replacement.edit.one",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "f3d1d12dbb3f667205474987eaae4c4b0c4da9b01ebb5a83bbb79636e263658a",
+      "expected": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe",
+      "actual": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#FormulaReplacements.follow:store.sheetIndex:2"
+      },
+      "fingerprint": "c05d1c093b6a26da63e3194af8aabca9736f20c9086314df6904bf96490e2d2a",
+      "check": "formula-replacement.edit.total",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "a0530735af49b536089977d9f276716915d8e3f3eb0637132d32a9dcec722459",
+      "expected": "v-9ab766ff7695ca41b2590b5326b67a348214b151",
+      "actual": "v-9ab766ff7695ca41b2590b5326b67a348214b151"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#FormulaReplacements.follow:store.sheetIndex:2"
+      },
+      "fingerprint": "c05d1c093b6a26da63e3194af8aabca9736f20c9086314df6904bf96490e2d2a",
+      "check": "formula-replacement.redo.block",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "835d43be26d21fce6583338af518b33b43a6c6770f6522827c3176286e195cec",
+      "expected": "v-c9976f12bc822b3812ba7fdb2f65ec00bc2aa0d7",
+      "actual": "v-c9976f12bc822b3812ba7fdb2f65ec00bc2aa0d7"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#FormulaReplacements.follow:store.sheetIndex:2"
+      },
+      "fingerprint": "c05d1c093b6a26da63e3194af8aabca9736f20c9086314df6904bf96490e2d2a",
+      "check": "formula-replacement.redo.one",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8801b3f530f288c25771493065c815bcc443ab30999d0575b80868442f20dca8",
+      "expected": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe",
+      "actual": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#FormulaReplacements.follow:store.workbookIndex:1"
+      },
+      "fingerprint": "be20da37593cd6c0d4aaceb1210dd6726c69de782a55493150c675fc088e91f5",
+      "check": "formula-replacement.edit.block",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "37442c41e0a5eea0a4a59c2ca13b6ac4f2cecb762b9bc57b7799c1d91a2c4596",
+      "expected": "v-bf614160a85427ffcc2eefeb312f526f80e5cebe",
+      "actual": "v-bf614160a85427ffcc2eefeb312f526f80e5cebe"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#FormulaReplacements.follow:store.workbookIndex:1"
+      },
+      "fingerprint": "be20da37593cd6c0d4aaceb1210dd6726c69de782a55493150c675fc088e91f5",
+      "check": "formula-replacement.edit.one",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "f3d1d12dbb3f667205474987eaae4c4b0c4da9b01ebb5a83bbb79636e263658a",
+      "expected": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe",
+      "actual": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#FormulaReplacements.follow:store.workbookIndex:1"
+      },
+      "fingerprint": "be20da37593cd6c0d4aaceb1210dd6726c69de782a55493150c675fc088e91f5",
+      "check": "formula-replacement.edit.total",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "a0530735af49b536089977d9f276716915d8e3f3eb0637132d32a9dcec722459",
+      "expected": "v-9ab766ff7695ca41b2590b5326b67a348214b151",
+      "actual": "v-9ab766ff7695ca41b2590b5326b67a348214b151"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#replacedAgain:store.sheetIndex:1"
+      },
+      "fingerprint": "d88f68ec155571886e887774b4b21342a2c81996f8352017da8a695bbc0d8324",
+      "check": "formula-replacement.redo.block",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "835d43be26d21fce6583338af518b33b43a6c6770f6522827c3176286e195cec",
+      "expected": "v-c9976f12bc822b3812ba7fdb2f65ec00bc2aa0d7",
+      "actual": "v-c9976f12bc822b3812ba7fdb2f65ec00bc2aa0d7"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#replacedAgain:store.sheetIndex:1"
+      },
+      "fingerprint": "d88f68ec155571886e887774b4b21342a2c81996f8352017da8a695bbc0d8324",
+      "check": "formula-replacement.redo.one",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8801b3f530f288c25771493065c815bcc443ab30999d0575b80868442f20dca8",
+      "expected": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe",
+      "actual": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#replacedBy:store.sheetIndex:1"
+      },
+      "fingerprint": "ea68e2ffa9fab0d25351130f23e9819af5a425dce19634e006ce96b49ebffcef",
+      "check": "formula-replacement.edit.block",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "37442c41e0a5eea0a4a59c2ca13b6ac4f2cecb762b9bc57b7799c1d91a2c4596",
+      "expected": "v-bf614160a85427ffcc2eefeb312f526f80e5cebe",
+      "actual": "v-bf614160a85427ffcc2eefeb312f526f80e5cebe"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#replacedBy:store.sheetIndex:1"
+      },
+      "fingerprint": "ea68e2ffa9fab0d25351130f23e9819af5a425dce19634e006ce96b49ebffcef",
+      "check": "formula-replacement.edit.one",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "f3d1d12dbb3f667205474987eaae4c4b0c4da9b01ebb5a83bbb79636e263658a",
+      "expected": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe",
+      "actual": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#replacedBy:store.sheetIndex:1"
+      },
+      "fingerprint": "ea68e2ffa9fab0d25351130f23e9819af5a425dce19634e006ce96b49ebffcef",
+      "check": "formula-replacement.edit.total",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "a0530735af49b536089977d9f276716915d8e3f3eb0637132d32a9dcec722459",
+      "expected": "v-9ab766ff7695ca41b2590b5326b67a348214b151",
+      "actual": "v-9ab766ff7695ca41b2590b5326b67a348214b151"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#replacedBy:store.workbookIndex:1"
+      },
+      "fingerprint": "20b50606ce8a3345ca9cb67b984cb30afd12464a0fe196207b6c1c371057ef54",
+      "check": "formula-replacement.edit.block",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "37442c41e0a5eea0a4a59c2ca13b6ac4f2cecb762b9bc57b7799c1d91a2c4596",
+      "expected": "v-bf614160a85427ffcc2eefeb312f526f80e5cebe",
+      "actual": "v-bf614160a85427ffcc2eefeb312f526f80e5cebe"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#replacedBy:store.workbookIndex:1"
+      },
+      "fingerprint": "20b50606ce8a3345ca9cb67b984cb30afd12464a0fe196207b6c1c371057ef54",
+      "check": "formula-replacement.edit.one",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "f3d1d12dbb3f667205474987eaae4c4b0c4da9b01ebb5a83bbb79636e263658a",
+      "expected": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe",
+      "actual": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#replacedBy:store.workbookIndex:1"
+      },
+      "fingerprint": "20b50606ce8a3345ca9cb67b984cb30afd12464a0fe196207b6c1c371057ef54",
+      "check": "formula-replacement.edit.total",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "a0530735af49b536089977d9f276716915d8e3f3eb0637132d32a9dcec722459",
+      "expected": "v-9ab766ff7695ca41b2590b5326b67a348214b151",
+      "actual": "v-9ab766ff7695ca41b2590b5326b67a348214b151"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#replacedIn:store.sheetIndex:1"
+      },
+      "fingerprint": "bae87eae60a7440d66b5df010563d30474fe762dfb5b24a86ff264c4ed98edfd",
+      "check": "formula-replacement.edit.block",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "37442c41e0a5eea0a4a59c2ca13b6ac4f2cecb762b9bc57b7799c1d91a2c4596",
+      "expected": "v-bf614160a85427ffcc2eefeb312f526f80e5cebe",
+      "actual": "v-bf614160a85427ffcc2eefeb312f526f80e5cebe"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#replacedIn:store.sheetIndex:1"
+      },
+      "fingerprint": "bae87eae60a7440d66b5df010563d30474fe762dfb5b24a86ff264c4ed98edfd",
+      "check": "formula-replacement.edit.one",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "f3d1d12dbb3f667205474987eaae4c4b0c4da9b01ebb5a83bbb79636e263658a",
+      "expected": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe",
+      "actual": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#replacedIn:store.sheetIndex:1"
+      },
+      "fingerprint": "bae87eae60a7440d66b5df010563d30474fe762dfb5b24a86ff264c4ed98edfd",
+      "check": "formula-replacement.edit.total",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "a0530735af49b536089977d9f276716915d8e3f3eb0637132d32a9dcec722459",
+      "expected": "v-9ab766ff7695ca41b2590b5326b67a348214b151",
+      "actual": "v-9ab766ff7695ca41b2590b5326b67a348214b151"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#replacedIn:store.sheetIndex:1"
+      },
+      "fingerprint": "bae87eae60a7440d66b5df010563d30474fe762dfb5b24a86ff264c4ed98edfd",
+      "check": "formula-replacement.redo.block",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "835d43be26d21fce6583338af518b33b43a6c6770f6522827c3176286e195cec",
+      "expected": "v-c9976f12bc822b3812ba7fdb2f65ec00bc2aa0d7",
+      "actual": "v-c9976f12bc822b3812ba7fdb2f65ec00bc2aa0d7"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#replacedIn:store.sheetIndex:1"
+      },
+      "fingerprint": "bae87eae60a7440d66b5df010563d30474fe762dfb5b24a86ff264c4ed98edfd",
+      "check": "formula-replacement.redo.one",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8801b3f530f288c25771493065c815bcc443ab30999d0575b80868442f20dca8",
+      "expected": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe",
+      "actual": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#replacedIn:store.sheetIndex:2"
+      },
+      "fingerprint": "bae87eae60a7440d66b5df010563d30474fe762dfb5b24a86ff264c4ed98edfd",
+      "check": "formula-replacement.edit.block",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "37442c41e0a5eea0a4a59c2ca13b6ac4f2cecb762b9bc57b7799c1d91a2c4596",
+      "expected": "v-bf614160a85427ffcc2eefeb312f526f80e5cebe",
+      "actual": "v-bf614160a85427ffcc2eefeb312f526f80e5cebe"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#replacedIn:store.sheetIndex:2"
+      },
+      "fingerprint": "bae87eae60a7440d66b5df010563d30474fe762dfb5b24a86ff264c4ed98edfd",
+      "check": "formula-replacement.edit.one",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "f3d1d12dbb3f667205474987eaae4c4b0c4da9b01ebb5a83bbb79636e263658a",
+      "expected": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe",
+      "actual": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#replacedIn:store.sheetIndex:2"
+      },
+      "fingerprint": "bae87eae60a7440d66b5df010563d30474fe762dfb5b24a86ff264c4ed98edfd",
+      "check": "formula-replacement.edit.total",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "a0530735af49b536089977d9f276716915d8e3f3eb0637132d32a9dcec722459",
+      "expected": "v-9ab766ff7695ca41b2590b5326b67a348214b151",
+      "actual": "v-9ab766ff7695ca41b2590b5326b67a348214b151"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#replacedIn:store.sheetIndex:2"
+      },
+      "fingerprint": "bae87eae60a7440d66b5df010563d30474fe762dfb5b24a86ff264c4ed98edfd",
+      "check": "formula-replacement.redo.block",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "835d43be26d21fce6583338af518b33b43a6c6770f6522827c3176286e195cec",
+      "expected": "v-c9976f12bc822b3812ba7fdb2f65ec00bc2aa0d7",
+      "actual": "v-c9976f12bc822b3812ba7fdb2f65ec00bc2aa0d7"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-replacement.ts#replacedIn:store.sheetIndex:2"
+      },
+      "fingerprint": "bae87eae60a7440d66b5df010563d30474fe762dfb5b24a86ff264c4ed98edfd",
+      "check": "formula-replacement.redo.one",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8801b3f530f288c25771493065c815bcc443ab30999d0575b80868442f20dca8",
+      "expected": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe",
+      "actual": "v-4dbce34a922a8a76e85bf3274547d77ea9fef7fe"
     }
   ]
 }

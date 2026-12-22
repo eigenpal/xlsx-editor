@@ -13,6 +13,7 @@ import {
   type ToolbarHost,
 } from './toolbar-commands.ts';
 import { pasteBelowTableText } from './paste-below-table.ts';
+import { formulaReplacementText } from './formula-replacement.ts';
 import { pivotNoticeText } from './pivot-feedback.ts';
 
 /** Whether two slices hold the same values, key by key. @internal */
@@ -46,6 +47,11 @@ export const statusSlice = (s: EditorSnapshot) => ({
   pivotCount: s.pivotNotice?.count ?? 0,
   pivotReason: s.pivotNotice?.reason ?? null,
   pivotOtherStale: s.pivotNotice?.otherStale ?? 0,
+  // The fields of the replaced formulas, for the same reason.
+  replacedCount: s.formulaReplacement?.count ?? 0,
+  replacedRef: s.formulaReplacement?.ref ?? '',
+  replacedColumn: s.formulaReplacement?.column ?? '',
+  replacedCanUndo: s.formulaReplacement?.canUndo ?? false,
   protected: s.protection !== null,
   conditionalHidden: s.conditionalHidden,
 });
@@ -281,6 +287,7 @@ export interface StatusNotice {
   readonly id:
     | 'connection'
     | 'pasteBelowTable'
+    | 'formulaReplaced'
     | 'stale'
     | 'pivot'
     | 'protected'
@@ -290,6 +297,11 @@ export interface StatusNotice {
   readonly on: boolean;
   readonly short: boolean;
   readonly text: string;
+  /**
+   * The sentences of `text`, when a sentence can come or go while the notice stays on, else
+   * undefined. The live node then announces only the sentence that comes.
+   */
+  readonly sentences?: readonly string[];
   readonly brief: string;
 }
 
@@ -372,14 +384,27 @@ export function statusView(
         )
       : null;
     const pasted = snap.pasteBelowTable ? pasteBelowTableText(snap.pasteBelowTable, t) : null;
+    const replaced =
+      snap.replacedCount > 0
+        ? formulaReplacementText(
+            {
+              count: snap.replacedCount,
+              ref: snap.replacedRef,
+              column: snap.replacedColumn,
+              canUndo: snap.replacedCanUndo,
+            },
+            t
+          )
+        : null;
     const connection = snap.connectionNotice;
     const recovery = RECOVERY_NOTICES.has(connection);
     // A connection warning cannot replace a warning about stored values still on screen.
     const stale = snap.stale && (!connection || !snap.resultsWithheld);
     const shown = [
       refusal !== null,
-      // The result of the command that just ran comes before the states of the sheet.
+      // The results of the command that just ran come before the states of the sheet.
       pasted !== null,
+      replaced !== null,
       stale || !!connection,
       pivot !== null,
       snap.protected,
@@ -398,44 +423,53 @@ export function statusView(
         brief: pasted?.brief ?? '',
       },
       {
+        id: 'formulaReplaced',
+        tone: 'info',
+        on: replaced !== null,
+        short: before(2) || recovery,
+        text: replaced?.sentences.join(' ') ?? '',
+        sentences: replaced?.sentences ?? [],
+        brief: replaced?.brief ?? '',
+      },
+      {
         id: 'stale',
         on: stale,
-        short: before(2) || !!connection,
+        short: before(3) || !!connection,
         text: t(snap.resultsWithheld ? 'status.staleShort' : 'status.stale'),
         brief: t('status.staleShort'),
       },
       {
         id: 'pivot',
         on: pivot !== null,
-        short: before(3),
+        short: before(4),
         text: pivot?.text ?? '',
         brief: pivot?.brief ?? '',
       },
       {
         id: 'protected',
         on: snap.protected,
-        short: before(4),
+        short: before(5),
         text: t('status.protected'),
         brief: t('status.protectedShort'),
       },
       {
         id: 'conditionalHidden',
         on: snap.conditionalHidden,
-        short: before(5),
+        short: before(6),
         text: t('status.conditionalHidden'),
         brief: t('status.conditionalHiddenShort'),
       },
       {
         id: 'pastLimit',
         on: pastLimit,
-        short: before(6),
+        short: before(7),
         text: pastLimitText(snap.partsPastLimit, t),
         brief: t('status.pastLimit.short'),
       },
       {
         id: 'viewWaits',
         on: modeWaits,
-        short: before(7),
+        short: before(8),
         text: t('status.viewWaits'),
         brief: t('status.viewWaitsShort'),
       },
@@ -445,7 +479,7 @@ export function statusView(
       notices.unshift({
         id: 'connection',
         on: !!connection,
-        short: before(2) && !recovery,
+        short: before(3) && !recovery,
         text: connection ? t(`status.connection.${connection}.text`) : '',
         brief: connection ? t(`status.connection.${connection}.short`) : '',
         tone: connection && noticeTone(connection),

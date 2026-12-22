@@ -11,7 +11,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // not touch. Every result is supplied: no evaluator runs.
 import { describe, expect, test } from 'bun:test';
 import { DEFAULT_ZIP_LIMITS, readZip } from '@eigenpal/ooxml-core';
-import { buildXlsx, row } from '../../../../../scripts/fixtures/builder.ts';
+import { buildXlsx, c, row } from '../../../../../scripts/fixtures/builder.ts';
 import { readStoredPage, type ReadCell } from '../../workbook-source/read-pages';
 import { openWorkbookSnapshot, type WorkbookSnapshot } from '../../workbook-source/snapshot';
 import type { SuppliedResult } from '../../workbook-results/types';
@@ -21,6 +21,7 @@ import {
   ledgerOf,
   quantityBook,
   totals,
+  undo,
   valuesBook,
   writerOf,
 } from '../../workbook-results/__tests__/results-fixtures';
@@ -477,5 +478,77 @@ describe('the pin and the live store', () => {
     });
     ledger.lease(10, false);
     expect(saveWorkbookCopy(w, ledger, plain)).toMatchObject({ ok: false });
+  });
+});
+
+describe('typed text that no cell names', () => {
+  const MARKER = 'synthetic-marker-7f3a';
+  const FORMULA = '<c r="B1"><f>A1*2</f><v>0</v></c>';
+  /** `A5` holds the first of three shared strings, and no cell names the third. */
+  const book = (cells: readonly string[] = []) =>
+    buildXlsx({
+      sheets: [
+        {
+          name: 'Inputs',
+          rows: row(1, [c('A1', 2), ...cells]) + row(5, [c('A5', 0, { t: 's' })]),
+        },
+      ],
+      strings: ['previous', 'other'],
+      rawStrings: ['<si><r><t>unused in the file</t></r></si>'],
+    });
+  const typed = (value: string) => ({ type: 'string', value }) as const;
+  const strings = (bytes: Uint8Array) => part(bytes, '/xl/sharedStrings.xml')!;
+  const count = (bytes: Uint8Array) => strings(bytes).match(/<si>/g)!.length;
+
+  /** Text typed over `A5` and undone, text typed twice in `A6`, and an edit of a number. */
+  function session(bytes: Uint8Array) {
+    const w = writerOf(bytes);
+    const ledger = ledgerOf(w);
+    edit(w, 'A5', typed(MARKER));
+    undo(w);
+    edit(w, 'A6', typed(`${MARKER}-again`));
+    edit(w, 'A6', typed('final'));
+    edit(w, 'A3', four);
+    ledger.observe(w.view()!);
+    return { w, ledger };
+  }
+
+  function check(bytes: Uint8Array) {
+    expect(strings(bytes)).not.toContain(MARKER);
+    expect(strings(bytes)).toContain('unused in the file');
+    expect(strings(bytes)).toContain(`uniqueCount="${count(bytes)}"`);
+    const { cells } = reopen(bytes);
+    expect(values(cells(0, 4, 0, 0))).toEqual([{ kind: 'string', value: 'previous' }]);
+    expect(values(cells(0, 5, 0, 0))).toEqual([{ kind: 'string', value: 'final' }]);
+  }
+
+  test('is not in the checkpoint or in a save with no formula', () => {
+    const { w, ledger } = session(book());
+    check(w.checkpoint()!.bytes);
+    const r = saved(saveWorkbookCopy(w, ledger, plain));
+    expect(r).toMatchObject({ caches: 'none', revision: w.revision });
+    check(r.bytes);
+    // A save changes nothing in the session: the same revision gives the same file.
+    expect(saved(saveWorkbookCopy(w, ledger, plain)).bytes).toEqual(r.bytes);
+  });
+
+  test('is not in a save with calculated or kept results', () => {
+    const { w, ledger } = session(book([FORMULA]));
+    check(saved(saveWorkbookCopy(w, ledger, stale)).bytes);
+    calculate(ledger, [
+      { sheet: 'Inputs', row: 0, col: 1, formula: 'A1*2', result: { kind: 'number', value: 4 } },
+    ]);
+    const r = saved(saveWorkbookCopy(w, ledger, plain));
+    expect(r).toMatchObject({ caches: 'current', written: 1, revision: w.revision });
+    check(r.bytes);
+  });
+
+  test('is not in the save of a writer that opens the checkpoint', () => {
+    const { w } = session(book());
+    const again = writerOf(w.checkpoint()!.bytes);
+    edit(again, 'A7', typed(`${MARKER}-later`));
+    undo(again);
+    edit(again, 'A3', { type: 'number', value: 5 });
+    check(again.checkpoint()!.bytes);
   });
 });

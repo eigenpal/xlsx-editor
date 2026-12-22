@@ -912,11 +912,12 @@ export const supportFeatures: readonly SupportFeature[] = [
     category: 'save',
     status: 'supported',
     notes:
-      'A save keeps unknown parts and elements. A text edit preserves shared string indexes across ignorable elements. The editor refuses text entries that require an ambiguous index. Macros and embedded objects stay inert. A diagram keeps its four parts and its fallback drawing.',
+      'A save keeps unknown parts and elements. A text edit preserves shared string indexes across ignorable elements. The editor refuses text entries that require an ambiguous index. A save leaves out typed text that no cell uses after an undo, an overwrite or a clear. It keeps every shared string item of the opened file, also an item that no cell uses. A stored formula result can still hold removed text until a calculation replaces it. Macros and embedded objects stay inert. A diagram keeps its four parts and its fallback drawing.',
     evidence: {
       saveVerified: ['preserved-parts', 'drawing-diagram'],
       tests: [
         `${CORE}/store/__tests__/shared-string-order.test.ts`,
+        `${CORE}/store/__tests__/unused-strings-save.test.ts`,
         `${CORE}/store/__tests__/preserved-content.test.ts`,
         `${CORE}/store/__tests__/cell-children.test.ts`,
         `${CORE}/store/__tests__/package-read.test.ts`,

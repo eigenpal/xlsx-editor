@@ -1,6 +1,7 @@
 // The shared string table for the store ops (design D2): reuse an item with the same text, or
 // append one; create the table, its relationship, and its content type when the workbook has
-// none. Existing items are never removed or reordered.
+// none. Existing items are never removed or reordered. The save copy leaves out the text of an
+// item that a store op appended and no cell names (`withoutUnusedStrings`).
 //
 // The table is `x:sst` (`CT_Sst`, sml.xsd; ECMA-376 Part 1, 18.4.9), a sequence of `x:si` items
 // (`CT_Rst`, 18.4.8). An item holds one `x:t` (`ST_Xstring`, 18.4.12), or `x:r` runs (`CT_RElt`,
@@ -51,8 +52,9 @@ export function plainText(si: Element): string | undefined {
 
 /**
  * What an append needs to know about one revision of the table part: its text index
- * (`shared-string-text-index.ts`), the child position where new items go, and whether every
- * child of the root is an `x:si`. A record holds no part and no earlier record.
+ * (`shared-string-text-index.ts`), the child position where new items go, whether every child of
+ * the root is an `x:si`, and how many items came with the package. A record holds no part and no
+ * earlier record.
  */
 interface TableRevision {
   readonly text: TextIndexRevision;
@@ -60,6 +62,12 @@ interface TableRevision {
   readonly insertAt: number;
   /** Every child of `x:sst` is an `x:si`, so the child list is the item list. */
   readonly itemsOnly: boolean;
+  /**
+   * The items that the package held before the first append. The items from this index on were
+   * appended by store ops, one after another, and end at `insertAt`. A part that no append made
+   * has no such item, so a save keeps every item of an opened file.
+   */
+  readonly opened: number;
 }
 
 const revisions = new WeakMap<XmlPart, TableRevision>();
@@ -87,6 +95,7 @@ function tableRevision(part: XmlPart): TableRevision | undefined {
     text: TextIndexRevision.empty().append(texts),
     insertAt: order.insertAt,
     itemsOnly: order.count === kids.length,
+    opened: order.count,
   };
   revisions.set(part, rev);
   return rev;
@@ -103,7 +112,8 @@ export function sharedStringTextIndexForTest(part: XmlPart): TextIndexRevision |
 /**
  * The index of a shared string with this text, appending one when none exists. A shared
  * string table that does not exist is created with its relationship and content type.
- * Existing items are never removed or reordered: saving never compacts the table (design D2).
+ * Existing items are never removed or reordered, so undo and redo find each item at its index
+ * (design D2).
  */
 export function sharedStringIndex(
   pkg: XlsxPackage,
@@ -207,6 +217,7 @@ export function sharedStringIndices(
     text: rev.text.append(addedTexts),
     insertAt: at + added.length,
     itemsOnly: rev.itemsOnly,
+    opened: rev.opened,
   });
   // The item list of the new revision: the child list when every child is an `x:si`, else the
   // filtered array of this pass.
@@ -219,6 +230,53 @@ export function sharedStringIndices(
     pkg: withPart(next, { kind: 'xml', partName: newPart.partName, xml: newPart }),
     indices,
   };
+}
+
+/** The items that store ops appended to a revision of the table (`appendedStrings`). */
+export interface AppendedStrings {
+  /** The index of the first appended item: the `x:v` of a cell of `t="s"` that names it. */
+  readonly first: number;
+  readonly count: number;
+}
+
+/**
+ * The items of `part` that store ops appended since the package was read, or undefined when there
+ * are none. They are the last items of the table.
+ */
+export function appendedStrings(part: XmlPart): AppendedStrings | undefined {
+  const rev = revisions.get(part);
+  if (!rev || rev.text.count === rev.opened) return undefined;
+  return { first: rev.opened, count: rev.text.count - rev.opened };
+}
+
+/**
+ * The table for a save, without the text of each appended item that no cell names: text that an
+ * undo, an overwrite or a clear removed from the workbook. `used[k]` is not 0 when a cell names
+ * the appended item `k`. Unused items at the end of the table are left out. An unused item before
+ * a used one becomes an `x:si` with an empty `x:t` (`CT_Rst`, ECMA-376 Part 1, 18.4.8), so every
+ * index that a cell stores (`x:v` of `t="s"`, `ST_CellType`, 18.18.11) names the same item as
+ * before. Every other child of `x:sst` (`CT_Sst`, 18.4.9) stays the same node. The same part when
+ * every appended item is used. `part` does not change: undo and redo still need its items.
+ */
+export function withoutUnusedStrings(
+  part: XmlPart,
+  { count }: AppendedStrings,
+  used: Uint8Array
+): XmlPart {
+  let kept = count;
+  while (kept > 0 && !used[kept - 1]) kept -= 1;
+  if (kept === count && !used.includes(0)) return part;
+  // Appends go to `insertAt`, one after another, so the appended items are the children before it.
+  const end = revisions.get(part)!.insertAt;
+  const at = end - count;
+  const ids = new IdSource(part);
+  const kids = part.root.children;
+  const children: Node[] = kids.slice(0, at + kept);
+  for (let k = 0; k < kept; k += 1)
+    if (!used[k])
+      children[at + k] = smlElement(ids, 'si', 'sst', [], [smlElement(ids, 't', 'stringItem')]);
+  for (let k = end; k < kids.length; k += 1) children.push(kids[k]!);
+  return { ...part, root: { ...part.root, children }, nextId: ids.next };
 }
 
 /** Add an empty shared string table, its workbook relationship, and its content type. */

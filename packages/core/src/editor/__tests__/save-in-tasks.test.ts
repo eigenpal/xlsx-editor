@@ -114,6 +114,23 @@ describe('saveInTasks', () => {
     expect(strings(viewer.save()!).join()).toContain('after');
   });
 
+  test('text that an undo or an overwrite removed is in neither save', async () => {
+    const viewer = await opened();
+    expect(viewer.enterValue('kept', { row: 1, col: 0 }).ok).toBe(true);
+    expect(viewer.enterValue('undone', { row: 1, col: 0 }).ok).toBe(true);
+    viewer.undo();
+    expect(viewer.enterValue('replaced', { row: 2, col: 0 }).ok).toBe(true);
+    expect(viewer.enterValue('final', { row: 2, col: 0 }).ok).toBe(true);
+    expect(viewer.enterValue('5', { row: 3, col: 0 }).ok).toBe(true);
+    const saved = await viewer.saveInTasks();
+    expect(saved?.bytes).toEqual(viewer.save()!);
+    const text = strings(saved!.bytes).join();
+    expect(text).toContain('kept');
+    expect(text).toContain('final');
+    expect(text).not.toContain('undone');
+    expect(text).not.toContain('replaced');
+  });
+
   test('an open cell edit commits at the call, and its revision is in the result', async () => {
     const viewer = await opened();
     expect(viewer.beginEdit('typed', 'enter').ok).toBe(true);

@@ -597,12 +597,19 @@ export class WorkbookDocumentStore {
   }
 
   static {
-    // The depths for the connected editor, read through a module that no entry exports.
-    setHistoryDepthReader((store) => ({
-      undo: store.#undo.length,
-      redo: store.#redo.length,
-      limit: HISTORY_LIMIT,
-    }));
+    // The depths for the connected editor, and the next steps for the notice of a paste, read
+    // through a module that no entry exports.
+    setHistoryDepthReader(
+      (store) => ({
+        undo: store.#undo.length,
+        redo: store.#redo.length,
+        limit: HISTORY_LIMIT,
+      }),
+      (store) => ({
+        undo: store.#undo[store.#undo.length - 1]?.selectionAfter,
+        redo: store.#redo[store.#redo.length - 1]?.selectionAfter,
+      })
+    );
   }
 
   get canUndo(): boolean {
@@ -831,11 +838,9 @@ export class WorkbookDocumentStore {
     // weight that the entry was admitted with. The limit never refuses a step: an entry that
     // holds more than that estimate and no longer fits is dropped, with the entries beyond it on
     // the stack that it would join, which no longer apply without it.
-    const meta = {
-      ...(entry.references ? { references: entry.references } : {}),
-      ...(entry.label ? { label: entry.label } : {}),
-      ...selectionsOf(entry),
-    };
+    // It keeps its frozen selections and copies none: `selectionAfter` names the step on both
+    // stacks (`historySteps`).
+    const { inverse, charge: held, ...meta } = entry;
     // The moved entry holds its undo charge. Its other charges matter only for the redo of the
     // entry that created the shared string table (`#tableRedo`): only then the charge reads the
     // redo walk too.
@@ -843,7 +848,7 @@ export class WorkbookDocumentStore {
     const full = table ? movedCharge(inverseCharge(r.inverse, r.pkg, meta)) : undefined;
     const charge = full ?? movedCharge(inverseCharge(r.inverse, r.pkg, meta, true));
     from.pop();
-    this.#historyBytes -= entry.charge;
+    this.#historyBytes -= held;
     if (charge.undo > this.#historyByteLimit) {
       const dropped = to.length + 1;
       for (const e of to) this.#historyBytes -= e.charge;
@@ -868,7 +873,7 @@ export class WorkbookDocumentStore {
       return { ok: true, revision: this.#revision };
     }
     this.#countReferenceEdit(entry.references);
-    return this.#publish(r.pkg, origin, r.parts, [...entry.inverse, ...r.effects], entry.label);
+    return this.#publish(r.pkg, origin, r.parts, [...inverse, ...r.effects], entry.label);
   }
 
   /**

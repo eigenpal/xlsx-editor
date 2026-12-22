@@ -991,6 +991,8 @@
   padding: 5px 12px;
   line-height: 18px;
   white-space: normal;
+  /* A name from the file, such as a table name, can be long and hold no space. */
+  overflow-wrap: anywhere;
 }
 .xlsx-refusal ~ .xlsx-notice:not(:empty) {
   border-top: 1px solid var(--doc-border);
@@ -1015,6 +1017,10 @@
 .xlsx-notice:not(:empty) ~ .xlsx-notice:not(:empty) {
   flex: 0 0 auto;
   border-inline-start: 1px solid var(--doc-border);
+}
+/* A full text after another notice shrinks to the strip, so it wraps instead of being cut. */
+.xlsx-notice:not(:empty) ~ .xlsx-notice:not(:empty):not([data-short]) {
+  flex-shrink: 1;
 }
 /* The stale notice is a status node that stays mounted; empty, it takes no room. */
 .xlsx-notice:empty {

@@ -34,7 +34,7 @@ async function session(bytes = book) {
     expect(snap.connectionNotice).toBe(code);
     const strip = statusView(statusSlice(snap), false, (key) => 'local:' + key);
     if (strip.kind !== 'strip') throw Error('missing status');
-    const first = strip.notices[0]!;
+    const first = strip.notices.find((n) => n.id === (code ? 'connection' : 'stale'))!;
     if (!code) {
       expect(first.on).toBe(snap.stale);
       expect(first.tone).toBeUndefined();

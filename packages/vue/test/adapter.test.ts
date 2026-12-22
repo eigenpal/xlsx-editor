@@ -125,10 +125,14 @@ describe('XlsxEditor', () => {
 
   test('a value edit in a workbook with a formula shows the stale notice', async () => {
     const { view, viewer } = await open();
-    const notice = () => view.container.querySelector('.xlsx-notice');
-    // The status node is mounted before the notice, so its text is announced when it arrives.
-    expect(notice()?.getAttribute('role')).toBe('status');
-    expect(notice()?.textContent).toBe('');
+    const nodes = [...view.container.querySelectorAll('.xlsx-notice')];
+    // The status nodes are mounted before a notice, so its text is announced when it arrives.
+    expect(nodes.length).toBeGreaterThan(0);
+    for (const node of nodes) {
+      expect(node.getAttribute('role')).toBe('status');
+      expect(node.textContent).toBe('');
+    }
+    const notice = () => nodes.find((n) => n.textContent !== '');
     viewer.enterValue('7');
     await waitFor(() =>
       expect(notice()?.textContent).toContain('Formula results can be out of date')
@@ -149,7 +153,9 @@ describe('XlsxEditor', () => {
     viewer.beginEdit('=SUM(', 'enter');
     viewer.commitEdit();
     await waitFor(() => expect(strip.querySelector('.xlsx-refusal')).not.toBeNull());
-    const notice = strip.querySelector('.xlsx-notice') as HTMLElement;
+    const notice = [...strip.querySelectorAll<HTMLElement>('.xlsx-notice')].find(
+      (n) => n.textContent !== ''
+    )!;
     expect(notice.hasAttribute('data-short')).toBe(true);
     expect(notice.querySelector('.xlsx-notice-brief')!.textContent).toBe(
       'Formula results can be out of date.'

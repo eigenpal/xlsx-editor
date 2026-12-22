@@ -56,6 +56,23 @@ export const TABLE_FEATURES: readonly SupportFeature[] = [
     },
   },
   {
+    id: 'viewer.paste-below-table-notice',
+    name: 'Notice for data pasted below a table',
+    category: 'viewer',
+    status: 'supported',
+    notes:
+      'A paste never changes the range of a table (`x:table/@ref`). When pasted text or copied cells leave data below a table, a notice in the status strip names the table and its range. The data must join the table: each cell above it in its column holds data, from this paste or an earlier one. The paste itself stays as the user made it. Empty cells, data outside the columns of the table, and data inside another table give no notice. One paste reads at most 4,096 cells between the table and the pasted data. In a connected editor, the notice shows after the receipt, and never for a refused or cancelled paste. The notice ends at the next change of the workbook, and a redo of the paste gives it again, also after several undo and redo steps. Typed data below a table gives no notice.',
+    docsLink: '/docs/table-editing',
+    evidence: {
+      tests: [
+        `${CORE}/editor/__tests__/paste-below-table.test.ts`,
+        `${CORE}/editor/__tests__/paste-below-table-connected.test.ts`,
+        'packages/react/src/__tests__/paste-below-table.test.tsx',
+        'packages/vue/test/paste-below-table.test.ts',
+      ],
+    },
+  },
+  {
     id: 'editing.table-sort',
     name: 'Table sort',
     category: 'editing',

@@ -8,6 +8,7 @@
 
 import type { Browser, Page } from '@playwright/test';
 import { showsSheet, WAIT_MS } from './verify-demo-browser.ts';
+import { verifyNoticeLayout } from './verify-status-notices.ts';
 
 /** How long a set scroll must hold before the step starts. */
 const HOLD_MS = 300;
@@ -71,6 +72,8 @@ export async function verifyStatusStrip(
   const page = await context.newPage();
   adopt(page, () => context.close());
   watch(page);
+  await verifyNoticeLayout(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(url);
   if (!(await showsSheet(page, sheets.first))) throw new Error('the sample did not open');
   await page.getByRole('tab', { name: sheets.scrolled, exact: true }).click();

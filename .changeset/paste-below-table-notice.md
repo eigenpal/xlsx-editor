@@ -1,0 +1,8 @@
+---
+'@xlsx-editor.dev/core': minor
+'@xlsx-editor.dev/i18n': minor
+'@xlsx-editor.dev/react': patch
+'@xlsx-editor.dev/vue': patch
+---
+
+Check the status strip or `pasteBelowTable` to see when pasted data stays outside the table above it.

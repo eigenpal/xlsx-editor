@@ -12,8 +12,8 @@
 // - The mirror applies a receipt only on the revision that it holds. Another revision, another
 //   generation or a local refusal makes it `diverged`: edits are refused from then on, and the
 //   host opens the workbook again. A late page or reply never overwrites a newer state.
-// - A command that the route cannot send (a format, a clear, a paste, a structure or sheet op)
-//   is refused with a constant code, never sent in part.
+// - A command that the route cannot send (a format, a paste of copied cells, a structure or sheet
+//   op) is refused with a constant code, never sent in part.
 // - An editor that opens another workbook, or is destroyed, ends the session (`document-replaced`);
 //   its later commands apply to the store as without a session.
 // - The host saves through the `save` port; a local save is refused while the session holds the
@@ -35,6 +35,7 @@ import type { EditResult } from './cell-input.ts';
 import { editorHostElement, hostTimers } from './host-realm.ts';
 import { ConnectionController } from './connection/controller.ts';
 import { MAX_UNCONFIRMED_INPUTS } from './connection/inputs.ts';
+import { noteCarriedPaste } from './paste-below-table.ts';
 import { projectHistory, type ProjectedHistory } from './connected-history.ts';
 import { historyDepth } from '../store/store/history-depth.ts';
 import { ViewportFollower, type VisiblePanes } from './connection/viewport.ts';
@@ -746,6 +747,9 @@ class ConnectedSession implements EditRoute, EditorConnection {
       }
       this.#localRevision = this.#store.revision;
       this.#mirrorRevision = s.revision;
+      // The pasted cells are in the mirror only now. A refused or cancelled paste never gets here.
+      if (command.kind === 'edit')
+        noteCarriedPaste(this.#edits, this.#store, command.selectionAfter);
     } finally {
       this.#applying = false;
     }

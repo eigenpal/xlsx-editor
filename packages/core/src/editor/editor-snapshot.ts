@@ -8,6 +8,7 @@ import { connectedValues } from './connected-values.ts';
 import type { ShownGeneralText } from './decimal-selection.ts';
 import { NO_SHEET_STATE, sheetState, type EditorSnapshot } from './editor-model.ts';
 import type { Opened } from './opened-workbook.ts';
+import { pasteBelowTable } from './paste-below-table.ts';
 import { selectionSqref } from './selection-ranges.ts';
 import type { SheetView } from './surface-render.ts';
 import { NO_WORKBOOK_STATE, connectedStale, workbookState } from './workbook-state.ts';
@@ -63,6 +64,7 @@ export function editorSnapshot(
     ...historyState(o, edits),
     revision: o?.store.revision ?? 0,
     ...(o ? workbookState(o.pkg, o.index) : NO_WORKBOOK_STATE),
+    pasteBelowTable: loading ? null : pasteBelowTable(edits, o?.store, entry?.partName),
     refusal: edits.refusal,
     editDropped: edits.dropped,
     numberLocale: numberLocale,

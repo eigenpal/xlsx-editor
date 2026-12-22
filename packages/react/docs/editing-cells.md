@@ -21,6 +21,8 @@ An ISO 8601 date such as `2026-12-05` reads the same in every cell. So does `202
 
 A number format has an order when it shows the day and the month as numbers, once each. Text in quotes does not change this, so `"Due "dd/mm` has an order. In a format with no year, a letter outside quotes gives none, because it can be the year of another calendar. So `d日m月` has no order and uses the number locale, but `d"日"m"月"` has the day first. A format such as `e/m/d`, with a year of another calendar, has none. A format with a month name, such as `d-mmm-yy`, has none. A format with the year first, such as `yyyy-mm-dd`, does not order `05/12/2026`. A cell with a built-in date format uses the order of the number locale, because the language of the application can change those formats.
 
+A time with one `:` is always hours and minutes, also in an `mm:ss` cell. There, `05:30` stores 5 hours 30 minutes, and the cell shows `30:00`. For 5 minutes 30 seconds, type `0:05:30`.
+
 The editor never selects an order from the numbers. A date that is not valid in its order, such as `12/30/2026` in a `dd/mm/yyyy` cell, stays text, with no message. A `.` separates a date only when the cell format or the short date uses `.`, and the date reads in the order of the one that does. So with a `dd.mm.yyyy` short date, `05.12.2026` in an `mm/dd/yyyy` cell is 5 December 2026, but `05/12/2026` is 12 May 2026. A paste of plain text reads each value in the order of the cell that receives it.
 
 ### Exceptions

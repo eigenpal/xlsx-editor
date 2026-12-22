@@ -208,63 +208,26 @@ export function dateSectionOf(value: number, code: string, hidden: boolean): Sec
   return hidden && !showsNumber(shown) && first.kind === 'date' ? first : undefined;
 }
 
-/** Whether a token shows the number: a digit, `General`, or `@`, and not literal text. */
-const isNumberToken = (t: Section['tokens'][number]): boolean =>
-  t.kind === 'digit' || t.kind === 'general' || t.kind === 'text';
-
-const showsNumber = (s: Section): boolean => s.tokens.some(isNumberToken);
+/** Whether a section shows the number: it has a digit, `General`, or `@`, not only literal text. */
+const showsNumber = (s: Section): boolean =>
+  s.tokens.some((t) => t.kind === 'digit' || t.kind === 'general' || t.kind === 'text');
 
 /**
- * Whether a copy gives the exact value of this negative number, and not its shown text. It does
- * for a code with a date section, in these cases:
+ * Whether a code with a date section shows this value as a number and not as a date or a time:
  *
- * - A date or time section shows the number, also with a sign, as `[h]:mm;-[h]:mm` shows -0.125
- *   as `-3:00`. No entry form reads a negative date or time, so its shown text pastes as text.
- * - No section takes the number, so the cell shows `####`.
- * - A number section shows the number without its sign, as `dd/mm/yyyy;@` shows -5 as `5`. The
- *   second section applies to a negative number and adds no sign (ECMA-376 Part 1, 18.8.31).
+ * - in a number section, as `dd/mm/yyyy;@` shows -5 and `[<1]0.00;dd/mm/yyyy` shows 0.125
+ * - as `####`, when no section can show it
+ * - always for a negative number, also in a date or time section (`[h]:mm;-[h]:mm`). The second
+ *   section applies to it and adds no sign (ECMA-376 Part 1, 18.8.31)
  *
- * A number section that shows the sign keeps its shown text, as a number format does. A section
- * with only literal text, or an empty one, hides the number, so the shown text stays too.
+ * A section with only literal text, or an empty one, hides the number.
  */
-export function copiesNegativeValue(value: number, code: string): boolean {
-  if (!(value < 0)) return false;
+export function showsAsNumber(value: number, code: string): boolean {
   const format = parsedFormat(code);
   if (isProblem(format) || !format.sections.some((s) => s.kind === 'date')) return false;
-  const chosen = selectSection(format, value);
-  if (!chosen || chosen.section.kind === 'date') return true;
-  return chosen.absolute && showsNumber(chosen.section) && !hasSign(chosen.section);
-}
-
-/**
- * Whether the literal text of a number section marks the number as negative: a minus sign before
- * or after the number, or a `(` before it, as in `-0`, `0-`, `"-$"0`, and `(0.00)`. A literal with
- * a letter or a digit is a label, so the hyphen of `"non-date "0` is no sign. The parser gives one
- * token for each escaped or plain character, so a letter as a token of its own makes a label of
- * the literals next to it (`\n\o\-0`). A longer token, such as the currency of `[$USD]-0`, does
- * not.
- */
-function hasSign(section: Section): boolean {
-  const { tokens } = section;
-  const numbers = tokens.map(isNumberToken);
-  const first = numbers.indexOf(true);
-  const last = numbers.lastIndexOf(true);
-  let run: string[] = [];
-  const signed = (before: boolean): boolean =>
-    !run.some((text) => /^[\p{L}\p{N}]$/u.test(text)) &&
-    run.some(
-      (text) => !/[\p{L}\p{N}]/u.test(text) && (before ? /[-\u2212(]/ : /[-\u2212]/).test(text)
-    );
-  for (const [i, t] of tokens.entries()) {
-    if (t.kind === 'lit' && t.pad === undefined) {
-      run.push(t.text);
-      continue;
-    }
-    // Text between two digits is no sign, as in `000-0000`.
-    if (i <= first ? signed(true) : i > last && signed(false)) return true;
-    run = [];
-  }
-  return signed(false);
+  const shown = selectSection(format, value)?.section;
+  if (!shown) return value < 0 || format.sections[0]!.kind !== 'date';
+  return shown.kind === 'date' ? value < 0 : showsNumber(shown);
 }
 
 /**

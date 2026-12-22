@@ -16,6 +16,7 @@ import { DECIMAL_REASON_KEYS, MAX_DECIMAL_STEP_CELLS, groupDigits } from './deci
 import { MAX_SELECTION_RANGES } from './selection.ts';
 import {
   readNumberForm,
+  swapDecimal,
   type CellEntryOptions,
   type CellReadOptions,
   type NumberFormatRef,
@@ -100,12 +101,6 @@ export function readCellEntry(
   if (!typed) return { value: { type: 'string', value: text } };
   const value: CellInput = { type: 'number', value: typed.value };
   return typed.format === undefined ? { value } : { value, numberFormat: typed.format };
-}
-
-/** The text with the locale decimal separator as `.`, or undefined when it holds a `.`. */
-function swapDecimal(text: string, decimal: string): string | undefined {
-  if (text.includes('.')) return undefined;
-  return text.split(decimal).join('.');
 }
 
 /**

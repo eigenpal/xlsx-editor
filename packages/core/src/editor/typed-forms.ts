@@ -15,7 +15,7 @@ import {
   type NumberLocale,
 } from '../cascade/index.ts';
 import { numericDateOrder, type NumericDateOrder } from '../cascade/number-format/date-order.ts';
-import { copiesNegativeValue, dateSectionOf } from '../cascade/number-format/format.ts';
+import { dateSectionOf, showsAsNumber } from '../cascade/number-format/format.ts';
 import type { Section } from '../store/number-format/parse.ts';
 import type { FormatPatch } from '../store/index.ts';
 
@@ -103,6 +103,13 @@ function readFormOf(
 }
 
 const isDigitCode = (c: number): boolean => c >= 48 && c <= 57;
+
+/** The text with the locale decimal separator as `.`, or undefined when it holds a `.`. */
+export function swapDecimal(text: string, decimal: string): string | undefined {
+  if (decimal === '.') return text;
+  if (text.includes('.')) return undefined;
+  return text.split(decimal).join('.');
+}
 
 /** Whether `text` is one or more ASCII digits. */
 function allDigits(text: string): boolean {
@@ -533,7 +540,20 @@ export function numberEditText(
   locale: NumberLocale,
   date1904: boolean
 ): string {
-  const plain = String(value).replace('.', locale.decimal);
+  return editForm(value, code, locale, date1904) ?? String(value).replace('.', locale.decimal);
+}
+
+/**
+ * The date, time, or percent form of `numberEditText`, or undefined for the plain number. For a
+ * copy (`hours`), a format that shows only a clock gives a value of a day or more in hours too.
+ */
+function editForm(
+  value: number,
+  code: string,
+  locale: NumberLocale,
+  date1904: boolean,
+  hours = false
+): string | undefined {
   const date = dateSectionOf(value, code, true);
   const percent = date === undefined && codeShape(code).percent;
   // A format that shows fractions of a second (`mm:ss.0`) shows more than whole seconds: when
@@ -541,20 +561,21 @@ export function numberEditText(
   // The value rounds to the shown digits as the cell rounds it (`renderDate`).
   const unit = 10 ** (date?.subsec ?? 0);
   if (unit > 1 && Math.round(Number((value * 86400 * unit).toPrecision(15))) % unit !== 0)
-    return plain;
+    return undefined;
   const form = date
     ? isElapsed(date)
       ? elapsedText(value)
-      : dateTimeText(value, date1904, !showsDay(date))
+      : ((hours && isClock(date) ? elapsedText(value) : undefined) ??
+        dateTimeText(value, date1904, !showsDay(date)))
     : percent
       ? `${String(Number((value * 100).toPrecision(15))).replace('.', locale.decimal)}%`
       : undefined;
-  if (form === undefined) return plain;
+  if (form === undefined) return undefined;
   const back = readNumberForm(form, locale, { date1904 });
-  if (!back) return plain;
+  if (!back) return undefined;
   // Half a second for a time, else one unit in the 15th significant digit.
   const tolerance = percent ? Math.abs(value) * 1e-14 : 0.5 / 86400;
-  return Math.abs(back.value - value) <= tolerance ? form : plain;
+  return Math.abs(back.value - value) <= tolerance ? form : undefined;
 }
 
 /** Whether a date section shows an elapsed time: `[h]`, `[mm]`, or `[ss]`. */
@@ -564,38 +585,75 @@ const isElapsed = (s: Section): boolean => s.tokens.some((t) => t.kind === 'elap
 const showsDay = (s: Section): boolean =>
   s.tokens.some((t) => t.kind === 'date' && (t.part === 'd' || t.part === 'y'));
 
+/** Whether a date section shows only a clock: no day, no month, and no year. */
+const isClock = (s: Section): boolean =>
+  !s.tokens.some((t) => t.kind === 'date' && (t.part === 'd' || t.part === 'm' || t.part === 'y'));
+
 /** A locale whose short date states no order: only a date with a four-digit year first reads. */
 const NO_DATE_ORDER: NumberLocale = { decimal: '.', group: ',', builtins: { 14: '' } };
 
+/** Two locales that swap the separators, so one of them reads `1,125` as 1125 and one as 1.125. */
+const SWAPPED: readonly NumberLocale[] = [
+  { ...NO_DATE_ORDER, decimal: '.', group: ',' },
+  { ...NO_DATE_ORDER, decimal: ',', group: '.' },
+];
+
 /**
- * A negative number as plain text for another cell or editor: the exact value, with the decimal
- * separator of the locale. With three decimals, that separator can be the group separator of
- * another editor, which would read `-1,125` as -1125. So -1.125 gives `-1125E-3`, which has no
- * separator and reads to the same double in every number locale. The digits stay text, because
- * more than 15 digits can change in a conversion to a number.
+ * Whether shown text reads as this value in the locale, and as no other number in a locale with
+ * other separators. So `-$5.25`, `(5.0)`, and `1,234.50` do. `-1` for -1.125, `1,125`, and
+ * `$-5 Shortage` do not.
  */
-function negativeText(value: number, locale: NumberLocale): string {
-  const text = String(value);
-  const [, whole, decimals, exponent = '0'] = /^-(\d+)\.(\d{3})(?:e([-+]\d+))?$/.exec(text) ?? [];
-  if (whole === undefined) return text.replace('.', locale.decimal);
-  return `-${`${whole}${decimals}`.replace(/^0+/, '')}E${Number(exponent) - 3}`;
+function readsAs(shown: string, value: number, locale: NumberLocale): boolean {
+  const read = (l: NumberLocale): number | undefined =>
+    parseDouble(swapDecimal(shown, l.decimal) ?? '') ?? readNumberForm(shown, l)?.value;
+  return (
+    read({ ...locale, builtins: NO_DATE_ORDER.builtins }) === value &&
+    SWAPPED.every((other) => (read(other) ?? value) === value)
+  );
 }
 
 /**
- * The plain text of a copied date: the shown text when it reads back to the same second in every
- * number locale and every cell, else the edit text (`numberEditText`), an ISO 8601 date. The
- * target of the paste is not known here: it can be a cell with another day and month order
- * (`entryOrder`), or an editor with another locale. So only a date with a four-digit year first,
- * such as `2026/12/5`, keeps its shown text. A day and a month with no year (`2-Jan`) never
- * does. A time that the date format does not show is part of the text in every date format, so a
- * paste loses no data. The section that shows the value decides (`dateSectionOf`): a value that
- * shows as `-`, as nothing, as a time, or as an elapsed time keeps its shown text. So a value
- * that the format hides, such as a zero in `dd/mm/yyyy;;`, copies as empty text, as it does with
- * `0;;`.
+ * A number as plain text for another cell or editor: the exact value, with the decimal separator
+ * of the locale. With three decimals, that separator can be the group separator of another
+ * editor, which would read `-1,125` as -1125. So -1.125 gives `-1125E-3`, which has no separator
+ * and reads to the same double in every number locale. The digits stay text, because more than
+ * 15 digits can change in a conversion to a number.
+ */
+function exactText(value: number, locale: NumberLocale): string {
+  const text = String(value);
+  const [, sign, whole, decimals, exponent = '0'] =
+    /^(-?)(\d+)\.(\d{3})(?:e([-+]\d+))?$/.exec(text) ?? [];
+  if (whole === undefined) return text.replace('.', locale.decimal);
+  return `${sign}${`${whole}${decimals}`.replace(/^0+/, '')}E${Number(exponent) - 3}`;
+}
+
+/**
+ * The value of x:v (ST_Xstring, ECMA-376 Part 1, 18.3.1.96) can include whole days even if
+ * x:numFmt (CT_NumFmt, 18.8.30) in x:numFmts (CT_NumFmts, 18.8.31) shows only a clock.
+ * The plain text of a copied date or time: the shown text when it reads back to the same second
+ * in every number locale and every cell, else the edit text (`numberEditText`): an ISO 8601 date,
+ * a time, or both. The target of the paste is not known here: it can be a cell with another day
+ * and month order (`entryOrder`), or an editor with another locale. So:
  *
- * A negative number is no date. When a date or time section shows it, also with a sign (`-3:00`),
- * or a number section shows it without its sign, the text is the exact value (`negativeText`), such
- * as `-0.25` (`copiesNegativeValue`).
+ * - A date keeps its shown text only with a four-digit year first, such as `2026/12/5`. A day and
+ *   a month with no year (`2-Jan`) never does.
+ * - A time keeps its shown text when it reads as hours and minutes, such as `13:45`, `1:45 PM`, or
+ *   `36:00`. The `05:30` of `mm:ss` reads as hours, so it gives `0:05:30`.
+ * - A time or a date that the format does not show is part of the text, so a paste loses no data:
+ *   `2026-12-05 18:00` for a cell that shows only the date, or only `18:00`.
+ * - A time of day is a serial under 1 (ECMA-376 Part 1, 18.17.4.2). So a format with only a clock
+ *   gives a value from 1 day to 10,000 hours in hours: `30:00` for 1.25. A date in the text would
+ *   be another value in a workbook with the other date system. From 10,000 hours, which no time
+ *   form reads, the text is the date and the time.
+ * - A value with no such form, such as a shown fraction of a second, gives the number
+ *   (`exactText`).
+ *
+ * The section that shows the value decides (`dateSectionOf`). A value that shows as `-` or as
+ * nothing, such as a zero in `dd/mm/yyyy;;`, keeps its shown text, as it does with `0;;`.
+ *
+ * A number that a format with a date section shows as a number (`showsAsNumber`), and each negative
+ * number, keeps its shown text only when that text reads as the same number (`readsAs`), as `(5.0)`
+ * does. Else the text is the exact value, such as `-0.25` for `-6:00`.
  */
 export function copiedDateText(
   shown: string,
@@ -604,13 +662,13 @@ export function copiedDateText(
   locale: NumberLocale,
   date1904: boolean
 ): string {
-  if (copiesNegativeValue(value, code)) return negativeText(value, locale);
-  const date = dateSectionOf(value, code, false);
-  if (!date || isElapsed(date) || !showsDay(date)) return shown;
+  if (showsAsNumber(value, code))
+    return readsAs(shown, value, locale) ? shown : exactText(value, locale);
+  if (!dateSectionOf(value, code, false)) return shown;
   const seconds = (serial: number): number => Math.round(serial * 86400);
   const back = readNumberForm(shown, NO_DATE_ORDER, { date1904 });
   if (back && seconds(back.value) === seconds(value)) return shown;
-  return numberEditText(value, code, locale, date1904);
+  return editForm(value, code, locale, date1904, true) ?? exactText(value, locale);
 }
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');

@@ -37,15 +37,35 @@ Formulas that refer to the cut cells keep the old address. Hyperlinks, comments,
 
 Rich text pastes as plain text, and an error value such as `#N/A` pastes as text. Text from another program pastes as typed input, one cell for each tab-separated value and one row for each line. A tab or a line break inside a copied cell becomes a space in the text that other programs paste.
 
-A copied date gives other programs and other editors its ISO 8601 text, such as `2026-12-05`, or `2026-12-05 18:00` with a time. So the date keeps its day in a cell with another date format, and with another number locale. The text includes a time that the cell does not show, so the paste does not lose it. For example, a `dd/mm/yyyy` cell that shows `05/12/2026` can give `2026-12-05 18:00`. To paste only the date in another program, first remove the time from the value. A date that the cell shows with a four-digit year first, such as `2026/12/5`, keeps its shown text when it has no hidden time. A time with no date also keeps its shown text, unless it is negative. When a format has more than one section, such as `[=0]"-";dd/mm/yyyy`, the section that shows the value counts. So a zero in that format gives `'-`: the shown text, with the apostrophe that marks a text that starts with `-`.
+A copied date gives other programs and other editors its ISO 8601 text, such as `2026-12-05`, or `2026-12-05 18:00` with a time. So the date keeps its day in a cell with another date format, and with another number locale. A date that the cell shows with a four-digit year first, such as `2026/12/5`, keeps its shown text when that text has the whole value.
 
-Some values in a date format have no ISO 8601 date:
+A copied time keeps its shown text when that text reads as the same time, such as `13:45`, `1:45 PM`, or `36:00`. Other times give hours, minutes, and seconds. For example, `05:30` in an `mm:ss` cell is 5 minutes 30 seconds, but typed text reads it as 5 hours 30 minutes. So the copy gives `0:05:30`.
+
+The text includes a date or a time that the cell does not show, so the paste does not lose it:
+
+| Number format | Shown | Copied text |
+| --- | --- | --- |
+| `dd/mm/yyyy` | `05/12/2026` | `2026-12-05 18:00` |
+| `hh:mm` | `18:00` | `2026-12-05 18:00` |
+| `hh:mm` | `12:00` | `12:00:30` |
+| `mmm` | `Dec` | `2026-12-01` |
+| `h:mm`, for a total of 30 hours | `6:00` | `30:00` |
+
+A format that shows only a clock cannot tell a duration from a date and a time. So a value from 24 hours to less than 10,000 hours copies as hours, such as `30:00`, which is the same value in a workbook with the other date system. From 10,000 hours, about 417 days, the text is a date and a time. If such a value is a duration, use the format `[h]:mm`: the copy then gives a plain number.
+
+To paste only the date or only the time in another program, first remove the other part from the value. A copy rounds a time to whole seconds, unless the format shows a fraction of a second.
+
+When a format has more than one section, such as `[=0]"-";dd/mm/yyyy`, the section that shows the value counts. So a zero in that format gives `'-`: the shown text, with the apostrophe that marks a text that starts with `-`.
+
+Some values in a date or time format have no date or time text:
 
 - **A value that the format hides** gives empty text. For example, `dd/mm/yyyy;;` shows nothing for a zero. The number format `0;;` does the same. In a copied range, a plain-text paste of that cell empties its target cell. A copy of that cell alone gives no text, and its plain-text paste in the editor changes nothing. A paste in the same workbook that uses the copied cells keeps the zero.
-- **A negative number that a date or time format shows** always gives its value, also when the format shows the sign. For example, `[h]:mm;-[h]:mm` shows -0.25 as `-6:00`, and the copy gives `-0.25`. No typed form reads `-6:00`, so that text would paste as text, and a sum would ignore it. The copied text does not show the hours, so type them if a person must read them.
-- **A negative number in another section of a date format** gives its value, such as `-5`, when the format does not show the sign. For example, `m/d/yyyy;@` shows -5 as `5`. A hyphen inside a label, such as `"non-date "0`, is not a sign. If the format shows the sign, as `dd/mm/yyyy;(0.0)` does, the copy keeps the shown text, also when it is rounded. So `dd/mm/yyyy;-0` gives `-1` for -1.125. A number format does the same.
-- **Separators of a negative value.** The value has the decimal separator of your number locale, so an editor with another separator can read a value such as `-5,25` as text. A value with three decimals has no separator: -1.125 gives `-1125E-3`, which reads as the same number with every number locale. A shown number, such as `(5.0)`, keeps its shown separators. To move shown numbers to an editor with another number locale, first set the same `numberLocale` in both editors.
-- **A fraction of a second that the format shows**, and the day 29 February 1900 of the 1900 date system, give a plain number. That number has the decimal separator of your number locale. An editor with another separator can read it as text or as another number.
+- **A number that the format shows as a number**, and each negative number, keeps its shown text only when that text reads as the same number, such as `(5.0)` or `-$5.25`. Else the copy gives the exact value. For example, `[h]:mm;-[h]:mm` shows -0.25 as `-6:00`, and the copy gives `-0.25`. No typed form reads `-6:00`, so that text would paste as text, and a sum would ignore it. The same applies to an amount with a label, such as `$-1.13 Shortage`, to a rounded amount, such as 0.125 that `[<1]0.00;dd/mm/yyyy` shows as `0.13`, and to -5 that `m/d/yyyy;@` shows as `5`.
+- **A shown fraction of a second**, an elapsed time of 10,000 hours or more, and the day 29 February 1900 of the 1900 date system give a plain number.
+
+A plain number has the decimal separator of your number locale, so an editor with another separator can read a value such as `-5,25` as text. A number with three decimals has no separator: -1.125 gives `-1125E-3`, which reads as the same number with every number locale.
+
+These rules apply only to a number format with a date or a time in one of its sections. With another number format, the copy is the shown text, also when it is rounded or has a label. To move such numbers to an editor with another number locale, first set the same `numberLocale` in both editors.
 
 A paste in the same workbook that uses the copied cells keeps the values and the formats.
 

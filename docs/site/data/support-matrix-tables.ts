@@ -73,6 +73,22 @@ export const TABLE_FEATURES: readonly SupportFeature[] = [
     },
   },
   {
+    id: 'editing.calculated-column-override',
+    name: 'Values over calculated column formulas',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'A typed or pasted value can replace a formula in a calculated column of a table (`x:calculatedColumnFormula`). The value stays as entered. The status strip names the first cell and its column, counts the replaced formulas and says that Undo restores them. The snapshot gives the same facts in `formulaReplacement`. In a connected session, the notice waits for the confirmed edit. While the session is offline, and after it loses its access or its revision, that warning shows first and the notice offers no undo. When one paste also leaves data below a table, that notice shows in full before this one. The next change clears the notice, and a redo of the edit shows it again. A cleared cell, another formula, a header, a total and a cell that already held a value give no notice. Two tables that share a cell and a table list in `mc:AlternateContent` give none either. The editor marks no cell in the grid and shows no notice for the exceptions that a file already holds.',
+    docsLink: '/docs/table-editing',
+    evidence: {
+      tests: [
+        `${CORE}/editor/__tests__/formula-replacement.test.ts`,
+        'packages/react/src/__tests__/formula-replacement.test.tsx',
+        'packages/vue/test/formula-replacement.test.ts',
+      ],
+    },
+  },
+  {
     id: 'editing.table-sort',
     name: 'Table sort',
     category: 'editing',

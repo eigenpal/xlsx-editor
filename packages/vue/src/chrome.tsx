@@ -109,27 +109,33 @@ export const ZoomControl = defineComponent({
 /**
  * One notice of the status strip: a live status node whose text is the full text while `on`.
  * `short` shows the brief text in its place, visually only: the full text stays in the node,
- * hidden from view, and the brief text is hidden from assistive technology.
+ * hidden from view, and the brief text is hidden from assistive technology. With `sentences`,
+ * each sentence is a node of its own and the live node is not atomic, so a screen reader announces
+ * only a sentence that comes, and nothing when one goes.
  */
 function Notice(props: {
   on: boolean;
   short: boolean;
   text: string;
+  sentences?: readonly string[];
   brief: string;
   tone?: string;
 }) {
-  const { on, short, text, brief } = props;
+  const { on, short, text, sentences, brief } = props;
   return (
     <div
       class="xlsx-notice"
       data-tone={on ? props.tone : undefined}
       role="status"
+      aria-atomic={sentences ? 'false' : undefined}
       {...(on ? { title: text } : {})}
       {...(on && short ? { 'data-short': '' } : {})}
     >
       {on
         ? [
-            <span class="xlsx-notice-full">{text}</span>,
+            <span class="xlsx-notice-full">
+              {sentences?.map((s, i) => <span key={i}>{i > 0 ? ` ${s}` : s}</span>) ?? text}
+            </span>,
             <span class="xlsx-notice-brief" aria-hidden="true">
               {brief}
             </span>,
@@ -157,11 +163,11 @@ export const StatusMessage = defineComponent({
     // CSS in core), and the notices stay mounted as live nodes. A message pushes the grid down and
     // covers no cell. A refusal shows in full on its own row. When more than one message shows, a
     // notice shows its short text and keeps its full text in `title`. The short text is visual only
-    // (`Notice`), so a notice's live text never changes while its state stays the same, and a
-    // screen reader announces it once. The stale notice, the pivot table notice, the protection of
-    // the shown sheet, the conditional formatting that the grid can leave out, the parts past a
-    // limit of the read, and a wait of the `mode` prop stay mounted while the workbook is open
-    // (`statusView`).
+    // (`Notice`), so a notice's live text changes only by a sentence that comes or goes while
+    // its state stays the same, and a screen reader announces each sentence once. The stale
+    // notice, the pivot table notice, the protection of the shown sheet, the conditional
+    // formatting that the grid can leave out, the parts past a limit of the read, and a wait of
+    // the `mode` prop stay mounted while the workbook is open (`statusView`).
     return () => {
       const view = statusView(snap.value, modeWaits.value, t);
       if (view.kind === 'strip')
@@ -174,6 +180,7 @@ export const StatusMessage = defineComponent({
                 on={n.on}
                 short={n.short}
                 text={n.text}
+                sentences={n.sentences}
                 brief={n.brief}
                 tone={n.tone}
               />

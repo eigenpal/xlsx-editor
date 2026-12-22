@@ -163,6 +163,12 @@ const enJson: {
             more: string;
             short: string;
         };
+        formulaReplaced: {
+            one: string;
+            many: string;
+            undo: string;
+            short: string;
+        };
         protected: string;
         protectedShort: string;
         viewWaits: string;

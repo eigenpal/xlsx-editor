@@ -34,13 +34,17 @@ async function session(bytes = book) {
     expect(snap.connectionNotice).toBe(code);
     const strip = statusView(statusSlice(snap), false, (key) => 'local:' + key);
     if (strip.kind !== 'strip') throw Error('missing status');
-    const first = strip.notices.find((n) => n.id === (code ? 'connection' : 'stale'))!;
+    // The first notice that shows.
+    const first = strip.notices.find((n) => n.on)!;
     if (!code) {
-      expect(first.on).toBe(snap.stale);
-      expect(first.tone).toBeUndefined();
+      expect(strip.notices.filter((n) => n.on).map((n) => n.id)).toEqual(
+        snap.stale ? ['stale'] : []
+      );
+      expect(first?.tone).toBeUndefined();
       return;
     }
-    expect(first.on).toBe(true);
+    expect(first.id).toBe('connection');
+    expect(first.short).toBe(false);
     expect(first.tone).toBe(tone);
     expect(first.text).toBe('local:status.connection.' + code + '.text');
     expect(first.brief).toBe('local:status.connection.' + code + '.short');

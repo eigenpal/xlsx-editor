@@ -40,6 +40,19 @@ export function editorSnapshot(
           connectedValues(edits.route, o, entry)
         )
       : NO_SHEET_STATE;
+  const history = historyState(o, edits);
+  // After the history: that read finds a workbook that left the session's revision.
+  const connectionNotice = entry
+    ? edits.route?.notice?.(entry.name, calculation !== null)
+    : undefined;
+  // Whether one undo restores the last change now. An undo first cancels an open edit with changed
+  // text, and a connected session must send it at once (`EditRoute.takesStepNow`).
+  const undoes =
+    history.canUndo &&
+    (patch.mode ?? state.mode) !== 'view' &&
+    !edits.changed &&
+    !edits.composing &&
+    (edits.route?.takesStepNow?.() ?? true);
   return {
     ...state,
     sheets: o?.sheets ?? [],
@@ -48,7 +61,7 @@ export function editorSnapshot(
     selectionRef: view ? selectionSqref(view.selection) : null,
     ...conditionalCut.apply(sheet, o?.store, o?.index.sheets[active]?.partName),
     ...calculation,
-    connectionNotice: entry ? edits.route?.notice?.(entry.name, calculation !== null) : undefined,
+    connectionNotice,
     // A disconnected editor must not inherit the previous route's status through ...state.
     resultsWithheld: edits.route
       ? edits.route.waiting() || !edits.route.useStoredValues()
@@ -61,7 +74,9 @@ export function editorSnapshot(
     composing: edits.composing,
     // A connected route admits a step on the history that its waiting commands leave, so the
     // toolbar shows Undo and Redo by the same projection (`connected-history.ts`).
-    ...historyState(o, edits),
+    ...history,
+    formulaReplacement:
+      o && entry && !loading ? o.replacements.notice(entry.partName, undoes) : null,
     revision: o?.store.revision ?? 0,
     ...(o ? workbookState(o.pkg, o.index) : NO_WORKBOOK_STATE),
     pasteBelowTable: loading ? null : pasteBelowTable(edits, o?.store, entry?.partName),

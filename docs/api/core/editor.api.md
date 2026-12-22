@@ -1220,6 +1220,7 @@ export interface EditorSnapshot {
     // (undocumented)
     readonly failure: EditorFailure | null;
     readonly formatRefusal: EditRefusal | null;
+    readonly formulaReplacement: FormulaReplacement | null;
     readonly headings: boolean;
     readonly macroEnabled: boolean;
     readonly mode: EditorMode;
@@ -1437,6 +1438,14 @@ export interface FormatPatch {
 
 // @public
 export type FormatToggle = 'bold' | 'italic' | 'underline';
+
+// @public
+export interface FormulaReplacement {
+    readonly canUndo: boolean;
+    readonly column: string;
+    readonly count: number;
+    readonly ref: string;
+}
 
 // @internal
 export const formulaSlice: (s: EditorSnapshot) => {
@@ -2624,9 +2633,10 @@ export interface StatusNotice {
     // (undocumented)
     readonly brief: string;
     // (undocumented)
-    readonly id: 'connection' | 'pasteBelowTable' | 'stale' | 'pivot' | 'protected' | 'conditionalHidden' | 'pastLimit' | 'viewWaits';
+    readonly id: 'connection' | 'pasteBelowTable' | 'formulaReplaced' | 'stale' | 'pivot' | 'protected' | 'conditionalHidden' | 'pastLimit' | 'viewWaits';
     // (undocumented)
     readonly on: boolean;
+    readonly sentences?: readonly string[];
     // (undocumented)
     readonly short: boolean;
     // (undocumented)
@@ -2655,6 +2665,10 @@ export const statusSlice: (s: EditorSnapshot) => {
     pivotCount: number;
     pivotReason: "source-sheet-edited" | PivotStaleReason | null;
     pivotOtherStale: number;
+    replacedCount: number;
+    replacedRef: string;
+    replacedColumn: string;
+    replacedCanUndo: boolean;
     protected: boolean;
     conditionalHidden: boolean;
 };

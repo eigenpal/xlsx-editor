@@ -95,6 +95,16 @@ The store compares worksheet names after it decodes their stored text. If two na
 
 One sort can examine up to 100,000 stored rows and 250,000 keys. Missing rows do not consume key reads. The store also bounds text and comparison work. A refusal with `range-too-large` leaves the order unchanged.
 
+## Enter a value in a calculated column
+
+A calculated column stores one formula for its cells. You can replace that formula in one cell with a typed or pasted value. The editor keeps your value, and the cell no longer updates when other cells change.
+
+The status strip shows a notice after the edit. It names the first cell and its column and counts the replaced formulas. Undo restores the formulas in one step. The next change of the workbook clears the notice. If the same paste also leaves data below the table, that notice shows in full first and this one shows its short text. In a connected session, the notice appears after the writer confirms the edit. If the session is offline, loses access or cannot confirm the revision, that warning shows first and the notice does not offer Undo. After a successful reconnect, the notice offers Undo again when no edit waits.
+
+If you build your own status display, read `formulaReplacement` from the editor snapshot. It is `null` when the last change replaced no such formula on the shown sheet. Its `canUndo` field is `true` only when one undo restores the formulas now. For example, it is `false` while an open cell edit has changed text, because Undo cancels that edit first.
+
+A cell that already held a value gives no notice. The editor also gives none when you clear a cell or enter another formula.
+
 ## Remove a table
 
 Use `convertTableToRange` to keep the cell values and formats. To clear the values too, use `deleteTable` with `confirm: 'delete-values'`. Neither operation deletes worksheet rows.

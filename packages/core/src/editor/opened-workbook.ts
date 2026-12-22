@@ -3,6 +3,7 @@
 
 import type { WorkbookDocumentStore, WorkbookIndex, XlsxPackage } from '../store/index.ts';
 import type { PictureStore } from '../output/index.ts';
+import type { FormulaReplacements } from './formula-replacement.ts';
 import type { EditorSheet } from './editor-model.ts';
 import type { SheetView } from './surface-render.ts';
 
@@ -30,4 +31,6 @@ export interface Opened {
    * typed op of core adds a pivot table, so a workbook with none reads no report preview.
    */
   readonly hasReports: boolean;
+  /** The formulas of calculated columns that the last change replaced with values. */
+  readonly replacements: FormulaReplacements;
 }

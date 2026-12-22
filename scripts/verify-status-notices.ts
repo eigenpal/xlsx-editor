@@ -20,8 +20,14 @@ const PASTED: Partial<Slice> = {
   pasteBelowTable: { table: 'WasteLog', range: 'A5:J29', count: 1 },
   conditionalHidden: true,
 };
-/** Each case, with the notice that shows its full text. */
-const CASES: Record<string, { slice: Partial<Slice>; full: string }> = {
+const REPLACED: Partial<Slice> = {
+  replacedCount: 1,
+  replacedRef: 'I26',
+  replacedColumn: 'Waste cost',
+  replacedCanUndo: true,
+};
+/** Each case, with the notice that shows its full text, and the number of notices if not three. */
+const CASES: Record<string, { slice: Partial<Slice>; full: string; count?: number }> = {
   'calculation needed': {
     slice: { ...PASTED, connectionNotice: 'stale' },
     full: 'pasteBelowTable',
@@ -30,6 +36,20 @@ const CASES: Record<string, { slice: Partial<Slice>; full: string }> = {
   'must reconnect after a refusal': {
     slice: { ...PASTED, connectionNotice: 'retry', refusal: { code: 'bad-value' } },
     full: 'connection',
+  },
+  'replaced formula': {
+    slice: { ...PASTED, ...REPLACED, pasteBelowTable: null, connectionNotice: 'stale' },
+    full: 'formulaReplaced',
+  },
+  'replaced formula and pasted data below the table': {
+    slice: { ...PASTED, ...REPLACED, connectionNotice: 'stale' },
+    full: 'pasteBelowTable',
+    count: 4,
+  },
+  'offline after both': {
+    slice: { ...PASTED, ...REPLACED, replacedCanUndo: false, connectionNotice: 'offline' },
+    full: 'connection',
+    count: 4,
   },
 };
 
@@ -82,7 +102,7 @@ function layout(page: Page) {
 export async function verifyNoticeLayout(page: Page): Promise<void> {
   const css = readFileSync(CSS, 'utf8');
   for (const width of WIDTHS)
-    for (const [name, { slice, full }] of Object.entries(CASES)) {
+    for (const [name, { slice, full, count = 3 }] of Object.entries(CASES)) {
       await page.setViewportSize({ width, height: 800 });
       await page.setContent(
         `<!doctype html><style>body{margin:0}${css}</style>${stripHtml(slice)}`
@@ -95,7 +115,8 @@ export async function verifyNoticeLayout(page: Page): Promise<void> {
           : []),
         ...(n.short && n.lines !== 1 ? [`${n.id} takes ${n.lines} lines`] : []),
       ]);
-      if (shown.length !== 3) problems.push(`Expected three notices and found ${shown.length}`);
+      if (shown.length !== count)
+        problems.push(`Expected ${count} notices and found ${shown.length}`);
       if (problems.length) throw new Error(`${name}, ${width} px, ${problems.join(', ')}`);
     }
 }

@@ -4,6 +4,7 @@
 
 import type { SubstituteFontFailure } from './substitute-fonts.ts';
 import type { PasteBelowTable } from './paste-below-table.ts';
+import type { FormulaReplacement } from './formula-replacement.ts';
 import { pivotNotice, type PivotNotice, type PivotNoticeSource } from './pivot-feedback.ts';
 import type { GridPoint, GridSelection } from '../contracts/index.ts';
 import {
@@ -434,6 +435,13 @@ export interface EditorSnapshot {
    */
   readonly pasteBelowTable: PasteBelowTable | null;
   /**
+   * The values that the last change of the workbook wrote over formulas in calculated columns of
+   * tables (`x:calculatedColumnFormula`, `CT_TableFormula`, ECMA-376 Part 1, 18.5.1.1) on the shown
+   * sheet, or null. The next change, an undo, and another workbook clear it. A redo of the change
+   * sets it again.
+   */
+  readonly formulaReplacement: FormulaReplacement | null;
+  /**
    * The color scheme of the workbook theme as `RRGGBB`, in theme index order: `lt1`, `dk1`,
    * `lt2`, `dk2`, then the six accents (`a:clrScheme`, `CT_ColorScheme`, ECMA-376 Part 1,
    * 20.1.6.2). An entry that the theme lacks is undefined. The list is empty with no workbook
@@ -582,6 +590,7 @@ export const EMPTY_SNAPSHOT: EditorSnapshot = Object.freeze({
   partsPastLimit: [],
   pivotNotice: null,
   pasteBelowTable: null,
+  formulaReplacement: null,
 });
 
 /** The zoom limits of `x:sheetView/@zoomScale` (10 to 400%). */

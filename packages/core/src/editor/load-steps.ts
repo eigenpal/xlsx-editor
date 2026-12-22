@@ -7,6 +7,7 @@ import { readXlsxSteps, WorkbookDocumentStore, type XlsxPackage } from '../store
 import { workbookIndex, type WorkbookIndex } from '../store/workbook/workbook-index.ts';
 import { partNamesOf } from '../store/structure/blockers.ts';
 import { editorSheets } from './editor-sheets.ts';
+import { FormulaReplacements } from './formula-replacement.ts';
 import { pivotNoticeFacts } from './pivot-feedback.ts';
 import type { Opened } from './opened-workbook.ts';
 import {
@@ -72,7 +73,7 @@ export type WorkbookRead =
       readonly sheets: EditorSheet[];
       readonly first: number;
       /** What the editor keeps of the package as the session opened it. */
-      readonly facts: Pick<Opened, 'openedParts' | 'openedPackage' | 'hasReports'>;
+      readonly facts: Pick<Opened, 'openedParts' | 'openedPackage' | 'hasReports' | 'replacements'>;
     }
   | { readonly ok: false; readonly failure: EditorFailure };
 
@@ -99,7 +100,11 @@ export async function readWorkbookForLoad(
   const first = openingSheet(sheets, index.activeTab);
   // The part names of the package (`partNamesOf`): a sheet that an add makes is not one. The
   // pivot table notice compares with the package, and reads no preview when it holds no report.
-  const facts = { openedParts: partNamesOf(read.pkg), ...pivotNoticeFacts(read.pkg) };
+  const facts = {
+    openedParts: partNamesOf(read.pkg),
+    ...pivotNoticeFacts(read.pkg),
+    replacements: new FormulaReplacements(),
+  };
   return { ok: true, pkg: read.pkg, index, sheets, first, facts };
 }
 

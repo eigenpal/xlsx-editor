@@ -117,6 +117,11 @@ export async function inspectReads(root: string, options: Options) {
     const calcFlagChecks = await calcFlag(head, browser);
     evidence.push(...calcFlagChecks.records);
     errors.push(...calcFlagChecks.errors);
+    const { runChecks: replacement } =
+      await import('../action-owners/formula-replacement/index.ts');
+    const replacementChecks = replacement(head, browser);
+    evidence.push(...replacementChecks.records);
+    errors.push(...replacementChecks.errors);
     const { runChecks: tableOps } = await import('../action-owners/table-ops/index.ts');
     const tableOpChecks = await tableOps(head, browser);
     evidence.push(...tableOpChecks.records);

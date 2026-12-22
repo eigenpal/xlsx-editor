@@ -89,6 +89,8 @@ export type Step =
   | { readonly k: 'destroy' }
   | { readonly k: 'reset' }
   | { readonly k: 'focusGrid' }
+  /** Scroll the grid down and right, as a wheel does. */
+  | { readonly k: 'scroll' }
   | { readonly k: 'press'; readonly key: string }
   | {
       readonly k: 'click';
@@ -171,6 +173,7 @@ export function installRoutes(mount: RouteMount): void {
     });
 
   const latest = () => editors.at(-1) ?? null;
+  const scroller = () => host.querySelector<HTMLElement>('.xlsx-scroller');
 
   const page: RoutesPage = {
     async mount(config) {
@@ -284,6 +287,13 @@ export function installRoutes(mount: RouteMount): void {
           editor?.focus();
           out = String(!!host.ownerDocument.activeElement?.closest('.xlsx-surface'));
           break;
+        case 'scroll': {
+          const grid = scroller();
+          grid?.scrollTo(600, 600);
+          await frame();
+          out = String(!!grid && grid.scrollLeft > 0 && grid.scrollTop > 0);
+          break;
+        }
         case 'press':
         case 'compose':
         case 'click':
@@ -353,6 +363,7 @@ export function installRoutes(mount: RouteMount): void {
       const doc = host.ownerDocument;
       const active = doc.activeElement;
       const snapshot = editor?.snapshot() ?? null;
+      const grid = scroller();
       return {
         changes,
         editors: editors.length,
@@ -364,6 +375,9 @@ export function installRoutes(mount: RouteMount): void {
           (e) => !e.hidden
         ),
         active: snapshot?.activeCell?.ref ?? null,
+        columnsAtStart: grid ? grid.scrollLeft === 0 : null,
+        rowsAtStart: grid ? grid.scrollTop === 0 : null,
+        atStart: grid ? grid.scrollLeft === 0 && grid.scrollTop === 0 : null,
         editing: snapshot?.editing ?? null,
         editText: snapshot?.editText ?? null,
         content: snapshot?.activeCell?.content ?? null,

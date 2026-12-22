@@ -56,7 +56,8 @@ import type { FormatToggle, MergeOptions } from '../automation/index.ts';
 import { selectionRanges } from '../automation/structure-commands.ts';
 import type { SavedWorkbook, SelectionRangeInput, XlsxEditorInstance } from './editor-instance.ts';
 import { rangesSelection } from './selection-ranges.ts';
-import { dataEdge, hiddenLinesOf, sheetFacts, type HiddenLines } from './sheet-facts.ts';
+import { NO_FACTS, dataEdge, hiddenLinesOf, sheetFacts } from './sheet-facts.ts';
+import type { HiddenLines, SheetFacts } from './sheet-facts.ts';
 import { ConditionalCut } from './conditional-cut.ts';
 import { WheelZoom } from './wheel-zoom.ts';
 import { cellAnnouncement, selectionAnnouncement } from './cell-announcement.ts';
@@ -943,9 +944,9 @@ export class Editor implements XlsxEditorInstance {
     return this.mergesOf(this.active);
   }
 
-  facts(): { lastRow: number; lastCol: number } {
+  facts(): SheetFacts {
     const part = xmlPartOf(this.opened!.pkg, this.opened!.index.sheets[this.active]?.partName);
-    return part ? sheetFacts(sheetIndex(part)) : { lastRow: -1, lastCol: -1 };
+    return part ? sheetFacts(sheetIndex(part)) : NO_FACTS;
   }
 
   dataEdge(from: GridPoint, dRow: number, dCol: number): GridPoint {

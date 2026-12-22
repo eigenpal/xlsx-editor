@@ -432,8 +432,10 @@ To leave a field that keeps a key, press Tab.
 | Shift+Tab in column A, or Tab in the last column | Move the focus out of the grid, to the previous or next control |
 | Escape, then Tab or Shift+Tab | Move the focus out of the grid from any cell, to the next or previous control. If Escape ends a pending copy or cut or cancels a cell edit, press Escape again. Any other key except a modifier key alone, a press anywhere on the page, or a focus change cancels the exit |
 | Page Up, Page Down | Move by one window of rows |
-| Home | Go to column A of the row |
-| Control or Command and Home | Go to cell A1 |
+| Home | Go to column A of the row. With frozen columns, also scroll the other columns back to their start. The rows scroll only when the row is out of view |
+| End | Go to the last cell of the row that holds content. In an empty row, the active cell stays, and comes into view |
+| Control or Command and Home | Go to cell A1. With frozen rows or columns, also scroll the other cells back to their start |
+| Shift and Home or End, also with Control or Command | Extend the selection to that cell |
 | Control or Command and End | Go to the last row and column that hold content |
 | Alt and Page Up or Page Down | Show the previous or next sheet |
 | Control or Command and A | Select the whole sheet |

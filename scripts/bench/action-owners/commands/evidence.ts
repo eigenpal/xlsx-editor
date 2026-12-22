@@ -11,7 +11,8 @@
 // The workbooks are generated (`scripts/fixtures/builder.ts`): one worksheet with numbers in A1
 // and B1 (ECMA-376 Part 1, 18.3.1.4, `CT_Cell`, in 18.3.1.73, `CT_Row`). `second` differs only in
 // A1, `pair` has two worksheets (Part 1, 18.2.19, `CT_Sheet`), and `broken` is no package at all,
-// for a failed open. `redefined` also defines number format id 10, whose built-in code is
+// for a failed open. `frozen` freezes row 1 and column A (Part 1, 18.3.1.66, `CT_Pane`), and holds
+// content in A1:B1 and A2:C2, for the grid keys. `redefined` also defines number format id 10, whose built-in code is
 // `0.00%` (Part 1, 18.8.30, `numFmt`, `CT_NumFmt`, in 18.8.31, `numFmts`), with another code. A
 // pick of Percent then writes the code, not the id: the run sees the read of the workbook's
 // number formats in the cell format that it writes.
@@ -39,6 +40,17 @@ export const BOOKS = {
       sheets: [
         { name: 'S', rows: row(1, [c('A1', 1)]) },
         { name: 'T', rows: row(1, [c('A1', 3)]) },
+      ],
+    }),
+  frozen: () =>
+    buildXlsx({
+      sheets: [
+        {
+          name: 'S',
+          rows: CELLS + row(2, [c('A2', 3), c('B2', 4), c('C2', 5)]),
+          viewChildren:
+            '<pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/>',
+        },
       ],
     }),
   redefined: () =>

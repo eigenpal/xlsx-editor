@@ -23,6 +23,7 @@ import { COMMAND_CASES, type CommandCase } from './cases.ts';
 import { CELL_EDITOR_CASES } from './cell-editor-cases.ts';
 import { CLIPBOARD_CASES } from './clipboard-cases.ts';
 import { DESTROY_CASES } from './destroy-cases.ts';
+import { KEY_CASES } from './key-cases.ts';
 import { GRID_CASES, type RouteCase } from './route-cases.ts';
 import { SLOT_CASES } from './slot-cases.ts';
 import { BOOKS, type CaseSpec, type Observation } from './evidence.ts';
@@ -42,6 +43,7 @@ export const ROUTE_CASES: readonly RouteCase[] = [
   ...SLOT_CASES,
   ...CELL_EDITOR_CASES,
   ...DESTROY_CASES,
+  ...KEY_CASES,
   ...GRID_CASES,
 ];
 

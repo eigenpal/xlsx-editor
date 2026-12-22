@@ -10,8 +10,16 @@
 // | Delete                                | Clear the values of the selection, keep format |
 // | Arrows, Shift+arrows, Mod+arrows      | Move, extend, jump to the data edge            |
 // |                                       | (a row or column band extends as a band)       |
-// | Page Up, Page Down, Home, Mod+Home/End | Move by a page, to the row start, to the ends |
-// |                                       | (a hidden row or column takes no selection)    |
+// | Page Up, Page Down                    | Move by a page                                 |
+// | Home                                  | Go to the row start, and scroll the columns    |
+// |                                       | after a frozen band back to their start        |
+// | End                                   | Go to the last cell of the row that holds      |
+// |                                       | content (`rowEnd`), or stay in an empty row    |
+// | Mod+Home                              | Go to the first cell, and scroll the pane      |
+// |                                       | after a frozen band back to its start          |
+// | Mod+End                               | Go to the last row and column with content     |
+// |                                       | (in these moves, a hidden row or column takes  |
+// |                                       | no selection, and Shift extends)               |
 // | Enter, Tab (with Shift)               | Move down or right (up or left); Enter after   |
 // |                                       | Tab goes down to the column where the Tab run  |
 // |                                       | started (`tab-return.ts`)                      |
@@ -41,6 +49,7 @@ import type { GridPoint, GridSelection } from '../contracts/index.ts';
 import { historyShortcutOf } from './history-shortcut.ts';
 import {
   activeRangeIndex,
+  extendTo,
   inRange as holds,
   isMultiRange,
   mergeAt,
@@ -54,7 +63,7 @@ import { selectionBand, type FormatToggle } from '../automation/index.ts';
 import { selectionRanges } from '../automation/structure-commands.ts';
 import { MAX_COLS, MAX_ROWS, type StructuralOpName } from '../store/index.ts';
 import type { TabReturn } from './tab-return.ts';
-import type { HiddenLines } from './sheet-facts.ts';
+import { rowEnd, type HiddenLines, type SheetFacts } from './sheet-facts.ts';
 
 /** What the key table reads and calls on the editor. */
 export interface GridKeyHost {
@@ -64,17 +73,16 @@ export interface GridKeyHost {
   readonly merges: Merges;
   hidden(): HiddenLines;
   readonly pageRows: number;
-  /** The last row and column that hold content, -1 when none. */
-  facts(): { lastRow: number; lastCol: number };
+  /** The cells that hold content: the last row and column of them, and those of one row. */
+  facts(): Pick<SheetFacts, 'lastRow' | 'lastCol' | 'row'>;
   dataEdge(from: GridPoint, dRow: number, dCol: number): GridPoint;
-  select(anchor: GridPoint, focus?: GridPoint): void;
+  /** `reveal` is the cell to scroll into view: the focus by default. */
+  select(anchor: GridPoint, focus?: GridPoint, reveal?: GridPoint): void;
   /**
    * Take a selection as it is, with its moving corner: a band stays a band. `reveal` scrolls
    * that cell into view.
    */
   setSelection(selection: GridSelection, focus: GridPoint, reveal?: GridPoint): void;
-  /** Extend the selection from its anchor to `to` (`extendTo`), and reveal `to`. */
-  extend(to: GridPoint): void;
   selectAll(): void;
   zoomStep(direction: 1 | -1): void;
   setZoom(zoom: number): void;
@@ -247,6 +255,51 @@ function typesText(e: KeyboardEvent): boolean {
   return [...e.key].length === 1;
 }
 
+/** The first cell that can show: a hidden first row or column takes no selection. */
+function firstShown(hidden: HiddenLines): GridPoint {
+  return {
+    row: shownLine(0, 1, hidden.row, MAX_ROWS, hidden.firstRow),
+    col: shownLine(0, 1, hidden.col, MAX_COLS, hidden.firstCol),
+  };
+}
+
+/**
+ * Select `to`, or with `extend` move the moving corner of the selection there, and scroll
+ * `reveal` into view: `to` by default.
+ */
+function goTo(host: GridKeyHost, to: GridPoint, extend: boolean, reveal = to): void {
+  if (!extend) return host.select(to, undefined, reveal);
+  const sel = host.selection;
+  // A band of whole rows or columns extends as a band, as a drag over the headings does, so
+  // Mod+- still deletes the extended rows or columns.
+  const extended = selectionBand(sel);
+  if (!extended) return host.setSelection(extendTo(sel, to, host.merges), to, reveal);
+  const rows = extended === 'rows';
+  const next = selectBand(
+    sel.sheetIndex,
+    extended,
+    rows ? sel.anchor.row : sel.anchor.col,
+    rows ? to.row : to.col
+  );
+  // The active cell stays while the band holds it, as `extendTo` keeps it.
+  const active = holds(next.range, sel.active) ? sel.active : sel.anchor;
+  const range = { ...withActiveRange(sel, next.range), active, anchor: sel.anchor };
+  host.setSelection(range, to, reveal);
+}
+
+/**
+ * Mod+Home: go to the first cell, and show the start of the sheet. A frozen band (a frozen
+ * `x:pane`, `CT_Pane`, ECMA-376 Part 1, 18.3.1.66) holds the first cell and never scrolls, so a
+ * reveal of that cell leaves the other pane where it was. The standard states no keys, so this
+ * is a rule of the editor: the reveal is the first cell of the pane that scrolls. With no band,
+ * that is the first cell of the sheet.
+ */
+function goToStart(host: GridKeyHost, extend: boolean): void {
+  const hidden = host.hidden();
+  const to = firstShown(hidden);
+  goTo(host, to, extend, { row: hidden.bodyRow ?? to.row, col: hidden.bodyCol ?? to.col });
+}
+
 /** Act on one keydown of the grid. */
 export function handleGridKey(host: GridKeyHost, e: KeyboardEvent, grid: EventTarget): void {
   if (e.target !== grid) return;
@@ -310,7 +363,13 @@ export function handleGridKey(host: GridKeyHost, e: KeyboardEvent, grid: EventTa
     return (done(), host.cycleSheet(e.key === 'PageDown' ? 1 : -1));
   const sel = host.selection;
   const from = e.shiftKey ? host.focusCell : sel.active;
+  // End is always taken, also where the cell stays: the browser would scroll the grid to its
+  // foot and leave the active cell behind.
+  if (e.key === 'End' && !mod)
+    return (done(), goTo(host, rowEnd(host.facts(), from, host.hidden()), e.shiftKey));
+  if (e.key === 'Home' && mod) return (done(), goToStart(host, e.shiftKey));
   let to: GridPoint | null = null;
+  let reveal: GridPoint | undefined;
   const dir = Object.hasOwn(DIRECTIONS, e.key) ? DIRECTIONS[e.key]! : null;
   if (dir) {
     to = mod
@@ -322,11 +381,11 @@ export function handleGridKey(host: GridKeyHost, e: KeyboardEvent, grid: EventTa
     const hidden = host.hidden();
     to = { row: shownLine(target, dir, hidden.row, MAX_ROWS, hidden.firstRow), col: from.col };
   } else if (e.key === 'Home') {
-    // A hidden first row or column takes no selection: the first shown one does.
+    // As Mod+Home does (`goToStart`), but for the columns only: the row is the row of the cell, so
+    // the rows scroll only when that row is out of view.
     const hidden = host.hidden();
-    const col = shownLine(0, 1, hidden.col, MAX_COLS, hidden.firstCol);
-    const row = () => shownLine(0, 1, hidden.row, MAX_ROWS, hidden.firstRow);
-    to = mod ? { row: row(), col } : { row: from.row, col };
+    to = { row: from.row, col: firstShown(hidden).col };
+    reveal = { row: from.row, col: hidden.bodyCol ?? to.col };
   } else if (e.key === 'End' && mod) {
     const facts = host.facts();
     const hidden = host.hidden();
@@ -368,19 +427,5 @@ export function handleGridKey(host: GridKeyHost, e: KeyboardEvent, grid: EventTa
   }
   if (!to) return;
   done();
-  if (!e.shiftKey) return host.select(to);
-  // A band of whole rows or columns extends as a band, as a drag over the headings does, so
-  // Mod+- still deletes the extended rows or columns.
-  const extended = selectionBand(sel);
-  if (!extended) return host.extend(to);
-  const rows = extended === 'rows';
-  const next = selectBand(
-    sel.sheetIndex,
-    extended,
-    rows ? sel.anchor.row : sel.anchor.col,
-    rows ? to.row : to.col
-  );
-  // The active cell stays while the band holds it, as `extendTo` keeps it.
-  const active = holds(next.range, sel.active) ? sel.active : sel.anchor;
-  host.setSelection({ ...withActiveRange(sel, next.range), active, anchor: sel.anchor }, to, to);
+  goTo(host, to, e.shiftKey, reveal);
 }

@@ -6,7 +6,8 @@
 // `grid-surface.ts`), a toolbar command (`runToolbarCommand`, `runToolbarCommandNow`), the input
 // listener of the cell editor, which now counts each change for the delayed command stamp
 // (`CellEditor.constructor`), the store change of the editor (`Editor.onStoreChange`), and the
-// destroy of the instance, whose listeners hear the last edit before the workbook goes.
+// destroy of the instance, whose listeners hear the last edit before the workbook goes. One case
+// presses End, which reads the cells with content (`Editor.facts`).
 //
 // The listener of a case is a plain `subscribe` listener of the editor: the contract holds for
 // every listener, so these cases need no other part of the editor. Each case runs a real editor
@@ -787,6 +788,31 @@ const DESTROY_CASES: readonly CoreCase[] = [
   },
 ];
 
+/** The cells with content that End reads: the last one of the row, and none in an empty row. */
+const KEY_CASES: readonly CoreCase[] = (['gridFacts', 'gridFactsIndex'] as const).map(
+  (subject) => ({
+    spec: spec({
+      check: 'commands.core.keys.end-reads-row',
+      subject,
+      state: 'active',
+      role: 'positive',
+      expected: 'last-content',
+      books: ['frozen'],
+      input: { steps: ['select-a2', 'key-end', 'select-b3', 'key-end'] },
+      want: { filled: 'C2', empty: 'B3' },
+    }),
+    run: (make) =>
+      withMounted(make, 'frozen', ({ e, scroller, key }) => {
+        const endFrom = (row: number, col: number) => {
+          e.select({ row, col });
+          key(scroller(), 'End');
+          return e.snapshot().activeCell?.ref ?? null;
+        };
+        return { filled: endFrom(1, 0), empty: endFrom(2, 1) };
+      }),
+  })
+);
+
 /** The fixed core cases. */
 export const CORE_CASES: readonly CoreCase[] = [
   ...SAVE_CASES,
@@ -794,4 +820,5 @@ export const CORE_CASES: readonly CoreCase[] = [
   ...TOOLBAR_CASES,
   ...EDITOR_CASES,
   ...DESTROY_CASES,
+  ...KEY_CASES,
 ];

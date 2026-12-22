@@ -26799,7 +26799,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:close>Editor.close"
       },
-      "fingerprint": "dca432fa494e62a48ee076e2207b2f88be4ef64b91f78d4d920a5459ab6c71c9",
+      "fingerprint": "4d378dcc1bc9793461f70d036bf4d9aab8321f87a0c4dcd77cac4e61c6fa7b8a",
       "check": "connection-lifecycle.react.editor.release.active",
       "adapter": "react",
       "state": "active",
@@ -26890,7 +26890,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:close>Editor.close"
       },
-      "fingerprint": "dca432fa494e62a48ee076e2207b2f88be4ef64b91f78d4d920a5459ab6c71c9",
+      "fingerprint": "4d378dcc1bc9793461f70d036bf4d9aab8321f87a0c4dcd77cac4e61c6fa7b8a",
       "check": "connection-lifecycle.react.editor.release.disposed",
       "adapter": "react",
       "state": "disposed",
@@ -26968,7 +26968,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:close>Editor.close"
       },
-      "fingerprint": "dca432fa494e62a48ee076e2207b2f88be4ef64b91f78d4d920a5459ab6c71c9",
+      "fingerprint": "4d378dcc1bc9793461f70d036bf4d9aab8321f87a0c4dcd77cac4e61c6fa7b8a",
       "check": "connection-lifecycle.vue.editor.release.active",
       "adapter": "vue",
       "state": "active",
@@ -27059,7 +27059,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:close>Editor.close"
       },
-      "fingerprint": "dca432fa494e62a48ee076e2207b2f88be4ef64b91f78d4d920a5459ab6c71c9",
+      "fingerprint": "4d378dcc1bc9793461f70d036bf4d9aab8321f87a0c4dcd77cac4e61c6fa7b8a",
       "check": "connection-lifecycle.vue.editor.release.disposed",
       "adapter": "vue",
       "state": "disposed",
@@ -28730,6 +28730,266 @@
       "inputDigest": "a16f0c3519a18dcbb02bbae6d35f9ebb2ddd9a8f46a1a51103d8543ab0cae7a2",
       "expected": "v-caa1dbd836a8d01c71ed2d4ce4f2dcf964267092",
       "actual": "v-caa1dbd836a8d01c71ed2d4ce4f2dcf964267092"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/xlsx-editor.ts#Editor.facts:editor.sheetFacts:1"
+      },
+      "fingerprint": "be7e9d1433db07cee33141a8d7b8c0d5236e132a800459a3bf6034e86444040c",
+      "check": "commands.core.keys.end-reads-row",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "d10c77f512289e861ab97789c30e7e13cff34689c4b9ffe4560cc76b5afdee0a",
+      "expected": "last-content",
+      "actual": "last-content"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/xlsx-editor.ts#Editor.facts:store.sheetIndex:1"
+      },
+      "fingerprint": "ec867d7715ad08447d5384ba6fcbadbbbd98937426be615119f9d868db45c404",
+      "check": "commands.core.keys.end-reads-row",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "d10c77f512289e861ab97789c30e7e13cff34689c4b9ffe4560cc76b5afdee0a",
+      "expected": "last-content",
+      "actual": "last-content"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:End>goTo(_,_,_)"
+      },
+      "fingerprint": "ddf30f4060a4339f6dcce1ffee26b2df317ecbf514f5b7124173d88dad94495f",
+      "check": "commands.react.keys.end-last-content",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "986011d85d1589d8179026609881c4766edc3487ab7b4b33323b820d2447b5b7",
+      "expected": "last-content",
+      "actual": "last-content"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Mod+Home>goToStart(_,_)"
+      },
+      "fingerprint": "a3cfc44810071fb34309d93e0157c187502fd798b0595a29cee30e4179cbf53b",
+      "check": "commands.react.keys.mod-home-start",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "6159c60d746d3100ca3cb05fb1eb1c9e5a89f27c0be837fff4651d21a89f419b",
+      "expected": "sheet-start",
+      "actual": "sheet-start"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:End>goTo(_,_,_)"
+      },
+      "fingerprint": "ddf30f4060a4339f6dcce1ffee26b2df317ecbf514f5b7124173d88dad94495f",
+      "check": "commands.react.keys.view-end-last-content",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "ab0bb4a62b17be527e5256fd9e06ebca5bef984c222f676daffdbb3ba8d666e0",
+      "expected": "last-content",
+      "actual": "last-content"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Mod+Home>goToStart(_,_)"
+      },
+      "fingerprint": "a3cfc44810071fb34309d93e0157c187502fd798b0595a29cee30e4179cbf53b",
+      "check": "commands.react.keys.view-mod-home-start",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "e2494848381868adcc628b05f30e1946c16640d86c163db39d555f3820da046f",
+      "expected": "sheet-start",
+      "actual": "sheet-start"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:End>goTo(_,_,_)"
+      },
+      "fingerprint": "ddf30f4060a4339f6dcce1ffee26b2df317ecbf514f5b7124173d88dad94495f",
+      "check": "commands.react.keys.end-empty-row-stays",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "1e284300b93f3a6c5dfc28a74a46012345bbca179ea73c1136e329ab69cf4085",
+      "expected": "stays",
+      "actual": "stays"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Mod+Home>goToStart(_,_)"
+      },
+      "fingerprint": "a3cfc44810071fb34309d93e0157c187502fd798b0595a29cee30e4179cbf53b",
+      "check": "commands.react.keys.mod-home-from-a1",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "99075e45fe1c035c52190f62fb2ca9f1c35935862af494eebba516fc0b7cf2b3",
+      "expected": "sheet-start",
+      "actual": "sheet-start"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/core/src/editor/grid-keys.ts#handleGridKey:unresolved-key-binding:3"
+      },
+      "fingerprint": "96178aa78e5ff4aa27daff6bd8b502217afc3ceb27c4bfb6447e3a3e4e7db908",
+      "check": "commands.react.keys.arrow-moves",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "4500dc0f6ccc6be6558f9a84706d567345b7d5855c1b0469dab8b6b08c0ffde1",
+      "expected": "moved",
+      "actual": "moved"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/core/src/editor/grid-keys.ts#handleGridKey:unresolved-key-binding:4"
+      },
+      "fingerprint": "40a41af9c45b23b13590c480466196e2830f44f5a7e369611dd2e5ae83c8a156",
+      "check": "commands.react.keys.mod-end-last-cell",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "a195eb2208c28d187106a37e0a48df7601b966a56b4b9338fb1d3212213a145f",
+      "expected": "last-cell",
+      "actual": "last-cell"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:End>goTo(_,_,_)"
+      },
+      "fingerprint": "ddf30f4060a4339f6dcce1ffee26b2df317ecbf514f5b7124173d88dad94495f",
+      "check": "commands.vue.keys.end-last-content",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "17ead812bbee4b2caac6fa0f2b4a69c9c5b1755575e7b2130e8a3acb1b01fb61",
+      "expected": "last-content",
+      "actual": "last-content"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Mod+Home>goToStart(_,_)"
+      },
+      "fingerprint": "a3cfc44810071fb34309d93e0157c187502fd798b0595a29cee30e4179cbf53b",
+      "check": "commands.vue.keys.mod-home-start",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "dc76ac76036783bec1193c8336f081b54b9a168992997eac46ca49ce39331318",
+      "expected": "sheet-start",
+      "actual": "sheet-start"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:End>goTo(_,_,_)"
+      },
+      "fingerprint": "ddf30f4060a4339f6dcce1ffee26b2df317ecbf514f5b7124173d88dad94495f",
+      "check": "commands.vue.keys.view-end-last-content",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "d2f978973e173d25054fef8e8ac5a401c6448bc112df10db8dad84e9521ab36c",
+      "expected": "last-content",
+      "actual": "last-content"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Mod+Home>goToStart(_,_)"
+      },
+      "fingerprint": "a3cfc44810071fb34309d93e0157c187502fd798b0595a29cee30e4179cbf53b",
+      "check": "commands.vue.keys.view-mod-home-start",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "7c12c62148c947c82d3f97dc8ed8d2bdb8d62a6b251d9c195ca0d78bb7b5aa4a",
+      "expected": "sheet-start",
+      "actual": "sheet-start"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:End>goTo(_,_,_)"
+      },
+      "fingerprint": "ddf30f4060a4339f6dcce1ffee26b2df317ecbf514f5b7124173d88dad94495f",
+      "check": "commands.vue.keys.end-empty-row-stays",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "f08cbaea9c7e3b8a90f0871997c50a1d908c0733cc59653dd67a0fc0dd6f2341",
+      "expected": "stays",
+      "actual": "stays"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Mod+Home>goToStart(_,_)"
+      },
+      "fingerprint": "a3cfc44810071fb34309d93e0157c187502fd798b0595a29cee30e4179cbf53b",
+      "check": "commands.vue.keys.mod-home-from-a1",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "a8554abf32241e9edb177c555ac049038d939e6aa623b95b4981d38a82177971",
+      "expected": "sheet-start",
+      "actual": "sheet-start"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/core/src/editor/grid-keys.ts#handleGridKey:unresolved-key-binding:3"
+      },
+      "fingerprint": "96178aa78e5ff4aa27daff6bd8b502217afc3ceb27c4bfb6447e3a3e4e7db908",
+      "check": "commands.vue.keys.arrow-moves",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "7cdb537e42c2359e54c81905d0fdb31a5c83cc5a4dc47b00f2ec135a2e4011ea",
+      "expected": "moved",
+      "actual": "moved"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/core/src/editor/grid-keys.ts#handleGridKey:unresolved-key-binding:4"
+      },
+      "fingerprint": "40a41af9c45b23b13590c480466196e2830f44f5a7e369611dd2e5ae83c8a156",
+      "check": "commands.vue.keys.mod-end-last-cell",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "5ed340804568385f5c36e1ab105a10e3143b23b92972fbb0d63628964d9b6055",
+      "expected": "last-cell",
+      "actual": "last-cell"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/core/src/editor/grid-keys.ts#handleGridKey:unresolved-key-binding:3"
+      },
+      "fingerprint": "96178aa78e5ff4aa27daff6bd8b502217afc3ceb27c4bfb6447e3a3e4e7db908",
+      "check": "commands.react.keys.home-row-start",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "846f564df11f3aaa6901a42128774ce660bc0c0dc9b3838f4fc49976fc7c2443",
+      "expected": "row-start",
+      "actual": "row-start"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/core/src/editor/grid-keys.ts#handleGridKey:unresolved-key-binding:3"
+      },
+      "fingerprint": "96178aa78e5ff4aa27daff6bd8b502217afc3ceb27c4bfb6447e3a3e4e7db908",
+      "check": "commands.vue.keys.home-row-start",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "0f0a19719e2ff1081c51f055fcb65154111b54077a7cb7d6462f8a21a4ab4253",
+      "expected": "row-start",
+      "actual": "row-start"
     }
   ]
 }

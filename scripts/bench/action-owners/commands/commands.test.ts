@@ -75,7 +75,7 @@ async function outcomes(make: MakeEditor, ...checks: string[]) {
 describe('the subject list', () => {
   test('each listed subject is in the working inventory with the listed adapters and states', () => {
     const now = inventorySubjects(head());
-    expect(COMMAND_SUBJECTS).toHaveLength(62);
+    expect(COMMAND_SUBJECTS).toHaveLength(68);
     for (const s of COMMAND_SUBJECTS) {
       const found = now.get(s.id);
       expect(found?.kind).toBe(s.kind);
@@ -306,7 +306,7 @@ describe('the record binding', () => {
     const passing = specs.map((spec) => ({ spec, seen: { ...spec.want } }));
     const ok = evidenceOf(head(), passing, true);
     expect(ok.errors).toEqual([]);
-    expect(new Set(ok.records.map((r) => r.subject.id)).size).toBe(62);
+    expect(new Set(ok.records.map((r) => r.subject.id)).size).toBe(68);
     expect(JSON.stringify(ok.records)).not.toContain('/home');
     const [first, ...rest] = passing;
     const failed = evidenceOf(head(), [{ spec: first!.spec, seen: null }, ...rest], true);
@@ -318,7 +318,7 @@ describe('the record binding', () => {
       passing.filter((r) => !['active', 'editable'].includes(r.spec.state)),
       true
     );
-    expect(missing.errors.filter((e) => e.endsWith('unverified'))).toHaveLength(62);
+    expect(missing.errors.filter((e) => e.endsWith('unverified'))).toHaveLength(68);
   });
 
   test('a subject that is missing or changed its states gives an error and no record', async () => {
@@ -363,7 +363,7 @@ describe.skipIf(!BROWSER)('the browser checks', () => {
     );
     const out = evidenceOf(head(), [...(await runCases(CORE_CASES)), ...runs], true);
     expect(out.errors).toEqual([]);
-    expect(new Set(out.records.map((r) => r.subject.id)).size).toBe(62);
+    expect(new Set(out.records.map((r) => r.subject.id)).size).toBe(68);
   }, 600_000);
 
   test('a stub of either read fails the check of that read', async () => {

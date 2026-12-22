@@ -5,7 +5,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { GridPoint, GridSelection } from '../../contracts/index.ts';
 import { handleGridKey, type GridKeyHost } from '../grid-keys.ts';
-import { extendTo, selectBand, selectCell } from '../selection.ts';
+import { selectBand, selectCell } from '../selection.ts';
 import { selectionRef } from '../editor-model.ts';
 import { TabReturn } from '../tab-return.ts';
 
@@ -17,7 +17,20 @@ function host(start: GridSelection) {
     merges: [],
     hidden: () => ({ row: () => false, col: () => false }),
     pageRows: 10,
-    facts: () => ({ lastRow: 5, lastCol: 5 }),
+    // Row 3 holds content in columns B and E; every other row is empty.
+    facts: () => ({
+      lastRow: 5,
+      lastCol: 5,
+      row: (r: number) => {
+        const cols = r === 2 ? [1, 4] : [];
+        return {
+          size: cols.length,
+          has: (v: number) => cols.includes(v),
+          next: (v: number) => cols.find((at) => at >= v),
+          prev: (v: number) => cols.filter((at) => at <= v).at(-1),
+        };
+      },
+    }),
     dataEdge: (from: GridPoint) => from,
     select(anchor: GridPoint, focus?: GridPoint) {
       const sel = selectCell(0, anchor, []);
@@ -34,9 +47,6 @@ function host(start: GridSelection) {
     setSelection(selection: GridSelection, focus: GridPoint) {
       h.selection = selection;
       h.focusCell = focus;
-    },
-    extend(to: GridPoint) {
-      h.setSelection(extendTo(h.selection, to, []), to);
     },
     selectAll: () => calls.push('selectAll'),
     zoomStep: (d: number) => calls.push(`zoom ${d}`),
@@ -101,6 +111,54 @@ describe('Shift extends a band as a band', () => {
     const { h } = host(selectCell(0, { row: 1, col: 1 }, []));
     press(h, 'ArrowDown', { shiftKey: true });
     expect(selectionRef(h.selection)).toBe('B2:B3');
+  });
+});
+
+describe('End goes to the last cell of the row that holds content', () => {
+  const at = (row: number, col: number) => selectCell(0, { row, col }, []);
+  /** Whether the key was taken from the browser, which would scroll the grid. */
+  const taken = (h: GridKeyHost, mods: Partial<KeyboardEvent> = {}) => {
+    let prevented = false;
+    press(h, 'End', { ...mods, preventDefault: () => void (prevented = true) });
+    return prevented;
+  };
+
+  test('from before it, from it, and from past it', () => {
+    for (const col of [0, 4, 9]) {
+      const { h } = host(at(2, col));
+      expect(taken(h)).toBe(true);
+      expect(selectionRef(h.selection)).toBe('E3');
+    }
+  });
+
+  test('in an empty row, the cell stays and the browser does not scroll', () => {
+    const { h } = host(at(8, 3));
+    expect(taken(h)).toBe(true);
+    expect(selectionRef(h.selection)).toBe('D9');
+  });
+
+  test('Shift extends from the anchor, and a band of rows stays a band', () => {
+    const cell = host(at(2, 2));
+    expect(taken(cell.h, { shiftKey: true })).toBe(true);
+    expect(selectionRef(cell.h.selection)).toBe('C3:E3');
+    expect(cell.h.selection.active).toEqual({ row: 2, col: 2 });
+    const band = host(selectBand(0, 'rows', 2, 2));
+    expect(taken(band.h, { shiftKey: true })).toBe(true);
+    expect(selectionRef(band.h.selection)).toBe('A3:XFD3');
+  });
+
+  test('a hidden last cell takes no selection', () => {
+    const { h } = host(at(2, 0));
+    Object.assign(h, { hidden: () => ({ row: () => false, col: (i: number) => i === 4 }) });
+    press(h, 'End');
+    expect(selectionRef(h.selection)).toBe('B3');
+  });
+
+  test('a key in a text field is left to the field', () => {
+    const { h } = host(at(2, 0));
+    expect(taken(h, { target: {} as EventTarget })).toBe(false);
+    expect(taken(h, { target: {} as EventTarget, ctrlKey: true })).toBe(false);
+    expect(selectionRef(h.selection)).toBe('A3');
   });
 });
 

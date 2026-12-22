@@ -6,7 +6,8 @@
 //
 // The case lists: `clipboard-cases.ts` (Cut, Copy and Paste), `slot-cases.ts` (the other slots
 // that the command boundary changed), `cell-editor-cases.ts` (the composition and the close of
-// the cell editor), `destroy-cases.ts` (the destroy of the editor), and the grid event below.
+// the cell editor), `destroy-cases.ts` (the destroy of the editor), `key-cases.ts` (the grid
+// keys), and the grid event below.
 // `changes` counts the root's change callbacks after the `reset` step.
 
 import type { SubjectState } from '../../action-inventory/index.ts';
@@ -28,7 +29,7 @@ export interface RouteCase {
   /** The route that the page mounts (`page/routes-probe.ts`), if any. */
   readonly chrome?: RouteChrome;
   /** The workbook that the page opens: `first` when absent (`evidence.ts`). */
-  readonly book?: 'first' | 'pair';
+  readonly book?: 'first' | 'pair' | 'frozen';
   readonly steps: readonly RouteStep[];
   readonly want: Observation;
 }

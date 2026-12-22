@@ -13,7 +13,7 @@
 // - The routes and core sites (`ROUTES`): the save of the instance, a DOM event of the grid
 //   surface and of the cell editor, the toolbar command in core, the store change of the editor,
 //   the clipboard routes and the other slots of the menu bar, the context menu and the toolbar,
-//   and the destroy of the editor, through the instance in core and through each adapter root.
+//   the grid keys, and the destroy of the editor, through the instance in core and through each adapter root.
 //
 // The run compares each entry with the head inventory (`index.ts`): a subject that moved, lost
 // an adapter or state, or gained one, gives an error, so a change to the source cannot pass on
@@ -65,6 +65,14 @@ const coreConsumer = (path: string, states: readonly SubjectState[]) =>
     adapters: CORE,
     states,
   }) as const;
+/** A site of the key table that names no key or call. A dynamic site needs one live probe. */
+const gridKeySite = (ordinal: number) =>
+  ({
+    kind: 'dynamic',
+    id: `dynamic:packages/core/src/editor/grid-keys.ts#handleGridKey:unresolved-key-binding:${ordinal}`,
+    adapters: BOTH,
+    states: ['active'],
+  }) as const satisfies CommandSubject;
 const toolbar = (symbol: string, reader: string) =>
   coreConsumer(`toolbar-commands.ts#${symbol}:${reader}:1`, ['active']);
 
@@ -124,6 +132,16 @@ const ROUTES = {
     // A dynamic site needs one live probe (`subjectsOf`).
     states: ['active'],
   },
+  // The grid keys (`key-cases.ts`): End and Mod+Home, and the two sites of the key table whose
+  // key or call the inventory cannot name: the last move of the table (such as an arrow or Home),
+  // and the reads of the editor through the host of the table (such as the last cell of Mod+End).
+  gridEnd: route('key:core/handleGridKey:End>goTo(_,_,_)', BOTH, EDIT),
+  gridStart: route('key:core/handleGridKey:Mod+Home>goToStart(_,_)', BOTH, EDIT),
+  gridKeyMove: gridKeySite(3),
+  gridKeyHost: gridKeySite(4),
+  // The cells with content that the grid keys read, in core.
+  gridFacts: coreConsumer('xlsx-editor.ts#Editor.facts:editor.sheetFacts:1', ['active']),
+  gridFactsIndex: coreConsumer('xlsx-editor.ts#Editor.facts:store.sheetIndex:1', ['active']),
   // The toolbar command in core, inside the boundary (`runToolbarCommand`) and in it.
   toolbarState: toolbar('runToolbarCommand', 'editor.toolbarCommandState'),
   toolbarStyles: toolbar('runToolbarCommand', 'store.styleLists'),

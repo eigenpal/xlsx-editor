@@ -14,7 +14,7 @@ import {
 import { sheetGeometry, type GridMetrics, type SheetLayout } from '../layout/index.ts';
 import { columnAxisOf, flag, numberAttr } from '../layout/grid-geometry.ts';
 import type { AxisIndex } from '../layout/axis.ts';
-import { frozenPanes } from '../layout/panes.ts';
+import { frozenPanes, frozenSpan } from '../layout/panes.ts';
 import { child } from '../store/package/query.ts';
 import type { Element } from '../store/package/tree.ts';
 import { indexTree, rowRecordOf, valuedColumnsOf } from '../store/workbook/sheet-index.ts';
@@ -110,6 +110,14 @@ export function sheetFacts(sheet: SheetIndex): SheetFacts {
   return facts;
 }
 
+/** The facts of a sheet with no cells. */
+export const NO_FACTS: SheetFacts = {
+  lastRow: -1,
+  lastCol: -1,
+  column: () => listLine(NO_CELLS),
+  row: () => listLine(NO_CELLS),
+};
+
 /** The facts of any index object, from its cells. */
 function factsOfCells(sheet: SheetIndex): SheetFacts {
   const byCol = new Map<number, number[]>();
@@ -151,6 +159,13 @@ export interface HiddenLines {
    */
   readonly firstRow?: number;
   readonly firstCol?: number;
+  /**
+   * The first row and column of the pane that scrolls: the ones after the frozen band
+   * (`frozenSpan`), or 0 on an axis with no band. A reveal of this cell scrolls the pane to its
+   * start.
+   */
+  readonly bodyRow?: number;
+  readonly bodyCol?: number;
 }
 
 /**
@@ -213,7 +228,8 @@ function zeroRows(sheet: SheetIndex): (i: number) => boolean {
 export function hiddenLines(sheet: SheetIndex): HiddenLines {
   const hit = hiddenCache.get(sheet);
   if (hit) return hit;
-  const { firstRow, firstCol } = frozenPanes(sheet.root);
+  const frozen = frozenPanes(sheet.root);
+  const { firstRow, firstCol } = frozen;
   if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('hiddenLinesBuilds');
   let row: (i: number) => boolean;
   let col: (i: number) => boolean;
@@ -228,7 +244,9 @@ export function hiddenLines(sheet: SheetIndex): HiddenLines {
     row = (i) => i < firstRow || g.rows.sizeOf(i) === 0;
     col = (i) => i < firstCol || g.columns.sizeOf(i) === 0;
   }
-  const lines: HiddenLines = { row, col, firstRow, firstCol };
+  const bodyRow = frozenSpan(frozen, 'rows').end;
+  const bodyCol = frozenSpan(frozen, 'cols').end;
+  const lines: HiddenLines = { row, col, firstRow, firstCol, bodyRow, bodyCol };
   hiddenCache.set(sheet, lines);
   return lines;
 }
@@ -321,6 +339,22 @@ export function dataEdge(
   // The next cell with a value in the direction, or the edge.
   const found = seek(next, dir as 1 | -1);
   return found !== undefined ? set(found) : edge();
+}
+
+/**
+ * The last cell of the row of `at` that holds content, for the End key, or `at` in a row with
+ * none. A hidden column takes no selection, so the last shown cell with content does.
+ */
+export function rowEnd(
+  facts: Pick<SheetFacts, 'row'>,
+  at: GridPoint,
+  lines: HiddenLines = NONE_HIDDEN
+): GridPoint {
+  const valued = facts.row(at.row);
+  let col = valued.prev(MAX_COLS - 1);
+  // Each step passes one hidden cell with content, so the cells of the row bound the search.
+  while (col !== undefined && lines.col(col)) col = valued.prev(col - 1);
+  return { row: at.row, col: col ?? at.col };
 }
 
 /** Rows and columns past the content and the window that the scroll extent adds. */

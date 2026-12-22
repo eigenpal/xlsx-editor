@@ -236,55 +236,147 @@ describe('copied date text', () => {
     }
   });
 
-  test('a number section with a sign keeps its shown text, also when it is rounded', () => {
-    expect(shownAndCopied(-1.125, 'dd/mm/yyyy;-0')).toEqual(['-1', '-1']);
+  test('a shown negative number stays only when it reads as the same number', () => {
+    for (const [value, section, shown] of [
+      [-5, '-0', '-5'],
+      [-5, '\\-0', '-5'],
+      [-5, '-@', '-5'],
+      [-5, '(0.0)', '(5.0)'],
+      [-5.25, '-$#,##0.00', '-$5.25'],
+      [-1234.5, '"-$"#,##0.00', '-$1,234.50'],
+      [-0.05, '-0%', '-5%'],
+    ] as const)
+      expect([section, ...shownAndCopied(value, `dd/mm/yyyy;${section}`)]).toEqual([
+        section,
+        shown,
+        shown,
+      ]);
+    for (const [value, section, shown, copied] of [
+      // The text is rounded.
+      [-1.125, '-0', '-1', '-1125E-3'],
+      [-0.125, '-0', '-0', '-125E-3'],
+      [-5.255, '-$0.00', '-$5.26', '-5255E-3'],
+      // Another number locale reads the text as another number.
+      [-1125, '-#,##0', '-1,125', '-1125'],
+      [-1.125, '-0.000', '-1.125', '-1125E-3'],
+      // No entry form reads the text.
+      [-1.125, '$-0.00" Shortage"', '$-1.13 Shortage', '-1125E-3'],
+      [-5.25, '[$€-407] -#,##0.00', '€ -5.25', '-5.25'],
+      [-5, '[$USD] -0', 'USD -5', '-5'],
+      [-5, '-0" days"', '-5 days', '-5'],
+      [-5, '0-', '5-', '-5'],
+      [-5, '\u22120', '\u22125', '-5'],
+      [-5, '_($* (#,##0.00)', ' $(5.00)', '-5'],
+      // A hyphen or a parenthesis in a label is not a sign.
+      [-5, '"non-date "0', 'non-date 5', '-5'],
+      [-5, '\\n\\o\\-\\ 0', 'no- 5', '-5'],
+      [-5, '"(est) "0', '(est) 5', '-5'],
+      [-5, '0"-day"', '5-day', '-5'],
+      [-5, '000-0000', '000-0005', '-5'],
+      [-5, '_-0', ' 5', '-5'],
+    ] as const)
+      expect([section, ...shownAndCopied(value, `dd/mm/yyyy;${section}`)]).toEqual([
+        section,
+        shown,
+        copied,
+      ]);
+    expect(shownAndCopied(-1234.5, 'dd/mm/yyyy;-#,##0.00', DE)).toEqual(['-1.234,50', '-1.234,50']);
+    // A format with no date section copies as it shows.
     expect(shownAndCopied(-1.125, '0;-0')).toEqual(['-1', '-1']);
+    expect(shownAndCopied(-1.125, '0;$-0.00" Shortage"')[1]).toBe('$-1.13 Shortage');
   });
 
-  test('a minus sign or a parenthesis is a sign, and a hyphen in a label is not', () => {
-    for (const [section, shown] of [
-      ['-0', '-5'],
-      ['\\-0', '-5'],
-      ['"-"0', '-5'],
-      ['0-', '5-'],
-      ['-$#,##0.00', '-$5.00'],
-      ['"-$"#,##0.00', '-$5.00'],
-      ['[$USD] -0', 'USD -5'],
-      ['"USD "(0.00)', 'USD (5.00)'],
-      ['_($* (#,##0.00)', ' $(5.00)'],
-      ['\u22120', '\u22125'],
-      ['-@', '-5'],
-      ['[$USD]-0', 'USD-5'],
-      ['0-_)', '5- '],
-      ['_-* -0_-', ' -5 '],
-      ['-0" days"', '-5 days'],
+  test('a shown number of a date format stays only when it reads as the same number', () => {
+    for (const [value, code, shown, copied] of [
+      [5, '[<100]0;dd/mm/yyyy', '5', '5'],
+      [5, '[<100]0.00;dd/mm/yyyy', '5.00', '5.00'],
+      [1234.5, '[<40000]#,##0.00;dd/mm/yyyy', '1,234.50', '1,234.50'],
+      [5.25, '[<100]$0.00;dd/mm/yyyy', '$5.25', '$5.25'],
+      [0, '[=0]0.0;dd/mm/yyyy', '0.0', '0.0'],
+      [0.125, '[<1]0.00;dd/mm/yyyy', '0.13', '125E-3'],
+      [0.125, '[<1]0%;dd/mm/yyyy', '13%', '125E-3'],
+      [1125, '[>=40000]dd/mm/yyyy;#,##0', '1,125', '1125'],
+      [1.125, '[<100]0.000;dd/mm/yyyy', '1.125', '1125E-3'],
+      [5.25, '[<100]0.00" kg";dd/mm/yyyy', '5.25 kg', '5.25'],
+      [5, '[<1]0;[<2]dd/mm/yyyy', '', '5'],
+      // A format with no date section copies as it shows.
+      [0.125, '0.00', '0.13', '0.13'],
+      [1125, '#,##0', '1,125', '1,125'],
     ] as const)
-      expect([section, ...shownAndCopied(-5, `dd/mm/yyyy;${section}`)]).toEqual([
-        section,
-        shown,
-        shown,
-      ]);
-    for (const [section, shown] of [
-      ['"non-date "0', 'non-date 5'],
-      ['"no date - "0', 'no date - 5'],
-      ['"(est) "0', '(est) 5'],
-      ['0"-day"', '5-day'],
-      ['0" (est)"', '5 (est)'],
-      ['0-0', '0-5'],
-      ['0.0E-0', '5.0E0'],
-      ['"non-date "@', 'non-date 5'],
-      // Each escaped character is a token of its own.
-      ['\\n\\o\\-\\ 0', 'no- 5'],
-      ['\\n\\o\\ \\-0', 'no -5'],
-      ['0\\-\\x', '5-x'],
-      // A pad is a space as wide as the character, not the character.
-      ['_-0', ' 5'],
+      expect([code, ...shownAndCopied(value, code)]).toEqual([code, shown, copied]);
+    expect(shownAndCopied(5.25, '[<100]0.00;dd/mm/yyyy', DE)).toEqual(['5,25', '5,25']);
+    expect(shownAndCopied(1125, '[<40000]#,##0;dd/mm/yyyy', DE)).toEqual(['1.125', '1125']);
+  });
+
+  test('a time keeps its shown text only when it reads as the same time', () => {
+    const M = 1 / 1440;
+    for (const [value, code, shown, copied] of [
+      [0.5, 'hh:mm', '12:00', '12:00'],
+      [0.75, 'h:mm AM/PM', '6:00 PM', '6:00 PM'],
+      [1.5, '[h]:mm', '36:00', '36:00'],
+      [330 / 86400, 'h:mm:ss', '0:05:30', '0:05:30'],
+      [0, 'mm:ss', '00:00', '00:00'],
+      // Minutes and seconds would read as hours and minutes.
+      [330 / 86400, 'mm:ss', '05:30', '0:05:30'],
+      [3630 / 86400, 'mm:ss', '00:30', '1:00:30'],
+      [90.5 * M, '[mm]:ss', '90:30', '1:30:30'],
+      [12 * M, '[mm]:ss', '12:00', '0:12'],
+      [90 / 86400, '[ss]', '90', '0:01:30'],
+      [0.25, 'h', '6', '6:00'],
+      [330 * M, '[h]', '5', '5:30'],
+      [330 * M, 'h" h "mm', '5 h 30', '5:30'],
+      [0.5, 'h:mm a/p', '12:00 p', '12:00'],
+      // Seconds, a next day, or a date that the cell does not show.
+      [0.5 + 30 / 86400, 'hh:mm', '12:00', '12:00:30'],
+      [0.9999999, 'hh:mm', '00:00', '24:00'],
+      [46361.75, 'hh:mm', '18:00', '2026-12-05 18:00'],
+      [46361.75, 'mmm', 'Dec', '2026-12-05 18:00'],
+      // No entry form has a fraction of a second or more than 9999 hours.
+      [330.5 / 86400, 'mm:ss.0', '05:30.5', String(330.5 / 86400)],
+      [1.001, 'mm:ss.0', '01:26.4', '1001E-3'],
+      [46361, '[h]:mm', '1112664:00', '46361'],
     ] as const)
-      expect([section, ...shownAndCopied(-5, `dd/mm/yyyy;${section}`)]).toEqual([
-        section,
-        shown,
-        '-5',
-      ]);
+      expect([code, ...shownAndCopied(value, code)]).toEqual([code, shown, copied]);
+    // The 1904 date system: a value under 1 is a time, and a day is a date of that system.
+    expect(shownAndCopied(330 / 86400, 'mm:ss', EN_US, true)).toEqual(['05:30', '0:05:30']);
+    expect(shownAndCopied(44899.75, 'hh:mm', EN_US, true)).toEqual(['18:00', '2026-12-05 18:00']);
+    // A clock with no date, from one day to 10,000 hours: hours, in each date system.
+    for (const date1904 of [false, true]) {
+      for (const [value, code, shown, copied] of [
+        [1.25, 'h:mm', '6:00', '30:00'],
+        [1.25, 'hh:mm', '06:00', '30:00'],
+        [1.25, 'h:mm AM/PM', '6:00 AM', '30:00'],
+        [1 + 330 / 86400, 'mm:ss', '05:30', '24:05:30'],
+        [1, 'hh:mm', '00:00', '24:00'],
+        [1.25, '[<2]h:mm;dd/mm/yyyy', '6:00', '30:00'],
+        [1.25, '[h]:mm', '30:00', '30:00'],
+        [416.25, 'hh:mm', '06:00', '9990:00'],
+        [9999.5 / 24, 'hh:mm', '15:30', '9999:30'],
+        [35999999 / 86400, 'hh:mm:ss', '15:59:59', '9999:59:59'],
+        // No typed form has 10,000 hours: an elapsed time gives the number.
+        [500.25, '[h]:mm', '12006:00', '500.25'],
+        [500.125, '[h]:mm', '12003:00', '500125E-3'],
+      ] as const)
+        expect([code, ...shownAndCopied(value, code, EN_US, date1904)]).toEqual([
+          code,
+          shown,
+          copied,
+        ]);
+      // From 10,000 hours, and in a format that shows a day, a month, or a year, the date stays.
+      const first = date1904 ? '1904-01-02' : '1900-01-01';
+      for (const code of ['dd/mm/yyyy', 'dd/mm/yyyy h:mm', 'mmm', 'yyyy', 'ddd h:mm'])
+        expect([code, shownAndCopied(1.25, code, EN_US, date1904)[1]]).toEqual([
+          code,
+          `${first} 6:00`,
+        ]);
+      expect(shownAndCopied(10000 / 24, 'hh:mm', EN_US, date1904)[1]).toBe(
+        `${date1904 ? '1905-02-20' : '1901-02-19'} 16:00`
+      );
+      expect(shownAndCopied(3e6, 'hh:mm', EN_US, date1904)).toEqual(['', '3000000']);
+    }
+    // The section that shows the value decides.
+    expect(shownAndCopied(330 / 86400, '[<1]mm:ss;dd/mm/yyyy')[1]).toBe('0:05:30');
+    expect(shownAndCopied(0, 'mm:ss;;"-"')).toEqual(['-', '-']);
   });
 
   test('a negative number with three decimals has no separator, and each copy reads back', () => {

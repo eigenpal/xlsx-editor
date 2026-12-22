@@ -13,7 +13,7 @@ import { readCellEntry } from '../cell-input.ts';
 import { numberEditText } from '../typed-forms.ts';
 import { flushEditor } from './flush-editor.ts';
 import type { FontSource } from '../../layout/index.ts';
-import { dateToSerial, EN_US, type NumberLocale } from '../../cascade/index.ts';
+import { dateToSerial, EN_US, formatValue, type NumberLocale } from '../../cascade/index.ts';
 
 const fontsDir = join(
   dirname(Bun.resolveSync('@docx-editor.dev/fonts/package.json', import.meta.dir)),
@@ -321,10 +321,15 @@ describe('a copied date pasted as plain text into a cell with another order', ()
     expect(viewer.snapshot().canUndo).toBe(false);
   });
 
-  const source = (value: number, code: string, date1904 = false) =>
+  const source = (value: number, code: string, date1904 = false, id = 164) =>
     buildXlsx({
-      sheets: [{ name: 'S', rows: row(1, [c('A1', value, { s: 1 }), c('B1', 7)]) }],
-      styles: { numFmts: [`<numFmt numFmtId="164" formatCode="${code}"/>`], cellXfs: [xf(164)] },
+      sheets: [
+        {
+          name: 'S',
+          rows: row(1, [c('A1', value, { s: 1 }), c('B1', 7)]) + row(2, ['<c r="A2" s="1"/>']),
+        },
+      ],
+      styles: { numFmts: [`<numFmt numFmtId="164" formatCode="${code}"/>`], cellXfs: [xf(id)] },
       date1904,
     });
 
@@ -384,6 +389,94 @@ describe('a copied date pasted as plain text into a cell with another order', ()
         expect(to.paste({ text: out.content.text }).ok).toBe(true);
         expect([code, stored(to, 'B1')]).toEqual([code, pasted]);
       }
+  });
+
+  test('a time and a negative amount keep their value through paste, undo, redo, save, and reopen', async () => {
+    for (const [value, id, code, shown, text] of [
+      [330 / 86400, 45, 'mm:ss', '05:30', '0:05:30'],
+      [5430 / 86400, 164, '[mm]:ss', '90:30', '1:30:30'],
+      [DEC_5 + 0.75, 164, 'hh:mm', '18:00', '2026-12-05 18:00'],
+      [-1.125, 164, 'dd/mm/yyyy;$-0.00" Shortage"', '$-1.13 Shortage', '-1125E-3'],
+    ] as const)
+      for (const date1904 of [false, true])
+        for (const [fromLocale, toLocale] of [
+          [EN_US, DE],
+          [DE, EN_US],
+        ] as const) {
+          const serial = date1904 && value > 1 ? value - 1462 : value;
+          const bytes = source(serial, code.replaceAll('"', '&quot;'), date1904, id);
+          const from = await mount(bytes, fromLocale);
+          from.select({ row: 0, col: 0 });
+          const out = from.copy();
+          if (!out.ok) throw new Error(out.refusal.code);
+          expect([code, out.content.text]).toEqual([code, text]);
+          if (fromLocale === EN_US)
+            expect(formatValue(serial, code, { locale: EN_US, date1904 }).text).toBe(shown);
+
+          const to = await mount(bytes, toLocale);
+          // A2 has the same format as A1, and B1 has the General format.
+          for (const [at, ref, before] of [
+            [{ row: 1, col: 0 }, 'A2', undefined],
+            [{ row: 0, col: 1 }, 'B1', 7],
+          ] as const) {
+            to.select(at);
+            expect(to.paste({ text: out.content.text }).ok).toBe(true);
+            const pasted = stored(to, ref);
+            expect([code, ref, pasted]).toEqual([code, ref, serial]);
+            expect(to.undo().ok).toBe(true);
+            expect(stored(to, ref)).toBe(before);
+            expect(to.redo().ok).toBe(true);
+            expect(stored(to, ref)).toBe(serial);
+          }
+          const saved = to.save()!;
+          const again = await mount(saved, toLocale);
+          expect([stored(again, 'A1'), stored(again, 'A2'), stored(again, 'B1')]).toEqual([
+            serial,
+            serial,
+            serial,
+          ]);
+          // The pasted cell copies as the source cell does.
+          again.select({ row: 1, col: 0 });
+          const copy = again.copy();
+          if (!copy.ok) throw new Error(copy.refusal.code);
+          expect(copy.content.text).toBe(out.content.text);
+        }
+  });
+
+  test('a duration of a day or more keeps its value between the two date systems', async () => {
+    for (const [value, code, text] of [
+      [1.25, 'h:mm', '30:00'],
+      [1.25, '[h]:mm', '30:00'],
+      [9999.5 / 24, 'hh:mm', '9999:30'],
+      [500.25, '[h]:mm', '500.25'],
+      [-1.25, 'h:mm', '-1.25'],
+    ] as const)
+      for (const date1904 of [false, true]) {
+        const from = await mount(source(value, code, date1904));
+        from.select({ row: 0, col: 0 });
+        const out = from.copy();
+        if (!out.ok) throw new Error(out.refusal.code);
+        expect([code, out.content.text]).toEqual([code, text]);
+        const to = await mount(source(value, code, !date1904));
+        to.select({ row: 1, col: 0 });
+        expect(to.paste({ text: out.content.text }).ok).toBe(true);
+        expect([code, stored(to, 'A2')]).toEqual([code, value]);
+        expect(to.undo().ok).toBe(true);
+        expect(stored(to, 'A2')).toBeUndefined();
+        expect(to.redo().ok).toBe(true);
+        const again = await mount(to.save()!);
+        expect(stored(again, 'A2')).toBe(value);
+      }
+    // A date keeps its day, so its serial number differs by 1462.
+    const from = await mount(source(DEC_5 + 0.75 - 1462, 'hh:mm', true));
+    from.select({ row: 0, col: 0 });
+    const out = from.copy();
+    if (!out.ok) throw new Error(out.refusal.code);
+    expect(out.content.text).toBe('2026-12-05 18:00');
+    const to = await mount(source(0, 'hh:mm'));
+    to.select({ row: 1, col: 0 });
+    expect(to.paste({ text: out.content.text }).ok).toBe(true);
+    expect(stored(to, 'A2')).toBe(DEC_5 + 0.75);
   });
 
   test('a hidden zero empties its target only in a range of cells', async () => {

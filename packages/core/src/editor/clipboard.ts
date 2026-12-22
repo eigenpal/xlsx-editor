@@ -103,7 +103,12 @@ export const CLIPBOARD_TYPE = 'application/x-xlsx-editor';
 
 /** What a copy or a cut puts on the clipboard. @public */
 export interface ClipboardContent {
-  /** Tab-separated shown text (ISO 8601 for a date), rows joined by CR LF, for `text/plain`. */
+  /**
+   * Tab-separated shown text, rows joined by CR LF, for `text/plain`. In a number format
+   * with a date or a time, a shown value gives a text that reads back to it, to the second: an
+   * ISO 8601 date, a time in hours, minutes, and seconds, or a number
+   * (`XlsxEditorInstance.copy`). A hidden value gives its shown text.
+   */
   readonly text: string;
   /** The token of the copy, for the type `CLIPBOARD_TYPE`. */
   readonly token: string;

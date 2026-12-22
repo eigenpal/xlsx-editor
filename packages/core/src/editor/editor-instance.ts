@@ -531,9 +531,11 @@ export interface XlsxEditorInstance {
    * A date gives its ISO 8601 text in `text`, such as `2026-12-05`, or `2026-12-05 18:00` when
    * it has a time, also a time that the cell does not show. Only a date that the cell shows with
    * a four-digit year first, such as `2026/12/5`, and with its whole value keeps its shown text.
-   * A negative number that a date or time section shows gives its value, such as `-0.25`, also
-   * when the section shows a sign (`-6:00`). So does one that another section of a date format
-   * shows without its sign.
+   * A time keeps its shown text when that text reads as the same time (`13:45`). Else it gives
+   * hours, minutes, and seconds, such as `0:05:30` for the `05:30` of `mm:ss`, or `30:00` for 30
+   * hours in `h:mm`. From 10,000 hours, a clock format gives the date too. A number that a format
+   * with a date or a time shows as a number, and each negative number, gives its exact value, such
+   * as `-0.25` for `-6:00`, unless its shown text reads as the same number, such as `(5.0)`.
    * A value that its format hides, such as a zero in `dd/mm/yyyy;;`, gives an empty text.
    * Refused with `merged-range` when the range meets a merged range, `copy-too-large` for more
    * than `MAX_FORMAT_NEW_CELLS` cells, `copy-conditional-limit` when the range has more

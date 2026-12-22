@@ -484,13 +484,30 @@ The editor SHALL write a copied range as tab-separated shown text, with an apost
 - **WHEN** the user copies a cell that holds 5 December 2026 with a format whose first section does not show the value (ECMA-376 Part 1, 18.8.31), such as `[=0]"-";mm/dd/yyyy`
 - **THEN** the plain text on the clipboard is `2026-12-05`, and a zero in the same format gives `'-`, with the apostrophe of this requirement
 
+#### Scenario: A copied time
+
+- **WHEN** the user copies a cell that holds 5 minutes 30 seconds with built-in format 45 (`mm:ss`, ECMA-376 Part 1, 18.8.30), which shows `05:30`
+- **THEN** the plain text on the clipboard is `0:05:30`, and a paste of it stores 5 minutes 30 seconds, also in an editor with another number locale
+- **AND** a time whose shown text reads as the same time, to the second, such as `13:45` or `36:00`, gives its shown text
+- **AND** a time format that does not show the date or the seconds of the value gives them, such as `2026-12-05 18:00` or `12:00:30`
+
+#### Scenario: A copied duration in a clock format
+
+- **WHEN** the user copies a cell that holds 30 hours (1.25) with a format that shows no day, month, or year, such as `h:mm`, which shows `6:00`
+- **THEN** the plain text on the clipboard is `30:00`, because a time of day is a serial under 1 (ECMA-376 Part 1, 18.17.4.2), and a paste of it stores 1.25 in both date systems
+- **AND** a value of 10,000 hours or more gives its date and time, and with `[h]:mm` it gives the plain number
+
 #### Scenario: A value in a date format with no ISO 8601 form
 
-- **WHEN** the user copies serial 60 of the 1900 date system, a date whose format shows a fraction of a second that is not zero, a negative number that a date or time section shows, also with a sign, such as -0.25 in `[h]:mm;-[h]:mm`, or a negative number that a number or text section of a date format shows without its sign, such as -5 in `m/d/yyyy;@`
-- **THEN** the plain text on the clipboard is the number, such as `60`, `-0.25`, or `-5`, with the decimal separator of the number locale of the editor
-- **AND** a negative number with three decimals has no separator, such as `-1125E-3` for -1.125, so every number locale reads the same number
-- **AND** a hyphen in a label of the format, such as `"non-date "0`, is not a sign
-- **AND** a negative number that a number section shows with its sign, such as -1.125 in `dd/mm/yyyy;-0`, gives its shown text, `-1`, as a number format does
+- **WHEN** the user copies serial 60 of the 1900 date system, or a date or a time whose format shows a fraction of a second that is not zero
+- **THEN** the plain text on the clipboard is the number, such as `60`, with the decimal separator of the number locale of the editor
+- **AND** a number with three decimals has no separator, such as `-1125E-3` for -1.125, so every number locale reads the same number
+
+#### Scenario: A number in a date format
+
+- **WHEN** the user copies a negative number that a format with a date or time section shows, such as -0.25 in `[h]:mm;-[h]:mm`, -5 in `m/d/yyyy;@`, or -1.125 in `dd/mm/yyyy;$-0.00" Shortage"`, or a number that a number section of such a format shows, such as 0.125 in `[<1]0.00;dd/mm/yyyy`
+- **THEN** the plain text on the clipboard is the exact value, such as `-0.25`, `-5`, `-1125E-3`, or `125E-3`
+- **AND** a shown text that reads as the same number, and as no other number in another number locale, such as `(5.0)`, stays
 
 #### Scenario: A value that a date format hides
 

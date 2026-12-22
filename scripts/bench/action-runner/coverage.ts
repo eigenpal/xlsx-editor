@@ -163,6 +163,12 @@ export async function inspectReads(root: string, options: Options) {
     const cellTextChecks = await cellText(head, browser);
     evidence.push(...cellTextChecks.records);
     errors.push(...cellTextChecks.errors);
+    // The size watch of the toolbar and the menu bar. A group of its own: its adapter hosts run
+    // only with `browser`, each in a child process with its own DOM and a model of a frame.
+    const { runChecks: barWatch } = await import('../action-owners/bar-watch/index.ts');
+    const barWatchChecks = await barWatch(head, browser);
+    evidence.push(...barWatchChecks.records);
+    errors.push(...barWatchChecks.errors);
   }
   if (browser) {
     const { browserEvidence } = await import('./browser-evidence.ts');

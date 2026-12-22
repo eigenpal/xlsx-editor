@@ -23,6 +23,10 @@ Open one of the two printed addresses. The client uses port 5348. The server use
 6. Select **Save copy**. Open the copy separately and verify the edited cells and their results.
 7. End the session. Repeat with the other client.
 
+The header shows the total in the number format of D4. The cell and the saved copy keep the full number.
+The header uses the cell, row or column format. It ignores conditional number formats.
+A number locale change takes effect when the header next updates. The client still supplies the raw value.
+
 The editor does not evaluate formulas when it opens a workbook. A supported formula can depend on an unresolved formula. In that case the example hides the total and warns before an incomplete save. Save the incomplete copy separately. The original workbook can still contain an older stored value.
 
 For the transport and display checks without a live worker, run `bun test ./scripts/server-connected`.

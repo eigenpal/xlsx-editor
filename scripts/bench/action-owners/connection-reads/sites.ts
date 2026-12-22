@@ -5,6 +5,7 @@ export const SITES = {
   announce: ['editor/cell-announcement', 'cellAnnouncement', sheet],
   begin: ['editor/cell-editing', 'CellEditing.begin', sheet],
   listen: ['editor/connected-editor', 'ConnectedSession.constructor', 'editor.subscribe'],
+  text: ['editor/connected-display', 'connectedText', sheet],
   input: ['editor/connected-values', 'confirmedInput', sheet],
   proof: ['editor/connected-values', 'coversFormulas', sheet],
   step: ['editor/decimal-selection', 'decimalStepOps', sheet],

@@ -16,7 +16,7 @@ beforeAll(async () => {
 }, 30_000);
 
 test('every positive observation and each independent control matches its own fixed target', () => {
-  expect(probes.length).toBe(32);
+  expect(probes.length).toBe(34);
   for (const p of probes) {
     expect(p.actual).toStrictEqual(p.expected);
     expect(p.controls.length).toBe(2);
@@ -27,7 +27,7 @@ test('every positive observation and each independent control matches its own fi
   }
 });
 
-test('the inventory supplies all 13 callers and 16 required states with distinct outcomes', async () => {
+test('the inventory supplies all 14 callers and 17 required states with distinct outcomes', async () => {
   expect(inventory.complete).toBe(true);
   const a = bind(inventory, probes);
   expect(a.errors).toEqual([]);
@@ -37,8 +37,8 @@ test('the inventory supplies all 13 callers and 16 required states with distinct
     ok: true,
     records: a.records,
   });
-  expect(new Set(a.records.map((r) => r.check)).size).toBe(32);
-  expect(sites.length).toBe(13);
+  expect(new Set(a.records.map((r) => r.check)).size).toBe(34);
+  expect(sites.length).toBe(14);
   for (const site of sites)
     for (const state of states(site)) {
       const id = siteId(site);

@@ -11,7 +11,8 @@ import { arrayFormulaIn, xmlPartOf } from '../store/index.ts';
 import type { EditTarget, EditRoute } from './editing-host.ts';
 import type { ConnectionCell } from './connection/types.ts';
 
-function scalar(cell: ConnectionCell): CellValue {
+/** The typed value of a proven cell. Without a type tag, the text itself. */
+export function scalar(cell: ConnectionCell): CellValue {
   switch (cell.valueKind) {
     case 'number':
       return { kind: 'number', value: Number(cell.text) };

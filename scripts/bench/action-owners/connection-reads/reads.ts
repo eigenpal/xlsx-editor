@@ -10,6 +10,7 @@ import {
   type EditTarget,
 } from '../../../../packages/core/src/editor/cell-editing.ts';
 import { cellAnnouncement } from '../../../../packages/core/src/editor/cell-announcement.ts';
+import { connectedText } from '../../../../packages/core/src/editor/connected-display.ts';
 import {
   connectedValues,
   confirmedInput,
@@ -33,6 +34,7 @@ import { A1, B1, CURRENT, RANGE, book, loaded } from './fixture.ts';
 const CELL_SITES = [
   'announce',
   'begin',
+  'text',
   'input',
   'proof',
   'step',
@@ -139,6 +141,13 @@ function call(
       );
     case 'begin':
       return begin({ ...target, selection: selectCell(0, alternate ? B1 : A1, []) }, stage);
+    case 'text':
+      // A confirmed result of A1, or the stored number of B1.
+      return connectedText(
+        target,
+        alternate ? { ...B1, text: '3', state: 'stored' } : CURRENT,
+        EN_US
+      );
     case 'input':
       return confirmedInput(part, 0, alternate ? 0 : 1);
     case 'proof': {
@@ -250,6 +259,7 @@ function expectation(site: CellSite, alternate: boolean, fault = false) {
   const values: Record<CellSite, unknown> = {
     announce: alternate ? WITHHELD : BASE,
     begin: { ok: true, draft: alternate ? '3' : '=B1*2', changed: false, publishes: 1 },
+    text: alternate ? '3' : '12.25',
     input: !alternate,
     proof: !alternate,
     step: alternate ? { ok: false, refusal: REFUSED } : { ok: true, ops: [OP] },
@@ -290,7 +300,7 @@ function expectation(site: CellSite, alternate: boolean, fault = false) {
       ...(fault && !['styles', 'stale', 'proof'].includes(site) ? [0] : []),
       ...(site === 'stale'
         ? []
-        : site === 'proof'
+        : site === 'proof' || site === 'text'
           ? [Number(alternate)]
           : site === 'input'
             ? [Number(!alternate)]
@@ -334,7 +344,7 @@ export async function readCases(): Promise<Probe[]> {
             variant,
             site,
             point:
-              ((site === 'begin' || site === 'proof') && alt) || (site === 'input' && !alt)
+              (['begin', 'proof', 'text'].includes(site) && alt) || (site === 'input' && !alt)
                 ? B1
                 : A1,
             waiting: site === 'stale' || alt,

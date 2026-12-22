@@ -23,6 +23,8 @@
 
 import { xmlPartOf } from '../store/index.ts';
 import { coversFormulas, confirmedInput } from './connected-values.ts';
+import { connectedText } from './connected-display.ts';
+import type { NumberLocale } from '../cascade/index.ts';
 import { afterListeners, editorCommand } from './command-boundary.ts';
 import { reportListenerError, runListeners } from '../store/store/listener-error.ts';
 import type { WorkbookDocumentStore, TransactOptions, WorkbookOp } from '../store/index.ts';
@@ -229,6 +231,8 @@ export interface ConnectedCellResults {
   /** A verified input position. A watch at this revision and run can be outside the view. */
   input?(sheet: string, row: number, col: number, source?: 'view' | 'watch'): boolean;
   cell(sheet: string, row: number, col: number): ConnectionCell | undefined;
+  /** The text of a view or watch cell of these results in its number format (`connectedText`). */
+  text?(sheet: string, cell: ConnectionCell): string;
 }
 
 const SUBMIT_CODES = new Map<string, EditorConnectionCode>([
@@ -248,6 +252,7 @@ class ConnectedSession implements EditRoute, EditorConnection {
   readonly #store: WorkbookDocumentStore;
   readonly #controller: ConnectionController;
   readonly #savePort: EditorConnectionOptions['save'];
+  readonly #locale: () => NumberLocale;
   readonly #listeners = new Set<() => void>();
   #unconfirmed: ConnectedUnconfirmed[] = [];
   #mirror: MirrorState = 'unbound';
@@ -265,6 +270,7 @@ class ConnectedSession implements EditRoute, EditorConnection {
     identity: object;
     cells: Map<string, ConnectionCell>;
     input: NonNullable<ConnectedCellResults['input']>;
+    text: NonNullable<ConnectedCellResults['text']>;
     complete: boolean;
     unresolved: boolean;
     formulaError: boolean;
@@ -274,12 +280,14 @@ class ConnectedSession implements EditRoute, EditorConnection {
     edits: CellEditing,
     store: WorkbookDocumentStore,
     scheduler: ConnectionScheduler,
+    locale: () => NumberLocale,
     options: EditorConnectionOptions
   ) {
     this.#edits = edits;
     this.#store = store;
     this.#localRevision = store.revision;
     this.#savePort = options.save;
+    this.#locale = locale;
     if (options.followViewport)
       this.#viewport = new ViewportFollower((sheet, range) => {
         return (
@@ -441,6 +449,14 @@ class ConnectedSession implements EditRoute, EditorConnection {
               col >= view.range.left &&
               col <= view.range.right) &&
           confirmedInput(part, row, col),
+        text: (name, cell) => {
+          // Read the workbook at the call, and only while the editor still holds this store.
+          const now = this.#edits.target;
+          const shown = now?.index.sheets.find((s) => s.name === name);
+          return now && shown && now.store === this.#store
+            ? connectedText({ ...now, entry: shown }, cell, this.#locale())
+            : cell.text;
+        },
       };
     }
     const { cells } = this.#results;
@@ -462,6 +478,7 @@ class ConnectedSession implements EditRoute, EditorConnection {
       complete: current && this.#results.complete,
       unresolved: this.#results.unresolved,
       input: this.#results.input,
+      text: this.#results.text,
       cell: (sheet, row, col) => (sheet === view.sheet ? cells.get(`${row}:${col}`) : undefined),
     };
   }
@@ -810,7 +827,13 @@ export function connectEditor(
     setTimeout: (run, ms) => timers.setTimeout(run, ms),
     clearTimeout: (handle) => timers.clearTimeout(handle as number),
   };
-  const session = new ConnectedSession(edits, store, scheduler, options);
+  const session = new ConnectedSession(
+    edits,
+    store,
+    scheduler,
+    () => editor.snapshot().numberLocale,
+    options
+  );
   edits.route = session;
   session.start();
   return { ok: true, connection: session };

@@ -2,6 +2,15 @@ import type { ConnectedCellResults } from '../../../packages/core/src/editor/con
 import type { CalculationState } from '../../../packages/core/src/editor/connection/types';
 import type { CopyCalculation } from '../transport/protocol';
 
+// The number format of the total applies here, as in the grid (CT_NumFmt,
+// 18.8.30 and 18.8.31). Call this only for a result that can be shown.
+export function totalText(
+  results: ConnectedCellResults,
+  cell: NonNullable<ReturnType<ConnectedCellResults['cell']>>
+) {
+  return results.text?.('Items', cell) ?? cell.text;
+}
+
 // A settled run may leave an unresolved formula and all its dependents
 // without a value. The generation alone does not prove a cell's result.
 // A prior x:v (ECMA-376 Part 1, 18.3.1.96, ST_Xstring) can still exist.
@@ -27,7 +36,7 @@ export function showTotal(
   }
   const cell = results?.cell('Items', 3, 3);
   if (calculation === 'stored' && results?.state === 'stored' && cell?.state === 'stored')
-    return { tag: 'Stored', text: cell.text, incomplete: false };
+    return { tag: 'Stored', text: totalText(results, cell), incomplete: false };
   if (calculation !== 'current')
     return hidden(
       calculation === 'stored' && cell?.state === 'stale'
@@ -51,13 +60,13 @@ export function settledTotal(
   )
     return {
       tag: cell ? 'Entered' : 'Empty',
-      text: cell?.text ?? '—',
+      text: cell ? totalText(results, cell) : '—',
       incomplete: results.unresolved,
     };
   if (cell?.state === 'current')
     return {
       tag: cell.valueKind === 'error' ? 'Error' : 'Current',
-      text: cell.text,
+      text: totalText(results, cell),
       incomplete: results.unresolved,
     };
   return { tag: 'Incomplete', text: '—', incomplete: true };

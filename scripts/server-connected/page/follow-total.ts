@@ -7,7 +7,7 @@ import {
 } from '../../../packages/core/src/editor/connection/watches';
 import type { ConnectedCellResults } from '../../../packages/core/src/editor/connected-editor';
 import type { LoopbackTransport } from '../transport/browser-transport';
-import { settledTotal, type showTotal } from './result';
+import { settledTotal, totalText, type showTotal } from './result';
 
 type Answer = ReturnType<typeof showTotal>;
 type Transport = Pick<LoopbackTransport, 'subscribeWatches' | 'watch' | 'watchState'>;
@@ -71,7 +71,7 @@ export function followTotal(transport: Transport, notify: () => void) {
     if (value.kind === 'missing' || value.fresh !== 'current') return visible;
     const cell = value.kind === 'cell' ? value.cell : undefined;
     if (results.state === 'stored' && cell?.state === 'stored')
-      return { tag: 'Stored', text: cell.text, incomplete: false };
+      return { tag: 'Stored', text: totalText(results, cell), incomplete: false };
     if (!results.current) return visible;
     return settledTotal(results, cell, 'watch');
   }

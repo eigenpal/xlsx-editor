@@ -47,11 +47,13 @@ import {
   type FormatToggle,
   type MergeOptions,
 } from '../automation/index.ts';
-import { rangeRect, rangeRects, type ViewState } from './view-map.ts';
+import { rangeRects, type ViewState } from './view-map.ts';
 import { historySelection, isMultiRange, selectCell, type Merges } from './selection.ts';
 import type { StageBox } from './grid-surface.ts';
+import type { EditField } from './window-keep.ts';
 import {
   CellEditor,
+  editorBox,
   editMoveStep,
   type CellEditMode,
   type EditMove,
@@ -194,6 +196,11 @@ export class CellEditing {
     return this.#editor?.isOpen ? this.#editor.input : null;
   }
 
+  /** The field of the open edit, for the room that the window gives it, or null. */
+  get field(): EditField | null {
+    return this.#editor?.isOpen ? this.#editor : null;
+  }
+
   /** The open edit as a delayed command sees it (`EditTextMark`), or null. @internal */
   get textMark(): EditTextMark | null {
     return this.#editing && this.#editor?.isOpen ? this.#editor.mark(this.#editing) : null;
@@ -225,6 +232,7 @@ export class CellEditing {
         if (typed) this.#barComposing = false;
         this.#publishDraft();
       },
+      grow: () => this.#host.schedule(),
       reveal: () => {
         if (!this.#editing) return;
         this.#host.reveal(this.#editing.cell);
@@ -825,19 +833,9 @@ export class CellEditing {
     const editing = this.#editing;
     if (!this.#editor || !editing || editing.sheet !== sheet) return;
     const range = selectCell(sheet, editing.cell, this.#host.merges()).range;
-    const rect = rangeRect(mapView, range);
+    const visible = rangeRects(mapView, range).length > 0;
     const font = this.#host.cellFont(editing.cell);
-    this.#editor.place(
-      {
-        left: box.headWidth + rect.x * box.scale,
-        top: box.headHeight + rect.y * box.scale,
-        width: rect.width * box.scale,
-        height: rect.height * box.scale,
-        fontSize: font.sizePt * box.scale,
-        fontFamily: font.family,
-      },
-      rangeRects(mapView, range).length > 0
-    );
+    this.#editor.place(editorBox(mapView, range, box, font), visible);
   }
 
   /** Whether the keyboard is in the grid surface, its cell editor, or nowhere in particular. */

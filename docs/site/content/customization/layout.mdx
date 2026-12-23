@@ -104,6 +104,8 @@ In a panel about 500 pixels wide, such as a panel beside a chat, the toolbar nee
 </div>
 ```
 
+When the grid gets narrower or shorter, such as when a panel opens or a phone turns, it scrolls to keep the active cell in view. The field of an open cell edit ends at the edge of the grid. When the text needs more room, also while you type, the grid scrolls to make room, and then the text scrolls inside the field to keep the caret in view. Frozen columns and rows stay in place. If you scroll away from the active cell first, the grid keeps your scroll position. A larger grid also keeps it.
+
 ## Show a sheet preview
 
 To show a sheet outside the editor, such as on the card of a workbook in a chat, use the `SheetPreview` part inside `XlsxEditor.Root`. It paints the top-left window of the sheet as the grid paints it, with no headings and no selection. It paints again after each edit, after a sheet change, and when its size changes. Give it a size with `className`. It is a `span`, so a button or a link can hold it.

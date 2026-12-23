@@ -184,6 +184,12 @@ export async function inspectReads(root: string, options: Options) {
     const hiddenCellChecks = await hiddenCells(head, browser);
     evidence.push(...hiddenCellChecks.records);
     errors.push(...hiddenCellChecks.errors);
+    // The caret line of the formula bar's content field. A group of its own: its adapter hosts run
+    // only with `browser`, each in a child process with its own DOM and a model of the field.
+    const { runChecks: fieldCaret } = await import('../action-owners/field-caret/index.ts');
+    const fieldCaretChecks = await fieldCaret(head, browser);
+    evidence.push(...fieldCaretChecks.records);
+    errors.push(...fieldCaretChecks.errors);
   }
   if (browser) {
     const { browserEvidence } = await import('./browser-evidence.ts');

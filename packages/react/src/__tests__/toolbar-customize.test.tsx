@@ -336,8 +336,8 @@ describe('XlsxEditor.Toolbar.Action', () => {
 
   test('in a collapsed group, the action is a row of the More panel with its label', async () => {
     let pressed = 0;
-    // The built-in groups take 700 pixels and "Review" 60; the More button takes 40.
-    const restore = stubLayout(groupWidth, 759);
+    // The built-in groups take 750 pixels and "Review" 60; the More button takes 40.
+    const restore = stubLayout(groupWidth, 809);
     try {
       const { bar, view } = await open(
         <XlsxEditor.Toolbar>
@@ -390,7 +390,7 @@ describe('asChild and the More panel', () => {
   });
 
   test('the More panel opened from the keyboard focuses a host element of asChild', async () => {
-    const restore = stubLayout(groupWidth, 759);
+    const restore = stubLayout(groupWidth, 809);
     try {
       const { bar, view } = await open(
         <XlsxEditor.Toolbar>
@@ -429,7 +429,7 @@ describe('XlsxEditor.Toolbar.Separator', () => {
 });
 
 describe('priority and pinned', () => {
-  // Each group is ten pixels for each letter of its heading: the built-in groups take 700, and
+  // Each group is ten pixels for each letter of its heading: the built-in groups take 750, and
   // "Share" 50. The More button takes 40.
   test('a host group with no priority leaves the bar first', async () => {
     const restore = stubLayout(groupWidth, 400);
@@ -468,7 +468,7 @@ describe('priority and pinned', () => {
         [...panel.querySelectorAll('.xlsx-toolbar-section')].map((s) =>
           s.getAttribute('aria-label')
         )
-      ).toEqual(['Number format', 'Insert and delete', 'Clear', 'File']);
+      ).toEqual(['Number format', 'Insert and delete', 'Clear', 'Table', 'File']);
     } finally {
       restore();
     }

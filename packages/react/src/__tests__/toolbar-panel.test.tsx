@@ -269,13 +269,22 @@ describe('the overflow panel', () => {
       const bar = view.getByRole('toolbar');
       await waitFor(() => expect(bar.querySelectorAll('[data-group]').length).toBe(3));
       const short = Object.fromEntries(
-        ['history', 'font', 'fill', 'borders', 'alignment', 'number', 'cells', 'clear', 'file'].map(
-          (g) => [g, g.slice(0, 1)]
-        )
+        [
+          'history',
+          'font',
+          'fill',
+          'borders',
+          'alignment',
+          'number',
+          'cells',
+          'clear',
+          'table',
+          'file',
+        ].map((g) => [g, g.slice(0, 1)])
       );
       // A group that the bar never showed is measured again too: its cached width is stale.
       rerender({ formattingBar: { groups: short } } as Translations);
-      await waitFor(() => expect(bar.querySelectorAll('[data-group]').length).toBe(9));
+      await waitFor(() => expect(bar.querySelectorAll('[data-group]').length).toBe(10));
       expect(view.queryByRole('button', { name: 'More' })).toBeNull();
     } finally {
       restore();

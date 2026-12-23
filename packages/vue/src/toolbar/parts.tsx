@@ -58,7 +58,7 @@ import {
   type ToolbarSlot,
 } from './slot.tsx';
 import { popupTriggerKeys, usePopup, type Popup } from './popup.ts';
-import { useNumberFormatDialogOpener } from './NumberFormatDialog.tsx';
+import { useDialogOpener } from './dialog-host.tsx';
 import { ICON_CHECK, ICON_FIELD_CARET, ICON_MENU_CARET } from './icons.ts';
 import { renderAsChild } from './as-child.tsx';
 
@@ -494,7 +494,7 @@ const MoreFormatsItem = defineComponent({
   props: { close: { type: Function as PropType<() => void>, required: true } },
   setup(props) {
     const s = useToolbarSlot('number.custom');
-    const dialog = useNumberFormatDialogOpener();
+    const dialog = useDialogOpener('number.custom');
     const reasonId = useId();
     return () => {
       // With no dialog host, the opener renders nothing, after DOCX Editor's dialog hosts.
@@ -529,6 +529,39 @@ const MoreFormatsItem = defineComponent({
 });
 
 /**
+ * What the buttons that open a dialog share: the attributes, the content and the open of `slot`. Null
+ * with no dialog host: the button then renders nothing, after DOCX Editor's dialog hosts. Call it in
+ * `setup`, and the getters in the render.
+ */
+function useDialogButton(slot: ChromeSlotId, layout: () => PartLayout) {
+  const s = useToolbarSlot(slot);
+  const dialog = useDialogOpener(slot);
+  const reasonId = useId();
+  const overrideOf = useSlotOverride(() => slot);
+  if (!dialog) return null;
+  return {
+    isEnabled: () => s.isEnabled.value,
+    attributes: () => ({
+      class: withClass(
+        layout() === 'row' ? 'xlsx-toolbar-row' : 'xlsx-toolbar-button',
+        overrideOf()
+      ),
+      'aria-label': s.words.value.label,
+      'aria-haspopup': 'dialog' as const,
+      ...slotAttributes(s, reasonId),
+    }),
+    content: () => [
+      <ChromeIcon paths={s.control.paths} />,
+      layout() === 'row' ? <span>{s.words.value.label}</span> : null,
+      reasonText(reasonId, s.words.value.description),
+    ],
+    /** Open the dialog. A cancel gives the focus back to `self` only when `self` holds it now. */
+    open: (self: HTMLElement) =>
+      dialog.open(self.ownerDocument.activeElement === self ? self : null),
+  };
+}
+
+/**
  * The `number.custom` slot alone, when the bar has no number format list to hold it: an icon
  * button that opens the number format dialog.
  */
@@ -536,35 +569,46 @@ export const NumberFormatDialogButton = defineComponent({
   name: 'XlsxNumberFormatDialogButton',
   props: { layout: layoutProp },
   setup(props) {
-    const s = useToolbarSlot('number.custom');
-    const dialog = useNumberFormatDialogOpener();
-    const reasonId = useId();
-    const overrideOf = useSlotOverride(() => 'number.custom');
-    return () => {
-      if (!dialog) return null;
-      const words = s.words.value;
-      return (
+    const button = useDialogButton('number.custom', () => props.layout);
+    return () =>
+      button && (
         <button
           type="button"
-          class={withClass(
-            props.layout === 'row' ? 'xlsx-toolbar-row' : 'xlsx-toolbar-button',
-            overrideOf()
-          )}
-          aria-label={words.label}
-          aria-haspopup="dialog"
-          {...slotAttributes(s, reasonId)}
+          {...button.attributes()}
           onClick={(e: MouseEvent) => {
-            if (!s.isEnabled.value) return;
-            const self = e.currentTarget as HTMLElement;
-            dialog.open(self.ownerDocument.activeElement === self ? self : null);
+            if (button.isEnabled()) button.open(e.currentTarget as HTMLElement);
           }}
         >
-          <ChromeIcon paths={s.control.paths} />
-          {props.layout === 'row' ? <span>{words.label}</span> : null}
-          {reasonText(reasonId, words.description)}
+          {button.content()}
         </button>
       );
-    };
+  },
+});
+
+/**
+ * Any other slot with the `dialog` shape: an icon button that opens the dialog of the slot. The
+ * button is pressed (`data-active`) while the slot is active, such as on a filtered table.
+ */
+export const DialogButton = defineComponent({
+  name: 'XlsxDialogButton',
+  props: {
+    slot: { type: String as PropType<ChromeSlotId>, required: true },
+    layout: layoutProp,
+  },
+  setup(props) {
+    const button = useDialogButton(props.slot, () => props.layout);
+    return () =>
+      button && (
+        <button
+          type="button"
+          {...button.attributes()}
+          onClick={(e: MouseEvent) => {
+            if (button.isEnabled()) button.open(e.currentTarget as HTMLElement);
+          }}
+        >
+          {button.content()}
+        </button>
+      );
   },
 });
 

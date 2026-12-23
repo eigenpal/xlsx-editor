@@ -103,6 +103,12 @@ import {
   type TableRowVisibility,
   type FilterRead,
 } from '../table-edit/filter.ts';
+import {
+  worksheetFilterItems,
+  worksheetRowVisibility,
+  type WorksheetFilterItemsRequest,
+  type WorksheetRowVisibility,
+} from '../table-edit/worksheet-filter.ts';
 // Defined as `true` in the package build, so each work count below is dead code there
 // (`work-probe.ts`).
 declare const __XLSX_SHIPPING__: true | undefined;
@@ -161,6 +167,8 @@ export interface TransactOptions {
    * the new sheet.
    */
   readonly selectionAfter?: HistorySelection;
+  /** The selection after, from the workbook after the ops, in place of `selectionAfter`. @internal */
+  readonly selectAfter?: (after: XlsxPackage) => HistorySelection;
   /**
    * The name of the sheet that the transaction edits, kept with its history entry also when
    * it keeps no selection: {@link WorkbookDocumentStore.sheetForUndo} gives it back, so a host
@@ -635,11 +643,12 @@ export class WorkbookDocumentStore {
    * nothing, so it also reads a protected worksheet.
    */
   tableFilterItems(request: TableFilterItemsRequest): FilterRead<TableFilterItems> {
-    return this.#filterPages.read(this.#pkg, request);
+    return this.#filterPages.read(this.#pkg, request, this.#filterRows);
   }
 
   /**
-   * Read hidden table rows and the reasons that this session can prove. It reads at most 100,000
+   * Read the table rows that do not show (a hidden flag, or a row height of 0) and the reasons
+   * that this session can prove. It reads at most 100,000
    * records and gives at most 1,000 rows per page. It changes nothing, so it also reads a
    * protected worksheet.
    */
@@ -647,6 +656,26 @@ export class WorkbookDocumentStore {
     request: { readonly sheet: string; readonly table: string } & FilterPage
   ): FilterRead<TableRowVisibility> {
     return tableRowVisibility(this.#pkg, request, this.#filterRows, this.#filterPages);
+  }
+
+  /**
+   * Read the filter that a worksheet has and the records that do not show, with the reasons that
+   * this session can prove. Use it before `sortWorksheetFilter`, which moves hidden records only after
+   * a confirmation. It gives at most 1,000 rows per page. It changes nothing, so it also reads a
+   * protected worksheet.
+   */
+  worksheetRowVisibility(
+    request: { readonly sheet: string } & FilterPage
+  ): FilterRead<WorksheetRowVisibility> {
+    return worksheetRowVisibility(this.#pkg, request, this.#filterRows, this.#filterPages);
+  }
+
+  /**
+   * Read the distinct texts and blanks of one column of the filter that a worksheet has, with
+   * counts, as {@link tableFilterItems} does for a table. It gives at most 1,000 entries per page.
+   */
+  worksheetFilterItems(request: WorksheetFilterItemsRequest): FilterRead<TableFilterItems> {
+    return worksheetFilterItems(this.#pkg, request, this.#filterRows, this.#filterPages);
   }
 
   get canUndo(): boolean {
@@ -786,7 +815,9 @@ export class WorkbookDocumentStore {
     const meta = {
       ...(references ? { references } : {}),
       ...(options.label ? { label: options.label } : {}),
-      ...selectionsOf(options),
+      ...selectionsOf(
+        options.selectAfter ? { ...options, selectionAfter: options.selectAfter(r.pkg) } : options
+      ),
     };
     // The charge of the new entry on both stacks, before anything changes. An entry that the
     // history cannot keep complete as an undo entry, or after later undo and redo steps, is

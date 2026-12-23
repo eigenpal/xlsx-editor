@@ -95,6 +95,7 @@ export const MENU_NAMED_PARTS = {
   NumberFormat: row('number.custom'),
   IncreaseDecimals: row('number.increaseDecimals'),
   DecreaseDecimals: row('number.decreaseDecimals'),
+  SortAndFilter: row('table.filter'),
 } as const satisfies Record<string, MenuNamedRow>;
 
 /** The name of a named menu row part. @public */

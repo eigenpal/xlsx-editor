@@ -40,7 +40,7 @@ import type { EditRefusal, EditResult } from './cell-input.ts';
 import { editingOf } from './cell-editing.ts';
 import type { EditTextMark } from './cell-editor.ts';
 import type { EditorSnapshot } from './editor-model.ts';
-import { MAX_ZOOM, MIN_ZOOM } from './editor-model.ts';
+import { MAX_ZOOM, MIN_ZOOM } from './zoom-steps.ts';
 import type { PasteData } from './clipboard.ts';
 import { mergeCommandState, type MergeCommand } from './merge-state.ts';
 import { sheetCommandState } from './sheet-command-state.ts';

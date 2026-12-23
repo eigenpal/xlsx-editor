@@ -271,7 +271,7 @@ export const Icon: vue.DefineComponent<vue.ExtractPropTypes<{
         readonly default: undefined;
     };
 }>> & Readonly<{}>, {
-    readonly name: "123" | "add" | "add_column_left" | "add_row_above" | "arrow_drop_down" | "backspace" | "border_all" | "border_clear" | "border_outer" | "check" | "chevron_right" | "content_copy" | "content_cut" | "content_paste" | "decimal_decrease" | "decimal_increase" | "delete" | "delete_sweep" | "expand_more" | "file_download" | "folder_open" | "format_align_center" | "format_align_left" | "format_align_right" | "format_bold" | "format_clear" | "format_color_fill" | "format_color_text" | "format_italic" | "format_underlined" | "ink_eraser" | "more_horiz" | "redo" | "undo" | "vertical_align_bottom" | "vertical_align_center" | "vertical_align_top" | "wrap_text";
+    readonly name: "123" | "add" | "add_column_left" | "add_row_above" | "arrow_drop_down" | "backspace" | "border_all" | "border_clear" | "border_outer" | "check" | "chevron_right" | "content_copy" | "content_cut" | "content_paste" | "decimal_decrease" | "decimal_increase" | "delete" | "delete_sweep" | "expand_more" | "file_download" | "filter_alt" | "folder_open" | "format_align_center" | "format_align_left" | "format_align_right" | "format_bold" | "format_clear" | "format_color_fill" | "format_color_text" | "format_italic" | "format_underlined" | "ink_eraser" | "more_horiz" | "redo" | "undo" | "vertical_align_bottom" | "vertical_align_center" | "vertical_align_top" | "wrap_text";
     readonly paths: readonly string[];
     readonly className: string;
 }, {}, {}, {}, string, vue.ComponentProvideOptions, true, {}, any>;
@@ -685,6 +685,7 @@ export interface ToolbarNamedParts {
     readonly OutsideBorders: ToolbarPartComponent;
     readonly Redo: ToolbarPartComponent;
     readonly Save: ToolbarPartComponent;
+    readonly SortAndFilter: ToolbarSlotPartComponent;
     readonly Underline: ToolbarPartComponent;
     readonly Undo: ToolbarPartComponent;
     readonly WrapText: ToolbarPartComponent;
@@ -1006,6 +1007,8 @@ export interface XlsxEditorContextMenuNamespace {
     readonly Row: typeof XlsxEditorMenuRow;
     // (undocumented)
     readonly Separator: typeof XlsxEditorMenuSeparator;
+    // (undocumented)
+    readonly SortAndFilter: XlsxEditorMenuNamedRow;
     readonly Start: typeof XlsxEditorContextMenuStart;
     // (undocumented)
     readonly Submenu: typeof XlsxEditorMenuSubmenu;
@@ -1402,6 +1405,8 @@ export interface XlsxEditorMenuNamespace {
     // (undocumented)
     readonly Cut: XlsxEditorMenuNamedRow;
     // (undocumented)
+    readonly Data: XlsxEditorMenuPart;
+    // (undocumented)
     readonly DecreaseDecimals: XlsxEditorMenuNamedRow;
     // (undocumented)
     readonly DeleteColumns: XlsxEditorMenuNamedRow;
@@ -1450,6 +1455,8 @@ export interface XlsxEditorMenuNamespace {
     readonly SelectAll: XlsxEditorMenuNamedRow;
     // (undocumented)
     readonly Separator: typeof XlsxEditorMenuSeparator;
+    // (undocumented)
+    readonly SortAndFilter: XlsxEditorMenuNamedRow;
     // (undocumented)
     readonly Submenu: typeof XlsxEditorMenuSubmenu;
     // (undocumented)
@@ -2002,7 +2009,7 @@ export const XlsxEditorToolbarGroup: vue.DefineComponent<vue.ExtractPropTypes<{
 }>> & Readonly<{}>, {
     readonly label: string;
     readonly labelKey: string;
-    readonly after: "alignment" | "borders" | "cells" | "clear" | "edit" | "file" | "fill" | "font" | "history" | "merge" | "number" | "sheet" | "view" | (string & {});
+    readonly after: "alignment" | "borders" | "cells" | "clear" | "edit" | "file" | "fill" | "font" | "history" | "merge" | "number" | "sheet" | "table" | "view" | (string & {});
     readonly priority: number;
     readonly pinned: boolean;
     readonly hidden: boolean;

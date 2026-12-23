@@ -72,7 +72,7 @@ import { ChromeIcon, PanelCloseContext, ToolbarHostContext, translateKey } from 
 import { GroupMenu, type PartLayout } from './parts.tsx';
 import { popupTriggerKeys, usePopup } from './popup.ts';
 import { ICON_MORE } from './icons.ts';
-import { NumberFormatDialogHost } from './NumberFormatDialog.tsx';
+import { DialogHost } from './dialog-host.tsx';
 import {
   Control,
   PartLayoutContext,
@@ -483,7 +483,7 @@ function XlsxEditorToolbarRoot({
   }
   return (
     <ToolbarHostContext.Provider value={host}>
-      <NumberFormatDialogHost>
+      <DialogHost>
         <div
           ref={bar}
           role="toolbar"
@@ -497,7 +497,7 @@ function XlsxEditorToolbarRoot({
         >
           {body}
         </div>
-      </NumberFormatDialogHost>
+      </DialogHost>
     </ToolbarHostContext.Provider>
   );
 }

@@ -10,7 +10,7 @@
 // module. No entry point exports this module. The counters hold no workbook data.
 
 const tableEditWork = {
-  /** Table ops that `applyTableOp` applied, and those that it refused. */
+  /** Table ops and worksheet filter ops that the store applied, and those that it refused. */
   appliedOps: 0,
   refusedOps: 0,
   /** Table parts that an edit read from bytes into a tree. */

@@ -8,6 +8,10 @@ export type {
   TableSelector,
   TableSortKey,
 } from '../store/table-edit/table-op-types.ts';
+export type {
+  WorksheetFilterOp,
+  WorksheetSortKey,
+} from '../store/table-edit/worksheet-filter-ops.ts';
 export {
   clearOps,
   formatOps,

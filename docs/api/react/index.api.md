@@ -424,6 +424,7 @@ export interface ToolbarNamedParts {
     readonly OutsideBorders: ToolbarPartComponent;
     readonly Redo: ToolbarPartComponent;
     readonly Save: ToolbarPartComponent;
+    readonly SortAndFilter: ToolbarSlotPartComponent;
     readonly Underline: ToolbarPartComponent;
     readonly Undo: ToolbarPartComponent;
     readonly WrapText: ToolbarPartComponent;
@@ -576,6 +577,8 @@ export interface XlsxEditorContextMenuNamespace {
     readonly Row: typeof XlsxEditorMenuRow;
     // (undocumented)
     readonly Separator: typeof XlsxEditorMenuSeparator;
+    // (undocumented)
+    readonly SortAndFilter: XlsxEditorMenuNamedRow;
     readonly Start: typeof XlsxEditorContextMenuStart;
     // (undocumented)
     readonly Submenu: typeof XlsxEditorMenuSubmenu;
@@ -702,6 +705,8 @@ export interface XlsxEditorMenuNamespace {
     // (undocumented)
     readonly Cut: XlsxEditorMenuNamedRow;
     // (undocumented)
+    readonly Data: XlsxEditorMenuPart;
+    // (undocumented)
     readonly DecreaseDecimals: XlsxEditorMenuNamedRow;
     // (undocumented)
     readonly DeleteColumns: XlsxEditorMenuNamedRow;
@@ -750,6 +755,8 @@ export interface XlsxEditorMenuNamespace {
     readonly SelectAll: XlsxEditorMenuNamedRow;
     // (undocumented)
     readonly Separator: typeof XlsxEditorMenuSeparator;
+    // (undocumented)
+    readonly SortAndFilter: XlsxEditorMenuNamedRow;
     // (undocumented)
     readonly Submenu: typeof XlsxEditorMenuSubmenu;
     // (undocumented)

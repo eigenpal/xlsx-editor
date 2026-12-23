@@ -1,12 +1,15 @@
 // Apply a format in the More panel. The panel closes, and the next key edits the active cell.
 // Cancel returns focus to the list. A command such as Align center keeps the panel open.
 // The short date uses format 14 (ECMA-376 Part 1, 18.8.30, x:numFmt, CT_NumFmt).
+// The table dialog follows the same rule as the number format dialog.
 
 import { afterEach, describe, expect, test } from 'bun:test';
 import { fireEvent, waitFor } from '@testing-library/react';
 import { nextTick } from 'vue';
+import { items } from '../../core/src/store/__tests__/table-edit-filter-helpers.ts';
+import { saveXlsx } from '../../core/src/store/package-write/save.ts';
 import { unmountAll } from './mount.ts';
-import { groupWidth, openNarrow, stubLayout } from './toolbar-stubs.ts';
+import { groupWidth, openNarrow, stubLayout, workbook } from './toolbar-stubs.ts';
 
 let restore = (): void => {};
 const Observer = window.ResizeObserver;
@@ -56,14 +59,14 @@ async function pointerPress(el: HTMLElement, at = { clientX: 0, clientY: 0 }) {
   await nextTick();
 }
 
-/** Open the panel of a narrow bar with a pointer press, with A2, an empty cell, active. */
-async function openPanel(barWidth = 400, groups = 5) {
+/** Open the panel of a narrow bar with a pointer press, with `cell` active: A2, an empty cell. */
+async function openPanel(barWidth = 400, groups = 5, file = workbook(), cell = { row: 1, col: 0 }) {
   restore = stubLayout(groupWidth, barWidth);
-  const { view, viewer } = await openNarrow(barWidth);
+  const { view, viewer } = await openNarrow(barWidth, undefined, file);
   const bar = view.getByRole('toolbar');
   await waitFor(() => expect(bar.querySelectorAll('[data-group]').length).toBe(groups));
   const grid = view.container.querySelector<HTMLElement>('.xlsx-scroller')!;
-  viewer.select({ row: 1, col: 0 });
+  viewer.select(cell);
   viewer.focus();
   await nextTick();
   const button = (name: string | RegExp) => view.getByRole('button', { name });
@@ -78,18 +81,18 @@ async function openPanel(barWidth = 400, groups = 5) {
   };
   const panel = () => view.queryByRole('dialog', { name: 'More' });
   await press('More');
-  return { view, viewer, grid, button, click, press, key, panel };
+  return { view, viewer, grid, cell, button, click, press, key, panel };
 }
 type Opened = Awaited<ReturnType<typeof openPanel>>;
 
-/** The panel is closed, and the next typed key edits A2. */
-async function expectTypingInCell({ viewer, grid, key, panel }: Opened) {
+/** The panel is closed, and the next typed key edits the active cell. */
+async function expectTypingInCell({ viewer, grid, key, panel, cell }: Opened) {
   expect(panel()).toBeNull();
   expect(document.activeElement).toBe(grid);
   await key('2');
   const { editing, editText, selection } = viewer.snapshot();
   expect({ editing, editText }).toEqual({ editing: true, editText: '2' });
-  expect(selection?.active).toEqual({ row: 1, col: 0 });
+  expect(selection?.active).toEqual(cell);
 }
 
 /** Open the number format dialog from the panel with the keyboard. */
@@ -270,4 +273,88 @@ describe('the keyboard after a choice in the "More" panel', () => {
       await expectTypingInCell(opened);
     }
   );
+});
+
+describe('the keyboard after the table dialog of the "More" panel', () => {
+  /** Vue skips an event of the millisecond in which it attached the listener: wait for the next. */
+  const settled = async () => {
+    await nextTick();
+    const mounted = Date.now();
+    while (Date.now() <= mounted) await new Promise((r) => setTimeout(r, 1));
+  };
+  /** Open the panel on a table, with B2 active. */
+  const openTable = async () => {
+    const opened = await openPanel(400, 5, saveXlsx(items()), { row: 1, col: 1 });
+    await settled();
+    return opened;
+  };
+  const row = ({ button }: Opened) => button('Sort and filter');
+  const dialog = ({ view }: Opened) =>
+    view.queryByRole('dialog', { name: 'Sort and filter Items' });
+  /** Open the dialog as Enter on the focused row does. */
+  const openWithKeyboard = async (opened: Opened) => {
+    row(opened).focus();
+    fireEvent.click(row(opened));
+    await settled();
+    expect(dialog(opened)).not.toBeNull();
+  };
+
+  test('Escape, Cancel, and the backdrop go back to the row of the open panel', async () => {
+    const opened = await openTable();
+    const control = row(opened);
+    for (const close of [
+      () => fireEvent.keyDown(dialog(opened)!, { key: 'Escape' }),
+      () => pointerPress(opened.button('Cancel')),
+      () => pointerPress(dialog(opened)!, { clientX: 500, clientY: 500 }),
+    ]) {
+      await openWithKeyboard(opened);
+      await close();
+      await settled();
+      expect(dialog(opened)).toBeNull();
+      expect(opened.panel()).not.toBeNull();
+      expect(document.activeElement).toBe(control);
+    }
+    expect(opened.viewer.snapshot().canUndo).toBe(false);
+    await pointerPress(opened.grid);
+    expect(opened.panel()).toBeNull();
+  });
+
+  test.each(['Apply', 'Sort descending'])(
+    '%s closes the panel and goes to the cell',
+    async (name) => {
+      const opened = await openTable();
+      await openWithKeyboard(opened);
+      if (name === 'Apply')
+        await opened.click(opened.view.getByRole('checkbox', { name: /^plum/ }));
+      await pointerPress(opened.button(name));
+      await settled();
+      expect(dialog(opened)).toBeNull();
+      expect(opened.viewer.snapshot().canUndo).toBe(true);
+      // Core selects the name of the column after a change of the table.
+      await expectTypingInCell({ ...opened, cell: { row: 0, col: 1 } });
+    }
+  );
+
+  test('a mouse open closes the panel, and a cancel goes to the cell', async () => {
+    const opened = await openTable();
+    await pointerPress(row(opened));
+    await settled();
+    expect(dialog(opened)).not.toBeNull();
+    expect(opened.panel()).toBeNull();
+    await pointerPress(opened.button('Cancel'));
+    expect(opened.viewer.snapshot().canUndo).toBe(false);
+    await expectTypingInCell(opened);
+  });
+
+  test('a cancel goes to the cell when a resize took the row away', async () => {
+    const resize = watchResize();
+    const opened = await openTable();
+    const control = row(opened);
+    await openWithKeyboard(opened);
+    await resize(5000);
+    expect(control.isConnected).toBe(false);
+    expect(dialog(opened)).not.toBeNull();
+    await pointerPress(opened.button('Cancel'));
+    await expectTypingInCell(opened);
+  });
 });

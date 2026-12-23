@@ -51,6 +51,8 @@ import { applySheetOp } from '../structure/sheet-ops.ts';
 import { countRefusedWrite } from '../structure/move-work.ts';
 import { opNameRejection } from './op-names.ts';
 import { applyTableOp, isTableOp } from '../table-edit/apply.ts';
+import { applyWorksheetFilterOp } from '../table-edit/worksheet-filter.ts';
+import { isWorksheetFilterOp, type WorksheetFilterOp } from '../table-edit/worksheet-filter-ops.ts';
 import type { OpenedFacts, TableOp, TableRejectionCode } from '../table-edit/table-op-types.ts';
 import { restoreRows } from './restore-rows.ts';
 import { applyAxisSize, applyColumnWidths, applyFittedRowHeights } from './axis-size.ts';
@@ -179,6 +181,7 @@ export type WorkbookOp =
    */
   | StructuralOps
   | TableOp
+  | WorksheetFilterOp
   /**
    * Add an empty worksheet named `name` at position `index` of the sheet list (0 is the first
    * tab; the sheet count adds it at the end). A name that breaks the rules of a sheet name is
@@ -553,6 +556,8 @@ export const STRUCTURE_SUBJECT_KINDS = [
   'conditional-formatting',
   'data-validation',
   'filter',
+  'table-filter',
+  'outline-group',
   'table',
   'comment',
   'drawing',
@@ -570,16 +575,14 @@ export const STRUCTURE_SUBJECT_KINDS = [
   'macros',
 ] as const;
 
-/** One of {@link STRUCTURE_SUBJECT_KINDS}. A test keeps them equal to the catalog nouns. */
+/** One of {@link STRUCTURE_SUBJECT_KINDS}, equal to the catalog nouns. */
 export type StructureSubjectKind = (typeof STRUCTURE_SUBJECT_KINDS)[number];
 
-/**
- * What refuses a structural edit: its kind, and a display name where the kind has one: the
- * sheet name, the defined name, or a reference such as `Data!B5`.
- */
+/** What refuses an edit: a sheet, a table, a defined name or a cell, and the range of a rule. */
 export interface StructureSubject {
   readonly kind: StructureSubjectKind;
   readonly name?: string;
+  readonly range?: string;
 }
 
 export type ApplyResult =
@@ -688,10 +691,10 @@ export function applyOps(
       }
     else if (op.op === 'applyFormat' && i >= unbatched) {
       // Only valid patches join a run, so an op that is not valid is refused as it is alone.
-      while (validPatch(op.patch) && end < ops.length) {
+      while (!patchProblem(op.patch) && end < ops.length) {
         const next = ops[end]!;
         if (next.op !== 'applyFormat' || next.sheet !== op.sheet) break;
-        if (!validPatch(next.patch)) break;
+        if (patchProblem(next.patch)) break;
         end += 1;
       }
     }
@@ -741,9 +744,6 @@ export function applyOps(
   return { ok: true, pkg: current, inverse, effects };
 }
 
-/** Whether a patch is valid, so its op can join a run of applyFormat ops. */
-const validPatch = (patch: FormatPatch): boolean => patchProblem(patch) === undefined;
-
 function applyOp(pkg: XlsxPackage, op: HistoryOp, opened?: OpenedFacts): OpResult {
   if (op.op === 'setFullCalcOnLoad' || op.op === 'dropCalcChain') {
     const next = op.op === 'setFullCalcOnLoad' ? withFullCalcOnLoad(pkg) : withoutCalcChain(pkg);
@@ -756,6 +756,7 @@ function applyOp(pkg: XlsxPackage, op: HistoryOp, opened?: OpenedFacts): OpResul
   if (op.op === 'restoreStyles') return restoreStyles(pkg, op.part);
   if (op.op === 'restoreParts') return restoreParts(pkg, op.parts);
   if (isTableOp(op)) return applyTableOp(pkg, op, undefined, opened?.baseline);
+  if (isWorksheetFilterOp(op)) return applyWorksheetFilterOp(pkg, op, opened?.baseline);
   if (
     op.op === 'insertRows' ||
     op.op === 'deleteRows' ||
@@ -991,8 +992,7 @@ function applyOp(pkg: XlsxPackage, op: HistoryOp, opened?: OpenedFacts): OpResul
   return {
     ok: true,
     pkg: withPart(next, { kind: 'xml', partName: part.partName, xml: part }),
-    // The edited row first, then the rows that unsharing changed, newest first, and last the
-    // removal of a shared string table that the op created.
+    // The edited row, the unshared rows from the newest, then a shared string table made here.
     inverse: [...inverse, ...unshared.reverse(), ...(sstUndo ? [sstUndo] : [])],
     value: true,
     formula: (oldCell !== null && cellOrNestedHasFormula(oldCell)) || value.type === 'formula',

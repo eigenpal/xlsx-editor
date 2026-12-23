@@ -287,14 +287,25 @@ export interface EditRefusal {
    * marks every refusal of a cut, whatever its code (`CUT_REFUSAL_CODES` names the codes with
    * their own cut message), but not a refusal of the open cell edit that the cut commits first:
    * that refusal has `commit` or no command, as any commit has.
+   * `sort` and `filter` mark every store refusal of the table commands.
    * When a load changes a refusal to `loading`, the refusal keeps its command. It is set only on
-   * a refused save or cut, on a `locked` refusal of `format`, `clear`, `clearAll`, `structure`, or
+   * a refused save, cut, table sort, or table filter, on a `locked` refusal of `format`, `clear`, `clearAll`, `structure`, or
    * `paste`, on a `cell-alternate-content` or `shared-formula` refusal of `clear`, `clearAll`,
    * `paste`, `merge`, or `commit`, and on a `loading` refusal that replaced one of those during a load; every
    * other refusal has no command.
    */
   readonly command?:
-    'save' | 'format' | 'clear' | 'clearAll' | 'structure' | 'cut' | 'paste' | 'merge' | 'commit';
+    | 'save'
+    | 'format'
+    | 'clear'
+    | 'clearAll'
+    | 'structure'
+    | 'cut'
+    | 'paste'
+    | 'merge'
+    | 'commit'
+    | 'sort'
+    | 'filter';
   /**
    * The protection rule of a `locked` refusal: a locked `cell` (or a new cell format that would
    * change the protection of a cell), `format` when the protected sheet does not allow
@@ -361,14 +372,17 @@ const MAX_SUBJECT_NAME = 64;
  * @public
  */
 export function displayName(name: string): string {
-  const plain = name.replace(
+  return displayText(name, MAX_SUBJECT_NAME);
+}
+
+/** File text without the characters that `displayName` removes, cut to `max` characters. */
+export function displayText(text: string, max: number): string {
+  const plain = text.replace(
     /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,
     ''
   );
   const chars = [...plain];
-  return chars.length > MAX_SUBJECT_NAME
-    ? `${chars.slice(0, MAX_SUBJECT_NAME - 1).join('')}…`
-    : plain;
+  return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : plain;
 }
 
 /**
@@ -379,7 +393,10 @@ export function displayName(name: string): string {
  * @public
  */
 export function subjectText(about: RefusalSubject, t: EditorTranslate): string {
-  return t(`structureSubject.${about.kind}`, { name: displayName(about.name ?? '') });
+  const subject = t(`structureSubject.${about.kind}`, { name: displayName(about.name ?? '') });
+  return about.range === undefined
+    ? subject
+    : t('editing.subjectRange', { subject, range: displayName(about.range) });
 }
 
 /**
@@ -488,6 +505,14 @@ const NAMES_SUBJECT: ReadonlySet<EditRefusalCode> = new Set([
 
 export { groupDigits } from './decimal-reasons.ts';
 
+/** The codes with their own message for a sort and a filter of a list. */
+const TABLE_REFUSALS: ReadonlySet<EditRefusalCode> = new Set([
+  'table-unverified',
+  'table-reference',
+  'table-overlap',
+  'range-too-large',
+]);
+
 /**
  * The catalog key of a `cell-alternate-content` refusal of a clear, a paste, a merge, or a
  * commit, which names the command, or undefined for a value edit.
@@ -588,6 +613,7 @@ function lockedKey(refusal: EditRefusal): string {
               ? 'editing.lockedRefused.clearAll'
               : 'editing.lockedRefused.format';
     default:
+      if (command === 'sort' || command === 'filter') return 'editing.lockedRefused.table';
       return command === 'cut'
         ? 'editing.lockedRefused.cut'
         : command === 'paste'
@@ -684,6 +710,15 @@ export function refusalText(
   }
   if (code === 'locked' && (command !== undefined || refusal.lock !== undefined))
     return t(lockedKey(refusal));
+  // A refused sort or filter of a list names what stopped it, and that nothing changed.
+  if ((command === 'sort' || command === 'filter') && TABLE_REFUSALS.has(code)) {
+    const { kind } = refusal.about ?? {};
+    if (command === 'sort' && kind === 'table-filter')
+      return t('editing.sortRefused.filtered', { subject: subject ?? '' });
+    if (command === 'filter' && kind === 'outline-group')
+      return t('editing.filterRefused.outline', { subject: subject ?? '' });
+    return t(`editing.${command}Refused.${code}`, { subject: subject ?? '' });
+  }
   // A refused cut names the cut, not a copy or an edit.
   if (command === 'cut') {
     if (!CUT_CODES.has(code)) return t('editing.cutRefused.other');

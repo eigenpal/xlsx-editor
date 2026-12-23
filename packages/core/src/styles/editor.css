@@ -1856,8 +1856,8 @@
    two-class specificity, and state pseudo-classes sit inside `:where()`, so a host reset (one
    that sets `border-width: 0` on `*`) does not strip the controls, and a host override with
    two classes loaded after this sheet wins. Differences: the class prefix is `xlsx-dialog`;
-   only the parts of the number format dialog are here; the panel is at most 440px wide, not
-   480px, for its one code field; `height: fit-content` keeps a host's `dialog` height reset
+   only the parts of the number format dialog and the table dialog are here; the panel is at most
+   440px wide, not 480px, for its one column of fields; `height: fit-content` keeps a host's `dialog` height reset
    from stretching it; and a closed panel (`:not([open])`) is hidden, for a frame that a test
    environment opens with the `open` attribute. */
 .xlsx-editor .xlsx-dialog,
@@ -1953,12 +1953,28 @@
 .xlsx-editor .xlsx-dialog__list {
   padding: 2px;
 }
+.xlsx-editor .xlsx-dialog__select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  margin: 0;
+  padding: 0 8px;
+  font: inherit;
+  color: var(--doc-text);
+  background: var(--doc-surface);
+  border: 1px solid var(--doc-border-input);
+  border-radius: var(--doc-dialog-control-radius, 4px);
+  outline: none;
+}
 .xlsx-editor .xlsx-dialog__input:where(:hover),
-.xlsx-editor .xlsx-dialog__list:where(:hover) {
+.xlsx-editor .xlsx-dialog__list:where(:hover),
+.xlsx-editor .xlsx-dialog__select:where(:hover) {
   border-color: var(--doc-border-dark);
 }
 .xlsx-editor .xlsx-dialog__input:where(:focus, :focus-visible),
-.xlsx-editor .xlsx-dialog__list:where(:focus, :focus-visible) {
+.xlsx-editor .xlsx-dialog__list:where(:focus, :focus-visible),
+.xlsx-editor .xlsx-dialog__select:where(:focus, :focus-visible) {
   border-color: var(--doc-primary);
   box-shadow: 0 0 0 1px var(--doc-primary);
   /* Forced-colors mode drops the box shadow and draws this outline in its focus color. */
@@ -2061,6 +2077,13 @@
   background: var(--doc-bg-hover);
   border-color: var(--doc-border-dark);
 }
+/* Off, but still in the tab order, so the focus never drops when a press turns it off. */
+.xlsx-editor .xlsx-dialog__button:where([aria-disabled='true']) {
+  color: var(--doc-text-subtle);
+  background: transparent;
+  border-color: var(--doc-border);
+  cursor: default;
+}
 .xlsx-editor .xlsx-dialog__button:where(:focus-visible) {
   /* The primary color, not the translucent focus ring: 3:1 on the dialog surface. */
   outline: 2px solid var(--doc-primary);
@@ -2084,6 +2107,103 @@
   .xlsx-editor .xlsx-dialog__error {
     font-weight: 600;
   }
+  .xlsx-editor .xlsx-dialog__button:where([aria-disabled='true']) {
+    color: GrayText;
+    border-color: GrayText;
+  }
+}
+
+/* The table dialog: a group of actions, and the list of the values of a column. */
+.xlsx-editor .xlsx-dialog__group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+}
+.xlsx-editor .xlsx-dialog__group > .xlsx-dialog__label {
+  margin: 0 0 6px;
+  padding: 0;
+}
+.xlsx-editor .xlsx-dialog__status {
+  font-size: 0.92em;
+  line-height: 1.4;
+  color: var(--doc-text);
+}
+.xlsx-editor .xlsx-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.xlsx-editor .xlsx-dialog__choices {
+  max-height: 224px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--doc-border-input);
+  border-radius: var(--doc-dialog-control-radius, 4px);
+}
+.xlsx-editor .xlsx-dialog__choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 2px 8px;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+.xlsx-editor .xlsx-dialog__choice:where(:hover) {
+  background: var(--doc-bg-hover);
+}
+.xlsx-editor .xlsx-dialog__choice > input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--doc-primary);
+}
+.xlsx-editor .xlsx-dialog__choice > input:where(:focus-visible) {
+  outline: 2px solid var(--doc-primary);
+  outline-offset: 1px;
+}
+/* A value that can show no record: its count says why it does not change. */
+.xlsx-editor .xlsx-dialog__choice--locked {
+  color: var(--doc-text-muted);
+  cursor: default;
+}
+.xlsx-editor .xlsx-dialog__choice--locked:where(:hover) {
+  background: transparent;
+}
+.xlsx-editor .xlsx-dialog__choice--locked > input {
+  opacity: 0.6;
+}
+/* The question about hidden records: a box with its text and its answers. */
+.xlsx-editor .xlsx-dialog__question {
+  padding: 10px;
+  border: 1px solid var(--doc-border-input);
+  border-radius: var(--doc-dialog-control-radius, 4px);
+}
+.xlsx-editor .xlsx-dialog__question .xlsx-dialog__hint {
+  margin: 0 0 6px;
+  color: var(--doc-text);
+}
+.xlsx-editor .xlsx-dialog__question:where(:focus-visible) {
+  outline: 2px solid var(--doc-primary);
+  outline-offset: 1px;
+}
+.xlsx-editor .xlsx-dialog__choice-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xlsx-editor .xlsx-dialog__choice-count {
+  flex: none;
+  font-size: 0.92em;
+  color: var(--doc-text-muted);
 }
 
 /* ============================================================================

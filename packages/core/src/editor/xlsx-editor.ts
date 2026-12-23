@@ -61,19 +61,19 @@ import { cellAnnouncement, selectionAnnouncement } from './cell-announcement.ts'
 import {
   EMPTY_SNAPSHOT,
   cellFont,
-  clampZoom,
-  zoomStepFrom,
   accessibleLabels,
   type EditorFailure,
   type EditorMode,
   type EditorSnapshot,
   type XlsxEditorOptions,
 } from './editor-model.ts';
+import { clampZoom, zoomStepFrom } from './zoom-steps.ts';
 import { connectedValues } from './connected-values.ts';
 import { editorSnapshot } from './editor-snapshot.ts';
 
 export type { XlsxEditorInstance } from './editor-instance.ts';
 import type { Opened } from './opened-workbook.ts';
+import { carryTables } from './table-feedback.ts';
 import { workbookBytes } from '../store/package/workbook-bytes.ts';
 import { EditorListeners } from './editor-events.ts';
 import { editorCommand, guardCommands } from './command-boundary.ts';
@@ -488,6 +488,7 @@ export class Editor implements XlsxEditorInstance {
     if (!o || o.store !== store) return;
     this.live.storeChanging(() => this.selectionText(true, o));
     o.replacements.follow(o.pkg, store, change);
+    carryTables(o.pkg, store.package, change.parts);
     const index = workbookIndex(store.package);
     if (!index) return;
     // A sheet op or its undo moves sheets: each view and the shown sheet follow their sheet.
@@ -968,10 +969,7 @@ export class Editor implements XlsxEditorInstance {
     this.setSelection(sel, sel.active);
   }
 
-  /**
-   * Take a selection as `select` does: the old refusal clears, and the live region announces it.
-   * `reveal` scrolls that cell into view: Mod+A and the corner pass none.
-   */
+  /** Take a selection as `select` does, and say it. `reveal`, when given, scrolls into view. */
   setSelection(selection: GridSelection, focus: GridPoint, reveal?: GridPoint): void {
     const view = this.view();
     if (!view || !this.edits.commitOpenEdit().ok) return;

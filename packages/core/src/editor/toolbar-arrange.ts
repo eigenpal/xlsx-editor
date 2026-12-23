@@ -49,6 +49,7 @@ import { isToolbarButtonSlot, takesToolbarIcon } from './toolbar-named-parts.ts'
  */
 export const TOOLBAR_COLLAPSE_ORDER: readonly string[] = [
   'file',
+  'table',
   'clear',
   'cells',
   'number',
@@ -68,9 +69,16 @@ export const TOOLBAR_COLLAPSE_ORDER: readonly string[] = [
 export const TOOLBAR_PINNED_GROUPS: ReadonlySet<string> = new Set<string>();
 
 /**
+ * Groups that came after the priorities were public. Each takes the middle of a step, so the
+ * numbers that a host already sorts its groups among stay.
+ */
+const HALF_STEP_GROUPS: ReadonlySet<string> = new Set(['table']);
+
+/**
  * The priority of a declared group: its place in {@link TOOLBAR_COLLAPSE_ORDER}, in steps of
- * 10, so `file` is 10 and `history` is 90. A host group with a `priority` sorts among these,
- * and a LOWER number leaves the bar first. The steps leave room between two built-in groups.
+ * 10, so `file` is 10 and `history` is 90, and `table` is 15. A host group with a `priority`
+ * sorts among these, and a LOWER number leaves the bar first. The steps leave room between two
+ * built-in groups.
  *
  * @internal
  */
@@ -79,7 +87,9 @@ export function toolbarGroupPriority(
   order: readonly string[] = TOOLBAR_COLLAPSE_ORDER
 ): number | undefined {
   const index = order.indexOf(id);
-  return index === -1 ? undefined : (index + 1) * 10;
+  if (index === -1) return undefined;
+  const steps = order.slice(0, index).filter((group) => !HALF_STEP_GROUPS.has(group)).length;
+  return HALF_STEP_GROUPS.has(id) ? steps * 10 + 5 : (steps + 1) * 10;
 }
 
 /**

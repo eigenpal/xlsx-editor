@@ -15,9 +15,12 @@ import {
   wideSlots,
 } from '../toolbar-layout.ts';
 
-/** The built-in groups, as the bar gets them, with the widths that the chat panel measured. */
+/**
+ * The built-in groups, as the bar gets them, with the widths that the chat panel measured. The
+ * measured bar had no save control and no table group.
+ */
 const GROUPS = defaultChromeGroups()
-  .filter((g) => g.id !== 'file')
+  .filter((g) => g.id !== 'file' && g.id !== 'table')
   .map((g) => ({ id: g.id, chrome: g }));
 const WIDTHS = new Map(
   Object.entries({

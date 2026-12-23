@@ -556,6 +556,9 @@ describe('the collapse order', () => {
     expect([...TOOLBAR_COLLAPSE_ORDER].sort()).toEqual([...BUILT_IN].sort());
     expect(collapseOrder(BUILT_IN)).toEqual([...BUILT_IN].reverse());
     expect(toolbarGroupPriority('file')).toBe(10);
+    // A later group takes the middle of a step: the numbers in the public docs stay.
+    expect(toolbarGroupPriority('table')).toBe(15);
+    expect(toolbarGroupPriority('clear')).toBe(20);
     expect(toolbarGroupPriority('history')).toBe(90);
     expect(toolbarGroupPriority('share')).toBeUndefined();
   });

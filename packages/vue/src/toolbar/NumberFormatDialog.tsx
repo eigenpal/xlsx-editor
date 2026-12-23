@@ -4,25 +4,13 @@
 // rules: a format code field, a live preview of the active cell's value through the engine's
 // own renderer (`previewNumberFormat`), the custom codes of the workbook
 // (`workbookNumberFormatCodes`), and Apply through the slot, in one transaction and one undo
-// step. One host per toolbar renders the dialog, after DOCX Editor's `ParagraphDialogHost`.
-// The workbook's codes are file text: they render as text only.
+// step. The dialog host of the toolbar or the menu renders it (`dialog-host.tsx`). The workbook's
+// codes are file text: they render as text only.
 //
-// Differences from React: the opener and the panel close are injection keys, not contexts; the
-// preview and the codes are computed refs that read the snapshot, so each editor change reads
-// them again, as React's render does.
+// Difference from React: the preview and the codes are computed refs that read the snapshot, so
+// each editor change reads them again, as React's render does.
 
-import {
-  computed,
-  defineComponent,
-  inject,
-  onMounted,
-  provide,
-  shallowRef,
-  useId,
-  watch,
-  type InjectionKey,
-  type PropType,
-} from 'vue';
+import { computed, defineComponent, onMounted, shallowRef, useId, watch, type PropType } from 'vue';
 import {
   numberFormatDialogApplyStep,
   numberFormatDialogCurrent,
@@ -34,74 +22,18 @@ import {
 } from '@xlsx-editor.dev/core/editor';
 import { DialogFrame } from '../dialog-frame.tsx';
 import { useEditorSnapshot, useEditorState, useTranslation, useXlsxEditor } from '../context.ts';
-import { panelCloseKey, translateKey, useToolbarSlot } from './slot.tsx';
+import type { DialogStart } from './dialog-host.tsx';
+import { translateKey, useToolbarSlot } from './slot.tsx';
 
 /**
- * Opens the number format dialog. `returnTo` takes focus on a cancel, when it is still in the
- * page. `onGridFocus` runs when the keyboard goes to the grid instead: after an Apply, or after a
- * cancel when a resize of the bar took `returnTo` away.
+ * The number format dialog in the dialog host: its start on the editor, and what the host renders.
+ * A refused commit of an open cell edit keeps the dialog closed, and the status message gives the
+ * reason.
  */
-export interface NumberFormatDialogOpener {
-  /** True when the dialog opened; false when the start was refused (`numberFormatDialogStart`). */
-  open(returnTo: HTMLElement | null, onGridFocus?: () => void): boolean;
-}
-
-const openerKey: InjectionKey<NumberFormatDialogOpener> = Symbol('xlsxNumberFormatOpener');
-
-/**
- * The opener of the toolbar's number format dialog, or null outside a toolbar. An open from the
- * mouse also closes the panel that holds the opener, because focus does not go back to it. An
- * open from the keyboard keeps the panel for a cancel. The panel closes when the keyboard goes to
- * the grid, because an open panel takes the next key.
- */
-export function useNumberFormatDialogOpener(): NumberFormatDialogOpener | null {
-  const opener = inject(openerKey, null);
-  const closePanel = inject(panelCloseKey, null);
-  if (!opener || !closePanel) return opener;
-  return {
-    open(returnTo: HTMLElement | null) {
-      const opened = opener.open(returnTo, closePanel);
-      if (opened && !returnTo) closePanel();
-      return opened;
-    },
-  };
-}
-
-/** Renders the number format dialog of a toolbar, once, beside its controls. */
-export const NumberFormatDialogHost = defineComponent({
-  name: 'XlsxNumberFormatDialogHost',
-  setup(_props, { slots }) {
-    const editor = useXlsxEditor();
-    const open = shallowRef<{
-      readonly returnTo: HTMLElement | null;
-      readonly start: NumberFormatDialogStart;
-      readonly onGridFocus: (() => void) | undefined;
-    } | null>(null);
-    provide(openerKey, {
-      open: (returnTo, onGridFocus) => {
-        // The start commits an open cell edit; a refused commit keeps the dialog closed, and
-        // the status message gives the reason.
-        const start = editor.value ? numberFormatDialogStart(editor.value) : null;
-        if (start) open.value = { returnTo, start, onGridFocus };
-        return start !== null;
-      },
-    });
-    const close = (): void => {
-      open.value = null;
-    };
-    return () => [
-      slots.default?.(),
-      open.value ? (
-        <NumberFormatDialog
-          returnTo={open.value.returnTo}
-          start={open.value.start}
-          onGridFocus={open.value.onGridFocus}
-          onClose={close}
-        />
-      ) : null,
-    ];
-  },
-});
+export const NumberFormatDialogHost: DialogStart = (editor) => {
+  const start = numberFormatDialogStart(editor);
+  return start && ((mount) => <NumberFormatDialog {...mount} start={start} />);
+};
 
 const HEX6 = /^[0-9A-Fa-f]{6}$/;
 

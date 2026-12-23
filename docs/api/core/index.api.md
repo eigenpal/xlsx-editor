@@ -28,6 +28,20 @@ export interface ActiveCellFormat {
     readonly wrapText: boolean;
 }
 
+// @public
+export interface ActiveTable {
+    readonly filtered: boolean;
+    readonly name: string;
+    readonly verified: boolean;
+}
+
+// @public
+export interface ActiveWorksheetFilter {
+    readonly filtered: boolean;
+    readonly range: string;
+    readonly verified: boolean;
+}
+
 // @internal
 export interface ArrangedBarMenu<S extends MenuBarSpec> {
     // (undocumented)
@@ -375,6 +389,16 @@ export const CHROME_GROUPS: readonly [{
         readonly kind: 'command';
     }];
 }, {
+    readonly id: 'table';
+    readonly labelKey: 'formattingBar.groups.table';
+    readonly controls: readonly [{
+        readonly id: 'filter';
+        readonly shape: 'dialog';
+        readonly labelKey: 'table.sortFilter';
+        readonly paths: readonly string[];
+        readonly kind: 'value';
+    }];
+}, {
     readonly id: 'file';
     readonly labelKey: 'formattingBar.groups.file';
     readonly controls: readonly [{
@@ -510,6 +534,7 @@ export const CHROME_ICON_PATHS: {
     readonly content_cut: readonly ["M760-120 480-400l-94 94q8 15 11 32t3 34q0 66-47 113T240-80q-66 0-113-47T80-240q0-66 47-113t113-47q17 0 34 3t32 11l94-94-94-94q-15 8-32 11t-34 3q-66 0-113-47T80-720q0-66 47-113t113-47q66 0 113 47t47 113q0 17-3 34t-11 32l494 494v40H760ZM600-520l-80-80 240-240h120v40L600-520ZM240-640q33 0 56.5-23.5T320-720q0-33-23.5-56.5T240-800q-33 0-56.5 23.5T160-720q0 33 23.5 56.5T240-640Zm240 180q8 0 14-6t6-14q0-8-6-14t-14-6q-8 0-14 6t-6 14q0 8 6 14t14 6ZM240-160q33 0 56.5-23.5T320-240q0-33-23.5-56.5T240-320q-33 0-56.5 23.5T160-240q0 33 23.5 56.5T240-160Z"];
     readonly content_copy: readonly ["M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"];
     readonly content_paste: readonly ["M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h167q11-35 43-57.5t70-22.5q40 0 71.5 22.5T594-840h166q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560h-80v120H280v-120h-80v560Zm280-560q17 0 28.5-11.5T520-800q0-17-11.5-28.5T480-840q-17 0-28.5 11.5T440-800q0 17 11.5 28.5T480-760Z"];
+    readonly filter_alt: readonly ["M440-160q-17 0-28.5-11.5T400-200v-240L168-736q-15-20-4.5-42t36.5-22h560q26 0 36.5 22t-4.5 42L560-440v240q0 17-11.5 28.5T520-160h-80Zm40-308 198-252H282l198 252Zm0 0Z"];
     readonly chevron_right: readonly ["M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z"];
     readonly add: readonly ["M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"];
 };
@@ -589,7 +614,7 @@ export interface ChromeMenu {
 export type ChromeMenuEntry = ChromeMenuItemEntry | ChromeMenuSubmenuEntry | ChromeMenuSeparatorEntry;
 
 // @public
-export type ChromeMenuId = 'file' | 'edit' | 'view' | 'insert' | 'format';
+export type ChromeMenuId = 'file' | 'edit' | 'view' | 'insert' | 'format' | 'data';
 
 // @public
 export interface ChromeMenuItemEntry {
@@ -1022,7 +1047,7 @@ export type DestinationWrite = {
 };
 
 // @public
-export const DISABLED_REASON_KEYS: readonly ['disabledReason.editorNotReady', 'disabledReason.loading', 'disabledReason.notWired', 'disabledReason.nothingToUndo', 'disabledReason.nothingToRedo', 'disabledReason.editPending', 'disabledReason.rangeTooLarge', 'disabledReason.hiddenRanges', 'disabledReason.clearTooLarge', 'disabledReason.hiddenRangesClear', 'disabledReason.clearSessionLimit', 'disabledReason.structureBlocked', 'disabledReason.structureBlockedUnnamed', 'disabledReason.structureUnavailable', 'disabledReason.wholeSheet', 'disabledReason.multipleRanges', 'disabledReason.noSave', 'disabledReason.viewMode', 'disabledReason.locked', 'disabledReason.cellAlternateContent', 'disabledReason.cellAlternateContentClearAll', 'disabledReason.formulaRange', 'disabledReason.formulaRangeClearAll', 'disabledReason.formulaCell', 'disabledReason.formulaCellClearAll', 'disabledReason.formulaUnreadable', 'disabledReason.formulaUnreadableClearAll', 'disabledReason.formatLocked', 'disabledReason.stylesUnread', 'disabledReason.stylesUnreadProtected', 'disabledReason.structureLocked', 'disabledReason.workbookLocked', 'disabledReason.lastSheet', 'disabledReason.notWorksheet', 'disabledReason.sheetEditBlocked', 'disabledReason.sheetOrderBlocked', 'disabledReason.composing', 'disabledReason.decimalsNoNumberSelection', 'disabledReason.decimalsNoNumber', 'disabledReason.decimalsNoShownPlaces', 'disabledReason.decimalsGeneralSection', 'disabledReason.decimalsGeneralSectionSelection', 'disabledReason.decimalsDate', 'disabledReason.decimalsDateSelection', 'disabledReason.decimalsText', 'disabledReason.decimalsTextSelection', 'disabledReason.decimalsFraction', 'disabledReason.decimalsFractionSelection', 'disabledReason.decimalsNoDecimals', 'disabledReason.decimalsNoDecimalsSelection', 'disabledReason.decimalsNoDecimalsCellSelection', 'disabledReason.decimalsMaxDecimals', 'disabledReason.decimalsMaxDecimalsSelection', 'disabledReason.decimalsMaxDecimalsCellSelection', 'disabledReason.decimalsTooLong', 'disabledReason.decimalsTooLongSelection', 'disabledReason.decimalsUnreadable', 'disabledReason.decimalsUnreadableSelection', 'disabledReason.decimalsNoCode', 'disabledReason.decimalsNoCodeSelection', 'disabledReason.decimalsMissingCode', 'disabledReason.decimalsMissingCodeSelection', 'disabledReason.decimalsTooLarge', 'disabledReason.mergeLocked', 'disabledReason.mergeOneCell', 'disabledReason.mergeOverlap', 'disabledReason.mergeDropsValues', 'disabledReason.noMergedRange', 'disabledReason.noOpen', 'disabledReason.noClipboard', 'disabledReason.zoomMax', 'disabledReason.zoomMin', 'disabledReason.zoomActual'];
+export const DISABLED_REASON_KEYS: readonly ['disabledReason.editorNotReady', 'disabledReason.loading', 'disabledReason.notWired', 'disabledReason.nothingToUndo', 'disabledReason.nothingToRedo', 'disabledReason.editPending', 'disabledReason.rangeTooLarge', 'disabledReason.hiddenRanges', 'disabledReason.clearTooLarge', 'disabledReason.hiddenRangesClear', 'disabledReason.clearSessionLimit', 'disabledReason.structureBlocked', 'disabledReason.structureBlockedUnnamed', 'disabledReason.structureUnavailable', 'disabledReason.wholeSheet', 'disabledReason.multipleRanges', 'disabledReason.noSave', 'disabledReason.viewMode', 'disabledReason.locked', 'disabledReason.cellAlternateContent', 'disabledReason.cellAlternateContentClearAll', 'disabledReason.formulaRange', 'disabledReason.formulaRangeClearAll', 'disabledReason.formulaCell', 'disabledReason.formulaCellClearAll', 'disabledReason.formulaUnreadable', 'disabledReason.formulaUnreadableClearAll', 'disabledReason.formatLocked', 'disabledReason.stylesUnread', 'disabledReason.stylesUnreadProtected', 'disabledReason.structureLocked', 'disabledReason.workbookLocked', 'disabledReason.lastSheet', 'disabledReason.notWorksheet', 'disabledReason.sheetEditBlocked', 'disabledReason.sheetOrderBlocked', 'disabledReason.composing', 'disabledReason.decimalsNoNumberSelection', 'disabledReason.decimalsNoNumber', 'disabledReason.decimalsNoShownPlaces', 'disabledReason.decimalsGeneralSection', 'disabledReason.decimalsGeneralSectionSelection', 'disabledReason.decimalsDate', 'disabledReason.decimalsDateSelection', 'disabledReason.decimalsText', 'disabledReason.decimalsTextSelection', 'disabledReason.decimalsFraction', 'disabledReason.decimalsFractionSelection', 'disabledReason.decimalsNoDecimals', 'disabledReason.decimalsNoDecimalsSelection', 'disabledReason.decimalsNoDecimalsCellSelection', 'disabledReason.decimalsMaxDecimals', 'disabledReason.decimalsMaxDecimalsSelection', 'disabledReason.decimalsMaxDecimalsCellSelection', 'disabledReason.decimalsTooLong', 'disabledReason.decimalsTooLongSelection', 'disabledReason.decimalsUnreadable', 'disabledReason.decimalsUnreadableSelection', 'disabledReason.decimalsNoCode', 'disabledReason.decimalsNoCodeSelection', 'disabledReason.decimalsMissingCode', 'disabledReason.decimalsMissingCodeSelection', 'disabledReason.decimalsTooLarge', 'disabledReason.mergeLocked', 'disabledReason.mergeOneCell', 'disabledReason.mergeOverlap', 'disabledReason.mergeDropsValues', 'disabledReason.noMergedRange', 'disabledReason.noOpen', 'disabledReason.noClipboard', 'disabledReason.zoomMax', 'disabledReason.zoomMin', 'disabledReason.zoomActual', 'disabledReason.tableNone', 'disabledReason.tableWorksheetFilter', 'disabledReason.tableUnverified', 'disabledReason.tableLocked', 'disabledReason.tableConnected'];
 
 // @public
 export type DisabledReasonKey = (typeof DISABLED_REASON_KEYS)[number];
@@ -1202,6 +1227,8 @@ export interface EditorSnapshot {
     readonly activeCellLocked: boolean;
     readonly activeFormat: ActiveCellFormat | null;
     readonly activeSheet: number;
+    readonly activeTable: ActiveTable | null;
+    readonly activeWorksheetFilter: ActiveWorksheetFilter | null;
     // (undocumented)
     readonly canRedo: boolean;
     // (undocumented)
@@ -1220,6 +1247,7 @@ export interface EditorSnapshot {
     readonly editText: string | null;
     // (undocumented)
     readonly failure: EditorFailure | null;
+    readonly filterNotice: FilterNotice | null;
     readonly formatRefusal: EditRefusal | null;
     readonly formulaReplacement: FormulaReplacement | null;
     readonly headings: boolean;
@@ -1275,7 +1303,7 @@ export interface EditRefusal {
     readonly causeUnreadable?: true;
     // (undocumented)
     readonly code: EditRefusalCode;
-    readonly command?: 'save' | 'format' | 'clear' | 'clearAll' | 'structure' | 'cut' | 'paste' | 'merge' | 'commit';
+    readonly command?: 'save' | 'format' | 'clear' | 'clearAll' | 'structure' | 'cut' | 'paste' | 'merge' | 'commit' | 'sort' | 'filter';
     readonly detail?: string;
     readonly lock?: 'cell' | 'format' | 'structure' | 'size' | 'workbook' | 'merge';
     readonly masterCell?: string;
@@ -1339,6 +1367,16 @@ export function fieldHistoryKey(keys: FieldKeys, typing: boolean): 'undo' | 'red
 export interface FieldKeys extends HistoryShortcutKeys {
     // (undocumented)
     readonly altKey: boolean;
+}
+
+// @public
+export interface FilterNotice {
+    readonly hiddenTable: string;
+    readonly hiddenTables: number;
+    readonly hiddenWorksheet: boolean;
+    readonly table: string;
+    readonly tables: number;
+    readonly worksheet: boolean;
 }
 
 // @internal
@@ -1782,6 +1820,7 @@ export const MENU_NAMED_PARTS: {
     readonly NumberFormat: MenuNamedRow;
     readonly IncreaseDecimals: MenuNamedRow;
     readonly DecreaseDecimals: MenuNamedRow;
+    readonly SortAndFilter: MenuNamedRow;
 };
 
 // @internal
@@ -2155,6 +2194,9 @@ export function openPickedWorkbook(editor: XlsxEditorInstance, file: Blob | Uint
 
 // @internal
 export function openSheetMenu(el: HTMLElement, bar: HTMLElement | null, left: number, opening: SheetMenuOpening, editor: Pick<XlsxEditorInstance, 'focus'> | null): () => void;
+
+// @internal
+export function openTableDialog(editor: XlsxEditorInstance): TableDialog | null;
 
 // @internal
 export interface OutsidePressOptions {
@@ -2677,7 +2719,7 @@ export interface StatusNotice {
     // (undocumented)
     readonly brief: string;
     // (undocumented)
-    readonly id: 'connection' | 'pasteBelowTable' | 'formulaReplaced' | 'textEntry' | 'stale' | 'pivot' | 'protected' | 'conditionalHidden' | 'pastLimit' | 'viewWaits';
+    readonly id: 'connection' | 'pasteBelowTable' | 'formulaReplaced' | 'textEntry' | 'stale' | 'pivot' | 'filter' | 'protected' | 'conditionalHidden' | 'pastLimit' | 'viewWaits';
     // (undocumented)
     readonly on: boolean;
     readonly sentences?: readonly string[];
@@ -2714,6 +2756,12 @@ export const statusSlice: (s: EditorSnapshot) => {
     replacedRef: string;
     replacedColumn: string;
     replacedCanUndo: boolean;
+    filterTable: string;
+    filterTables: number;
+    filterWorksheet: boolean;
+    filterHiddenTable: string;
+    filterHiddenTables: number;
+    filterHiddenWorksheet: boolean;
     protected: boolean;
     conditionalHidden: boolean;
 };
@@ -2737,7 +2785,7 @@ export function statusView(snap: ReturnType<typeof statusSlice>, modeWaits: bool
 export function stepFieldHistory(e: FieldHistoryKey, editor: Pick<XlsxEditorInstance, 'undo' | 'redo'>, typing: boolean): boolean;
 
 // @public
-export const STRUCTURE_SUBJECT_KINDS: readonly ['cell', 'wrapped-formula', 'cell-content', 'row', 'merged-range', 'columns', 'hyperlink', 'sheet-view', 'conditional-formatting', 'data-validation', 'filter', 'table', 'comment', 'drawing', 'linked-drawing', 'linked-content', 'unchecked-link', 'control', 'chart', 'pivot-table', 'other-sheet', 'not-worksheet', 'defined-name', 'sheet-content', 'workbook-content', 'macros'];
+export const STRUCTURE_SUBJECT_KINDS: readonly ['cell', 'wrapped-formula', 'cell-content', 'row', 'merged-range', 'columns', 'hyperlink', 'sheet-view', 'conditional-formatting', 'data-validation', 'filter', 'table-filter', 'outline-group', 'table', 'comment', 'drawing', 'linked-drawing', 'linked-content', 'unchecked-link', 'control', 'chart', 'pivot-table', 'other-sheet', 'not-worksheet', 'defined-name', 'sheet-content', 'workbook-content', 'macros'];
 
 // @public
 export interface StructureSubject {
@@ -2745,6 +2793,8 @@ export interface StructureSubject {
     readonly kind: StructureSubjectKind;
     // (undocumented)
     readonly name?: string;
+    // (undocumented)
+    readonly range?: string;
 }
 
 // @public
@@ -2785,6 +2835,101 @@ export function systemPrefersDark(): boolean;
 export function tabKey(tabs: readonly {
     readonly name: string;
 }[], at: number): string;
+
+// @internal
+export interface TableDialog {
+    answer(choice: 'show' | 'clear' | 'sort' | 'back'): void;
+    apply(): void;
+    askToShow(): void;
+    check(text: string | null, on: boolean): void;
+    checkAll(on: boolean): void;
+    clear(all: boolean): void;
+    movePage(step: 1 | -1): void;
+    reapply(): void;
+    setColumn(id: number): void;
+    sort(descending: boolean): void;
+    readonly state: () => TableDialogState;
+    readonly subscribe: (listener: () => void) => () => void;
+    view(t: EditorTranslate, locale: NumberLocale): TableDialogView;
+}
+
+// @internal
+export interface TableDialogChoice {
+    // (undocumented)
+    readonly checked: boolean;
+    // (undocumented)
+    readonly count: string;
+    // (undocumented)
+    readonly label: string;
+    readonly locked: boolean;
+    // (undocumented)
+    readonly text: string | null;
+}
+
+// @internal
+export interface TableDialogConfirm {
+    // (undocumented)
+    readonly back: string;
+    readonly clear: string | null;
+    readonly lines: readonly string[];
+    readonly show: string | null;
+    readonly sort: string | null;
+    // (undocumented)
+    readonly title: string;
+}
+
+// @internal
+export interface TableDialogState {
+    readonly closed: 'applied' | 'lost' | null;
+    readonly errorCount: number;
+    readonly focus: 'column' | 'confirm' | null;
+    readonly focusCount: number;
+    readonly noticeCount: number;
+}
+
+// @internal
+export interface TableDialogView {
+    readonly all: 'checked' | 'mixed' | 'unchecked';
+    readonly allLocked: boolean;
+    readonly allNext: boolean;
+    // (undocumented)
+    readonly canApply: boolean;
+    // (undocumented)
+    readonly canClearAll: boolean;
+    // (undocumented)
+    readonly canClearColumn: boolean;
+    // (undocumented)
+    readonly canReapply: boolean;
+    // (undocumented)
+    readonly choices: readonly TableDialogChoice[];
+    // (undocumented)
+    readonly column: number;
+    // (undocumented)
+    readonly columns: readonly {
+        readonly id: number;
+        readonly label: string;
+    }[];
+    readonly confirm: TableDialogConfirm | null;
+    // (undocumented)
+    readonly error: string | null;
+    readonly filterNote: string | null;
+    readonly filterReason: string | null;
+    readonly hiddenNote: string | null;
+    readonly listKey: string;
+    readonly paging: {
+        readonly text: string;
+        readonly previous: boolean;
+        readonly next: boolean;
+    } | null;
+    readonly rangeNote: string | null;
+    readonly showHidden: string | null;
+    readonly sortNote: string | null;
+    readonly sortReason: string | null;
+    // (undocumented)
+    readonly status: string | null;
+    // (undocumented)
+    readonly title: string;
+}
 
 // @internal
 export const tabsSlice: (s: EditorSnapshot) => {
@@ -2832,7 +2977,7 @@ export const TOOLBAR_FIT_ALL: ToolbarFit;
 export const TOOLBAR_FIXED_ATTRIBUTE = "data-toolbar-fixed";
 
 // @public
-export const TOOLBAR_HINT_KEYS: readonly ['hint.conditionalFormat', 'hint.decimalsLargeSelection'];
+export const TOOLBAR_HINT_KEYS: readonly ['hint.conditionalFormat', 'hint.decimalsLargeSelection', 'hint.tableFiltered', 'hint.worksheetFiltered'];
 
 // @internal
 export const TOOLBAR_NAMED_PARTS: {
@@ -2866,6 +3011,7 @@ export const TOOLBAR_NAMED_PARTS: {
     readonly ClearContents: 'clear.contents';
     readonly ClearFormatting: 'clear.formats';
     readonly ClearAll: 'clear.all';
+    readonly SortAndFilter: 'table.filter';
     readonly Save: 'file.save';
 };
 

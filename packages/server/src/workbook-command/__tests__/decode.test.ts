@@ -321,7 +321,7 @@ describe('decodeCommand: refusals', () => {
       'setCellValue',
       'clearValues',
     ]);
-    expect(names.length).toBe(37);
+    expect(names.length).toBe(43);
     for (const name of [
       'createTable',
       'resizeTable',
@@ -334,6 +334,12 @@ describe('decodeCommand: refusals', () => {
       'setTableFilter',
       'clearTableFilter',
       'reapplyTableFilter',
+      'showTableRows',
+      'setWorksheetFilter',
+      'clearWorksheetFilter',
+      'reapplyWorksheetFilter',
+      'showWorksheetFilterRows',
+      'sortWorksheetFilter',
     ]) {
       expect(operationClass(name)).toBe('unsupported');
     }

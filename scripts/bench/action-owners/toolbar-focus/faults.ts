@@ -139,9 +139,8 @@ const HOST: Readonly<Record<Host, Files>> = {
         `if (fault('noPress') || !s.isEnabled) return;\n        const item = e.currentTarget;`,
       ],
       [
-        'if (!s.isEnabled) return;\n        const self = e.currentTarget;',
-        `if (fault('noPress') || (!s.isEnabled && !fault('anyState'))) return;
-        const self = e.currentTarget;`,
+        'isEnabled: s.isEnabled,',
+        `isEnabled: !fault('noPress') && (s.isEnabled || fault('anyState')),`,
       ],
       [
         'if (!s.isEnabled) return;\n        close();',
@@ -236,9 +235,8 @@ const HOST: Readonly<Record<Host, Files>> = {
         `if (fault('noPress') || !s.isEnabled.value) return;\n            const item`,
       ],
       [
-        'if (!s.isEnabled.value) return;\n            const self',
-        `if (fault('noPress') || (!s.isEnabled.value && !fault('anyState'))) return;
-            const self`,
+        'isEnabled: () => s.isEnabled.value,',
+        `isEnabled: () => !fault('noPress') && (s.isEnabled.value || fault('anyState')),`,
       ],
       [
         'if (!s.isEnabled.value) return;\n            props.close();',

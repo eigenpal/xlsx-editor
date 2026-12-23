@@ -23,6 +23,7 @@ import {
   adoptRowDelta,
   cellKey,
   cellRowsBetween,
+  hiddenRowsBetween,
   indexTree,
   missesResult,
   rowRecordOf,
@@ -242,6 +243,38 @@ describe('a derived sheet index', () => {
     expect(misses()).toBe(false);
     expect(store.undo().ok).toBe(true);
     expect(misses()).toBe(true);
+  });
+
+  test('a row keeps its hidden flag and its missing result apart, through edits and undo', () => {
+    // `x:row/@hidden` (`CT_Row`, 18.3.1.73) on rows 2 and 40, and an `x:f` with no `x:v` in row 40.
+    const rows =
+      row(1, [c('A1', 1)]) +
+      row(2, [c('B2', 2)], 'hidden="1"') +
+      row(40, [c('B40', 3)], 'hidden="true"');
+    const store = new WorkbookDocumentStore(open({ sheets: [{ name: SHEET, rows }] }));
+    const facts = () => {
+      const part = partOf(store.package);
+      const read = (sheet: SheetIndex) => [
+        hiddenRowsBetween(sheet, 0, 1_048_575),
+        hiddenRowsBetween(sheet, 2, 39),
+        missesResult(sheet),
+      ];
+      const answer = read(sheetIndex(part));
+      expect(answer).toEqual(read(sheetIndex(fullCopy(part))));
+      return answer;
+    };
+    const set = (ref: string, value: CellInput) =>
+      expect(store.transact([{ op: 'setCellValue', sheet: SHEET, ref, value }]).ok).toBe(true);
+    expect(facts()).toEqual([2, 1, false]);
+    set('C40', { type: 'formula', text: 'A1+1' });
+    expect(facts()).toEqual([2, 1, true]);
+    set('C2', { type: 'number', value: 4 });
+    set('A3', { type: 'number', value: 5 });
+    expect(facts()).toEqual([2, 1, true]);
+    set('C40', { type: 'empty' });
+    expect(facts()).toEqual([2, 1, false]);
+    expect(store.undo().ok).toBe(true);
+    expect(facts()).toEqual([2, 1, true]);
   });
 
   test('a commit indexes only its row, at any sheet size, and copies at most 4 nodes', () => {

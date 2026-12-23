@@ -235,6 +235,7 @@ describe('a paste over a filtered table with a notice for each result', () => {
       ['formulaReplaced', true],
       ['textEntry', true],
       ['stale', true],
+      ['filter', true],
     ]);
     v.undo();
     expect(three(v)).toEqual(NO_NOTICE);

@@ -35,6 +35,8 @@ import { OWNER } from './sites.ts';
 import { FORMAT_FAULTS } from './format-cases.ts';
 import { SORT_FAULTS } from './sort-cases.ts';
 import { FILTER_FAULTS } from './filter-cases.ts';
+import { LIST_FILTER_FAULTS } from './worksheet-filter-cases.ts';
+import { LIST_SORT_FAULTS } from './worksheet-sort-cases.ts';
 
 export interface FaultResult {
   /** The constant name of the control. */
@@ -109,6 +111,8 @@ export const FAULTS: readonly (readonly [string, () => OwnerCase])[] = [
   ...FORMAT_FAULTS,
   ...SORT_FAULTS,
   ...FILTER_FAULTS,
+  ...LIST_FILTER_FAULTS,
+  ...LIST_SORT_FAULTS,
 ];
 
 /** Runs every control. */

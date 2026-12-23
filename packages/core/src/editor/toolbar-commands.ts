@@ -155,6 +155,11 @@ export const DISABLED_REASON_KEYS = [
   'disabledReason.zoomMax',
   'disabledReason.zoomMin',
   'disabledReason.zoomActual',
+  'disabledReason.tableNone',
+  'disabledReason.tableWorksheetFilter',
+  'disabledReason.tableUnverified',
+  'disabledReason.tableLocked',
+  'disabledReason.tableConnected',
 ] as const;
 
 /**
@@ -173,7 +178,12 @@ export interface ChromeHint {
  *
  * @public
  */
-export const TOOLBAR_HINT_KEYS = ['hint.conditionalFormat', 'hint.decimalsLargeSelection'] as const;
+export const TOOLBAR_HINT_KEYS = [
+  'hint.conditionalFormat',
+  'hint.decimalsLargeSelection',
+  'hint.tableFiltered',
+  'hint.worksheetFiltered',
+] as const;
 
 /** A hint key. @public */
 export type ToolbarHintKey = (typeof TOOLBAR_HINT_KEYS)[number];
@@ -211,6 +221,8 @@ export interface ToolbarCommandState {
    * Or why it is enabled while the other format controls are not:
    * `hint.decimalsLargeSelection` on a decimal step when the selection is too large to format
    * (`formatRefusal`), because the step changes only the selected cells that hold numbers.
+   * `hint.tableFiltered` on `table.filter` when the table at the active cell has filter criteria,
+   * and `hint.worksheetFiltered` when the worksheet filter there has them.
    * Absent otherwise, and absent on a disabled control. The toolbar shows it after the label in
    * the tooltip, and as the accessible description. The engine names a catalog key and the
    * adapter translates it, as this engine does for `disabledReason`.
@@ -515,6 +527,7 @@ export function toolbarCommandState(
     if (!host.save) return disabled(id, { key: 'disabledReason.noSave' });
     return host.opening?.() ? disabled(id, { key: 'disabledReason.loading' }) : enabled(id);
   }
+  if (id === 'table.filter') return tableFilterState(snapshot, id);
   // A decimal step reads the stored cells, which changed text does not show yet. The step
   // refuses it with `edit-pending` before any other check, so the state gives it first too.
   if (pending && DECIMAL_STEPS.has(id)) return disabled(id, { key: 'disabledReason.editPending' });
@@ -607,6 +620,31 @@ export function toolbarCommandState(
     (valueOf(id, shown, snapshot.numberLocale) !== value ||
       (control.toggle && activeOf(id, shown) !== active));
   return differs ? { ...state, hint: { key: 'hint.conditionalFormat' } } : state;
+}
+
+/**
+ * The state of `table.filter`: it acts on the table at the active cell, or on the worksheet filter
+ * whose range holds the cell. It is active while that filter has criteria, also criteria from the
+ * file. The store refuses every such op on a protected sheet, and a connected session has no
+ * command for one.
+ */
+function tableFilterState(snapshot: EditorSnapshot, id: ChromeSlotId): ToolbarCommandState {
+  if (snapshot.resultsWithheld !== undefined)
+    return disabled(id, { key: 'disabledReason.tableConnected' });
+  const table = snapshot.activeTable;
+  const list = table ?? snapshot.activeWorksheetFilter;
+  if (!list) return disabled(id, { key: 'disabledReason.tableNone' });
+  if (!list.verified)
+    return disabled(id, {
+      key: table ? 'disabledReason.tableUnverified' : 'disabledReason.tableWorksheetFilter',
+    });
+  if (snapshot.protection) return disabled(id, { key: 'disabledReason.tableLocked' });
+  return list.filtered
+    ? {
+        ...enabled(id, true),
+        hint: { key: table ? 'hint.tableFiltered' : 'hint.worksheetFiltered' },
+      }
+    : enabled(id);
 }
 
 /**

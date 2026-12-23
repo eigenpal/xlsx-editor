@@ -59,7 +59,13 @@ import {
   type EditMove,
   type EditTextMark,
 } from './cell-editor.ts';
-import { refusalOf, refusalText, type EditRefusal, type EditResult } from './cell-input.ts';
+import {
+  refusalOf,
+  refusalText,
+  type EditRefusal,
+  type EditResult,
+  type EditorTranslate,
+} from './cell-input.ts';
 import { cellContent, resolvedFormatAt, typedInput } from './editor-model.ts';
 import { selectionClearOps, selectionFormatOps } from './selection-ranges.ts';
 import { entryRefusal, hiddenMergeRefusal, structureSelectionRefusal } from './hidden-refusals.ts';
@@ -72,7 +78,7 @@ import type { EditingHost, EditRoute, EditTarget, RunHistory } from './editing-h
 
 export { inGrid, REANNOUNCE, type RefusedBy } from './editing-checks.ts';
 import { stepPaste } from './paste-below-table.ts';
-import { inGrid, NAMED_COMMANDS, NAMES_COMMAND, ONCE, type RefusedBy } from './editing-checks.ts';
+import { inGrid, namedRefusal, ONCE, type RefusedBy } from './editing-checks.ts';
 
 export { editingOf, registerEditing, relabelEditor } from './editing-registry.ts';
 import { commitHeld, focusGridAfter } from './editing-registry.ts';
@@ -595,6 +601,11 @@ export class CellEditing {
     return this.#transact(target, ops, command, true, history);
   }
 
+  /** Say `words` in the language of the editor, in place of the words of the active cell. */
+  say(words: (t: EditorTranslate) => string): void {
+    this.#host.say(words(this.#host.t));
+  }
+
   /** Whether the editor shows the workbook in view mode, where no command changes it. */
   get viewing(): boolean {
     return this.#host.viewing();
@@ -893,6 +904,7 @@ export class CellEditing {
       sheet: history?.sheet ?? target.entry.name,
       ...(selected ? { selectionBefore: selection } : {}),
       ...(selected && after ? { selectionAfter: after } : {}),
+      ...(history?.afterIn ? { selectAfter: history.afterIn } : {}),
     };
     // A connected session sends the ops, and the store takes them only with their receipt.
     const routed = this.route?.edit(target, ops, options, applied);
@@ -933,17 +945,7 @@ export class CellEditing {
 
   /** One transaction as an edit result: a refusal is kept, shown, and announced. */
   #settle(command: EditRefusal['command'], r: TransactResult): EditResult {
-    if (!r.ok) {
-      const refusal = refusalOf(r.rejection);
-      // A `locked` refusal names the command that it stopped, and so does a
-      // `cell-alternate-content` or `shared-formula` refusal of a clear, a paste, a merge, or a
-      // commit. A `locked` commit is a value edit: its rule names the message.
-      const named =
-        command &&
-        ((refusal.code === 'locked' && command !== 'commit') ||
-          (NAMES_COMMAND.has(refusal.code) && NAMED_COMMANDS.has(command)));
-      return this.#refuse(named ? { ...refusal, command } : refusal, command);
-    }
+    if (!r.ok) return this.#refuse(namedRefusal(refusalOf(r.rejection), command), command);
     if (this.#refusal) {
       this.#refusal = null;
       this.#dropped = false;

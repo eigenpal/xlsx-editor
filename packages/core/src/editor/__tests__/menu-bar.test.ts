@@ -138,8 +138,15 @@ const slotsOf = (entries: readonly ChromeMenuEntry[]): string[] =>
   );
 
 describe('CHROME_MENUS', () => {
-  test('the menus are File, Edit, View, Insert, and Format, each with a catalog label', () => {
-    expect(CHROME_MENUS.map((m) => m.id)).toEqual(['file', 'edit', 'view', 'insert', 'format']);
+  test('the menus are File, Edit, View, Insert, Format, and Data, each with a catalog label', () => {
+    expect(CHROME_MENUS.map((m) => m.id)).toEqual([
+      'file',
+      'edit',
+      'view',
+      'insert',
+      'format',
+      'data',
+    ]);
     for (const menu of CHROME_MENUS) expect(typeof catalog(menu.labelKey)).toBe('string');
   });
 
@@ -225,10 +232,11 @@ describe('row rules in core', () => {
     expect(chromeMenuShortcut('view.zoomIn')).toBe('Mod+=');
   });
 
-  test('only Open and the number format dialog keep the keyboard after a run', () => {
+  test('only Open and the dialogs keep the keyboard after a run', () => {
     expect(chromeMenuSlots().filter((slot) => menuRowKeepsFocus(slot))).toEqual([
       'file.open',
       'number.custom',
+      'table.filter',
     ]);
   });
 });
@@ -336,7 +344,7 @@ describe('arrangeMenuBar', () => {
 
   test('the preset bar is the registry, changed in place', () => {
     const bar = arrangeMenuBar(specs({ id: 'edit', label: 'Change' }), true, t);
-    expect(bar.map((m) => m.title)).toEqual(['File', 'Change', 'View', 'Insert', 'Format']);
+    expect(bar.map((m) => m.title)).toEqual(['File', 'Change', 'View', 'Insert', 'Format', 'Data']);
   });
 
   test('a hidden menu goes, and a host menu follows its anchor or goes last', () => {
@@ -349,7 +357,15 @@ describe('arrangeMenuBar', () => {
       true,
       t
     );
-    expect(bar.map((m) => m.id)).toEqual(['file', 'share', 'edit', 'insert', 'format', 'help']);
+    expect(bar.map((m) => m.id)).toEqual([
+      'file',
+      'share',
+      'edit',
+      'insert',
+      'format',
+      'data',
+      'help',
+    ]);
   });
 
   test('an anchor that names no menu is a problem, and the menu goes last', () => {

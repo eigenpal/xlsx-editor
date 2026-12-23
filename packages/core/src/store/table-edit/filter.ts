@@ -1,6 +1,6 @@
 // The filter of a table (change `workbook-table-editing`, task 2.3): the ops `setTableFilter`,
-// `clearTableFilter` and `reapplyTableFilter`, the guard of a resize and an append, and two
-// readers: the distinct values of a column, and the reason of each hidden row.
+// `clearTableFilter`, `reapplyTableFilter` and `showTableRows`, the guard of a resize and an append, and two
+// readers: the distinct values of a column, and the reason of each row that does not show.
 //
 // ECMA-376 Part 1: the filter of a table is its `x:autoFilter` (`CT_AutoFilter`, 18.3.1.2) over
 // the header and data rows of `x:table/@ref` (`CT_Table`, 18.5.1.2). An op writes one
@@ -14,12 +14,14 @@
 //   does not say why, and a criterion cannot disprove a manual hide;
 // - a row that was hidden by this table filter in this store can be shown again.
 // So a clear shows only the rows that a filter of the session hid, and never a row whose reason
-// is not known. A clear that leaves no criterion reads no key and hides no row, so it applies
+// is not known. Only `showTableRows` shows such rows, all of them, after a confirmation
+// (`filter-show.ts`). A clear that leaves no criterion reads no key and hides no row, so it applies
 // next to another filter of the same rows, or a worksheet filter that does not read: the store
 // gives its mark only to a row that this filter alone hid.
 //
 // `x:sheetPr/@filterMode` (`CT_SheetPr`, 18.3.1.82) is set with a criterion. A clear restores
-// only a flag that a filter op of this store set (`filter-scope.ts`).
+// a flag that a filter op of this store set. It removes a flag of the file only when the criteria
+// that it clears are the only known reason for the flag (`filter-scope.ts`).
 //
 // Visibility changes the result of a formula that skips hidden rows, so an op that changes a row
 // counts as a value edit: the store then sets `x:calcPr/@fullCalcOnLoad` (18.2.2) when the
@@ -34,38 +36,33 @@
 // (18.3.1.85) allows. The readers change nothing, so they also read a protected sheet.
 
 import { formatCellRef } from '../cell-ref.ts';
-import { NS } from '../package/namespaces.ts';
 import { equivalentPartName, xmlPartOf, type XlsxPackage } from '../package/package.ts';
-import { attr, child, children } from '../package/query.ts';
+import { attr, child } from '../package/query.ts';
 import type { Element, Node, XmlPart } from '../package/tree.ts';
 import { isBareRow, withSheetData } from '../store/cells.ts';
-import { MAX_CELL_TEXT, type OpRejection, type OpResult } from '../store/ops.ts';
+import type { OpRejection, OpResult } from '../store/ops.ts';
 import { IdSource, plainAttr, smlElement, withAttr } from '../store/tree-edit.ts';
 import {
-  ambiguousFilter,
   hidesRows,
+  onlyAutoFilters,
   otherFilters,
   sharedFilter,
   withFilterMode,
   withoutFilterMode,
+  type OtherFilters,
 } from './filter-scope.ts';
-import { readUnsigned, readBoolean } from '../workbook/table-definition.ts';
+import { readBoolean } from '../workbook/table-definition.ts';
 import { sheetTables, type TableInfo } from '../workbook/table-index.ts';
 import {
   cellKey,
-  cellRowsBetween,
   rowsBetween,
   sheetIndex,
   type RowRecord,
   type SheetIndex,
 } from '../workbook/sheet-index.ts';
 import { workbookIndex } from '../workbook/workbook-index.ts';
-import { encodeXstring } from '../workbook/xstring.ts';
 import type { FilterBaseline } from './filter-baseline.ts';
 import {
-  MAX_FILTER_VALUES,
-  clearableCriterion,
-  columnCriterion,
   filterKey,
   foldText,
   isKeyProblem,
@@ -73,19 +70,29 @@ import {
   type ColumnCriterion,
   type FilterKey,
 } from './filter-criteria.ts';
-import { listAmbiguity, tablePartsAmbiguity } from './list-children.ts';
+import {
+  MAX_FILTER_UNITS,
+  criteriaOf,
+  filterElementOf,
+  hasCriteria,
+  valuesOf,
+  withValues,
+  withoutCriteria,
+} from './filter-element.ts';
+import { ShowableRecords, cellIn, shownRows } from './filter-show.ts';
+import { tablePartsAmbiguity } from './list-children.ts';
+import { isHiddenRow, zeroHeights } from './record-height.ts';
 import { resolveTable } from './resolve.ts';
 import { keyContext, type KeyContext } from './sort-keys.ts';
 import { countTableEdit } from './table-edit-work.ts';
 import { partsResult, tableTree, xmlPart } from './table-package.ts';
-import type { ResolvedTable, TableOp } from './table-op-types.ts';
+import type { FilterSubject, ResolvedTable, TableOp } from './table-op-types.ts';
 
 declare const __XLSX_SHIPPING__: true | undefined;
 
 /** The most records that one filter op or reader evaluates. */
 export const MAX_FILTER_RECORDS = 100_000;
 const MAX_FILTER_KEYS = 250_000;
-const MAX_FILTER_UNITS = 8_000_000;
 const MAX_OUTPUT_ROWS = 16_384;
 /** The most distinct values of one column that the distinct list reads. */
 export const MAX_FILTER_ITEMS = 10_000;
@@ -95,7 +102,7 @@ export const MAX_FILTER_PAGE = 1_000;
 /** The filter ops among the table ops. */
 export type FilterOp = Extract<
   TableOp,
-  { op: 'setTableFilter' | 'clearTableFilter' | 'reapplyTableFilter' }
+  { op: 'setTableFilter' | 'clearTableFilter' | 'reapplyTableFilter' | 'showTableRows' }
 >;
 
 const no = (code: OpRejection['code'], subject: string, detail: string): OpRejection => ({
@@ -105,11 +112,9 @@ const no = (code: OpRejection['code'], subject: string, detail: string): OpRejec
 });
 const isRejection = (r: unknown): r is OpRejection =>
   typeof r === 'object' && r !== null && 'code' in r && 'detail' in r;
-const isTrue = (v: string | undefined) => readBoolean(v) === true;
-const isHidden = (el: Element | undefined) => el !== undefined && isTrue(attr(el, 'hidden'));
 
-/** The rows and columns of a table filter. `bottom < top` when the table has no data rows. */
-interface Scope {
+/** The data rows and the columns of a filter. `bottom < top` when the table has no data rows. */
+export interface Scope {
   readonly top: number;
   readonly bottom: number;
   readonly left: number;
@@ -149,34 +154,6 @@ function scopeOf(info: TableInfo): Scope | OpRejection {
   return scope;
 }
 
-/** The `x:autoFilter` of a table part and its filter columns by `@colId`. */
-interface FilterElement {
-  readonly el: Element;
-  readonly columns: ReadonlyMap<number, Element>;
-}
-
-function filterElementOf(tree: XmlPart): FilterElement | string {
-  const el = child(tree.root, 'x:autoFilter');
-  if (!el) return 'the table has no autoFilter element';
-  if (ambiguousFilter(tree.root)) return 'the table has an ambiguous filter';
-  const why = listAmbiguity(el);
-  if (why) return why;
-  const columns = new Map<number, Element>();
-  for (const fc of children(el, 'x:filterColumn')) {
-    const colId = readUnsigned(attr(fc, 'colId'));
-    if (typeof colId !== 'number' || columns.has(colId))
-      return 'a filter column has no colId, or one that another filter column has';
-    columns.set(colId, fc);
-  }
-  return { el, columns };
-}
-
-const criteriaOf = (f: FilterElement): Map<number, ColumnCriterion> =>
-  new Map([...f.columns].map(([colId, fc]) => [colId, columnCriterion(fc)]));
-
-const hasCriteria = (criteria: ReadonlyMap<number, ColumnCriterion>) =>
-  [...criteria.values()].some((c) => c.kind !== 'none');
-
 /** The key of the table part of `t` in the package. */
 const partKey = (pkg: XlsxPackage, t: ResolvedTable) =>
   equivalentPartName(pkg, t.info.partName) ?? t.info.partName;
@@ -202,121 +179,16 @@ function columnOf(t: ResolvedTable, column: unknown) {
   return { colId: at, info: t.info.columns[at]! };
 }
 
-/** The values of `setTableFilter`, deduplicated without regard to case, or why they do not read. */
-function valuesOf(name: string, values: unknown, blank: unknown): string[] | OpRejection {
-  if (blank !== undefined && typeof blank !== 'boolean')
-    return no('bad-value', name, '`blank` is a boolean');
-  if (!Array.isArray(values) || values.length > MAX_FILTER_VALUES)
-    return no('bad-value', name, `the values are a list of at most ${MAX_FILTER_VALUES} texts`);
-  const out: string[] = [];
-  const seen = new Set<string>();
-  let units = MAX_FILTER_UNITS;
-  for (const v of values as readonly unknown[]) {
-    if (typeof v !== 'string') return no('bad-value', name, 'each value is a text');
-    if (v === '') return no('bad-value', name, 'an empty value is the `blank` flag');
-    if (v.length > MAX_CELL_TEXT)
-      return no('text-too-long', name, `a value is longer than ${MAX_CELL_TEXT} characters`);
-    if ((units -= v.length) < 0)
-      return no('range-too-large', name, 'the filter list holds too much text');
-    const folded = foldText(v);
-    if (seen.has(folded)) continue;
-    seen.add(folded);
-    out.push(v);
-  }
-  return out;
-}
-
-/** The attributes of a filter column other than `@colId`: its button flags and any other. */
-const keepsAttributes = (fc: Element) => fc.attrs.some((a) => a.ns !== '' || a.local !== 'colId');
-
-/** Why replacing or clearing the criterion of `fc` would drop content. */
-function droppedContent(fc: Element): string | undefined {
-  return clearableCriterion(fc)
-    ? undefined
-    : 'the filter column holds content that the op would drop';
-}
-
-/** The table part with `x:filterColumn` `colId` holding `values` and `blank`. */
-function withValues(
-  tree: XmlPart,
-  f: FilterElement,
-  colId: number,
-  values: readonly string[],
-  blank: boolean
-): XmlPart | string {
-  const ids = new IdSource(tree);
-  const old = f.columns.get(colId);
-  if (old) {
-    const why = droppedContent(old);
-    if (why) return why;
-  }
-  const column =
-    old ?? smlElement(ids, 'filterColumn', f.el.kind, [plainAttr('colId', `${colId}`)]);
-  const filters = smlElement(ids, 'filters', column.kind, blank ? [plainAttr('blank', '1')] : []);
-  const items = values.map((v) =>
-    smlElement(ids, 'filter', filters.kind, [plainAttr('val', encodeXstring(v))])
-  );
-  const next: Element = { ...column, children: [{ ...filters, children: items }] };
-  const kids: Node[] = f.el.children.slice();
-  if (old) kids[kids.indexOf(old)] = next;
-  else {
-    // `CT_AutoFilter` is a sequence: `x:filterColumn`*, `x:sortState`?, `x:extLst`?. The new
-    // column goes in `@colId` order among the filter columns, before the sort state.
-    const at = kids.findIndex(
-      (n) =>
-        n.type === 'element' &&
-        n.ns === NS.x &&
-        (n.local === 'sortState' ||
-          n.local === 'extLst' ||
-          (n.local === 'filterColumn' && (readUnsigned(attr(n, 'colId')) ?? 0) > colId))
-    );
-    kids.splice(at < 0 ? kids.length : at, 0, next);
-  }
-  return withFilter(tree, f, kids, ids);
-}
-
-/** The table part without the criteria of the columns `colIds`. */
-function withoutCriteria(
-  tree: XmlPart,
-  f: FilterElement,
-  colIds: readonly number[]
-): XmlPart | string | undefined {
-  const ids = new IdSource(tree);
-  const replaced = new Map<Element, Element | null>();
-  for (const colId of colIds) {
-    const fc = f.columns.get(colId);
-    if (!fc || !fc.children.some((n) => n.type === 'element')) continue;
-    const why = droppedContent(fc);
-    if (why) return why;
-    // A column that keeps button flags stays, with no criterion (18.3.2.7).
-    replaced.set(fc, keepsAttributes(fc) ? { ...fc, children: [] } : null);
-  }
-  if (replaced.size === 0) return undefined;
-  const kids: Node[] = [];
-  for (const n of f.el.children) {
-    const r = n.type === 'element' ? replaced.get(n) : undefined;
-    if (r === undefined) kids.push(n);
-    else if (r) kids.push(r);
-  }
-  return withFilter(tree, f, kids, ids);
-}
-
-function withFilter(tree: XmlPart, f: FilterElement, kids: Node[], ids: IdSource): XmlPart {
-  const root = tree.root;
-  const children = root.children.map((n) => (n === f.el ? { ...f.el, children: kids } : n));
-  return { ...tree, root: { ...root, children }, nextId: ids.next };
-}
-
-/** One values criterion of a table: its sheet column and the `@id` of its table column. */
-interface Evaluable {
+/** One values criterion of a filter: its sheet column and the `@id` of its table column. */
+export interface Evaluable {
   readonly col: number;
   readonly id: number;
   readonly c: Extract<ColumnCriterion, { kind: 'values' }>;
 }
 
-/** The values criteria of a table, or the first criterion that does not evaluate. */
-function evaluable(
-  t: ResolvedTable,
+/** The values criteria of a filter, or the first criterion that does not evaluate. */
+export function evaluable(
+  t: FilterSubject,
   scope: Scope,
   criteria: ReadonlyMap<number, ColumnCriterion>
 ): Evaluable[] | OpRejection {
@@ -345,7 +217,7 @@ function evaluable(
 /** The filter key of a cell of a filtered column, or a refusal that names the cell. */
 function keyAt(
   cells: SheetIndex,
-  t: ResolvedTable,
+  t: FilterSubject,
   row: number,
   col: number,
   ctx: KeyContext
@@ -369,7 +241,7 @@ function keyAt(
  */
 function visibilityChanges(
   pkg: XlsxPackage,
-  t: ResolvedTable,
+  t: FilterSubject,
   scope: Scope,
   cells: SheetIndex,
   criteria: readonly Evaluable[],
@@ -399,10 +271,19 @@ function visibilityChanges(
   if (!records) return no('invalid-sheet', t.sheetName, 'the sheet index is not available');
   const blankFails = criteria.some(({ c }) => !c.blank);
   const existing: number[] = [];
+  let read = 0;
   for (const record of records) {
+    // `scopeOf` bounds the range of a table. A worksheet filter can name the whole grid, so its
+    // stored rows count. A clear of every criterion reads no key, so it always applies.
+    if (criteria.length > 0 && ++read > MAX_FILTER_RECORDS)
+      return no(
+        'range-too-large',
+        t.info.displayName,
+        `a filter reads at most ${MAX_FILTER_RECORDS} records`
+      );
     if (typeof __XLSX_SHIPPING__ === 'undefined') countTableEdit('filterRows');
     if (blankFails) existing.push(record.row);
-    const hidden = isHidden(record.el);
+    const hidden = isHiddenRow(record.el);
     const stored = hidden && baseline?.owner(record.el) !== t.info.partName;
     if (readBoolean(attr(record.el, 'hidden')) === null)
       return no('table-unverified', t.sheetName, 'a row visibility flag does not read');
@@ -442,7 +323,7 @@ function withVisibility(
   part: XmlPart,
   cells: SheetIndex,
   changes: ReadonlyMap<number, boolean>,
-  tablePart: string,
+  owner: string,
   baseline?: FilterBaseline
 ) {
   const sheetData = cells.sheetData;
@@ -458,7 +339,7 @@ function withVisibility(
       continue;
     }
     const next = withAttr(el, 'hidden', hide ? '1' : undefined);
-    if (hide) baseline?.mark(next, tablePart);
+    if (hide) baseline?.mark(next, owner);
     replaced.set(el, !hide && isBareRow(next) ? null : next);
   }
   added.sort((a, b) => a - b);
@@ -467,7 +348,7 @@ function withVisibility(
       plainAttr('r', `${row + 1}`),
       plainAttr('hidden', '1'),
     ]);
-    baseline?.mark(el, tablePart);
+    baseline?.mark(el, owner);
     return el;
   };
   const out: Node[] = [];
@@ -495,6 +376,36 @@ function withVisibility(
   return withSheetData(part, { ...sheetData, children: out }, ids);
 }
 
+/**
+ * The worksheet `part` after its rows and its filter flag follow `criteria`, for a filter that is
+ * in the worksheet part itself (`worksheet-filter.ts`). `show` also shows the rows that the file
+ * hid. `changed` says whether a row changed.
+ */
+export function filteredSheet(
+  pkg: XlsxPackage,
+  t: FilterSubject,
+  scope: Scope,
+  part: XmlPart,
+  cells: SheetIndex,
+  criteria: readonly Evaluable[],
+  others: OtherFilters,
+  show: boolean,
+  baseline: FilterBaseline | undefined
+): { readonly part: XmlPart; readonly changed: boolean } | OpRejection {
+  const changes = show
+    ? shownRows(cells, t, scope)
+    : visibilityChanges(pkg, t, scope, cells, criteria, baseline);
+  if (isRejection(changes)) return changes;
+  const rows = withVisibility(part, cells, changes, t.info.partName, baseline);
+  return {
+    part:
+      criteria.length > 0
+        ? withFilterMode(rows, others, baseline)
+        : withoutFilterMode(rows, others, baseline, () => onlyAutoFilters(pkg, t)),
+    changed: changes.size > 0,
+  };
+}
+
 /** Apply a filter op to the resolved table `t`. */
 export function applyFilterOp(
   pkg: XlsxPackage,
@@ -519,9 +430,9 @@ export function applyFilterOp(
     const values = valuesOf(`${name}[${column.info.name}]`, op.values, op.blank);
     if (isRejection(values)) return fail(values);
     next = withValues(tree, f, column.colId, values, op.blank === true);
-  } else if (op.op === 'clearTableFilter') {
+  } else if (op.op !== 'reapplyTableFilter') {
     let colIds = [...f.columns.keys()];
-    if (op.column !== undefined) {
+    if (op.op === 'clearTableFilter' && op.column !== undefined) {
       const column = columnOf(t, op.column);
       if (isRejection(column)) return fail(column);
       colIds = [column.colId];
@@ -546,7 +457,10 @@ export function applyFilterOp(
   const criteria = evaluable(t, scope, kept);
   if (isRejection(criteria)) return fail(criteria);
   const cells = sheetIndex(part!);
-  const changes = visibilityChanges(pkg, t, scope, cells, criteria, baseline);
+  const changes =
+    op.op === 'showTableRows'
+      ? shownRows(cells, t, scope)
+      : visibilityChanges(pkg, t, scope, cells, criteria, baseline);
   if (isRejection(changes)) return fail(changes);
 
   const parts = new Map<string, ReturnType<typeof xmlPart>>();
@@ -554,8 +468,8 @@ export function applyFilterOp(
   const rows = withVisibility(part!, cells, changes, t.info.partName, baseline);
   const sheet =
     criteria.length > 0
-      ? withFilterMode(rows, baseline)
-      : withoutFilterMode(rows, others, baseline);
+      ? withFilterMode(rows, others, baseline)
+      : withoutFilterMode(rows, others, baseline, () => onlyAutoFilters(pkg, t));
   if (sheet !== part) parts.set(t.sheetPart, xmlPart(sheet));
   return partsResult(pkg, parts, changes.size > 0);
 }
@@ -628,27 +542,39 @@ export interface TableFilterItem {
   readonly count: number;
   /** Whether the criterion of the column shows the value. Absent when it does not evaluate. */
   readonly shown?: boolean;
+  /**
+   * The records with the value that a filter of this column can show: the records that were not
+   * hidden when the workbook opened, that have a row height other than 0, and that pass each
+   * criterion of the other columns. Absent when another criterion does not evaluate.
+   */
+  readonly available?: number;
 }
 
-/** The distinct values of a column of a table. */
+/** The distinct values of a column of a table, or of a worksheet filter. */
 export interface TableFilterItems {
   /** The criterion of the column. */
   readonly criterion: 'none' | 'values' | 'unsupported';
-  /** The data rows of the table. */
+  /** The records: the data rows of the table, or every row below the header of a worksheet filter. */
   readonly records: number;
   /** The distinct texts, without regard to case, of every page. */
   readonly total: number;
   readonly offset: number;
   /** One page of the distinct texts, in folded code-unit order. */
   readonly items: readonly TableFilterItem[];
-  readonly blank: { readonly count: number; readonly shown?: boolean };
+  readonly blank: {
+    readonly count: number;
+    readonly shown?: boolean;
+    readonly available?: number;
+  };
+  /** Cells with a text that is not empty. An ascending sort puts them after every number. */
+  readonly text: { readonly count: number; readonly first?: string };
   /** Cells with a number, a date, a boolean or an error: a values filter cannot match them. */
   readonly other: { readonly count: number; readonly first?: string };
   /** Cells with a formula (a stale key) or a value that does not read. */
   readonly stale: { readonly count: number; readonly first?: string };
 }
 
-/** The reason of one hidden data row. */
+/** The reason of one data row that does not show. */
 export type HiddenRowReason =
   /** A filter op of this store hid the row: `table` is the table with the filter. */
   | { readonly kind: 'filter'; readonly table: string }
@@ -656,9 +582,14 @@ export type HiddenRowReason =
    * The row was hidden when the workbook opened. The file does not say why, so a filter op
    * never shows it. A sort moves the row and keeps this reason.
    */
-  | { readonly kind: 'stored' };
+  | { readonly kind: 'stored' }
+  /**
+   * The row has no hidden flag, and its height is 0 (`x:row/@ht`, 18.3.1.73, or the default height
+   * of the sheet). No filter op changes a height.
+   */
+  | { readonly kind: 'height' };
 
-/** One hidden data row of a table. */
+/** One data row of a table that does not show. */
 export interface HiddenTableRow {
   /** The zero-based sheet row. */
   readonly row: number;
@@ -669,13 +600,13 @@ export interface HiddenTableRow {
   readonly undecided: readonly number[];
 }
 
-/** The hidden data rows of a table, with their reasons. */
+/** The data rows of a table that do not show, with their reasons. */
 export interface TableRowVisibility {
   /** Whether the table filter has a criterion. */
   readonly criteria: boolean;
   /** Whether every criterion of the table evaluates. */
   readonly evaluates: boolean;
-  /** The hidden data rows of every page. */
+  /** The data rows of every page. */
   readonly total: number;
   readonly offset: number;
   readonly rows: readonly HiddenTableRow[];
@@ -686,15 +617,20 @@ export type FilterRead<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly rejection: OpRejection };
 
-interface Read {
-  readonly t: ResolvedTable;
+/** A filter with its rows and its criteria, for the readers. */
+export interface FilterSource {
+  readonly t: FilterSubject;
   readonly scope: Scope;
   readonly cells: SheetIndex;
   readonly criteria: ReadonlyMap<number, ColumnCriterion>;
   readonly ctx: KeyContext;
 }
 
-function readTable(pkg: XlsxPackage, sheet: string, table: string): Read | OpRejection {
+function readTable(
+  pkg: XlsxPackage,
+  sheet: string,
+  table: string
+): (FilterSource & { readonly t: ResolvedTable }) | OpRejection {
   const t = resolveTable(pkg, sheet, table);
   if (isRejection(t)) return t;
   const scope = scopeOf(t.info);
@@ -716,7 +652,10 @@ function readTable(pkg: XlsxPackage, sheet: string, table: string): Read | OpRej
   };
 }
 
-function pageOf(name: string, page: FilterPage): { offset: number; limit: number } | OpRejection {
+export function pageOf(
+  name: string,
+  page: FilterPage
+): { offset: number; limit: number } | OpRejection {
   const offset = page.offset ?? 0;
   const limit = page.limit ?? MAX_FILTER_PAGE;
   if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 0)
@@ -726,48 +665,70 @@ function pageOf(name: string, page: FilterPage): { offset: number; limit: number
   return { offset, limit };
 }
 
-/** The cell of `record` in column `col`, by a binary search of its columns. */
-function cellIn(
-  record: { readonly cols: Int32Array; readonly byCol: readonly { readonly el: Element }[] },
-  col: number
-): Element | undefined {
-  let lo = 0;
-  let hi = record.cols.length - 1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    const c = record.cols[mid]!;
-    if (c === col) return record.byCol[mid]!.el;
-    if (c < col) lo = mid + 1;
-    else hi = mid - 1;
-  }
-  return undefined;
-}
-
 /**
  * The distinct values of a column of a table, one page at a time. The read visits each existing
- * cell of the column in the data rows once; a row with no cell counts as blank without a visit.
+ * row of the data rows once, and its cell of the column. A record with no `x:row` counts as blank
+ * without a visit. For `available`, it also reads the cells of the other filtered columns.
  * It refuses more than `MAX_FILTER_ITEMS` distinct texts. It never writes.
  */
 function filterSummary(
   pkg: XlsxPackage,
-  request: TableFilterItemsRequest
+  request: TableFilterItemsRequest,
+  baseline: FilterBaseline | undefined
 ): FilterRead<TableFilterItems> {
   const r = readTable(pkg, request.sheet, request.table);
   if (isRejection(r)) return { ok: false, rejection: r };
-  const { t, scope, cells, ctx } = r;
-  const column = columnOf(t, request.column);
+  const column = columnOf(r.t, request.column);
   if (isRejection(column)) return { ok: false, rejection: column };
+  return columnSummary(r, column.colId, column.info.name, baseline);
+}
+
+/**
+ * The distinct values of the column at the offset `colId` of the filter `r`, named `name`, as one
+ * page of all of them. A worksheet filter can name the whole grid, so its stored rows count
+ * against `MAX_FILTER_RECORDS`.
+ */
+export function columnSummary(
+  r: FilterSource,
+  colId: number,
+  name: string,
+  baseline: FilterBaseline | undefined
+): FilterRead<TableFilterItems> {
+  const { t, scope, cells, ctx } = r;
   if (typeof __XLSX_SHIPPING__ === 'undefined') countTableEdit('filterSummaryBuilds');
-  const c = r.criteria.get(column.colId) ?? { kind: 'none' as const };
-  const col = scope.left + column.colId;
+  const c = r.criteria.get(colId) ?? { kind: 'none' as const };
+  const col = scope.left + colId;
   const records = Math.max(0, scope.bottom - scope.top + 1);
-  const texts = new Map<string, { text: string; count: number }>();
+  const others = evaluable(t, scope, new Map([...r.criteria].filter(([id]) => id !== colId)));
+  const showable = new ShowableRecords(
+    isRejection(others) ? undefined : others,
+    ctx,
+    t.info.partName,
+    baseline,
+    zeroHeights(cells.root)
+  );
+  const texts = new Map<string, { text: string; count: number; available: number }>();
   let valued = 0;
+  let rowsRead = 0;
+  let shows = 0;
+  let valuedShows = 0;
   let units = MAX_FILTER_UNITS;
+  const text = { count: 0, first: undefined as string | undefined };
   const other = { count: 0, first: undefined as string | undefined };
   const stale = { count: 0, first: undefined as string | undefined };
-  const rows = records > 0 ? (cellRowsBetween(cells, scope.top, scope.bottom) ?? []) : [];
+  const rows = records > 0 ? (rowsBetween(cells, scope.top, scope.bottom) ?? []) : [];
   for (const record of rows) {
+    if (++rowsRead > MAX_FILTER_RECORDS)
+      return {
+        ok: false,
+        rejection: no(
+          'range-too-large',
+          t.info.displayName,
+          `a filter reads at most ${MAX_FILTER_RECORDS} records`
+        ),
+      };
+    const can = +showable.shows(record);
+    shows += can;
     const el = cellIn(record, col);
     if (!el) continue;
     if (typeof __XLSX_SHIPPING__ === 'undefined') countTableEdit('filterItemCells');
@@ -777,12 +738,17 @@ function filterSummary(
       stale.count += 1;
       stale.first ??= where;
       valued += 1;
+      valuedShows += can;
     } else if (k.kind === 'other') {
       other.count += 1;
       other.first ??= where;
       valued += 1;
+      valuedShows += can;
     } else if (k.kind === 'text') {
+      text.count += 1;
+      text.first ??= where;
       valued += 1;
+      valuedShows += can;
       if ((units -= k.text.length) < 0)
         return {
           ok: false,
@@ -794,18 +760,20 @@ function filterSummary(
         };
       const folded = foldText(k.text);
       const item = texts.get(folded);
-      if (item) item.count += 1;
-      else {
+      if (item) {
+        item.count += 1;
+        item.available += can;
+      } else {
         if (texts.size >= MAX_FILTER_ITEMS)
           return {
             ok: false,
             rejection: no(
               'range-too-large',
-              `${t.info.displayName}[${column.info.name}]`,
+              `${t.info.displayName}[${name}]`,
               `the column holds more than ${MAX_FILTER_ITEMS} distinct values`
             ),
           };
-        texts.set(folded, { text: k.text, count: 1 });
+        texts.set(folded, { text: k.text, count: 1, available: can });
       }
     }
   }
@@ -814,11 +782,17 @@ function filterSummary(
   );
   const shown = (key: FilterKey) =>
     c.kind === 'none' ? true : c.kind === 'values' ? passes(c, key) : undefined;
-  const items = ordered.map(([, item]) => {
-    const s = shown({ kind: 'text', text: item.text });
-    return s === undefined ? { ...item } : { ...item, shown: s };
+  const facts = (s: boolean | undefined, available: number) => ({
+    ...(s === undefined ? {} : { shown: s }),
+    ...(showable.known ? { available } : {}),
   });
-  const blankShown = shown({ kind: 'blank' });
+  const items = ordered.map(([, { text, count, available }]) => ({
+    text,
+    count,
+    ...facts(shown({ kind: 'text', text }), available),
+  }));
+  // A record with no `x:row` is a visible blank record.
+  const blankShows = shows + (showable.missing ? records - rowsRead : 0) - valuedShows;
   return {
     ok: true,
     value: {
@@ -829,30 +803,37 @@ function filterSummary(
       items,
       blank: {
         count: records - valued,
-        ...(blankShown === undefined ? {} : { shown: blankShown }),
+        ...facts(shown({ kind: 'blank' }), blankShows),
       },
+      text: { count: text.count, ...(text.first ? { first: text.first } : {}) },
       other: { count: other.count, ...(other.first ? { first: other.first } : {}) },
       stale: { count: stale.count, ...(stale.first ? { first: stale.first } : {}) },
     },
   };
 }
 
-/** Keep one column and one hidden row list per store. */
+/** Keep one column and one list of the rows that do not show per store. */
 export class TableFilterPages {
   #hidden = new WeakMap<
     SheetIndex,
-    { readonly top: number; readonly bottom: number; readonly rows: readonly RowRecord[] }
+    {
+      readonly top: number;
+      readonly bottom: number;
+      readonly rows: readonly RowRecord[];
+    }
   >();
 
-  // The hidden flag belongs to the physical row (CT_Row, 18.3.1.73). Store only the rows.
-  // Each page still checks current criteria and ownership. A new row index invalidates the list.
+  // The hidden flag and the height belong to the physical row (CT_Row, 18.3.1.73). Store only the
+  // rows. Each page still checks current criteria and ownership. A new row index invalidates the
+  // list. A row with a height of 0 does not show either (`record-height.ts`).
   hidden(cells: SheetIndex, { top, bottom }: Scope): readonly RowRecord[] {
     const last = this.#hidden.get(cells);
     if (last && last.top === top && last.bottom === bottom) return last.rows;
+    const flat = zeroHeights(cells.root);
     const rows: RowRecord[] = [];
     for (const record of bottom >= top ? (rowsBetween(cells, top, bottom) ?? []) : []) {
       if (typeof __XLSX_SHIPPING__ === 'undefined') countTableEdit('visibilityRows');
-      if (isHidden(record.el)) rows.push(record);
+      if (isHiddenRow(record.el) || flat(record.el)) rows.push(record);
     }
     this.#hidden = new WeakMap([[cells, { top, bottom, rows }]]);
     return rows;
@@ -860,31 +841,41 @@ export class TableFilterPages {
 
   #last?: {
     readonly pkg: WeakRef<XlsxPackage>;
-    readonly table: string;
-    readonly sheet: string;
-    readonly column: number;
+    readonly key: string;
     readonly value: TableFilterItems;
   };
-  read(pkg: XlsxPackage, request: TableFilterItemsRequest): FilterRead<TableFilterItems> {
+  read(
+    pkg: XlsxPackage,
+    request: TableFilterItemsRequest,
+    baseline?: FilterBaseline
+  ): FilterRead<TableFilterItems> {
     const { sheet, table, column } = request;
-    const page = pageOf(table, request);
+    return this.page(pkg, table, ['table', sheet, table, column], request, () =>
+      filterSummary(pkg, { sheet, table, column }, baseline)
+    );
+  }
+
+  /** One page of the values that `build` gives for `key`, which names one column of `pkg`. */
+  page(
+    pkg: XlsxPackage,
+    name: string,
+    names: readonly (string | number)[],
+    request: FilterPage,
+    build: () => FilterRead<TableFilterItems>
+  ): FilterRead<TableFilterItems> {
+    const page = pageOf(name, request);
     if (isRejection(page)) return { ok: false, rejection: page };
+    const key = JSON.stringify(names);
     const last = this.#last;
     let summary: TableFilterItems;
-    if (
-      last &&
-      last.pkg.deref() === pkg &&
-      last.sheet === sheet &&
-      last.table === table &&
-      last.column === column
-    ) {
+    if (last && last.pkg.deref() === pkg && last.key === key) {
       if (typeof __XLSX_SHIPPING__ === 'undefined') countTableEdit('filterSummaryHits');
       summary = last.value;
     } else {
-      const result = filterSummary(pkg, { sheet, table, column });
+      const result = build();
       if (!result.ok) return result;
       summary = result.value;
-      this.#last = { pkg: new WeakRef(pkg), sheet, table, column, value: summary };
+      this.#last = { pkg: new WeakRef(pkg), key, value: summary };
     }
     const items = summary.items
       .slice(page.offset, page.offset + page.limit)
@@ -896,6 +887,7 @@ export class TableFilterPages {
         offset: page.offset,
         items,
         blank: { ...summary.blank },
+        text: { ...summary.text },
         other: { ...summary.other },
         stale: { ...summary.stale },
       },
@@ -903,17 +895,36 @@ export class TableFilterPages {
   }
 }
 
-/** An uncached read for one package and page. */
+/** An uncached read for one package and page. Without a baseline a hidden row is stored. */
 export function tableFilterItems(
   pkg: XlsxPackage,
-  request: TableFilterItemsRequest
+  request: TableFilterItemsRequest,
+  baseline?: FilterBaseline
 ): FilterRead<TableFilterItems> {
-  return new TableFilterPages().read(pkg, request);
+  return new TableFilterPages().read(pkg, request, baseline);
+}
+
+/** The columns whose criterion `record` fails now, and those whose cell does not decide. */
+export function criteriaFacts(
+  record: RowRecord,
+  criteria: readonly Evaluable[],
+  ctx: KeyContext
+): { readonly failing: readonly number[]; readonly undecided: readonly number[] } {
+  const failing: number[] = [];
+  const undecided: number[] = [];
+  for (const { col, id, c } of criteria) {
+    const k = filterKey(cellIn(record, col), ctx);
+    const p = isKeyProblem(k) ? undefined : passes(c, k);
+    if (p === undefined) undecided.push(id);
+    else if (!p) failing.push(id);
+  }
+  return { failing, undecided };
 }
 
 /**
- * The hidden data rows of a table with their reasons, one page at a time (`filter.ts` header).
- * The store supplies its own filter marks. Without those marks a hidden row is stored.
+ * The data rows of a table that do not show, with their reasons, one page at a time (`filter.ts`
+ * header). The store supplies its own filter marks. Without those marks a hidden row is stored. A
+ * row with a hidden flag has the reason of the flag, also when its height is 0.
  */
 export function tableRowVisibility(
   pkg: XlsxPackage,
@@ -948,16 +959,12 @@ export function tableRowVisibility(
         : owner
           ? others.find((u) => u.partName === owner)?.displayName
           : undefined;
-    const reason: HiddenRowReason = by ? { kind: 'filter', table: by } : { kind: 'stored' };
-    const failing: number[] = [];
-    const undecided: number[] = [];
-    for (const { col, id, c } of evaluates ? list : []) {
-      const k = filterKey(cellIn(record, col), ctx);
-      const p = isKeyProblem(k) ? undefined : passes(c, k);
-      if (p === undefined) undecided.push(id);
-      else if (!p) failing.push(id);
-    }
-    rows.push({ row, reason, failing, undecided });
+    const reason: HiddenRowReason = !isHiddenRow(record.el)
+      ? { kind: 'height' }
+      : by
+        ? { kind: 'filter', table: by }
+        : { kind: 'stored' };
+    rows.push({ row, reason, ...criteriaFacts(record, evaluates ? list : [], ctx) });
   }
   return {
     ok: true,

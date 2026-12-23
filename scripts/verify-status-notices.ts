@@ -29,44 +29,68 @@ const REPLACED: Partial<Slice> = {
 /** Text that looks like a number, in one paste with data below a table, and its longest form. */
 const TEXT = { ref: 'B4', kind: 'number', others: 2, atLeast: false, again: false } as const;
 const LONG_TEXT = { ...TEXT, ref: 'XFD1048576', others: 999, atLeast: true };
-/** Each case, with the notice that shows its full text, and the number of notices if not three. */
-const CASES: Record<string, { slice: Partial<Slice>; full: string; count?: number }> = {
+const FILTERED: Partial<Slice> = { filterTable: 'WasteLog', filterTables: 1 };
+/** Each case, with the notices that show, in order, and the one that shows its full text. */
+const CASES: Record<string, { slice: Partial<Slice>; full: string; shown: readonly string[] }> = {
   'pasted text that is not a number': {
     slice: { ...PASTED, textEntry: TEXT },
     full: 'pasteBelowTable',
+    shown: ['pasteBelowTable', 'textEntry', 'conditionalHidden'],
   },
   'pasted text at the limit, calculation needed': {
     slice: { ...PASTED, textEntry: LONG_TEXT, connectionNotice: 'stale' },
     full: 'pasteBelowTable',
-    count: 4,
+    shown: ['connection', 'pasteBelowTable', 'textEntry', 'conditionalHidden'],
   },
   'calculation needed': {
     slice: { ...PASTED, connectionNotice: 'stale' },
     full: 'pasteBelowTable',
+    shown: ['connection', 'pasteBelowTable', 'conditionalHidden'],
   },
-  'must reconnect': { slice: { ...PASTED, connectionNotice: 'retry' }, full: 'connection' },
+  'must reconnect': {
+    slice: { ...PASTED, connectionNotice: 'retry' },
+    full: 'connection',
+    shown: ['connection', 'pasteBelowTable', 'conditionalHidden'],
+  },
   'must reconnect after a refusal': {
     slice: { ...PASTED, connectionNotice: 'retry', refusal: { code: 'bad-value' } },
     full: 'connection',
+    shown: ['connection', 'pasteBelowTable', 'conditionalHidden'],
   },
   'replaced formula': {
     slice: { ...PASTED, ...REPLACED, pasteBelowTable: null, connectionNotice: 'stale' },
     full: 'formulaReplaced',
+    shown: ['connection', 'formulaReplaced', 'conditionalHidden'],
   },
   'replaced formula and pasted data below the table': {
     slice: { ...PASTED, ...REPLACED, connectionNotice: 'stale' },
     full: 'pasteBelowTable',
-    count: 4,
+    shown: ['connection', 'pasteBelowTable', 'formulaReplaced', 'conditionalHidden'],
   },
   'text, a replaced formula and data below the table in one paste': {
     slice: { ...PASTED, ...REPLACED, textEntry: LONG_TEXT, connectionNotice: 'stale' },
     full: 'pasteBelowTable',
-    count: 5,
+    shown: ['connection', 'pasteBelowTable', 'formulaReplaced', 'textEntry', 'conditionalHidden'],
   },
   'offline after both': {
     slice: { ...PASTED, ...REPLACED, replacedCanUndo: false, connectionNotice: 'offline' },
     full: 'connection',
-    count: 4,
+    shown: ['connection', 'pasteBelowTable', 'formulaReplaced', 'conditionalHidden'],
+  },
+  'active filter on a protected sheet': {
+    slice: { status: 'ready', ...FILTERED, protected: true, conditionalHidden: true },
+    full: 'filter',
+    shown: ['filter', 'protected', 'conditionalHidden'],
+  },
+  'results out of date with an active filter': {
+    slice: { status: 'ready', ...FILTERED, stale: true, protected: true },
+    full: 'stale',
+    shown: ['stale', 'filter', 'protected'],
+  },
+  'edits of a filtered table': {
+    slice: { ...PASTED, ...REPLACED, ...FILTERED, connectionNotice: 'stale' },
+    full: 'pasteBelowTable',
+    shown: ['connection', 'pasteBelowTable', 'formulaReplaced', 'filter', 'conditionalHidden'],
   },
 };
 
@@ -119,7 +143,7 @@ function layout(page: Page) {
 export async function verifyNoticeLayout(page: Page): Promise<void> {
   const css = readFileSync(CSS, 'utf8');
   for (const width of WIDTHS)
-    for (const [name, { slice, full, count = 3 }] of Object.entries(CASES)) {
+    for (const [name, { slice, full, shown: order }] of Object.entries(CASES)) {
       await page.setViewportSize({ width, height: 800 });
       await page.setContent(
         `<!doctype html><style>body{margin:0}${css}</style>${stripHtml(slice)}`
@@ -135,8 +159,9 @@ export async function verifyNoticeLayout(page: Page): Promise<void> {
           ? [`${n.id} takes ${n.lines} lines`]
           : []),
       ]);
-      if (shown.length !== count)
-        problems.push(`Expected ${count} notices and found ${shown.length}`);
+      const ids = shown.map((n) => n.id).join(', ');
+      if (ids !== order.join(', '))
+        problems.push(`expected the notices ${order.join(', ')} and found ${ids || 'none'}`);
       if (problems.length) throw new Error(`${name}, ${width} px, ${problems.join(', ')}`);
     }
 }

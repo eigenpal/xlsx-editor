@@ -55,9 +55,10 @@ The toolbar shows the groups of `defaultChromeGroups()` in this order: the group
 | Number format | `number.format`, `number.custom`, `number.increaseDecimals`, `number.decreaseDecimals` |
 | Insert and delete (one menu) | `cells.insertRows`, `cells.insertColumns`, `cells.deleteRows`, `cells.deleteColumns` |
 | Clear (one menu) | `clear.contents`, `clear.formats`, `clear.all` |
+| Table | `table.filter` |
 | File | `file.save` |
 
-A control with the `dialog` shape in `CHROME_GROUPS`, such as `number.custom`, opens a dialog. Its `execute` needs the value that the dialog produces, so render it as a dialog opener, not as a plain button.
+A control with the `dialog` shape in `CHROME_GROUPS`, such as `number.custom`, opens a dialog. Its `execute` needs the value that the dialog produces, so render it as a dialog opener, not as a plain button. `table.filter` opens the sort and filter dialog of the table at the active cell. It takes no value: only the packaged toolbar, menu bar, and grid context menu open that dialog, and `execute` is refused.
 
 The font size list also takes a typed size from 1 to 409 points. A number format that is not in the list shows as `Custom:` and its format code.
 
@@ -276,7 +277,7 @@ Pass the parts as direct children of the toolbar or of a Fragment. The toolbar d
 
 The last part for a slot or a group wins. If a slot is in the `hidden` list, the list wins over a `Toolbar.Slot` with children. In a menu group, such as Clear, the replaced slot's content shows after the menu, and the menu keeps the other slots.
 
-When the bar is too short, it first moves its wide fields into the **More** panel: the font family field and the number format field. The rest of each group stays in the bar, and the field shows in the panel under the heading of its group. Then the bar moves whole groups into the panel in collapse order, and gives a wide field back to a group that stays when there is room. The built-in groups leave from the end of the bar: `file` has the priority 10, and `history` 90. A host group with no `priority` leaves before every built-in group. A lower `priority` leaves first, and a `pinned` group stays at every width. In the panel, the content of a `Toolbar.Slot` and of a `Toolbar.Group` shows in the section of its group, or their `overflowContent` when they have it.
+When the bar is too short, it first moves its wide fields into the **More** panel: the font family field and the number format field. The rest of each group stays in the bar, and the field shows in the panel under the heading of its group. Then the bar moves whole groups into the panel in collapse order, and gives a wide field back to a group that stays when there is room. The built-in groups leave from the end of the bar: `file` has the priority 10, `table` 15, `clear` 20, and `history` 90. A host group with no `priority` leaves before every built-in group. A lower `priority` leaves first, and a `pinned` group stays at every width. In the panel, the content of a `Toolbar.Slot` and of a `Toolbar.Group` shows in the section of its group, or their `overflowContent` when they have it.
 
 - `XlsxEditor.Toolbar.Action` is a button for an action of your own, with `label`, `icon`, `onSelect`, `active`, `disabled`, and `disabledReason`. A disabled action stays focusable and gives its reason. In a group in the **More** panel, it is a row with its icon and label.
 - `XlsxEditor.Toolbar.Separator` draws a rule between two controls.
@@ -405,7 +406,8 @@ Inside a toolbar, `file.save` hands the bytes to the toolbar's `onSave`, also in
 | Up arrow, Down arrow, Home, End | Move between the items of an open list or menu. In the color picker, Left arrow and Right arrow move by one swatch, Up arrow and Down arrow move by one row, and Up arrow from the first row reaches **Automatic** or **No fill**. |
 | Enter or Space on an item | Apply the item and return focus to the grid. This also closes the **More** panel |
 | Escape | Close the list, and return the keyboard to its button |
-| Escape or **Cancel** in the number format dialog opened with the keyboard | Return focus to the list button. If a resize removes the button, return focus to the grid |
+| Escape or **Cancel** in the number format or table dialog opened with the keyboard | Return focus to the button that opened the dialog. If a resize removes the button, return focus to the grid |
+| Apply a number format, apply a filter, or sort the records | Close the dialog and the **More** panel. Return focus to the grid |
 
 A disabled control keeps the keyboard: pressing it does nothing. A menu button, such as **Insert and delete** or **Clear**, is disabled with the reason of its first item when every item of its menu is disabled. A control of your own that cannot take the focus, such as a hidden input or a disabled control, is not a stop. If a control of your own moves the focus on when it gets the focus, for example to a field of its own or to a popup, the focus stays where the control moved it.
 

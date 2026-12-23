@@ -75,6 +75,7 @@ const BUILT_IN = [
   'number',
   'cells',
   'clear',
+  'table',
   'file',
 ];
 
@@ -119,7 +120,7 @@ function stubLayout(rectOf: (el: HTMLElement) => Rect | null, barWidth: number):
 
 /**
  * A group is ten pixels for each letter of its heading, and the fixed block is `fixed` pixels.
- * The built-in headings in English add up to 700 pixels.
+ * The built-in headings in English add up to 750 pixels.
  */
 const widths =
   (fixed = 0) =>
@@ -492,8 +493,8 @@ describe('XlsxEditor.Toolbar.Group', () => {
   });
 
   test('the bar measures a host group and moves it into the More panel with its heading', async () => {
-    // The built-in groups take 700 pixels and "Share" 50; the More button takes 40.
-    const restore = stubLayout(widths(), 749);
+    // The built-in groups take 750 pixels and "Share" 50; the More button takes 40.
+    const restore = stubLayout(widths(), 799);
     try {
       const { bar, view } = await open(
         <XlsxEditor.Toolbar>
@@ -522,7 +523,7 @@ describe('XlsxEditor.Toolbar.Group', () => {
   });
 
   test('with room for all, the bar shows a host group and no More button', async () => {
-    const restore = stubLayout(widths(), 750);
+    const restore = stubLayout(widths(), 800);
     try {
       const { bar, view } = await open(
         <XlsxEditor.Toolbar>
@@ -539,8 +540,8 @@ describe('XlsxEditor.Toolbar.Group', () => {
   });
 
   test('in the More panel, slot content and group content show in the section of the group', async () => {
-    // 690 less the More button leaves 650: the first seven groups fit (610), and the clear and
-    // file groups move into the panel.
+    // 690 less the More button leaves 650: the first seven groups fit (610), and the clear,
+    // table, and file groups move into the panel.
     const restore = stubLayout(widths(), 690);
     try {
       const { bar, view } = await open(
@@ -752,8 +753,8 @@ describe('the arrow keys in the preset bar', () => {
 
 describe('loose children', () => {
   test('show in one block after the More button, which the bar charges as fixed width', async () => {
-    // 849 less the block's 100 leaves 749: the host group "Share" moves into the panel.
-    const restore = stubLayout(widths(100), 849);
+    // 899 less the block's 100 leaves 799: the host group "Share" moves into the panel.
+    const restore = stubLayout(widths(100), 899);
     try {
       const { bar, view } = await open(
         <XlsxEditor.Toolbar>
@@ -774,7 +775,7 @@ describe('loose children', () => {
   });
 
   test('a block that comes or goes measures the bar again', async () => {
-    const restore = stubLayout(widths(100), 849);
+    const restore = stubLayout(widths(100), 899);
     try {
       const share = (
         <XlsxEditor.Toolbar.Group id="share" label="Share">

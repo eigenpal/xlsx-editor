@@ -60,7 +60,7 @@ import {
   type ToolbarSlot,
 } from './slot.tsx';
 import { popupTriggerKeys, usePopup, type Popup } from './popup.ts';
-import { useNumberFormatDialogOpener } from './NumberFormatDialog.tsx';
+import { useDialogOpener } from './dialog-host.tsx';
 import { ICON_CHECK, ICON_FIELD_CARET, ICON_MENU_CARET } from './icons.ts';
 import { renderAsChild } from './as-child.tsx';
 
@@ -458,7 +458,7 @@ export function NumberFormatList({
  */
 function MoreFormatsItem({ close }: { readonly close: () => void }) {
   const s = useToolbarSlot('number.custom');
-  const dialog = useNumberFormatDialogOpener();
+  const dialog = useDialogOpener('number.custom');
   const reasonId = useId();
   // With no dialog host, the opener renders nothing, after DOCX Editor's dialog hosts.
   if (!dialog) return null;
@@ -489,31 +489,78 @@ function MoreFormatsItem({ close }: { readonly close: () => void }) {
 }
 
 /**
+ * What the buttons that open a dialog share: the attributes, the content and the open of `slot`. Null
+ * with no dialog host: the button then renders nothing, after DOCX Editor's dialog hosts.
+ */
+function useDialogButton(slot: ChromeSlotId, layout: PartLayout) {
+  const s = useToolbarSlot(slot);
+  const dialog = useDialogOpener(slot);
+  const reasonId = useId();
+  const override = useSlotOverride(slot);
+  if (!dialog) return null;
+  return {
+    isEnabled: s.isEnabled,
+    attributes: {
+      className: withClass(layout === 'row' ? 'xlsx-toolbar-row' : 'xlsx-toolbar-button', override),
+      'aria-label': s.label,
+      'aria-haspopup': 'dialog' as const,
+      ...slotAttributes(s, reasonId),
+    },
+    content: (
+      <>
+        <ChromeIcon paths={s.control.paths} />
+        {layout === 'row' ? <span>{s.label}</span> : null}
+        <ReasonText id={reasonId} reason={s.description} />
+      </>
+    ),
+    /** Open the dialog. A cancel gives the focus back to `self` only when `self` holds it now. */
+    open: (self: HTMLElement) =>
+      dialog.open(self.ownerDocument.activeElement === self ? self : null),
+  };
+}
+
+/**
  * The `number.custom` slot alone, when the bar has no number format list to hold it: an icon
  * button that opens the number format dialog.
  */
 export function NumberFormatDialogButton({ layout = 'bar' }: { readonly layout?: PartLayout }) {
-  const s = useToolbarSlot('number.custom');
-  const dialog = useNumberFormatDialogOpener();
-  const reasonId = useId();
-  const override = useSlotOverride('number.custom');
-  if (!dialog) return null;
+  const button = useDialogButton('number.custom', layout);
+  if (!button) return null;
   return (
     <button
       type="button"
-      className={withClass(layout === 'row' ? 'xlsx-toolbar-row' : 'xlsx-toolbar-button', override)}
-      aria-label={s.label}
-      aria-haspopup="dialog"
-      {...slotAttributes(s, reasonId)}
+      {...button.attributes}
       onClick={(e) => {
-        if (!s.isEnabled) return;
-        const self = e.currentTarget;
-        dialog.open(self.ownerDocument.activeElement === self ? self : null);
+        if (button.isEnabled) button.open(e.currentTarget);
       }}
     >
-      <ChromeIcon paths={s.control.paths} />
-      {layout === 'row' ? <span>{s.label}</span> : null}
-      <ReasonText id={reasonId} reason={s.description} />
+      {button.content}
+    </button>
+  );
+}
+
+/**
+ * Any other slot with the `dialog` shape: an icon button that opens the dialog of the slot. The
+ * button is pressed (`data-active`) while the slot is active, such as on a filtered table.
+ */
+export function DialogButton({
+  slot,
+  layout = 'bar',
+}: {
+  readonly slot: ChromeSlotId;
+  readonly layout?: PartLayout;
+}) {
+  const button = useDialogButton(slot, layout);
+  if (!button) return null;
+  return (
+    <button
+      type="button"
+      {...button.attributes}
+      onClick={(e) => {
+        if (button.isEnabled) button.open(e.currentTarget);
+      }}
+    >
+      {button.content}
     </button>
   );
 }

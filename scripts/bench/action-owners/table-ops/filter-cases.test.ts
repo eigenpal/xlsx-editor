@@ -12,6 +12,7 @@ import {
   FILTER_APPLY_GUARD,
   FILTER_APPLY_SHEET,
   FILTER_CHANGES,
+  FILTER_FLAG,
   FILTER_GROW,
   FILTER_GUARD,
   FILTER_READ_BOOK,
@@ -20,6 +21,7 @@ import {
   FILTER_REMOVE,
   ITEMS_BOOK,
   ITEMS_SHEET,
+  LIST_FILTER_CHANGES,
   SUMMARY_BOOK,
   SUMMARY_SHEET,
   VISIBILITY_BOOK,
@@ -38,6 +40,7 @@ const PATHS: readonly (readonly [string, readonly string[]])[] = [
   [FILTER_CHANGES, []],
   [FILTER_GROW, []],
   [FILTER_REMOVE, []],
+  [FILTER_FLAG, []],
   [FILTER_GUARD, []],
   [FILTER_READ_GUARD, [BLOCK]],
   [FILTER_READ_SHEET, []],
@@ -65,7 +68,8 @@ test('the inventory follows the same filter helpers as the checks', () => {
   const sites = head.consumers.filter((c) =>
     [SRC, SCOPE].some((file) => c.id.startsWith(`consumer:${file}#`))
   );
-  expect(sites.map((c) => c.id).sort()).toEqual([...ids].sort());
+  // `worksheet-filter-cases.ts` checks the site of the worksheet filter in this module.
+  expect(sites.map((c) => c.id).sort()).toEqual([...ids, LIST_FILTER_CHANGES].sort());
   for (const [id, via] of PATHS)
     expect([id, sites.find((site) => site.id === id)?.via]).toEqual([id, via]);
 });
@@ -138,6 +142,29 @@ test('a second page reuses the summary until a cell or the column changes', () =
   expect(extra.calls).toMatchObject({ filterSummaryBuilds: 3, filterItemCells: 12 });
 });
 
+test('the counts of showable records follow the owner of each hidden row', () => {
+  const stored = record('available-stored');
+  const session = record('available-session');
+  expect(stored.actual).toContain('["Blue",1,0]');
+  expect(session.actual).toContain('["Blue",1,1]');
+  // The other criterion excludes each red record. A key that it does not decide gives no count.
+  expect(record('available-other-column').actual).toContain('["Red",2,0]');
+  expect(record('available-undecided').actual).toContain('["Red",2,null]');
+  // The same rows are hidden, but a new store cannot tell who hid them.
+  const lost = fault('available-owner-lost');
+  expect(lost.actual).toContain('["Blue",1,0]');
+  expect(lost.expected).toBe(session.expected);
+});
+
+test('a show needs no filter key and stops at an outline group', () => {
+  expect(record('show').calls).toMatchObject({ filterRowsChanged: 3, appliedOps: 1 });
+  expect(record('show').calls.filterKeyCells).toBeUndefined();
+  expect(record('show-outline').calls).toMatchObject({ refusedOps: 1 });
+  expect(record('show-outline').calls.filterRowsChanged).toBeUndefined();
+  // A clear alone leaves the three rows hidden.
+  expect(fault('show-clears-only').actual).toContain('"hidden":[3,4,6]');
+});
+
 test('a paint callback can scan all five records and still give the same result', () => {
   const extra = fault('filter-paint-rescan');
   expect(extra.actual.split(';')[0]).toBe(extra.expected.split(';')[0]);
@@ -155,6 +182,18 @@ test('a clear that shows stored rows fails even with identical work and inputs',
   expect(reveal.inputDigest).toBe(stored.inputDigest);
   expect(reveal.expected).toContain('"hidden":[3,4,6]');
   expect(reveal.actual).toContain('"hidden":[4]');
+});
+
+test('a clear removes the filter flag of the file only without a sign of an advanced filter', () => {
+  const [own, advanced] = [record('flag'), record('flag-advanced')];
+  // Both files hold the flag before the clear, and only the range of the name differs.
+  for (const r of [own, advanced]) expect(r.actual).toContain('"flag":true');
+  expect(own.actual).toContain('"active":false');
+  expect(advanced.actual).toContain('"active":true');
+  expect(records.filter((r) => r.id === FILTER_FLAG).map((r) => r.check)).toEqual([
+    own.check,
+    advanced.check,
+  ]);
 });
 
 test('a removal checks the rows of a filtered table until one has a session filter', () => {

@@ -1,4 +1,4 @@
-// The menu bar as data, DOM-free: File, Edit, View, Insert, and Format. After `CHROME_MENUS` of
+// The menu bar as data, DOM-free: File, Edit, View, Insert, Format, and Data. After `CHROME_MENUS` of
 // docx-editor/packages/core/src/editor/chrome-controls.ts and the entry shapes of
 // docx-editor/packages/core/src/editor/chrome-menu-entries.ts at ad686574 (EigenPal): the menu
 // bar is an arrangement over the slots of `CHROME_GROUPS`, not a second registry, so a menu row
@@ -68,7 +68,7 @@ export type ChromeMenuEntry =
  *
  * @public
  */
-export type ChromeMenuId = 'file' | 'edit' | 'view' | 'insert' | 'format';
+export type ChromeMenuId = 'file' | 'edit' | 'view' | 'insert' | 'format' | 'data';
 
 /** One menu of the menu bar. @public */
 export interface ChromeMenu {
@@ -82,7 +82,7 @@ const item = (slot: ChromeSlotId, shortcut?: string): ChromeMenuItemEntry =>
 const SEPARATOR: ChromeMenuSeparatorEntry = { kind: 'separator' };
 
 /**
- * The menu bar, in bar order: File, Edit, View, Insert, and Format.
+ * The menu bar, in bar order: File, Edit, View, Insert, Format, and Data.
  *
  * @public
  */
@@ -177,6 +177,11 @@ export const CHROME_MENUS: readonly ChromeMenu[] = [
       item('clear.formats'),
     ],
   },
+  {
+    id: 'data',
+    labelKey: 'menu.data',
+    entries: [item('table.filter')],
+  },
 ];
 
 /** The slots of a list of entries, in menu order, submenus flattened. */
@@ -219,7 +224,7 @@ export function chromeMenuShortcut(slot: ChromeSlotId): string | undefined {
 }
 
 /** The slots whose row moves the keyboard elsewhere: a file picker or a dialog. */
-const KEEPS_FOCUS = new Set<ChromeSlotId>(['file.open', 'number.custom']);
+const KEEPS_FOCUS = new Set<ChromeSlotId>(['file.open', 'number.custom', 'table.filter']);
 
 /**
  * Whether the keyboard stays where a slot's row puts it after the row runs. Every other row gives

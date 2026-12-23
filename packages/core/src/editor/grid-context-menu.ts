@@ -100,6 +100,7 @@ export function gridContextMenuEntries(
     item('clear.formats'),
     ...(kind === 'cells' ? [SEPARATOR, item('merge.merge'), item('merge.unmerge')] : []),
     SEPARATOR,
+    ...(kind === 'cells' ? [item('table.filter')] : []),
     item('number.custom'),
   ];
 }

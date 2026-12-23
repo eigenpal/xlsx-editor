@@ -66,6 +66,7 @@ import { clearsValue, rangeBounds, type RangeBox } from './clear-range.ts';
 import type { HistoryOp, OpRejection, StructuralOpName, WorkbookOp } from './ops.ts';
 import { countRefusedWrite } from '../structure/move-work.ts';
 import { isTableOp } from '../table-edit/table-op-names.ts';
+import { isWorksheetFilterOp } from '../table-edit/worksheet-filter-ops.ts';
 
 // Defined as `true` in the package build, so each work count below is dead code there
 // (`work-probe.ts`).
@@ -454,7 +455,9 @@ function refusalOf(pkg: XlsxPackage, op: WorkbookOp, reads: ProtectionReads): Op
   const name = entry!.name;
   // A table op changes what owns the cells of the sheet (`table-edit/apply.ts`), so no
   // permission of `x:sheetProtection` allows it on a protected sheet.
-  if (isTableOp(op)) return locked(name, `${op.op} is not allowed`, 'structure');
+  // The filter of a worksheet has the rule of a table filter (`@autoFilter`, 18.3.1.85).
+  if (isTableOp(op) || isWorksheetFilterOp(op))
+    return locked(name, `${op.op} is not allowed`, 'structure');
   const permit = Object.hasOwn(STRUCTURE_PERMIT, op.op)
     ? STRUCTURE_PERMIT[op.op as StructuralOpName]
     : undefined;

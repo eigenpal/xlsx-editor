@@ -36,6 +36,22 @@ const enJson: {
         decimalsIncreased: string;
         decimalsDecreased: string;
         numberFormatChanged: string;
+        recordsNotShown: string;
+        recordsAllShown: string;
+        tableSortedAscending: string;
+        tableSortedDescending: string;
+        tableFiltered: string;
+        tableRecordsShown: string;
+        tableRecordsShownFlat: string;
+        tableFilterCleared: string;
+        tableColumnCleared: string;
+        listSortedAscending: string;
+        listSortedDescending: string;
+        listFiltered: string;
+        listRecordsShown: string;
+        listRecordsShownFlat: string;
+        listFilterCleared: string;
+        listColumnCleared: string;
         activeFormula: string;
         activeFormulaNoResult: string;
         staleResult: string;
@@ -207,6 +223,17 @@ const enJson: {
         viewWaitsShort: string;
         conditionalHidden: string;
         conditionalHiddenShort: string;
+        filter: {
+            table: string;
+            more: string;
+            worksheet: string;
+            brief: string;
+            hidden: string;
+            hiddenMore: string;
+            hiddenBrief: string;
+            hiddenWorksheet: string;
+            hiddenWorksheetBrief: string;
+        };
         pivot: {
             named: string;
             unnamed: string;
@@ -491,6 +518,22 @@ const enJson: {
             size: string;
             workbook: string;
             merge: string;
+            table: string;
+        };
+        subjectRange: string;
+        sortRefused: {
+            "table-unverified": string;
+            "table-reference": string;
+            filtered: string;
+            "range-too-large": string;
+            "table-overlap": string;
+        };
+        filterRefused: {
+            "table-unverified": string;
+            "table-reference": string;
+            "range-too-large": string;
+            outline: string;
+            "table-overlap": string;
         };
         saveRefused: {
             "table-unverified": string;
@@ -538,6 +581,7 @@ const enJson: {
             number: string;
             cells: string;
             clear: string;
+            table: string;
             file: string;
             edit: string;
             view: string;
@@ -653,6 +697,97 @@ const enJson: {
             noExisting: string;
             notApplied: string;
         };
+        table: {
+            title: string;
+            column: string;
+            columnFiltered: string;
+            sort: string;
+            ascending: string;
+            descending: string;
+            filter: string;
+            all: string;
+            blank: string;
+            records: string;
+            recordsShown: string;
+            page: string;
+            previous: string;
+            next: string;
+            clearColumn: string;
+            clearAll: string;
+            reapply: string;
+            close: string;
+            noChoice: string;
+            noRecord: string;
+            changed: string;
+            cleared: string;
+            clearedColumn: string;
+            shown: string;
+            shownFlat: string;
+            inOrder: {
+                ascending: string;
+                descending: string;
+                unchanged: string;
+                stored: string;
+            };
+            hidden: string;
+            stored: string;
+            flat: string;
+            flatHidden: string;
+            flatRest: string;
+            partial: string;
+            textCell: string;
+            showHidden: string;
+            confirm: {
+                showTitle: string;
+                clearTitle: string;
+                stored: string;
+                more: string;
+                unknown: string;
+                unexplained: string;
+                effect: string;
+                keep: string;
+                show: string;
+                clear: string;
+                back: string;
+                sortTitle: string;
+                unseen: string;
+                moves: string;
+                order: string;
+                orderOther: string;
+                undo: string;
+                flat: string;
+                ascending: string;
+                descending: string;
+            };
+            replaces: string;
+            sortReason: {
+                formula: string;
+            };
+            filterReason: {
+                noFilter: string;
+                tooLarge: string;
+                unread: string;
+                formula: string;
+                nontext: string;
+                otherColumn: string;
+            };
+            list: {
+                range: string;
+                below: string;
+                column: string;
+                repeated: string;
+                filtered: string;
+                sortState: string;
+                formula: string;
+                unread: string;
+                shown: string;
+                shownFlat: string;
+                effect: string;
+            };
+        };
+    };
+    table: {
+        sortFilter: string;
     };
     cells: {
         insertRows: string;
@@ -677,6 +812,7 @@ const enJson: {
         view: string;
         insert: string;
         format: string;
+        data: string;
         more: string;
         open: string;
         cut: string;
@@ -709,6 +845,8 @@ const enJson: {
         "conditional-formatting": string;
         "data-validation": string;
         filter: string;
+        "table-filter": string;
+        "outline-group": string;
         table: string;
         comment: string;
         drawing: string;
@@ -728,6 +866,8 @@ const enJson: {
     hint: {
         conditionalFormat: string;
         decimalsLargeSelection: string;
+        tableFiltered: string;
+        worksheetFiltered: string;
     };
     disabledReason: {
         editorNotReady: string;
@@ -803,6 +943,11 @@ const enJson: {
         zoomMax: string;
         zoomMin: string;
         zoomActual: string;
+        tableNone: string;
+        tableWorksheetFilter: string;
+        tableUnverified: string;
+        tableLocked: string;
+        tableConnected: string;
     };
     contextMenu: {
         ariaLabel: string;

@@ -29,7 +29,7 @@ export const ONCE = new Set<EditRefusal['code']>([
  * names them (`refusalText`). `commit` is the commit of an open cell edit, which leaves the cell
  * editor open. The cut sets its own command (`clipboard.ts`).
  */
-export const NAMED_COMMANDS = new Set<EditRefusal['command']>([
+const NAMED_COMMANDS = new Set<EditRefusal['command']>([
   'clear',
   'clearAll',
   'paste',
@@ -37,10 +37,25 @@ export const NAMED_COMMANDS = new Set<EditRefusal['command']>([
   'commit',
 ]);
 /** The codes whose refusal of a clear, a paste, a merge, or a commit names that command. */
-export const NAMES_COMMAND = new Set<EditRefusal['code']>([
-  'cell-alternate-content',
-  'shared-formula',
-]);
+const NAMES_COMMAND = new Set<EditRefusal['code']>(['cell-alternate-content', 'shared-formula']);
+
+/** The commands of the table dialog (`table-dialog.ts`). Each refusal of one names it. */
+const TABLE_COMMANDS = new Set<EditRefusal['command']>(['sort', 'filter']);
+
+/**
+ * The refusal with the command that it stopped, where its message names that command: a `locked`
+ * refusal, any refusal of a table command, and a `cell-alternate-content` or `shared-formula`
+ * refusal of a clear, a paste, a merge, or a commit. A `locked` commit is a value edit: its rule
+ * names the message.
+ */
+export function namedRefusal(refusal: EditRefusal, command: EditRefusal['command']): EditRefusal {
+  const named =
+    command &&
+    (TABLE_COMMANDS.has(command) ||
+      (refusal.code === 'locked' && command !== 'commit') ||
+      (NAMES_COMMAND.has(refusal.code) && NAMED_COMMANDS.has(command)));
+  return named ? { ...refusal, command } : refusal;
+}
 
 /** What a refusal stopped: the open of a cell editor (`begin`, a key) or a command. */
 export type RefusedBy = 'open' | NonNullable<EditRefusal['command']>;

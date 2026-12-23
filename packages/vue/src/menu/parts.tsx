@@ -2,8 +2,7 @@
 // The parts of the menu bar: the Vue twin of the React adapter's `menu/parts.tsx`, which is
 // after docx-editor/packages/react/src/editor/menu/parts.tsx at ad686574 (EigenPal); the header
 // there explains the rules and the differences from DOCX Editor. The row rules and the keys are
-// core's (`arrangeMenuRows`, `menuPanelKey`, `menuBarTriggerKey`), so the two adapters act the
-// same.
+// core's (`arrangeMenuRows`, `menuPanelKey`, `menuBarTriggerKey`), so both adapters act the same.
 //
 // Differences from React: the bar state is a set of refs that the parts inject
 // (`menuBarKey`); an icon and the rows are slots (`icon` and `default`), as Vue passes content;
@@ -66,7 +65,7 @@ import {
 } from '@xlsx-editor.dev/core/editor';
 import { useEditorState, useTranslation, useTranslator, useXlsxEditor } from '../context.ts';
 import { ChromeIcon, toolbarHostKey, translateKey, useToolbarSlot } from '../toolbar/slot.tsx';
-import { useNumberFormatDialogOpener } from '../toolbar/NumberFormatDialog.tsx';
+import { opensDialog, useDialogOpener } from '../toolbar/dialog-host.tsx';
 import { vnodeFlag, visibleNodes, warnToolbarProblems } from '../toolbar/host-parts.tsx';
 import { ICON_MORE } from '../toolbar/icons.ts';
 
@@ -291,7 +290,7 @@ const SlotRow = defineComponent({
     const editor = useXlsxEditor();
     const { t } = useTranslation();
     const s = useToolbarSlot(props.slotId);
-    const opener = useNumberFormatDialogOpener();
+    const opener = useDialogOpener(props.slotId);
     const id = useId();
     return () => {
       const words = s.words.value;
@@ -320,7 +319,7 @@ const SlotRow = defineComponent({
           // trigger after a keyboard open first, so a closed picker or dialog leaves it there; every other row gives it to
           // the grid after its command.
           bar?.closeAll(menuRowKeepsFocus(props.slotId) ? 'origin' : 'none');
-          if (props.slotId === 'number.custom') {
+          if (opensDialog(props.slotId)) {
             if (!opener?.open(null)) editor.value?.focus();
             return;
           }
@@ -967,6 +966,7 @@ export const MenuEdit = defineMenu('edit');
 export const MenuView = defineMenu('view');
 export const MenuInsert = defineMenu('insert');
 export const MenuFormat = defineMenu('format');
+export const MenuData = defineMenu('data');
 
 /** The "More" menu: the menus that do not fit, each as a submenu. */
 export const MoreMenu = defineComponent({

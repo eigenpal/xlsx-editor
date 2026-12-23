@@ -345,6 +345,7 @@ describe('XlsxEditor.Toolbar', () => {
       'Number format',
       'Insert and delete',
       'Clear',
+      'Table',
       'File',
     ]);
     expect(view.getByRole('button', { name: /^Select font family: \S/ })).toBeTruthy();

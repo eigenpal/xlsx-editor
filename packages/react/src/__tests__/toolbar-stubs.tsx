@@ -89,13 +89,13 @@ export const clipBox = (clip: Clip): Rect =>
 export const groupWidth = (el: HTMLElement): Rect | null =>
   el.dataset.group ? { width: (el.getAttribute('aria-label') ?? '').length * 10 } : null;
 
-/** Open a workbook in a toolbar of `barWidth` pixels, with `locale`. */
-export async function openNarrow(barWidth: number, locale?: Translations) {
+/** Open `file` in a toolbar of `barWidth` pixels, with `locale`. */
+export async function openNarrow(barWidth: number, locale?: Translations, file = workbook()) {
   let viewer: XlsxEditorInstance | null = null;
   const ui = (l?: Translations) => (
     <div style={{ height: 400 }}>
       <XlsxEditor
-        document={workbook()}
+        document={file}
         fonts={FONTS}
         onReady={(v) => (viewer = v)}
         {...(l ? { locale: l } : {})}

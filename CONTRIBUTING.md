@@ -133,7 +133,7 @@ bun test --preload ./scripts/test/preload-dom.ts packages/react/src/__tests__/fi
 
 Other test commands:
 
-- `bun run test` runs one `bun test` process per test file over a pool of workers, as CI does. CI splits the files over three `unit` jobs (`--shard 1/3` to `3/3`), balanced by the durations that each push to `main` records, and runs each source check (`lint`, `typecheck`, `policy`, `xsd`, `build`, `fidelity`, `e2e`, `changeset`) as a job of its own. It includes the adapter tests in `packages/react` and `packages/vue`, and preloads happy-dom for those files only.
+- `bun run test` starts one process for each test file. Workers run the files in parallel. CI divides the files among three `unit` jobs (`--shard 1/3` to `3/3`). Each push to `main` records the run time of each file. CI uses these times to balance the groups. The adapter tests in `packages/react` and `packages/vue` alone preload `happy-dom`. Each source check has a separate job (`lint`, `typecheck`, `policy`, `xsd`, `build`, `fidelity`, `e2e`, `actions`, `changeset`).
 
   CI runs on the standard GitHub-hosted `ubuntu-24.04` runners. Each job has 4 vCPUs, and `bun run test` starts one worker for each CPU (`availableParallelism()`), up to the memory cap. Pull requests from forks run the same jobs with no repository secrets; only the sticky comments of the `package-size` job and the speed bench need a branch of this repository, and a fork pull request finds those numbers in the job artifacts. The durations cache key names the runner (`test-durations-ubuntu-2404-`), so a change of runner starts a new balance instead of a split measured on other machines. Until the first push to `main` on a new runner saves durations, each shard splits by file count.
 

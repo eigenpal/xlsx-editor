@@ -3,7 +3,9 @@
 // each store, with the test default of its byte limit. The test state is dead code in the
 // package build: each use is behind the build guard.
 
+import type { XlsxPackage } from '../package/package.ts';
 import { countWork } from '../work-probe.ts';
+import type { HistoryOp } from './ops.ts';
 // Defined as `true` in the package build, so each work probe below is dead code there
 // (`work-probe.ts`).
 declare const __XLSX_SHIPPING__: true | undefined;
@@ -29,6 +31,54 @@ export interface HistoryCharge {
    * puts back copies with it (`history-effects.ts`). 0 when the workbook has the flag.
    */
   readonly staleRoom: number;
+  /**
+   * Whether a move of the entry, from the package that this charge read, puts back exactly what
+   * the entry holds, so the charge of the moved entry is this one with its directions swapped
+   * (`KnownCharge`). False for an entry whose moves make copies or drop ops, that keeps room for the
+   * stale flag, or that holds content that the charge does not read by part.
+   */
+  readonly exact: boolean;
+}
+
+/**
+ * The exact charge of the entry that made the current package of a store, for an immediate undo or
+ * redo of that entry. It holds for the package that the charge read only, and for that entry only.
+ * The store calls `keep` or `clear` each time that it replaces its package, so this keeps no
+ * earlier package alive.
+ */
+export class KnownCharge {
+  #known:
+    { readonly pkg: XlsxPackage; readonly id: object; readonly charge: HistoryCharge } | undefined;
+
+  /** Keeps `charge`, of the entry `id` against `pkg`, when it is exact; drops the one before. */
+  keep(pkg: XlsxPackage, id: object, charge: HistoryCharge | undefined): void {
+    this.#known = charge?.exact ? { pkg, id, charge } : undefined;
+  }
+
+  clear(): void {
+    this.#known = undefined;
+  }
+
+  /**
+   * The charge of the entry `id` after a move of it from `pkg`: the kept charge with its
+   * directions swapped. Undefined when the kept charge is of another entry or read another
+   * package. `step` describes the move for a test (`historyTestRecorder`).
+   */
+  moved(pkg: XlsxPackage, id: object, step: MovedEntry): HistoryCharge | undefined {
+    const known = this.#known;
+    if (!known || known.pkg !== pkg || known.id !== id) return undefined;
+    const { undo, redo, again, redoAgain, staleRoom, exact } = known.charge;
+    const charge: HistoryCharge = {
+      undo: redo,
+      redo: undo,
+      again: redoAgain,
+      redoAgain: again,
+      staleRoom,
+      exact,
+    };
+    if (typeof __XLSX_SHIPPING__ === 'undefined') noteReuse({ ...step, charge });
+    return charge;
+  }
 }
 
 /** What an entry holds besides its ops: its label, selections and reference edit. */
@@ -41,6 +91,7 @@ export interface HistoryMeta {
 
 let testLimit: number | undefined;
 let testGrowth = 0;
+let testReuse: ((reuse: ChargeReuse) => void) | undefined;
 const histories = new WeakMap<object, HistoryState>();
 
 /** The charged bytes and the entries of the history of one store. */
@@ -67,6 +118,27 @@ export function movedCharge<C extends { readonly undo: number }>(charge: C): C {
   return charge;
 }
 
+/** An entry that an undo or a redo moved. */
+export interface MovedEntry {
+  /** The inverse ops of the moved entry, and the package after the move. */
+  readonly inverse: readonly HistoryOp[];
+  readonly after: XlsxPackage;
+  readonly meta: HistoryMeta;
+}
+
+/** A moved entry with the charge that it reuses. */
+export interface ChargeReuse extends MovedEntry {
+  readonly charge: HistoryCharge;
+}
+
+/** Records a charge that a move reuses (`KnownCharge`). */
+function noteReuse(reuse: ChargeReuse): void {
+  if (typeof __XLSX_SHIPPING__ === 'undefined') {
+    countWork('historyChargeReuses');
+    testReuse?.(reuse);
+  }
+}
+
 /** Records the history of `store` after a change (`document-store.ts`). */
 export function noteHistory(store: object, bytes: number, entries: number, evicted: number): void {
   if (typeof __XLSX_SHIPPING__ === 'undefined') {
@@ -79,13 +151,15 @@ export function noteHistory(store: object, bytes: number, entries: number, evict
 /**
  * @internal A test reader: the history of a store, and the default byte limit of the stores that
  * a test makes after `limit(bytes)`, until `limit(undefined)`. After `grow(bytes)`, until
- * `grow(0)`, each entry that an undo or a redo moves holds `bytes` more than its estimate. A
- * shipped build keeps no record.
+ * `grow(0)`, each entry that an undo or a redo moves holds `bytes` more than its estimate.
+ * `reuse(seen)` gives `seen` each reused charge, until `reuse(undefined)`, so that a test can
+ * compare it with a new one. A shipped build keeps no record.
  */
 export function historyTestRecorder(): {
   of(store: object): HistoryState;
   limit(bytes: number | undefined): void;
   grow(bytes: number): void;
+  reuse(seen: ((reuse: ChargeReuse) => void) | undefined): void;
 } {
   return {
     of: (store) => histories.get(store) ?? { bytes: 0, entries: 0, evicted: 0 },
@@ -94,6 +168,9 @@ export function historyTestRecorder(): {
     },
     grow(bytes) {
       testGrowth = bytes;
+    },
+    reuse(seen) {
+      testReuse = seen;
     },
   };
 }

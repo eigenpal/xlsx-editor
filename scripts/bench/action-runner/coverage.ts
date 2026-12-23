@@ -190,6 +190,13 @@ export async function inspectReads(root: string, options: Options) {
     const submenuChecks = await submenu(head, browser);
     evidence.push(...submenuChecks.records);
     errors.push(...submenuChecks.errors);
+    // The keyboard return of the toolbar: its presses, its popups and its number format dialog. A
+    // group of its own: the press listener runs on every call, and its adapter hosts only with
+    // `browser`, each in child processes of its own.
+    const { runChecks: toolbarFocus } = await import('../action-owners/toolbar-focus/index.ts');
+    const toolbarFocusChecks = await toolbarFocus(head, browser);
+    evidence.push(...toolbarFocusChecks.records);
+    errors.push(...toolbarFocusChecks.errors);
     // The caret line of the formula bar's content field. A group of its own: its adapter hosts run
     // only with `browser`, each in a child process with its own DOM and a model of the field.
     const { runChecks: fieldCaret } = await import('../action-owners/field-caret/index.ts');

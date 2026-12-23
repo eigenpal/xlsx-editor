@@ -5,7 +5,10 @@
 // where focus in the pages does; the editor's own modals carry `data-xlsx-dialog` or
 // `data-xlsx-modal` instead of `data-docx-dialog` or `data-docx-modal`; and the comments say
 // "grid" for "pages", "keyboard" for "caret" in the focus rule, and the one line of the
-// instance-container comment is rewrapped. One intended difference in the logic: an Escape from
+// instance-container comment is rewrapped. Three intended differences in the logic. A press in a
+// modal dialog of this editor does not close the popup under it, because the dialog gives the
+// keyboard back to the popup when it closes. A dialog that holds the popup itself is not above
+// it, so a press, a focus move, or an Escape beside the popup closes it. And an Escape from
 // outside the editor that closes the popup also calls `preventDefault` (not `stopPropagation`).
 // One Escape closes one layer, and the open popup is the top layer. A host that closes its own
 // layer on Escape, such as a side panel that holds the editor, checks `defaultPrevented` and
@@ -37,7 +40,8 @@
 //
 // OUTSIDE PRESS: the painted grid cancel `pointerdown`, and a cancelled `pointerdown`
 // suppresses the compatibility `mousedown`. A `mousedown` listener therefore never hears a
-// press on the grid. See `listenForOutsidePress`.
+// press on the grid. A press in a dialog above the popup is not outside. See
+// `listenForOutsidePress`.
 
 import { hostDocumentOf, isDomNode, isElementNode } from './host-realm.ts';
 
@@ -113,16 +117,17 @@ export function listenForPopupEscape(options: PopupEscapeOptions): () => void {
  * marks as its own (`data-xlsx-dialog` on its dialog parts, `data-xlsx-modal` on its other
  * modals, including native `showModal()` dialogs), or a modal inside the editor's instance
  * container. Editor dialogs may render outside the editor. A host's own modal (a component
- * library dialog elsewhere on the page) is not the editor's, so focus or Escape there still
- * closes the popup.
+ * library dialog elsewhere on the page) is not the editor's, so focus, Escape, or a press there
+ * still closes the popup. Nor is a dialog that holds the popup above it.
  */
-function inEditorModalDialog(node: Node | null, popup: Element): boolean {
+function inEditorModalDialog(node: Node | null, popup: Node): boolean {
   const element = isElementNode(node) ? node : (node?.parentElement ?? null);
   const dialog = element?.closest('[aria-modal="true"], [data-xlsx-modal]');
-  if (!dialog) return false;
+  if (!dialog || dialog.contains(popup)) return false;
   if (dialog.hasAttribute('data-xlsx-dialog') || dialog.hasAttribute('data-xlsx-modal'))
     return true;
-  return editorInstanceScope(popup)?.contains(dialog) === true;
+  const from = isElementNode(popup) ? popup : popup.parentElement;
+  return editorInstanceScope(from)?.contains(dialog) === true;
 }
 
 /** What an open nested popup leaves in the panel: an expanded trigger or the popup itself. */
@@ -190,7 +195,9 @@ export interface OutsidePressOptions {
  * before the surface cancels the press or stops its propagation, so a press on the painted
  * grid closes the popup too. A press counts as inside when any node on its composed path
  * belongs to the popup, so a popup in a shadow root, or one that holds a shadow root,
- * recognises its own presses.
+ * recognises its own presses. A press in one of this editor's modal dialogs, or on its backdrop,
+ * keeps the popup open: the popup may have opened the dialog, and a cancel gives the keyboard
+ * back to a control of the popup.
  *
  * Shared adapter glue, not for hosts.
  *
@@ -204,6 +211,8 @@ export function listenForOutsidePress(options: OutsidePressOptions): () => void 
     const path = event.composedPath();
     const nodes = path.length > 0 ? path : [event.target];
     if (nodes.some((node) => isDomNode(node) && contains(node))) return;
+    const origin = nodes[0] ?? null;
+    if (popup && isDomNode(origin) && inEditorModalDialog(origin, popup)) return;
     options.close(event);
   };
   doc.addEventListener('pointerdown', onPointerDown, true);

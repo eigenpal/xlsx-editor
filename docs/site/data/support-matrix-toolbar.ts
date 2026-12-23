@@ -51,13 +51,15 @@ export const TOOLBAR_FEATURES: readonly SupportFeature[] = [
     category: 'viewer',
     status: 'supported',
     notes:
-      'Groups leave the bar in priority order, one whole group at a time. Before that, the font family and number format fields move to the overflow panel, and come back when they fit. A host group without a `priority` leaves first. A `pinned` group stays at every width. `overflowContent` sets what a group or a slot shows in the overflow panel.',
+      'Groups leave the bar in priority order, one whole group at a time. Before that, the font family and number format fields move to the overflow panel, and come back when they fit. A host group without a `priority` leaves first. A `pinned` group stays at every width. `overflowContent` sets what a group or a slot shows in the overflow panel. Applying a format closes the panel and returns focus to the active cell. A command row keeps the panel open. When the keyboard opens the number format dialog, Cancel returns focus to the list. If a resize removes the list, focus returns to the active cell.',
     docsLink: '/docs/customization/toolbar',
     evidence: {
       tests: [
         `${CORE}/editor/__tests__/toolbar-arrange.test.ts`,
         `packages/react/src/__tests__/toolbar-customize.test.tsx`,
         `packages/vue/test/toolbar-customize.test.ts`,
+        `packages/react/src/__tests__/toolbar-panel-return.test.tsx`,
+        `packages/vue/test/toolbar-panel-return.test.ts`,
       ],
     },
   },

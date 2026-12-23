@@ -1,17 +1,31 @@
 // The bounded child processes that run `probe.ts` for one adapter host: one with the sources as
 // they are, and one with the faults of `faults.ts`. The child output is untrusted data: only its
 // fixed check keys and fault names are read, and any other shape is an error with a constant
-// code. A child runs with no shell, a time limit, and an output limit.
+// code. A child runs with no shell, a time limit, and an output limit. Another group with the
+// same probe arguments and output gives its own suite (`toolbar-focus`).
 
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { hostChecks } from './cases.ts';
 import type { Host } from './subjects.ts';
 
-const PROBE = join(import.meta.dir, 'probe.ts');
 const ROOT = join(import.meta.dir, '../../../..');
 const TIMEOUT_MS = 240_000;
 const MAX_OUTPUT = 256 * 1024;
+
+/** A group that runs a probe with these arguments and this output. */
+export interface ProbeSuite {
+  /** The group name, which starts each error. */
+  readonly name: string;
+  /** The path of the probe. */
+  readonly probe: string;
+  checks(host: Host): readonly { readonly check: string; readonly faults: readonly string[] }[];
+}
+const SUBMENU: ProbeSuite = {
+  name: 'submenu',
+  probe: join(import.meta.dir, 'probe.ts'),
+  checks: hostChecks,
+};
 
 type Observed = Record<string, unknown>;
 export type RunKind = 'source' | 'faults';
@@ -37,11 +51,11 @@ function pick(from: Observed, known: readonly string[]): { out: Observed; extra:
 }
 
 /** Read the fixed checks of one probe line. */
-export function readProbe(host: Host, run: RunKind, text: string) {
+export function readProbe(host: Host, run: RunKind, text: string, suite = SUBMENU) {
   const fail = (code: string) => ({
     observed: {} as Observed,
     faults: {} as Record<string, Observed>,
-    errors: [`submenu: ${host} ${run} ${code}`],
+    errors: [`${suite.name}: ${host} ${run} ${code}`],
   });
   let parsed: unknown;
   try {
@@ -58,7 +72,7 @@ export function readProbe(host: Host, run: RunKind, text: string) {
     !isRecord(parsed.faults)
   )
     return fail('probe output has another shape');
-  const checks = hostChecks(host);
+  const checks = suite.checks(host);
   const names = checks.map((k) => k.check);
   const seen = pick(parsed.observed, names);
   const faulty = pick(parsed.faults, names);
@@ -71,12 +85,12 @@ export function readProbe(host: Host, run: RunKind, text: string) {
     faults[check] = out;
     extra ||= more;
   }
-  const errors = extra ? [`submenu: ${host} ${run} probe output has an unknown check`] : [];
+  const errors = extra ? [`${suite.name}: ${host} ${run} probe output has an unknown check`] : [];
   return { observed: seen.out, faults, errors };
 }
 
-function child(host: Host, run: RunKind) {
-  const out = spawnSync(process.execPath, [PROBE, host, run], {
+function child(host: Host, run: RunKind, suite: ProbeSuite) {
+  const out = spawnSync(process.execPath, [suite.probe, host, run], {
     cwd: ROOT,
     encoding: 'utf8',
     timeout: TIMEOUT_MS,
@@ -85,13 +99,13 @@ function child(host: Host, run: RunKind) {
     killSignal: 'SIGKILL',
   });
   const ended = !out.error && out.status === 0;
-  return readProbe(host, run, ended ? out.stdout : '{"schema":1,"error":"exit"}');
+  return readProbe(host, run, ended ? out.stdout : '{"schema":1,"error":"exit"}', suite);
 }
 
 /** Run both probes of `host`, one after the other. */
-export function runHost(host: Host): HostRun {
-  const source = child(host, 'source');
-  const faulty = child(host, 'faults');
+export function runHost(host: Host, suite = SUBMENU): HostRun {
+  const source = child(host, 'source', suite);
+  const faulty = child(host, 'faults', suite);
   return {
     observed: source.observed,
     control: faulty.observed,

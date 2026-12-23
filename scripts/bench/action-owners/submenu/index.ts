@@ -26,7 +26,7 @@ import {
 } from '../../action-inventory/index.ts';
 import { detected, outcomeCode } from '../save-keys/index.ts';
 import type { SubmenuCheck } from './cases.ts';
-import { HOSTS, subjectDrift, subjectOf } from './subjects.ts';
+import { HOSTS, subjectDrift, subjectOf, type SubmenuSubject } from './subjects.ts';
 
 const sha = (v: string | Uint8Array) => createHash('sha256').update(v).digest('hex');
 
@@ -37,25 +37,34 @@ export interface SubmenuRow {
   readonly faults: Readonly<Record<string, unknown>>;
 }
 
-/** Bind executed rows to `head`. Exported for the tests. */
+/** The name and the subjects of a group whose rows `bindRows` binds. */
+export interface RowSuite {
+  readonly name: string;
+  subjectOf(runtime: SubmenuCheck['runtime'], key: string): SubmenuSubject | undefined;
+  drift(head: Inventory): { errors: string[]; ids: Set<string> };
+}
+const SUBMENU: RowSuite = { name: 'submenu', subjectOf, drift: (head) => subjectDrift(head) };
+
+/** Bind executed rows to `head`. Exported for the tests and for a group with its own `suite`. */
 export function bindRows(
   head: Inventory,
   rows: readonly SubmenuRow[],
-  input: string
+  input: string,
+  suite = SUBMENU
 ): { records: OutcomeEvidence[]; errors: string[] } {
-  const { errors, ids: drifted } = subjectDrift(head);
+  const { errors, ids: drifted } = suite.drift(head);
   const subjects = subjectsOf(head);
   const records: OutcomeEvidence[] = [];
   for (const { check: k, actual, faults } of rows) {
     const expected = outcomeCode(k.expected);
     const observed = outcomeCode(actual);
-    if (observed !== expected) errors.push('submenu: unverified ' + k.check);
+    if (observed !== expected) errors.push(`${suite.name}: unverified ${k.check}`);
     for (const fault of k.faults)
       if (!detected(faults[fault], k.expected))
-        errors.push(`submenu: undetected ${fault} ${k.check}`);
-    const declared = subjectOf(k.runtime, k.subject);
+        errors.push(`${suite.name}: undetected ${fault} ${k.check}`);
+    const declared = suite.subjectOf(k.runtime, k.subject);
     if (!declared?.states.includes(k.state)) {
-      errors.push('submenu: not required ' + k.check);
+      errors.push(`${suite.name}: not required ${k.check}`);
       continue;
     }
     const subject = subjects.get(declared.id);

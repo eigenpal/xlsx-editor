@@ -26,10 +26,14 @@ export const DialogFrame = defineComponent({
     /** Close the dialog: Escape, or a press outside the panel. */
     onClose: { type: Function as PropType<() => void>, required: true },
     /**
-     * Where focus goes when the dialog closes. Return true when it took focus; otherwise the
-     * frame focuses the opener, when it is still in the page.
+     * Moves focus when the dialog closes, in place of the frame's own rule. `opener` is the
+     * element that had focus at open, or null, and it may have left the page since. Without
+     * this, the frame focuses the opener when it is still in the page.
      */
-    onRestoreFocus: { type: Function as PropType<() => boolean>, default: undefined },
+    onRestoreFocus: {
+      type: Function as PropType<(opener: HTMLElement | null) => void>,
+      default: undefined,
+    },
     /** The dialog's own keys, after Escape and Tab. */
     onKeyDown: { type: Function as PropType<(event: KeyboardEvent) => void>, default: undefined },
   },
@@ -64,8 +68,8 @@ export const DialogFrame = defineComponent({
       if (active && panel.contains(active)) active.blur?.();
       if (typeof panel.close === 'function' && panel.open) panel.close();
       else panel.removeAttribute('open');
-      if (props.onRestoreFocus?.()) return;
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
+      if (props.onRestoreFocus) props.onRestoreFocus(opener);
+      else if (opener?.isConnected) opener.focus({ preventScroll: true });
     });
     return () => (
       <dialog

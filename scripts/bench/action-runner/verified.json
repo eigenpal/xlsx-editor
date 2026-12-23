@@ -8703,7 +8703,7 @@
         "kind": "route",
         "id": "pointer:react/NumberFormatDialog:click@button.xlsx-dialog__button>apply"
       },
-      "fingerprint": "04fe4159ffcaf2078bbf46953a7b5d85b7a702029bc8ce6b17e27809cc134f5a",
+      "fingerprint": "163e935859edf74fe2a0e37beb143aaf351b42d65d19fe4a931b0f9d2aaab0ca",
       "check": "format-dialog.apply.editable",
       "adapter": "react",
       "state": "editable",
@@ -8716,7 +8716,7 @@
         "kind": "route",
         "id": "pointer:react/NumberFormatDialog:click@button.xlsx-dialog__button>apply"
       },
-      "fingerprint": "04fe4159ffcaf2078bbf46953a7b5d85b7a702029bc8ce6b17e27809cc134f5a",
+      "fingerprint": "163e935859edf74fe2a0e37beb143aaf351b42d65d19fe4a931b0f9d2aaab0ca",
       "check": "format-dialog.apply.read-only",
       "adapter": "react",
       "state": "read-only",
@@ -8729,7 +8729,7 @@
         "kind": "route",
         "id": "pointer:react/NumberFormatDialog:dblclick@select.xlsx-dialog__list>inline"
       },
-      "fingerprint": "900d05ea7d304a4b7e5b35010be510b79a4242e65b233fa44ed981924bad9b6d",
+      "fingerprint": "606ae9ce1e15733b5d2b45a0499d8a79ce6e98032b8d230c0e8ce9adea50ffb6",
       "check": "format-dialog.list.editable",
       "adapter": "react",
       "state": "editable",
@@ -8742,7 +8742,7 @@
         "kind": "route",
         "id": "pointer:react/NumberFormatDialog:dblclick@select.xlsx-dialog__list>inline"
       },
-      "fingerprint": "900d05ea7d304a4b7e5b35010be510b79a4242e65b233fa44ed981924bad9b6d",
+      "fingerprint": "606ae9ce1e15733b5d2b45a0499d8a79ce6e98032b8d230c0e8ce9adea50ffb6",
       "check": "format-dialog.list.read-only",
       "adapter": "react",
       "state": "read-only",
@@ -8755,7 +8755,7 @@
         "kind": "route",
         "id": "pointer:vue/NumberFormatDialog:click@button.xlsx-dialog__button>apply"
       },
-      "fingerprint": "44b0720a8fc4c07c5dbdc5b35716b3fe601927ab1fadbb34087aca93ff5af69b",
+      "fingerprint": "d5de4d49438a4c12b88828ad90496ae964ede712e42c0bf9e51985ada759ee70",
       "check": "format-dialog.apply.editable",
       "adapter": "vue",
       "state": "editable",
@@ -8768,7 +8768,7 @@
         "kind": "route",
         "id": "pointer:vue/NumberFormatDialog:click@button.xlsx-dialog__button>apply"
       },
-      "fingerprint": "44b0720a8fc4c07c5dbdc5b35716b3fe601927ab1fadbb34087aca93ff5af69b",
+      "fingerprint": "d5de4d49438a4c12b88828ad90496ae964ede712e42c0bf9e51985ada759ee70",
       "check": "format-dialog.apply.read-only",
       "adapter": "vue",
       "state": "read-only",
@@ -8781,7 +8781,7 @@
         "kind": "route",
         "id": "pointer:vue/NumberFormatDialog:dblclick@select.xlsx-dialog__list>inline"
       },
-      "fingerprint": "2d5ff101edaedafcf2d321112a7a35befb5afa370c16ce15b5a1137fb06857aa",
+      "fingerprint": "f4840233cc04e52124b43c66e662d26ad84db20b330229932c8beb14822405b5",
       "check": "format-dialog.list.editable",
       "adapter": "vue",
       "state": "editable",
@@ -8794,7 +8794,7 @@
         "kind": "route",
         "id": "pointer:vue/NumberFormatDialog:dblclick@select.xlsx-dialog__list>inline"
       },
-      "fingerprint": "2d5ff101edaedafcf2d321112a7a35befb5afa370c16ce15b5a1137fb06857aa",
+      "fingerprint": "f4840233cc04e52124b43c66e662d26ad84db20b330229932c8beb14822405b5",
       "check": "format-dialog.list.read-only",
       "adapter": "vue",
       "state": "read-only",
@@ -25889,7 +25889,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sharedStringItems:1"
       },
-      "fingerprint": "00f7381c84f8cab95d28309e8cdac6d354e8f0edbf0905633db8db25cb3527ad",
+      "fingerprint": "7ec8114462ee174f0bdb1afd52f621d02e591e484f40b215dbb6fc69bee63463",
       "check": "cell-text.react.dialog-react.active.stored",
       "adapter": "react",
       "state": "active",
@@ -25902,7 +25902,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sharedStringItems:1"
       },
-      "fingerprint": "00f7381c84f8cab95d28309e8cdac6d354e8f0edbf0905633db8db25cb3527ad",
+      "fingerprint": "7ec8114462ee174f0bdb1afd52f621d02e591e484f40b215dbb6fc69bee63463",
       "check": "cell-text.react.dialog-react.active.processed-formula",
       "adapter": "react",
       "state": "active",
@@ -25915,7 +25915,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sharedStringItems:1"
       },
-      "fingerprint": "00f7381c84f8cab95d28309e8cdac6d354e8f0edbf0905633db8db25cb3527ad",
+      "fingerprint": "7ec8114462ee174f0bdb1afd52f621d02e591e484f40b215dbb6fc69bee63463",
       "check": "cell-text.react.dialog-react.active.out-of-range",
       "adapter": "react",
       "state": "active",
@@ -25928,7 +25928,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sharedStringItems:1"
       },
-      "fingerprint": "00f7381c84f8cab95d28309e8cdac6d354e8f0edbf0905633db8db25cb3527ad",
+      "fingerprint": "7ec8114462ee174f0bdb1afd52f621d02e591e484f40b215dbb6fc69bee63463",
       "check": "cell-text.react.dialog-react.inactive.replaced-closes",
       "adapter": "react",
       "state": "inactive",
@@ -25941,7 +25941,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sharedStringItems:1"
       },
-      "fingerprint": "00f7381c84f8cab95d28309e8cdac6d354e8f0edbf0905633db8db25cb3527ad",
+      "fingerprint": "7ec8114462ee174f0bdb1afd52f621d02e591e484f40b215dbb6fc69bee63463",
       "check": "cell-text.react.dialog-react.inactive.replaced-reads-new",
       "adapter": "react",
       "state": "inactive",
@@ -26006,7 +26006,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sharedStringItems:1"
       },
-      "fingerprint": "a41f185173f68fa00d17123dfab1049dbbd0364a01766d60151e7655b6c61292",
+      "fingerprint": "ef42c45b054fa2c52d36f7a86733d3df3442c57d0913324d45cdbc8e1d394ad5",
       "check": "cell-text.vue.dialog-vue.active.stored",
       "adapter": "vue",
       "state": "active",
@@ -26019,7 +26019,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sharedStringItems:1"
       },
-      "fingerprint": "a41f185173f68fa00d17123dfab1049dbbd0364a01766d60151e7655b6c61292",
+      "fingerprint": "ef42c45b054fa2c52d36f7a86733d3df3442c57d0913324d45cdbc8e1d394ad5",
       "check": "cell-text.vue.dialog-vue.active.processed-formula",
       "adapter": "vue",
       "state": "active",
@@ -26032,7 +26032,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sharedStringItems:1"
       },
-      "fingerprint": "a41f185173f68fa00d17123dfab1049dbbd0364a01766d60151e7655b6c61292",
+      "fingerprint": "ef42c45b054fa2c52d36f7a86733d3df3442c57d0913324d45cdbc8e1d394ad5",
       "check": "cell-text.vue.dialog-vue.active.out-of-range",
       "adapter": "vue",
       "state": "active",
@@ -26045,7 +26045,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sharedStringItems:1"
       },
-      "fingerprint": "a41f185173f68fa00d17123dfab1049dbbd0364a01766d60151e7655b6c61292",
+      "fingerprint": "ef42c45b054fa2c52d36f7a86733d3df3442c57d0913324d45cdbc8e1d394ad5",
       "check": "cell-text.vue.dialog-vue.inactive.replaced-closes",
       "adapter": "vue",
       "state": "inactive",
@@ -26058,7 +26058,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sharedStringItems:1"
       },
-      "fingerprint": "a41f185173f68fa00d17123dfab1049dbbd0364a01766d60151e7655b6c61292",
+      "fingerprint": "ef42c45b054fa2c52d36f7a86733d3df3442c57d0913324d45cdbc8e1d394ad5",
       "check": "cell-text.vue.dialog-vue.inactive.replaced-reads-new",
       "adapter": "vue",
       "state": "inactive",
@@ -27137,7 +27137,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
       },
-      "fingerprint": "d388480c4a5a71cd6a96ce4bcba4d0c440769c67c684cd7dadd18b2432c4b167",
+      "fingerprint": "9897e2bbe40962a02f34815f9aa48dc0b420f4d2bf768a2600863bdecd27210f",
       "check": "connection-dialog.react.follower.3.sheet.active",
       "adapter": "react",
       "state": "active",
@@ -27150,7 +27150,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
       },
-      "fingerprint": "d388480c4a5a71cd6a96ce4bcba4d0c440769c67c684cd7dadd18b2432c4b167",
+      "fingerprint": "9897e2bbe40962a02f34815f9aa48dc0b420f4d2bf768a2600863bdecd27210f",
       "check": "connection-dialog.react.follower.3.sheet.inactive",
       "adapter": "react",
       "state": "inactive",
@@ -27163,7 +27163,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
       },
-      "fingerprint": "147698c021a01fa43cdbda3152cc1dc104c6c5cf24129a224de8f2188d71bf8b",
+      "fingerprint": "b1876120e4b6f1ea9330c7c32b889779f72369b6103088a57ab3d7690618e520",
       "check": "connection-dialog.react.follower.3.array.active",
       "adapter": "react",
       "state": "active",
@@ -27176,7 +27176,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
       },
-      "fingerprint": "147698c021a01fa43cdbda3152cc1dc104c6c5cf24129a224de8f2188d71bf8b",
+      "fingerprint": "b1876120e4b6f1ea9330c7c32b889779f72369b6103088a57ab3d7690618e520",
       "check": "connection-dialog.react.follower.3.array.inactive",
       "adapter": "react",
       "state": "inactive",
@@ -27189,7 +27189,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
       },
-      "fingerprint": "164a597916ad179f1c35cd51750e485d60c69410aec03df6fedad1205eaa5707",
+      "fingerprint": "425994f9df7889c368568279732ae2f1773fef1454b18c755bad1833fc70b96a",
       "check": "connection-dialog.react.follower.3.list.active",
       "adapter": "react",
       "state": "active",
@@ -27202,7 +27202,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
       },
-      "fingerprint": "164a597916ad179f1c35cd51750e485d60c69410aec03df6fedad1205eaa5707",
+      "fingerprint": "425994f9df7889c368568279732ae2f1773fef1454b18c755bad1833fc70b96a",
       "check": "connection-dialog.react.follower.3.list.inactive",
       "adapter": "react",
       "state": "inactive",
@@ -27215,7 +27215,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
       },
-      "fingerprint": "f379432855e48802cb9e5a42b73d11f38d4f13c78edfd308a0cb879b1919ee5b",
+      "fingerprint": "88829064aca414f101004643a19487af19c2b55f9d9373c3e38bcbbfb41da856",
       "check": "connection-dialog.react.follower.3.preview.active",
       "adapter": "react",
       "state": "active",
@@ -27228,7 +27228,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
       },
-      "fingerprint": "f379432855e48802cb9e5a42b73d11f38d4f13c78edfd308a0cb879b1919ee5b",
+      "fingerprint": "88829064aca414f101004643a19487af19c2b55f9d9373c3e38bcbbfb41da856",
       "check": "connection-dialog.react.follower.3.preview.inactive",
       "adapter": "react",
       "state": "inactive",
@@ -27241,7 +27241,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
       },
-      "fingerprint": "d388480c4a5a71cd6a96ce4bcba4d0c440769c67c684cd7dadd18b2432c4b167",
+      "fingerprint": "9897e2bbe40962a02f34815f9aa48dc0b420f4d2bf768a2600863bdecd27210f",
       "check": "connection-dialog.react.follower.4.sheet.active",
       "adapter": "react",
       "state": "active",
@@ -27254,7 +27254,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
       },
-      "fingerprint": "d388480c4a5a71cd6a96ce4bcba4d0c440769c67c684cd7dadd18b2432c4b167",
+      "fingerprint": "9897e2bbe40962a02f34815f9aa48dc0b420f4d2bf768a2600863bdecd27210f",
       "check": "connection-dialog.react.follower.4.sheet.inactive",
       "adapter": "react",
       "state": "inactive",
@@ -27267,7 +27267,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
       },
-      "fingerprint": "147698c021a01fa43cdbda3152cc1dc104c6c5cf24129a224de8f2188d71bf8b",
+      "fingerprint": "b1876120e4b6f1ea9330c7c32b889779f72369b6103088a57ab3d7690618e520",
       "check": "connection-dialog.react.follower.4.array.active",
       "adapter": "react",
       "state": "active",
@@ -27280,7 +27280,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
       },
-      "fingerprint": "147698c021a01fa43cdbda3152cc1dc104c6c5cf24129a224de8f2188d71bf8b",
+      "fingerprint": "b1876120e4b6f1ea9330c7c32b889779f72369b6103088a57ab3d7690618e520",
       "check": "connection-dialog.react.follower.4.array.inactive",
       "adapter": "react",
       "state": "inactive",
@@ -27293,7 +27293,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
       },
-      "fingerprint": "164a597916ad179f1c35cd51750e485d60c69410aec03df6fedad1205eaa5707",
+      "fingerprint": "425994f9df7889c368568279732ae2f1773fef1454b18c755bad1833fc70b96a",
       "check": "connection-dialog.react.follower.4.list.active",
       "adapter": "react",
       "state": "active",
@@ -27306,7 +27306,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
       },
-      "fingerprint": "164a597916ad179f1c35cd51750e485d60c69410aec03df6fedad1205eaa5707",
+      "fingerprint": "425994f9df7889c368568279732ae2f1773fef1454b18c755bad1833fc70b96a",
       "check": "connection-dialog.react.follower.4.list.inactive",
       "adapter": "react",
       "state": "inactive",
@@ -27319,7 +27319,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
       },
-      "fingerprint": "f379432855e48802cb9e5a42b73d11f38d4f13c78edfd308a0cb879b1919ee5b",
+      "fingerprint": "88829064aca414f101004643a19487af19c2b55f9d9373c3e38bcbbfb41da856",
       "check": "connection-dialog.react.follower.4.preview.active",
       "adapter": "react",
       "state": "active",
@@ -27332,7 +27332,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
       },
-      "fingerprint": "f379432855e48802cb9e5a42b73d11f38d4f13c78edfd308a0cb879b1919ee5b",
+      "fingerprint": "88829064aca414f101004643a19487af19c2b55f9d9373c3e38bcbbfb41da856",
       "check": "connection-dialog.react.follower.4.preview.inactive",
       "adapter": "react",
       "state": "inactive",
@@ -27345,7 +27345,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
       },
-      "fingerprint": "d388480c4a5a71cd6a96ce4bcba4d0c440769c67c684cd7dadd18b2432c4b167",
+      "fingerprint": "9897e2bbe40962a02f34815f9aa48dc0b420f4d2bf768a2600863bdecd27210f",
       "check": "connection-dialog.react.literal.3.sheet.active",
       "adapter": "react",
       "state": "active",
@@ -27358,7 +27358,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
       },
-      "fingerprint": "d388480c4a5a71cd6a96ce4bcba4d0c440769c67c684cd7dadd18b2432c4b167",
+      "fingerprint": "9897e2bbe40962a02f34815f9aa48dc0b420f4d2bf768a2600863bdecd27210f",
       "check": "connection-dialog.react.literal.3.sheet.inactive",
       "adapter": "react",
       "state": "inactive",
@@ -27371,7 +27371,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
       },
-      "fingerprint": "147698c021a01fa43cdbda3152cc1dc104c6c5cf24129a224de8f2188d71bf8b",
+      "fingerprint": "b1876120e4b6f1ea9330c7c32b889779f72369b6103088a57ab3d7690618e520",
       "check": "connection-dialog.react.literal.3.array.active",
       "adapter": "react",
       "state": "active",
@@ -27384,7 +27384,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
       },
-      "fingerprint": "147698c021a01fa43cdbda3152cc1dc104c6c5cf24129a224de8f2188d71bf8b",
+      "fingerprint": "b1876120e4b6f1ea9330c7c32b889779f72369b6103088a57ab3d7690618e520",
       "check": "connection-dialog.react.literal.3.array.inactive",
       "adapter": "react",
       "state": "inactive",
@@ -27397,7 +27397,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
       },
-      "fingerprint": "164a597916ad179f1c35cd51750e485d60c69410aec03df6fedad1205eaa5707",
+      "fingerprint": "425994f9df7889c368568279732ae2f1773fef1454b18c755bad1833fc70b96a",
       "check": "connection-dialog.react.literal.3.list.active",
       "adapter": "react",
       "state": "active",
@@ -27410,7 +27410,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
       },
-      "fingerprint": "164a597916ad179f1c35cd51750e485d60c69410aec03df6fedad1205eaa5707",
+      "fingerprint": "425994f9df7889c368568279732ae2f1773fef1454b18c755bad1833fc70b96a",
       "check": "connection-dialog.react.literal.3.list.inactive",
       "adapter": "react",
       "state": "inactive",
@@ -27423,7 +27423,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
       },
-      "fingerprint": "f379432855e48802cb9e5a42b73d11f38d4f13c78edfd308a0cb879b1919ee5b",
+      "fingerprint": "88829064aca414f101004643a19487af19c2b55f9d9373c3e38bcbbfb41da856",
       "check": "connection-dialog.react.literal.3.preview.active",
       "adapter": "react",
       "state": "active",
@@ -27436,7 +27436,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
       },
-      "fingerprint": "f379432855e48802cb9e5a42b73d11f38d4f13c78edfd308a0cb879b1919ee5b",
+      "fingerprint": "88829064aca414f101004643a19487af19c2b55f9d9373c3e38bcbbfb41da856",
       "check": "connection-dialog.react.literal.3.preview.inactive",
       "adapter": "react",
       "state": "inactive",
@@ -27449,7 +27449,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
       },
-      "fingerprint": "d388480c4a5a71cd6a96ce4bcba4d0c440769c67c684cd7dadd18b2432c4b167",
+      "fingerprint": "9897e2bbe40962a02f34815f9aa48dc0b420f4d2bf768a2600863bdecd27210f",
       "check": "connection-dialog.react.literal.4.sheet.active",
       "adapter": "react",
       "state": "active",
@@ -27462,7 +27462,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
       },
-      "fingerprint": "d388480c4a5a71cd6a96ce4bcba4d0c440769c67c684cd7dadd18b2432c4b167",
+      "fingerprint": "9897e2bbe40962a02f34815f9aa48dc0b420f4d2bf768a2600863bdecd27210f",
       "check": "connection-dialog.react.literal.4.sheet.inactive",
       "adapter": "react",
       "state": "inactive",
@@ -27475,7 +27475,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
       },
-      "fingerprint": "147698c021a01fa43cdbda3152cc1dc104c6c5cf24129a224de8f2188d71bf8b",
+      "fingerprint": "b1876120e4b6f1ea9330c7c32b889779f72369b6103088a57ab3d7690618e520",
       "check": "connection-dialog.react.literal.4.array.active",
       "adapter": "react",
       "state": "active",
@@ -27488,7 +27488,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
       },
-      "fingerprint": "147698c021a01fa43cdbda3152cc1dc104c6c5cf24129a224de8f2188d71bf8b",
+      "fingerprint": "b1876120e4b6f1ea9330c7c32b889779f72369b6103088a57ab3d7690618e520",
       "check": "connection-dialog.react.literal.4.array.inactive",
       "adapter": "react",
       "state": "inactive",
@@ -27501,7 +27501,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
       },
-      "fingerprint": "164a597916ad179f1c35cd51750e485d60c69410aec03df6fedad1205eaa5707",
+      "fingerprint": "425994f9df7889c368568279732ae2f1773fef1454b18c755bad1833fc70b96a",
       "check": "connection-dialog.react.literal.4.list.active",
       "adapter": "react",
       "state": "active",
@@ -27514,7 +27514,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
       },
-      "fingerprint": "164a597916ad179f1c35cd51750e485d60c69410aec03df6fedad1205eaa5707",
+      "fingerprint": "425994f9df7889c368568279732ae2f1773fef1454b18c755bad1833fc70b96a",
       "check": "connection-dialog.react.literal.4.list.inactive",
       "adapter": "react",
       "state": "inactive",
@@ -27527,7 +27527,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
       },
-      "fingerprint": "f379432855e48802cb9e5a42b73d11f38d4f13c78edfd308a0cb879b1919ee5b",
+      "fingerprint": "88829064aca414f101004643a19487af19c2b55f9d9373c3e38bcbbfb41da856",
       "check": "connection-dialog.react.literal.4.preview.active",
       "adapter": "react",
       "state": "active",
@@ -27540,7 +27540,7 @@
         "kind": "consumer",
         "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
       },
-      "fingerprint": "f379432855e48802cb9e5a42b73d11f38d4f13c78edfd308a0cb879b1919ee5b",
+      "fingerprint": "88829064aca414f101004643a19487af19c2b55f9d9373c3e38bcbbfb41da856",
       "check": "connection-dialog.react.literal.4.preview.inactive",
       "adapter": "react",
       "state": "inactive",
@@ -27553,7 +27553,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
       },
-      "fingerprint": "a1977a65d6319e15017f4f21741e8356395e68011b2bb170a4734a22111618f3",
+      "fingerprint": "d86e491faede3f2ee3fd980bde6d06c2796ed04059b39e957e983b81040a8acd",
       "check": "connection-dialog.vue.follower.3.sheet.active",
       "adapter": "vue",
       "state": "active",
@@ -27566,7 +27566,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
       },
-      "fingerprint": "a1977a65d6319e15017f4f21741e8356395e68011b2bb170a4734a22111618f3",
+      "fingerprint": "d86e491faede3f2ee3fd980bde6d06c2796ed04059b39e957e983b81040a8acd",
       "check": "connection-dialog.vue.follower.3.sheet.inactive",
       "adapter": "vue",
       "state": "inactive",
@@ -27579,7 +27579,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
       },
-      "fingerprint": "9e302f2bffc83f3c3eceaa3254e4c566af492964dbc98b1cc77457b7339fb5f5",
+      "fingerprint": "73f1a255b236477648f2297440084e354ad69352132ca6f7a072a5764792dfee",
       "check": "connection-dialog.vue.follower.3.array.active",
       "adapter": "vue",
       "state": "active",
@@ -27592,7 +27592,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
       },
-      "fingerprint": "9e302f2bffc83f3c3eceaa3254e4c566af492964dbc98b1cc77457b7339fb5f5",
+      "fingerprint": "73f1a255b236477648f2297440084e354ad69352132ca6f7a072a5764792dfee",
       "check": "connection-dialog.vue.follower.3.array.inactive",
       "adapter": "vue",
       "state": "inactive",
@@ -27605,7 +27605,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
       },
-      "fingerprint": "88d841c073583a90646b1dffec28d2f1c81d880aa5ac9ca81e029d4518937a35",
+      "fingerprint": "306d028747775c1be898cf7ae1488852e55d89fb934c8f3ab1655fb6221014ab",
       "check": "connection-dialog.vue.follower.3.list.active",
       "adapter": "vue",
       "state": "active",
@@ -27618,7 +27618,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
       },
-      "fingerprint": "88d841c073583a90646b1dffec28d2f1c81d880aa5ac9ca81e029d4518937a35",
+      "fingerprint": "306d028747775c1be898cf7ae1488852e55d89fb934c8f3ab1655fb6221014ab",
       "check": "connection-dialog.vue.follower.3.list.inactive",
       "adapter": "vue",
       "state": "inactive",
@@ -27631,7 +27631,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
       },
-      "fingerprint": "940e25852e60efd729a7eca9989816076d641797e2c3983c4d1321e69689e661",
+      "fingerprint": "50d124bba1690edf0629e271b3245e887e03e7efd6d3676e0424fc6d5ccbb379",
       "check": "connection-dialog.vue.follower.3.preview.active",
       "adapter": "vue",
       "state": "active",
@@ -27644,7 +27644,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
       },
-      "fingerprint": "940e25852e60efd729a7eca9989816076d641797e2c3983c4d1321e69689e661",
+      "fingerprint": "50d124bba1690edf0629e271b3245e887e03e7efd6d3676e0424fc6d5ccbb379",
       "check": "connection-dialog.vue.follower.3.preview.inactive",
       "adapter": "vue",
       "state": "inactive",
@@ -27657,7 +27657,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
       },
-      "fingerprint": "a1977a65d6319e15017f4f21741e8356395e68011b2bb170a4734a22111618f3",
+      "fingerprint": "d86e491faede3f2ee3fd980bde6d06c2796ed04059b39e957e983b81040a8acd",
       "check": "connection-dialog.vue.follower.4.sheet.active",
       "adapter": "vue",
       "state": "active",
@@ -27670,7 +27670,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
       },
-      "fingerprint": "a1977a65d6319e15017f4f21741e8356395e68011b2bb170a4734a22111618f3",
+      "fingerprint": "d86e491faede3f2ee3fd980bde6d06c2796ed04059b39e957e983b81040a8acd",
       "check": "connection-dialog.vue.follower.4.sheet.inactive",
       "adapter": "vue",
       "state": "inactive",
@@ -27683,7 +27683,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
       },
-      "fingerprint": "9e302f2bffc83f3c3eceaa3254e4c566af492964dbc98b1cc77457b7339fb5f5",
+      "fingerprint": "73f1a255b236477648f2297440084e354ad69352132ca6f7a072a5764792dfee",
       "check": "connection-dialog.vue.follower.4.array.active",
       "adapter": "vue",
       "state": "active",
@@ -27696,7 +27696,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
       },
-      "fingerprint": "9e302f2bffc83f3c3eceaa3254e4c566af492964dbc98b1cc77457b7339fb5f5",
+      "fingerprint": "73f1a255b236477648f2297440084e354ad69352132ca6f7a072a5764792dfee",
       "check": "connection-dialog.vue.follower.4.array.inactive",
       "adapter": "vue",
       "state": "inactive",
@@ -27709,7 +27709,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
       },
-      "fingerprint": "88d841c073583a90646b1dffec28d2f1c81d880aa5ac9ca81e029d4518937a35",
+      "fingerprint": "306d028747775c1be898cf7ae1488852e55d89fb934c8f3ab1655fb6221014ab",
       "check": "connection-dialog.vue.follower.4.list.active",
       "adapter": "vue",
       "state": "active",
@@ -27722,7 +27722,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
       },
-      "fingerprint": "88d841c073583a90646b1dffec28d2f1c81d880aa5ac9ca81e029d4518937a35",
+      "fingerprint": "306d028747775c1be898cf7ae1488852e55d89fb934c8f3ab1655fb6221014ab",
       "check": "connection-dialog.vue.follower.4.list.inactive",
       "adapter": "vue",
       "state": "inactive",
@@ -27735,7 +27735,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
       },
-      "fingerprint": "940e25852e60efd729a7eca9989816076d641797e2c3983c4d1321e69689e661",
+      "fingerprint": "50d124bba1690edf0629e271b3245e887e03e7efd6d3676e0424fc6d5ccbb379",
       "check": "connection-dialog.vue.follower.4.preview.active",
       "adapter": "vue",
       "state": "active",
@@ -27748,7 +27748,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
       },
-      "fingerprint": "940e25852e60efd729a7eca9989816076d641797e2c3983c4d1321e69689e661",
+      "fingerprint": "50d124bba1690edf0629e271b3245e887e03e7efd6d3676e0424fc6d5ccbb379",
       "check": "connection-dialog.vue.follower.4.preview.inactive",
       "adapter": "vue",
       "state": "inactive",
@@ -27761,7 +27761,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
       },
-      "fingerprint": "a1977a65d6319e15017f4f21741e8356395e68011b2bb170a4734a22111618f3",
+      "fingerprint": "d86e491faede3f2ee3fd980bde6d06c2796ed04059b39e957e983b81040a8acd",
       "check": "connection-dialog.vue.literal.3.sheet.active",
       "adapter": "vue",
       "state": "active",
@@ -27774,7 +27774,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
       },
-      "fingerprint": "a1977a65d6319e15017f4f21741e8356395e68011b2bb170a4734a22111618f3",
+      "fingerprint": "d86e491faede3f2ee3fd980bde6d06c2796ed04059b39e957e983b81040a8acd",
       "check": "connection-dialog.vue.literal.3.sheet.inactive",
       "adapter": "vue",
       "state": "inactive",
@@ -27787,7 +27787,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
       },
-      "fingerprint": "9e302f2bffc83f3c3eceaa3254e4c566af492964dbc98b1cc77457b7339fb5f5",
+      "fingerprint": "73f1a255b236477648f2297440084e354ad69352132ca6f7a072a5764792dfee",
       "check": "connection-dialog.vue.literal.3.array.active",
       "adapter": "vue",
       "state": "active",
@@ -27800,7 +27800,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
       },
-      "fingerprint": "9e302f2bffc83f3c3eceaa3254e4c566af492964dbc98b1cc77457b7339fb5f5",
+      "fingerprint": "73f1a255b236477648f2297440084e354ad69352132ca6f7a072a5764792dfee",
       "check": "connection-dialog.vue.literal.3.array.inactive",
       "adapter": "vue",
       "state": "inactive",
@@ -27813,7 +27813,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
       },
-      "fingerprint": "88d841c073583a90646b1dffec28d2f1c81d880aa5ac9ca81e029d4518937a35",
+      "fingerprint": "306d028747775c1be898cf7ae1488852e55d89fb934c8f3ab1655fb6221014ab",
       "check": "connection-dialog.vue.literal.3.list.active",
       "adapter": "vue",
       "state": "active",
@@ -27826,7 +27826,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
       },
-      "fingerprint": "88d841c073583a90646b1dffec28d2f1c81d880aa5ac9ca81e029d4518937a35",
+      "fingerprint": "306d028747775c1be898cf7ae1488852e55d89fb934c8f3ab1655fb6221014ab",
       "check": "connection-dialog.vue.literal.3.list.inactive",
       "adapter": "vue",
       "state": "inactive",
@@ -27839,7 +27839,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
       },
-      "fingerprint": "940e25852e60efd729a7eca9989816076d641797e2c3983c4d1321e69689e661",
+      "fingerprint": "50d124bba1690edf0629e271b3245e887e03e7efd6d3676e0424fc6d5ccbb379",
       "check": "connection-dialog.vue.literal.3.preview.active",
       "adapter": "vue",
       "state": "active",
@@ -27852,7 +27852,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
       },
-      "fingerprint": "940e25852e60efd729a7eca9989816076d641797e2c3983c4d1321e69689e661",
+      "fingerprint": "50d124bba1690edf0629e271b3245e887e03e7efd6d3676e0424fc6d5ccbb379",
       "check": "connection-dialog.vue.literal.3.preview.inactive",
       "adapter": "vue",
       "state": "inactive",
@@ -27865,7 +27865,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
       },
-      "fingerprint": "a1977a65d6319e15017f4f21741e8356395e68011b2bb170a4734a22111618f3",
+      "fingerprint": "d86e491faede3f2ee3fd980bde6d06c2796ed04059b39e957e983b81040a8acd",
       "check": "connection-dialog.vue.literal.4.sheet.active",
       "adapter": "vue",
       "state": "active",
@@ -27878,7 +27878,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.sheetIndex:1"
       },
-      "fingerprint": "a1977a65d6319e15017f4f21741e8356395e68011b2bb170a4734a22111618f3",
+      "fingerprint": "d86e491faede3f2ee3fd980bde6d06c2796ed04059b39e957e983b81040a8acd",
       "check": "connection-dialog.vue.literal.4.sheet.inactive",
       "adapter": "vue",
       "state": "inactive",
@@ -27891,7 +27891,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
       },
-      "fingerprint": "9e302f2bffc83f3c3eceaa3254e4c566af492964dbc98b1cc77457b7339fb5f5",
+      "fingerprint": "73f1a255b236477648f2297440084e354ad69352132ca6f7a072a5764792dfee",
       "check": "connection-dialog.vue.literal.4.array.active",
       "adapter": "vue",
       "state": "active",
@@ -27904,7 +27904,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.arrayRangesOf:1"
       },
-      "fingerprint": "9e302f2bffc83f3c3eceaa3254e4c566af492964dbc98b1cc77457b7339fb5f5",
+      "fingerprint": "73f1a255b236477648f2297440084e354ad69352132ca6f7a072a5764792dfee",
       "check": "connection-dialog.vue.literal.4.array.inactive",
       "adapter": "vue",
       "state": "inactive",
@@ -27917,7 +27917,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
       },
-      "fingerprint": "88d841c073583a90646b1dffec28d2f1c81d880aa5ac9ca81e029d4518937a35",
+      "fingerprint": "306d028747775c1be898cf7ae1488852e55d89fb934c8f3ab1655fb6221014ab",
       "check": "connection-dialog.vue.literal.4.list.active",
       "adapter": "vue",
       "state": "active",
@@ -27930,7 +27930,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:1"
       },
-      "fingerprint": "88d841c073583a90646b1dffec28d2f1c81d880aa5ac9ca81e029d4518937a35",
+      "fingerprint": "306d028747775c1be898cf7ae1488852e55d89fb934c8f3ab1655fb6221014ab",
       "check": "connection-dialog.vue.literal.4.list.inactive",
       "adapter": "vue",
       "state": "inactive",
@@ -27943,7 +27943,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
       },
-      "fingerprint": "940e25852e60efd729a7eca9989816076d641797e2c3983c4d1321e69689e661",
+      "fingerprint": "50d124bba1690edf0629e271b3245e887e03e7efd6d3676e0424fc6d5ccbb379",
       "check": "connection-dialog.vue.literal.4.preview.active",
       "adapter": "vue",
       "state": "active",
@@ -27956,7 +27956,7 @@
         "kind": "consumer",
         "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:store.styleLists:2"
       },
-      "fingerprint": "940e25852e60efd729a7eca9989816076d641797e2c3983c4d1321e69689e661",
+      "fingerprint": "50d124bba1690edf0629e271b3245e887e03e7efd6d3676e0424fc6d5ccbb379",
       "check": "connection-dialog.vue.literal.4.preview.inactive",
       "adapter": "vue",
       "state": "inactive",
@@ -34372,6 +34372,1501 @@
       "inputDigest": "891a5e648998d1be0497ea0613480cbe781caa7649b894c9c72e6319b656dbba",
       "expected": "v-249e03ed9da480268828d6696138c74d604dcd38",
       "actual": "v-249e03ed9da480268828d6696138c74d604dcd38"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/popup-escape.ts#listenForOutsidePress:adapter.addEventListener:1"
+      },
+      "fingerprint": "cebaafc785b2daef15c96d19b24a9ad1173cda5dcf30546c98bfe388fbae84a1",
+      "check": "toolbar-focus.core.listener.active.closes",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "c469558d409591927d3f3b42da97fb618ac8fdc9f2c81b30e029b6b7f70aa53b",
+      "expected": "v-8e57643084529bfedd5d5eee5c931becf681ed4e",
+      "actual": "v-8e57643084529bfedd5d5eee5c931becf681ed4e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/popup-escape.ts#listenForOutsidePress:adapter.addEventListener:1"
+      },
+      "fingerprint": "cebaafc785b2daef15c96d19b24a9ad1173cda5dcf30546c98bfe388fbae84a1",
+      "check": "toolbar-focus.core.listener.active.dialogs",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "18a2dd3408bbfb1fb29e9d3395d20fcf76c31f136227b37c0f9150473ec86992",
+      "expected": "v-8e57643084529bfedd5d5eee5c931becf681ed4e",
+      "actual": "v-8e57643084529bfedd5d5eee5c931becf681ed4e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/popup-escape.ts#listenForOutsidePress:adapter.addEventListener:1"
+      },
+      "fingerprint": "cebaafc785b2daef15c96d19b24a9ad1173cda5dcf30546c98bfe388fbae84a1",
+      "check": "toolbar-focus.core.listener.inactive.elsewhere",
+      "adapter": "core",
+      "state": "inactive",
+      "inputDigest": "1b01d02586b39988810b6fa5a8f7b04c445e19d47ef9a4d5e5f77c69d26ead8c",
+      "expected": "v-75c030ea443fb52ca514fe8de21688df1150c7aa",
+      "actual": "v-75c030ea443fb52ca514fe8de21688df1150c7aa"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/popup-escape.ts#listenForOutsidePress:adapter.addEventListener:1"
+      },
+      "fingerprint": "cebaafc785b2daef15c96d19b24a9ad1173cda5dcf30546c98bfe388fbae84a1",
+      "check": "toolbar-focus.core.listener.reopened.again",
+      "adapter": "core",
+      "state": "reopened",
+      "inputDigest": "5c2b09da2f1386113409636c4b83b4728079ce3059d4e52afda93298cb9c3cb7",
+      "expected": "v-82ee5a5b27a1b20bd256e4936d573f03fc61e0dd",
+      "actual": "v-82ee5a5b27a1b20bd256e4936d573f03fc61e0dd"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/popup-escape.ts#listenForOutsidePress:adapter.addEventListener:1"
+      },
+      "fingerprint": "cebaafc785b2daef15c96d19b24a9ad1173cda5dcf30546c98bfe388fbae84a1",
+      "check": "toolbar-focus.core.listener.disposed.stopped",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "8dfccf45452195cd48490056bf23e0c8e935c75c1f25ce9d70d3f6d2bce35455",
+      "expected": "v-36e1ce0b01a06381a431afe3b8c3f8f63478fe96",
+      "actual": "v-36e1ce0b01a06381a431afe3b8c3f8f63478fe96"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/ToolbarButton:click@props>inline"
+      },
+      "fingerprint": "67756937176d7240c51aff85aaeecba6623f0ff81db018efa035eae9118e0ee4",
+      "check": "toolbar-focus.react.button.editable.stays",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "0d1930f29c781939daad8ff0f9fe91f1e07001167618a7dd6fdad63f35e8d769",
+      "expected": "v-29c616d2d3c5fa007c19ae8ddbc8b23f02813dea",
+      "actual": "v-29c616d2d3c5fa007c19ae8ddbc8b23f02813dea"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/ToolbarButton:click@props>inline"
+      },
+      "fingerprint": "67756937176d7240c51aff85aaeecba6623f0ff81db018efa035eae9118e0ee4",
+      "check": "toolbar-focus.react.button.editable.types",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "873a805bfbf4816cd73a1ad72888640a2ddd9de93af2c23c36167fead6cefda5",
+      "expected": "v-257334377c5db499b9c1656210b1e873a4782383",
+      "actual": "v-257334377c5db499b9c1656210b1e873a4782383"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/ToolbarButton:click@props>inline"
+      },
+      "fingerprint": "67756937176d7240c51aff85aaeecba6623f0ff81db018efa035eae9118e0ee4",
+      "check": "toolbar-focus.react.button.read-only.refused",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "46f3197d95b1dc54eecb7c84216849cdc4241ddee8216e08e3dce1b61b663922",
+      "expected": "v-1335968f12b9f60794692432d52520b4dcaaac45",
+      "actual": "v-1335968f12b9f60794692432d52520b4dcaaac45"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/ToolbarButton:click@props>inline"
+      },
+      "fingerprint": "67756937176d7240c51aff85aaeecba6623f0ff81db018efa035eae9118e0ee4",
+      "check": "toolbar-focus.react.button.read-only.zooms",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "fdfd8c737a4bf171e57fc3985e7e3ad4e9fa4691df5ae17adcb3b752ad79bc5c",
+      "expected": "v-e120073110328b7179590e6fee9e2048a5f397f8",
+      "actual": "v-e120073110328b7179590e6fee9e2048a5f397f8"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/ColorPalette:click@button>apply(_)"
+      },
+      "fingerprint": "c75f7716ca3fe70dd4716cd96421da9ce6f0ae6da6620cc946a0f322c6eb85c4",
+      "check": "toolbar-focus.react.main.editable.applies",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "fda438661cd394d2292454aed6cbca2152512a1f6178199facd8e5c813c000cb",
+      "expected": "v-2378aabee60f1d5aa4c94ca02a55bfab95268e52",
+      "actual": "v-2378aabee60f1d5aa4c94ca02a55bfab95268e52"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/ColorPalette:click@button>apply(_)"
+      },
+      "fingerprint": "c75f7716ca3fe70dd4716cd96421da9ce6f0ae6da6620cc946a0f322c6eb85c4",
+      "check": "toolbar-focus.react.main.editable.last",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "40d6cdb25beadb13de2491abf0234b16ed66eda86aefc89183fe2c6b75f4740d",
+      "expected": "v-3faa230dbf6f55fa50ac413c040cd0976a384e4a",
+      "actual": "v-3faa230dbf6f55fa50ac413c040cd0976a384e4a"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/ColorPalette:click@button>apply(_)"
+      },
+      "fingerprint": "c75f7716ca3fe70dd4716cd96421da9ce6f0ae6da6620cc946a0f322c6eb85c4",
+      "check": "toolbar-focus.react.main.read-only.refused",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "bdd88b0bc2e7f0cd7ec1adb8d44efe80f988aee23efda3c2b4c97b354cfd7fce",
+      "expected": "v-655a2ed85ae1f4a7c651530c9f01dda35f98761b",
+      "actual": "v-655a2ed85ae1f4a7c651530c9f01dda35f98761b"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/ColorPalette:click@button.xlsx-toolbar-swatch>apply(_)"
+      },
+      "fingerprint": "9061389b33c8df9046357f203d40f3aab48acd538790e27c5c681e15b88b095b",
+      "check": "toolbar-focus.react.swatch.editable.applies",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "05ddfeca62413374d941525c7b11801ff130cf881130058f40de25818f6d9df6",
+      "expected": "v-8aabc4a7d8ad89117eec9a7a3db4fcae8c4995c8",
+      "actual": "v-8aabc4a7d8ad89117eec9a7a3db4fcae8c4995c8"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/ColorPalette:click@button.xlsx-toolbar-swatch>apply(_)"
+      },
+      "fingerprint": "9061389b33c8df9046357f203d40f3aab48acd538790e27c5c681e15b88b095b",
+      "check": "toolbar-focus.react.swatch.editable.font",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "c6e4ec51c9139115580819a30630e1e6bf814e62aabc624225bcc5e2828b62f3",
+      "expected": "v-8aabc4a7d8ad89117eec9a7a3db4fcae8c4995c8",
+      "actual": "v-8aabc4a7d8ad89117eec9a7a3db4fcae8c4995c8"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/ColorPalette:click@button.xlsx-toolbar-swatch>apply(_)"
+      },
+      "fingerprint": "9061389b33c8df9046357f203d40f3aab48acd538790e27c5c681e15b88b095b",
+      "check": "toolbar-focus.react.swatch.read-only.closes",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "e9bc73d8fc68ad44b17bde379104f56f3b6111bdf120d78506e620e3c4003c2a",
+      "expected": "v-2673f6d7d5d6467d9324785022c6e8710c24270d",
+      "actual": "v-2673f6d7d5d6467d9324785022c6e8710c24270d"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/ColorPalette:click@button.xlsx-toolbar-swatch>apply(_)"
+      },
+      "fingerprint": "9061389b33c8df9046357f203d40f3aab48acd538790e27c5c681e15b88b095b",
+      "check": "toolbar-focus.react.swatch.read-only.late",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "6aac19f101894948ee4ccf8433a290f73f6dc513e2bfba682cd76a2037915948",
+      "expected": "v-30e1c760935a723cd27788545dbfa5e180ff9cad",
+      "actual": "v-30e1c760935a723cd27788545dbfa5e180ff9cad"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/ColorPalette:click@button.xlsx-toolbar-color-clear>apply(_)"
+      },
+      "fingerprint": "9ddab62714318fad720024dd80c08fe1fc6987ca04514ba50be04febe37f2182",
+      "check": "toolbar-focus.react.clear.editable.fill",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "dda7a416892bd9fb049e1e566783849e898ec7271a36d59e203be32759c5b437",
+      "expected": "v-fb36d429b7f0ee0da955f086f0b66f7cc3a42681",
+      "actual": "v-fb36d429b7f0ee0da955f086f0b66f7cc3a42681"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/ColorPalette:click@button.xlsx-toolbar-color-clear>apply(_)"
+      },
+      "fingerprint": "9ddab62714318fad720024dd80c08fe1fc6987ca04514ba50be04febe37f2182",
+      "check": "toolbar-focus.react.clear.read-only.closes",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "fa36d81f4af8ba90e96d41da16de611a25b5e094d2fe45523ce35c7bd410050d",
+      "expected": "v-2673f6d7d5d6467d9324785022c6e8710c24270d",
+      "actual": "v-2673f6d7d5d6467d9324785022c6e8710c24270d"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/ColorPalette:click@button.xlsx-toolbar-color-clear>apply(_)"
+      },
+      "fingerprint": "9ddab62714318fad720024dd80c08fe1fc6987ca04514ba50be04febe37f2182",
+      "check": "toolbar-focus.react.clear.read-only.late",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "da3271a8858dfd48cd91fd2fdc0f334f2152187ee2a6f0cdbacab9081d076b6a",
+      "expected": "v-30e1c760935a723cd27788545dbfa5e180ff9cad",
+      "actual": "v-30e1c760935a723cd27788545dbfa5e180ff9cad"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/ColorPalette:click@button.xlsx-toolbar-color-apply>inline"
+      },
+      "fingerprint": "36cb3fff77bf6ff3bd89414e4173aa8dbe38a6005f41c95f838cbab1b40e8966",
+      "check": "toolbar-focus.react.hex.editable.applies",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "3a541df9a3bebca9465d07b64976ab7fda2f721184145f622e1fb5c265b0173e",
+      "expected": "v-aeaa7d02aaa8fb83b2d3573c04f917dd9bf98f54",
+      "actual": "v-aeaa7d02aaa8fb83b2d3573c04f917dd9bf98f54"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/ColorPalette:click@button.xlsx-toolbar-color-apply>inline"
+      },
+      "fingerprint": "36cb3fff77bf6ff3bd89414e4173aa8dbe38a6005f41c95f838cbab1b40e8966",
+      "check": "toolbar-focus.react.hex.editable.unfinished",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "c451a3cb2acb09eb5c3c8a1eaff0631dff17453b417981ad181e7b822dfd137d",
+      "expected": "v-e5d8fb53c3b55c7780b27091e5d9f6cf03952902",
+      "actual": "v-e5d8fb53c3b55c7780b27091e5d9f6cf03952902"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/ColorPalette:click@button.xlsx-toolbar-color-apply>inline"
+      },
+      "fingerprint": "36cb3fff77bf6ff3bd89414e4173aa8dbe38a6005f41c95f838cbab1b40e8966",
+      "check": "toolbar-focus.react.hex.read-only.closes",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "24d633b8101733a32df83518d44ddbee4a6bb2360bf2de1ab1bb4a0b92664794",
+      "expected": "v-2673f6d7d5d6467d9324785022c6e8710c24270d",
+      "actual": "v-2673f6d7d5d6467d9324785022c6e8710c24270d"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/ColorPalette:click@button.xlsx-toolbar-color-apply>inline"
+      },
+      "fingerprint": "36cb3fff77bf6ff3bd89414e4173aa8dbe38a6005f41c95f838cbab1b40e8966",
+      "check": "toolbar-focus.react.hex.read-only.late",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "95274951148d962a69bedf349b99984dc46f3e8d14683ad4a8a7adc8bbfa79d6",
+      "expected": "v-30e1c760935a723cd27788545dbfa5e180ff9cad",
+      "actual": "v-30e1c760935a723cd27788545dbfa5e180ff9cad"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/ToolbarList:click@li>pick(_)"
+      },
+      "fingerprint": "dda07766d0c02df502f2b8c8b25546c0d14c3a40eaa9cce66036b7ab2b582385",
+      "check": "toolbar-focus.react.list.editable.applies",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "00a15508460c02112c2df59cad47d98a160fe679b9217d26b9da15237ff9f225",
+      "expected": "v-c1de1fdc7dbb87e9b9491805ef563348bc252d71",
+      "actual": "v-c1de1fdc7dbb87e9b9491805ef563348bc252d71"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/ToolbarList:click@li>pick(_)"
+      },
+      "fingerprint": "dda07766d0c02df502f2b8c8b25546c0d14c3a40eaa9cce66036b7ab2b582385",
+      "check": "toolbar-focus.react.list.editable.draft",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "c43792bfd3cda2ee8f6cf50ec9396b73c08fd20a181b004a66ba28daa7b7ae81",
+      "expected": "v-0c2bf72dc1bb8b0bb075516a6d1622da479c979f",
+      "actual": "v-0c2bf72dc1bb8b0bb075516a6d1622da479c979f"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/ToolbarList:click@li>pick(_)"
+      },
+      "fingerprint": "dda07766d0c02df502f2b8c8b25546c0d14c3a40eaa9cce66036b7ab2b582385",
+      "check": "toolbar-focus.react.list.editable.unreadable",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "a9e31928b2824d01da1d2c6759adee616b84f93aff13170150867798787ac562",
+      "expected": "v-d9873491886ff5e07d11cf25b567c4eb12f16913",
+      "actual": "v-d9873491886ff5e07d11cf25b567c4eb12f16913"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/ToolbarList:click@li>pick(_)"
+      },
+      "fingerprint": "dda07766d0c02df502f2b8c8b25546c0d14c3a40eaa9cce66036b7ab2b582385",
+      "check": "toolbar-focus.react.list.read-only.closes",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "a8de7b82be334cdfb72d53ff147cd603479ddd7065fdd63f70d5746c2a54ee7b",
+      "expected": "v-df4ae8cb65c9587bd5c77993bf23120c7ef021db",
+      "actual": "v-df4ae8cb65c9587bd5c77993bf23120c7ef021db"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/ToolbarList:click@li>pick(_)"
+      },
+      "fingerprint": "dda07766d0c02df502f2b8c8b25546c0d14c3a40eaa9cce66036b7ab2b582385",
+      "check": "toolbar-focus.react.list.read-only.late",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "1486a1544c79f413c655b8eabe4581548c5205b6d84e24cce78e1c745b9db08a",
+      "expected": "v-30e1c760935a723cd27788545dbfa5e180ff9cad",
+      "actual": "v-30e1c760935a723cd27788545dbfa5e180ff9cad"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/MenuItem:click@button.xlsx-toolbar-row>inline"
+      },
+      "fingerprint": "ad32f46922179e6b6bfbb8ec1a25f352e9c950b538a7b7e1f83b0af48ac9ca93",
+      "check": "toolbar-focus.react.menu.editable.clears",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "e74faa34605b86fbfe89b4824291e889b9812a39090fc242d4e990373728175b",
+      "expected": "v-8493fbdfec3f2637d711abb573eb3e2df2606f07",
+      "actual": "v-8493fbdfec3f2637d711abb573eb3e2df2606f07"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/MenuItem:click@button.xlsx-toolbar-row>inline"
+      },
+      "fingerprint": "ad32f46922179e6b6bfbb8ec1a25f352e9c950b538a7b7e1f83b0af48ac9ca93",
+      "check": "toolbar-focus.react.menu.read-only.closes",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "39abda613579b2e4cdcfb083727caf6931866d8d4d1bc809ac6a89e23d5f23cd",
+      "expected": "v-cfcdc64cd463cc9c888004260483caed2569bf24",
+      "actual": "v-cfcdc64cd463cc9c888004260483caed2569bf24"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/MenuItem:click@button.xlsx-toolbar-row>inline"
+      },
+      "fingerprint": "ad32f46922179e6b6bfbb8ec1a25f352e9c950b538a7b7e1f83b0af48ac9ca93",
+      "check": "toolbar-focus.react.menu.read-only.late",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "30eb6019c53d653ad4a16ba5b4a2835f1ef4f11eb2ca53d8501dbd17738bbeaf",
+      "expected": "v-30e1c760935a723cd27788545dbfa5e180ff9cad",
+      "actual": "v-30e1c760935a723cd27788545dbfa5e180ff9cad"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/MoreFormatsItem:click@button.xlsx-toolbar-list-more>inline"
+      },
+      "fingerprint": "60bdfa1356ba314fdaddc96f34b44b467673ffeda916a970dd04cb1df34ee1a9",
+      "check": "toolbar-focus.react.more.editable.mouse",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "a59fae224d940c52c8a6d7472067df63718212c873efaef5ef490e1e38095117",
+      "expected": "v-2c9e3a1420024b00ec945ed6c77907413cc6e1e8",
+      "actual": "v-2c9e3a1420024b00ec945ed6c77907413cc6e1e8"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/MoreFormatsItem:click@button.xlsx-toolbar-list-more>inline"
+      },
+      "fingerprint": "60bdfa1356ba314fdaddc96f34b44b467673ffeda916a970dd04cb1df34ee1a9",
+      "check": "toolbar-focus.react.more.editable.keyboard",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "fb0ff3ead26f62e3f2a53f4a7a3131812465539e61f7c4149fe4f75fc6bea0ea",
+      "expected": "v-fe31724397e680e555d147e1a4de12c47422f645",
+      "actual": "v-fe31724397e680e555d147e1a4de12c47422f645"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/MoreFormatsItem:click@button.xlsx-toolbar-list-more>inline"
+      },
+      "fingerprint": "60bdfa1356ba314fdaddc96f34b44b467673ffeda916a970dd04cb1df34ee1a9",
+      "check": "toolbar-focus.react.more.editable.unreadable",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "4ff7fc7feae426a1af66b2440a2ae0574a6b3cfddaa85fb10a5ef0838c222678",
+      "expected": "v-4003736bf2e365e28d2cc949c018a6c5068354fa",
+      "actual": "v-4003736bf2e365e28d2cc949c018a6c5068354fa"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/MoreFormatsItem:click@button.xlsx-toolbar-list-more>inline"
+      },
+      "fingerprint": "60bdfa1356ba314fdaddc96f34b44b467673ffeda916a970dd04cb1df34ee1a9",
+      "check": "toolbar-focus.react.more.read-only.closes",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "7f65c63dbbe4d0bedc274f54adc723d61e1b53c0f417968373ef5e61a12c4e5c",
+      "expected": "v-df4ae8cb65c9587bd5c77993bf23120c7ef021db",
+      "actual": "v-df4ae8cb65c9587bd5c77993bf23120c7ef021db"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/MoreFormatsItem:click@button.xlsx-toolbar-list-more>inline"
+      },
+      "fingerprint": "60bdfa1356ba314fdaddc96f34b44b467673ffeda916a970dd04cb1df34ee1a9",
+      "check": "toolbar-focus.react.more.read-only.late",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "522bf61cdf72cb41c669be359455eda7124e145cfe2dddfd14c62cea729d2bc8",
+      "expected": "v-30e1c760935a723cd27788545dbfa5e180ff9cad",
+      "actual": "v-30e1c760935a723cd27788545dbfa5e180ff9cad"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/NumberFormatDialogButton:click@button>inline"
+      },
+      "fingerprint": "f66ee757178a942c4cb285427c5510053c69cf5d42e739edc47bfc9806f5cd43",
+      "check": "toolbar-focus.react.opener.editable.mouse",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "ad26eec8bcb56bbf1917cd9c95f93c1c9f2e4939a3cb8f41bb0afd068593a14d",
+      "expected": "v-b21cfc366178920f8f9852167d05b1bba5f9337b",
+      "actual": "v-b21cfc366178920f8f9852167d05b1bba5f9337b"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/NumberFormatDialogButton:click@button>inline"
+      },
+      "fingerprint": "f66ee757178a942c4cb285427c5510053c69cf5d42e739edc47bfc9806f5cd43",
+      "check": "toolbar-focus.react.opener.editable.keyboard",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "beff1e69f41615d72972a157b7db247267d789623915ff8b50ea1f83c3ce0a2b",
+      "expected": "v-a7116091b2f1c3741a6c74e7676f033975bf744f",
+      "actual": "v-a7116091b2f1c3741a6c74e7676f033975bf744f"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/NumberFormatDialogButton:click@button>inline"
+      },
+      "fingerprint": "f66ee757178a942c4cb285427c5510053c69cf5d42e739edc47bfc9806f5cd43",
+      "check": "toolbar-focus.react.opener.read-only.refused",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "64135ad347a7d6b7b1a4e296c3af77b460149bb46dc97abf0e993bf837f59507",
+      "expected": "v-4fef2d846125276686023f8595b91ea2a9f96ce1",
+      "actual": "v-4fef2d846125276686023f8595b91ea2a9f96ce1"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/listenForPopupEscape:Escape>listenForPopupEscape.options.close(_)"
+      },
+      "fingerprint": "b28879f7cd9804f4c20d833e2e2abac26b7f8a6c4bcfb1f79417594ffae13887",
+      "check": "toolbar-focus.react.escape.editable.nested",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "e2dadfc4c18f2bd21268fab858fd7ba21d8eeb9798b1eb0c5d720414ce1537d8",
+      "expected": "v-6cc72793991a279193c56de1b4e98a78b5bbb72e",
+      "actual": "v-6cc72793991a279193c56de1b4e98a78b5bbb72e"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/listenForPopupEscape:Escape>listenForPopupEscape.options.close(_)"
+      },
+      "fingerprint": "b28879f7cd9804f4c20d833e2e2abac26b7f8a6c4bcfb1f79417594ffae13887",
+      "check": "toolbar-focus.react.escape.editable.draft",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "72704083d56ef3f8a89df09bf142fef3e6fee5b9bbe855aff1a060e128302b09",
+      "expected": "v-1484ba7a77a125c50a589078ea4bb3d003650006",
+      "actual": "v-1484ba7a77a125c50a589078ea4bb3d003650006"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/listenForPopupEscape:Escape>listenForPopupEscape.options.close(_)"
+      },
+      "fingerprint": "b28879f7cd9804f4c20d833e2e2abac26b7f8a6c4bcfb1f79417594ffae13887",
+      "check": "toolbar-focus.react.escape.editable.dialog",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "396e15db3b5fe647610f792b397f61bd7cbb01992742533bba7c318a59102797",
+      "expected": "v-43a774dbaf763a117de981f64e6dc38aaf44c72f",
+      "actual": "v-43a774dbaf763a117de981f64e6dc38aaf44c72f"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/listenForPopupEscape:Escape>listenForPopupEscape.options.close(_)"
+      },
+      "fingerprint": "b28879f7cd9804f4c20d833e2e2abac26b7f8a6c4bcfb1f79417594ffae13887",
+      "check": "toolbar-focus.react.escape.read-only.view",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "b144547f384b2797e9a1099585dbc8e69bc0e7b70076bafc31390b28b7cdd2a4",
+      "expected": "v-9a070334b4f8991e716904ee832d204ba9650f6c",
+      "actual": "v-9a070334b4f8991e716904ee832d204ba9650f6c"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:core/listenForOutsidePress:pointerdown@doc?capture>onPointerDown"
+      },
+      "fingerprint": "cf8ce5829a42c5c3dc51442db36ea38c1e8c9bb1d8067770eb8ec2fa3521553b",
+      "check": "toolbar-focus.react.outside.editable.grid",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "b5ac140bc11573880e81eb6d3e9d15c84b733ca28499dc859d44faaa2a16779f",
+      "expected": "v-a96e5fcd451f3740d7944c1504d8e14d85ce48cf",
+      "actual": "v-a96e5fcd451f3740d7944c1504d8e14d85ce48cf"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:core/listenForOutsidePress:pointerdown@doc?capture>onPointerDown"
+      },
+      "fingerprint": "cf8ce5829a42c5c3dc51442db36ea38c1e8c9bb1d8067770eb8ec2fa3521553b",
+      "check": "toolbar-focus.react.outside.editable.dialog",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "89a24a46aee082fb53fe471cb44d04e34ab742aecbbdcfd07e99c76d22d7a44e",
+      "expected": "v-77fc052701bea67e298998af5591855b54a31243",
+      "actual": "v-77fc052701bea67e298998af5591855b54a31243"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:core/listenForOutsidePress:pointerdown@doc?capture>onPointerDown"
+      },
+      "fingerprint": "cf8ce5829a42c5c3dc51442db36ea38c1e8c9bb1d8067770eb8ec2fa3521553b",
+      "check": "toolbar-focus.react.outside.editable.host-modal",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "a3d77aacb82e5426d6bfe7bb49ec5b1427820237b5e471fa838d5f1dc338e984",
+      "expected": "v-d9384c46ee2f2f826e61fabab89368ebdc3ce55c",
+      "actual": "v-d9384c46ee2f2f826e61fabab89368ebdc3ce55c"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:core/listenForOutsidePress:pointerdown@doc?capture>onPointerDown"
+      },
+      "fingerprint": "cf8ce5829a42c5c3dc51442db36ea38c1e8c9bb1d8067770eb8ec2fa3521553b",
+      "check": "toolbar-focus.react.outside.read-only.view",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "72df8a4d6a65142f0e74b1b13e36a0562f2c20350445603d22fdda1ba31e9402",
+      "expected": "v-ccfce3cd8e64e119d4a54acf55c45673b10081c5",
+      "actual": "v-ccfce3cd8e64e119d4a54acf55c45673b10081c5"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:react/useDropdownClose:useEffect@cleanup>inline"
+      },
+      "fingerprint": "21ca548dee0f0786d319630a2bb473d0db99c203e8e8d5bd71bfd8b11bea5a54",
+      "check": "toolbar-focus.react.popup.active.listens",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "05cbe2fb65332a9cbc24573d9b70d12a89f9938063ee6e6b9babae62002b2cec",
+      "expected": "v-670131920cfad3509e5f88259278a8311f364898",
+      "actual": "v-670131920cfad3509e5f88259278a8311f364898"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:react/useDropdownClose:useEffect@cleanup>inline"
+      },
+      "fingerprint": "21ca548dee0f0786d319630a2bb473d0db99c203e8e8d5bd71bfd8b11bea5a54",
+      "check": "toolbar-focus.react.popup.active.nested",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "8a65c67d97712d790a8406d8be56fe581064e75e2720f4a8e56d27b3f583f80e",
+      "expected": "v-1a3cdef480f13a4da02f26d46a340300397251b0",
+      "actual": "v-1a3cdef480f13a4da02f26d46a340300397251b0"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:react/useDropdownClose:useEffect@cleanup>inline"
+      },
+      "fingerprint": "21ca548dee0f0786d319630a2bb473d0db99c203e8e8d5bd71bfd8b11bea5a54",
+      "check": "toolbar-focus.react.popup.disposed.stops",
+      "adapter": "react",
+      "state": "disposed",
+      "inputDigest": "1af27e9ceded3446983c3b8929c38f14dddc4f56fc894f9b91a511895739020b",
+      "expected": "v-453fb75906bddb1151205fe53c261687e9620a0e",
+      "actual": "v-453fb75906bddb1151205fe53c261687e9620a0e"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:react/useDropdownClose:useEffect@cleanup>inline"
+      },
+      "fingerprint": "21ca548dee0f0786d319630a2bb473d0db99c203e8e8d5bd71bfd8b11bea5a54",
+      "check": "toolbar-focus.react.popup.disposed.unmounted",
+      "adapter": "react",
+      "state": "disposed",
+      "inputDigest": "a36eb60b62463abb0f1685245bf0fb9647d847a7e7685d2e9b7021b05fb93cb3",
+      "expected": "v-14c774332313a2116d50f5bbfbfed5e2f28d9c09",
+      "actual": "v-14c774332313a2116d50f5bbfbfed5e2f28d9c09"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:react/DialogFrame:useLayoutEffect@cleanup>inline"
+      },
+      "fingerprint": "292f3df8eccbe7f48dc2d87f48ed7fd493075cd6ca869b1a326066d68a695567",
+      "check": "toolbar-focus.react.frame.active.holds",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "9a45ebf4a0648f6dfc61348525c32703680f2add4704c94c32cf803ae11c191b",
+      "expected": "v-9e29baff68698645ae76554637b1cf30e636c0af",
+      "actual": "v-9e29baff68698645ae76554637b1cf30e636c0af"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:react/DialogFrame:useLayoutEffect@cleanup>inline"
+      },
+      "fingerprint": "292f3df8eccbe7f48dc2d87f48ed7fd493075cd6ca869b1a326066d68a695567",
+      "check": "toolbar-focus.react.frame.disposed.cancel",
+      "adapter": "react",
+      "state": "disposed",
+      "inputDigest": "683f759a7ccc342c1f8b0dd1c9772178f88e7a4567f4681c806bd08e8cf2e633",
+      "expected": "v-31e89429d12a0e8e5971416b9934f3110ad73e05",
+      "actual": "v-31e89429d12a0e8e5971416b9934f3110ad73e05"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:react/DialogFrame:useLayoutEffect@cleanup>inline"
+      },
+      "fingerprint": "292f3df8eccbe7f48dc2d87f48ed7fd493075cd6ca869b1a326066d68a695567",
+      "check": "toolbar-focus.react.frame.disposed.apply",
+      "adapter": "react",
+      "state": "disposed",
+      "inputDigest": "2b76bc973e28b5cf11f3d05b100e71b3884ee16764b745e50af4a08e0dc147b5",
+      "expected": "v-a8c7cff41dc475bafe3b9ee64e9d6f638ef39049",
+      "actual": "v-a8c7cff41dc475bafe3b9ee64e9d6f638ef39049"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:editor.toolbarCommandState:1"
+      },
+      "fingerprint": "56cd5fc33f12c4793b6541d1f7fb2a33a7748df5b13a05b211f014988d55420c",
+      "check": "toolbar-focus.react.current.active.view",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "6b6a36528f3f276f48e6250cd97ce699b561579e0db79b9123bc8af66e5fd798",
+      "expected": "v-801cd923eaa27c7202c5392a98fdc7b211f86a55",
+      "actual": "v-801cd923eaa27c7202c5392a98fdc7b211f86a55"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:editor.toolbarCommandState:1"
+      },
+      "fingerprint": "56cd5fc33f12c4793b6541d1f7fb2a33a7748df5b13a05b211f014988d55420c",
+      "check": "toolbar-focus.react.current.inactive.closed",
+      "adapter": "react",
+      "state": "inactive",
+      "inputDigest": "2ce7d90eae49914d6752e922ba1a2602d10ede8d72902736d1d25f7838a5746e",
+      "expected": "v-caf161822d3b0463e2d7804a8dcb9c8419a2e0d8",
+      "actual": "v-caf161822d3b0463e2d7804a8dcb9c8419a2e0d8"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:editor.toolbarCommandState:2"
+      },
+      "fingerprint": "4e320673485cff388fcd0db19121236ea84094cbb3beb3a49c9f1eab5231eea0",
+      "check": "toolbar-focus.react.apply.active.steps",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "a572b5efbd43e54b3f47e036806ffc64045f04f2809678d551e9bfda9d9b37bb",
+      "expected": "v-2126d7bd97330f0c36907feba2c33d0189717e85",
+      "actual": "v-2126d7bd97330f0c36907feba2c33d0189717e85"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:editor.toolbarCommandState:2"
+      },
+      "fingerprint": "4e320673485cff388fcd0db19121236ea84094cbb3beb3a49c9f1eab5231eea0",
+      "check": "toolbar-focus.react.apply.inactive.closed",
+      "adapter": "react",
+      "state": "inactive",
+      "inputDigest": "ebb09a601221906f15396574585c0b4eb14ce290923bcb55e303f4b108436719",
+      "expected": "v-60851b4a324afce0fa2f018a2ea89639d19a422d",
+      "actual": "v-60851b4a324afce0fa2f018a2ea89639d19a422d"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialogHost:editor.toolbarCommandState:1"
+      },
+      "fingerprint": "8c86230c65aa059dc6b06c5afcc30a20140f3213f97a4de2f998881220aa9275",
+      "check": "toolbar-focus.react.start.active.late",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "fd3cc6de9e337087063678b65ba674fd29453371535dd81305069937ba804e9b",
+      "expected": "v-b8e1161e5520fd46dc4865635e0ec0b8a054e868",
+      "actual": "v-b8e1161e5520fd46dc4865635e0ec0b8a054e868"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/react/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialogHost:editor.toolbarCommandState:1"
+      },
+      "fingerprint": "8c86230c65aa059dc6b06c5afcc30a20140f3213f97a4de2f998881220aa9275",
+      "check": "toolbar-focus.react.start.inactive.closed",
+      "adapter": "react",
+      "state": "inactive",
+      "inputDigest": "dfa5f99ecee261d2aad894f256095b10a638e137e20ec0e3abafbbdd12ef5d0c",
+      "expected": "v-c1542d3fd89228975867862122db8d14aab26ad9",
+      "actual": "v-c1542d3fd89228975867862122db8d14aab26ad9"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/ToolbarButton:click@props>inline"
+      },
+      "fingerprint": "00e467f675eaa7e77b201f75212e239414e9a2aa1c8b91176c14b584404b4739",
+      "check": "toolbar-focus.vue.button.editable.stays",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "dc689c61e38be329f5701c68441dd6f2220df9820145e903870322d7a2631614",
+      "expected": "v-29c616d2d3c5fa007c19ae8ddbc8b23f02813dea",
+      "actual": "v-29c616d2d3c5fa007c19ae8ddbc8b23f02813dea"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/ToolbarButton:click@props>inline"
+      },
+      "fingerprint": "00e467f675eaa7e77b201f75212e239414e9a2aa1c8b91176c14b584404b4739",
+      "check": "toolbar-focus.vue.button.editable.types",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "127864a841260c4d74588a69f14516773723665e86ed9ec91df1c0de19145e40",
+      "expected": "v-257334377c5db499b9c1656210b1e873a4782383",
+      "actual": "v-257334377c5db499b9c1656210b1e873a4782383"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/ToolbarButton:click@props>inline"
+      },
+      "fingerprint": "00e467f675eaa7e77b201f75212e239414e9a2aa1c8b91176c14b584404b4739",
+      "check": "toolbar-focus.vue.button.read-only.refused",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "3b85990c1c0e2ed16351801360c7d4e0b3f5f1edad4d597c5886b537c4a06107",
+      "expected": "v-1335968f12b9f60794692432d52520b4dcaaac45",
+      "actual": "v-1335968f12b9f60794692432d52520b4dcaaac45"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/ToolbarButton:click@props>inline"
+      },
+      "fingerprint": "00e467f675eaa7e77b201f75212e239414e9a2aa1c8b91176c14b584404b4739",
+      "check": "toolbar-focus.vue.button.read-only.zooms",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "83984f60fbe4a3cef4fecf9ac97015fcd94a79c29b824c290838afd0b539a8aa",
+      "expected": "v-e120073110328b7179590e6fee9e2048a5f397f8",
+      "actual": "v-e120073110328b7179590e6fee9e2048a5f397f8"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/ColorPalette:click@button>apply(_)"
+      },
+      "fingerprint": "901a82fcadc72e0f74833c83b819647f414776e8e6118b0e42dd3ab075d71efe",
+      "check": "toolbar-focus.vue.main.editable.applies",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "0fef12bb76f884a70c2d89c298c01c18a45dc212045eb20cb895732c018733b2",
+      "expected": "v-2378aabee60f1d5aa4c94ca02a55bfab95268e52",
+      "actual": "v-2378aabee60f1d5aa4c94ca02a55bfab95268e52"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/ColorPalette:click@button>apply(_)"
+      },
+      "fingerprint": "901a82fcadc72e0f74833c83b819647f414776e8e6118b0e42dd3ab075d71efe",
+      "check": "toolbar-focus.vue.main.editable.last",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "49cc5cc3b60e403d59616451bef0471859c942c5dc301cab5b00fbfb37887f3d",
+      "expected": "v-3faa230dbf6f55fa50ac413c040cd0976a384e4a",
+      "actual": "v-3faa230dbf6f55fa50ac413c040cd0976a384e4a"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/ColorPalette:click@button>apply(_)"
+      },
+      "fingerprint": "901a82fcadc72e0f74833c83b819647f414776e8e6118b0e42dd3ab075d71efe",
+      "check": "toolbar-focus.vue.main.read-only.refused",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "0755fd92ad344b3dd166fd78d6a2a73d64c9586840ee541ae38280e0a1c4e650",
+      "expected": "v-655a2ed85ae1f4a7c651530c9f01dda35f98761b",
+      "actual": "v-655a2ed85ae1f4a7c651530c9f01dda35f98761b"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/ColorPalette:click@button.xlsx-toolbar-swatch>apply(_)"
+      },
+      "fingerprint": "16cde3cee8bf096f6132c72e7f8eb09cd98a468217744bbb4c6fec999b596701",
+      "check": "toolbar-focus.vue.swatch.editable.applies",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "bb0c3031ad19640229a027e849c93566429cc8fabeb27b51c32686e1ff21aa5c",
+      "expected": "v-8aabc4a7d8ad89117eec9a7a3db4fcae8c4995c8",
+      "actual": "v-8aabc4a7d8ad89117eec9a7a3db4fcae8c4995c8"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/ColorPalette:click@button.xlsx-toolbar-swatch>apply(_)"
+      },
+      "fingerprint": "16cde3cee8bf096f6132c72e7f8eb09cd98a468217744bbb4c6fec999b596701",
+      "check": "toolbar-focus.vue.swatch.editable.font",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "26265ddc222e85455f1f4d8fe924e81196c54ed8a2bb6e6c8b197d1d0caf1164",
+      "expected": "v-8aabc4a7d8ad89117eec9a7a3db4fcae8c4995c8",
+      "actual": "v-8aabc4a7d8ad89117eec9a7a3db4fcae8c4995c8"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/ColorPalette:click@button.xlsx-toolbar-swatch>apply(_)"
+      },
+      "fingerprint": "16cde3cee8bf096f6132c72e7f8eb09cd98a468217744bbb4c6fec999b596701",
+      "check": "toolbar-focus.vue.swatch.read-only.closes",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "455cc386691577ddeb1e7609e531a5d22cd858a13c9c6518435d744ae789d945",
+      "expected": "v-2673f6d7d5d6467d9324785022c6e8710c24270d",
+      "actual": "v-2673f6d7d5d6467d9324785022c6e8710c24270d"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/ColorPalette:click@button.xlsx-toolbar-swatch>apply(_)"
+      },
+      "fingerprint": "16cde3cee8bf096f6132c72e7f8eb09cd98a468217744bbb4c6fec999b596701",
+      "check": "toolbar-focus.vue.swatch.read-only.late",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "3c26414189afe97ee6e8ac9ea067a108697d98a30c7337adf1f1683d74f905e9",
+      "expected": "v-30e1c760935a723cd27788545dbfa5e180ff9cad",
+      "actual": "v-30e1c760935a723cd27788545dbfa5e180ff9cad"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/ColorPalette:click@button.xlsx-toolbar-color-clear>apply(_)"
+      },
+      "fingerprint": "71a7ee0bcfca203ddf64d0df509bfa75455bf5965f1edba315cdc9b1801aae13",
+      "check": "toolbar-focus.vue.clear.editable.fill",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "96cae3cfe8cd558bd5b8add550a71fc5d7daddf9c3c9721d7e248d590b1f709a",
+      "expected": "v-fb36d429b7f0ee0da955f086f0b66f7cc3a42681",
+      "actual": "v-fb36d429b7f0ee0da955f086f0b66f7cc3a42681"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/ColorPalette:click@button.xlsx-toolbar-color-clear>apply(_)"
+      },
+      "fingerprint": "71a7ee0bcfca203ddf64d0df509bfa75455bf5965f1edba315cdc9b1801aae13",
+      "check": "toolbar-focus.vue.clear.read-only.closes",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "fa54f8d2236b46d39ebde21039e4058e97e436e5cd214800a91cfc397e731877",
+      "expected": "v-2673f6d7d5d6467d9324785022c6e8710c24270d",
+      "actual": "v-2673f6d7d5d6467d9324785022c6e8710c24270d"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/ColorPalette:click@button.xlsx-toolbar-color-clear>apply(_)"
+      },
+      "fingerprint": "71a7ee0bcfca203ddf64d0df509bfa75455bf5965f1edba315cdc9b1801aae13",
+      "check": "toolbar-focus.vue.clear.read-only.late",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "f49554cfb8b695e92aa37df023dee14451d5cc7aa70d2cc1296c6e5d9044528b",
+      "expected": "v-30e1c760935a723cd27788545dbfa5e180ff9cad",
+      "actual": "v-30e1c760935a723cd27788545dbfa5e180ff9cad"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/ColorPalette:click@button.xlsx-toolbar-color-apply>inline"
+      },
+      "fingerprint": "befeee1a94b8c1c55df1eb6368882d13258ff52b9bd81d7b6aed8e7f8a5b845a",
+      "check": "toolbar-focus.vue.hex.editable.applies",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "ccf1f3f312a1bed0c5c7eefdf2e555cccfd6fad673718438899286bd1f5514f1",
+      "expected": "v-aeaa7d02aaa8fb83b2d3573c04f917dd9bf98f54",
+      "actual": "v-aeaa7d02aaa8fb83b2d3573c04f917dd9bf98f54"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/ColorPalette:click@button.xlsx-toolbar-color-apply>inline"
+      },
+      "fingerprint": "befeee1a94b8c1c55df1eb6368882d13258ff52b9bd81d7b6aed8e7f8a5b845a",
+      "check": "toolbar-focus.vue.hex.editable.unfinished",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "e65bc6ac20e77061b2dc3b0a433bb11b576c62339ed3e04e694863b8d0eb4206",
+      "expected": "v-e5d8fb53c3b55c7780b27091e5d9f6cf03952902",
+      "actual": "v-e5d8fb53c3b55c7780b27091e5d9f6cf03952902"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/ColorPalette:click@button.xlsx-toolbar-color-apply>inline"
+      },
+      "fingerprint": "befeee1a94b8c1c55df1eb6368882d13258ff52b9bd81d7b6aed8e7f8a5b845a",
+      "check": "toolbar-focus.vue.hex.read-only.closes",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "f7d9baf7cdc6176c301d004b3aabb729fc02eeb43522dc37f34ca4bdcf372c8f",
+      "expected": "v-2673f6d7d5d6467d9324785022c6e8710c24270d",
+      "actual": "v-2673f6d7d5d6467d9324785022c6e8710c24270d"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/ColorPalette:click@button.xlsx-toolbar-color-apply>inline"
+      },
+      "fingerprint": "befeee1a94b8c1c55df1eb6368882d13258ff52b9bd81d7b6aed8e7f8a5b845a",
+      "check": "toolbar-focus.vue.hex.read-only.late",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "5d23cedb007d3b98496037f3b71cf94bdc8d1639036e9ea212246c25c7b33bb9",
+      "expected": "v-30e1c760935a723cd27788545dbfa5e180ff9cad",
+      "actual": "v-30e1c760935a723cd27788545dbfa5e180ff9cad"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/ToolbarList:click@li>pick(_)"
+      },
+      "fingerprint": "40552796714c220aef9e2e856f268684390526714bb7ad4a580b16e79fe08a99",
+      "check": "toolbar-focus.vue.list.editable.applies",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "5dbd936c6cc6d8017e754e295b79b252eef63cae830354c8a2d68f0d9d454b4b",
+      "expected": "v-c1de1fdc7dbb87e9b9491805ef563348bc252d71",
+      "actual": "v-c1de1fdc7dbb87e9b9491805ef563348bc252d71"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/ToolbarList:click@li>pick(_)"
+      },
+      "fingerprint": "40552796714c220aef9e2e856f268684390526714bb7ad4a580b16e79fe08a99",
+      "check": "toolbar-focus.vue.list.editable.draft",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "b648edf76d50a0cc9a2252b98a57b41f832b658834f083900c970028ed0c762a",
+      "expected": "v-0c2bf72dc1bb8b0bb075516a6d1622da479c979f",
+      "actual": "v-0c2bf72dc1bb8b0bb075516a6d1622da479c979f"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/ToolbarList:click@li>pick(_)"
+      },
+      "fingerprint": "40552796714c220aef9e2e856f268684390526714bb7ad4a580b16e79fe08a99",
+      "check": "toolbar-focus.vue.list.editable.unreadable",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "9fe1ebce4933066aa6d46bdab0d4d9eccba9194dd40d76a80b346258703dba40",
+      "expected": "v-d9873491886ff5e07d11cf25b567c4eb12f16913",
+      "actual": "v-d9873491886ff5e07d11cf25b567c4eb12f16913"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/ToolbarList:click@li>pick(_)"
+      },
+      "fingerprint": "40552796714c220aef9e2e856f268684390526714bb7ad4a580b16e79fe08a99",
+      "check": "toolbar-focus.vue.list.read-only.closes",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "502edb61036cfde39bfa9d130f5f13127dfc1f34b52fbc34ab100c3bc9dcb1a6",
+      "expected": "v-df4ae8cb65c9587bd5c77993bf23120c7ef021db",
+      "actual": "v-df4ae8cb65c9587bd5c77993bf23120c7ef021db"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/ToolbarList:click@li>pick(_)"
+      },
+      "fingerprint": "40552796714c220aef9e2e856f268684390526714bb7ad4a580b16e79fe08a99",
+      "check": "toolbar-focus.vue.list.read-only.late",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "dd11f5c26418abe00660bc872b0b54533530da9c57668a0661304e643f9ff634",
+      "expected": "v-30e1c760935a723cd27788545dbfa5e180ff9cad",
+      "actual": "v-30e1c760935a723cd27788545dbfa5e180ff9cad"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/MenuItem:click@button.xlsx-toolbar-row>inline"
+      },
+      "fingerprint": "6bb7c915c89a477345cd1670c63970eeb99ee01022967e1448e70bf19a961603",
+      "check": "toolbar-focus.vue.menu.editable.clears",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "fd177612c7d9f24712356ff0226bb511bd3ce44b745ed8b745fc5c614575f2ef",
+      "expected": "v-8493fbdfec3f2637d711abb573eb3e2df2606f07",
+      "actual": "v-8493fbdfec3f2637d711abb573eb3e2df2606f07"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/MenuItem:click@button.xlsx-toolbar-row>inline"
+      },
+      "fingerprint": "6bb7c915c89a477345cd1670c63970eeb99ee01022967e1448e70bf19a961603",
+      "check": "toolbar-focus.vue.menu.read-only.closes",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "5093a7b310accc9407b6ca5c8c757375f0d62583f5a2e5223ff42632c6599b0d",
+      "expected": "v-cfcdc64cd463cc9c888004260483caed2569bf24",
+      "actual": "v-cfcdc64cd463cc9c888004260483caed2569bf24"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/MenuItem:click@button.xlsx-toolbar-row>inline"
+      },
+      "fingerprint": "6bb7c915c89a477345cd1670c63970eeb99ee01022967e1448e70bf19a961603",
+      "check": "toolbar-focus.vue.menu.read-only.late",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "0be31f7e4581de5624f96d9484a4b613b2418d8a8b7074b1f698107d717cdf11",
+      "expected": "v-30e1c760935a723cd27788545dbfa5e180ff9cad",
+      "actual": "v-30e1c760935a723cd27788545dbfa5e180ff9cad"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/MoreFormatsItem:click@button.xlsx-toolbar-list-more>inline"
+      },
+      "fingerprint": "a37273d618b397cab2c76ad48959716dc3745a351a2a3d6be0f824e92bf78bdf",
+      "check": "toolbar-focus.vue.more.editable.mouse",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "4bb4d61801a51f8cac382ed3e0cd80ea52dff54ce575b65f80739aa132bda8bc",
+      "expected": "v-2c9e3a1420024b00ec945ed6c77907413cc6e1e8",
+      "actual": "v-2c9e3a1420024b00ec945ed6c77907413cc6e1e8"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/MoreFormatsItem:click@button.xlsx-toolbar-list-more>inline"
+      },
+      "fingerprint": "a37273d618b397cab2c76ad48959716dc3745a351a2a3d6be0f824e92bf78bdf",
+      "check": "toolbar-focus.vue.more.editable.keyboard",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "ac39c02d06a744b6a8c94900c6d0a642d259e73d070b23ffe5c06450daf8a69a",
+      "expected": "v-fe31724397e680e555d147e1a4de12c47422f645",
+      "actual": "v-fe31724397e680e555d147e1a4de12c47422f645"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/MoreFormatsItem:click@button.xlsx-toolbar-list-more>inline"
+      },
+      "fingerprint": "a37273d618b397cab2c76ad48959716dc3745a351a2a3d6be0f824e92bf78bdf",
+      "check": "toolbar-focus.vue.more.editable.unreadable",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "1e67fd194b1db5b479809740d64f1a02be5c0fd11c37a2e78a9b9e4c2d2c931f",
+      "expected": "v-4003736bf2e365e28d2cc949c018a6c5068354fa",
+      "actual": "v-4003736bf2e365e28d2cc949c018a6c5068354fa"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/MoreFormatsItem:click@button.xlsx-toolbar-list-more>inline"
+      },
+      "fingerprint": "a37273d618b397cab2c76ad48959716dc3745a351a2a3d6be0f824e92bf78bdf",
+      "check": "toolbar-focus.vue.more.read-only.closes",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "d56b6c07ff50f16f3e434908ec6364692fedc1eb26f76b9e3b3f6484f0fec4ce",
+      "expected": "v-df4ae8cb65c9587bd5c77993bf23120c7ef021db",
+      "actual": "v-df4ae8cb65c9587bd5c77993bf23120c7ef021db"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/MoreFormatsItem:click@button.xlsx-toolbar-list-more>inline"
+      },
+      "fingerprint": "a37273d618b397cab2c76ad48959716dc3745a351a2a3d6be0f824e92bf78bdf",
+      "check": "toolbar-focus.vue.more.read-only.late",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "0fdec6a4625ba88704f56a55e8011beaf10f7d4f7c94943fefea667cae29c2ae",
+      "expected": "v-30e1c760935a723cd27788545dbfa5e180ff9cad",
+      "actual": "v-30e1c760935a723cd27788545dbfa5e180ff9cad"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/NumberFormatDialogButton:click@button>inline"
+      },
+      "fingerprint": "db7c8f5d7196ef1a80cce19c682c58283f1017f710ec57f43db8d106707e4180",
+      "check": "toolbar-focus.vue.opener.editable.mouse",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "162337f9a6fc612708c882b9706a29ad552b3e4fa5d50107955778065a1d3128",
+      "expected": "v-b21cfc366178920f8f9852167d05b1bba5f9337b",
+      "actual": "v-b21cfc366178920f8f9852167d05b1bba5f9337b"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/NumberFormatDialogButton:click@button>inline"
+      },
+      "fingerprint": "db7c8f5d7196ef1a80cce19c682c58283f1017f710ec57f43db8d106707e4180",
+      "check": "toolbar-focus.vue.opener.editable.keyboard",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "581a72efd2e552a3343b5326bff6d20f7d6c73d45871177f655a1d1bf6c071d6",
+      "expected": "v-a7116091b2f1c3741a6c74e7676f033975bf744f",
+      "actual": "v-a7116091b2f1c3741a6c74e7676f033975bf744f"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/NumberFormatDialogButton:click@button>inline"
+      },
+      "fingerprint": "db7c8f5d7196ef1a80cce19c682c58283f1017f710ec57f43db8d106707e4180",
+      "check": "toolbar-focus.vue.opener.read-only.refused",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "26dc70f95ee29c049c69403300c0c8609fc2717f3e13584aedb5513cd25fd925",
+      "expected": "v-4fef2d846125276686023f8595b91ea2a9f96ce1",
+      "actual": "v-4fef2d846125276686023f8595b91ea2a9f96ce1"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/listenForPopupEscape:Escape>listenForPopupEscape.options.close(_)"
+      },
+      "fingerprint": "b28879f7cd9804f4c20d833e2e2abac26b7f8a6c4bcfb1f79417594ffae13887",
+      "check": "toolbar-focus.vue.escape.editable.nested",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "a67fd260a565acc6c6974551593fa7b1b8bd5ccc845bc559e48d7f826cba468c",
+      "expected": "v-6cc72793991a279193c56de1b4e98a78b5bbb72e",
+      "actual": "v-6cc72793991a279193c56de1b4e98a78b5bbb72e"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/listenForPopupEscape:Escape>listenForPopupEscape.options.close(_)"
+      },
+      "fingerprint": "b28879f7cd9804f4c20d833e2e2abac26b7f8a6c4bcfb1f79417594ffae13887",
+      "check": "toolbar-focus.vue.escape.editable.draft",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "7749184c56864a1dfd740dcd58b4b5f17365b40afd579601d47e41e4ca0ce70e",
+      "expected": "v-1484ba7a77a125c50a589078ea4bb3d003650006",
+      "actual": "v-1484ba7a77a125c50a589078ea4bb3d003650006"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/listenForPopupEscape:Escape>listenForPopupEscape.options.close(_)"
+      },
+      "fingerprint": "b28879f7cd9804f4c20d833e2e2abac26b7f8a6c4bcfb1f79417594ffae13887",
+      "check": "toolbar-focus.vue.escape.editable.dialog",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "569a81c8d8aa98a923510e9e91793eeec9e64f5e5ee5675cdd3f8e19320128d5",
+      "expected": "v-43a774dbaf763a117de981f64e6dc38aaf44c72f",
+      "actual": "v-43a774dbaf763a117de981f64e6dc38aaf44c72f"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/listenForPopupEscape:Escape>listenForPopupEscape.options.close(_)"
+      },
+      "fingerprint": "b28879f7cd9804f4c20d833e2e2abac26b7f8a6c4bcfb1f79417594ffae13887",
+      "check": "toolbar-focus.vue.escape.read-only.view",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "0d4516aaa0358c38c8f75860ca201cf3775249d39c282eb7bb843232c1212a93",
+      "expected": "v-9a070334b4f8991e716904ee832d204ba9650f6c",
+      "actual": "v-9a070334b4f8991e716904ee832d204ba9650f6c"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:core/listenForOutsidePress:pointerdown@doc?capture>onPointerDown"
+      },
+      "fingerprint": "cf8ce5829a42c5c3dc51442db36ea38c1e8c9bb1d8067770eb8ec2fa3521553b",
+      "check": "toolbar-focus.vue.outside.editable.grid",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "b9b932c2766fe2baa410600759b0f5ace3b0e14c3839b94efaacb8127599e3dd",
+      "expected": "v-a96e5fcd451f3740d7944c1504d8e14d85ce48cf",
+      "actual": "v-a96e5fcd451f3740d7944c1504d8e14d85ce48cf"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:core/listenForOutsidePress:pointerdown@doc?capture>onPointerDown"
+      },
+      "fingerprint": "cf8ce5829a42c5c3dc51442db36ea38c1e8c9bb1d8067770eb8ec2fa3521553b",
+      "check": "toolbar-focus.vue.outside.editable.dialog",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "f19bbb7a8f12c489a5909bdf01c75559e7c95009447e0695f4e2469fc7c7a1fb",
+      "expected": "v-77fc052701bea67e298998af5591855b54a31243",
+      "actual": "v-77fc052701bea67e298998af5591855b54a31243"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:core/listenForOutsidePress:pointerdown@doc?capture>onPointerDown"
+      },
+      "fingerprint": "cf8ce5829a42c5c3dc51442db36ea38c1e8c9bb1d8067770eb8ec2fa3521553b",
+      "check": "toolbar-focus.vue.outside.editable.host-modal",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "68008c6b29dc05d26880350d49a421188a66be3be369402d21be52195bd29c03",
+      "expected": "v-d9384c46ee2f2f826e61fabab89368ebdc3ce55c",
+      "actual": "v-d9384c46ee2f2f826e61fabab89368ebdc3ce55c"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:core/listenForOutsidePress:pointerdown@doc?capture>onPointerDown"
+      },
+      "fingerprint": "cf8ce5829a42c5c3dc51442db36ea38c1e8c9bb1d8067770eb8ec2fa3521553b",
+      "check": "toolbar-focus.vue.outside.read-only.view",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "11c8002fb34593e0471852e30b2db5f76ff171bd1e86c4586152402ba1ae57ba",
+      "expected": "v-ccfce3cd8e64e119d4a54acf55c45673b10081c5",
+      "actual": "v-ccfce3cd8e64e119d4a54acf55c45673b10081c5"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:vue/useDropdownClose:onCleanup@watch>inline"
+      },
+      "fingerprint": "8a7693edef9e94a7881055d5981eb615d0e4af1f07f636cce6d42b759ca613d7",
+      "check": "toolbar-focus.vue.popup.active.listens",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "008b8fe15d0d493dc8fb6dafcee7859c30f7a2b6b391e598eb7473d29fc860d8",
+      "expected": "v-670131920cfad3509e5f88259278a8311f364898",
+      "actual": "v-670131920cfad3509e5f88259278a8311f364898"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:vue/useDropdownClose:onCleanup@watch>inline"
+      },
+      "fingerprint": "8a7693edef9e94a7881055d5981eb615d0e4af1f07f636cce6d42b759ca613d7",
+      "check": "toolbar-focus.vue.popup.active.nested",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "b30f828d4a27587ee9b77b4a39e4cd846b4d9e6e636ae1e2dd13083934aa13a4",
+      "expected": "v-1a3cdef480f13a4da02f26d46a340300397251b0",
+      "actual": "v-1a3cdef480f13a4da02f26d46a340300397251b0"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:vue/useDropdownClose:onCleanup@watch>inline"
+      },
+      "fingerprint": "8a7693edef9e94a7881055d5981eb615d0e4af1f07f636cce6d42b759ca613d7",
+      "check": "toolbar-focus.vue.popup.disposed.stops",
+      "adapter": "vue",
+      "state": "disposed",
+      "inputDigest": "9ee81302ba6d03a31313f0e8315fc684ab00da843326cd7192ba0461532a0826",
+      "expected": "v-453fb75906bddb1151205fe53c261687e9620a0e",
+      "actual": "v-453fb75906bddb1151205fe53c261687e9620a0e"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:vue/useDropdownClose:onCleanup@watch>inline"
+      },
+      "fingerprint": "8a7693edef9e94a7881055d5981eb615d0e4af1f07f636cce6d42b759ca613d7",
+      "check": "toolbar-focus.vue.popup.disposed.unmounted",
+      "adapter": "vue",
+      "state": "disposed",
+      "inputDigest": "7eb2658d37dafa8a61f6fb2e5f830351f07685d014c36cba5e81cb1ef162f6fa",
+      "expected": "v-14c774332313a2116d50f5bbfbfed5e2f28d9c09",
+      "actual": "v-14c774332313a2116d50f5bbfbfed5e2f28d9c09"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:vue/DialogFrame:onBeforeUnmount@scope>inline"
+      },
+      "fingerprint": "b3092415e9d0668ec877c31c3b6db20ec0310e9c025040ac716558e883981c63",
+      "check": "toolbar-focus.vue.frame.active.holds",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "82d8e1cbc2a8c8b2bb2df455f4d51b91b3c517460e76d71d424aa8832a256c40",
+      "expected": "v-9e29baff68698645ae76554637b1cf30e636c0af",
+      "actual": "v-9e29baff68698645ae76554637b1cf30e636c0af"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:vue/DialogFrame:onBeforeUnmount@scope>inline"
+      },
+      "fingerprint": "b3092415e9d0668ec877c31c3b6db20ec0310e9c025040ac716558e883981c63",
+      "check": "toolbar-focus.vue.frame.disposed.cancel",
+      "adapter": "vue",
+      "state": "disposed",
+      "inputDigest": "a66a48d818e0ef44994a0bbc5dfcff51d0c4dda828ddae02d5abf87fce4a0e3e",
+      "expected": "v-31e89429d12a0e8e5971416b9934f3110ad73e05",
+      "actual": "v-31e89429d12a0e8e5971416b9934f3110ad73e05"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:vue/DialogFrame:onBeforeUnmount@scope>inline"
+      },
+      "fingerprint": "b3092415e9d0668ec877c31c3b6db20ec0310e9c025040ac716558e883981c63",
+      "check": "toolbar-focus.vue.frame.disposed.apply",
+      "adapter": "vue",
+      "state": "disposed",
+      "inputDigest": "1fa8277091f8e215691fb71cd8b89ffb6dcfcf5a0540eac99267426f3c9940b2",
+      "expected": "v-a8c7cff41dc475bafe3b9ee64e9d6f638ef39049",
+      "actual": "v-a8c7cff41dc475bafe3b9ee64e9d6f638ef39049"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:editor.toolbarCommandState:1"
+      },
+      "fingerprint": "e84000e076d56ac36cc9af6e5b640f739c5f06dba57815b46547c9787cfe8451",
+      "check": "toolbar-focus.vue.current.active.view",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "a94a3b33e07c767c12fee1aa8e4e7c5d1cbb0eb16317240a28c579f08b060e76",
+      "expected": "v-801cd923eaa27c7202c5392a98fdc7b211f86a55",
+      "actual": "v-801cd923eaa27c7202c5392a98fdc7b211f86a55"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:editor.toolbarCommandState:1"
+      },
+      "fingerprint": "e84000e076d56ac36cc9af6e5b640f739c5f06dba57815b46547c9787cfe8451",
+      "check": "toolbar-focus.vue.current.inactive.closed",
+      "adapter": "vue",
+      "state": "inactive",
+      "inputDigest": "f89c931d4996ca07671cdad8cc5ff3434530ac63f351d4f403ac4fa27d7f9dc0",
+      "expected": "v-caf161822d3b0463e2d7804a8dcb9c8419a2e0d8",
+      "actual": "v-caf161822d3b0463e2d7804a8dcb9c8419a2e0d8"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:editor.toolbarCommandState:2"
+      },
+      "fingerprint": "6a1e5741b2b8f8007880008a96287dcf3dceef343572574c6f816c32e0e0d40a",
+      "check": "toolbar-focus.vue.apply.active.steps",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "cfa499fe498929e6bbde2f8639ec5ce35668c7b4bd5e606a319da5db754a6afb",
+      "expected": "v-2126d7bd97330f0c36907feba2c33d0189717e85",
+      "actual": "v-2126d7bd97330f0c36907feba2c33d0189717e85"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialog:editor.toolbarCommandState:2"
+      },
+      "fingerprint": "6a1e5741b2b8f8007880008a96287dcf3dceef343572574c6f816c32e0e0d40a",
+      "check": "toolbar-focus.vue.apply.inactive.closed",
+      "adapter": "vue",
+      "state": "inactive",
+      "inputDigest": "c86d863d73a449e8be1c7f46f67ad5c0bf6b1b90a1d1a91f8ea24eef8c025fcb",
+      "expected": "v-60851b4a324afce0fa2f018a2ea89639d19a422d",
+      "actual": "v-60851b4a324afce0fa2f018a2ea89639d19a422d"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialogHost:editor.toolbarCommandState:1"
+      },
+      "fingerprint": "ba3f059f31ee99b785620ef97b99553d308f595ae9c18a753994f257ec8fa995",
+      "check": "toolbar-focus.vue.start.active.late",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "1a3787f6b70e34ce6ed3104b028d573d21bd2ccbaf45c172de821148b15adddd",
+      "expected": "v-b8e1161e5520fd46dc4865635e0ec0b8a054e868",
+      "actual": "v-b8e1161e5520fd46dc4865635e0ec0b8a054e868"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/toolbar/NumberFormatDialog.tsx#NumberFormatDialogHost:editor.toolbarCommandState:1"
+      },
+      "fingerprint": "ba3f059f31ee99b785620ef97b99553d308f595ae9c18a753994f257ec8fa995",
+      "check": "toolbar-focus.vue.start.inactive.closed",
+      "adapter": "vue",
+      "state": "inactive",
+      "inputDigest": "5c1910053100b32631e963ad1eea323f370ea05e6f5d520ad169e41d0224cbbc",
+      "expected": "v-c1542d3fd89228975867862122db8d14aab26ad9",
+      "actual": "v-c1542d3fd89228975867862122db8d14aab26ad9"
     }
   ]
 }

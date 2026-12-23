@@ -25,6 +25,8 @@ export interface SubmenuSubject {
   readonly id: string;
   readonly runtime: Runtime;
   readonly states: readonly SubjectState[];
+  /** The adapters of a subject that both hosts share. By default, the runtime alone. */
+  readonly adapters?: readonly Adapter[];
 }
 
 const EDIT: readonly SubjectState[] = ['editable', 'read-only'];
@@ -111,20 +113,24 @@ const same = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && [...a].sort().join('\n') === [...b].sort().join('\n');
 
 /** The fixed subjects that `head` lacks, or holds as another kind, adapters, or states. */
-export function subjectDrift(head: Inventory): { errors: string[]; ids: Set<string> } {
+export function subjectDrift(
+  head: Inventory,
+  list: readonly SubmenuSubject[] = SUBMENU_SUBJECTS,
+  name = 'submenu'
+): { errors: string[]; ids: Set<string> } {
   const errors: string[] = [];
   const ids = new Set<string>();
   const subjects = subjectsOf(head);
-  for (const s of SUBMENU_SUBJECTS) {
+  for (const s of list) {
     const found = subjects.get(s.id);
-    const adapters: readonly Adapter[] = [s.runtime];
+    const adapters: readonly Adapter[] = s.adapters ?? [s.runtime];
     const code = !found
       ? 'missing subject'
       : found.kind !== s.kind || !same(found.adapters, adapters) || !same(found.states, s.states)
         ? 'changed kind, adapters or states'
         : null;
     if (!code) continue;
-    errors.push(`submenu: ${code} ${s.runtime}.${s.key}`);
+    errors.push(`${name}: ${code} ${s.runtime}.${s.key}`);
     ids.add(s.id);
   }
   return { errors, ids };

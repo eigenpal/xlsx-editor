@@ -289,6 +289,10 @@ For an editor command, use `useEditorCommand(slotId)`. It returns `execute`, `is
 
 When width runs out, the bar first moves its wide fields into **More**: the font family field and the number format field. The rest of each group stays in the bar. If the bar is still too short, it moves whole groups into **More**, in collapse order, and then gives a wide field back to a group that stays when there is room. The built-in groups leave from the end of the bar: `file` has the priority 10, and `history` has 90. An application group without a `priority` leaves before every built-in group. In the **More** panel, each group is a section with its heading, and an action is a row with its icon and label.
 
+Apply a font, color, or number format in **More** to close the panel. The next key edits the active cell. Escape closes the list first, then the panel. Commands such as **Align center** keep the panel open.
+
+Open the number format dialog with the keyboard. **Cancel** or Escape returns focus to the list and keeps **More** open. If a resize removes the list, focus returns to the active cell. **Apply** always returns focus to the active cell.
+
 <FrameworkTabs>
 <Framework value="react">
 

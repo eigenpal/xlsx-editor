@@ -3,7 +3,8 @@
 // menu. Each part renders one slot of the chrome registry through `useToolbarSlot`, and each
 // popup closes through the one close rule, `useDropdownClose`. Chrome `mousedown` keeps the
 // keyboard on the grid, except in a form field (AGENTS.md "Conventions", focus stealing). A
-// pick returns the keyboard to the grid and leaves the selection where it was.
+// pick returns the keyboard to the grid, leaves the selection where it was, and closes the
+// overflow panel that holds the part (`focusGrid`), so the next typed key goes to the cell.
 //
 // A disabled control keeps its focus and carries `aria-disabled` and its reason as the
 // description. An enabled control with a hint keeps its label as the tooltip, with the hint on a

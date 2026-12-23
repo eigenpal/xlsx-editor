@@ -4,7 +4,7 @@
 // `A1:B3` on the sheet `S`.
 
 import { afterEach, describe, expect, test } from 'bun:test';
-import { buildXlsx } from '../../../../../scripts/fixtures/builder.ts';
+import { buildXlsx, c, row } from '../../../../../scripts/fixtures/builder.ts';
 import { fruitWorkbook } from '../../store/__tests__/table-edit-helpers.ts';
 import { GEN, ManualScheduler, opened, receipt } from '../connection/__tests__/harness.ts';
 import { statusSlice, statusView } from '../chrome-status.ts';
@@ -20,8 +20,14 @@ afterEach(() => {
 
 const FRUIT = { table: 'Fruit', range: 'A1:B3', count: 1 };
 
-async function connect({ online = true, answer = false } = {}) {
-  const { viewer } = await mountConnected(viewers, buildXlsx(fruitWorkbook()));
+/** `hidden` is a hidden row below the table, counted from 1, and `kept` is its text in column A. */
+async function connect({ online = true, answer = false, hidden = 0, kept = '' } = {}) {
+  const wb = fruitWorkbook();
+  const [sheet, ...others] = wb.sheets;
+  const cells = kept ? [c(`A${hidden}`, kept)] : [];
+  const rows = sheet!.rows + (hidden ? row(hidden, cells, 'hidden="1"') : '');
+  const book = { ...wb, sheets: [{ ...sheet!, rows }, ...others] };
+  const { viewer } = await mountConnected(viewers, buildXlsx(book));
   const sent: ClientMessage[] = [];
   const r = connectEditor(viewer, {
     transport: {
@@ -175,6 +181,71 @@ describe('a connected paste below a table', () => {
     expect(notice()).toBeNull();
     connection.receive(receipt(3, 3));
     expect(notice()).toEqual(FRUIT);
+  });
+
+  test('follows the shown rows of a block that a hidden row parts', async () => {
+    const { connection, viewer, paste, notice, content, refuse, land } = await connect({
+      hidden: 5,
+    });
+    paste(3, 'Plums\t4\nFigs\t6');
+    refuse(1, 1);
+    expect(notice()).toBeNull();
+    paste(3, 'Plums\t4\nFigs\t6');
+    const [waiting] = connection.state().pending;
+    if (waiting?.command.kind !== 'edit') throw new Error('no edit');
+    expect(waiting.command.ops.map((o) => o.ref)).toEqual(['A4', 'B4', 'A6', 'B6']);
+    expect(notice()).toBeNull();
+    land();
+    expect([content(3), content(4), content(5)]).toEqual(['Plums', '', 'Figs']);
+    expect(notice()).toEqual(FRUIT);
+    viewer.undo();
+    land();
+    expect(notice()).toBeNull();
+    viewer.redo();
+    land();
+    expect(notice()).toEqual(FRUIT);
+  });
+
+  test.each([
+    ['an empty hidden row', ''],
+    ['a hidden row with data', 'Plums'],
+  ])('gives it for one paste from the table past %s', async (_, kept) => {
+    const { connection, viewer, paste, notice, content, land } = await connect({ hidden: 4, kept });
+    paste(2, 'Limes\t1\nFigs\t6');
+    const [waiting] = connection.state().pending;
+    if (waiting?.command.kind !== 'edit') throw new Error('no edit');
+    expect(waiting.command.ops.map((o) => o.ref)).toEqual(['A3', 'B3', 'A5', 'B5']);
+    expect(notice()).toBeNull();
+    land();
+    expect([content(2), content(3), content(4)]).toEqual(['Limes', kept, 'Figs']);
+    expect(notice()).toEqual(FRUIT);
+    viewer.undo();
+    land();
+    expect(notice()).toBeNull();
+    viewer.redo();
+    land();
+    expect(notice()).toEqual(FRUIT);
+    // A later batch joins the table through the hidden row only when that row has data.
+    paste(5, 'Kiwis\t2');
+    land();
+    expect([content(3), content(5)]).toEqual([kept, 'Kiwis']);
+    expect(notice()).toEqual(kept ? FRUIT : null);
+  });
+
+  test('gives it for a later batch when the earlier row is hidden', async () => {
+    const { paste, notice, content, land } = await connect({ hidden: 4, kept: 'Plums' });
+    paste(4, 'Figs\t6');
+    expect(notice()).toBeNull();
+    land();
+    expect([content(3), content(4)]).toEqual(['Plums', 'Figs']);
+    expect(notice()).toEqual(FRUIT);
+  });
+
+  test('gives none for a later batch under a hidden empty row', async () => {
+    const { paste, notice, land } = await connect({ hidden: 4 });
+    paste(4, 'Figs\t6');
+    land();
+    expect(notice()).toBeNull();
   });
 
   test('gives it again with the receipt of each redo of two batches', async () => {

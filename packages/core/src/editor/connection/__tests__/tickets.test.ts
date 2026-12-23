@@ -8,7 +8,7 @@ import {
   MAX_PENDING_INPUTS,
   RECEIPT_WAIT_MS,
 } from '../controller.ts';
-import { estimateCommandBytes, InputBook } from '../inputs.ts';
+import { estimateCommandBytes, InputBook, MAX_COMMAND_OPS } from '../inputs.ts';
 import type { ConnectionCommand } from '../types.ts';
 import { edit, GEN, opened, receipt, setup } from './harness.ts';
 
@@ -47,6 +47,19 @@ describe('byte bounds', () => {
     expect(h.c.status()).toMatchObject({ pending: 0, pendingBytes: 0 });
     expect(h.of('command').length).toBe(0);
     expect(h.settled).toEqual([]);
+  });
+
+  test('a command of 1,024 ops is sent, and one of 1,025 is refused before the send', () => {
+    const many = (n: number): ConnectionCommand => {
+      const one = text(1);
+      return { ...one, ops: Array.from({ length: n }, () => one.ops[0]!) };
+    };
+    const h = online();
+    expect(h.c.submit(many(MAX_COMMAND_OPS + 1))).toEqual({ ok: false, code: 'command-too-large' });
+    expect(h.c.status()).toMatchObject({ pending: 0, pendingBytes: 0 });
+    expect(h.of('command').length).toBe(0);
+    expect(h.c.submit(many(MAX_COMMAND_OPS)).ok).toBe(true);
+    expect(h.of('command').length).toBe(1);
   });
 
   test('a size that is not a finite number is refused as too large', () => {

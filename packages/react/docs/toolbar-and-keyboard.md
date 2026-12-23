@@ -227,7 +227,10 @@ The toolbar has no state of its own. Each control reads its state from `toolbarC
 - `nothingToUndo` and `nothingToRedo`: the history has no step in that direction.
 - `editPending`: the open cell edit has changed text. Its commit would clear the redo steps, and a decimal step would read a format that the commit can change.
 - `rangeTooLarge`: a format command, or a merge and center, would create more than one whole row of new cells.
+- `hiddenRanges`: hidden rows or columns split the selection into too many parts for a format command.
 - `clearTooLarge`: a clear of formats would create more than one whole row of new cells.
+- `hiddenRangesClear`: hidden rows or columns split the selection into too many parts for a clear.
+- `clearSessionLimit`: a clear of values needs more operations than a connected session sends in one edit.
 - `structureBlocked`, `structureBlockedUnnamed`, `structureUnavailable`, and `wholeSheet`: the sheet or the selection refuses an insert or a delete.
 - `noSave`: the toolbar has no `onSave`.
 - `viewMode`: the editor is in view mode.

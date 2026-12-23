@@ -11,7 +11,8 @@ import type { GridPoint, GridRange, GridSelection } from '../contracts/index.ts'
 import { MAX_COLS, MAX_ROWS, type HistorySelection, type RangeBox } from '../store/index.ts';
 import type { CellRange } from '../layout/index.ts';
 import type { HiddenLines } from './sheet-facts.ts';
-import { selectionRanges } from '../automation/structure-commands.ts';
+import type { ShownPlace } from './shown-cells.ts';
+import { isWholeSheet, selectionBand, selectionRanges } from '../automation/structure-commands.ts';
 
 /**
  * The most ranges that one selection holds: a press past it adds no range, an open reads no
@@ -21,6 +22,8 @@ import { selectionRanges } from '../automation/structure-commands.ts';
  * @public
  */
 export const MAX_SELECTION_RANGES = 64;
+
+const samePoint = (a: GridPoint, b: GridPoint): boolean => a.row === b.row && a.col === b.col;
 
 /** Whether two ranges have the same corners. */
 export const sameRange = (a: GridRange, b: GridRange): boolean =>
@@ -173,6 +176,12 @@ const OPEN_MERGE_CHECKS = 400_000;
  * "when this value is out of range then activeCell can be used". When no range holds the active
  * cell, or `@sqref` is absent, the selection is the active cell alone. With many merged ranges,
  * fewer ranges are read, so the merge checks stay bounded; the active range stays.
+ *
+ * The file can state an active cell in a hidden row or column (`x:row/@hidden`, 18.3.1.73, and
+ * `x:col/@hidden`, 18.3.1.13), such as a record that a filter hides. The standard gives no rule for
+ * it, and a typed entry would replace a value that the user does not see. So with `place`, the
+ * nearest cell that shows takes it: a cell of its range, and then every range opens, else a cell of
+ * the sheet. When no cell shows, it stays. Nothing is written: the file keeps its `x:selection`.
  */
 export function openingSelection(
   sheetIndex: number,
@@ -182,16 +191,24 @@ export function openingSelection(
     readonly activeRange: number | undefined;
   },
   merges: Merges,
-  shown: ShownStart = {}
+  shown: ShownStart = {},
+  place?: ShownPlace
 ): GridSelection {
   // An active cell before a frozen band does not show: the first cell of the band takes it,
   // and the ranges of the file open only when one of them holds that cell.
-  const shownAt = shownCell(opening.active, shown);
-  const moved = shownAt.row !== opening.active.row || shownAt.col !== opening.active.col;
-  const one = selectCell(sheetIndex, shownAt, merges);
+  const afterBand = shownCell(opening.active, shown);
   const listed = opening.ranges.slice(0, MAX_SELECTION_RANGES);
+  const own = opening.activeRange === undefined ? undefined : listed[opening.activeRange];
+  const first = selectCell(sheetIndex, afterBand, merges);
+  const seen =
+    place &&
+    ((own && place(first.active, rangeOf(clampPoint(own.start), clampPoint(own.end)))) ??
+      place(first.active));
+  const one = seen && !samePoint(seen, first.active) ? selectCell(sheetIndex, seen, merges) : first;
+  const moved = !samePoint(afterBand, opening.active) || one !== first;
   const holds = (r: GridRange) => inRange(r, one.active);
-  let at = moved ? listed.findIndex(holds) : (opening.activeRange ?? listed.findIndex(holds));
+  let at = opening.activeRange ?? listed.findIndex(holds);
+  if (moved && !(own && holds(own))) at = listed.findIndex(holds);
   if (at < 0 || at >= listed.length) return one;
   const room = Math.max(1, Math.floor(OPEN_MERGE_CHECKS / Math.max(1, merges.length)));
   const kept = listed.filter((_, i) => i === at || i < room - 1);
@@ -284,21 +301,28 @@ export function shownCell(p: GridPoint, shown: ShownStart): GridPoint {
  * were at the active cell. A selection stays as it is when its range holds no such cell, or when
  * a merged range covers that cell and does not start at it: only the first cell of a merged range
  * takes a value (quick reference, `x:mergeCell`).
+ *
+ * With `place`, the active cell of whole rows, whole columns, or the whole sheet also leaves a hidden
+ * row or column in the same way: a heading press names no cell. Any other selection keeps the cell
+ * that the caller named, and a typed entry in a hidden one is refused (`entryRefusal`).
  */
 export function shownSelection(
   selection: GridSelection,
   focus: GridPoint | undefined,
   shown: ShownStart,
-  merges: Merges = []
+  merges: Merges = [],
+  place?: ShownPlace
 ): { selection: GridSelection; focus: GridPoint } {
   const s = selection;
-  const active = shownCell(s.active, shown);
+  const afterBand = shownCell(s.active, shown);
+  const wide = place && (selectionBand(s) !== null || isWholeSheet(s));
+  const active = (wide && place(afterBand, s.range)) || afterBand;
   const m = mergeAt(merges, active);
   const covered = m !== undefined && (m.firstRow !== active.row || m.firstCol !== active.col);
-  const same = active.row === s.active.row && active.col === s.active.col;
-  if (same || covered || !inRange(s.range, active)) return { selection, focus: focus ?? s.active };
+  if (samePoint(active, s.active) || covered || !inRange(s.range, active))
+    return { selection, focus: focus ?? s.active };
   focus ??= s.active;
-  const at = (p: GridPoint) => (p.row === s.active.row && p.col === s.active.col ? active : p);
+  const at = (p: GridPoint) => (samePoint(p, s.active) ? active : p);
   return { selection: { ...s, active, anchor: at(s.anchor) }, focus: at(focus) };
 }
 

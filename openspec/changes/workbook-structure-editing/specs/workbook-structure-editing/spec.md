@@ -694,6 +694,123 @@ The paste of a cut SHALL clear only the source cells that it does not write. On 
 - **WHEN** `A1` holds `=CELL("format",B2)`, and a clear of formats removes the cell format of `B2`
 - **THEN** the cached results are marked stale, and the saved workbook asks for a full calculation on load
 
+### Requirement: Hidden cells in a selection
+
+A clear, a format, a decimal step, a copy, a cut, and a paste of the editor SHALL change and export only the cells that the grid shows, in one undo step. A row that a filter hides and a row or a column that a user hides SHALL follow one rule (`x:row/@hidden` and `x:col/@hidden`, ECMA-376 Part 1, 18.3.1.73 and 18.3.1.13). A command that cannot do so SHALL be refused before it changes a cell. The typed ops of the store SHALL still apply to each cell of their range.
+
+#### Scenario: A clear in a filtered list
+
+- **WHEN** a filter hides rows 3 to 5, the user selects `C2:C6`, and presses Delete
+- **THEN** `C2` and `C6` are empty, `C3:C5` keep their content after a save and a reopen, and one undo restores both cells
+
+#### Scenario: A paste in a filtered list
+
+- **WHEN** a filter hides rows 3 to 5, and the user pastes two lines of text at `C2`
+- **THEN** the lines go to `C2` and `C6`
+
+#### Scenario: A copy and a cut in a filtered list
+
+- **WHEN** a filter hides rows 3 to 5, and the user copies or cuts `C2:C6`
+- **THEN** the clipboard holds two rows, and the paste of the cut clears only `C2` and `C6`
+
+#### Scenario: Rows before a frozen band
+
+- **WHEN** a frozen band starts at row 10, no record hides rows 1 to 5, and the user selects `A1:D5` and deletes its rows
+- **THEN** the rows are deleted, because they are only out of the window
+
+#### Scenario: A format of several ranges in a filtered list
+
+- **WHEN** hidden rows split `A1:A40` and `C1:C40` into 40 parts, and the user makes them bold
+- **THEN** each shown cell of both ranges is bold, and one undo restores them
+
+#### Scenario: An outside border around a split range
+
+- **WHEN** a filter hides rows 3 to 5, and the user puts an outside border around `A2:A6` and `C2`
+- **THEN** the editor refuses it with `hidden-ranges`
+
+#### Scenario: The cost of many parts
+
+- **WHEN** hidden rows split a cut, a clear, or a format into many parts
+- **THEN** the work grows with the rows and cells of the sheet, not with their number times the number of parts
+- **AND** it does not grow with the number of merged ranges times the number of array formula ranges
+
+#### Scenario: A clear that is too large
+
+- **WHEN** hidden rows split a selection into more than 32 parts with more than 16,384 values
+- **THEN** a clear is refused with `hidden-ranges`, and the clear controls are disabled with that reason
+
+#### Scenario: A clear in a connected session
+
+- **WHEN** a clear or a paste needs more than 1,024 operations in a connected session
+- **THEN** the editor refuses it with `command-too-large` and sends nothing
+- **AND** a smaller clear says that hidden cells stayed only after the writer confirms it
+
+#### Scenario: A clear while a connected edit waits
+
+- **GIVEN** a connected editor, a selection that hidden rows split into more than 32 parts, and a shown cell that the last receipt left empty
+- **WHEN** an entry in that cell waits for its receipt, and the user clears the selection
+- **THEN** the clear also names that cell, so the cell is empty after both receipts (`x:c`, `CT_Cell`, ECMA-376 Part 1, 18.3.1.4), and one undo gives the entry back
+- **AND** the clear names no hidden cell, and no other empty cell
+- **AND** while an undo or a redo waits, the clear names each shown cell, and past 1,024 of them it is refused with `command-too-large` before anything is sent
+- **AND** on a protected sheet, the clear names no locked empty cell, because no waiting command can fill it, and such cells do not count toward the limit
+
+#### Scenario: A clear and a cut on a protected sheet
+
+- **GIVEN** a protected sheet (`x:sheetProtection/@sheet`, `CT_SheetProtection`, ECMA-376 Part 1, 18.3.1.85), and a selected range that hidden rows split
+- **WHEN** a shown cell of the range is locked (`x:protection/@locked`, `CT_CellProtection`, 18.8.33) and empty, and each shown value is in an unlocked cell
+- **THEN** a clear or a cut leaves out the locked empty cell and applies to the values, also when that cell is a part alone, and the clear control is enabled
+- **AND** a shown locked cell with a value refuses the command with `locked`, and a connected editor sends nothing
+- **AND** a selected range that is one locked cell is refused with `locked`, as with no hidden row
+
+#### Scenario: A selection that shows no cell
+
+- **WHEN** each selected cell is in a hidden row or column
+- **THEN** the command is refused with `hidden-cells`, and nothing is changed or copied
+
+#### Scenario: A delete or a merge that would remove hidden content
+
+- **WHEN** the user deletes rows with a hidden row between them, or merges a range with a value in a hidden cell
+- **THEN** the editor refuses it with `hidden-delete` or `hidden-merge`
+
+### Requirement: The active cell that a sheet opens with
+
+A sheet SHALL open with a cell that shows as its active cell when `x:selection/@activeCell` (`CT_Selection`, ECMA-376 Part 1, 18.3.1.78) names a cell in a hidden row or column. The active range SHALL give that cell when it shows one. Otherwise the sheet SHALL give the next shown row and column, or the last ones before the stored cell. The open SHALL NOT change the workbook.
+
+#### Scenario: A saved filtered list
+
+- **WHEN** a file states `A6` as the active cell, a filter hides rows 6 to 8, and the user opens the file and types `7` and Enter
+- **THEN** `A9` is active after the open and holds 7 after the entry, and `A6` keeps its value after a save and a reopen
+- **AND** a save with no edit keeps `activeCell="A6"`
+
+#### Scenario: A change of the sheet
+
+- **WHEN** the user shows another sheet whose stored active cell is hidden
+- **THEN** a cell that shows is active, and a later return to the sheet keeps the selection that the user made
+
+#### Scenario: The cost of the search
+
+- **WHEN** a sheet opens with a hidden active cell
+- **THEN** the search passes each stored hidden row at most once for each direction and range, and never each row that a range names
+
+### Requirement: Entry in a hidden active cell
+
+A typed entry in an active cell in a hidden row or column SHALL be refused with `hidden-entry` before an edit opens. A selection or a write from code SHALL keep the cell that it names.
+
+#### Scenario: A sheet that shows no cell
+
+- **WHEN** each row of the sheet is hidden, and the user types in the grid, uses an input method, or types in the formula bar
+- **THEN** the editor refuses the entry with `hidden-entry`, names the cell, and changes nothing
+
+#### Scenario: A deliberate selection of a hidden cell
+
+- **WHEN** the user goes to a hidden cell with the name box, or an undo or a new row height leaves a hidden cell active
+- **THEN** that cell stays active, a typed entry is refused with `hidden-entry`, and a pending cut stays
+
+#### Scenario: Whole rows, whole columns, and the whole sheet
+
+- **WHEN** row 1 is hidden, and the user presses a column heading or Mod+A, and types
+- **THEN** the entry goes to the first cell of the selection that shows
+
 ### Requirement: Sheet tab moves
 
 The sheet tabs SHALL move a sheet past the next visible tab, so a hidden sheet between two tabs never takes a move.

@@ -211,6 +211,11 @@ export const EDIT_REFUSAL_CODES = [
   'table-reference',
   'table-destructive',
   'unsupported-op',
+  'hidden-cells',
+  'hidden-ranges',
+  'hidden-delete',
+  'hidden-merge',
+  'hidden-entry',
 ] as const;
 
 /**
@@ -448,6 +453,8 @@ export const CUT_REFUSAL_CODES = [
   'multiple-ranges',
   'clipboard-write',
   'stale-revision',
+  'hidden-cells',
+  'hidden-ranges',
 ] as const satisfies readonly EditRefusalCode[];
 
 const CUT_CODES: ReadonlySet<EditRefusalCode> = new Set(CUT_REFUSAL_CODES);
@@ -475,6 +482,8 @@ const NAMES_SUBJECT: ReadonlySet<EditRefusalCode> = new Set([
   'resize-anchor',
   'go-to-name',
   'go-to-sheet',
+  'hidden-merge',
+  'hidden-entry',
 ]);
 
 export { groupDigits } from './decimal-reasons.ts';

@@ -174,6 +174,11 @@ export async function inspectReads(root: string, options: Options) {
     const barWatchChecks = await barWatch(head, browser);
     evidence.push(...barWatchChecks.records);
     errors.push(...barWatchChecks.errors);
+    // The readers that keep hidden rows and columns out of a command: core checks only.
+    const { runChecks: hiddenCells } = await import('../action-owners/hidden-cells/index.ts');
+    const hiddenCellChecks = await hiddenCells(head, browser);
+    evidence.push(...hiddenCellChecks.records);
+    errors.push(...hiddenCellChecks.errors);
   }
   if (browser) {
     const { browserEvidence } = await import('./browser-evidence.ts');

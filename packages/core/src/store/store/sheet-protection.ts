@@ -268,6 +268,25 @@ export function cellLocked(
   return lock.locked(formatAt(sheetIndex(part), row, col, lock.count));
 }
 
+/** The locks of a protected worksheet, for a caller that reads many of its cells. */
+export interface SheetLocks {
+  /** Whether the cell at 0-based `row` and `col` is locked, as `cellLocked` gives it. */
+  at(row: number, col: number): boolean;
+  /** Whether a cell with the cell format index `s` is locked. */
+  format(s: number): boolean;
+}
+
+/** The locks of a worksheet, or null when its sheet is not protected. `sheet` is its index. */
+export function sheetLocks(pkg: XlsxPackage, part: XmlPart, sheet: SheetIndex): SheetLocks | null {
+  const index = readSheetProtection(part.root) ? workbookIndex(pkg) : undefined;
+  if (!index) return null;
+  const lock = lockReader(pkg, index);
+  return {
+    at: (row, col) => lock.locked(formatAt(sheet, row, col, lock.count)),
+    format: lock.locked,
+  };
+}
+
 const locked = (
   sheet: string,
   what: string,

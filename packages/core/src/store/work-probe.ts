@@ -51,7 +51,8 @@ const work = {
   sheetFactsBuilds: 0,
   sheetFactsVisits: 0,
   /**
-   * `hiddenLines` (`editor/sheet-facts.ts`): the cache builds, the rows of the index that they
+   * `hiddenLines` (`editor/sheet-facts.ts`): the cache builds for the keys, which read the frozen
+   * band (an edit reads the lines' own records and builds none), the rows of the index that they
    * read, and the `x:col` elements that they read. A build over an index that `sheetIndex` made
    * reads no row: a lookup reads the row record.
    */

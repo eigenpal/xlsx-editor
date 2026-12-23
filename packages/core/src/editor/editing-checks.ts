@@ -8,7 +8,7 @@ import type { EditRefusal } from './cell-input.ts';
 
 /**
  * The refusals that every press of a key repeats alike: view mode, a locked cell, a cell that
- * no commit can change (`cell-alternate-content`, `shared-formula`), and an undo or a redo with
+ * no commit can change (`cell-alternate-content`, `shared-formula`), a hidden cell, and an undo or a redo with
  * nothing to step, and any command during a load. Each is announced once, until another
  * message replaces it.
  */
@@ -18,6 +18,7 @@ export const ONCE = new Set<EditRefusal['code']>([
   'cell-alternate-content',
   'shared-formula',
   'cut-wrapped-value',
+  'hidden-entry',
   'nothing-to-undo',
   'nothing-to-redo',
   'loading',

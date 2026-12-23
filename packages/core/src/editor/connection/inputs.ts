@@ -23,6 +23,8 @@ export const MAX_PENDING_INPUTS = 8;
 export const MAX_PENDING_BYTES = 512 * 1024;
 /** The largest encoded command: the writer reads at most 256 KiB of input. */
 export const MAX_COMMAND_BYTES = 256 * 1024;
+/** The most ops of one command: the writer refuses more (`MAX_OPS` of the server contract). */
+export const MAX_COMMAND_OPS = 1_024;
 /** The most inputs kept for correction, together with those that wait. */
 export const MAX_UNCONFIRMED_INPUTS = 64;
 
@@ -124,7 +126,8 @@ export class InputBook {
 
   /** Take a command into the queue, or refuse it before anything is kept. */
   admit(command: ConnectionCommand, bytes: number): Admission {
-    if (!Number.isFinite(bytes) || bytes > MAX_COMMAND_BYTES)
+    const ops = command.kind === 'edit' ? command.ops.length : 0;
+    if (!Number.isFinite(bytes) || bytes > MAX_COMMAND_BYTES || ops > MAX_COMMAND_OPS)
       return { ok: false, code: 'command-too-large' };
     const size = Math.max(0, Math.ceil(bytes));
     if (

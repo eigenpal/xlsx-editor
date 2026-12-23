@@ -19,7 +19,7 @@ ref.current?.getEditor()?.applyFormat({
 
 Give one of `id` and `code` in `numberFormat`. A patch that gives both is refused with `bad-format`. The `id` is a number format id (`x:numFmt/@numFmtId`): a built-in id of ECMA-376 Part 1, 18.8.30, or a custom id of the workbook. The `code` is a format code (`x:numFmt/@formatCode`). A border `style` is an `ST_BorderStyle` value (ECMA-376 Part 1, 18.18.3), such as `thin`.
 
-The editor also has `toggleFormat()` for bold, italic, and underline, `clearValues()`, `clearFormats()`, and `clearAll()`. A format command that would create more than 16,384 new cells (one whole row), such as a format on a whole column or on the whole sheet, is refused with the reason `range-too-large`. A clear of formats writes a plain cell in each empty position that shows a row or column format, with the same limit, and is refused past it with the reason `clear-too-large`. The snapshot holds these refusals in `formatRefusal` and `clearRefusal`.
+The editor also has `toggleFormat()` for bold, italic, and underline, `clearValues()`, `clearFormats()`, and `clearAll()`. A format command that would create more than 16,384 new cells (one whole row), such as a format on a whole column or on the whole sheet, is refused with the reason `range-too-large`. A clear of formats writes a plain cell in each empty position that shows a row or column format, with the same limit, and is refused past it with the reason `clear-too-large`. The snapshot holds these refusals in `formatRefusal` and `clearRefusal`. When hidden rows or columns split the selection into too many parts, a clear is refused with the reason `hidden-ranges`. The snapshot holds the refusal of a clear of values in `clearValuesRefusal`.
 
 ## Read the format state
 

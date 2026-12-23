@@ -16,6 +16,8 @@ import {
   type WorkbookOp,
   type XlsxPackage,
 } from '../store/index.ts';
+// Not on the public store entry: only a clear of the ranges reads the locks before the store.
+import { firstLock, protectionChecks } from '../store/store/sheet-protection.ts';
 // Not on the public store entry: only this module counts the cells of several ranges.
 import { clearFormatsCreatedIn, type RangeBands } from '../store/store/format-range.ts';
 import { clearOps, formatOps, type ClearKind } from '../automation/index.ts';
@@ -23,6 +25,18 @@ import { selectionRanges } from '../automation/structure-commands.ts';
 import type { FormatPatch } from '../store/index.ts';
 import { refusalOf, type EditRefusal } from './cell-input.ts';
 import type { SelectionRangeInput } from './editor-instance.ts';
+import {
+  MAX_RANGE_PIECES,
+  cellShown,
+  clearFormatsRefusalOf,
+  clearManyOps,
+  clearPiecesOps,
+  clearValuesRefusalOf,
+  formatPartsRanges,
+  shownOf,
+  type ClearSession,
+  type ShownOps,
+} from './shown-cells.ts';
 import {
   MAX_SELECTION_RANGES,
   addRange,
@@ -273,37 +287,212 @@ interface RangeTarget {
   readonly selection: GridSelection;
 }
 
+/** What a command can do with the shown cells of a selection (`shown-cells.ts`). */
+function shownIn(pkg: XlsxPackage, partName: string | undefined, selection: GridSelection) {
+  const part = xmlPartOf(pkg, partName);
+  return part ? shownOf(sheetIndex(part), selection) : ({ kind: 'all' } as const);
+}
+
+/** Whether a cell counts as shown (`cellShown`). A check gets it past the range pieces. */
+export type ShownTest = (row: number, col: number) => boolean;
+
 /**
- * The ops that clear every range of the selection, or the refusal. The store checks the
- * `clear-too-large` limit of each range alone; for several ranges the ranges count together.
+ * The first result of `check` over the shown cells of a selection, for the snapshot. The whole
+ * selection is checked first: when nothing in it blocks the command, no hidden line is read, so a
+ * new selection costs what it did. Past the range pieces, the check reads the whole selection with
+ * a test of each cell. A check that ignores the test keeps the result of the whole selection. With
+ * `byCell`, the range pieces are read that way too, for a check whose rule differs for one cell.
  */
-export function selectionClearOps(
-  { pkg, entry, selection }: RangeTarget,
-  kind: ClearKind
-): { readonly ops: WorkbookOp[] } | { readonly refusal: EditRefusal } {
-  const part = isMultiRange(selection) ? xmlPartOf(pkg, entry.partName) : undefined;
-  const over = part && clearRefusalOf(part, selection);
-  if (over) return { refusal: over };
-  return { ops: rangeOps(selection, (ref) => clearOps(entry.name, ref, kind)) };
+export function shownCheck<T>(
+  pkg: XlsxPackage,
+  partName: string | undefined,
+  selection: GridSelection,
+  check: (selection: GridSelection, shows?: ShownTest) => T | null | undefined,
+  byCell = false
+): T | undefined {
+  const found = check(selection) ?? undefined;
+  if (found === undefined) return undefined;
+  const shown = shownIn(pkg, partName, selection);
+  if (shown.kind === 'refused') return undefined;
+  if (shown.kind === 'all') return found;
+  if (shown.kind === 'pieces' && !byCell) return check(shown.selection) ?? undefined;
+  return check(selection, (row, col) => cellShown(shown.sheet, row, col)) ?? undefined;
 }
 
 /**
- * The ops that apply `patch` to every range of the selection, in one transaction, or the
+ * Why the protection of the sheet refuses a clear of the shown cells before the store sees it, or
+ * null. A selected range of one cell keeps the rule of one cell, also when hidden lines split another
+ * range. A connected clear of the values is checked whole: a session changes no lock and no locked
+ * cell, so the writer would give the same refusal, but only after the command was sent.
+ */
+function clearLockRefusal(
+  { pkg, entry, selection }: RangeTarget,
+  shown: ReturnType<typeof shownIn>,
+  kind: ClearKind,
+  ops: readonly WorkbookOp[],
+  session: ClearSession | null | undefined
+): EditRefusal | null {
+  if (kind === 'formats') return null;
+  const checked = session && kind === 'contents' ? [...ops] : [];
+  if (shown.kind === 'pieces' || shown.kind === 'parts')
+    for (const r of selectionRanges(selection)) {
+      const { start, end } = r;
+      if (start.row !== end.row || start.col !== end.col) continue;
+      if (cellShown(shown.sheet, start.row, start.col))
+        checked.push({ op: 'clearValues', sheet: entry.name, ref: rangeRef(r) });
+    }
+  const locked = firstLock(protectionChecks(), pkg, checked, 0, checked.length);
+  return locked && { ...refusalOf(locked), command: kind === 'all' ? 'clearAll' : 'clear' };
+}
+
+/**
+ * The shown cells of a selection for a format. Past the range pieces, ranges that overlap become
+ * their union: the store applies ranges that share no cell in one pass, and a format sets the same
+ * result on a cell once or twice. An outline depends on the edges of each range, so it keeps them.
+ */
+function shownForFormat(
+  pkg: XlsxPackage,
+  partName: string | undefined,
+  selection: GridSelection,
+  outline: boolean
+) {
+  const shown = shownIn(pkg, partName, selection);
+  if (outline || shown.kind !== 'parts' || !isMultiRange(selection)) return shown;
+  const given = selectionRanges(selection);
+  const { area, bands } = unionCover(given);
+  const size = ({ start, end }: GridRange) => (end.row - start.row + 1) * (end.col - start.col + 1);
+  if (given.reduce((n, r) => n + size(r), 0) === area) return shown;
+  const ranges = bands.flatMap(({ top, bottom, runs }) =>
+    runs.map(([left, right]) => ({
+      start: { row: top, col: left },
+      end: { row: bottom, col: right },
+    }))
+  );
+  return shownOf(shown.sheet, { ...selection, range: ranges[0]!, ranges });
+}
+
+/** The selection of a target when every cell shows, or its pieces. */
+const piecesOr = (
+  shown: { readonly kind: 'all' } | { readonly kind: 'pieces'; readonly selection: GridSelection },
+  selection: GridSelection
+): GridSelection => (shown.kind === 'pieces' ? shown.selection : selection);
+
+/**
+ * Why a format of the shown cells of a selection is refused, or null, for the snapshot: the refusal
+ * that the command gives (`selectionFormatOps`), except `hidden-cells` and the refusal of an
+ * outline, which the command gives when it runs. A selection of at most `MAX_FORMAT_NEW_CELLS`
+ * cells has no such refusal, so no hidden line is read for it.
+ */
+export function shownFormatRefusal(
+  pkg: XlsxPackage,
+  partName: string | undefined,
+  selection: GridSelection
+): EditRefusal | null {
+  if (unionCover(selectionRanges(selection)).area <= MAX_FORMAT_NEW_CELLS) return null;
+  const shown = shownForFormat(pkg, partName, selection, false);
+  if (shown.kind === 'refused') return shown.refusal.code === 'hidden-cells' ? null : shown.refusal;
+  if (shown.kind !== 'parts') return formatRefusalOf(pkg, partName, piecesOr(shown, selection));
+  const r = formatPartsRanges(shown.sheet, shown.parts);
+  return 'refusal' in r ? r.refusal : null;
+}
+
+/**
+ * Why a clear of the formats (`clearRefusal`) and a clear of the values (`clearValuesRefusal`) of
+ * the shown cells of a selection are refused for their size, or null, for the snapshot: the
+ * refusal that the command gives (`selectionClearOps`), except `hidden-cells`, which the command
+ * gives when it runs. `session` is the connected session, which limits the ops of a command. A
+ * selection of few cells has few parts, so no hidden line is read for it.
+ */
+export function shownClearRefusals(
+  pkg: XlsxPackage,
+  entry: RangeTarget['entry'],
+  selection: GridSelection,
+  session?: ClearSession | null
+): { readonly clearRefusal: EditRefusal | null; readonly clearValuesRefusal: EditRefusal | null } {
+  const both = (refusal: EditRefusal | null) => ({
+    clearRefusal: refusal,
+    clearValuesRefusal: refusal,
+  });
+  const part = xmlPartOf(pkg, entry.partName);
+  const cells = selectionRanges(selection).reduce(
+    (n, { start, end }) => n + (end.row - start.row + 1) * (end.col - start.col + 1),
+    0
+  );
+  if (!part || cells <= MAX_RANGE_PIECES) return both(null);
+  const sheet = sheetIndex(part);
+  const shown = shownOf(sheet, selection);
+  if (shown.kind === 'refused')
+    return both(shown.refusal.code === 'hidden-cells' ? null : shown.refusal);
+  if (shown.kind !== 'parts')
+    return { ...both(null), clearRefusal: clearRefusalOf(part, piecesOr(shown, selection)) };
+  return {
+    clearRefusal: clearFormatsRefusalOf(sheet, shown.parts),
+    clearValuesRefusal: clearValuesRefusalOf({ pkg, entry }, sheet, shown.parts, session),
+  };
+}
+
+/**
+ * The ops that clear the shown cells of the selection, or the refusal. The store checks the
+ * `clear-too-large` limit of each range alone; several ranges count together here. `session` is the
+ * connected session that takes the ops.
+ */
+export function selectionClearOps(
+  target: RangeTarget,
+  kind: ClearKind,
+  session?: ClearSession | null
+): ShownOps {
+  const { pkg, entry } = target;
+  const shown = shownIn(pkg, entry.partName, target.selection);
+  if (shown.kind === 'refused') return shown;
+  let r: ShownOps;
+  if (shown.kind === 'parts') r = clearManyOps(target, shown.parts, kind, session);
+  else {
+    const selection = piecesOr(shown, target.selection);
+    const formats = kind !== 'contents' && isMultiRange(selection);
+    const part = formats ? xmlPartOf(pkg, entry.partName) : undefined;
+    const over = part && clearRefusalOf(part, selection);
+    if (over) return { refusal: over };
+    const ops =
+      shown.kind === 'pieces'
+        ? clearPiecesOps(target, shown.sheet, selectionRanges(selection), kind)
+        : rangeOps(selection, (ref) => clearOps(entry.name, ref, kind));
+    r = { ops, skipped: shown.kind !== 'all' };
+  }
+  if ('refusal' in r) return r;
+  const refusal = clearLockRefusal(target, shown, kind, r.ops, session);
+  return refusal ? { refusal } : r;
+}
+
+/**
+ * The ops that apply `patch` to the shown cells of the selection, in one transaction, or the
  * refusal. For several ranges, the new cells of every range count together.
  */
-export function selectionFormatOps(
-  { pkg, entry, selection }: RangeTarget,
-  patch: FormatPatch
-): { readonly ops: WorkbookOp[] } | { readonly refusal: EditRefusal } {
-  if (isMultiRange(selection)) {
-    const tooLarge = formatRefusalOf(pkg, entry.partName, selection);
-    if (tooLarge) return { refusal: tooLarge };
-  }
+export function selectionFormatOps(target: RangeTarget, patch: FormatPatch): ShownOps {
+  const { pkg, entry } = target;
+  const outline = patch.borders?.edges === 'outline';
+  const shown = shownForFormat(pkg, entry.partName, target.selection, outline);
+  if (shown.kind === 'refused') return shown;
+  // An outline goes around each selected range: around each piece of one that hidden lines split,
+  // it would draw lines inside that range.
+  if (outline && shown.kind !== 'all' && shown.split) return { refusal: { code: 'hidden-ranges' } };
   let refusal: EditRefusal | undefined;
-  const ops = rangeOps(selection, (ref) => {
+  const opsOf = (ref: string) => {
     const r = formatOps(entry.name, ref, patch);
     if (!r.ok) refusal ??= refusalOf(r.rejection);
     return r.ok ? r.ops : [];
-  });
-  return refusal ? { refusal } : { ops };
+  };
+  let ops: WorkbookOp[];
+  if (shown.kind === 'parts') {
+    const r = formatPartsRanges(shown.sheet, shown.parts);
+    if ('refusal' in r) return r;
+    ops = r.ranges.flatMap((range) => opsOf(rangeRef(range)));
+  } else {
+    const selection = piecesOr(shown, target.selection);
+    if (isMultiRange(selection)) {
+      const tooLarge = formatRefusalOf(pkg, entry.partName, selection);
+      if (tooLarge) return { refusal: tooLarge };
+    }
+    ops = rangeOps(selection, opsOf);
+  }
+  return refusal ? { refusal } : { ops, skipped: shown.kind !== 'all' };
 }

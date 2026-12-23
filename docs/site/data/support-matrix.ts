@@ -24,7 +24,7 @@
 import { CONNECTION_FEATURES } from './support-matrix-connection.ts';
 import { FORMULA_BAR_FEATURES, FORMULA_ENTRY } from './support-matrix-formula-bar.ts';
 import { NUMBER_FORMAT_FEATURES } from './support-matrix-number-format.ts';
-import { STRUCTURE_FEATURES } from './support-matrix-structure.ts';
+import { HIDDEN_CELLS, STRUCTURE_FEATURES } from './support-matrix-structure.ts';
 import { MERGE_FEATURES } from './support-matrix-merge.ts';
 import { FORMULA_SAVE_FEATURES } from './support-matrix-formula-save.ts';
 import { MACRO_ENABLED_FEATURES } from './support-matrix-macro-enabled.ts';
@@ -149,13 +149,19 @@ const EVERY_FIXTURE = [
   'items-manual',
 ] as const;
 const FORMAT_EDIT_TESTS = [
+  `${CORE}/editor/__tests__/hidden-cells.test.ts`,
   `${CORE}/store/__tests__/format-ops.test.ts`,
   `${CORE}/automation/__tests__/format-commands.test.ts`,
   `${CORE}/editor/__tests__/format-editing.test.ts`,
 ];
+const FORMAT_EDIT_EVIDENCE = {
+  saveVerified: ['colors-fonts'],
+  tests: FORMAT_EDIT_TESTS,
+  approximations: ['hidden-cells'],
+};
 /** The save evidence of the format edit rows: one edit of every format kind, and one of each. */
 const FORMAT_EDIT_NOTE =
-  'The save check covers one edit of `colors-fonts` that applies every format kind together, and a feature edit of this format kind alone. A format edit that would create more than 16,384 new cells is refused with `range-too-large`, so a whole column or the whole sheet cannot be formatted.';
+  'A format change skips hidden cells. See `grid.hidden` for the selection rules. The save check covers one edit of `colors-fonts` that applies every format kind together, and a feature edit of this format kind alone. A format edit that would create more than 16,384 new cells is refused with `range-too-large`, so a whole column or the whole sheet cannot be formatted.';
 /** Rendering evidence: the fidelity results, with each fixture also listed in `fixtures`. */
 const shows = (...fidelity: FidelityEvidence[]) => ({
   fixtures: fidelity.map((f) => f.fixture),
@@ -480,19 +486,7 @@ export const supportFeatures: readonly SupportFeature[] = [
       approximations: ['row-auto-height', 'screen-geometry'],
     },
   },
-  {
-    id: 'grid.hidden',
-    name: 'Hidden rows and columns',
-    category: 'grid',
-    status: 'partial',
-    evidence: {
-      ...shows(GRID_STRUCTURE_GAPS),
-      tests: [
-        `${CORE}/layout/__tests__/grid-geometry.test.ts`,
-        `${CORE}/layout/__tests__/axis.test.ts`,
-      ],
-    },
-  },
+  HIDDEN_CELLS,
   {
     id: 'grid.merged-cells',
     name: 'Merged cells',
@@ -728,16 +722,18 @@ export const supportFeatures: readonly SupportFeature[] = [
     id: 'editing.clear',
     name: 'Clear values, formats, or both',
     category: 'editing',
-    status: 'supported',
+    status: 'partial',
     notes:
-      'A clear of formats writes a plain cell where a row or column format shows, with the limit of a format edit. A clear of formats marks the cached results for recalculation when a formula or a defined name calls `CELL` or a macro function `GET.*`. On a protected sheet, a clear of formats keeps whether each cell is locked or hidden: the cell gets format 0 with its own protection. A clear of values that would break a formula range is refused with `shared-formula`. That is a cell of an array or data table range, or a shared master that cannot unshare. The formula can be inside `mc:AlternateContent`. Clear contents and Clear all are then disabled. Their reason names the range, or the shared formula master and the cell that blocks it. When the formula of a shared child would move out of the grid, those controls stay enabled. The clear is then refused when it runs. The paste of a cut clears its source cells as Clear all does, and the save check of the fixture `clipboard-edit` covers those cells. The save check opened a copy of `colors-fonts` after a clear of formats and a clear of contents.',
+      'A clear leaves out hidden rows and columns, as `grid.hidden` says. A clear of formats writes a plain cell where a row or column format shows, with the limit of a format edit. A clear of formats marks the cached results for recalculation when a formula or a defined name calls `CELL` or a macro function `GET.*`. On a protected sheet, a clear of formats keeps whether each cell is locked or hidden: the cell gets format 0 with its own protection. A clear of values that would break a formula range is refused with `shared-formula`. That is a cell of an array or data table range, or a shared master that cannot unshare. The formula can be inside `mc:AlternateContent`. Clear contents and Clear all are then disabled. Their reason names the range, or the shared formula master and the cell that blocks it. When the formula of a shared child would move out of the grid, those controls stay enabled. The clear is then refused when it runs. The paste of a cut clears its source cells as Clear all does, and the save check of the fixture `clipboard-edit` covers those cells. The save check opened a copy of `colors-fonts` after a clear of formats and a clear of contents.',
     evidence: {
+      approximations: ['hidden-cells'],
       saveVerified: ['colors-fonts'],
       tests: [
         `${CORE}/store/__tests__/formula-edits.test.ts`,
         `${CORE}/store/__tests__/format-ops.test.ts`,
         `${CORE}/store/__tests__/sheet-protection.test.ts`,
         `${CORE}/editor/__tests__/format-editing.test.ts`,
+        `${CORE}/editor/__tests__/hidden-cells.test.ts`,
         `${CORE}/editor/__tests__/cell-editing.test.ts`,
         `${CORE}/editor/__tests__/clipboard.test.ts`,
       ],
@@ -747,33 +743,33 @@ export const supportFeatures: readonly SupportFeature[] = [
     id: 'editing.font-style',
     name: 'Bold, italic, and underline',
     category: 'editing',
-    status: 'supported',
+    status: 'partial',
     notes: FORMAT_EDIT_NOTE,
-    evidence: { saveVerified: ['colors-fonts'], tests: FORMAT_EDIT_TESTS },
+    evidence: FORMAT_EDIT_EVIDENCE,
   },
   {
     id: 'editing.font-name-size',
     name: 'Font and font size',
     category: 'editing',
-    status: 'supported',
+    status: 'partial',
     notes: FORMAT_EDIT_NOTE,
-    evidence: { saveVerified: ['colors-fonts'], tests: FORMAT_EDIT_TESTS },
+    evidence: FORMAT_EDIT_EVIDENCE,
   },
   {
     id: 'editing.font-color',
     name: 'Font color',
     category: 'editing',
-    status: 'supported',
+    status: 'partial',
     notes: `${FORMAT_EDIT_NOTE} The color picker writes six hex digits (\`x:color/@rgb\`), also for a theme color or one of its tints and shades. **Automatic** writes \`x:color/@auto\` (ECMA-376 Part 1, 18.8.19).`,
-    evidence: { saveVerified: ['colors-fonts'], tests: FORMAT_EDIT_TESTS },
+    evidence: FORMAT_EDIT_EVIDENCE,
   },
   {
     id: 'editing.fill',
     name: 'Fill color',
     category: 'editing',
-    status: 'supported',
+    status: 'partial',
     notes: `${FORMAT_EDIT_NOTE} The color picker writes a solid fill of six hex digits, also for a theme color or one of its tints and shades.`,
-    evidence: { saveVerified: ['colors-fonts'], tests: FORMAT_EDIT_TESTS },
+    evidence: FORMAT_EDIT_EVIDENCE,
   },
   {
     id: 'editing.borders',
@@ -783,19 +779,18 @@ export const supportFeatures: readonly SupportFeature[] = [
     notes:
       'The save check covers one thin outline border, in the edit of `colors-fonts` that applies every format kind together. The other line styles paint without a measurement.',
     evidence: {
-      saveVerified: ['colors-fonts'],
-      tests: FORMAT_EDIT_TESTS,
-      approximations: ['border-line-styles'],
+      ...FORMAT_EDIT_EVIDENCE,
+      approximations: ['border-line-styles', 'hidden-cells'],
     },
   },
   {
     id: 'editing.alignment',
     name: 'Alignment and wrap',
     category: 'editing',
-    status: 'supported',
+    status: 'partial',
     notes: FORMAT_EDIT_NOTE,
     evidence: {
-      saveVerified: ['colors-fonts'],
+      ...FORMAT_EDIT_EVIDENCE,
       tests: [...FORMAT_EDIT_TESTS, `${CORE}/editor/__tests__/toolbar-commands.test.ts`],
     },
   },
@@ -803,9 +798,9 @@ export const supportFeatures: readonly SupportFeature[] = [
     id: 'editing.number-format',
     name: 'Number format',
     category: 'editing',
-    status: 'supported',
+    status: 'partial',
     notes: FORMAT_EDIT_NOTE,
-    evidence: { saveVerified: ['colors-fonts'], tests: FORMAT_EDIT_TESTS },
+    evidence: FORMAT_EDIT_EVIDENCE,
   },
   ...NUMBER_FORMAT_FEATURES,
   {

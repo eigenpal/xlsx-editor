@@ -236,7 +236,7 @@ describe('facts over a derived sheet index', () => {
     const store = new WorkbookDocumentStore(open(workbook(false)));
     const before = sheetIndex(partOf(store.package));
     sheetFacts(before);
-    hiddenLines(before);
+    hiddenLines(before).row(69);
     const probe = workProbeTestRecorder();
     probe.reset();
     const ok = store.transact([
@@ -245,7 +245,8 @@ describe('facts over a derived sheet index', () => {
     expect(ok).toMatchObject({ ok: true });
     const ix = sheetIndex(partOf(store.package));
     const facts = sheetFacts(ix);
-    hiddenLines(ix);
+    // The lines for the keys are built at the first lookup.
+    expect(hiddenLines(ix).row(69)).toBe(false);
     expect([facts.lastRow, facts.lastCol]).toEqual([69, 7]);
     const w = probe.snapshot();
     expect({

@@ -13,8 +13,8 @@ import {
 } from '../store/index.ts';
 import { sheetGeometry, type GridMetrics, type SheetLayout } from '../layout/index.ts';
 import { columnAxisOf, flag, numberAttr } from '../layout/grid-geometry.ts';
-import type { AxisIndex } from '../layout/axis.ts';
-import { frozenPanes, frozenSpan } from '../layout/panes.ts';
+import { visibleRuns, type AxisIndex } from '../layout/axis.ts';
+import { frozenPanes, frozenSpan, type FrozenPanes } from '../layout/panes.ts';
 import { child } from '../store/package/query.ts';
 import type { Element } from '../store/package/tree.ts';
 import { indexTree, rowRecordOf, valuedColumnsOf } from '../store/workbook/sheet-index.ts';
@@ -178,21 +178,42 @@ const NOMINAL: GridMetrics = {
   defaultRowHeight: 15,
   rowScale: 1,
 };
-const hiddenCache = new WeakMap<SheetIndex, HiddenLines>();
+const hiddenCache = new WeakMap<SheetIndex, SheetHiddenLines>();
 /** The column axis of each `x:cols` element, with the `x:sheetFormatPr` that it was read with. */
-const columnCache = new WeakMap<Element, { formatPr: Element | undefined; axis: AxisIndex }>();
+interface NominalColumns {
+  readonly formatPr: Element | undefined;
+  readonly axis: AxisIndex;
+  /** The shown columns of the grid, from the first read (`shownColumns`). */
+  shown?: readonly LineRun[];
+}
+const columnCache = new WeakMap<Element, NominalColumns>();
+
+/** Lines next to each other, 0-based and inclusive. */
+export interface LineRun {
+  readonly first: number;
+  readonly last: number;
+}
 
 /** The column axis of a worksheet at the nominal metrics, cached per `x:cols` element. */
-function nominalColumns(root: Element): AxisIndex {
+function nominalColumns(root: Element): NominalColumns {
   const cols = child(root, 'x:cols');
   const formatPr = child(root, 'x:sheetFormatPr');
   const hit = cols && columnCache.get(cols);
-  if (hit && hit.formatPr === formatPr) return hit.axis;
+  if (hit && hit.formatPr === formatPr) return hit;
   if (typeof __XLSX_SHIPPING__ === 'undefined')
     countWork('hiddenLinesCols', cols?.children.length ?? 0);
-  const axis = columnAxisOf(root, NOMINAL);
-  if (cols) columnCache.set(cols, { formatPr, axis });
-  return axis;
+  const columns: NominalColumns = { formatPr, axis: columnAxisOf(root, NOMINAL) };
+  if (cols) columnCache.set(cols, columns);
+  return columns;
+}
+
+/**
+ * The columns of the grid that no record hides, as ascending runs. They come from the column axis,
+ * once for each `x:cols` element, however many ranges and merged ranges a command tests.
+ */
+export function shownColumns({ root }: SheetIndex): readonly LineRun[] {
+  const columns = nominalColumns(root);
+  return (columns.shown ??= visibleRuns(columns.axis));
 }
 
 /**
@@ -218,35 +239,59 @@ function zeroRows(sheet: SheetIndex): (i: number) => boolean {
   };
 }
 
+/** The hidden lines of a sheet, for the keys and for the edits. */
+export interface SheetHiddenLines extends HiddenLines {
+  /**
+   * The lines that their own record hides: `@hidden`, or a size of 0. A line before a frozen band is
+   * not one of them: it is only out of the window, as a line that the user scrolled away is, so an
+   * edit of a selection that names it changes it (`shown-cells.ts`).
+   */
+  readonly own: { row(i: number): boolean; col(i: number): boolean };
+}
+
 /**
  * The hidden rows and columns of a sheet, read from its tree, so they hold for the newest
  * revision even before the next layout. Cached per sheet index revision. The rows and columns
  * before a frozen band do not show (`layout/panes.ts`, approximation "Frozen band origin"), so
- * they count as hidden, and the keys skip them. Over an index that `sheetIndex` made, a row
+ * they count as hidden, and the keys skip them. The band is read at the first lookup that needs it:
+ * an edit reads `own`, and builds nothing for the keys. Over an index that `sheetIndex` made, a row
  * reads its row record, so a build reads no row; any other index object reads its rows.
  */
-export function hiddenLines(sheet: SheetIndex): HiddenLines {
+export function hiddenLines(sheet: SheetIndex): SheetHiddenLines {
   const hit = hiddenCache.get(sheet);
   if (hit) return hit;
-  const frozen = frozenPanes(sheet.root);
-  const { firstRow, firstCol } = frozen;
-  if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('hiddenLinesBuilds');
-  let row: (i: number) => boolean;
-  let col: (i: number) => boolean;
+  let own: SheetHiddenLines['own'];
   if (indexTree(sheet)) {
-    const zero = zeroRows(sheet);
-    const columns = nominalColumns(sheet.root);
-    row = (i) => i < firstRow || zero(i);
-    col = (i) => i < firstCol || columns.sizeOf(i) === 0;
+    const { axis } = nominalColumns(sheet.root);
+    own = { row: zeroRows(sheet), col: (i) => axis.sizeOf(i) === 0 };
   } else {
     if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('hiddenLinesRows', sheet.rows.size);
     const g = sheetGeometry(sheet, NOMINAL);
-    row = (i) => i < firstRow || g.rows.sizeOf(i) === 0;
-    col = (i) => i < firstCol || g.columns.sizeOf(i) === 0;
+    own = { row: (i) => g.rows.sizeOf(i) === 0, col: (i) => g.columns.sizeOf(i) === 0 };
   }
-  const bodyRow = frozenSpan(frozen, 'rows').end;
-  const bodyCol = frozenSpan(frozen, 'cols').end;
-  const lines: HiddenLines = { row, col, firstRow, firstCol, bodyRow, bodyCol };
+  let band: FrozenPanes | undefined;
+  const first = () => {
+    if (band) return band;
+    if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('hiddenLinesBuilds');
+    return (band = frozenPanes(sheet.root));
+  };
+  const lines: SheetHiddenLines = {
+    row: (i) => i < first().firstRow || own.row(i),
+    col: (i) => i < first().firstCol || own.col(i),
+    get firstRow() {
+      return first().firstRow;
+    },
+    get firstCol() {
+      return first().firstCol;
+    },
+    get bodyRow() {
+      return frozenSpan(first(), 'rows').end;
+    },
+    get bodyCol() {
+      return frozenSpan(first(), 'cols').end;
+    },
+    own,
+  };
   hiddenCache.set(sheet, lines);
   return lines;
 }

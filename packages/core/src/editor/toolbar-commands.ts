@@ -89,7 +89,10 @@ export const DISABLED_REASON_KEYS = [
   'disabledReason.nothingToRedo',
   'disabledReason.editPending',
   'disabledReason.rangeTooLarge',
+  'disabledReason.hiddenRanges',
   'disabledReason.clearTooLarge',
+  'disabledReason.hiddenRangesClear',
+  'disabledReason.clearSessionLimit',
   'disabledReason.structureBlocked',
   'disabledReason.structureBlockedUnnamed',
   'disabledReason.structureUnavailable',
@@ -456,6 +459,19 @@ function activeOf(id: ChromeSlotId, f: ActiveCellFormat | null): boolean {
 }
 
 /**
+ * Why a clear slot is refused for the size of the selection, or null. The size limit of a connected
+ * session is not a reason for Clear all: the session refuses it when it clears a format. A Clear all
+ * of many parts with no format sends only values, so past the limit it is refused when it runs.
+ */
+function clearRefusalFor(snapshot: EditorSnapshot, id: ChromeSlotId): EditRefusal | null {
+  const { clearRefusal, clearValuesRefusal } = snapshot;
+  if (id === 'clear.contents') return clearValuesRefusal;
+  if (id === 'clear.formats') return clearRefusal;
+  if (id !== 'clear.all') return null;
+  return clearRefusal ?? (clearValuesRefusal?.code === 'hidden-ranges' ? clearValuesRefusal : null);
+}
+
+/**
  * The state of one control, from the editor snapshot alone: enabled, pressed, its value, and
  * the reason when it is disabled.
  *
@@ -569,10 +585,18 @@ export function toolbarCommandState(
       ? { ...enabled(id), hint: { key: 'hint.decimalsLargeSelection' } }
       : enabled(id);
   }
-  if (FORMAT_SLOTS.has(id) && snapshot.formatRefusal)
-    return disabled(id, { key: 'disabledReason.rangeTooLarge' }, value);
-  if ((id === 'clear.formats' || id === 'clear.all') && snapshot.clearRefusal)
-    return disabled(id, { key: 'disabledReason.clearTooLarge' }, value);
+  if (FORMAT_SLOTS.has(id) && snapshot.formatRefusal) {
+    const split = snapshot.formatRefusal.code === 'hidden-ranges';
+    const key = split ? 'disabledReason.hiddenRanges' : 'disabledReason.rangeTooLarge';
+    return disabled(id, { key }, value);
+  }
+  const clear = clearRefusalFor(snapshot, id);
+  if (clear) {
+    const split = clear.code === 'hidden-ranges';
+    const limit = clear.code === 'not-editable' ? 'clearSessionLimit' : 'clearTooLarge';
+    const key = `disabledReason.${split ? 'hiddenRangesClear' : limit}` as const;
+    return disabled(id, { key }, value);
+  }
   const active = control.toggle ? activeOf(id, f) : false;
   const state = enabled(id, active, value);
   // A true rule shows a state that differs from the cell format that this control sets.

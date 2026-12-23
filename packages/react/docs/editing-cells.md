@@ -37,6 +37,12 @@ You can also edit the active cell in the formula bar. When you type in its conte
 
 A text with more than one line shows a line count. A press on it, or on the gap beside the field, puts the caret at the end of the line that the field shows. With Shift, while the field has the keyboard, the press extends the text selection to the end of that line. While an input method composes, Enter commits nothing. In view mode, the field is read-only.
 
+### Hidden active cell
+
+A sheet opens with a cell that shows as its active cell. When the file names a cell in a hidden row or column, such as a record that a filter hides, the next cell that shows takes its place. The open changes nothing in the workbook.
+
+A hidden cell can still be active: after a reference in the name box, `select()`, or an undo, or when the sheet shows no cell. Then typing in the grid or in the formula bar changes nothing. `beginEdit()` and `setEditText()` return the refusal `hidden-entry`, whose `subject` names the cell, and the status strip shows the reason. Your code can still write such a cell with `enterValue(text)` or `enterValue(text, at)`.
+
 ## Name box
 
 To go to a cell, type a reference in the name box and press Enter: a cell such as `B2`, a range such as `B2:C5`, whole columns such as `C:E`, whole rows such as `3:5`, or a reference with a sheet name such as `Sheet2!A1` or `'My sheet'!A1:B2`. Letters can be in any case. You can also type a defined name whose text is one reference with a sheet name, such as `Data!$A$1:$B$4`. A name that the shown sheet scopes comes before a workbook name. A sheet name before a defined name, such as `Data!Rates`, reads only the names of that sheet. To select several ranges, type their references with spaces between them, such as `B2:C4 E5` or `A:A C:C`. Each one is on the shown sheet, so a sheet name with a space cannot be one of them. The last one holds the active cell. When the selection has several ranges, the name box shows the active cell, and Enter with no typed text keeps every range.
@@ -47,7 +53,7 @@ If the text names no cell or range, the name box keeps your text and the status 
 
 Your own chrome can do the same through the editor instance:
 
-- `setEditText(text, { composing })` makes `text` the text of the open cell edit. With no open edit, it opens one over the active cell without taking the keyboard, and it returns the refusals of `beginEdit()`, such as `locked`, `view-mode`, and `cell-alternate-content`. Pass `composing: true` while an input method composes in your field, and call it again with `false` when the composition ends, also when the field loses the keyboard or unmounts. Until then, every commit is refused with `composing`. A cancel of the edit, or a key in the cell editor, also ends it. A `text` that is not a string throws a `TypeError`.
+- `setEditText(text, { composing })` makes `text` the text of the open cell edit. With no open edit, it opens one over the active cell without taking the keyboard, and it returns the refusals of `beginEdit()`, such as `locked`, `view-mode`, `cell-alternate-content`, and `hidden-entry`. Pass `composing: true` while an input method composes in your field, and call it again with `false` when the composition ends, also when the field loses the keyboard or unmounts. Until then, every commit is refused with `composing`. A cancel of the edit, or a key in the cell editor, also ends it. A `text` that is not a string throws a `TypeError`.
 - `commitEdit(move)` commits the open edit and moves the active cell `down`, `up`, `right`, or `left`, as Enter and Tab do. With no open edit, it only moves the active cell. When an open edit commits, or the active cell moves with no open edit, the grid takes the keyboard. A `move` that is not one of these values throws a `TypeError`.
 - `selectReference(reference)` selects the range that a reference names, or returns the refusal `go-to-reference`, `go-to-name`, or `go-to-sheet`. It reads at most `MAX_GO_TO_LENGTH` (255) characters: a longer text is refused with `go-to-reference`.
 

@@ -30,7 +30,7 @@ import { isSharedMaster } from './shared-formulas.ts';
 import { rangeMasterBlocker } from '../workbook/cell-formula.ts';
 import { sharedStringIndices, sharedStringsUndo } from './shared-strings.ts';
 import {
-  arrayFormulaAt,
+  arrayFormulaWhere,
   buildCell,
   cellChildBlocker,
   isBareRow,
@@ -38,6 +38,7 @@ import {
   sheetTarget,
   withPart,
 } from './cells.ts';
+import { cellsInBox } from './cells-in-box.ts';
 import { restoreRows } from './restore-rows.ts';
 import { withoutFittedHeight } from './format-range.ts';
 import { widenDimension } from './dimension.ts';
@@ -78,6 +79,7 @@ function collectWrites(
   const cells = sheetIndex(target.part).cells;
   const writes = new Map<number, Map<number, Write>>();
   const texts: string[] = [];
+  const cellsWritten: { readonly row: number; readonly col: number }[] = [];
   for (const op of ops) {
     if (op.sheet !== sheet) return undefined;
     const a = parseCellRef(op.ref);
@@ -94,7 +96,7 @@ function collectWrites(
       if (!read.ok) return undefined;
       formulaText = encodeXstring(read.text);
     }
-    if (arrayFormulaAt(target.part, a.row, a.col)) return undefined;
+    cellsWritten.push(a);
     const old = cells.get(cellKey(a.row, a.col))?.el;
     if (old) {
       if (isSharedMaster(old) || rangeMasterBlocker(old)) return undefined;
@@ -105,6 +107,11 @@ function collectWrites(
     const sawFormula = (row.get(a.col)?.sawFormula ?? false) || v.type === 'formula';
     row.set(a.col, { ref: op.ref, value: v, formulaText, sawFormula });
   }
+  // One pass over the array ranges, whatever the number of writes. The single-op path refuses a
+  // write inside a range (`arrayFormulaAt`), with its reason.
+  let holdsWrite: ReturnType<typeof cellsInBox> | undefined;
+  if (arrayFormulaWhere(target.part, (box) => (holdsWrite ??= cellsInBox(cellsWritten))(box)))
+    return undefined;
   return { writes, texts };
 }
 

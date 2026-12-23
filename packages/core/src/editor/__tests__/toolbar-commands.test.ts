@@ -89,7 +89,6 @@ const documents = new WeakMap<XlsxEditorInstance, Document>();
 /** The document a test viewer is mounted in. */
 const document_of = (viewer: XlsxEditorInstance): Document => documents.get(viewer)!;
 const EN = { decimal: '.', group: ',' } as const;
-
 /** A snapshot of a ready viewer with a one-cell selection and no refusal. */
 const readySnapshot = (): EditorSnapshot => ({
   status: 'ready',
@@ -128,6 +127,7 @@ const readySnapshot = (): EditorSnapshot => ({
   conditionalHidden: false,
   conditionalFormat: null,
   clearRefusal: null,
+  clearValuesRefusal: null,
   protection: null,
   activeCellLocked: false,
   selectionContentLocked: false,

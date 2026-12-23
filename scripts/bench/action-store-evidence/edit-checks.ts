@@ -106,7 +106,7 @@ const flaggedBook: FixtureWorkbook = {
 };
 
 /** Each cell of the first sheet as its reference, format, formula and value, from the XML. */
-function cellsOf(pkg: XlsxPackage, of: XlsxPackage): string[] {
+export function cellsOf(pkg: XlsxPackage, of: XlsxPackage): string[] {
   const part = pkg.parts.get(firstSheet(of));
   if (part?.kind !== 'xml') throw new Error('the edited sheet is not XML');
   const out: string[] = [];

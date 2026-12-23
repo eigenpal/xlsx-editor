@@ -11,6 +11,7 @@
 import type { GridPoint, GridRange } from '../contracts/index.ts';
 import type { AxisIndex, FrozenPanes, Rect, SheetGeometry } from '../layout/index.ts';
 import { frozenSpan, type FrozenSpan } from '../layout/panes.ts';
+import type { KeptView } from './window-keep.ts';
 
 /** What the map needs: the geometry, the frozen panes, and the scroll of the body. */
 export interface ViewState {
@@ -40,11 +41,13 @@ export function viewStateOf(
 
 /**
  * Scroll `view` so that `cell` shows in a stage of `box` (CSS pixels, `scale` for each point),
- * with the headings outside the grid area.
+ * with the headings outside the grid area. While a selection drag holds a larger window
+ * (`noteWindow` in `window-keep.ts`), a cell that this window showed needs no scroll: a scroll
+ * would put another cell under the pointer.
  */
 export function scrollViewToShow(
   layout: { readonly geometry: SheetGeometry; readonly frozen: FrozenPanes },
-  view: { scrollX: number; scrollY: number },
+  view: { scrollX: number; scrollY: number } & Pick<KeptView, 'held' | 'painted'>,
   box: {
     readonly scale: number;
     readonly width: number;
@@ -54,11 +57,10 @@ export function scrollViewToShow(
   },
   cell: GridPoint
 ): void {
-  const width = (box.width - box.headWidth) / box.scale;
-  const next = scrollToShow(
-    viewStateOf(layout, view, width, (box.height - box.headHeight) / box.scale),
-    cell
-  );
+  const { x, y } = (view.held && view.painted) || {};
+  const width = (Math.max(box.width, x?.client ?? 0) - box.headWidth) / box.scale;
+  const height = (Math.max(box.height, y?.client ?? 0) - box.headHeight) / box.scale;
+  const next = scrollToShow(viewStateOf(layout, view, width, height), cell);
   view.scrollX = next.x;
   view.scrollY = next.y;
 }

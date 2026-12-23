@@ -27,6 +27,10 @@
 // - `textInsert` builds the text index of the shared string table and copies its item list once.
 // - `paste` builds the sheet index twice and lays out twice. The design asks for one validated
 //   batch, so both are excess work that the pins track.
+// - `paste` and `clear` leave a block of 3 rows by 2 columns selected, so the footer reads its
+//   totals once (`selectionTotalSteps`): the 3 rows and the 6 pasted numbers, then the 3 rows with
+//   no number. The steps do not depend on the size of the sheet, and the read builds no frozen
+//   band for the keys (`hiddenLinesBuilds`).
 // - `font` measures every row again for one cell. The design asks for the affected measures
 //   only, so this is excess work that the pins track.
 // - `columnWidth` measures only the wrapped rows of column G (none without `wrapEvery`).

@@ -1,6 +1,6 @@
 // The composed editor: the menu bar, the toolbar, the formula bar, the grid, and a footer with
-// the sheet tabs and the zoom. The Vue twin of the React adapter's `XlsxEditor.tsx`, after PPTX Editor's Vue
-// sugar (pptx-editor/packages/vue/src/index.ts at d4502552).
+// the sheet tabs, the selection totals, and the zoom. The Vue twin of the React adapter's
+// `XlsxEditor.tsx`, after PPTX Editor's Vue sugar (pptx-editor/packages/vue/src/index.ts at d4502552).
 //
 // Differences from React: the callbacks are emits (`save` and `saveStart` too, as DOCX Editor's
 // Vue sugar takes its callbacks), and `className` and `style` are the host's fallthrough `class`
@@ -33,7 +33,7 @@ import {
   type XlsxEditorFonts,
   type XlsxEditorRef,
 } from './XlsxEditorRoot.ts';
-import { StatusMessage, ZoomControl } from './chrome.tsx';
+import { SelectionTotals, StatusMessage, ZoomControl } from './chrome.tsx';
 import { FormulaBar } from './FormulaBar.tsx';
 import { SheetTabs } from './SheetTabs.tsx';
 import { hasListener } from './context.ts';
@@ -137,7 +137,11 @@ const Body = defineComponent({
       h(FormulaBar),
       h(StatusMessage),
       h(XlsxEditorContent),
-      h('div', { class: 'xlsx-footer', dir: dir.value }, [h(SheetTabs), h(ZoomControl)]),
+      h('div', { class: 'xlsx-footer', dir: dir.value }, [
+        h(SheetTabs),
+        h(SelectionTotals),
+        h(ZoomControl),
+      ]),
       props.contextMenu !== false
         ? h(XlsxEditorContextMenu, typeof props.contextMenu === 'object' ? props.contextMenu : {})
         : null,

@@ -51,6 +51,11 @@ const work = {
   sheetFactsBuilds: 0,
   sheetFactsVisits: 0,
   /**
+   * `readSelectionTotals` (`editor/selection-totals.ts`): the rows, the columns and the cells with
+   * content that the walk of a selection reads.
+   */
+  selectionTotalSteps: 0,
+  /**
    * `hiddenLines` (`editor/sheet-facts.ts`): the cache builds for the keys, which read the frozen
    * band (an edit reads the lines' own records and builds none), the rows of the index that they
    * read, and the `x:col` elements that they read. A build over an index that `sheetIndex` made

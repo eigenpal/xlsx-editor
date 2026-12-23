@@ -28,6 +28,7 @@ export function LedgerWorkspace({ bytes }: { bytes: Uint8Array }) {
           <XlsxEditor.Content />
           <div className="xlsx-footer">
             <XlsxEditor.SheetTabs />
+            <XlsxEditor.SelectionTotals />
             <XlsxEditor.ZoomControl />
           </div>
         </XlsxEditor.Viewport>
@@ -45,6 +46,7 @@ export function LedgerWorkspace({ bytes }: { bytes: Uint8Array }) {
 <script setup lang="ts">
 import {
   FormulaBar,
+  SelectionTotals,
   SheetTabs,
   StatusMessage,
   XlsxEditorContent,
@@ -68,6 +70,7 @@ defineProps<{ bytes: Uint8Array }>();
         <XlsxEditorContent />
         <div class="xlsx-footer">
           <SheetTabs />
+          <SelectionTotals />
           <ZoomControl />
         </div>
       </XlsxEditorViewport>
@@ -87,7 +90,7 @@ Place each chrome part anywhere inside `XlsxEditor.Viewport`, in any order, or o
 | `XlsxEditor.Viewport` | Bounded height. Without a height in `style` or `className`, the grid has a height of 0. Its width never follows its content, so give it a width from its container, such as a grid column. It accepts `className`, `style`, and `label`. |
 | `XlsxEditor.Content` | The grid. No application controls inside it. While no workbook is ready (none open, a load, or a failed open), the grid is hidden, so `StatusMessage` shows alone. |
 | `XlsxEditor.StatusMessage` | Keep it in the layout. It is the only part that shows the reason for a refused edit. |
-| `XlsxEditor.Toolbar`, `.FormulaBar`, `.SheetTabs`, `.ZoomControl` | Optional chrome parts. The toolbar takes parts, as [Toolbar](/docs/customization/toolbar) describes. |
+| `XlsxEditor.Toolbar`, `.FormulaBar`, `.SheetTabs`, `.SelectionTotals`, `.ZoomControl` | Optional chrome parts. The toolbar takes parts, as [Toolbar](/docs/customization/toolbar) describes. |
 | An element with the `xlsx-footer` class | The footer region that F6 visits. |
 
 To read the editor state in your own panel, place the panel inside `XlsxEditor.Root` and call `useEditorState` or `useEditorCommand`. In Vue, a composable runs only in a descendant of `XlsxEditorRoot`.
@@ -104,7 +107,26 @@ In a panel about 500 pixels wide, such as a panel beside a chat, the toolbar nee
 </div>
 ```
 
-When the grid gets narrower or shorter, such as when a panel opens or a phone turns, it scrolls to keep the active cell in view. The field of an open cell edit ends at the edge of the grid. When the text needs more room, also while you type, the grid scrolls to make room, and then the text scrolls inside the field to keep the caret in view. Frozen columns and rows stay in place. If you scroll away from the active cell first, the grid keeps your scroll position. A larger grid also keeps it.
+When the grid gets narrower or shorter, such as when a panel opens or a phone turns, it scrolls to keep the active cell in view. When you extend a selection, the grid keeps the cell that you extended it to in view, and the active cell too when both fit. This also applies when the totals of the selection make the footer taller. While you drag over cells, the grid waits for the release before it scrolls for its new size. The field of an open cell edit ends at the edge of the grid. When the text needs more room, also while you type, the grid scrolls to make room, and then the text scrolls inside the field to keep the caret in view. Frozen columns and rows stay in place. If you scroll away from these cells first, the grid keeps your scroll position. A larger grid also keeps it.
+
+## Show the totals of a selection
+
+The `SelectionTotals` part shows the sum, the average, and the count of the visible numbers when more than one cell is selected. The default editor has it in the footer. In your own layout, place it in the element with the `xlsx-footer` class, after the sheet tabs. In an editor narrower than 600 pixels, the totals take their own row over the sheet tabs. With the rounding note below, they do so in an editor narrower than 800 pixels.
+
+The totals leave out hidden and filtered rows, hidden columns, text, booleans, dates, and times. A frozen pane can start after the first row or column of the sheet. The selected rows and columns before it do not show, but they are not hidden, so the totals include them. The sum uses the stored numbers, not the rounded numbers that a number format shows. Three cells that show 33.33 can give 100. A small amount that is itself in a selected cell stays in the sum.
+
+Amounts that balance give 0, also when formulas calculated them. For this, the part ignores the rounding error of calculated numbers, but never a difference that six decimal places can show. A difference of 0.000001 or more always shows. When such a difference can still be only a rounding error, the sum and the average have the mark ≈, for example "Sum ≈ 0.000061". This occurs mostly when calculated amounts are about 1,000,000,000 or more. A real difference can have the mark too. So the footer shows the note "≈ can include a rounding error. Check the amounts." beside the totals, or under them when space is limited. To change the mark or the note, use the keys `selectionTotals.approximate` and `selectionTotals.approximateNote`.
+
+The totals are complete or withheld. The part shows a reason and no totals in these cases:
+
+- A selected formula result can be out of date.
+- A selected formula result is not loaded. A [connected session](/docs/connected-editing) loads the results of a limited range, near the cells in view when it follows the viewport. Wait for the results, or select fewer cells.
+- A selected formula has no result.
+- A selected cell shows an error.
+
+In a connected session, an edit that waits for confirmation is not in the grid yet, so it is not in the totals either. Until the confirmation, the totals use the values that the grid shows.
+
+The totals of a very large selection are withheld too: the limit is 32,768 cells with content, rows, and columns to read.
 
 ## Show a sheet preview
 

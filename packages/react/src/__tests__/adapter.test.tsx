@@ -223,7 +223,7 @@ describe('XlsxEditor', () => {
       /\.xlsx-(refusal|notice)[^{]*\{[^}]*position: absolute/
     );
     // In a narrow editor each notice under a refusal takes its own row.
-    const narrow = /@container xlsx-editor \(max-width: \d+px\) \{([\s\S]*?)\n\}/.exec(css)![1]!;
+    const narrow = /@container xlsx-editor \(max-width: 599px\) \{([\s\S]*?)\n\}/.exec(css)![1]!;
     expect(narrow).toMatch(/\.xlsx-refusal ~ \.xlsx-notice:not\(:empty\) \{[^}]*flex: 1 1 100%;/);
     expect(css).toMatch(/\.xlsx-editor-viewport \{[^}]*container: xlsx-editor \/ inline-size;/);
   });

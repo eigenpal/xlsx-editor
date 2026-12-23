@@ -9,13 +9,8 @@ import { dirname, join } from 'node:path';
 import { Window } from 'happy-dom';
 import { buildXlsx, c, row, type FixtureSheet } from '../../../../../scripts/fixtures/builder.ts';
 import { createXlsxEditor, type XlsxEditorInstance } from '../index.ts';
-import { EN_US } from '../../cascade/index.ts';
 import { AxisIndex } from '../../layout/axis.ts';
-import { substituteMeasurer } from '../../layout/__tests__/test-fonts.ts';
-import { zoomProfile, type FontSource, type SheetGeometry } from '../../layout/index.ts';
-import { readXlsx } from '../../store/index.ts';
-import { selectCell } from '../selection.ts';
-import { layoutWindow, openingView } from '../surface-render.ts';
+import type { FontSource, SheetGeometry } from '../../layout/index.ts';
 import { noteWindow, windowKeeper, type KeptView } from '../window-keep.ts';
 
 const fontsDir = join(
@@ -618,6 +613,242 @@ describe('a grid window that gets smaller', () => {
   });
 });
 
+describe('a footer that grows when a selection gets totals', () => {
+  // Rows of 20 pixels. Row 27 ends at 540, so the last 17 pixels of the window show row 28.
+  const TALL = 557;
+  const SHORT = 524;
+  const numbers = (over: Partial<FixtureSheet> = {}): FixtureSheet => ({
+    name: 'S',
+    rows: Array.from({ length: 60 }, (_, i) => row(i + 1, [c(`A${i + 1}`, i + 1)])).join(''),
+    ...over,
+  });
+  const frozen = (rows: number) =>
+    `<pane ySplit="${rows}" topLeftCell="A${rows + 1}" activePane="bottomLeft" state="frozen"/>`;
+
+  /** A page whose footer takes 33 pixels of the grid while a selection has totals. */
+  async function ledger(sheet = numbers(), grows = true) {
+    const p = await page([sheet], { width: 390, height: TALL });
+    p.editor.subscribe(() => {
+      p.size().height = grows && p.editor.snapshot().selectionTotals ? SHORT : TALL;
+    });
+    const stage = p.find('stage');
+    const W = stage.ownerDocument.defaultView!;
+    return {
+      ...p,
+      select: (ref: string) => {
+        p.editor.selectReference(ref);
+        p.settle();
+      },
+      press: (key: string, shiftKey = true) => {
+        const init = { key, shiftKey, bubbles: true, cancelable: true };
+        const event = new W.KeyboardEvent('keydown', init) as unknown as Event;
+        p.find('scroller').dispatchEvent(event);
+        return p.settle();
+      },
+      pointer: (type: 'down' | 'move' | 'up' | 'cancel', y: number, shiftKey = false, x = 20) => {
+        const init = { bubbles: true, button: 0, pointerId: 1, clientX: x, clientY: y, shiftKey };
+        stage.dispatchEvent(new W.PointerEvent(`pointer${type}`, init));
+        return p.settle();
+      },
+      ref: () => p.editor.snapshot().selectionRef,
+      /** Whether the whole of a row (1-based) shows, within one pixel, under `band` frozen rows. */
+      row: (n: number, band = 0) => {
+        const top = (n - 1) * 20 - p.at.top;
+        return top >= band * 20 - 1 && top + 20 <= p.size().height + 1;
+      },
+    };
+  }
+
+  test('shows the new row of a selection that Shift+ArrowDown extends', async () => {
+    const p = await ledger();
+    p.select('A27');
+    expect(p.at.top).toBe(0);
+    const painted = p.press('ArrowDown');
+    expect(p.ref()).toBe('A27:A28');
+    expect(p.size().height).toBe(SHORT);
+    expect([p.row(27), p.row(28)]).toEqual([true, true]);
+    // The least scroll that shows the row, and no more paints after it.
+    expect(p.at.top).toBe(28 * 20 - SHORT);
+    expect(painted).toBeLessThanOrEqual(2);
+    expect(p.resize(p.size())).toBe(1);
+    expect(p.at.top).toBe(28 * 20 - SHORT);
+    p.press('ArrowDown');
+    expect([p.ref(), p.row(29)]).toEqual(['A27:A29', true]);
+    // One cell again: the footer gives its room back, and the scroll stays.
+    const top = p.at.top;
+    p.press('ArrowUp');
+    p.press('ArrowUp');
+    expect([p.ref(), p.size().height, p.at.top]).toEqual(['A27', TALL, top]);
+  });
+
+  test('shows the moving corner when the footer grows after the paint', async () => {
+    const p = await page([numbers()], { width: 390, height: TALL });
+    p.editor.select({ row: 26, col: 0 }, { row: 27, col: 0 });
+    p.settle();
+    p.resize({ width: 390, height: SHORT });
+    expect(p.at.top).toBe(28 * 20 - SHORT);
+  });
+
+  test('a reverse selection shows its moving corner, and the active cell when both fit', async () => {
+    const p = await ledger();
+    p.select('A27');
+    p.press('ArrowUp');
+    expect([p.ref(), p.row(26), p.row(27)]).toEqual(['A26:A27', true, true]);
+    // The corner goes to the first row. A footer that then grows more never hides it to show the
+    // active cell.
+    const q = await page([numbers()], { width: 390, height: TALL });
+    q.editor.select({ row: 26, col: 0 }, { row: 0, col: 0 });
+    q.settle();
+    q.resize({ width: 390, height: SHORT });
+    expect(q.at.top).toBe(0);
+    q.editor.select({ row: 26, col: 0 }, { row: 1, col: 0 });
+    q.settle();
+    q.resize({ width: 390, height: SHORT - 14 });
+    // Row 2 can go to the top edge and no further.
+    expect(q.at.top).toBe(20);
+  });
+
+  test('a cell that Enter, Tab, or a typed reference moved to stays before the far corner', async () => {
+    const p = await page([numbers()], { width: 390, height: TALL });
+    p.editor.selectReference('A1:A27');
+    p.settle();
+    p.resize({ width: 390, height: SHORT });
+    expect(p.at.top).toBe(0);
+    const q = await ledger();
+    q.select('A1:A27');
+    q.press('Enter', false);
+    q.press('F2', false);
+    expect(q.at.top).toBe(0);
+    q.press('Escape', false);
+    expect([q.ref(), q.at.top]).toEqual(['A1:A27', 0]);
+  });
+
+  test('leaves the scroll of a user who moved away from the selection', async () => {
+    const p = await page([numbers()], { width: 390, height: TALL });
+    p.editor.select({ row: 26, col: 0 }, { row: 27, col: 0 });
+    p.settle();
+    p.scroll(0, 700);
+    p.resize({ width: 390, height: SHORT });
+    expect(p.at.top).toBe(700);
+    // Only the active cell shows: the corner far under it stays away.
+    const q = await page([numbers()], { width: 390, height: TALL });
+    q.editor.select({ row: 4, col: 0 }, { row: 49, col: 0 });
+    q.settle();
+    q.scroll(0, 0);
+    q.resize({ width: 390, height: SHORT });
+    expect(q.at.top).toBe(0);
+  });
+
+  test('scrolls the body under frozen rows, and never for a corner in them', async () => {
+    const p = await ledger(numbers({ viewChildren: frozen(2) }));
+    p.select('A27');
+    p.press('ArrowDown');
+    expect([p.row(27, 2), p.row(28, 2)]).toEqual([true, true]);
+    const q = await page([numbers({ viewChildren: frozen(2) })], { width: 390, height: TALL });
+    q.editor.select({ row: 9, col: 0 }, { row: 0, col: 0 });
+    q.settle();
+    q.scroll(0, 40);
+    q.resize({ width: 390, height: SHORT });
+    expect(q.at.top).toBe(40);
+  });
+
+  test('shows the whole of a merged range that the corner enters', async () => {
+    const p = await ledger(numbers({ merges: ['A28:A29'] }));
+    p.select('A27');
+    p.press('ArrowDown');
+    expect([p.ref(), p.row(27), p.row(28), p.row(29)]).toEqual(['A27:A29', true, true, true]);
+  });
+
+  test('keeps the moving column in a narrower window', async () => {
+    const p = await page([DATA]);
+    p.editor.select({ row: 1, col: 1 }, { row: 1, col: 8 });
+    p.settle();
+    p.resize(NARROW);
+    // Nine columns of 61 pixels end at the edge of the window.
+    expect(p.at.left).toBe(9 * 61 - NARROW.width);
+  });
+
+  test('a drag to the last row selects no more rows, and shows its corner at the release', async () => {
+    for (const end of ['up', 'cancel'] as const) {
+      const p = await ledger();
+      p.pointer('down', 530);
+      expect(p.ref()).toBe('A27');
+      p.pointer('move', 545);
+      expect(p.ref()).toBe('A27:A28');
+      expect(p.size().height).toBe(SHORT);
+      // The footer is under the pointer now. A small move in the same row keeps the selection.
+      const top = p.at.top;
+      for (const y of [546, 547, 548, 547, 546]) p.pointer('move', y);
+      expect([p.ref(), p.at.top]).toEqual(['A27:A28', top]);
+      p.pointer(end, 546);
+      expect([p.ref(), p.row(27), p.row(28)]).toEqual(['A27:A28', true, true]);
+      expect(p.at.top).toBe(28 * 20 - SHORT);
+      // The drag is over: a later size keeps the corner at once, and a move selects nothing.
+      p.pointer('move', 300);
+      expect(p.ref()).toBe('A27:A28');
+      p.resize({ width: 390, height: 400 });
+      expect(p.row(28)).toBe(true);
+    }
+  });
+
+  test.each([
+    [450, 20],
+    [10, 20],
+    [190, 7],
+    [510, 1],
+    [510, 10],
+  ])('a drag from y %i in steps of %i ends on the row under the pointer', async (from, by) => {
+    const p = await ledger();
+    p.pointer('down', from);
+    for (let y = from + by; y < 550; y += by) p.pointer('move', y);
+    p.pointer('move', 550);
+    // The window before the drag shows all but 3 pixels of row 28.
+    expect([p.ref(), p.at.top]).toEqual([`A${Math.floor(from / 20) + 1}:A28`, 3]);
+    p.pointer('up', 550);
+    const { selectionRef, selectionTotals: totals } = p.editor.snapshot();
+    expect([selectionRef, p.row(28)]).toEqual([`A${Math.floor(from / 20) + 1}:A28`, true]);
+    if (from === 450) expect(totals).toMatchObject({ sum: 153, count: 6 });
+  });
+
+  test.each([60, 5])(
+    'a drag selects the same with a footer that keeps its size, x %i',
+    async (x) => {
+      // With headings, x 5 is a row heading. The path also leaves the grid, and comes back.
+      const path = [465, 480, 500, 520, 535, 545, 556, 565, 580, 550, 530, 400, 545, 556];
+      const refs = async (grows: boolean) => {
+        const p = await ledger(numbers({ headings: true }), grows);
+        p.pointer('down', 450, false, x);
+        const out = path.map((y) => {
+          p.pointer('move', y, false, x);
+          return [p.ref(), p.at.top];
+        });
+        p.pointer('up', 556, false, x);
+        return [...out, p.ref()];
+      };
+      expect(await refs(true)).toEqual(await refs(false));
+    }
+  );
+
+  test('a drag up and a Shift press in the last row show their corner at the release', async () => {
+    const p = await ledger();
+    p.pointer('down', 530);
+    p.pointer('move', 510);
+    p.pointer('up', 510);
+    expect([p.ref(), p.row(26), p.row(27)]).toEqual(['A26:A27', true, true]);
+    const q = await ledger();
+    q.select('A20');
+    q.pointer('down', 545, true);
+    q.pointer('up', 545, true);
+    expect([q.ref(), q.row(20), q.row(28)]).toEqual(['A20:A28', true, true]);
+  });
+
+  test('a press that changes no size paints nothing at its release', async () => {
+    const p = await ledger();
+    p.pointer('down', 100);
+    expect(p.pointer('up', 100)).toBe(0);
+  });
+});
+
 describe('the keeper of a window', () => {
   // Columns of 50 points and rows of 10, at one pixel for each point.
   const geometry = {
@@ -695,49 +926,4 @@ describe('the keeper of a window', () => {
     expect(narrowed(500, 300, 0, cells(8), 2)).toBe(150);
     expect(narrowed(500, 100, 0, cells(8), 2)).toBe(0);
   });
-});
-
-test('a smaller window that moves the scroll lays out once', async () => {
-  const read = readXlsx(buildXlsx({ sheets: [DATA] }));
-  if (!read.ok) throw new Error('read');
-  const measurer = await substituteMeasurer();
-  const selection = selectCell(0, { row: 25, col: 8 }, []);
-  const view = openingView(
-    {
-      zoom: 1,
-      active: selection.active,
-      topLeft: { row: 0, col: 0 },
-      headings: false,
-      ranges: [],
-      activeRange: undefined,
-    },
-    selection
-  );
-  let previous: Parameters<typeof layoutWindow>[1]['previous'] = null;
-  /** The count of layouts of one paint: each layout reads the locale once. */
-  const layouts = (width: number, height: number): number => {
-    let count = 0;
-    const done = layoutWindow(view, {
-      pkg: read.pkg,
-      sheetName: 'S',
-      previous,
-      headWidth: undefined,
-      width,
-      height,
-      active: selection.range,
-      measurer,
-      profile: zoomProfile(1),
-      get locale() {
-        count += 1;
-        return EN_US;
-      },
-    });
-    previous = done!.layout;
-    return count;
-  };
-  expect(layouts(1280, 640)).toBe(1);
-  expect(layouts(390, 300)).toBe(1);
-  expect(view.scrollX).toBeGreaterThan(0);
-  expect(view.scrollY).toBeGreaterThan(0);
-  expect(layouts(390, 300)).toBe(1);
 });

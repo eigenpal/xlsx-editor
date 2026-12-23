@@ -79,6 +79,23 @@
     "moveRight": "Move right",
     "renameInput": "Sheet name"
   },
+  "selectionTotals": {
+    "label": "Selection totals",
+    "sum": "Sum",
+    "average": "Average",
+    "count": "Count",
+    "hint": "Totals of the visible numbers. Text, dates, times, and hidden rows and columns do not count.",
+    "approximate": "≈ {value}",
+    "approximateNote": "≈ can include a rounding error. Check the amounts.",
+    "withheld": {
+      "stale": "No totals. A selected formula result can be out of date.",
+      "notLoaded": "No totals. Some results are not loaded. Wait, or select fewer cells.",
+      "incomplete": "No totals. Some selected results are not available.",
+      "error": "No totals. A selected cell shows an error.",
+      "tooMany": "No totals. The selection has too many cells. Select fewer cells.",
+      "tooLarge": "No totals. The sum is too large."
+    }
+  },
   "zoom": {
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",

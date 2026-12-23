@@ -10,6 +10,7 @@ import { NO_SHEET_STATE, sheetState, type EditorSnapshot } from './editor-model.
 import type { Opened } from './opened-workbook.ts';
 import { pasteBelowTable } from './paste-below-table.ts';
 import { selectionSqref } from './selection-ranges.ts';
+import { selectionTotals } from './selection-totals.ts';
 import { textEntryNotice } from './text-entries.ts';
 import type { SheetView } from './surface-render.ts';
 import { NO_WORKBOOK_STATE, connectedStale, workbookState } from './workbook-state.ts';
@@ -29,19 +30,20 @@ export function editorSnapshot(
   const calculation = connectedStale(edits, o?.pkg, entry);
   // While a load runs, the old workbook's cell state shows nothing that a command reads.
   const loading = (patch.status ?? state.status) === 'loading';
-  const sheet =
-    o && view && entry && !loading
-      ? sheetState(
-          o,
-          entry,
-          view.selection,
-          numberLocale,
-          edits.pending,
-          shown(),
-          connectedValues(edits.route, o, entry),
-          edits.route
-        )
-      : NO_SHEET_STATE;
+  const results = loading ? undefined : connectedValues(edits.route, o, entry);
+  const shows = o && view && entry && !loading;
+  const sheet = shows
+    ? sheetState(
+        o,
+        entry,
+        view.selection,
+        numberLocale,
+        edits.pending,
+        shown(),
+        results,
+        edits.route
+      )
+    : NO_SHEET_STATE;
   const history = historyState(o, edits);
   // After the history: that read finds a workbook that left the session's revision.
   const connectionNotice = entry
@@ -71,6 +73,11 @@ export function editorSnapshot(
       ? edits.route.waiting() || !edits.route.useStoredValues()
       : undefined,
     textEntry: loading ? null : textEntry,
+    // The typed text of an open edit can change them, so none show and no cell is read.
+    selectionTotals:
+      shows && !edits.changed
+        ? selectionTotals(o.pkg, o.index, entry.partName, view.selection, numberLocale, results)
+        : null,
     zoom: view?.zoom ?? 1,
     headings: view?.headings ?? true,
     editing: edits.editing,

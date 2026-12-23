@@ -196,6 +196,12 @@ export async function inspectReads(root: string, options: Options) {
     const fieldCaretChecks = await fieldCaret(head, browser);
     evidence.push(...fieldCaretChecks.records);
     errors.push(...fieldCaretChecks.errors);
+    // The selection totals: the core reads run on every call, and the press on the totals in each
+    // adapter only with `browser`, each host in a child process with its own DOM.
+    const { runChecks: totals } = await import('../action-owners/selection-totals/index.ts');
+    const totalsChecks = await totals(head, browser);
+    evidence.push(...totalsChecks.records);
+    errors.push(...totalsChecks.errors);
   }
   if (browser) {
     const { browserEvidence } = await import('./browser-evidence.ts');

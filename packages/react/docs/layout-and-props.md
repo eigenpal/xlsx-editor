@@ -20,6 +20,16 @@ While a workbook is open, it is a strip above the grid. The strip takes no room 
 
 In development, `XlsxEditor.Root` logs one warning when the layout has `XlsxEditor.Content` and no `XlsxEditor.StatusMessage`.
 
+## Selection totals
+
+`XlsxEditor.SelectionTotals` shows the sum, the average, and the count of the visible numbers when more than one cell is selected. `XlsxEditor` has it in the footer. In your own layout, place it in the `xlsx-footer` element, after `XlsxEditor.SheetTabs`.
+
+Hidden and filtered rows, hidden columns, text, booleans, dates, and times do not count. Selected rows and columns before the start of a frozen pane do count, because they are not hidden. A cell in two overlapping ranges counts once. The sum uses the stored numbers, not the rounded numbers that a number format shows. Amounts that balance give 0, also when formulas calculated them. A difference of 0.000001 or more always shows. It has the mark ≈ when it can be only the rounding error of the calculated numbers, and a visible note then says to check the amounts. The totals are complete or withheld: the part shows a reason in place of the totals if a selected formula result can be out of date, is not loaded in a connected session, or is not available, if a selected cell shows an error, or if the selection has too many cells. For one cell, or with no number in the selection, it shows nothing and takes no room.
+
+| Prop | Type | What |
+| --- | --- | --- |
+| `t` | `ChromePartTranslate` | The label resolver of the totals. The keys are under `selectionTotals`. |
+
 ## Sheet preview
 
 `XlsxEditor.SheetPreview` paints the top-left window of a sheet for a surface of your own, such as a card in a chat. Place it anywhere inside `XlsxEditor.Root`. It paints again after an edit, a sheet change, or a size change.
@@ -35,7 +45,7 @@ Without a framework, call `editor.renderPreview(element, { sheet, width, height,
 
 ## Named exports
 
-Each part is also a named export: `XlsxEditorRoot`, `XlsxEditorViewport`, `XlsxEditorContent`, `XlsxEditorToolbar`, `XlsxEditorToolbarSlot`, `XlsxEditorToolbarGroup`, `ToolbarAction`, `ToolbarSeparator`, `FormulaBar`, `SheetTabs`, `SheetPreview`, `ZoomControl`, and `StatusMessage`. The `Icon` export draws a chrome icon for a control of your own. The `XlsxEditorNamespace` type describes `XlsxEditor` with its parts, and the `XlsxEditorToolbarNamespace` type describes `XlsxEditor.Toolbar` with its parts.
+Each part is also a named export: `XlsxEditorRoot`, `XlsxEditorViewport`, `XlsxEditorContent`, `XlsxEditorToolbar`, `XlsxEditorToolbarSlot`, `XlsxEditorToolbarGroup`, `ToolbarAction`, `ToolbarSeparator`, `FormulaBar`, `SheetTabs`, `SheetPreview`, `SelectionTotals`, `ZoomControl`, and `StatusMessage`. The `Icon` export draws a chrome icon for a control of your own. The `XlsxEditorNamespace` type describes `XlsxEditor` with its parts, and the `XlsxEditorToolbarNamespace` type describes `XlsxEditor.Toolbar` with its parts.
 
 ## Root props
 

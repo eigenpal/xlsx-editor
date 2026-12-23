@@ -408,6 +408,26 @@ export { ResolvedColorMode }
 
 export { SavedWorkbook }
 
+// @public
+export const SelectionTotals: vue.DefineComponent<vue.ExtractPropTypes<{
+    readonly t: {
+        readonly type: PropType<ChromePartTranslate>;
+        readonly default: undefined;
+    };
+}>, () => vue_jsx_runtime.JSX.Element | null, {}, {}, {}, vue.ComponentOptionsMixin, vue.ComponentOptionsMixin, {}, string, vue.PublicProps, Readonly<vue.ExtractPropTypes<{
+    readonly t: {
+        readonly type: PropType<ChromePartTranslate>;
+        readonly default: undefined;
+    };
+}>> & Readonly<{}>, {
+    readonly t: ChromePartTranslate;
+}, {}, {}, {}, string, vue.ComponentProvideOptions, true, {}, any>;
+
+// @public
+export interface SelectionTotalsProps {
+    readonly t?: ChromePartTranslate;
+}
+
 export { SheetCommand }
 
 export { SheetCommandInput }
@@ -1742,6 +1762,7 @@ export type XlsxEditorNamespace = typeof XlsxEditor$1 & {
     readonly FormulaBar: typeof FormulaBar;
     readonly SheetTabs: typeof SheetTabs;
     readonly SheetPreview: typeof SheetPreview;
+    readonly SelectionTotals: typeof SelectionTotals;
     readonly ZoomControl: typeof ZoomControl;
     readonly StatusMessage: typeof StatusMessage;
 };

@@ -73,12 +73,45 @@ export function confirmedInput(part: XmlPart | undefined, row: number, col: numb
   return !cell?.children.some((n) => n.type === 'element' && (n.ns !== NS.x || n.local === 'f'));
 }
 
+/**
+ * Why a reader withholds a result:
+ *
+ * - `stale`: the result can be out of date.
+ * - `notLoaded`: the editor did not get the result. A view holds a bounded range of one sheet.
+ * - `incomplete`: the view covers the cell, and the host has no result for it.
+ */
+export type ResultGap = 'stale' | 'notLoaded' | 'incomplete';
+
+/** A reader that can tell why it gives null for a cell. */
+export type ConnectedReader = FormulaResultReader & {
+  readonly gap?: (row: number, col: number) => ResultGap;
+};
+
+/** Why there is no current view of the sheet `name`. The same for each of its cells. */
+function missingView(
+  route: EditRoute,
+  result: ReturnType<EditRoute['results']>,
+  name: string,
+  pending: boolean
+): ResultGap {
+  if (pending) return 'stale';
+  switch (route.notice?.(name, true)) {
+    case 'receiving':
+    case 'unconfirmed':
+      return 'notLoaded';
+    case 'incomplete':
+      return 'incomplete';
+    default:
+      return result?.current && result.sheet !== name ? 'notLoaded' : 'stale';
+  }
+}
+
 /** Pin one view for a paint or an announcement. No formula evaluation. */
 export function connectedValues(
   route: EditRoute | null | undefined,
   source: Pick<EditTarget, 'pkg'> | null | undefined,
   entry: EditTarget['entry'] | undefined
-): FormulaResultReader | undefined {
+): ConnectedReader | undefined {
   if (!route || !entry || !source) return undefined;
   const pending = route.waiting();
   const result = pending ? null : route.results();
@@ -96,8 +129,12 @@ export function connectedValues(
       return null;
     return undefined;
   };
+  if (!view) return Object.assign(read, { gap: () => missingView(route, result, name, pending) });
+  const { top, left, bottom, right } = view.range;
+  const gap = (row: number, col: number): ResultGap => {
+    if (row < top || row > bottom || col < left || col > right) return 'notLoaded';
+    return view.cell(name, row, col)?.state === 'stale' ? 'stale' : 'incomplete';
+  };
   // The rows of a current view: layout fits their wrapped results (`layout/row-results.ts`).
-  if (!view) return read;
-  const rows = { top: view.range.top, bottom: view.range.bottom };
-  return Object.assign(read, { rows, view: view.identity ?? view });
+  return Object.assign(read, { rows: { top, bottom }, view: view.identity ?? view, gap });
 }

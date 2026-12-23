@@ -12,7 +12,7 @@ import type { FontReport } from './substitute-fonts.ts';
 import { hostTimers, hostWindowOf, registerEditorHost, type HostTimers } from './host-realm.ts';
 import { buildSurface, clearSurface, focusSurface } from './grid-surface.ts';
 import type { StageBox, SurfaceElements } from './grid-surface.ts';
-import { scrollViewToShow, viewStateOf } from './view-map.ts';
+import { scrollViewToShow } from './view-map.ts';
 import { bindSurface, layoutWindow, openingView, paintWindow } from './surface-render.ts';
 import type { SheetView } from './surface-render.ts';
 import { shownGeneralOf } from './decimal-selection.ts';
@@ -204,6 +204,7 @@ export class Editor implements XlsxEditorInstance {
       merges: () => this.mergesOf(this.active),
       commitOpenEdit: () => this.edits.commitOpenEdit().ok,
       focus: () => this.focus(),
+      dragEnded: () => this.view()?.held && this.schedule(),
       showRefusal: (refusal) => void this.edits.refuse(refusal),
       hasContextMenu: () => this.events.hasContextMenu(),
       resize: (axis, first, last, size) => this.resizeAxis(axis, first, last, size),
@@ -849,16 +850,17 @@ export class Editor implements XlsxEditorInstance {
       height: els.scroller.clientHeight,
       active,
       field: this.edits.field,
+      merges: () => this.merges,
+      dragging: this.pointer.dragging,
       measurer: this.measurer,
       profile: zoomProfile(view.zoom),
       locale: this.numberLocale,
     });
     if (!done) return;
-    const { layout, box, stale } = done;
-    [this.priorPaint, this.layout] = [null, layout];
+    const { layout, box, map, stale } = done;
+    [this.priorPaint, this.layout, this.box] = [null, layout, box];
     if (layout.conditionalCut) this.conditionalCut.mark(o.store, entry.partName);
     if (view.pendingTopLeft) this.schedule();
-    this.box = box;
     const pending = this.pendingReveal;
     if (pending) {
       this.pendingReveal = null; // Apply the reveal that required this layout.
@@ -867,9 +869,6 @@ export class Editor implements XlsxEditorInstance {
       if (view.scrollX !== at.x || view.scrollY !== at.y) return this.render();
     }
     this.scroll.size(surfaceExtent(layout, this.facts(), view.focus, box), els.extent);
-    const gridW = Math.max(0, box.width - box.headWidth) / box.scale;
-    const gridH = Math.max(0, box.height - box.headHeight) / box.scale;
-    const map = viewStateOf(layout, view, gridW, gridH);
     paintWindow(els, layout, {
       box,
       map,
@@ -889,6 +888,7 @@ export class Editor implements XlsxEditorInstance {
   /** Scroll so a cell shows. With no cell, a reveal that waits for the next render goes. */
   private reveal(cell?: GridPoint): void {
     const [view, layout, box] = [this.view(), this.layout, this.box];
+    if (view) view.revealed = cell;
     // An edit that just committed dropped the layout: the next render reveals the cell.
     if (view && (!layout || !box)) this.pendingReveal = cell ?? null;
     if (!view || !layout || !box || !cell) return;

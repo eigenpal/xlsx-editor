@@ -184,6 +184,28 @@ describe('the React and Vue editors render the same chrome', () => {
     expect(markup(vue.host)).toBe(markup(react.host));
   });
 
+  test('for the totals of a selection, and for the reason that they are withheld', async () => {
+    const react = await openReact();
+    const vue = await openVue();
+    const totals = (host: Element) => host.querySelector('.xlsx-selection-totals')?.textContent;
+    const cells = (e: XlsxEditorInstance) => void e.select({ row: 0, col: 0 }, { row: 4, col: 0 });
+    await both(react.editor, vue.editor, cells);
+    expect(totals(vue.host)).toBe('Sum 84Average 84Count 1');
+    expect(markup(vue.host)).toBe(markup(react.host));
+    // Numbers with 17 digits, so their difference can be a rounding error.
+    await both(react.editor, vue.editor, (e) => {
+      e.enterValue('10000000000.000002', { row: 20, col: 0 });
+      e.enterValue('-10000000000', { row: 21, col: 0 });
+      e.select({ row: 20, col: 0 }, { row: 21, col: 0 });
+    });
+    expect(totals(vue.host)).toEndWith('Count 2≈ can include a rounding error. Check the amounts.');
+    expect(markup(vue.host)).toBe(markup(react.host));
+    await both(react.editor, vue.editor, (e) => void e.enterValue('5', { row: 1, col: 0 }));
+    await both(react.editor, vue.editor, cells);
+    expect(totals(vue.host)).toBe('No totals. A selected formula result can be out of date.');
+    expect(markup(vue.host)).toBe(markup(react.host));
+  });
+
   test('in view mode', async () => {
     const react = await openReact({ mode: 'view' });
     const vue = await openVue({ mode: 'view' });

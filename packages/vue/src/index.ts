@@ -14,7 +14,7 @@
 
 import { XlsxEditor as XlsxEditorDefault } from './XlsxEditor.ts';
 import { XlsxEditorContent, XlsxEditorRoot, XlsxEditorViewport } from './XlsxEditorRoot.ts';
-import { StatusMessage, ZoomControl } from './chrome.tsx';
+import { SelectionTotals, StatusMessage, ZoomControl } from './chrome.tsx';
 import { FormulaBar } from './FormulaBar.tsx';
 import { SheetTabs } from './SheetTabs.tsx';
 import { SheetPreview } from './SheetPreview.ts';
@@ -41,6 +41,8 @@ export type XlsxEditorNamespace = typeof XlsxEditorDefault & {
   readonly SheetTabs: typeof SheetTabs;
   /** A preview of a sheet for a host surface, inside `Root`. */
   readonly SheetPreview: typeof SheetPreview;
+  /** The sum, average, and count of the visible numbers in the selection. */
+  readonly SelectionTotals: typeof SelectionTotals;
   readonly ZoomControl: typeof ZoomControl;
   readonly StatusMessage: typeof StatusMessage;
 };
@@ -60,6 +62,7 @@ export const XlsxEditor: XlsxEditorNamespace = Object.assign(XlsxEditorDefault, 
   FormulaBar,
   SheetTabs,
   SheetPreview,
+  SelectionTotals,
   ZoomControl,
   StatusMessage,
 });
@@ -83,6 +86,8 @@ export type {
 export { Icon, type IconProps } from './Icon.ts';
 export { SheetPreview, type SheetPreviewProps } from './SheetPreview.ts';
 export {
+  SelectionTotals,
+  type SelectionTotalsProps,
   StatusMessage,
   type StatusMessageProps,
   ZoomControl,

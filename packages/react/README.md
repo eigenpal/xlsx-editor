@@ -142,6 +142,7 @@ export const WorkbookEditor = dynamic(
     <XlsxEditor.Content />
     <div className="xlsx-footer">
       <XlsxEditor.SheetTabs />
+      <XlsxEditor.SelectionTotals />
       <XlsxEditor.ZoomControl />
     </div>
   </XlsxEditor.Viewport>

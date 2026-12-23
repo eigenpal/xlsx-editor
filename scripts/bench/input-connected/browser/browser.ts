@@ -198,6 +198,7 @@ export async function exercise(browser: Browser, outDir: string, adapter: 'react
       await page.locator('#end').hover();
       await status('Current', '51');
       const late = await seen.see('late', 'B3', true, newer, delivered);
+      await seen.misplaced('B3');
       controls(warm, old, newer, blank, stale, late, calculating, key);
       assert.deepEqual(acks, [1, 2, 3, 4, 5, 7, 8]);
       await seen.stream.stop();

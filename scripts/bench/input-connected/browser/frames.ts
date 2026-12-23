@@ -29,29 +29,47 @@ function round({ x, y, width, height }: Rect): Rect {
   };
 }
 
-// The synthetic sheet has uniform rows and columns. The grid moves when the notice
-// appears, and D4 moves by another row when the view returns from the distant cell.
-async function regions(session: Session, active: 'A1' | 'B3' | 'C3', step: Step) {
-  const page = session.page;
-  const handle = await page.waitForFunction((wanted) => {
-    if (document.querySelector<HTMLInputElement>('.xlsx-name-box')?.value !== wanted) return null;
-    const box = document.querySelector('.xlsx-active-cell')?.getBoundingClientRect();
-    const header = document.querySelector('.answer')?.getBoundingClientRect();
-    const status = document.querySelector('#status')?.getBoundingClientRect();
-    const end = document.querySelector('#end')?.getBoundingClientRect();
-    if (!status?.width || !box?.width || !header?.width || !end?.width) return null;
-    return {
-      status: status.toJSON() as Rect,
-      box: box.toJSON() as Rect,
-      header: header.toJSON() as Rect,
-      end: end.toJSON() as Rect,
-    };
-  }, active);
+type Active = 'A1' | 'B3' | 'C3';
+const places = { A1: [0, 0], B3: [1, 2], C3: [2, 2] } as const;
+
+// The name box follows the selection at once. The outline moves in the next animation frame.
+// Between them the name is new and the outline is on the old cell. The synthetic sheet has
+// uniform rows and columns, so the outline must also be at the position of the wanted cell.
+// This function runs in the page.
+function geometry({ name, col, row }: { name: string; col: number; row: number }) {
+  if (document.querySelector<HTMLInputElement>('.xlsx-name-box')?.value !== name) return null;
+  const scroller = document.querySelector('.xlsx-scroller');
+  const origin = document.querySelector('.xlsx-overlay')?.getBoundingClientRect();
+  const box = document.querySelector('.xlsx-active-cell')?.getBoundingClientRect();
+  const header = document.querySelector('.answer')?.getBoundingClientRect();
+  const status = document.querySelector('#status')?.getBoundingClientRect();
+  const end = document.querySelector('#end')?.getBoundingClientRect();
+  if (!scroller || !origin || !status?.width || !box?.width || !header?.width || !end?.width)
+    return null;
+  const dx = box.x - origin.x + scroller.scrollLeft - col * box.width;
+  const dy = box.y - origin.y + scroller.scrollTop - row * box.height;
+  if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) return null;
+  return {
+    status: status.toJSON() as Rect,
+    box: box.toJSON() as Rect,
+    header: header.toJSON() as Rect,
+    end: end.toJSON() as Rect,
+  };
+}
+
+// The grid moves when the notice appears, and D4 moves by another row when the view returns
+// from the distant cell.
+async function regions(session: Session, active: Active, step: Step) {
+  const [col, row] = places[active];
+  const handle = await session.page
+    .waitForFunction(geometry, { name: active, col, row })
+    .catch((cause) => {
+      throw Error('missing selection geometry at ' + step, { cause });
+    });
   const bounds = await handle.jsonValue();
   await handle.dispose();
   assert(bounds, 'missing frame geometry');
   const { box, header, end } = bounds;
-  const [col, row] = active === 'A1' ? [0, 0] : active === 'B3' ? [1, 2] : [2, 2];
   const { x, y, width, height } = box;
   const rect = round({
     x: x + (3 - col) * width + 2,
@@ -183,6 +201,15 @@ export class Frames {
       'caret pixels'
     );
   }
+  // The name is correct in each control. Only the position of the outline can refuse it.
+  async misplaced(active: Active) {
+    const [col, row] = places[active];
+    const at = (c: number, r: number) =>
+      this.driver.page.evaluate(geometry, { name: active, col: c, row: r });
+    assert(await at(col, row), 'missing frame geometry');
+    assert.equal(await at(col + 1, row), null, 'accepted an outline in another column');
+    assert.equal(await at(col, row + 1), null, 'accepted an outline in another row');
+  }
   begin() {
     this.queue = [];
     let bytes = 0;
@@ -194,13 +221,7 @@ export class Frames {
     this.start = performance.now();
     return this.start;
   }
-  async see(
-    label: Step,
-    active: 'A1' | 'B3' | 'C3',
-    ink: boolean,
-    expected?: Picture,
-    after = this.start
-  ) {
+  async see(label: Step, active: Active, ink: boolean, expected?: Picture, after = this.start) {
     const take = await regions(this.driver, active, label);
     const png = await captureFrame(this.driver);
     const p = take(decodePng(png));

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { ConnectedCellResults } from '../../packages/core/src/editor/connected-editor';
 import type { ConnectionCell } from '../../packages/core/src/editor/connection/types';
-import { savedCopy, showTotal } from './page/result';
+import { quantityGuide, savedCopy, showTotal } from './page/result';
 import { followTotal } from './page/follow-total';
 
 function view(
@@ -231,4 +231,30 @@ test('each shown total uses the number format, and a hidden total never reads it
   expect(showTotal(false, 0, 'current', current).text).toBe('—');
   expect(showTotal(true, 0, 'current', { ...current, current: false }).text).toBe('—');
   expect(read).toHaveLength(3);
+});
+
+test('the guide requires a usable total and a working connection', () => {
+  const total = { tag: 'Stored', text: '31', incomplete: false };
+  expect(quantityGuide(true, 0, total)).toContain('from 2 to 4');
+  expect(quantityGuide(false, 0, total)).toBe('');
+  expect(quantityGuide(true, 1, total)).toBe('');
+  expect(quantityGuide(true, 0, { ...total, incomplete: true })).toBe('');
+  expect(quantityGuide(true, 0, { ...total, tag: 'Current' })).toContain('Select Calculate');
+  for (const tag of ['Entered', 'Empty', 'Error', 'Updating', 'Pending', 'Calculating'])
+    expect(quantityGuide(true, 0, { ...total, tag })).toBe('');
+});
+
+test('the guide waits for a total formula after replacement, clearing and undo', () => {
+  const amount = view({ state: 'stored', text: '42' });
+  const blank = view(undefined);
+  const restored = view({ state: 'current', text: '31' });
+  for (const results of [amount, blank, amount, restored]) {
+    const waiting = showTotal(true, 0, 'stale', results);
+    expect(waiting.tag).toBe('Stale');
+    expect(quantityGuide(true, 0, waiting)).toBe('');
+  }
+  for (const results of [amount, blank]) {
+    expect(quantityGuide(true, 0, showTotal(true, 0, 'current', results))).toBe('');
+  }
+  expect(quantityGuide(true, 0, showTotal(true, 0, 'current', restored))).toContain('B2');
 });

@@ -1,72 +1,66 @@
-body {
-  margin: 0;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  height: 100dvh;
-  font:
-    14px/1.45 system-ui,
-    sans-serif;
+/* The connection header and the status of the session. The brand, the buttons, the cards and the
+   colors come from the standard demo (examples/vite/src/demo.css). */
+body.demo-root {
+  /* On a short screen the page scrolls, so the header never hides the grid. */
+  overflow: auto;
 }
 #editor {
+  display: flex;
+  flex: 1 0 280px;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
 }
-#editor > .xlsx-editor {
-  width: 100%;
-  height: 100%;
-}
-.session.xlsx-editor {
+#editor > .demo-root {
+  flex: 1 1 0;
   height: auto;
   min-width: 0;
-  display: block;
-  font:
-    14px/1.4 system-ui,
-    sans-serif;
-  color: var(--doc-text);
-  background: var(--doc-surface);
 }
-.session .top,
-.session .actions,
-.session .results,
-.session .answer,
-.session .connection,
-.session button {
+/* This page sets no phone zoom, so the zoom control stays. */
+#editor .xlsx-footer .xlsx-zoom {
   display: flex;
-  align-items: center;
-  gap: 12px;
 }
-.session .top,
-.session .results {
-  padding: 12px 20px;
+.session {
+  flex: 0 0 auto;
+  font-size: 13px;
+  line-height: 18px;
+}
+.session .demo-topbar {
   flex-wrap: wrap;
-}
-.session .top > svg {
-  color: var(--doc-primary);
+  height: auto;
+  min-height: 54px;
+  padding-block: 8px;
 }
 .session h1 {
-  font-size: 16px;
-  line-height: 1.35;
-  font-weight: 650;
   margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
 }
 .session .title span,
 .session .connection,
 .session #status,
 .session .answer b {
-  font-weight: 450;
   font-size: 12px;
-  color: var(--doc-text-muted);
+  font-weight: 450;
+  line-height: 16px;
+  color: var(--demo-ink-muted);
+}
+.session .title span {
+  display: block;
+}
+.session .connection,
+.session .connection #phase,
+.session .answer,
+.session .summary .actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .session .connection {
-  margin-left: auto;
-  gap: 10px;
+  margin-inline-start: auto;
   font-variant-numeric: tabular-nums;
 }
 .session .connection #phase {
-  display: flex;
-  gap: 7px;
-  align-items: center;
   color: var(--doc-text);
 }
 .session #phase:before {
@@ -77,87 +71,119 @@ body {
   background: currentColor;
 }
 .session #phase[data-state='online']:before {
-  background: var(--doc-success, var(--doc-primary));
+  background: var(--doc-success);
 }
-.session .actions {
-  gap: 8px;
-  margin-left: 12px;
+.session
+  :is(
+    #phase[data-state='failed'],
+    #phase[data-state='unauthorized'],
+    #phase[data-state='offline']
+  ) {
+  color: var(--doc-danger);
 }
-.session button {
-  background: var(--doc-surface);
-  border: 1px solid var(--doc-border);
-  border-radius: 7px;
-  font:
-    550 13px/1.35 system-ui,
-    sans-serif;
+.session .demo-topbar__actions {
+  flex-wrap: wrap;
+  margin-inline-start: 8px;
+}
+/* A color fade would show a state that the session no longer has. The clear border shows the
+   edge of each button in a high contrast theme. */
+.session .demo-btn {
+  justify-content: center;
+  border: 1px solid transparent;
+  transition: none;
+}
+.session .demo-btn.outline {
+  border-color: var(--demo-line-2);
+  background: var(--demo-surface);
+}
+.session button:not(.demo-btn) {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--demo-line-2);
+  border-radius: var(--demo-r-sm);
+  background: var(--demo-surface);
   color: inherit;
-  padding: 8px 13px;
-  gap: 7px;
   cursor: pointer;
 }
-.session button:hover {
-  background: var(--doc-bg-hover);
+.session :is(.demo-btn.outline, button:not(.demo-btn)):enabled:hover {
+  background: var(--demo-surface-2);
 }
-.session button:focus-visible {
+/* The demo ring is faint on this background. */
+.session :is(.demo-btn, .demo-brand, button, textarea):focus-visible {
   outline: 2px solid var(--doc-primary);
   outline-offset: 2px;
 }
-.session #save {
-  background: var(--doc-primary);
-  color: var(--doc-on-primary);
-  border-color: transparent;
-}
-.session #save:hover {
-  background: var(--doc-primary-hover);
-}
-.session #end {
-  border-color: transparent;
-}
-.session button:disabled {
-  opacity: 0.55;
+/* These buttons use `disabled`, where the demo uses `aria-disabled`. */
+.session button:disabled,
+.session button:disabled:hover {
   cursor: default;
+  opacity: 0.55;
+  transform: none;
+}
+.session .demo-btn--quiet:disabled:hover {
+  background: none;
 }
 .session .results {
   padding-block: 8px;
   gap: 8px;
-  background: var(--doc-bg);
-  border-block: 1px solid var(--doc-border);
-  font-size: 13px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-inline: 16px;
+}
+.session .guide {
+  flex: 1 1 20rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.session .guide p {
+  margin: 0;
+  color: var(--demo-ink-muted);
+}
+.session .guide p.paused {
+  visibility: hidden;
+}
+.session #message {
+  display: block;
 }
 .session .answer {
-  margin-left: auto;
+  flex-wrap: wrap;
   min-width: 0;
   max-width: 100%;
-  flex-wrap: wrap;
-  gap: 9px;
+  padding: 5px 6px 5px 12px;
+  border-radius: var(--demo-r);
+  background: var(--demo-surface);
+  box-shadow: var(--demo-shadow-1);
 }
 .session .answer output {
   max-width: min(100%, 28ch);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  max-height: 3.5em;
+  max-height: 72px;
   overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
   font-size: 18px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
+  line-height: 24px;
 }
 .session .answer #status {
   padding: 3px 8px;
-  border-radius: 4px;
-  background: var(--doc-surface);
+  border-radius: var(--demo-r-sm);
+  background: var(--demo-surface-2);
 }
 .session .answer #status[data-state='current'] {
-  color: var(--doc-primary);
-  background: var(--doc-primary-light);
+  color: var(--doc-text);
+  background: var(--demo-press);
 }
 .session [hidden] {
   display: none;
 }
 .session #kept {
-  padding: 8px 20px;
-  border-bottom: 1px solid var(--doc-border);
-  background: var(--doc-surface);
-  font-size: 13px;
+  margin: 0 12px 10px;
+  padding: 8px 12px;
+  border-radius: var(--demo-r);
+  background: var(--demo-surface);
+  box-shadow: var(--demo-shadow-1);
 }
 .session .summary {
   display: flex;
@@ -173,9 +199,6 @@ body {
   margin-left: auto;
   flex-wrap: wrap;
 }
-.session .summary button {
-  padding: 4px 8px;
-}
 .session #kept-value {
   flex: 1 1 11rem;
   resize: vertical;
@@ -190,27 +213,37 @@ body {
 .session #kept-reason {
   overflow-wrap: anywhere;
 }
-.session
-  :is(
-    #phase[data-state='failed'],
-    #phase[data-state='unauthorized'],
-    #phase[data-state='offline']
-  ) {
-  color: var(--doc-danger, var(--doc-text));
-}
 @media (max-width: 700px) {
-  .session .top,
-  .session .results {
-    padding: 8px 12px;
+  .session .demo-topbar,
+  .session .demo-topbar__actions {
+    gap: 8px;
   }
-  .session .actions {
+  .session .demo-topbar__actions {
+    flex: 1 0 100%;
     margin: 0;
-    flex-wrap: wrap;
   }
-  .session button {
-    padding: 7px 10px;
+  .session .demo-topbar__actions .demo-btn {
+    flex: 1 1 auto;
+    margin: 0;
   }
-  .session .top {
-    gap: 7px;
+  .session .results {
+    padding-inline: 12px;
+  }
+  .session .answer {
+    flex: 1 1 100%;
+  }
+  .session .answer #status {
+    margin-inline-start: auto;
+  }
+}
+@media (max-height: 500px) {
+  .session .demo-topbar {
+    min-height: 46px;
+    padding-block: 4px;
+  }
+}
+@media (pointer: coarse) {
+  .session button:not(.demo-btn) {
+    min-height: 40px;
   }
 }

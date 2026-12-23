@@ -6,20 +6,24 @@
     <title>Items · Connected workbook</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="../../../packages/core/src/styles/editor.css" />
+    <link rel="stylesheet" href="../../../examples/vite/src/demo.css" />
     <link rel="stylesheet" href="./page.css" />
   </head>
-  <body>
-    <header class="xlsx-editor session">
-      <div class="top">
-        <svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true">
-          <rect x="1" y="1" width="28" height="30" rx="6" fill="currentColor" />
-          <path
-            d="M7 9h16v14H7zM7 14h16m-16 4h16m-10-4v9"
-            fill="none"
-            stroke="white"
-            stroke-width="1.5"
-          />
-        </svg>
+  <body class="xlsx-editor demo-root">
+    <header class="session">
+      <div class="demo-topbar">
+        <a
+          class="demo-brand"
+          href="https://eigenpal.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="XLSX Editor by EigenPal"
+          aria-label="XLSX Editor by EigenPal (opens in a new tab)"
+        >
+          <img src="../../../examples/vite/public/icon.svg" width="30" height="30" alt="" />
+          <span class="demo-brand__name">XLSX Editor</span>
+        </a>
+        <span class="demo-topbar__divider"></span>
         <div class="title">
           <h1>Items.xlsx</h1>
           <span>Manual calculation</span>
@@ -27,25 +31,31 @@
         <div class="connection">
           <span id="phase" role="status">Connecting</span><span id="revision"></span>
         </div>
-        <div class="actions">
-          <button type="button" id="retry" hidden>Retry</button>
-          <button type="button" id="calculate" disabled>Calculate</button>
-          <button type="button" id="save" disabled>
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v-4"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-              />
-            </svg>
+        <div class="demo-topbar__actions">
+          <button type="button" id="retry" class="demo-btn demo-btn--sm outline" hidden>
+            Retry
+          </button>
+          <button
+            type="button"
+            id="calculate"
+            class="demo-btn demo-btn--sm demo-btn--primary"
+            disabled
+          >
+            Calculate
+          </button>
+          <button type="button" id="save" class="demo-btn demo-btn--sm outline" disabled>
             Save copy
           </button>
-          <button type="button" id="end" disabled>End session</button>
+          <button type="button" id="end" class="demo-btn demo-btn--sm demo-btn--quiet" disabled>
+            End session
+          </button>
         </div>
       </div>
       <div class="results">
-        <span id="message" role="status">Opening the quantity workbook…</span>
+        <div class="guide">
+          <p hidden></p>
+          <span id="message" role="status">Opening the quantity workbook…</span>
+        </div>
         <div class="answer" aria-live="polite">
           <span>Total <b>D4</b></span
           ><output id="total">—</output>

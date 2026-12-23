@@ -8,10 +8,11 @@ import {
 import { recovery, savedNotice } from './recovery';
 import { retained } from './retained';
 import { followTotal } from './follow-total';
-import { savedCopy, showTotal } from './result';
+import { quantityGuide, savedCopy, showTotal } from './result';
 import { BASE } from '../cases';
 import { createLoopbackTransport, downloadSaved } from '../transport/browser-transport';
 const root = document.querySelector<HTMLElement>('#editor')!;
+const guide = document.querySelector<HTMLElement>('.guide p')!;
 const phase = document.querySelector<HTMLElement>('#phase')!;
 const revision = document.querySelector<HTMLElement>('#revision')!;
 const message = document.querySelector<HTMLElement>('#message')!;
@@ -22,7 +23,7 @@ const save = document.querySelector<HTMLButtonElement>('#save')!;
 const retry = document.querySelector<HTMLButtonElement>('#retry')!;
 const end = document.querySelector<HTMLButtonElement>('#end')!;
 const transport = createLoopbackTransport({ base: BASE, watches: true });
-const instruction = 'Change B2 from 2 to 4, then select Calculate.';
+const manual = 'The server calculates only when you select Calculate.';
 function say(text: string) {
   message.textContent = text;
 }
@@ -91,6 +92,11 @@ async function start(editor: XlsxEditorInstance) {
     state.textContent = answer.tag;
     state.dataset.state = answer.tag.toLowerCase();
     total.value = answer.text;
+    const instruction = quantityGuide(online, view.unconfirmed.length, answer);
+    guide.hidden = !!problem || view.unconfirmed.length > 0;
+    // Keep the line in place during confirmation. A click must still reach the same cell.
+    guide.classList.toggle('paused', !instruction);
+    if (instruction && guide.textContent !== instruction) guide.textContent = instruction;
     if (problem) say(problem.reason);
     else if (status.phase === 'offline') say('Waiting for the server. Keep this page open.');
     else if (answer.incomplete)
@@ -100,7 +106,8 @@ async function start(editor: XlsxEditorInstance) {
     else if (status.viewRefusal) say(label(status.viewRefusal));
     else if (status.calculationReason) say(label(status.calculationReason));
     else if (pending) say('Waiting for confirmation…');
-    else if (online && status.calculation === 'stale') say('The total needs calculation.');
+    else if (online && status.calculation === 'stale')
+      say('Select Calculate to update formula results.');
     else if (answer.tag === 'Error')
       say('The total has a formula error. Check the formula and its inputs.');
     else if (answer.tag === 'Current')
@@ -120,7 +127,9 @@ async function start(editor: XlsxEditorInstance) {
             : 'Return to D4 to read the total.'
       );
     else if (answer.tag === 'Updating') say('Waiting for the latest results…');
-    else if (online) say(instruction);
+    else if (status.calculation === 'queued' || status.calculation === 'calculating')
+      say('The server is calculating…');
+    else if (online) say(manual);
   }
   const unsubscribe = session.subscribe(render);
   const stopTransport = transport.subscribe(render);
@@ -186,6 +195,7 @@ async function start(editor: XlsxEditorInstance) {
     void transport.close();
     root.inert = true;
     save.disabled = end.disabled = calculate.disabled = true;
+    guide.hidden = true;
     phase.textContent = 'Session ended';
     phase.dataset.state = 'ended';
     state.textContent = 'Closed';
@@ -231,6 +241,7 @@ function ready(editor: XlsxEditorInstance) {
   void start(editor).catch(() => {
     void transport.close();
     root.inert = true;
+    guide.hidden = true;
     phase.textContent = 'Unavailable';
     say(
       'The workbook could not open. Check that the local server is ready and start a new session.'
@@ -238,15 +249,9 @@ function ready(editor: XlsxEditorInstance) {
   });
 }
 
-if (new URLSearchParams(location.search).get('adapter') === 'vue') {
-  const { createApp, h } = await import('vue');
-  const { XlsxEditor } = await import('virtual:items/vue');
-  createApp({ render: () => h(XlsxEditor, { mode: 'edit', menu: false, onReady: ready }) }).mount(
-    root
-  );
-} else {
-  const { createElement } = await import('react');
-  const { createRoot } = await import('react-dom/client');
-  const { XlsxEditor } = await import('@xlsx-editor.dev/react');
-  createRoot(root).render(createElement(XlsxEditor, { mode: 'edit', menu: false, onReady: ready }));
-}
+// Both adapters compose the same parts in the layout of the standard demo.
+const { mount } =
+  new URLSearchParams(location.search).get('adapter') === 'vue'
+    ? await import('./vue-editor')
+    : await import('./react-editor');
+mount(root, ready);

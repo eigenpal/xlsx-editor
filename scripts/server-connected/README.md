@@ -1,8 +1,8 @@
 # Connected workbook example
 
-This example starts a temporary server and one client on the loopback interface. The writer and calculation worker use the EigenPal Pro License. The example only opens the synthetic Items workbook. It does not accept uploads.
+This example starts a temporary server and one client on the loopback interface. The writer and calculation worker use the EigenPal Pro License. The example only opens the synthetic Items workbook. It does not accept uploads. It builds the workbook in memory and checks its digest before it starts a session.
 
-Use a clean checkout. Install the pinned workspace dependencies and build the packages. The [host checks](../server-isolation/live-probe.ts) require delegated cgroup v2 controllers, a user service manager and a rootless container runtime. Use the runtime version specified by the host checks. Supply the approved system call profile, its expected digest and the expected worker profile digest from the operator. Keep the profiles and approval records outside the browser.
+Use a clean checkout with every change committed. Install the pinned workspace dependencies and build the packages. The [host checks](../server-isolation/live-probe.ts) require delegated cgroup v2 controllers, a user service manager and a rootless container runtime. Use the runtime version specified by the host checks. Supply the approved system call profile, its expected digest and the expected worker profile digest from the operator. Keep the profiles and approval records outside the browser.
 
 ```sh
 bun install --frozen-lockfile
@@ -15,7 +15,7 @@ bun run demo:connected \
 
 Open one of the two printed addresses. The client uses port 5348. The server uses port 5349. The session expires after ten minutes. Select **End session** to stop it earlier. Wait for cleanup before starting another run. If startup fails, check the ports and the host prerequisites.
 
-1. Check that D4 shows the stored total of 31. Change B2 from 2 to 4.
+1. Use the row and column headings to find B2 and D4. Check that D4 shows the stored total of 31. Change B2 from 2 to 4.
 2. Wait for confirmation. The previous total disappears. Select **Calculate** twice. Both runs show 41.
 3. Enter `=B2*11` in H10000 and `=H10000+1` in D500000. Select **Calculate**.
 4. Check that D500000 shows 45. The watched total should still show 41.
@@ -26,6 +26,8 @@ Open one of the two printed addresses. The client uses port 5348. The server use
 The header shows the total in the number format of D4. The cell and the saved copy keep the full number.
 The header uses the cell, row or column format. It ignores conditional number formats.
 A number locale change takes effect when the header next updates. The client still supplies the raw value.
+
+A session accepts cell values, formulas, clears, undo and redo. If you resize, insert or delete a row or column from its heading, the editor refuses the command and shows the reason. The workbook does not change.
 
 The editor does not evaluate formulas when it opens a workbook. A supported formula can depend on an unresolved formula. In that case the example hides the total and warns before an incomplete save. Save the incomplete copy separately. The original workbook can still contain an older stored value.
 

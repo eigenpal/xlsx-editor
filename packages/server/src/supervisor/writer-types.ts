@@ -33,10 +33,19 @@ export type WriteResult =
         | SupervisorRefusal
         | 'uncertain'
         | 'write-failed'
-        | 'write-capacity'
         | 'cpu-budget'
         | 'elapsed-budget'
         | 'cpu-limit'
         | 'memory-limit';
       readonly admission?: RefusalReason;
+    }
+  | {
+      readonly ok: false;
+      readonly reason: 'write-capacity';
+      /**
+       * The durable revision of the refusal. The worker replayed the journal to it and found no
+       * receipt of the command, so no earlier copy of the command is durable.
+       */
+      readonly revision: number;
+      readonly admission?: undefined;
     };

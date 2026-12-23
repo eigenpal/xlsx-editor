@@ -153,6 +153,13 @@ export interface EditRoute {
   waiting(): boolean;
   /** What the waiting commands can write to the worksheet `sheet`, or null when none waits. */
   waitingWrites?(sheet: string): WaitingWrites | null;
+  /** The cells of the worksheet `sheet` that the notice of a refused or unknown edit counts. */
+  noticed?(sheet: string): readonly GridPoint[];
+  /**
+   * The next `edit` of `ops` is a clear of the cells `refs` too, also when `ops` leaves out an empty
+   * one. Its receipt settles the refused and unknown edits of these cells. A refusal settles nothing.
+   */
+  alsoClears?(ops: readonly WorkbookOp[], refs: readonly string[]): void;
   /**
    * Whether a step sent now goes to the writer at once and acts on the last change that the editor
    * shows. False offline, while the session connects, while an input waits, and after the session
@@ -171,6 +178,13 @@ export interface EditRoute {
     sheet: string,
     hasFormulas: boolean
   ): import('./connection/types.ts').ConnectionNotice | undefined;
+  /**
+   * The user entered the confirmed values of `refs` again, and `changes` holds none of these cells.
+   * The refused edits of these cells are settled.
+   */
+  keepsValues?(sheet: string, refs: readonly string[]): void;
+  /** The edits that the writer refused or can have applied, for the status strip. */
+  outcomes?(): import('./connected-outcomes.ts').EditOutcomes;
   results(): ConnectedCellResults | null;
   viewport?(sheet: string, panes: import('./connection/viewport.ts').VisiblePanes): void;
 }

@@ -132,6 +132,28 @@
         "text": "Waiting for the server to confirm your edits.",
         "short": "Edits pending"
       },
+      "refused": {
+        "text": "The server did not apply your edit to {cell} on the sheet {sheet}. The cell keeps its confirmed value.",
+        "short": "Edit not applied: {cell}",
+        "many": "The server did not apply your edits to {count, plural, one {# cell} other {# cells}}. The first is {cell} on the sheet {sheet}. The cells keep their confirmed values.",
+        "manyShort": "Edits not applied: {cell} and {count, plural, one {# more cell} other {# more cells}}",
+        "steps": "{count, plural, one {An undo or redo step was not applied.} other {# undo or redo steps were not applied.}}",
+        "stepsShort": "Undo or redo not applied",
+        "stepsAgain": "Check the cells before you undo or redo again.",
+        "stepsFull": "The session has no room for this step. Calculate if needed, then save a copy and start a new session.",
+        "again": "Check your changes and the workbook before you try again.",
+        "fewer": "To keep your changes, enter them again with fewer cells at a time.",
+        "full": "The session has no room for this edit. If you entered a long text or formula, shorten it. For other edits, calculate if needed. Then save a copy and start a new session."
+      },
+      "unknown": {
+        "text": "The server might have applied your edit to {cell} on the sheet {sheet}.",
+        "short": "Edit not confirmed: {cell}",
+        "many": "The server might have applied your edits to {count, plural, one {# cell} other {# cells}}. The first is {cell} on the sheet {sheet}.",
+        "manyShort": "Edits not confirmed: {cell} and {count, plural, one {# more cell} other {# more cells}}",
+        "steps": "{count, plural, one {The server might have applied an undo or redo step.} other {The server might have applied # undo or redo steps.}}",
+        "stepsShort": "Undo or redo not confirmed",
+        "check": "Check the cells before you repeat the change."
+      },
       "stale": {
         "text": "The workbook changed. Calculate to update formula results.",
         "short": "Calculation needed"
@@ -287,7 +309,7 @@
     "anchoredObject": "an object on the sheet",
     "connectionRefused": {
       "connected-unsupported": "This session accepts cell values, formulas, clears, undo and redo. It cannot change formatting or workbook structure.",
-      "queue-full": "The edit queue is full. Wait for confirmation, then try again.",
+      "queue-full": "The edit queue is full. Try again when no edits are pending. If it is still full, save a copy and start a new session.",
       "command-too-large": "This edit exceeds the session limit. Try a smaller edit. If an undo or a redo still waits for confirmation, you can also clear the cells after it.",
       "unauthorized": "You do not have permission to edit this workbook.",
       "mirror-diverged": "The editor and server have different workbook revisions. Keep your changes and reopen the workbook.",

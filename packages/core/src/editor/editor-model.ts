@@ -212,6 +212,8 @@ export interface EditorSnapshot {
   readonly textEntry?: import('./text-entries.ts').TextEntryNotice | null;
   /** The totals of the shown numbers of a selection of more than one cell. @internal */
   readonly selectionTotals?: SelectionTotals | null;
+  /** The connected edits without a confirmed value, on every worksheet. @internal */
+  readonly editOutcomes?: import('./connected-outcomes.ts').EditOutcomes;
   /** The cell editor is open over the active cell. */
   readonly editing: boolean;
   /**
@@ -573,6 +575,7 @@ export const EMPTY_SNAPSHOT: EditorSnapshot = Object.freeze({
   resultsWithheld: undefined,
   connectionNotice: undefined,
   selectionTotals: null,
+  editOutcomes: undefined,
   editing: false,
   editText: null,
   editChanged: false,
@@ -855,8 +858,7 @@ export function sheetState(
         if (!shows && !isMultiRange(s)) return lockedCellIn(pkg, index, part, boxesOf(s)[0]!);
         const { holds } = unionCover(selectionRanges(s));
         if (!shows) return lockedCellInBoxes(pkg, index, part, boxesOf(s), holds);
-        // A selected box of one cell is read with no test, so a hidden one is left out here. A
-        // piece of a larger range keeps the rule of that range.
+        // Exclude a single hidden cell here. Larger ranges use the visibility test below.
         const boxes = boxesOf(s).filter(([t, l, b, r]) => t !== b || l !== r || shows(t, l));
         const reads: ShownTest = (row, col) => holds(row, col) && shows(row, col);
         return lockedCellInBoxes(pkg, index, part, boxes, reads);
@@ -936,8 +938,7 @@ export function conditionalFormatAt(
   const shown = conditionalFormat(pkg, index, sheet.root, at.row, at.col, value, format);
   if (shown === format) return null;
   const state = activeFormatOf(shown, locale);
-  // An overlay can set only values that the controls do not show, or the values that the cell
-  // format already has: then no control differs.
+  // An overlay that sets only what no control shows, or what the format has, changes no control.
   return JSON.stringify(state) === JSON.stringify(activeFormatOf(format, locale)) ? null : state;
 }
 

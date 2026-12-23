@@ -935,7 +935,7 @@ export interface ConnectionReceipt {
 }
 
 // @public
-export type ConnectionRefusalCode = 'malformed' | 'too-large' | 'unsupported-operation' | 'internal-operation' | 'mixed-sheets' | 'too-many-ranges' | 'stale-generation' | 'request-gap' | 'request-reused' | 'request-expired' | 'stale-revision' | 'busy' | 'closed' | 'store-refused' | 'forbidden';
+export type ConnectionRefusalCode = 'malformed' | 'too-large' | 'unsupported-operation' | 'internal-operation' | 'mixed-sheets' | 'too-many-ranges' | 'stale-generation' | 'request-gap' | 'request-reused' | 'request-expired' | 'stale-revision' | 'busy' | 'closed' | 'store-refused' | 'write-capacity' | 'forbidden';
 
 // @public
 export interface ConnectionScheduler {
@@ -1244,6 +1244,8 @@ export interface EditorSnapshot {
     readonly editChanged: boolean;
     readonly editDropped: boolean;
     readonly editing: boolean;
+    // @internal
+    readonly editOutcomes?: EditOutcomes;
     readonly editText: string | null;
     // (undocumented)
     readonly failure: EditorFailure | null;
@@ -1295,6 +1297,24 @@ export interface EditorSnapshot {
 export type EditorTranslate = {
     translate(key: string, params?: Readonly<Record<string, string | number>>): string;
 }['translate'];
+
+// @internal
+export interface EditOutcome {
+    readonly advice: 'again' | 'fewer' | 'full';
+    readonly cells: number;
+    readonly first: {
+        readonly sheet: string;
+        readonly ref: string;
+    } | null;
+    readonly repeated: boolean;
+    readonly steps: number;
+}
+
+// @internal
+export interface EditOutcomes {
+    readonly refused: EditOutcome | null;
+    readonly unknown: EditOutcome | null;
+}
 
 // @public
 export interface EditRefusal {
@@ -2722,7 +2742,7 @@ export interface StatusNotice {
     // (undocumented)
     readonly brief: string;
     // (undocumented)
-    readonly id: 'connection' | 'pasteBelowTable' | 'formulaReplaced' | 'textEntry' | 'stale' | 'pivot' | 'filter' | 'protected' | 'conditionalHidden' | 'pastLimit' | 'viewWaits';
+    readonly id: 'refused' | 'unknown' | 'connection' | 'pasteBelowTable' | 'formulaReplaced' | 'textEntry' | 'stale' | 'pivot' | 'filter' | 'protected' | 'conditionalHidden' | 'pastLimit' | 'viewWaits';
     // (undocumented)
     readonly on: boolean;
     readonly pinned?: boolean;
@@ -2748,6 +2768,8 @@ export const statusSlice: (s: EditorSnapshot) => {
     stale: boolean;
     resultsWithheld: boolean | undefined;
     connectionNotice: ConnectionNotice | undefined;
+    refusedEdits: EditOutcome | null;
+    unknownEdits: EditOutcome | null;
     pasteBelowTable: PasteBelowTable | null;
     textEntry: TextEntryNotice | null | undefined;
     pivotKind: "missing" | "stale" | "stored" | "unavailable" | null;

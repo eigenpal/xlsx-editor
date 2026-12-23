@@ -32,9 +32,33 @@ Use `followViewport` to request bounded pages as the selection moves or the grid
 
 Use the grid or formula bar. The editor sends cell writes, range clears, undo and redo to the writer. The writer checks the revision before applying a change. The editor applies the change after confirmation. Other changes, including formatting, can return `connected-unsupported`. Disconnect before replacing a workbook.
 
+A cell shows its confirmed value while an edit waits. If the user enters or pastes that value again, the editor sends it when a waiting edit, undo or redo can still change the cell. The writer applies it last, so it becomes the value of the cell. Otherwise the editor sends nothing for the cell. A paste sends only the cells that differ or that a waiting change can reach.
+
 One edit sends at most 1,024 operations. The editor refuses a larger edit with `command-too-large` and sends nothing. A paste sends one operation for each changed cell. A clear sends one operation for each cleared cell when hidden rows or columns split the selection into more than 32 parts. Paste or clear fewer cells at a time.
 
 That clear also removes an entry that still waits for confirmation. While an undo or a redo waits, the clear sends one operation for each cell that shows in the selection. On a protected sheet, it leaves out the locked cells. If more than 1,024 cells remain, the editor refuses the clear with `command-too-large`. Clear again after the confirmation, or select fewer cells.
+
+### Handle a refused or unknown edit
+
+Read `connection.state()` to tell a refused edit from an edit without an answer.
+
+- `unconfirmed` holds each edit that did not reach the editor, with its input and a `reason`. If the reason is `write-capacity`, the writer has no room for an edit of that size. It applied nothing, and the session stays online. Show the input, and let the user send fewer cells at a time or a shorter text. If the writer also refuses a short entry in one cell, a clear, an undo or a redo, the session is full. It still saves the confirmed edits, also after repeated refusals. The refusal discards the calculated results, so they become `stale`. If the workbook has formulas, calculate again. Then save a copy and start a new session with it. The copy holds no edit history, so the new session has room again, unless the workbook alone nearly fills the storage. The editor doesn't send the refused edit again.
+- If the reason is `request-expired`, `generation-changed` or `retry-exhausted`, the writer might have applied the edit. Tell the user to check the cells before they enter it again.
+- `pending` holds edits that wait for a receipt. If `connection.phase` is `failed` or `resync-required`, the writer might have applied the first one. Say so, and call `resync()` to check. The receipt settles the edit once.
+- If the phase stays `connecting`, the server hasn't answered. An automatic reconnect can also reach this phase while `pending` still holds an edit. Let the user copy the input and end the session.
+
+After the user reviews an edit in `unconfirmed`, call `cancel(inputId)` to remove the local copy. This call doesn't change the workbook.
+
+The status strip of both editors shows **Edit not applied** after a refusal, or **Edit not confirmed** when the outcome is unknown. The notice names the first cell with its sheet, counts the cells and says what to do next. Later edits, receipts and calculations don't hide it. A cell leaves the notice in one of these cases:
+
+- The writer confirms a later value for the cell, or a clear of it. A confirmed clear counts for each visible cell in the selection, including empty cells. Hidden cells keep their notice. If the user enters a refused range again in parts, the count goes down with each part.
+- The cell holds the entered value in the confirmed workbook. If the user pastes a refused range again and the writer also refuses that paste, cells with an equal confirmed value don't count. An undo or redo can bring the value back too.
+- The user enters or pastes the confirmed value of the cell again. If a waiting change can still reach the cell, the cell leaves the notice after the writer confirms the value.
+- The host calls `cancel(inputId)` for the edit.
+
+The editor compares the type and the content of each value, not its format. A connected edit never carries a format. After an unknown outcome, every cell counts until the editor reconnects at the revision of the writer. A refused clear counts only the cells that hold content.
+
+A refused undo or redo names no cell. Its notice ends after a later confirmed undo or redo. All notices end with the session. The editor doesn't enter a refused edit again, and the notice doesn't show the input. List the edits in `unconfirmed` too. An edit stays in that list until the host removes it, also after its cells have confirmed values.
 
 ### Read calculation notices
 
@@ -42,7 +66,7 @@ A pending notice means the editor has sent an edit or queued it for confirmation
 
 The editor confirms the sheet only when a matching view covers all its formulas. A partial view can show confirmed values without confirming other cells. The [totals of a selection](/docs/customization/layout#show-the-totals-of-a-selection) need each selected result, so they show a reason when the view does not cover a selected formula. A formula error in the view has a separate notice. After cancellation or a failed calculation, check the inputs and calculate again.
 
-Both adapters use the `status.connection` messages in the locale catalog. Supply the full and short messages together. The status strip shows the short message when another notice takes space. The messages for a failed calculation, an offline editor, lost access and a required reconnection come before the other notices and always show in full. A screen reader receives the full message.
+Both adapters use the `status.connection` messages in the locale catalog. Supply the full and short messages together. The status strip shows the short message when another notice takes space. The messages for a failed calculation, an offline editor, lost access and a required reconnection always show in full. They come before the other notices, except the notices of refused and unknown edits. A screen reader receives the full message. The `refused` and `unknown` messages have more parts. Supply all of them, and keep the `{cell}`, `{sheet}` and `{count}` placeholders.
 
 ### Calculate and save
 

@@ -67,7 +67,7 @@ import {
   type EditorTranslate,
 } from './cell-input.ts';
 import { cellContent, resolvedFormatAt, typedInput } from './editor-model.ts';
-import { selectionClearOps, selectionFormatOps } from './selection-ranges.ts';
+import { noticedInSelection, selectionClearOps, selectionFormatOps } from './selection-ranges.ts';
 import { entryRefusal, hiddenMergeRefusal, structureSelectionRefusal } from './hidden-refusals.ts';
 import { editorDecimalStep } from './decimal-selection.ts';
 import { entryOps, formatsFit, lineBreakWrapOp } from './entry-ops.ts';
@@ -390,14 +390,16 @@ export class CellEditing {
     const { pkg, index } = target;
     const part = target.entry.partName;
     const current = cellContent(pkg, index, part, cell, locale);
+    const ref = formatCellRef(cell);
     // A queued edit or history step can still change this cell (`connected-cells.ts`). A user who
     // enters the confirmed value again may be restoring it after that step.
-    if (text === current && !this.route?.changes?.(target)?.(cell.row, cell.col))
+    if (text === current && !this.route?.changes?.(target)?.(cell.row, cell.col)) {
+      this.route?.keepsValues?.(target.entry.name, [ref]);
       return this.#settle(undefined, { ok: true, revision: target.store.revision });
+    }
     // A date cell (`t="d"`) shows its ISO 8601 text; ISO text typed in it stays a date.
     // A form such as `12%` also sets its number format on a General cell, in one undo step.
     const entry = typedInput(pkg, index, part, cell, text, locale);
-    const ref = formatCellRef(cell);
     const { value, format } = entryOps(pkg, target.entry.name, ref, entry);
     // Text that the cell editor commits with a line break turns on wrap text, so each line
     // shows; a value written by a command keeps the cell format.
@@ -441,6 +443,9 @@ export class CellEditing {
     const r = selectionClearOps(target, kind, this.route);
     if ('refusal' in r) return this.#refuse(r.refusal);
     const command = kind === 'all' ? 'clearAll' : 'clear';
+    const noticed = kind === 'contents' ? noticedInSelection(target, this.route) : [];
+    if (noticed.length > 0 && r.ops.length > 0) this.route?.alsoClears?.(r.ops, noticed);
+    else if (noticed.length > 0) this.route?.keepsValues?.(target.entry.name, noticed);
     if (r.ops.length === 0) return this.#settle(command, { ok: true, revision: target.revision });
     const kept = () => this.#host.confirm?.(this.#host.t('grid.hiddenKept'));
     return this.#transact(target, r.ops, command, true, undefined, r.skipped ? kept : undefined);

@@ -451,9 +451,9 @@ export class ResizeDrag {
     this.#host.resize(drag.edge.axis, first, last, size);
   }
 
-  /** Cancel the drag: nothing changes. */
-  cancel(): void {
-    this.#end();
+  /** Cancel the drag, or only a drag of the pointer `pointerId`: nothing changes. */
+  cancel(pointerId = this.#drag?.pointerId): void {
+    if (this.#drag?.pointerId === pointerId) this.#end();
   }
 
   #end(): void {

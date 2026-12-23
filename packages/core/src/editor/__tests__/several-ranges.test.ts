@@ -396,6 +396,25 @@ describe('keys on a selection of several ranges', () => {
     expect(viewer.snapshot().selectionRef).toBe('B2 E5');
   });
 
+  test('after a committed edit, Shift+arrow extends the range that the move went to', async () => {
+    const { viewer, scroller } = await mount();
+    const block = { anchor: { row: 1, col: 1 }, focus: { row: 2, col: 2 } };
+    // A move inside a range keeps its moving corner, C3.
+    viewer.selectRanges([block]);
+    key(scroller, '7');
+    expect(viewer.commitEdit('right').ok).toBe(true);
+    expect(viewer.snapshot().activeCell?.ref).toBe('C2');
+    key(scroller, 'ArrowRight', { shiftKey: true });
+    expect(viewer.snapshot().selectionRef).toBe('B2:D3');
+    // A move to another range starts at its new cell, B2, and not at the old corner, E5.
+    viewer.selectRanges([block, { anchor: { row: 4, col: 4 } }]);
+    key(scroller, '7');
+    expect(viewer.commitEdit('right').ok).toBe(true);
+    expect(viewer.snapshot().activeCell?.ref).toBe('B2');
+    key(scroller, 'ArrowRight', { shiftKey: true });
+    expect(viewer.snapshot().selectionRef).toBe('B2:C2 E5');
+  });
+
   test('cycleSelection skips a hidden cell of the next range', () => {
     const hidden = { row: (i: number) => i === 4, col: () => false };
     const sel = {

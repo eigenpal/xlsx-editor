@@ -88,7 +88,7 @@ async function mount() {
   });
   const send = (type: string, p: Point, init: PointerEventInit = {}) => {
     const base = { bubbles: true, cancelable: true, clientX: p.x, clientY: p.y, button: 0 };
-    const Type = type === 'dblclick' ? W.MouseEvent : W.PointerEvent;
+    const Type = type.endsWith('click') ? W.MouseEvent : W.PointerEvent;
     stage.dispatchEvent(new Type(type, { ...base, pointerId: 1, ...init }));
     flushEditor(editor);
   };
@@ -423,5 +423,93 @@ describe('the grid moves between two presses at one place', () => {
     m.send('dblclick', c5);
     const refusal = { code: 'view-mode' };
     expect(m.editor.snapshot()).toMatchObject({ editing: false, selectionRef: 'C5', refusal });
+  });
+});
+
+describe('a third click after the grid moved the open editor away', () => {
+  /** A draft in C3, and a double-click on C5 whose first press moves the grid. */
+  const opened = async () => {
+    const m = await mount();
+    m.draft('C3', '-400');
+    const c5 = m.at('C5');
+    const click = (detail: number, init: PointerEventInit = {}) => {
+      m.press([c5], init);
+      if (detail === 1) m.shift(29);
+      m.send('click', c5, { ...init, detail });
+      if (detail === 2) m.send('dblclick', c5, { detail });
+    };
+    click(1);
+    click(2);
+    expect(m.editor.snapshot()).toMatchObject({ editing: true, selectionRef: 'C5' });
+    return { ...m, c5, click };
+  };
+
+  test('selects the whole text of the pressed cell, and undo steps stay the same', async () => {
+    const m = await opened();
+    for (const detail of [3, 4]) {
+      m.click(detail);
+      expect(m.editor.snapshot()).toMatchObject({ editing: true, selectionRef: 'C5' });
+      expect([m.input.value, m.input.selectionStart, m.input.selectionEnd]).toEqual(['105', 0, 3]);
+    }
+    // Some browsers send `dblclick` for the fourth click too.
+    m.send('dblclick', m.c5, { detail: 4 });
+    expect(m.editor.snapshot()).toMatchObject({ editing: true, selectionRef: 'C5' });
+    m.input.value = '9';
+    m.editor.commitEdit();
+    expect(['C3', 'C4', 'C5'].map(m.text)).toEqual(['-400', '104', '9']);
+    m.editor.undo();
+    m.editor.undo();
+    expect(['C3', 'C4', 'C5'].map(m.text)).toEqual(['103', '104', '105']);
+    expect(m.editor.snapshot().canUndo).toBe(false);
+  });
+
+  test('a later click, which starts a new count, selects the cell that shows there', async () => {
+    const m = await opened();
+    m.click(1);
+    expect(m.editor.snapshot()).toMatchObject({ editing: false, selectionRef: 'C4' });
+  });
+
+  test.each(['two cells', 'a column heading'])('a later third click on %s', async (where) => {
+    const m = await opened();
+    m.editor.commitEdit();
+    // No double-click of this series edits a cell, so C5 stays closed.
+    const at = where === 'two cells' ? m.at('B7', 1) : { ...m.at('B7'), y: 33 };
+    const next = where === 'two cells' ? { x: at.x + 2, y: at.y } : at;
+    for (const [detail, p] of [
+      [1, at],
+      [2, next],
+      [3, next],
+    ] as const) {
+      m.press([p]);
+      m.send('click', p, { detail });
+      if (detail === 2) m.send('dblclick', p, { detail });
+    }
+    const { editing, selectionRef } = m.editor.snapshot();
+    expect(editing).toBe(false);
+    expect(selectionRef).toMatch(where === 'two cells' ? /^C\d$/ : /^B1:B1048576$/);
+  });
+
+  test.each([
+    ['Shift', (m: Awaited<ReturnType<typeof opened>>) => m.click(3, { shiftKey: true })],
+    [
+      'a wheel before it',
+      (m: Awaited<ReturnType<typeof opened>>) => {
+        m.wheel();
+        m.click(3);
+      },
+    ],
+  ] as const)('with %s, it opens no editor', async (_, act) => {
+    const m = await opened();
+    act(m);
+    expect(m.editor.snapshot().editing).toBe(false);
+    expect(m.editor.snapshot().selectionRef).not.toBe('C5');
+  });
+
+  test('a text that the store refuses stays open', async () => {
+    const m = await opened();
+    m.input.value = '=SUM(';
+    m.click(3);
+    expect(m.editor.snapshot()).toMatchObject({ editing: true, selectionRef: 'C5' });
+    expect(m.input.value).toBe('=SUM(');
   });
 });

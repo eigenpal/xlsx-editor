@@ -1007,10 +1007,11 @@
 /* The status strip: present above the grid while a workbook is ready. With no message it takes
    no room: no height, padding, or line, so the grid starts under the formula bar. Its notices
    stay mounted with `role="status"`, at zero size, so a screen reader announces a later notice.
-   A message pushes the grid down by its height and covers no cell: the notices can stay for
-   the whole session, so they sit in the flow, not over the column headings. A refusal shows in
-   full on its own row, in every layout; the catalog keeps each refusal text short, and a name
-   in it is cut to 64 characters. The notices go on the next row. */
+   A message pushes the grid down by its height, after the release of a mouse button that is down
+   on the grid (`data-held`), and covers no cell: the notices can stay for the whole session, so
+   they sit in the flow, not over the column headings. A refusal shows in full on its own row, in
+   every layout; the catalog keeps each refusal text short, and a name in it is cut to 64
+   characters. The notices go on the next row. */
 .xlsx-status-strip {
   display: flex;
   flex-wrap: wrap;
@@ -1022,6 +1023,17 @@
 /* The line under the strip shows only while a message shows. */
 .xlsx-status-strip:has(> :not(:empty)) {
   border-bottom: 1px solid var(--doc-border);
+}
+/* While a mouse button is down on the grid, the strip keeps its height, so no cell moves under the
+   pointer (`strip-hold.ts`). A message that comes meanwhile shows at once: it grows up from the
+   grid, over the chrome before the strip, and covers no cell. */
+.xlsx-status-strip[data-held] {
+  position: relative;
+  z-index: var(--doc-z-overlay);
+  align-content: flex-end;
+  overflow: visible;
+  border-bottom: 0;
+  pointer-events: none;
 }
 .xlsx-refusal,
 .xlsx-notice {

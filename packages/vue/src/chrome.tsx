@@ -1,6 +1,6 @@
 /** @jsxImportSource vue */
-// The editor chrome: the zoom control and the status messages (the formula bar is in
-// `FormulaBar.tsx`). The Vue twin of the React adapter's `chrome.tsx`. Each part reads its
+// The editor chrome: the zoom control, the selection totals, and the status messages (the formula
+// bar is in `FormulaBar.tsx`). The Vue twin of the React adapter's `chrome.tsx`. Each part reads its
 // slice of the editor snapshot (`useEditorState`), so it renders only when that slice changes,
 // and calls the editor; none holds state of its own. Chrome `mousedown` keeps the keyboard on
 // the grid (AGENTS.md "Conventions", focus stealing). Each part takes DOCX Editor's `t` prop and
@@ -12,6 +12,8 @@ import {
   MIN_ZOOM,
   keepGridFocus,
   sameSlice,
+  selectionTotalsSlice,
+  selectionTotalsView,
   statusSlice,
   statusView,
   zoomSlice,
@@ -32,6 +34,20 @@ const zoomControlProps = {
 
 /** Props for `ZoomControl`, the twin of React's `ZoomControlProps`. @public */
 export type ZoomControlProps = ExtractPublicPropTypes<typeof zoomControlProps>;
+
+const selectionTotalsProps = {
+  t: { type: Function as PropType<ChromePartTranslate>, default: undefined },
+} as const;
+
+/** Props for `SelectionTotals`, the twin of React's `SelectionTotalsProps`. @public */
+export interface SelectionTotalsProps {
+  /**
+   * The label resolver of the totals: a key and the values of its placeholders, as DOCX Editor's
+   * `t` prop. A key that it leaves unresolved reads the root's `locale`. Keep it stable, for
+   * example from `useChromeTranslate(overrides)`.
+   */
+  readonly t?: ChromePartTranslate;
+}
 
 const statusMessageProps = {
   /**
@@ -100,6 +116,45 @@ export const ZoomControl = defineComponent({
           >
             <ZoomInIcon />
           </button>
+        </div>
+      );
+    };
+  },
+});
+
+/**
+ * The sum, the average, and the count of the visible numbers in a selection of more than one cell.
+ * When a selected formula result can be out of date or a selected cell shows an error, it gives
+ * that reason in place of the totals. It shows nothing for one cell or a selection with no number.
+ * Place it in the footer. @public
+ */
+export const SelectionTotals = defineComponent({
+  name: 'SelectionTotals',
+  props: selectionTotalsProps,
+  setup(props) {
+    const { t, dir } = usePartTranslation('SelectionTotals', () => props.t);
+    const slice = useEditorState(selectionTotalsSlice, sameSlice);
+    // The status node stays mounted while it is empty, so a screen reader announces the totals
+    // after the selection that they belong to. It takes no focus: a press on it keeps the grid's.
+    return () => {
+      if (!slice.value.ready) return null;
+      const view = selectionTotalsView(slice.value, t);
+      return (
+        <div
+          class="xlsx-selection-totals"
+          dir={dir.value}
+          role="status"
+          aria-label={t('selectionTotals.label')}
+          {...(view.hint ? { title: view.hint } : {})}
+          onMousedown={keepGridFocus}
+        >
+          {view.items.map((item) => (
+            <span key={item.id} class="xlsx-selection-total">
+              {item.label} <bdi dir="ltr">{item.value}</bdi>
+            </span>
+          ))}
+          {view.note && <span class="xlsx-selection-totals-note">{view.note}</span>}
+          {view.message}
         </div>
       );
     };

@@ -27,6 +27,7 @@ import {
 } from 'vue';
 import {
   FormulaBar,
+  SelectionTotals,
   SheetTabs,
   StatusMessage,
   XlsxEditorContent,
@@ -276,6 +277,7 @@ void session.openSample(async () => {
             <XlsxEditorContent />
             <div class="xlsx-footer">
               <SheetTabs />
+              <SelectionTotals />
               <ZoomControl />
             </div>
             <XlsxEditorContextMenu />

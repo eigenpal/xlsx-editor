@@ -1246,6 +1246,8 @@ export interface EditorSnapshot {
     readonly selectionMerged: boolean;
     readonly selectionRef: string | null;
     readonly selectionSingle: boolean;
+    // @internal
+    readonly selectionTotals?: SelectionTotals | null;
     readonly sheetEditRefusal: EditRefusal | null;
     // (undocumented)
     readonly sheets: readonly EditorSheet[];
@@ -2530,6 +2532,44 @@ export interface SelectionRangeInput {
     readonly anchor: GridPoint;
     readonly focus?: GridPoint;
 }
+
+// @internal
+export type SelectionTotals = {
+    readonly kind: 'totals';
+    readonly sum: number;
+    readonly average: number;
+    readonly count: number;
+    readonly places: number;
+    readonly percent: boolean;
+    readonly approximate: boolean;
+} | {
+    readonly kind: 'withheld';
+    readonly reason: 'stale' | 'notLoaded' | 'incomplete' | 'error' | 'tooMany' | 'tooLarge';
+};
+
+// @internal
+export const selectionTotalsSlice: (s: EditorSnapshot) => {
+    ready: boolean;
+    totals: SelectionTotals | null;
+    numberLocale: NumberLocale;
+};
+
+// @internal
+export interface SelectionTotalsView {
+    readonly hint: string | null;
+    // (undocumented)
+    readonly items: readonly {
+        readonly id: 'sum' | 'average' | 'count';
+        readonly label: string;
+        readonly value: string;
+    }[];
+    // (undocumented)
+    readonly message: string | null;
+    readonly note: string | null;
+}
+
+// @internal
+export function selectionTotalsView(slice: ReturnType<typeof selectionTotalsSlice>, t: EditorTranslate): SelectionTotalsView;
 
 // @internal
 export const SHEET_MENU_ITEM = "[role=\"menuitem\"]";

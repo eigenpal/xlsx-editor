@@ -40,7 +40,15 @@ import { handleGridKey, type GridKeyHost } from './grid-keys.ts';
 import { GridExit } from './grid-exit.ts';
 import { bindGridContextMenu, type GridContextMenuInput } from './grid-context-menu.ts';
 import { resultScrollY, scrollToTopLeft, viewStateOf, type ViewState } from './view-map.ts';
-import { noteWindow, windowKeeper, type EditField, type PaintedWindow } from './window-keep.ts';
+import {
+  leadingCell,
+  movingCorner,
+  noteWindow,
+  windowKeeper,
+  type EditField,
+  type PaintedWindow,
+} from './window-keep.ts';
+import type { Merges } from './selection.ts';
 import { editorCommand } from './command-boundary.ts';
 
 /** The view state of one sheet: zoom, scroll in points, and selection. */
@@ -58,6 +66,10 @@ export interface SheetView {
   fittedResults?: boolean;
   /** The window of the last paint, so a smaller one keeps the active cell (`window-keep.ts`). */
   painted?: PaintedWindow;
+  /** A selection drag holds `painted` at a larger window (`noteWindow`). */
+  held?: boolean;
+  /** The last cell that the editor scrolled to for this selection (`movingCorner`). */
+  revealed?: GridPoint | undefined;
 }
 
 /** The view of a sheet when it first shows: what the file states, and its first selection. */
@@ -92,6 +104,10 @@ export interface WindowInput {
   readonly active: GridRange;
   /** The field of an open edit in the active cell. */
   readonly field?: EditField | null;
+  /** The merged ranges of the sheet, read only in a smaller window. */
+  readonly merges?: () => Merges;
+  /** A pointer drags a selection: a smaller window waits for its end (`window-keep.ts`). */
+  readonly dragging?: boolean;
   readonly measurer: TextMeasurer;
   readonly profile: GridProfile;
   readonly locale: NumberLocale;
@@ -100,8 +116,9 @@ export interface WindowInput {
 /**
  * Lay out the window of `view`. A second pass runs when the last shown row needs a wider row
  * heading. A pending top-left cell sets the scroll of `view` from the previous layout. A window
- * smaller than at the last paint keeps the active cell that it showed (`windowKeeper`), before the
- * layout, so a resize lays out no more than another paint.
+ * smaller than at the last paint keeps the moving corner and the active cell that it showed
+ * (`windowKeeper`), before the layout, so a resize lays out no more than another paint. `map` is
+ * the view of the grid area, without the headings.
  * `stale`
  * lists the shown cells to mark. It is empty while a connected session supplies the results,
  * because its own notices state what each result waits for.
@@ -112,6 +129,7 @@ export function layoutWindow(
 ): {
   readonly layout: SheetLayout;
   readonly box: StageBox;
+  readonly map: ViewState;
   readonly stale: readonly GridRange[];
 } | null {
   const { zoom } = view;
@@ -124,8 +142,12 @@ export function layoutWindow(
   // At most one extra pass for a result height change, before sizing the headings.
   const fitting = !!input.resultAt?.rows;
   const prior = input.connectedBox;
-  const adjust = fitting || view.fittedResults || (prior && prior.height !== height);
-  const keep = windowKeeper(view, input.active, input, scale, input.field);
+  const resized = !!prior && prior.height !== height && !input.dragging;
+  const adjust = fitting || view.fittedResults || resized;
+  const corner = () => movingCorner(view, input.merges?.() ?? []);
+  const keep = input.dragging
+    ? null
+    : windowKeeper(view, input.active, input, scale, input.field, corner);
   let headings = 0;
   for (let pass = 0; pass < 3; pass += 1) {
     const gridW = Math.max(0, width - headWidth) / scale;
@@ -152,13 +174,13 @@ export function layoutWindow(
       pass === 0 &&
       adjust &&
       previous?.sheet === layout.sheet &&
-      (previous.geometry.rows !== layout.geometry.rows || (prior && prior.height !== height))
+      (previous.geometry.rows !== layout.geometry.rows || resized)
     ) {
       const oldWidth = prior ? (prior.width - prior.headWidth) / prior.scale : gridW;
       const oldHeight = prior ? (prior.height - prior.headHeight) / prior.scale : gridH;
       const before = viewStateOf(previous, view, oldWidth, oldHeight);
       const after = viewStateOf(layout, view, gridW, gridH);
-      const y = resultScrollY(before, after, view.focus);
+      const y = resultScrollY(before, after, leadingCell(view));
       if (y !== view.scrollY) {
         view.scrollY = y;
         previous = layout;
@@ -177,9 +199,13 @@ export function layoutWindow(
   }
   if (!layout) return null;
   const gridW = Math.max(0, width - headWidth) / scale;
-  noteWindow(view, layout, input, gridW, Math.max(0, height - headHeight) / scale);
+  const gridH = Math.max(0, height - headHeight) / scale;
+  noteWindow(view, layout, input, gridW, gridH, input.dragging);
+  const map = viewStateOf(layout, view, gridW, gridH);
   const box = { scale, headWidth, headHeight, width, height };
-  return input.resultAt ? { layout, box, stale: [] } : { ...staleWindow(input.pkg, layout), box };
+  return input.resultAt
+    ? { layout, box, map, stale: [] }
+    : { ...staleWindow(input.pkg, layout), box, map };
 }
 
 /** What `paintWindow` draws besides the layout. */

@@ -159,6 +159,15 @@
       "reactClassNameAsVueClass": {},
       "vueExclusive": {}
     },
+    "SelectionTotals": {
+      "reactProps": "SelectionTotalsProps",
+      "paired": ["t"],
+      "deferredInVue": {},
+      "reactCallbacksAsVueEmits": {},
+      "reactRenderPropsAsVueSlots": {},
+      "reactClassNameAsVueClass": {},
+      "vueExclusive": {}
+    },
     "ZoomControl": {
       "reactProps": "ZoomControlProps",
       "paired": ["t"],
@@ -404,6 +413,8 @@
       "PasteData",
       "ResolvedColorMode",
       "SavedWorkbook",
+      "SelectionTotals",
+      "SelectionTotalsProps",
       "SheetCommand",
       "SheetCommandInput",
       "SheetCommandState",

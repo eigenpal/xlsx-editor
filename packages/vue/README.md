@@ -85,6 +85,7 @@ Without a `fonts` prop, the editor fetches the packaged substitute fonts of `@do
 <script setup lang="ts">
 import {
   FormulaBar,
+  SelectionTotals,
   SheetTabs,
   StatusMessage,
   XlsxEditorContent,
@@ -106,6 +107,7 @@ defineProps<{ bytes?: Uint8Array }>();
       <XlsxEditorContent />
       <div class="xlsx-footer">
         <SheetTabs />
+        <SelectionTotals />
         <ZoomControl />
       </div>
     </XlsxEditorViewport>

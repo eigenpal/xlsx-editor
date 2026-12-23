@@ -250,6 +250,8 @@ export {
   pastLimitText,
   sameEditorCommandSlice,
   sameSlice,
+  selectionTotalsSlice,
+  selectionTotalsView,
   slotWords,
   statusSlice,
   statusView,
@@ -258,10 +260,12 @@ export {
   zoomSlice,
   type EditorCommandSlice,
   type GridSetupFacts,
+  type SelectionTotalsView,
   type SlotWords,
   type StatusNotice,
   type StatusView,
 } from './chrome-status.ts';
+export type { SelectionTotals } from './selection-totals.ts';
 export { inlineStep, isRightToLeft, markChromeDirection } from './chrome-direction.ts';
 export {
   chromeTranslator,

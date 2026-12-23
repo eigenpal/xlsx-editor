@@ -319,6 +319,14 @@ export { ResolvedColorMode }
 
 export { SavedWorkbook }
 
+// @public
+export const SelectionTotals: (props: SelectionTotalsProps) => ReactElement;
+
+// @public
+export interface SelectionTotalsProps {
+    readonly t?: ChromePartTranslate;
+}
+
 export { SheetCommand }
 
 export { SheetCommandInput }
@@ -832,6 +840,7 @@ export interface XlsxEditorNamespace extends ForwardRefExoticComponent<XlsxEdito
     readonly Menu: typeof XlsxEditorMenu;
     // (undocumented)
     readonly Root: typeof XlsxEditorRoot;
+    readonly SelectionTotals: typeof SelectionTotals;
     readonly SheetPreview: typeof SheetPreview;
     // (undocumented)
     readonly SheetTabs: typeof SheetTabs;

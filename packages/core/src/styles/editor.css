@@ -954,6 +954,56 @@
   font-variant-numeric: tabular-nums;
   color: var(--doc-text);
 }
+/* The totals of the selected numbers, in the footer: they come and go with each selection, so they
+   never move the grid from the pointer. A number is never cut: the sheet tabs give way and scroll.
+   The empty node stays mounted, as an empty notice does, and takes no room and no gap. */
+.xlsx-selection-totals {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  column-gap: 12px;
+  color: var(--doc-text-muted);
+  white-space: nowrap;
+}
+.xlsx-selection-totals:empty {
+  margin-inline-start: -8px;
+}
+.xlsx-selection-total bdi {
+  color: var(--doc-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* The meaning of the mark on an approximate total. It is never cut: two short lines fit the height
+   of the footer, and a longer translation makes the footer taller. */
+.xlsx-selection-totals-note {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 190px;
+  color: var(--doc-text);
+  line-height: 14px;
+  white-space: normal;
+}
+/* With this note, the totals need their own row over the sheet tabs in a wider editor too. The
+   totals come first, and the note wraps under them when it does not fit beside them. */
+@container xlsx-editor (max-width: 799px) {
+  .xlsx-footer:has(> .xlsx-selection-totals > .xlsx-selection-totals-note) {
+    flex-wrap: wrap;
+  }
+  .xlsx-footer:has(> .xlsx-selection-totals > .xlsx-selection-totals-note) > .xlsx-sheet-bar {
+    flex-basis: 0;
+  }
+  .xlsx-footer > .xlsx-selection-totals:has(> .xlsx-selection-totals-note) {
+    order: -1;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    padding: 6px 4px 2px;
+    line-height: 18px;
+  }
+  .xlsx-footer > .xlsx-selection-totals > .xlsx-selection-totals-note {
+    max-width: 100%;
+    line-height: inherit;
+  }
+}
 /* The status strip: present above the grid while a workbook is ready. With no message it takes
    no room: no height, padding, or line, so the grid starts under the formula bar. Its notices
    stay mounted with `role="status"`, at zero size, so a screen reader announces a later notice.
@@ -1072,6 +1122,24 @@
     line-height: 18px;
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+  /* The selection totals take a row of their own over the sheet tabs, and wrap there. */
+  .xlsx-footer:has(> .xlsx-selection-totals:not(:empty)) {
+    flex-wrap: wrap;
+  }
+  .xlsx-footer > .xlsx-sheet-bar {
+    flex-basis: 0;
+  }
+  .xlsx-selection-totals:not(:empty) {
+    order: -1;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    padding: 6px 4px 2px;
+    line-height: 18px;
+    white-space: normal;
+  }
+  .xlsx-selection-total {
+    white-space: nowrap;
   }
 }
 .xlsx-message {

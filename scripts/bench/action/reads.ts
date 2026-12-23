@@ -250,6 +250,11 @@ const hidden = probeRead(
   'editor',
   'packages/core/src/editor/sheet-facts.ts#hiddenLines'
 );
+const totals = probeRead(
+  'editor.selection-totals',
+  'editor',
+  'packages/core/src/editor/selection-totals.ts#readSelectionTotals'
+);
 const keys = probeRead(
   'layout.sorted-keys',
   'layout',
@@ -345,6 +350,7 @@ export const WORK_PROBE_COUNTERS: Readonly<Record<WorkCounter, WorkProbeRead>> =
   hiddenLinesBuilds: hidden('build'),
   hiddenLinesRows: hidden('row'),
   hiddenLinesCols: hidden('column'),
+  selectionTotalSteps: totals('step'),
   sortedKeysBuilds: keys('build'),
   sortedKeysEntries: keys('key'),
   rowDeltaRecords: delta('call'),

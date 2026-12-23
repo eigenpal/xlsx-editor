@@ -83,6 +83,8 @@ export interface GridPointerHost {
   /** Commit the open cell edit; false when the store refused it. */
   commitOpenEdit(): boolean;
   focus(): void;
+  /** A selection drag ended: a smaller window that waited for it can scroll (`window-keep.ts`). */
+  dragEnded(): void;
   /** Show a refusal again, through the refusal channel. */
   showRefusal(refusal: EditRefusal): void;
   /** Whether a host listens to `contextMenu`, so a press of its gesture selects nothing. */
@@ -415,7 +417,7 @@ export class GridPointer {
 
   up(e: PointerEvent): void {
     if (this.#resize.active) this.#resize.up(e);
-    if (this.#drag?.pointerId === e.pointerId) this.#drag = null;
+    this.#endDrag(e);
     if (this.#tap?.pointerId !== e.pointerId) return;
     this.#tap = null;
     this.#press(e);
@@ -447,7 +449,18 @@ export class GridPointer {
    */
   cancel(e: PointerEvent): void {
     if (this.#resize.active) this.#resize.cancel();
-    if (this.#drag?.pointerId === e.pointerId) this.#drag = null;
+    this.#endDrag(e);
     if (this.#tap?.pointerId === e.pointerId) this.#tap = null;
+  }
+
+  /** Whether a press or its drag selects now. */
+  get dragging(): boolean {
+    return this.#drag !== null;
+  }
+
+  #endDrag(e: PointerEvent): void {
+    if (this.#drag?.pointerId !== e.pointerId) return;
+    this.#drag = null;
+    this.#host.dragEnded();
   }
 }

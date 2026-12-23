@@ -90,3 +90,49 @@ test('a narrower and shorter editor keeps the open edit in the window', async ()
   expect(editor!.snapshot().editText).toBe('=A1*125');
   expect(editor!.snapshot().selectionRef).toBe('I26');
 });
+
+// As a browser lays it out, the footer takes 33 pixels of the grid while it has totals.
+const TALL = 557;
+const SHORT = 524;
+const footerSize = (root: ParentNode) => {
+  const has = !!root.querySelector('.xlsx-selection-total');
+  return { clientWidth: 390, clientHeight: has ? SHORT : TALL };
+};
+const numbers = buildXlsx({
+  sheets: [
+    {
+      name: 'S',
+      rows: Array.from({ length: 60 }, (_, i) => row(i + 1, [c(`A${i + 1}`, i + 1)])).join(''),
+    },
+  ],
+});
+
+test('a footer that grows for the totals leaves the new row of the selection in the window', async () => {
+  let editor: XlsxEditorInstance | null = null;
+  Object.assign(size, { clientWidth: 390, clientHeight: TALL });
+  const view = mount(() =>
+    h(XlsxEditor, {
+      document: numbers,
+      fonts: FONTS,
+      onReady: (e: XlsxEditorInstance) => (editor = e),
+    })
+  );
+  const find = <T extends HTMLElement>(name: string) =>
+    view.container.querySelector<T>(`.xlsx-${name}`)!;
+  await waitFor(() => expect(find('grid').querySelector('canvas')).not.toBeNull(), {
+    timeout: 5000,
+  });
+  editor!.selectReference('A27');
+  await nextTick();
+  expect(find('scroller').scrollTop).toBe(0);
+
+  fireEvent.keyDown(find('scroller'), { key: 'ArrowDown', shiftKey: true });
+  await nextTick();
+  expect(editor!.snapshot().selectionRef).toBe('A27:A28');
+  expect(find('selection-totals').textContent).toContain('55');
+  Object.assign(size, footerSize(view.container));
+  expect(size.clientHeight).toBe(SHORT);
+  resized();
+  // Row 28 ends at 560 pixels: the grid shows it whole, and row 27 too.
+  await waitFor(() => expect(find('scroller').scrollTop).toBe(28 * 20 - SHORT));
+});

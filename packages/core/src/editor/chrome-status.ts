@@ -3,7 +3,7 @@
 // of the parts past a limit. Moved from the React adapter's `chrome.tsx`, so the React and Vue
 // adapters render the same slices and say the same words. Adapter support, not a stable API.
 
-import { displayName, refusalText, type EditorTranslate } from './cell-input.ts';
+import { displayName, groupDigits, refusalText, type EditorTranslate } from './cell-input.ts';
 import type { ChromeSlotId } from './chrome-controls.ts';
 import type { EditorFailure, EditorSnapshot, PartPastLimit } from './editor-model.ts';
 import {
@@ -15,6 +15,7 @@ import {
 import { pasteBelowTableText } from './paste-below-table.ts';
 import { formulaReplacementText } from './formula-replacement.ts';
 import { pivotNoticeText } from './pivot-feedback.ts';
+import { totalText } from './selection-totals.ts';
 import { textEntryNoticeText } from './text-entries.ts';
 
 /** Whether two slices hold the same values, key by key. @internal */
@@ -58,6 +59,78 @@ export const statusSlice = (s: EditorSnapshot) => ({
   protected: s.protection !== null,
   conditionalHidden: s.conditionalHidden,
 });
+
+/**
+ * The part of the snapshot that the selection totals render. The typed text of an open cell edit
+ * can change them, so none show until it commits. The part mounts while a workbook is ready.
+ * @internal
+ */
+export const selectionTotalsSlice = (s: EditorSnapshot) => ({
+  ready: s.status === 'ready',
+  totals: s.status === 'ready' && !s.editChanged ? (s.selectionTotals ?? null) : null,
+  numberLocale: s.numberLocale,
+});
+
+/**
+ * What `SelectionTotals` shows: the three totals and what they count, the reason that they are
+ * withheld, or nothing. @internal
+ */
+export interface SelectionTotalsView {
+  readonly items: readonly {
+    readonly id: 'sum' | 'average' | 'count';
+    readonly label: string;
+    readonly value: string;
+  }[];
+  readonly message: string | null;
+  /**
+   * What the mark of an approximate total means, and to check the amounts. It is visible text, not
+   * a tooltip, so a touch, a keyboard, and a screen reader user get it with no action.
+   */
+  readonly note: string | null;
+  /** The tooltip: what the totals count. */
+  readonly hint: string | null;
+}
+
+const NO_TOTALS_VIEW: SelectionTotalsView = { items: [], message: null, note: null, hint: null };
+
+/** The words of the selection totals of `slice` (`selectionTotalsSlice`). @internal */
+export function selectionTotalsView(
+  slice: ReturnType<typeof selectionTotalsSlice>,
+  t: EditorTranslate
+): SelectionTotalsView {
+  const { totals, numberLocale } = slice;
+  if (!totals) return NO_TOTALS_VIEW;
+  if (totals.kind === 'withheld') {
+    return { ...NO_TOTALS_VIEW, message: t(`selectionTotals.withheld.${totals.reason}`) };
+  }
+  const { sum, average, count, places, percent, approximate } = totals;
+  // The mark is text, not a style, so a screen reader and a copy have it too.
+  const marked = (value: string) =>
+    approximate ? t('selectionTotals.approximate', { value }) : value;
+  return {
+    items: [
+      {
+        id: 'sum',
+        label: t('selectionTotals.sum'),
+        value: marked(totalText(sum, places, percent, numberLocale)),
+      },
+      {
+        id: 'average',
+        label: t('selectionTotals.average'),
+        // Two more places than the numbers: enough to tell two averages apart.
+        value: marked(totalText(average, places + 2, percent, numberLocale)),
+      },
+      {
+        id: 'count',
+        label: t('selectionTotals.count'),
+        value: groupDigits(count, numberLocale),
+      },
+    ],
+    message: null,
+    note: approximate ? t('selectionTotals.approximateNote') : null,
+    hint: t('selectionTotals.hint'),
+  };
+}
 
 /**
  * The part of the snapshot that the formula bar renders. The name box shows the selected range,

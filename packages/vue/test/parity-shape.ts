@@ -182,10 +182,12 @@ export async function vueAdapterShape(contract?: ParityContract): Promise<VueAda
         },
       },
     },
-    // The formula bar, the sheet tabs, and the zoom control render nothing before a workbook
-    // opens: their `t` is checked by the adapter tests (`locale.test.ts`).
+    // The formula bar, the sheet tabs, the selection totals, and the zoom control render nothing
+    // before a workbook opens: their `t` is checked by the adapter tests (`locale.test.ts`,
+    // `selection-totals.test.ts`).
     FormulaBar: { component: vue.FormulaBar, wrap: inViewport },
     SheetTabs: { component: vue.SheetTabs, wrap: inViewport },
+    SelectionTotals: { component: vue.SelectionTotals, wrap: inViewport },
     ZoomControl: { component: vue.ZoomControl, wrap: inViewport },
     // A host icon needs no root: it reads only the icon set of core.
     Icon: { component: vue.Icon },

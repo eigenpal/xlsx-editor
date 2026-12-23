@@ -51,6 +51,7 @@ import {
   type EditorTranslate,
 } from './cell-input.ts';
 import { cellContent } from './cell-content.ts';
+import type { SelectionTotals } from './selection-totals.ts';
 import { isWholeSheet } from '../automation/index.ts';
 import { selectionRanges } from '../automation/structure-commands.ts';
 import { isMultiRange } from './selection.ts';
@@ -170,10 +171,7 @@ export interface EditorSnapshot {
   readonly sheets: readonly EditorSheet[];
   /** The position of the shown sheet in `sheets`, or -1. */
   readonly activeSheet: number;
-  /**
-   * The selection of the shown sheet. A selection of several ranges lists them in `ranges`:
-   * `selection.ranges ?? [selection.range]` gives every range.
-   */
+  /** Read all ranges of the shown selection with `selection.ranges ?? [selection.range]`. */
   readonly selection: GridSelection | null;
   /**
    * The selected ranges as A1 references, space delimited as `ST_Sqref` writes them (ECMA-376
@@ -206,6 +204,8 @@ export interface EditorSnapshot {
   readonly connectionNotice?: import('./connection/types.ts').ConnectionNotice;
   /** Entered text of the shown sheet that looks like a number or a date. @internal */
   readonly textEntry?: import('./text-entries.ts').TextEntryNotice | null;
+  /** The totals of the shown numbers of a selection of more than one cell. @internal */
+  readonly selectionTotals?: SelectionTotals | null;
   /** The cell editor is open over the active cell. */
   readonly editing: boolean;
   /**
@@ -564,6 +564,7 @@ export const EMPTY_SNAPSHOT: EditorSnapshot = Object.freeze({
   stale: false,
   resultsWithheld: undefined,
   connectionNotice: undefined,
+  selectionTotals: null,
   editing: false,
   editText: null,
   editChanged: false,

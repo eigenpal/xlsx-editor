@@ -13,7 +13,7 @@ import type { ForwardRefExoticComponent, RefAttributes } from 'react';
 import { XlsxEditor as XlsxEditorDefault, type XlsxEditorProps } from './XlsxEditor.tsx';
 import type { XlsxEditorRef } from './XlsxEditorRoot.tsx';
 import { XlsxEditorContent, XlsxEditorRoot, XlsxEditorViewport } from './XlsxEditorRoot.tsx';
-import { StatusMessage, ZoomControl } from './chrome.tsx';
+import { SelectionTotals, StatusMessage, ZoomControl } from './chrome.tsx';
 import { FormulaBar } from './FormulaBar.tsx';
 import { SheetTabs } from './SheetTabs.tsx';
 import { SheetPreview } from './SheetPreview.tsx';
@@ -41,6 +41,8 @@ export interface XlsxEditorNamespace extends ForwardRefExoticComponent<
   readonly SheetTabs: typeof SheetTabs;
   /** A preview of a sheet for a host surface, inside `Root`. */
   readonly SheetPreview: typeof SheetPreview;
+  /** The sum, average, and count of the visible numbers in the selection. */
+  readonly SelectionTotals: typeof SelectionTotals;
   readonly ZoomControl: typeof ZoomControl;
   readonly StatusMessage: typeof StatusMessage;
 }
@@ -56,6 +58,7 @@ export const XlsxEditor: XlsxEditorNamespace = Object.assign(XlsxEditorDefault, 
   FormulaBar,
   SheetTabs,
   SheetPreview,
+  SelectionTotals,
   ZoomControl,
   StatusMessage,
 });
@@ -93,6 +96,8 @@ export type {
 export { Icon, type IconProps } from './Icon.tsx';
 export { SheetPreview, type SheetPreviewProps } from './SheetPreview.tsx';
 export {
+  SelectionTotals,
+  type SelectionTotalsProps,
   StatusMessage,
   type StatusMessageProps,
   ZoomControl,

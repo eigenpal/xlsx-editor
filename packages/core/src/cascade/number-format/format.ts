@@ -239,6 +239,14 @@ export function isDateFormat(code: string): boolean {
   return !isProblem(format) && format.sections[0]!.kind === 'date';
 }
 
+/** True when the first section shows a percentage (`%`, `x:numFmt`, `CT_NumFmt`, ECMA-376 Part 1, 18.8.30). */
+export function isPercentFormat(code: string): boolean {
+  const format = parsedFormat(code);
+  if (isProblem(format)) return false;
+  const { kind, tokens } = format.sections[0]!;
+  return kind === 'number' && tokens.some((t) => t.kind === 'percent');
+}
+
 /**
  * What the first section of a date or time code shows (`isDateFormat`): a `date` when it has a
  * day, a month, or a year, also with a time, a `time` when it has only a clock or an elapsed time

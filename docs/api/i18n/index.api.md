@@ -120,6 +120,23 @@ const enJson: {
         moveRight: string;
         renameInput: string;
     };
+    selectionTotals: {
+        label: string;
+        sum: string;
+        average: string;
+        count: string;
+        hint: string;
+        approximate: string;
+        approximateNote: string;
+        withheld: {
+            stale: string;
+            notLoaded: string;
+            incomplete: string;
+            error: string;
+            tooMany: string;
+            tooLarge: string;
+        };
+    };
     zoom: {
         zoomIn: string;
         zoomOut: string;

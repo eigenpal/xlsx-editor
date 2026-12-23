@@ -269,6 +269,7 @@ export const FORMULAS_500: CommandPins = {
     columnSetCells: 24,
     formulaFactDeltas: 1,
     formulaScanElements: 56,
+    selectionTotalSteps: 9,
   },
   clear: {
     rowsMeasured: 3,
@@ -308,6 +309,7 @@ export const FORMULAS_500: CommandPins = {
     columnSetUpdates: 6,
     formulaFactDeltas: 1,
     formulaScanElements: 30,
+    selectionTotalSteps: 3,
   },
   font: {
     rowsMeasured: 500,

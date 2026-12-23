@@ -240,6 +240,24 @@ export function isDateFormat(code: string): boolean {
 }
 
 /**
+ * What the first section of a date or time code shows (`isDateFormat`): a `date` when it has a
+ * day, a month, or a year, also with a time, a `time` when it has only a clock or an elapsed time
+ * with hours, and `minutes` for one with no hours, such as `mm:ss` (built-in id 45, ECMA-376
+ * Part 1, 18.8.30). Undefined for a code of another kind.
+ */
+export function dateCodeShows(code: string): 'date' | 'time' | 'minutes' | undefined {
+  const format = parsedFormat(code);
+  if (isProblem(format) || format.sections[0]!.kind !== 'date') return undefined;
+  let hours = false;
+  for (const t of format.sections[0]!.tokens) {
+    // The parser gives minutes the part `n`, so `m` is a month.
+    if (t.kind === 'date' && (t.part === 'd' || t.part === 'm' || t.part === 'y')) return 'date';
+    if ((t.kind === 'date' || t.kind === 'elapsed') && t.part === 'h') hours = true;
+  }
+  return hours ? 'time' : 'minutes';
+}
+
+/**
  * The digits of fractions of a second that the first section of a date code shows, as in
  * `mm:ss.0`, or 0 for a code that shows none or is not valid.
  */

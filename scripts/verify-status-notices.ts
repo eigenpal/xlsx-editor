@@ -26,8 +26,20 @@ const REPLACED: Partial<Slice> = {
   replacedColumn: 'Waste cost',
   replacedCanUndo: true,
 };
+/** Text that looks like a number, in one paste with data below a table, and its longest form. */
+const TEXT = { ref: 'B4', kind: 'number', others: 2, atLeast: false, again: false } as const;
+const LONG_TEXT = { ...TEXT, ref: 'XFD1048576', others: 999, atLeast: true };
 /** Each case, with the notice that shows its full text, and the number of notices if not three. */
 const CASES: Record<string, { slice: Partial<Slice>; full: string; count?: number }> = {
+  'pasted text that is not a number': {
+    slice: { ...PASTED, textEntry: TEXT },
+    full: 'pasteBelowTable',
+  },
+  'pasted text at the limit, calculation needed': {
+    slice: { ...PASTED, textEntry: LONG_TEXT, connectionNotice: 'stale' },
+    full: 'pasteBelowTable',
+    count: 4,
+  },
   'calculation needed': {
     slice: { ...PASTED, connectionNotice: 'stale' },
     full: 'pasteBelowTable',
@@ -45,6 +57,11 @@ const CASES: Record<string, { slice: Partial<Slice>; full: string; count?: numbe
     slice: { ...PASTED, ...REPLACED, connectionNotice: 'stale' },
     full: 'pasteBelowTable',
     count: 4,
+  },
+  'text, a replaced formula and data below the table in one paste': {
+    slice: { ...PASTED, ...REPLACED, textEntry: LONG_TEXT, connectionNotice: 'stale' },
+    full: 'pasteBelowTable',
+    count: 5,
   },
   'offline after both': {
     slice: { ...PASTED, ...REPLACED, replacedCanUndo: false, connectionNotice: 'offline' },
@@ -113,7 +130,10 @@ export async function verifyNoticeLayout(page: Page): Promise<void> {
         ...(n.short === (n.id === full)
           ? [`${n.id} shows its ${n.short ? 'short' : 'full'} text`]
           : []),
-        ...(n.short && n.lines !== 1 ? [`${n.id} takes ${n.lines} lines`] : []),
+        // A short text takes one line. The text of a cell and a count can wrap at phone width.
+        ...(n.short && n.lines > (n.id === 'textEntry' && width < 600 ? 2 : 1)
+          ? [`${n.id} takes ${n.lines} lines`]
+          : []),
       ]);
       if (shown.length !== count)
         problems.push(`Expected ${count} notices and found ${shown.length}`);

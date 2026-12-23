@@ -106,6 +106,7 @@ import {
   shownLines,
   type ShownRange,
 } from './shown-cells.ts';
+import { noteEntries, type WrittenEntry } from './text-entries.ts';
 import { copiedDateText } from './typed-forms.ts';
 import { formatsFit, pastedFormatOps, type FormattedCell } from './entry-ops.ts';
 import type { ConditionalCut } from './conditional-cut.ts';
@@ -870,16 +871,22 @@ export class WorkbookClipboard {
     // The cells that take the number format of their typed form: their format ops follow the
     // value ops, one for each rectangle of one format (`pastedFormatOps`).
     const formatted: FormattedCell[] = [];
+    const written: WrittenEntry[] = [];
+    const changes = edits.route?.changes?.(target);
     for (let r = 0; r < rows.length; r += 1) {
       const line = rows[r]!;
       for (let c = 0; c < line.length; c += 1) {
         const cell = { row: place.rows[r]!, col: place.cols[c]! };
         const typed = line[c]!;
-        // Text that matches the content writes nothing, as the cell editor does.
-        if (typed === cellContent(pkg, index, entry.partName, cell, this.#host.locale())) continue;
+        // Text that matches the content writes nothing, as the cell editor does, so the cell keeps
+        // its rich text, its error, or its formula result. A cell that a waiting command can
+        // change takes the text (`connected-cells.ts`).
+        const held = cellContent(pkg, index, entry.partName, cell, this.#host.locale());
+        if (typed === held && !changes?.(cell.row, cell.col)) continue;
         const read = typedInput(pkg, index, entry.partName, cell, typed, this.#host.locale());
         ops.push({ op: 'setCellValue', sheet, ref: formatCellRef(cell), value: read.value });
         if (read.numberFormat) formatted.push({ at: cell, numberFormat: read.numberFormat });
+        written.push({ at: cell, text: typed, entry: read });
       }
     }
     // A full styles part takes the values only (`formatsFit`), as a protected sheet does.
@@ -891,6 +898,7 @@ export class WorkbookClipboard {
     // A connected session notes the paste itself, when it applies the receipt. A paste with no op,
     // of the text that the cells hold already, changes nothing: it is in the workbook now.
     const waits = edits.route !== null && ops.length > 0;
+    noteEntries(ops, entry.partName, place.range.start.row, written, this.#host.locale());
     const r =
       ops.length > 0
         ? edits.run(ops, pastedHistory(sheet, place.range, block), 'paste')

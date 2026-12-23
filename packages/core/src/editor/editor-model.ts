@@ -180,9 +180,8 @@ export interface EditorSnapshot {
    */
   readonly selectionRef: string | null;
   /**
-   * The active cell's reference and its edit text: formula text, or the value in a form that
-   * reads back, such as `2026-11-12` for a date serial or `12%` for 0.12. A text that would read
-   * back as another type starts with `'`.
+   * The active cell reference and its formula or editable value, such as `2026-11-12` or `12%`.
+   * Text that would read back as another type starts with `'`.
    */
   readonly activeCell: { readonly ref: string; readonly content: string } | null;
   /** 1 is 100%. */
@@ -204,6 +203,8 @@ export interface EditorSnapshot {
   readonly resultsWithheld?: boolean;
   /** A localized notice about the active worksheet in a connected editor. @internal */
   readonly connectionNotice?: import('./connection/types.ts').ConnectionNotice;
+  /** Entered text of the shown sheet that looks like a number or a date. @internal */
+  readonly textEntry?: import('./text-entries.ts').TextEntryNotice | null;
   /** The cell editor is open over the active cell. */
   readonly editing: boolean;
   /**
@@ -571,6 +572,7 @@ export const EMPTY_SNAPSHOT: EditorSnapshot = Object.freeze({
   refusal: null,
   editDropped: false,
   numberLocale: EN_US,
+  textEntry: null,
   activeFormat: null,
   decimalSteps: NO_DECIMAL_STEPS,
   structureRefusal: null,

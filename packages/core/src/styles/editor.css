@@ -1041,6 +1041,14 @@
     border-inline-start: 0;
     border-top: 1px solid var(--doc-border);
   }
+  /* A short text that names a cell and a count can be wider than the strip: it wraps, so the
+     count is not cut. One line keeps its height. */
+  .xlsx-notice[data-short]:not(:empty) {
+    padding: 4px 12px 5px;
+    line-height: 18px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 .xlsx-message {
   margin: auto;

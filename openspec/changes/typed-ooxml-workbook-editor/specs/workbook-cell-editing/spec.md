@@ -56,6 +56,30 @@ The editor SHALL turn every cell edit into typed store ops, with one undo step f
 - **WHEN** a user types `#N/A` into a General cell and confirms
 - **THEN** the cell holds the text `#N/A`, not an error value (`t="e"`)
 
+#### Scenario: Text that looks like a number or a date
+
+- **WHEN** a user types or pastes `1,2`, `1.166,67`, `2026-02-31`, or `30 Nov 2026` with a number locale that does not read it, into a cell whose number format (`x:numFmt/@formatCode`, `CT_NumFmt`, ECMA-376 Part 1, 18.8.30) shows numbers, dates, or times, or into a General cell under a stored number
+- **THEN** the cell holds the text as entered (`x:c/@t`, `ST_CellType`, Part 1, 18.18.11), and each other cell of the paste holds its own value: the editor guesses no value and refuses nothing
+- **AND** the status strip names the cell, says that totals can leave it out, and shows a form that the locale reads and that fits the number format of the cell: `18.30` in an `h:mm` cell (built-in id 20, 18.8.30) asks for a time such as `18:30`, never for a date or an amount, and a percent cell asks for a percent
+- **AND** the notice ends when no such cell of the sheet holds its text, or when the user enters the text with a leading apostrophe
+- **AND** an apostrophe before the text that the cell holds ends the notice at each step that holds the text, so no undo or redo of another edit gives it back
+- **AND** a cell that gets the Text format (`@`, built-in id 49, 18.8.30) gives no notice while it has that format, and an undo of the format gives the notice back
+- **AND** undo and redo show the notice of the step that they give back: an undo of the entry ends it, an undo of a correction or of a clear gives it again, and a redo of that edit ends it
+- **AND** `12/30/2026` in a cell whose format is `dd/mm/yyyy` gives the notice, because it stays text
+- **AND** a paste that also leaves data below a table (`x:table/@ref`, `CT_Table`, Part 1, 18.5.1.2) gives both notices, and a redo of the paste gives both again; the short text beside the notice of the table still names the problem and counts the other cells
+- **AND** a value that also replaces a formula in a calculated column (`x:calculatedColumnFormula`, `CT_TableFormula`, Part 1, 18.5.1.1) gives that notice too, after the notice of the table and before the notice of the text, which stays after the next change
+- **AND** in a connected editor, the field of an entry is read when its receipt applies, so each entry of a list that waits for its receipts gives the notice, and a refused entry gives none
+- **AND** a label such as `N/A`, an entry with a leading apostrophe, and an entry in a cell with the Text format give no notice
+
+#### Scenario: An equal value while a connected edit waits
+
+- **GIVEN** a connected editor with commands that wait for their receipts, and text that equals the confirmed content of a cell
+- **WHEN** a user pastes or enters that text, and no waiting command changes the cell
+- **THEN** the editor writes nothing to the cell, so a paste of a block keeps the runs of a rich text (`CT_Rst`, ECMA-376 Part 1, 18.4.8), an error (`x:c/@t="e"`, `ST_CellType`, 18.18.11), the stored result of a formula (`x:v`, 18.3.1.96), and an array formula (`x:f/@t="array"`, `CT_CellFormula`, 18.3.1.40), as it does when nothing waits
+- **AND** when a waiting edit, clear, undo, or redo changes the cell, the editor sends the text, so the entry is not lost
+- **AND** each cell of a waiting edit counts as changed, also when the undo of that edit waits, because the edit can land without the undo
+- **AND** an equal text never goes to a cell in an array formula or data table range (`x:f/@t` and `@ref`, `CT_CellFormula`, 18.3.1.40), because the writer refuses each edit that meets such a range, so no waiting command can change the cell
+
 #### Scenario: An edit that cannot be expressed
 
 - **WHEN** a user edits a cell inside a preserved array formula range

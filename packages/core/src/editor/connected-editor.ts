@@ -39,8 +39,10 @@ import { editorHostElement, hostTimers } from './host-realm.ts';
 import { ConnectionController } from './connection/controller.ts';
 import { MAX_COMMAND_OPS, MAX_UNCONFIRMED_INPUTS } from './connection/inputs.ts';
 import { noteCarriedPaste } from './paste-below-table.ts';
+import { ConnectedCells, type CellChanges } from './connected-cells.ts';
 import { projectHistory, type ProjectedHistory } from './connected-history.ts';
 import { historyDepth } from '../store/store/history-depth.ts';
+import { carryEntries, noteUnchanged, transactEntries } from './text-entries.ts';
 import { ViewportFollower, type VisiblePanes } from './connection/viewport.ts';
 import { MAX_VIEW_CELLS } from './connection/views.ts';
 import type {
@@ -257,6 +259,7 @@ class ConnectedSession implements EditRoute, EditorConnection {
   readonly #controller: ConnectionController;
   readonly #savePort: EditorConnectionOptions['save'];
   readonly #locale: () => NumberLocale;
+  readonly #cells = new ConnectedCells();
   readonly #listeners = new Set<() => void>();
   /** What each waiting command says once the mirror holds it. */
   readonly #applied = new WeakMap<ConnectionCommand, () => void>();
@@ -346,6 +349,7 @@ class ConnectedSession implements EditRoute, EditorConnection {
       this.#applied.set(command, () => {
         if (this.#edits.target?.selection === target.selection) applied();
       });
+    carryEntries(ops, command.ops);
     return this.#submit(command);
   }
 
@@ -411,6 +415,13 @@ class ConnectedSession implements EditRoute, EditorConnection {
     if (!this.#current() || this.#mirror !== 'in-step') return false;
     const { phase, pending } = this.#controller.status();
     return phase === 'online' && pending === 0;
+  }
+
+  changes(target: EditTarget): CellChanges | null {
+    if (!this.waiting() || target.store !== this.#store) return null;
+    const waiting = this.#controller.pending().map(({ command }) => command);
+    const { name, partName } = target.entry;
+    return this.#cells.changes(waiting, name, xmlPartOf(target.pkg, partName));
   }
 
   useStoredValues(): boolean {
@@ -773,7 +784,10 @@ class ConnectedSession implements EditRoute, EditorConnection {
       if (s.outcome === 'confirmed') this.#keep(s.inputId, command, 'not-mirrored');
       return;
     }
-    if (s.outcome === 'no-op') return;
+    if (s.outcome === 'no-op') {
+      if (command.kind === 'edit') noteUnchanged(this.#edits, this.#store, command.ops);
+      return;
+    }
     // Publish the editor change only after both revisions describe the
     // accepted transaction. A change listener may immediately request a save.
     this.#applying = true;
@@ -784,6 +798,7 @@ class ConnectedSession implements EditRoute, EditorConnection {
       }
       this.#localRevision = this.#store.revision;
       this.#mirrorRevision = s.revision;
+      this.#cells.applied(command, historyDepth(this.#store));
       // The pasted cells are in the mirror only now. A refused or cancelled paste never gets here.
       if (command.kind === 'edit')
         noteCarriedPaste(this.#edits, this.#store, command.selectionAfter);
@@ -809,7 +824,7 @@ class ConnectedSession implements EditRoute, EditorConnection {
         ...(selectionBefore ? { selectionBefore } : {}),
         ...(selectionAfter ? { selectionAfter } : {}),
       };
-      return store.transact(ops, options).ok;
+      return transactEntries(this.#edits, store, ops, options).ok;
     }
     if (!(command.kind === 'undo' ? store.canUndo : store.canRedo)) return false;
     return this.#edits.replayStep(store, command.kind).ok;

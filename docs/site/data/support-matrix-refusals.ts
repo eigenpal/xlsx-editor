@@ -9,6 +9,23 @@ const CORE = 'packages/core/src';
 
 export const REFUSAL_FEATURES: readonly SupportFeature[] = [
   {
+    id: 'viewer.text-entry-notice',
+    name: 'Notice for a number, a date, or a time that stays text',
+    category: 'viewer',
+    status: 'supported',
+    notes:
+      'A typed or pasted value can stay text because the editor cannot read it as a number, a date, or a time. The number locale and the date order of the cell decide. With US English rules, `1,2`, `1.166,67`, and `2026-02-31` stay text. So does `12/30/2026` in a `dd/mm/yyyy` cell. The editor does not guess the value, and the other cells of a paste keep their values. A notice in the status strip names the cell and says that totals can leave it out. It also shows an example that the locale reads and that fits the number format of the cell. The example is a number, a percent, an ISO 8601 date, or a time such as `18:30`. So `18.30` in an `h:mm` cell asks for a time. The notice shows for a cell with a number, date, or time format. In a General cell, the editor checks the cell above. It shows the notice if that cell contains a number or already has a text notice. For a paste, that is the cell above the pasted block. A month name counts only in a cell that holds dates. So does a date with a two-digit year or with no year. A month name in another language counts only with a day and a four-digit year. The notice stays until the user corrects or clears each such cell of the sheet. A leading apostrophe or the Text format also ends the notice for a cell. After the user adds an apostrophe before the same text, an undo of another edit does not bring the notice back. An undo of the Text format brings it back. When a paste also leaves data below a table, both notices show. The notice of the table comes first, and the notice of the text is short. The short notice names the cell and the problem, and it counts the other cells. A warning about a replaced formula in a calculated column also takes priority. The notice follows undo and redo. So an undo of a correction brings back the text and its notice. In a connected editor, the notice shows after the writer confirms the entry. Each entry of a list counts, also when earlier entries still wait for confirmation. The editor tracks at most 1,000 such cells. This limit includes cells whose notice only an undo can bring back. After a larger paste, the count is a lower limit. The notice can then end while cells past the limit still hold text. No notice shows for a label or for a number with a unit, such as `12 kg`. A time gives no notice in a cell that holds no times. The editor skips cells with the Text format. Text in the opened file, copied cells, and a cell that moved after its entry give none either. No notice shows when the locale reads the entry as a different value, such as `1,234`.',
+    evidence: {
+      tests: [
+        `${CORE}/editor/__tests__/text-entries.test.ts`,
+        `${CORE}/editor/__tests__/connected-text-entries.test.ts`,
+        `${CORE}/editor/__tests__/paste-notices.test.ts`,
+        'packages/react/src/__tests__/text-entry-notice.test.tsx',
+        'packages/vue/test/text-entry-notice.test.ts',
+      ],
+    },
+  },
+  {
     id: 'refusals.structural',
     name: 'Structural edits over content that holds references',
     category: 'refusals',

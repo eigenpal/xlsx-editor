@@ -10,6 +10,7 @@ import { NO_SHEET_STATE, sheetState, type EditorSnapshot } from './editor-model.
 import type { Opened } from './opened-workbook.ts';
 import { pasteBelowTable } from './paste-below-table.ts';
 import { selectionSqref } from './selection-ranges.ts';
+import { textEntryNotice } from './text-entries.ts';
 import type { SheetView } from './surface-render.ts';
 import { NO_WORKBOOK_STATE, connectedStale, workbookState } from './workbook-state.ts';
 
@@ -54,6 +55,8 @@ export function editorSnapshot(
     !edits.changed &&
     !edits.composing &&
     (edits.route?.takesStepNow?.() ?? true);
+  // Also while a load runs: a receipt can change the workbook that a failed pick keeps.
+  const textEntry = textEntryNotice(edits, o, entry?.partName, numberLocale);
   return {
     ...state,
     sheets: o?.sheets ?? [],
@@ -67,6 +70,7 @@ export function editorSnapshot(
     resultsWithheld: edits.route
       ? edits.route.waiting() || !edits.route.useStoredValues()
       : undefined,
+    textEntry: loading ? null : textEntry,
     zoom: view?.zoom ?? 1,
     headings: view?.headings ?? true,
     editing: edits.editing,

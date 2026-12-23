@@ -371,12 +371,21 @@ export function historyGridSelection(
 }
 
 /** The boxes of the ranges of a selection, for a history entry, when it holds several ranges. */
-export function historyRanges(
-  sel: GridSelection
-): Pick<HistorySelection, 'ranges' | 'activeRange'> {
+function historyRanges(sel: GridSelection): Pick<HistorySelection, 'ranges' | 'activeRange'> {
   if (!isMultiRange(sel)) return {};
   const box = ({ start, end }: GridRange): RangeBox => [start.row, start.col, end.row, end.col];
   return { ranges: sel.ranges!.map(box), activeRange: activeRangeIndex(sel) };
+}
+
+/** The selection of a command on `sheet`, with the moving corner `focus`, for its history entry. */
+export function historySelection(
+  sheet: string,
+  selection: GridSelection,
+  focus: GridPoint
+): HistorySelection {
+  const { range, active, anchor } = selection;
+  const box: RangeBox = [range.start.row, range.start.col, range.end.row, range.end.col];
+  return { sheet, range: box, active, anchor, focus, ...historyRanges(selection) };
 }
 
 /** The words of a selection for the live region, and what they name. */

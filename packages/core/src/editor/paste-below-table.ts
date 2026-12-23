@@ -62,6 +62,7 @@ import { sheetTables, type TableInfo } from '../store/workbook/table-index.ts';
 import { displayName, type EditorTranslate } from './cell-input.ts';
 import type { CellEditing, EditTarget } from './cell-editing.ts';
 import { REANNOUNCE } from './editing-checks.ts';
+import { stepEntries } from './text-entries.ts';
 
 /** The most cells between the tables and a pasted block that one paste reads. */
 export const MAX_JOIN_READS = 4096;
@@ -279,17 +280,18 @@ export function notePaste(
 
 /**
  * Undo or redo a step of `store`. A redo of a paste that gave a notice gives it again: the cells
- * are read again, as the redo left them.
+ * are read again, as the redo left them. `stepEntries` calls the store, once, and follows the
+ * notes of entered text over the same step.
  */
 export function stepPaste(
   edits: CellEditing,
   store: WorkbookDocumentStore,
   step: 'undo' | 'redo'
 ): TransactResult {
-  if (step === 'undo') return store.undo();
+  if (step === 'undo') return stepEntries(edits, store, step);
   const from = store.revision;
   const next = historySteps(store).redo;
-  const r = store.redo();
+  const r = stepEntries(edits, store, step);
   const block = next && steps.get(next);
   // A listener of the store that changed the workbook in the redo made a later change.
   if (r.ok && block && r.revision <= from + 1) notePaste(edits, store, block);

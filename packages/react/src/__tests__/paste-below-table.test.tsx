@@ -94,6 +94,29 @@ test('a second batch fills the live notice with words that differ, so they are a
   expect(notices(view.container)[0]!.full.trim()).toBe(BELOW);
 });
 
+test('a paste with a number that stays text fills both live notices, also after a redo', async () => {
+  const { view, viewer } = await open(buildXlsx(fruitWorkbook()));
+  const texts = () =>
+    notices(view.container)
+      .slice(0, 3)
+      .map((n) => n.full.trim());
+  // No formula was replaced, so the notice between the two has no text.
+  const both = [BELOW, '', expect.stringContaining('B4 holds text, not a number')];
+  // What the screen shows beside the notice of the table.
+  const short = () =>
+    [...view.container.querySelectorAll('.xlsx-notice[data-short] .xlsx-notice-brief')].map(
+      (n) => n.textContent
+    )[0];
+  act(() => void viewer.select({ row: 3, col: 0 }));
+  act(() => void viewer.paste({ text: 'Plums\t1,2\nFigs\t2,5' }));
+  expect(texts()).toEqual(both);
+  expect(short()).toBe('B4 holds text, not a number. 1 other cell needs a check.');
+  act(() => void viewer.undo());
+  expect(texts()).toEqual(['', '', '']);
+  act(() => void viewer.redo());
+  expect(texts()).toEqual(both);
+});
+
 test('a connected paste fills the notice with its receipt, and a refused one never does', async () => {
   const { view, viewer } = await open(buildXlsx(fruitWorkbook()));
   let sent = 0;

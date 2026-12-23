@@ -172,6 +172,16 @@ const enJson: {
             undo: string;
             short: string;
         };
+        textEntry: {
+            number: string;
+            date: string;
+            time: string;
+            more: string;
+            moreAtLeast: string;
+            numberShort: string;
+            dateShort: string;
+            timeShort: string;
+        };
         protected: string;
         protectedShort: string;
         viewWaits: string;

@@ -1,6 +1,4 @@
-// The DOM-free part of the workbook editor: the public types, the sheet tabs, the per-sheet view
-// that a workbook opens with (`x:sheetView`, `CT_SheetView`, sml.xsd), and the content of the
-// active cell.
+// Public types, sheet tabs, initial view (`x:sheetView`, `CT_SheetView`) and active cell content.
 
 import type { SubstituteFontFailure } from './substitute-fonts.ts';
 import type { PasteBelowTable } from './paste-below-table.ts';
@@ -57,12 +55,16 @@ import { selectionRanges } from '../automation/structure-commands.ts';
 import { isMultiRange } from './selection.ts';
 import {
   boxOfRange,
-  clearRefusalOf,
   firstOf,
-  formatRefusalOf,
+  shownCheck,
+  shownClearRefusals,
+  shownFormatRefusal,
+  type ShownTest,
   rangeRef,
   unionCover,
 } from './selection-ranges.ts';
+import { hiddenMergeRefusal } from './hidden-refusals.ts';
+import type { ClearSession } from './shown-cells.ts';
 // Not on the public store entry: only the state of several ranges reads it.
 import { shownFormula, type FormulaResultReader } from '../layout/formula-result.ts';
 import { lockedCellInBoxes } from '../store/store/sheet-protection.ts';
@@ -260,7 +262,8 @@ export interface EditorSnapshot {
   readonly structureRefusal: EditRefusal | null;
   /**
    * Why a format patch is refused for the selection (`range-too-large`: it would create more
-   * than `MAX_FORMAT_NEW_CELLS` cells, counted over every range of the selection), or null.
+   * than `MAX_FORMAT_NEW_CELLS` cells, counted over the shown cells of every range of the
+   * selection; `hidden-ranges`: hidden rows or columns split it into more parts than that), or null.
    */
   readonly formatRefusal: EditRefusal | null;
   /**
@@ -289,10 +292,17 @@ export interface EditorSnapshot {
   readonly conditionalFormat: ActiveCellFormat | null;
   /**
    * Why clearing the formats of the selection is refused (`clear-too-large`: it would create
-   * more than `MAX_FORMAT_NEW_CELLS` cells with `s="0"` where a row or column format shows),
-   * or null. Clear formats and Clear all read it.
+   * more than `MAX_FORMAT_NEW_CELLS` cells with `s="0"` where a row or column format shows;
+   * `hidden-ranges`: hidden rows or columns split it into too many parts), or null. Clear formats
+   * and Clear all read it.
    */
   readonly clearRefusal: EditRefusal | null;
+  /**
+   * Why clearing the values of the selection is refused for its size (`hidden-ranges`, or
+   * `not-editable` with the detail `command-too-large` for the limit of a connected session), or
+   * null. Clear contents and Clear all read it.
+   */
+  readonly clearValuesRefusal: EditRefusal | null;
   /**
    * The actions that the protection of the shown sheet allows (`x:sheetProtection`), or null
    * when the sheet is not protected. A locked cell of a protected sheet refuses a value edit
@@ -362,8 +372,8 @@ export interface EditorSnapshot {
    * than the top-left cell that holds a value or a formula), or null. A host reads it to ask the
    * user before it calls `mergeCells({ dropValues: true })`. An open cell edit counts as it would
    * be after its commit, which the merge makes first: text that is not empty is a value. Null
-   * also when the selection is one cell or meets a merged range: the merge then refuses for that
-   * reason (`mergeCommandState`).
+   * also when the selection is one cell or meets a merged range, or when a hidden cell of it holds
+   * a value (`hidden-merge`): the merge then refuses for that reason (`mergeCommandState`).
    */
   readonly selectionDropsValuesAt: string | null;
   /**
@@ -568,6 +578,7 @@ export const EMPTY_SNAPSHOT: EditorSnapshot = Object.freeze({
   conditionalHidden: false,
   conditionalFormat: null,
   clearRefusal: null,
+  clearValuesRefusal: null,
   protection: null,
   activeCellLocked: false,
   selectionContentLocked: false,
@@ -728,6 +739,7 @@ export type SheetState = Pick<
   | 'conditionalHidden'
   | 'conditionalFormat'
   | 'clearRefusal'
+  | 'clearValuesRefusal'
   | 'protection'
   | 'activeCellLocked'
   | 'selectionContentLocked'
@@ -753,6 +765,7 @@ export const NO_SHEET_STATE: SheetState = Object.freeze({
   conditionalHidden: false,
   conditionalFormat: null,
   clearRefusal: null,
+  clearValuesRefusal: null,
   protection: null,
   activeCellLocked: false,
   selectionContentLocked: false,
@@ -778,23 +791,33 @@ export function sheetState(
   locale: NumberLocale,
   edit: CellOverride | null = null,
   shown?: ShownGeneralText,
-  resultAt?: FormulaResultReader
+  resultAt?: FormulaResultReader,
+  session?: ClearSession | null
 ): SheetState {
   const { pkg, index } = opened;
   const at = selection.active;
   const part = xmlPartOf(pkg, entry.partName);
   const protection = part ? readSheetProtection(part.root) : null;
   const format = resolvedFormatAt(pkg, index, entry.partName, at);
-  // A selection of several ranges: the clear and format checks read every range, as the
-  // commands apply to every range. The merge, the decimal steps, and the structure commands
-  // refuse it (`multiple-ranges`), so their state reads no cell.
+  // Merge, decimal and structure commands refuse several ranges without reading any cell.
   const multi = isMultiRange(selection);
-  const boxes = selectionRanges(selection).map(boxOfRange);
   const merged = !multi && part !== undefined && meetsMerge(part.root, selection);
-  // The checks that a clear runs before it changes a cell (`clearRangeBlocker`).
-  const cleared = part
-    ? firstOf(boxes, (box) => clearRangeBlocker(part, entry.name, box))
-    : undefined;
+  // Check only the cells that the command can change.
+  const shownState = <T>(
+    check: (s: GridSelection, shows?: ShownTest) => T | null | undefined,
+    byCell?: boolean
+  ) => shownCheck(pkg, entry.partName, selection, check, byCell);
+  const boxesOf = (s: GridSelection) => selectionRanges(s).map(boxOfRange);
+  const cleared =
+    part &&
+    shownState((s) => firstOf(boxesOf(s), (box) => clearRangeBlocker(part, entry.name, box)));
+  // Skip single cells and existing merges. Always refuse a merge that loses a hidden value.
+  const lost =
+    part &&
+    !multi &&
+    !merged &&
+    !isOneCell(selection) &&
+    firstValueLost(part, boxOf(selection), edit ?? undefined);
   return {
     activeCell: {
       ref: formatCellRef(at),
@@ -804,8 +827,7 @@ export function sheetState(
     decimalSteps: multi
       ? NO_DECIMAL_STEPS
       : selectionDecimalSteps(pkg, index, entry.partName, selection, locale, shown, resultAt),
-    // The editor adds the layout budget cause and clears `conditionalFormat` after a cut. The
-    // active cell of a merged range is its top-left cell (`selectCell`).
+    // The editor clears `conditionalFormat` after a cut of the layout budget.
     conditionalHidden: part ? sheetHasHiddenRules(part.root) : false,
     conditionalFormat: conditionalFormatAt(
       pkg,
@@ -824,24 +846,30 @@ export function sheetState(
     stale: part
       ? sheetStale(index, part.root) && (sheetIndex(part).formulas > 0 || sheetMayHoldFormula(part))
       : false,
-    // The command refuses a selection of several ranges, then a whole-sheet selection, before
-    // it reads the blockers, so the state gives the same refusals first.
+    // The command gives these two refusals before it reads the blockers.
     structureRefusal: multi
       ? { code: 'multiple-ranges' }
       : isWholeSheet(selection)
         ? { code: 'whole-sheet' }
         : structureRefusalOf(pkg, entry.name),
-    formatRefusal: formatRefusalOf(pkg, entry.partName, selection),
-    clearRefusal: part ? clearRefusalOf(part, selection) : null,
+    formatRefusal: shownFormatRefusal(pkg, entry.partName, selection),
+    ...shownClearRefusals(pkg, entry, selection, session),
     protection,
     activeCellLocked:
       protection !== null && part !== undefined && cellLocked(pkg, index, part, at.row, at.col),
     selectionContentLocked:
       protection !== null &&
       part !== undefined &&
-      (multi
-        ? lockedCellInBoxes(pkg, index, part, boxes, unionCover(selectionRanges(selection)).holds)
-        : lockedCellIn(pkg, index, part, boxes[0]!)) !== undefined,
+      shownState((s, shows) => {
+        if (!shows && !isMultiRange(s)) return lockedCellIn(pkg, index, part, boxesOf(s)[0]!);
+        const { holds } = unionCover(selectionRanges(s));
+        if (!shows) return lockedCellInBoxes(pkg, index, part, boxesOf(s), holds);
+        // A selected box of one cell is read with no test, so a hidden one is left out here. A
+        // piece of a larger range keeps the rule of that range.
+        const boxes = boxesOf(s).filter(([t, l, b, r]) => t !== b || l !== r || shows(t, l));
+        const reads: ShownTest = (row, col) => holds(row, col) && shows(row, col);
+        return lockedCellInBoxes(pkg, index, part, boxes, reads);
+      }, true) !== undefined,
     selectionContentBlocked:
       cleared?.code === 'cell-alternate-content' ? (cleared.subject ?? null) : null,
     selectionFormulaRangeBlocked:
@@ -854,11 +882,7 @@ export function sheetState(
       cleared?.code === 'shared-formula' ? (cleared.masterCell ?? null) : null,
     selectionMerged: merged,
     selectionSingle: !multi && isSingleSelection(part?.root, selection),
-    // A selection of one cell, or one that meets a merged range, never merges: no scan.
-    selectionDropsValuesAt:
-      part && !multi && !merged && !isOneCell(selection)
-        ? (firstValueLost(part, boxOf(selection), edit ?? undefined) ?? null)
-        : null,
+    selectionDropsValuesAt: lost && !hiddenMergeRefusal({ pkg, entry, selection }) ? lost : null,
     // The report preview of the store; a workbook with no pivot table reads none.
     pivotNotice: pivotNotice(opened, entry.name),
   };

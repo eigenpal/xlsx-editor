@@ -26,8 +26,8 @@
 //   and no refresh recovery, and it has `close()`. It has no `created`, `deleted`, or `dirty`
 //   block ids: a workbook has no blocks, and the store does not report the cells of a change.
 // - `rejection` reads only `refusal`, the refusal of the last command. `formatRefusal`,
-//   `structureRefusal`, `clearRefusal`, and `sheetEditRefusal` say why a command would be
-//   refused for the current selection: they are command states, not refused commands.
+//   `structureRefusal`, `clearRefusal`, `clearValuesRefusal`, and `sheetEditRefusal` say why a
+//   command would be refused for the current selection: they are command states, not refusals.
 // - `DocumentChange.revision` starts again at 0 on each open, where DOCX Editor's revision only
 //   grows: it is the store revision of the open workbook (`snapshot().revision`). A host that
 //   keeps a revision, for example of its last save, starts again when `source` is `'load'`.

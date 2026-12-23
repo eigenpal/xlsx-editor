@@ -53,6 +53,7 @@ import type { FormatToggle, MergeOptions } from '../automation/index.ts';
 import { selectionRanges } from '../automation/structure-commands.ts';
 import type { SavedWorkbook, SelectionRangeInput, XlsxEditorInstance } from './editor-instance.ts';
 import { rangesSelection } from './selection-ranges.ts';
+import { shownPlace } from './shown-cells.ts';
 import { NO_FACTS, dataEdge, hiddenLinesOf, sheetFacts } from './sheet-facts.ts';
 import type { HiddenLines, SheetFacts } from './sheet-facts.ts';
 import { ConditionalCut } from './conditional-cut.ts';
@@ -386,7 +387,8 @@ export class Editor implements XlsxEditorInstance {
     let view = o.views.get(sheet);
     if (view) return view;
     const opening = sheetOpening(o.pkg, o.index.sheets[sheet]!.partName);
-    const selection = openingSelection(sheet, opening, this.mergesOf(sheet), this.hidden());
+    const at = [this.mergesOf(sheet), this.hidden(), shownPlace(this.part(sheet))] as const;
+    const selection = openingSelection(sheet, opening, ...at);
     view = openingView(opening, selection);
     o.views.set(sheet, view);
     return view;
@@ -977,13 +979,13 @@ export class Editor implements XlsxEditorInstance {
 
   /**
    * Take a selection as `select` does: the old refusal clears, and the live region announces it.
-   * Heading, corner, and Mod+A selections come here. `reveal` scrolls that cell into view: the key
-   * table and a heading drag pass the cell that moved; Mod+A and the corner pass none.
+   * `reveal` scrolls that cell into view: Mod+A and the corner pass none.
    */
   setSelection(selection: GridSelection, focus: GridPoint, reveal?: GridPoint): void {
     const view = this.view();
     if (!view || !this.edits.commitOpenEdit().ok) return;
-    Object.assign(view, shownSelection(selection, focus, this.hidden(), this.merges));
+    const at = [this.hidden(), this.merges, shownPlace(this.part())] as const;
+    Object.assign(view, shownSelection(selection, focus, ...at));
     this.edits.clearRefusal();
     // A new selection drops the reveal of the selection before it (a press before the next paint).
     this.reveal(reveal);

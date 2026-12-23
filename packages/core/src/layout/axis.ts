@@ -283,6 +283,29 @@ export class AxisIndex {
 }
 
 /**
+ * The indexes with a size above 0, as ascending runs that are apart. The cost is the segments of
+ * the axis, never its count. @internal Not on any entry.
+ */
+export function visibleRuns(axis: AxisIndex): { readonly first: number; readonly last: number }[] {
+  const out: { first: number; last: number }[] = [];
+  const add = (first: number, last: number, size: number) => {
+    if (first > last || size <= 0) return;
+    const run = out[out.length - 1];
+    if (run && run.last === first - 1) run.last = last;
+    else out.push({ first, last });
+  };
+  let next = 0;
+  for (const { segs } of blocksOf(axis))
+    for (const s of segs) {
+      add(next, s.first - 1, axis.defaultSize);
+      add(s.first, s.last, s.size);
+      next = s.last + 1;
+    }
+  add(next, axis.count - 1, axis.defaultSize);
+  return out;
+}
+
+/**
  * Whether every size of `axis` and its default size are exact (`exactSize`), over at most 2^20
  * indexes. Only such an axis is changed by `axisWithSizes` with answers that equal a new axis of
  * the same sizes exactly.

@@ -423,6 +423,29 @@ describe('the content field', () => {
     expect(content.value).toBe('one');
   });
 
+  test('text typed for a hidden active cell is refused, and the field shows the cell again', async () => {
+    // Every row is hidden (`x:row/@hidden`, ECMA-376 Part 1, 18.3.1.73), so no cell that shows can
+    // take the place of the active cell.
+    const hidden = buildXlsx({
+      sheets: [
+        {
+          name: 'First',
+          rows: row(1, [c('A1', 'one')], 'hidden="1"'),
+          formatPr: 'defaultRowHeight="0" customHeight="1"',
+        },
+        { name: 'Second', rows: row(1, [c('A1', 'two')]) },
+      ],
+    });
+    const { view, viewer, content } = await open('edit', hidden);
+    content.focus();
+    typeIn(content, '7');
+    expect(viewer.snapshot().editing).toBe(false);
+    expect(viewer.snapshot().refusal).toEqual({ code: 'hidden-entry', subject: 'A1' });
+    expect(content.value).toBe('one');
+    expect(strip(view)).toContain('the active cell A1 is in a hidden row or column');
+    expect(viewer.snapshot().canUndo).toBe(false);
+  });
+
   test('history keys with no open edit step the workbook history', async () => {
     const { viewer, content, nameBox } = await open();
     act(() => void viewer.enterValue('changed'));

@@ -41,9 +41,12 @@
     "zoom": "Zoom {percent}%",
     "typingUndone": "The cell edit was cancelled.",
     "copied": "Copied {ref}.",
+    "copiedShown": "Copied {ref} without its hidden cells.",
     "cut": "Cut {ref}. Paste at the target cell to move the cells.",
+    "cutShown": "Cut {ref} without its hidden cells. Paste at the target cell to move the cells.",
     "cutEnded": "The cut ended. The cells stay where they are.",
     "copyUnmarked": "The copied cells are no longer marked.",
+    "hiddenKept": "Hidden cells in the selection did not change.",
     "sheetAdded": "Added the sheet {name}.",
     "sheetMoved": "Moved the sheet {name}.",
     "sheetDeleted": "Deleted the sheet {name}. Undo restores it.",
@@ -228,7 +231,7 @@
     "connectionRefused": {
       "connected-unsupported": "This session accepts cell values, formulas, clears, undo and redo. It cannot change formatting or workbook structure.",
       "queue-full": "The edit queue is full. Wait for confirmation, then try again.",
-      "command-too-large": "This edit exceeds the session limit. Try a smaller edit.",
+      "command-too-large": "This edit exceeds the session limit. Try a smaller edit. If an undo or a redo still waits for confirmation, you can also clear the cells after it.",
       "unauthorized": "You do not have permission to edit this workbook.",
       "mirror-diverged": "The editor and server have different workbook revisions. Keep your changes and reopen the workbook.",
       "disconnected": "The session ended. Keep your changes and reconnect."
@@ -315,7 +318,12 @@
       "table-unverified": "The editor cannot verify the table content. To cancel an open cell edit, press Escape.",
       "table-reference": "The table was not changed: a reference names the table, and the editor cannot update that reference.",
       "table-destructive": "The table was not deleted: deleting a table clears its values, so the edit needs a confirmation.",
-      "unsupported-op": "The edit was not applied: the editor does not know that edit."
+      "unsupported-op": "The edit was not applied: the editor does not know that edit.",
+      "hidden-cells": "The command did not run: the selected cells are in hidden rows or columns. Select cells that show in the grid, then try again.",
+      "hidden-ranges": "The command did not run: hidden rows or columns split the selection, and the command cannot change its parts together. Select fewer rows or columns, then try again.",
+      "hidden-delete": "Nothing was deleted: the selection has hidden rows or columns, and a delete would remove them too. Select rows or columns with no hidden ones between them, then try again.",
+      "hidden-merge": "The cells were not merged: the hidden cell {subject} holds a value that the merge would remove. Select a range without that cell, then try again.",
+      "hidden-entry": "Nothing was entered: the active cell {subject} is in a hidden row or column. Select a cell that shows in the grid, then try again."
     },
     "refusedUnnamed": {
       "shared-formula": "The edit was not applied: it would change a formula range that the editor cannot rewrite or remove. Edit another cell.",
@@ -338,9 +346,13 @@
       "resize-anchor": "The size was not applied: an object on the sheet keeps its size or position, and the resize would change it.",
       "go-to-name": "Nothing was selected: the defined name is not one range on a visible worksheet here. Type a range, or check the name and the sheet before it.",
       "go-to-sheet": "Nothing was selected: no visible worksheet has that name. Type the name of a worksheet tab before the exclamation mark.",
-      "merge-overlap": "The cells were not merged: the selection overlaps a merged range. Unmerge it first, or select another range."
+      "merge-overlap": "The cells were not merged: the selection overlaps a merged range. Unmerge it first, or select another range.",
+      "hidden-merge": "The cells were not merged: a hidden cell holds a value that the merge would remove. Select a range without hidden cells, then try again.",
+      "hidden-entry": "Nothing was entered: the active cell is in a hidden row or column. Select a cell that shows in the grid, then try again."
     },
     "cutRefused": {
+      "hidden-cells": "The cells were not cut: they are in hidden rows or columns. Select cells that show in the grid, then try again.",
+      "hidden-ranges": "The cells were not cut: hidden rows or columns split the range, and the cut cannot clear its parts together. Cut fewer rows or columns, then try again.",
       "loading": "The cells were not cut: a workbook is loading.",
       "view-mode": "The cells were not cut: the workbook is open for viewing.",
       "not-editable": "The cells were not cut: no workbook is open for editing.",
@@ -684,7 +696,10 @@
     "nothingToRedo": "There is nothing to redo.",
     "editPending": "Commit or cancel the cell edit first.",
     "rangeTooLarge": "The selection is too large to format. Select at most one whole row of cells.",
+    "hiddenRanges": "Hidden rows or columns split the selection into too many parts to format together. Select fewer rows or columns.",
     "clearTooLarge": "The selection is too large to clear formats from. Select at most one whole row of cells.",
+    "hiddenRangesClear": "Hidden rows or columns split the selection into too many parts to clear together. Select fewer rows or columns.",
+    "clearSessionLimit": "The selection has more cells to clear than the session accepts in one edit. Select fewer cells. If an undo or a redo still waits for confirmation, you can also clear the cells after it.",
     "structureBlocked": "Rows and columns cannot be inserted or deleted: {subject} can refer to cells that would move, and the editor cannot move such a reference.",
     "structureBlockedUnnamed": "Content in this workbook can refer to cells that would move, and the editor cannot move such a reference.",
     "structureUnavailable": "This sheet has a cell structure that the editor cannot change safely.",

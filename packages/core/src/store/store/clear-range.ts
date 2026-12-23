@@ -146,11 +146,18 @@ export function wrappedValueCell(part: XmlPart, box: RangeBox): string | undefin
   const [top, left, bottom, right] = box;
   for (const e of sheetIndex(part).cells.values()) {
     if (e.row < top || e.row > bottom || e.col < left || e.col > right) continue;
-    // The copy reads the direct `x:v`, `x:is`, and `x:f` of the cell, not a nested cell.
-    const direct = ['x:v', 'x:is', 'x:f'].some((n) => child(e.el, n) !== undefined);
-    if (!direct && holdsAlternateValue(e.el)) return formatCellRef(e);
+    if (holdsWrappedValueOnly(e.el)) return formatCellRef(e);
   }
   return undefined;
+}
+
+/**
+ * Whether a cell holds its value only in `mc:AlternateContent`. The copy reads the direct `x:v`,
+ * `x:is`, and `x:f` of the cell, not a nested cell. @internal
+ */
+export function holdsWrappedValueOnly(cell: Element): boolean {
+  const direct = ['x:v', 'x:is', 'x:f'].some((n) => child(cell, n) !== undefined);
+  return !direct && holdsAlternateValue(cell);
 }
 
 /** Whether a cell holds a formula range master, direct or wrapped. It reads the cell only. */

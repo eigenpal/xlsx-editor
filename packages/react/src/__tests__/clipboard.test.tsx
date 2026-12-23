@@ -44,6 +44,19 @@ const workbook = buildXlsx({
   },
 });
 
+/** A list with a filter: rows 3 to 5 are hidden (`x:row/@hidden`, ECMA-376 Part 1, 18.3.1.73). */
+const filtered = buildXlsx({
+  sheets: [
+    {
+      name: 'Beds',
+      rows: [1, 2, 3, 4, 5, 6]
+        .map((r) => row(r, [c(`A${r}`, r)], r > 2 && r < 6 ? 'hidden="1"' : ''))
+        .join(''),
+      beforeMerges: '<autoFilter ref="A1:A6"/>',
+    },
+  ],
+});
+
 /** Clipboard data that keeps what a copy sets. */
 function fakeClipboard(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
@@ -59,11 +72,11 @@ function fakeClipboard(initial: Record<string, string> = {}) {
   };
 }
 
-async function open() {
+async function open(document: Uint8Array = workbook) {
   let viewer: XlsxEditorInstance | null = null;
   const view = render(
     <div style={{ height: 400 }}>
-      <XlsxEditor document={workbook} fonts={FONTS} onReady={(v) => (viewer = v)} />
+      <XlsxEditor document={document} fonts={FONTS} onReady={(v) => (viewer = v)} />
     </div>
   );
   await waitFor(() => expect(viewer?.snapshot().status).toBe('ready'), { timeout: 5000 });
@@ -95,6 +108,27 @@ describe('clipboard events', () => {
     expect(viewer.snapshot().activeFormat?.numberFormat.id).toBe(10);
     act(() => void expect(viewer.undo().ok).toBe(true));
     expect(viewer.snapshot().activeCell?.content).toBe('');
+  });
+
+  test('a copy, a delete, and a paste keep the hidden rows through a save and a reopen', async () => {
+    const { viewer, grid } = await open(filtered);
+    act(() => void viewer.select({ row: 1, col: 0 }));
+    fireEvent.keyDown(grid, { key: 'ArrowDown', shiftKey: true });
+    const clip = fakeClipboard();
+    fireEvent.copy(grid, { clipboardData: clip.clipboardData });
+    expect(clip.data.get('text/plain')).toBe('2\r\n6');
+    fireEvent.keyDown(grid, { key: 'Delete' });
+    act(() => void viewer.select({ row: 0, col: 0 }));
+    fireEvent.paste(grid, {
+      clipboardData: fakeClipboard({ 'text/plain': '10\n20' }).clipboardData,
+    });
+    const again = await open(viewer.save()!);
+    const shown: (string | undefined)[] = [];
+    for (let r = 0; r < 6; r += 1) {
+      act(() => void again.viewer.select({ row: r, col: 0 }));
+      shown.push(again.viewer.snapshot().activeCell?.content);
+    }
+    expect(shown).toEqual(['10', '20', '3', '4', '5', '']);
   });
 
   test('a paste of HTML only is refused with paste-html', async () => {

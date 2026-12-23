@@ -199,8 +199,10 @@ export interface XlsxEditorInstance {
    * `cell-alternate-content` and the sheet and cell as the subject. A cell of an array or data
    * table range, or a shared master that cannot unshare, refuses with `shared-formula`, as a
    * clear of that cell does. A shared master whose child formula would move out of the grid opens
-   * an editor, and its commit is refused with `shared-formula`. An edit that opens clears an
-   * earlier refusal, except `edit-dropped`.
+   * an editor, and its commit is refused with `shared-formula`. An active cell in a hidden row or
+   * column refuses with `hidden-entry` and the cell as the subject, because the user does not see
+   * the value that the entry would replace. An edit that opens clears an earlier refusal, except
+   * `edit-dropped`.
    */
   beginEdit(text?: string, mode?: CellEditMode): EditResult;
   /**
@@ -224,7 +226,7 @@ export interface XlsxEditorInstance {
    * Make `text` the text of the open cell edit, as the formula bar does while the user types in
    * it. The cell editor shows the text in the cell at once, and `snapshot().editText` follows
    * it: the edit has one text, which the bar does not copy. With no open edit, one opens over
-   * the active cell first, with the refusals of `beginEdit` (such as `locked` and `view-mode`),
+   * the active cell first, with the refusals of `beginEdit` (such as `locked` and `hidden-entry`),
    * in `edit` mode, and without the keyboard: the keyboard stays in the caller's field.
    *
    * `options.composing` is whether an input method composes in the caller's field. While it
@@ -282,12 +284,16 @@ export interface XlsxEditorInstance {
    * omitted or is the cell of that edit, so its text is not lost; a refused commit refuses the
    * write. Another `at` leaves the open edit open. A write to the active cell keeps the selection
    * in its undo step, so undo and redo select it again. A write to another cell through `at`
-   * keeps none: undo and redo of it leave the selection as it is. While an input method
-   * composes, it is refused with `composing`.
+   * keeps none: undo and redo of it leave the selection as it is. A cell in a hidden row or column
+   * takes the value too: a caller names its cell, and only a typed entry is refused with
+   * `hidden-entry`. While an input method composes, it is refused with `composing`.
    */
   enterValue(text: string, at?: GridPoint): EditResult;
   /**
-   * Clear the values and formulas of the selected cells, and keep their formats. One undo step. An
+   * Clear the values and formulas of the selected cells, and keep their formats. One undo step. As
+   * every clear, format, copy, cut, and paste, it leaves out the hidden rows and columns of the
+   * selection: a selection that shows no cell is refused with `hidden-cells`, and one that hidden
+   * lines split into parts that the command cannot change together with `hidden-ranges`. An
    * open cell edit is committed first. While an input method composes, it is refused with
    * `composing`. A cell that holds a second form of its value that the clear can neither keep nor
    * replace, such as a formula in `mc:AlternateContent`, refuses it with `cell-alternate-content`
@@ -348,18 +354,22 @@ export interface XlsxEditorInstance {
    * `composing`, and in view mode with `view-mode`.
    */
   insertRows(): EditResult;
-  /** Delete the rows of the selection, or the active cell's row. As `insertRows`. */
+  /**
+   * Delete the rows of the selection, or the active cell's row. As `insertRows`. A selection with a
+   * hidden row is refused with `hidden-delete`, because the delete would remove that row too.
+   */
   deleteRows(): EditResult;
   /** Insert columns to the left of the selection, or of the active cell. As `insertRows`. */
   insertColumns(): EditResult;
-  /** Delete the columns of the selection, or the active cell's column. As `insertRows`. */
+  /** Delete the columns of the selection, or the active cell's column. As `deleteRows`. */
   deleteColumns(): EditResult;
   /**
    * Merge the range of the selection into one cell (`x:mergeCell`), and select it with its
    * top-left cell active. The merged cell keeps the value of the top-left cell only. A range
    * where another cell holds a value or a formula is refused with `merge-drops-values`, so the
    * host can ask the user first and then merge with `dropValues`, which clears those cells in
-   * the same undo step. With `center`, the merged cell is also centered, and a range too large to
+   * the same undo step. When a hidden cell holds such a value, the merge is refused with
+   * `hidden-merge`, also with `dropValues`. With `center`, the merged cell is also centered, and a range too large to
    * format is refused with `range-too-large`, as `applyFormat`. A selection of one cell
    * is refused with `merge-one-cell`, a range that meets a merged range with `merge-overlap`,
    * and a protected sheet with `locked`. The clear of `dropValues` can refuse with
@@ -556,7 +566,8 @@ export interface XlsxEditorInstance {
    * `cut-cell-attachments`). An open cell edit commits first; while an input method composes, the
    * copy is refused with `composing`. Changes no cell, so it works in view mode and on a protected
    * sheet. The editor keeps one copy, and forgets it when another workbook opens. The live region
-   * announces the copied range (`grid.copied`). A dashed outline marks the source range. A paste
+   * announces the copied range (`grid.copied`), or that the copy leaves out its hidden cells
+   * (`grid.copiedShown`): a copy holds the shown rows and columns next to each other. A dashed outline marks the source range. A paste
    * that leaves the source as it was keeps the outline, and every other edit ends it. Escape on the
    * grid ends the outline and keeps the copy, so a later paste still writes the copied cells.
    */

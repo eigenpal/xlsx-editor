@@ -17,6 +17,7 @@ import type { Merges } from './selection.ts';
 import type { EditorTranslate, EditResult } from './cell-input.ts';
 import type { ShownGeneralText } from './decimal-selection.ts';
 import type { ConnectedCellResults } from './connected-editor.ts';
+import type { WaitingWrites } from './shown-cells.ts';
 
 /** The workbook and the shown sheet that an edit applies to. */
 export interface EditTarget {
@@ -121,8 +122,18 @@ export interface RunHistory {
 export interface EditRoute {
   /** Stop retries before this workbook leaves the editor. */
   workbookClosed(): void;
-  /** Send `ops`, with the options that the store would get, or refuse them. */
-  edit(target: EditTarget, ops: readonly WorkbookOp[], options: TransactOptions): EditResult | null;
+  /** The most ops of one command: `edit` refuses more. */
+  readonly maxOps?: number;
+  /**
+   * Send `ops`, with the options that the store would get, or refuse them. `applied` runs after the
+   * store holds them, while the selection of `target` stays, never when they only wait.
+   */
+  edit(
+    target: EditTarget,
+    ops: readonly WorkbookOp[],
+    options: TransactOptions,
+    applied?: () => void
+  ): EditResult | null;
   /** Send an undo or a redo, or refuse it. */
   step(target: EditTarget, step: 'undo' | 'redo'): EditResult | null;
   /**
@@ -137,6 +148,8 @@ export interface EditRoute {
   savesInHost(): boolean;
   /** Whether an input waits for its receipt, so the shown formula values can be out of date. */
   waiting(): boolean;
+  /** What the waiting commands can write to the worksheet `sheet`, or null when none waits. */
+  waitingWrites?(sheet: string): WaitingWrites | null;
   /**
    * Whether a step sent now goes to the writer at once and acts on the last change that the editor
    * shows. False offline, while the session connects, while an input waits, and after the session

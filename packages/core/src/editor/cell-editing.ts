@@ -1,7 +1,6 @@
 // Editing, formatting and history commands (tasks 7.2, 7.4 and 7.5).
-// Each change goes through `transact` with its D3 and D5 side effects in
-// one revision and one undo step. A refused command returns its typed
-// reason, keeps it for the snapshot and announces it.
+// Each change goes through `transact` with its D3 and D5 side effects in one revision and one undo
+// step. A refused command returns its typed reason, keeps it for the snapshot and announces it.
 //
 // Redo and save while the cell editor is open commit the open edit first. If that commit is
 // refused, the command is refused too, with the commit's reason. Undo commits nothing: it
@@ -40,11 +39,11 @@ import {
   type HistorySelection,
 } from '../store/index.ts';
 import {
-  isWholeSheet,
   mergeOps,
   structureOp,
   togglePatch,
   unmergeOp,
+  type ClearKind,
   type FormatToggle,
   type MergeOptions,
 } from '../automation/index.ts';
@@ -60,7 +59,8 @@ import {
 } from './cell-editor.ts';
 import { refusalOf, refusalText, type EditRefusal, type EditResult } from './cell-input.ts';
 import { cellContent, resolvedFormatAt, typedInput } from './editor-model.ts';
-import { rangeOps, selectionClearOps, selectionFormatOps } from './selection-ranges.ts';
+import { selectionClearOps, selectionFormatOps } from './selection-ranges.ts';
+import { entryRefusal, hiddenMergeRefusal, structureSelectionRefusal } from './hidden-refusals.ts';
 import { editorDecimalStep } from './decimal-selection.ts';
 import { entryOps, formatsFit, lineBreakWrapOp } from './entry-ops.ts';
 
@@ -380,8 +380,7 @@ export class CellEditing {
     if (text === current && !this.route?.waiting())
       return this.#settle(undefined, { ok: true, revision: target.store.revision });
     // A date cell (`t="d"`) shows its ISO 8601 text; ISO text typed in it stays a date.
-    // A typed form such as `12%` also sets its number format on a General cell, in the same
-    // transaction, so one undo restores the value and the format.
+    // A form such as `12%` also sets its number format on a General cell, in one undo step.
     const entry = typedInput(pkg, index, part, cell, text, locale);
     const ref = formatCellRef(cell);
     const { value, format } = entryOps(pkg, target.entry.name, ref, entry);
@@ -402,38 +401,33 @@ export class CellEditing {
     const fits =
       formats.length > 0 && formatsFit(pkg, formats, formats.length, (o) => target.store.dryRun(o));
     const ops = fits ? [value, ...formats] : [value];
-    // A value written to another cell than the active one is not a command on the selection:
-    // its history entry keeps no selection, so undo and redo leave the selection alone.
+    // A value written to another cell than the active one keeps no selection in the history.
     const own =
       !at || (at.row === target.selection.active.row && at.col === target.selection.active.col);
     return this.#transact(target, ops, command, own);
   }
 
-  /** Clear the values of the selection. An open edit is committed first, as for `save`. */
+  /** Clear the values of the shown cells of the selection, as `clear` does. */
   clearValues(): EditResult {
-    if (this.#host.viewing()) return this.#refuse({ code: 'view-mode' });
-    const open = this.commitOpenEdit();
-    if (!open.ok) return open;
-    const target = this.#host.target();
-    if (!target) return this.#refuse({ code: 'not-editable' });
-    const sheet = target.entry.name;
-    const ops = rangeOps(target.selection, (ref) => [{ op: 'clearValues', sheet, ref }]);
-    return this.#transact(target, ops, 'clear');
+    return this.clear('contents');
   }
 
   /**
-   * Clear the values, the formats, or both, of the selection, as one transaction. An open edit
-   * is committed first; a refused commit refuses the command.
+   * Clear the values, the formats, or both, of the shown cells of the selection, as one
+   * transaction. An open edit is committed first; a refused commit refuses the command.
    */
-  clear(kind: 'formats' | 'all'): EditResult {
+  clear(kind: ClearKind): EditResult {
     if (this.#host.viewing()) return this.#refuse({ code: 'view-mode' });
     const open = this.commitOpenEdit();
     if (!open.ok) return open;
     const target = this.#host.target();
     if (!target) return this.#refuse({ code: 'not-editable' });
-    const r = selectionClearOps(target, kind);
+    const r = selectionClearOps(target, kind, this.route);
     if ('refusal' in r) return this.#refuse(r.refusal);
-    return this.#transact(target, r.ops, kind === 'all' ? 'clearAll' : 'clear');
+    const command = kind === 'all' ? 'clearAll' : 'clear';
+    if (r.ops.length === 0) return this.#settle(command, { ok: true, revision: target.revision });
+    const kept = () => this.#host.confirm?.(this.#host.t('grid.hiddenKept'));
+    return this.#transact(target, r.ops, command, true, undefined, r.skipped ? kept : undefined);
   }
 
   /**
@@ -452,8 +446,9 @@ export class CellEditing {
     const r = selectionFormatOps(target, patch);
     if ('refusal' in r) return this.#refuse(r.refusal);
     const done = this.#transact(target, r.ops, 'format');
-    if (done.ok && patch.numberFormat !== undefined && !typed)
-      this.#host.confirm?.(this.#host.t('grid.numberFormatChanged'));
+    const said = patch.numberFormat !== undefined && !typed ? ['grid.numberFormatChanged'] : [];
+    if (r.skipped) said.push('grid.hiddenKept');
+    if (done.ok && said.length) this.#host.confirm?.(said.map((k) => this.#host.t(k)).join(' '));
     return done;
   }
 
@@ -521,13 +516,10 @@ export class CellEditing {
     if (!open.ok) return open;
     const target = this.#host.target();
     if (!target) return this.#refuse({ code: 'not-editable' });
-    if (isMultiRange(target.selection)) return this.#refuse({ code: 'multiple-ranges' });
-    if (isWholeSheet(target.selection)) return this.#refuse({ code: 'whole-sheet' });
-    return this.#transact(
-      target,
-      [structureOp(target.entry.name, target.selection, name)],
-      'structure'
-    );
+    const refused = structureSelectionRefusal(target, name);
+    if (refused) return this.#refuse(refused);
+    const op = structureOp(target.entry.name, target.selection, name);
+    return this.#transact(target, [op], 'structure');
   }
 
   /**
@@ -557,6 +549,8 @@ export class CellEditing {
       ops.find((op) => op.op === 'mergeCells')!
     );
     if (locked) return this.#refuse(refusalOf(locked));
+    const unseen = hiddenMergeRefusal(target);
+    if (unseen) return this.#refuse(unseen);
     return this.#transact(target, ops, 'merge', true, { sheet: name, after });
   }
 
@@ -694,6 +688,9 @@ export class CellEditing {
     if (!this.#editor || !target?.entry.partName) return this.#refuse({ code: 'not-editable' });
     if (this.#editing) return { ok: true };
     const cell = target.selection.active;
+    // The user does not see the value that an entry in a hidden cell would replace.
+    const unseen = entryRefusal(target);
+    if (unseen) return this.#refuse(unseen, 'open');
     // A locked cell of a protected sheet opens no editor: the commit could never apply.
     const locked = protectionRefusal(target.pkg, {
       op: 'setCellValue',
@@ -702,8 +699,7 @@ export class CellEditing {
       value: { type: 'empty' },
     });
     if (locked) return this.#refuse(refusalOf(locked), 'open');
-    // So does a cell with content that no edit can keep or replace
-    // (`cellChildBlocker`): every commit of it is refused.
+    // So does a cell with content that no edit can keep or replace (`cellChildBlocker`).
     const part = xmlPartOf(target.pkg, target.entry.partName);
     const present = part && sheetIndex(part).cells.get(cellKey(cell.row, cell.col));
     const blocked = present && cellChildBlocker(target.entry.name, formatCellRef(cell), present.el);
@@ -882,7 +878,8 @@ export class CellEditing {
     ops: readonly WorkbookOp[],
     command: EditRefusal['command'],
     selected = true,
-    history?: RunHistory
+    history?: RunHistory,
+    applied?: () => void
   ): EditResult {
     const { range, active, anchor } = target.selection;
     const selection: HistorySelection = {
@@ -906,9 +903,11 @@ export class CellEditing {
       ...(selected && after ? { selectionAfter: after } : {}),
     };
     // A connected session sends the ops, and the store takes them only with their receipt.
-    const routed = this.route?.edit(target, ops, options);
+    const routed = this.route?.edit(target, ops, options, applied);
     if (routed) return this.#routed(command, routed);
-    return this.#settle(command, target.store.transact(ops, options));
+    const done = this.#settle(command, target.store.transact(ops, options));
+    if (done.ok) applied?.();
+    return done;
   }
 
   /** A command that a connected session sent (no revision yet) or refused. */

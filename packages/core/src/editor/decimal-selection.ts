@@ -20,6 +20,9 @@
 // not to step. And the scan has a limit: the selection holds at most `MAX_DECIMAL_STEP_CELLS` cells
 // that exist, or the step is refused.
 //
+// Among more cells, a hidden cell is skipped (`cellShown`, `shown-cells.ts`): it neither sets the
+// step of a column nor takes one. It still counts toward the limit, so the cost has one bound.
+//
 // The scan reads only the cells that exist inside the selection, and never walks the grid that
 // the selection names. In a sheet with no index problem, the row tree of the index gives the rows
 // of the selection that exist, and a binary search of the ordered columns of each row jumps over
@@ -85,6 +88,7 @@ import {
   type DecimalStepResult,
 } from './number-format-commands.ts';
 import type { EditRefusal } from './cell-input.ts';
+import { cellShown, shownOf } from './shown-cells.ts';
 import {
   decimalRefusalOf,
   MAX_DECIMAL_STEP_CELLS,
@@ -379,11 +383,12 @@ function* stepCells(
   const covered = coveredBy(sheet.root, selection);
   // A band selection can put the active cell under a merged range whose anchor is outside the
   // band: the grid does not show that cell, so among more cells the step skips it.
-  if (single || !covered(active.row, active.col))
+  if (single || (!covered(active.row, active.col) && cellShown(sheet, active.row, active.col)))
     yield stepCell(pkg, index, sheet, active.row, active.col, true, resultAt);
   for (let key = walk.next(); key !== undefined; key = walk.next()) {
     const { row, col } = keyAddress(key);
     if ((row === active.row && col === active.col) || covered(row, col)) continue;
+    if (!cellShown(sheet, row, col)) continue;
     yield stepCell(pkg, index, sheet, row, col, false, resultAt);
   }
 }
@@ -649,7 +654,11 @@ export function editorDecimalStep(
   locale: NumberLocale,
   step: 1 | -1,
   shown?: ShownGeneralText
-) {
+): DecimalStepOps {
+  const part = xmlPartOf(target.pkg, target.entry.partName);
+  const seen = part && shownOf(sheetIndex(part), target.selection);
+  if (seen?.kind === 'refused' && seen.refusal.code === 'hidden-cells')
+    return { ok: false, refusal: seen.refusal };
   return decimalStepOps(
     target.pkg,
     target.index,

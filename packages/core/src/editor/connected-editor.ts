@@ -12,8 +12,9 @@
 // - The mirror applies a receipt only on the revision that it holds. Another revision, another
 //   generation or a local refusal makes it `diverged`: edits are refused from then on, and the
 //   host opens the workbook again. A late page or reply never overwrites a newer state.
-// - A command that the route cannot send (a format, a paste of copied cells, a structure or sheet
-//   op) is refused with a constant code, never sent in part.
+// - A command that the route cannot send (a format, a clear of formats, a paste of copied cells, a
+//   structure or sheet op, or more than `MAX_COMMAND_OPS` ops) is refused with a constant code,
+//   never sent in part.
 // - An editor that opens another workbook, or is destroyed, ends the session (`document-replaced`);
 //   its later commands apply to the store as without a session.
 // - The host saves through the `save` port; a local save is refused while the session holds the
@@ -21,10 +22,11 @@
 // The host decodes and authorizes every message. Nothing is sent before `connectEditor`, and
 // nothing is fetched or calculated without a call of the host or the user.
 
-import { xmlPartOf } from '../store/index.ts';
+import { parseCellRef, xmlPartOf } from '../store/index.ts';
 import { coversFormulas, confirmedInput } from './connected-values.ts';
 import { connectedText } from './connected-display.ts';
 import type { NumberLocale } from '../cascade/index.ts';
+import type { GridPoint } from '../contracts/index.ts';
 import { afterListeners, editorCommand } from './command-boundary.ts';
 import { reportListenerError, runListeners } from '../store/store/listener-error.ts';
 import type { WorkbookDocumentStore, TransactOptions, WorkbookOp } from '../store/index.ts';
@@ -32,9 +34,10 @@ import { editingOf, type CellEditing } from './cell-editing.ts';
 import type { XlsxEditorInstance } from './editor-instance.ts';
 import type { EditRoute, EditTarget } from './editing-host.ts';
 import type { EditResult } from './cell-input.ts';
+import type { WaitingWrites } from './shown-cells.ts';
 import { editorHostElement, hostTimers } from './host-realm.ts';
 import { ConnectionController } from './connection/controller.ts';
-import { MAX_UNCONFIRMED_INPUTS } from './connection/inputs.ts';
+import { MAX_COMMAND_OPS, MAX_UNCONFIRMED_INPUTS } from './connection/inputs.ts';
 import { noteCarriedPaste } from './paste-below-table.ts';
 import { projectHistory, type ProjectedHistory } from './connected-history.ts';
 import { historyDepth } from '../store/store/history-depth.ts';
@@ -255,6 +258,9 @@ class ConnectedSession implements EditRoute, EditorConnection {
   readonly #savePort: EditorConnectionOptions['save'];
   readonly #locale: () => NumberLocale;
   readonly #listeners = new Set<() => void>();
+  /** What each waiting command says once the mirror holds it. */
+  readonly #applied = new WeakMap<ConnectionCommand, () => void>();
+  readonly maxOps = MAX_COMMAND_OPS;
   #unconfirmed: ConnectedUnconfirmed[] = [];
   #mirror: MirrorState = 'unbound';
   #mirrorRevision: number | null = null;
@@ -318,7 +324,8 @@ class ConnectedSession implements EditRoute, EditorConnection {
   edit(
     target: EditTarget,
     ops: readonly WorkbookOp[],
-    options: TransactOptions
+    options: TransactOptions,
+    applied?: () => void
   ): EditResult | null {
     if (!this.#current() || target.store !== this.#store) return null;
     if (this.#mirror === 'diverged') return this.#refuse('mirror-diverged');
@@ -334,6 +341,11 @@ class ConnectedSession implements EditRoute, EditorConnection {
       selectionBefore: options.selectionBefore ?? null,
       selectionAfter: options.selectionAfter ?? null,
     };
+    // The words name the selection of the command, so another selection by then says nothing.
+    if (applied)
+      this.#applied.set(command, () => {
+        if (this.#edits.target?.selection === target.selection) applied();
+      });
     return this.#submit(command);
   }
 
@@ -374,6 +386,25 @@ class ConnectedSession implements EditRoute, EditorConnection {
   /** Whether an input waits for its receipt: formula values can be out of date. */
   waiting(): boolean {
     return this.#current() && this.#controller.status().pending > 0;
+  }
+
+  /** An entry counts also when a later command clears it: that command can still be refused. */
+  waitingWrites(sheet: string): WaitingWrites | null {
+    if (!this.waiting()) return null;
+    const cells: GridPoint[] = [];
+    let steps = false;
+    for (const { command } of this.#controller.pending()) {
+      if (command.kind !== 'edit') {
+        steps = true;
+        continue;
+      }
+      for (const op of command.ops) {
+        if (op.op !== 'setCellValue' || op.sheet !== sheet || op.value.type === 'empty') continue;
+        const at = parseCellRef(op.ref);
+        if (at) cells.push(at);
+      }
+    }
+    return { cells, steps };
   }
 
   takesStepNow(): boolean {
@@ -759,6 +790,7 @@ class ConnectedSession implements EditRoute, EditorConnection {
     } finally {
       this.#applying = false;
     }
+    this.#applied.get(command)?.();
   }
 
   /**

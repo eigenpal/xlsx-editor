@@ -62,7 +62,7 @@ The number in `column` is the stored column ID. It can differ from the position 
 
 A paste never changes the range of a table. Rows that you paste below the last row stay outside the table. Formulas that refer to the table by name do not include them. The status strip then shows a notice with the name and the range of the table. It keeps the pasted data as it is. Check those formulas before you use their results.
 
-A later paste under those rows also gives the notice. An empty cell between the table and the data ends its column, so data that an empty row sets apart gives none. One paste reads at most 4,096 cells between the table and the pasted data. Past that limit, no notice shows.
+A later paste under those rows also gives the notice. An empty cell between the table and the data ends its column, so data that an empty row sets apart gives none. Hidden rows between the table and the data follow the same rule: a hidden cell that holds data keeps the notice, and a hidden empty cell ends the column. A hidden row of the table itself does not end it. A paste skips hidden rows and does not change them. When one paste continues below a hidden row, the notice still shows, also when that row is empty. One paste reads at most 4,096 cells between the table and the pasted data. Past that limit, no notice shows.
 
 In a connected editor, the notice shows after the writer confirms the paste. A paste that waits, or that the writer refuses, or that you cancel, gives no notice.
 

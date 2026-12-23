@@ -635,6 +635,19 @@ export function arrayFormulaIn(
   return undefined;
 }
 
+/**
+ * The first array or data table range whose 0-based bounds pass `meets`, or undefined, for a
+ * caller that tests many ranges in one pass over the masters. @internal
+ */
+export function arrayFormulaWhere(
+  part: XmlPart,
+  meets: (box: readonly [number, number, number, number]) => boolean
+): string | undefined {
+  for (const { range } of arrayRangesOf(part))
+    if (range && meets([range[0], range[1], range[2], range[3]])) return range[4];
+  return undefined;
+}
+
 /** The array or data table range that holds a cell, or undefined. */
 export function arrayFormulaAt(part: XmlPart, row: number, col: number): string | undefined {
   return arrayFormulaIn(part, row, col, row, col);

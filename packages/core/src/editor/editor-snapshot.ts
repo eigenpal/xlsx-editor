@@ -37,7 +37,8 @@ export function editorSnapshot(
           numberLocale,
           edits.pending,
           shown(),
-          connectedValues(edits.route, o, entry)
+          connectedValues(edits.route, o, entry),
+          edits.route
         )
       : NO_SHEET_STATE;
   const history = historyState(o, edits);

@@ -18,6 +18,17 @@
 // table does not count for the first one. Tables that share a cell have no certain owner
 // (`TableInfo.overlaps`), so they do not count.
 //
+// Hidden cells: a paste writes the rows and columns that show (`shown-cells.ts`), so a hidden row
+// (`x:row/@hidden`, `CT_Row`, 18.3.1.73) can part its rows. The block names each of its rows and
+// columns, and a hidden cell between them is not pasted and does not change.
+// - A hidden cell that holds data joins as a shown one does: the user can hide earlier rows, and the
+//   table still leaves out the data under them. A hidden empty cell ends the column, as a shown one
+//   does.
+// - Inside one paste, the rows that it left out never end the column, also when they are empty. The
+//   grid shows the pasted rows next to each other, so a paste that starts in the table, or joins
+//   it, and goes on under a hidden row counts.
+// - A row of the table itself can be hidden, because the walk stops at the last row of the table.
+//
 // When: the notice describes the workbook, so it reads the cells after the paste is in the store.
 // - Standalone, the clipboard notes the paste after its transaction.
 // - Connected (`connected-editor.ts`), a paste only waits at first. The selection of its command
@@ -27,13 +38,13 @@
 // - A redo of a noted paste notes it again, whatever the undos and redos between them, because it
 //   puts the same data back. The history step of the paste names it (`historySteps`), so a step
 //   that a new edit, the history limit, or another workbook dropped is gone with its block. A
-//   block is a sheet name, a place, and one byte for each pasted cell, and never a cell value.
+//   block is a sheet name, its rows and columns, and one byte for each pasted cell, and never a
+//   cell value.
 //
 // Work: no table on the sheet reads no cell. Else one pass over the tables, which the table index
 // caps (`MAX_SHEET_TABLES`), at most one read of each pasted cell, which a paste caps at
 // `MAX_FORMAT_NEW_CELLS`, and at most `MAX_JOIN_READS` reads of the cells above them.
 
-import type { GridPoint } from '../contracts/index.ts';
 import { cellValue } from '../cascade/index.ts';
 import {
   cellKey,
@@ -69,11 +80,13 @@ export interface PasteBelowTable {
   readonly count: number;
 }
 
-/** The place and the size of a pasted block. */
+/**
+ * The rows and columns that a paste writes, 0-based and ascending, at least one of each. Each row
+ * or column between two of them is hidden.
+ */
 export interface PastedArea {
-  readonly at: GridPoint;
-  readonly rows: number;
-  readonly cols: number;
+  readonly rows: readonly number[];
+  readonly cols: readonly number[];
 }
 
 /** A pasted block on a sheet that has a table. */
@@ -88,74 +101,93 @@ export interface PastedBlock extends PastedArea {
 /** The block of a paste, or null on a sheet with no table: no such paste gives a notice. */
 export function pastedBlock(
   target: EditTarget,
-  area: PastedArea,
+  { rows, cols }: PastedArea,
   given: (row: number, col: number) => boolean
 ): PastedBlock | null {
   const { partName, name } = target.entry;
   if (!partName || sheetTables(target.pkg, partName).tables.length === 0) return null;
-  const cells = new Uint8Array(area.rows * area.cols);
+  const cells = new Uint8Array(rows.length * cols.length);
   for (let i = 0; i < cells.length; i += 1)
-    if (given(Math.floor(i / area.cols), i % area.cols)) cells[i] = 1;
-  return { ...area, sheet: name, from: target.store.revision, given: cells };
+    if (given(Math.floor(i / cols.length), i % cols.length)) cells[i] = 1;
+  return { rows, cols, sheet: name, from: target.store.revision, given: cells };
+}
+
+/** The index of the first item of an ascending list that is at least `v`. */
+function indexFrom(list: readonly number[], v: number): number {
+  let lo = 0;
+  let hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (list[mid]! < v) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
 }
 
 /**
  * The tables of `all` that have pasted data joined to them from below. `given` tells whether the
- * clipboard gave the cell at an offset of the block data, and `holds` whether a cell of the sheet
- * holds data after the paste.
+ * clipboard gave the cell at an offset of the block data, and `holds` whether a cell of the sheet,
+ * shown or hidden, holds data after the paste.
  */
 export function tablesAbovePaste(
   all: readonly TableInfo[],
-  { at, rows, cols }: PastedArea,
+  { rows, cols }: PastedArea,
   given: (row: number, col: number) => boolean,
   holds: (row: number, col: number) => boolean
 ): TableInfo[] {
-  const bottom = at.row + rows - 1;
-  const right = at.col + cols - 1;
-  const near = all.filter(({ overlaps, range: [first, left, , end] }) => {
-    return !overlaps && first <= bottom && left <= right && end >= at.col;
+  const width = cols.length;
+  const [bottom, left, right] = [rows.at(-1)!, cols[0]!, cols.at(-1)!];
+  const near = all.filter(({ overlaps, range: [first, from, , to] }) => {
+    return !overlaps && first <= bottom && from <= right && to >= left;
   });
   if (near.length === 0) return [];
-  // Each holds the position in `near`, plus one, of a table; 0 for none. The tables share no
-  // cell, so `owner` takes at most one write for each cell of the block.
-  const owner = new Uint16Array(rows * cols);
-  const nearest = new Uint16Array(cols);
-  near.forEach(({ range: [first, left, last, end] }, i) => {
-    const from = Math.max(left, at.col) - at.col;
-    const to = Math.min(end, right) - at.col;
-    if (last < at.row) {
-      for (let c = from; c <= to; c += 1) {
-        const other = nearest[c]!;
-        if (!other || near[other - 1]!.range[2] < last) nearest[c] = i + 1;
-      }
-      return;
-    }
-    for (let r = Math.max(first, at.row); r <= Math.min(last, bottom); r += 1) {
-      const line = (r - at.row) * cols;
-      owner.fill(i + 1, line + from, line + to + 1);
+  // Each holds, for each cell of the block, the position in `near`, plus one, of a table; 0 for
+  // none. `owner` is the table that holds the cell: the tables share no cell, so it takes at most
+  // one write for each. `ended` is the lowest table that ends above the cell and not above the
+  // pasted row before it: over the first row, or in the rows that a paste left out.
+  const owner = new Uint16Array(rows.length * width);
+  const ended = new Uint16Array(rows.length * width);
+  near.forEach(({ range: [first, start, last, end] }, i) => {
+    const from = indexFrom(cols, start);
+    const to = indexFrom(cols, end + 1);
+    const under = indexFrom(rows, last + 1);
+    for (let r = indexFrom(rows, first); r < under; r += 1)
+      owner.fill(i + 1, r * width + from, r * width + to);
+    if (under === rows.length) return;
+    for (let at = under * width + from; at < under * width + to; at += 1) {
+      const other = ended[at]!;
+      if (!other || near[other - 1]!.range[2] < last) ended[at] = i + 1;
     }
   });
   const found = new Set<number>();
   let reads = MAX_JOIN_READS;
-  // Whether data fills column `col` from under row `last` to above the block.
-  const joined = (col: number, last: number): boolean => {
-    if (at.row - 1 - last > reads) return false;
-    for (let r = at.row - 1; r > last; r -= 1) {
+  // Whether data fills column `col` between the rows `last` and `row`, without them.
+  const joined = (col: number, last: number, row: number): boolean => {
+    if (row - 1 - last > reads) return false;
+    for (let r = row - 1; r > last; r -= 1) {
       reads -= 1;
       if (!holds(r, col)) return false;
     }
     return true;
   };
-  for (let c = 0; c < cols; c += 1) {
-    let above = nearest[c]!;
-    if (above && !found.has(above) && !joined(at.col + c, near[above - 1]!.range[2])) above = 0;
-    for (let r = 0; r < rows; r += 1) {
-      const held = owner[r * cols + c]!;
-      if (held) above = held;
-      else if (above && !found.has(above)) {
-        if (!holds(at.row + r, at.col + c)) above = 0;
-        else if (given(r, c)) found.add(above);
+  for (let c = 0; c < width; c += 1) {
+    const col = cols[c]!;
+    let above = 0;
+    for (let r = 0; r < rows.length; r += 1) {
+      const row = rows[r]!;
+      const held = owner[r * width + c]!;
+      if (held) {
+        above = held;
+        continue;
       }
+      const end = ended[r * width + c]!;
+      // The pasted row before this one is in the table or joins it: only rows that the paste left
+      // out are between. A table that ends over the block, or is all in those rows, needs data.
+      const next = !end || end === above;
+      if (end) above = end;
+      if (!above || found.has(above)) continue;
+      if (!(next || joined(col, near[end - 1]!.range[2], row)) || !holds(row, col)) above = 0;
+      else if (given(r, c)) found.add(above);
     }
   }
   return near.filter((_, i) => found.has(i + 1));
@@ -215,14 +247,14 @@ export function notePaste(
   const partName = index ? sheetByName(index, block.sheet)?.partName : undefined;
   const part = xmlPartOf(pkg, partName);
   if (!index || !partName || !part) return;
-  const { cells } = sheetIndex(part);
+  const sheet = sheetIndex(part);
   const holds = (row: number, col: number): boolean => {
-    const el = cells.get(cellKey(row, col))?.el;
+    const el = sheet.cells.get(cellKey(row, col))?.el;
     if (!el) return false;
     const { value, formula } = cellValue(pkg, index, el, false);
     return formula || (value.kind === 'string' ? value.text !== '' : value.kind !== 'empty');
   };
-  const given = (row: number, col: number) => block.given[row * block.cols + col] === 1;
+  const given = (row: number, col: number) => block.given[row * block.cols.length + col] === 1;
   const found = tablesAbovePaste(sheetTables(pkg, partName).tables, block, given, holds);
   const first = found[0];
   if (!first) return;

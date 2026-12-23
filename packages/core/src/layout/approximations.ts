@@ -145,6 +145,7 @@ export const APPROXIMATIONS: readonly Approximation[] = Object.freeze([
   { id: 'cut-cell-attachments', title: 'Cut cell attachments', perSheet: false },
   { id: 'pasted-values', title: 'Pasted rich text and errors', perSheet: false },
   { id: 'pasted-quotes', title: 'Quoted pasted text', perSheet: false },
+  { id: 'hidden-cells', title: 'Hidden rows and columns', perSheet: false },
   { id: 'copied-line-breaks', title: 'Copied line breaks', perSheet: false },
   { id: 'shadow-root-clipboard', title: 'Clipboard keys in a shadow root', perSheet: false },
   { id: 'sheet-titles', title: 'Sheet titles in the document properties', perSheet: false },

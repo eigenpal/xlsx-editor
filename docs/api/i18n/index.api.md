@@ -82,9 +82,12 @@ const enJson: {
         zoom: string;
         typingUndone: string;
         copied: string;
+        copiedShown: string;
         cut: string;
+        cutShown: string;
         cutEnded: string;
         copyUnmarked: string;
+        hiddenKept: string;
         sheetAdded: string;
         sheetMoved: string;
         sheetDeleted: string;
@@ -357,6 +360,11 @@ const enJson: {
             "table-reference": string;
             "table-destructive": string;
             "unsupported-op": string;
+            "hidden-cells": string;
+            "hidden-ranges": string;
+            "hidden-delete": string;
+            "hidden-merge": string;
+            "hidden-entry": string;
         };
         refusedUnnamed: {
             "shared-formula": string;
@@ -380,8 +388,12 @@ const enJson: {
             "go-to-name": string;
             "go-to-sheet": string;
             "merge-overlap": string;
+            "hidden-merge": string;
+            "hidden-entry": string;
         };
         cutRefused: {
+            "hidden-cells": string;
+            "hidden-ranges": string;
             loading: string;
             "view-mode": string;
             "not-editable": string;
@@ -725,7 +737,10 @@ const enJson: {
         nothingToRedo: string;
         editPending: string;
         rangeTooLarge: string;
+        hiddenRanges: string;
         clearTooLarge: string;
+        hiddenRangesClear: string;
+        clearSessionLimit: string;
         structureBlocked: string;
         structureBlockedUnnamed: string;
         structureUnavailable: string;

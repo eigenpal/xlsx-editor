@@ -6,9 +6,15 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Window } from 'happy-dom';
-import { buildXlsx, type FixtureWorkbook } from '../../../../../scripts/fixtures/builder.ts';
+import {
+  buildXlsx,
+  c,
+  row,
+  type FixtureWorkbook,
+} from '../../../../../scripts/fixtures/builder.ts';
 import { TABLE_CONTENT_TYPE } from '../../../../../scripts/fixtures/table-cases.ts';
 import {
+  cellText,
   fruitWorkbook,
   fruitXml,
   tablesOn,
@@ -383,6 +389,162 @@ describe('the end of the notice', () => {
   });
 });
 
+describe('a paste that hidden rows or columns part', () => {
+  const HIDDEN = 'hidden="1"';
+  const PLUMS = [c('A4', 'Plums'), c('B4', 4)];
+  /** `Fruit` with `more` rows below it, and `cols` for its `x:cols`. */
+  const withRows = (more: string, cols?: string): FixtureWorkbook => {
+    const wb = fruitWorkbook();
+    const [sheet, ...others] = wb.sheets;
+    const first = { ...sheet!, rows: sheet!.rows + more, ...(cols ? { cols } : {}) };
+    return { ...wb, sheets: [first, ...others] };
+  };
+  const hiddenCol = (n: number) => `<cols><col min="${n}" max="${n}" width="9" ${HIDDEN}/></cols>`;
+  const texts = (v: XlsxEditorInstance, ...at: [number, number][]) => {
+    const saved = readXlsx(v.save()!);
+    if (!saved.ok) throw new Error('save');
+    return at.map(([r, col]) => cellText(saved.pkg, 'S', r, col) ?? '');
+  };
+
+  test('the rows on each side of a hidden row give the notice, and a redo gives it again', async () => {
+    const v = await open({}, withRows(row(5, [c('A5', 'kept')], HIDDEN)));
+    expect(paste(v, 3, 0, 'Plums\t4\nFigs\t6').ok).toBe(true);
+    expect(texts(v, [3, 0], [4, 0], [5, 0])).toEqual(['Plums', 'kept', 'Figs']);
+    expect(notice(v)).toEqual(FRUIT);
+    v.undo();
+    expect(notice(v)).toBeNull();
+    v.redo();
+    expect(notice(v)).toEqual(FRUIT);
+    expect(v.snapshot().selection?.range).toEqual({
+      start: { row: 3, col: 0 },
+      end: { row: 5, col: 1 },
+    });
+  });
+
+  test.each([
+    ['an empty hidden row', row(4, [], HIDDEN), ''],
+    ['a hidden row with data', row(4, PLUMS, HIDDEN), 'Plums'],
+    ['a row of height 0 with data', row(4, PLUMS, 'ht="0" customHeight="1"'), 'Plums'],
+  ])('one paste from the table past %s gives the notice', async (_, hidden, kept) => {
+    const v = await open({}, withRows(hidden));
+    // The first line goes to the last row of the table, and the second one under the hidden row.
+    paste(v, 2, 0, 'Limes\t1\nFigs\t6');
+    expect(texts(v, [2, 0], [3, 0], [4, 0])).toEqual(['Limes', kept, 'Figs']);
+    expect(notice(v)).toEqual(FRUIT);
+    v.undo();
+    expect(notice(v)).toBeNull();
+    expect(texts(v, [2, 0], [3, 0], [4, 0])).toEqual(['Pears', kept, '']);
+    v.redo();
+    expect(notice(v)).toEqual(FRUIT);
+    // The copied cells take the same rows.
+    v.select({ row: 1, col: 0 }, { row: 2, col: 1 });
+    const copy = v.copy();
+    if (!copy.ok) throw new Error(copy.refusal.code);
+    v.select({ row: 2, col: 0 });
+    expect(v.paste({ token: copy.content.token }).ok).toBe(true);
+    expect(texts(v, [2, 0], [3, 0], [4, 0])).toEqual(['Apples', kept, 'Limes']);
+    expect(notice(v)).toEqual(FRUIT);
+    // A later batch under them joins the table through the hidden row only when that row has data.
+    paste(v, 5, 0, 'Kiwis\t2');
+    expect(texts(v, [3, 0], [5, 0])).toEqual([kept, 'Kiwis']);
+    expect(notice(v)).toEqual(kept ? FRUIT : null);
+  });
+
+  test.each([
+    ['the first', 4],
+    ['the last', 5],
+  ])('a later batch gives the notice when %s earlier row is hidden', async (_, hidden) => {
+    const at = (n: number, cells: string[]) => row(n, cells, n === hidden ? HIDDEN : undefined);
+    const v = await open({}, withRows(at(4, PLUMS) + at(5, [c('A5', 'Kiwis'), c('B5', 2)])));
+    for (const token of [false, true]) {
+      if (token) {
+        v.select({ row: 1, col: 0 }, { row: 1, col: 1 });
+        const copy = v.copy();
+        if (!copy.ok) throw new Error(copy.refusal.code);
+        v.select({ row: 5, col: 0 });
+        expect(v.paste({ token: copy.content.token }).ok).toBe(true);
+      } else paste(v, 5, 0, 'Figs\t6');
+      const pasted = token ? 'Apples' : 'Figs';
+      expect(texts(v, [3, 0], [4, 0], [5, 0])).toEqual(['Plums', 'Kiwis', pasted]);
+      expect(notice(v)).toEqual(FRUIT);
+      v.undo();
+      expect(notice(v)).toBeNull();
+      v.redo();
+      expect(notice(v)).toEqual(FRUIT);
+      v.undo();
+    }
+  });
+
+  test('an empty row still sets a later batch apart, shown or hidden', async () => {
+    for (const attrs of [undefined, HIDDEN]) {
+      const v = await open({}, withRows(row(4, [], attrs)));
+      paste(v, 4, 0, 'Figs\t6');
+      expect(texts(v, [3, 0], [4, 0])).toEqual(['', 'Figs']);
+      expect(notice(v)).toBeNull();
+    }
+    // A shown empty cell of the paste also ends its column, on either side of a hidden row.
+    const v = await open({}, withRows(row(5, [c('A5', 'Plums'), c('B5', 4)], HIDDEN)));
+    paste(v, 3, 0, '\t\nFigs\t6');
+    expect(texts(v, [3, 0], [4, 0], [5, 0])).toEqual(['', 'Plums', 'Figs']);
+    expect(notice(v)).toBeNull();
+  });
+
+  test('a hidden last row of the table does not part the table from the data under it', async () => {
+    const wb = withRows('');
+    const [sheet, ...others] = wb.sheets;
+    const rows = sheet!.rows.replace('<row r="3"', `<row r="3" ${HIDDEN}`);
+    expect(rows).not.toBe(sheet!.rows);
+    for (const cut of [false, true]) {
+      const v = await open({}, { ...wb, sheets: [{ ...sheet!, rows }, ...others] });
+      if (cut) {
+        v.select({ row: 0, col: 2 }, { row: 1, col: 2 });
+        const r = v.cut();
+        if (!r.ok) throw new Error(r.refusal.code);
+        v.select({ row: 1, col: 0 });
+        expect(v.paste({ token: r.content.token }).ok).toBe(true);
+      } else paste(v, 1, 0, 'Limes\nFigs');
+      expect(texts(v, [2, 0], [3, 0])).toEqual(['Pears', cut ? 'x' : 'Figs']);
+      expect(notice(v)).toEqual(FRUIT);
+    }
+  });
+
+  test('a hidden column takes no pasted cell, so only the shown columns count', async () => {
+    const v = await open({}, withRows(row(4, [c('B4', 9)]), hiddenCol(2)));
+    // The second cell goes to column C, beside the table, and the hidden B4 keeps its value.
+    paste(v, 3, 0, '\tnote');
+    expect(texts(v, [3, 1], [3, 2])).toEqual(['9', 'note']);
+    expect(notice(v)).toBeNull();
+    paste(v, 3, 0, 'Plums\tnote');
+    expect(notice(v)).toEqual(FRUIT);
+    // An active cell in a hidden column gives its place to the first shown cell.
+    const first = await open({}, withRows('', hiddenCol(1)));
+    first.select({ row: 3, col: 0 }, { row: 3, col: 1 });
+    expect(first.paste({ text: '4' }).ok).toBe(true);
+    expect(texts(first, [3, 1])).toEqual(['4']);
+    expect(notice(first)).toEqual(FRUIT);
+  });
+
+  test('the text that the shown cells hold already gives the notice by the same rule', async () => {
+    const figs = [c('A6', 'Figs'), c('B6', 6)];
+    const v = await open({}, withRows(row(4, PLUMS) + row(5, [], HIDDEN) + row(6, figs)));
+    expect(paste(v, 3, 0, 'Plums\t4\nFigs\t6').ok).toBe(true);
+    expect(v.snapshot().canUndo).toBe(false);
+    expect(notice(v)).toEqual(FRUIT);
+    // Under the hidden empty row alone, the same text gives none.
+    expect(paste(v, 5, 0, 'Figs\t6').ok).toBe(true);
+    expect(v.snapshot().canUndo).toBe(false);
+    expect(notice(v)).toBeNull();
+  });
+
+  test('a paste that shows no cell is refused, and the notice before it stays', async () => {
+    const v = await open({}, withRows(row(5, [], HIDDEN)));
+    paste(v, 3, 0, 'Plums\t4');
+    const r = paste(v, 4, 0, 'Figs\t6');
+    expect(r.ok ? null : r.refusal.code).toBe('hidden-cells');
+    expect(notice(v)).toEqual(FRUIT);
+  });
+});
+
 test('the name of the file shows without control and direction characters', async () => {
   const v = await open({
     table: fruitXml().replace('displayName="Fruit"', 'displayName="Fr&#x202E;uit"'),
@@ -400,10 +562,16 @@ describe('tablesAbovePaste', () => {
     [row, col, rows, cols]: readonly [number, number, number, number],
     given: Test = () => true,
     holds: Test = () => true
-  ) =>
-    tablesAbovePaste(tables, { at: { row, col }, rows, cols }, given, holds).map(
-      (t) => t.displayName
-    );
+  ) => namesAt(tables, lines(row, rows), lines(col, cols), given, holds);
+  const lines = (first: number, count: number) =>
+    Array.from({ length: count }, (_, i) => first + i);
+  const namesAt = (
+    tables: TableInfo[],
+    rows: readonly number[],
+    cols: readonly number[],
+    given: Test = () => true,
+    holds: Test = () => true
+  ) => tablesAbovePaste(tables, { rows, cols }, given, holds).map((t) => t.displayName);
   const left = table('Left', [0, 0, 4, 1]);
   const right = table('Right', [0, 3, 6, 4]);
 
@@ -438,6 +606,32 @@ describe('tablesAbovePaste', () => {
     // Inside the pasted block too, but another column can join.
     expect(names([left], [5, 0, 2, 2], undefined, gapAt(5))).toEqual([]);
     expect(names([left], [5, 0, 2, 2], undefined, (r, c) => r !== 5 || c === 1)).toEqual(['Left']);
+  });
+
+  test('rows that a paste left out never part its rows, and join a table in them by data', () => {
+    const shown: Test = (row) => row !== 6 && row !== 7;
+    const below = [5, 8];
+    const second: Test = (r) => r === 1;
+    expect(namesAt([left], below, [0, 1], undefined, shown)).toEqual(['Left']);
+    expect(namesAt([left], below, [0, 1], second, shown)).toEqual(['Left']);
+    // From a row of the table, past its last row and the empty rows under it.
+    expect(namesAt([left], [3, 8], [0, 1], second, shown)).toEqual(['Left']);
+    // An empty pasted cell before the hidden rows ends the column.
+    expect(namesAt([left], below, [0, 1], second, (row) => row === 8)).toEqual([]);
+    // A table in the hidden rows: the data under it counts for that table, in either order.
+    const lower = table('Lower', [6, 0, 7, 1]);
+    expect(namesAt([left, lower], below, [0, 1], second, shown)).toEqual(['Lower']);
+    expect(namesAt([lower, left], below, [0, 1], second, shown)).toEqual(['Lower']);
+    // One that ends before the last hidden row does not join.
+    expect(namesAt([table('High', [6, 0, 6, 1])], below, [0, 1], second, shown)).toEqual([]);
+    // The table is only in the columns that the paste left out.
+    expect(namesAt([table('Mid', [0, 1, 4, 2])], [5, 6], [0, 3])).toEqual([]);
+    // No cell that the paste left out is read, however many hidden rows part the block.
+    let reads = 0;
+    const odd = Array.from({ length: 2000 }, (_, i) => 5 + 2 * i);
+    const read: Test = (row) => (reads += 1) > 0 && row % 2 === 1;
+    expect(namesAt([left], odd, [0, 1], () => false, read)).toEqual([]);
+    expect(reads).toBe(2 * odd.length);
   });
 
   test('the reads are bounded: no table near, a found table, and a long column stop them', () => {

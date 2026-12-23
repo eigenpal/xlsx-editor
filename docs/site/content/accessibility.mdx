@@ -33,7 +33,7 @@ You can use the editor with the keyboard alone:
 - After a pointer press opens a menu or a toolbar list, the arrow keys, Enter, Space, and a character act on the open menu or list, not on the grid.
 - Escape closes an open menu or toolbar list, also when the keyboard is in your page, outside the editor. A key from your page then has its default prevented, so a handler of your own that closes a panel on Escape checks `event.defaultPrevented` and leaves the panel open. The arrow keys from your page stay with your page.
 - The sheet tabs are one Tab stop. The arrow keys, Home, and End show another sheet and move the focus to its tab.
-- F6 and Shift+F6 move the keyboard between the regions: the menu bar, the toolbar, the formula bar, the grid, and the footer with the sheet tabs.
+- F6 and Shift+F6 move the keyboard between the regions: the menu bar, the toolbar, the formula bar, the grid, the **Message details** button while a message is cut, and the footer with the sheet tabs.
 - To leave the grid from any cell, press Escape and then Tab or Shift+Tab, or press F6.
 
 For each key, see [Keyboard](https://github.com/eigenpal/xlsx-editor/blob/main/packages/react/docs/toolbar-and-keyboard.md#keyboard) and [Toolbar keyboard](https://github.com/eigenpal/xlsx-editor/blob/main/packages/react/docs/toolbar-and-keyboard.md#toolbar-keyboard).

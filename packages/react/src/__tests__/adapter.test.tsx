@@ -138,15 +138,15 @@ describe('XlsxEditor', () => {
     expect(viewer.snapshot().stale).toBe(true);
   });
 
-  test('the status strip keeps its place above the grid, takes no room when empty, and a refusal wraps to two lines', async () => {
+  test('the status strip keeps its place and its height below the grid, and a refusal shows with a short notice', async () => {
     const { view, viewer } = await open();
     const grid = view.container.querySelector('.xlsx-canvas') as HTMLElement;
     const strip = view.container.querySelector('.xlsx-status-strip') as HTMLElement;
-    // Empty, the strip already sits above the grid, with only the empty status node.
+    // Empty, the strip already sits below the grid, with only the empty status node.
     expect(strip.textContent).toBe('');
     // Empty, it keeps its live status nodes mounted, so a later notice is announced.
     expect(strip.querySelectorAll('[role="status"]').length).toBeGreaterThan(0);
-    expect(grid.previousElementSibling).toBe(strip);
+    expect(grid.nextElementSibling).toBe(strip);
     act(() => void viewer.enterValue('7'));
     act(() => void viewer.beginEdit('=SUM(', 'enter'));
     act(() => void viewer.commitEdit());
@@ -158,7 +158,7 @@ describe('XlsxEditor', () => {
     )!;
     expect(notice.hasAttribute('data-short')).toBe(true);
     expect(notice.querySelector('.xlsx-notice-brief')!.textContent).toBe(
-      'Formula results can be out of date. See the corner marks.'
+      'Formula results can be out of date.'
     );
     expect(notice.querySelector('.xlsx-notice-brief')!.getAttribute('aria-hidden')).toBe('true');
     expect(notice.querySelector('.xlsx-notice-full')!.textContent).toContain(
@@ -166,28 +166,37 @@ describe('XlsxEditor', () => {
     );
     expect(notice.title).toContain('open it in an application that calculates');
     expect(view.container.querySelector('.xlsx-status-strip')).toBe(strip);
-    expect(grid.previousElementSibling).toBe(strip);
-    // With no message, the strip takes no room: no height, padding, or line. Its line shows
-    // only while a message shows. It grows with its messages, hides nothing of a refusal, and
-    // no message is positioned over the grid.
+    expect(grid.nextElementSibling).toBe(strip);
     const css = readFileSync(join(import.meta.dir, '../../../core/src/styles/editor.css'), 'utf8');
+    // Directly after the grid, the strip has one height, in a wide and in a narrow editor, and no
+    // message changes it (`message-below.test.tsx` measures it).
+    const kept = [...css.matchAll(/\n *\.xlsx-canvas ~ \.xlsx-status-strip \{([^}]*)\}/g)];
+    expect(kept.map((m) => /\n *height: (\d+px);/.exec(m[1]!)?.[1])).toEqual(['29px', '47px']);
+    // At another place, with no message, the strip takes no room: no height, padding, or line. Its
+    // line shows only while a message shows. It grows with its messages, hides nothing of a
+    // refusal, and no message is positioned over the grid.
     const rule = /\.xlsx-status-strip \{([^}]*)\}/.exec(css)![1]!;
     expect(rule).not.toMatch(/\b(min-height|height|max-height|padding|border[\w-]*|gap):/);
     expect(rule).not.toContain('position:');
     expect(css).toMatch(
-      /\n\.xlsx-status-strip:has\(> :not\(:empty\)\) \{\s*border-bottom: 1px solid var\(--doc-border\);\s*\}/
+      /\n\.xlsx-status-strip:has\(> \.xlsx-refusal, > \.xlsx-notice:not\(:empty\)\) \{\s*border-bottom: 1px solid var\(--doc-border\);\s*\}/
     );
     // An empty notice, the status node that stays mounted, takes no room either.
     expect(css).toMatch(/\n\.xlsx-notice:empty \{[^}]*flex: 0 0 0;[^}]*padding: 0;[^}]*border: 0;/);
     expect(rule).toContain('flex-wrap: wrap;');
     expect(rule).toContain('flex: none;');
-    // A refusal shows in full on its own row in every layout: no line clamp and no height
-    // limit, and it takes the whole row, so the notices go to the next row.
+    // At another place, a refusal shows in full on its own row: no height limit, and it takes the
+    // whole row, so the notices go to the next row. Only the strip after the grid can cut a text.
     const refusalRule = /\n\.xlsx-refusal \{([^}]*)\}/.exec(css)![1]!;
     expect(refusalRule).toContain('flex: 1 1 100%;');
     expect(refusalRule).toContain('white-space: normal;');
-    expect(css).not.toMatch(/line-clamp/);
-    expect(css).not.toMatch(/\.xlsx-refusal[^{]*\{[^}]*\s(max-height|height):/);
+    const after = css.indexOf('\n.xlsx-canvas ~ .xlsx-status-strip {');
+    expect(after).toBeGreaterThan(0);
+    expect(css.slice(0, after)).not.toMatch(/line-clamp/);
+    // A warning beside a refusal can show its short text there (`strip-warnings.test.ts` in core).
+    const warned =
+      /\n\.xlsx-canvas\s+~ \.xlsx-status-strip\[data-cut\][^{}]*> \.xlsx-notice\[data-pinned\]\s+\.xlsx-notice-full \{[^}]*\}/;
+    expect(css.replace(warned, '')).not.toMatch(/\.xlsx-refusal[^{]*\{[^}]*\s(max-height|height):/);
     expect(css).toMatch(/\n\.xlsx-refusal ~ \.xlsx-notice:not\(:empty\) \{[^}]*border-top:/);
     // In a narrow editor, a later notice takes its own row, with or without a refusal.
     const narrowBlock = /@container xlsx-editor \(max-width: 599px\) \{[\s\S]*?\n\}/.exec(css)![0];
@@ -209,17 +218,20 @@ describe('XlsxEditor', () => {
     // The one exception is the visually hidden full text inside a notice: 1px, clipped to
     // nothing, and placed in its notice, which is the positioned parent.
     const exception = /(?:^|\n)\.xlsx-notice\[data-short\] \.xlsx-notice-full \{[^}]*\}/;
-    const hidden = exception.exec(css)![0];
-    for (const decl of [
-      'position: absolute;',
-      'width: 1px;',
-      'height: 1px;',
-      'overflow: hidden;',
-      'clip-path: inset(50%);',
-    ])
-      expect(hidden).toContain(decl);
+    for (const hidden of [exception.exec(css)![0], warned.exec(css)![0]])
+      for (const decl of [
+        'position: absolute;',
+        'width: 1px;',
+        'height: 1px;',
+        'overflow: hidden;',
+        'clip-path: inset(50%);',
+      ])
+        expect(hidden).toContain(decl);
     expect(css).toMatch(/\n\.xlsx-refusal,\n\.xlsx-notice \{[^}]*position: relative;/);
-    expect(css.replace(exception, '')).not.toMatch(
+    // The other one is a refusal over the grid (`refusal-lift.ts`), which leaves its place there.
+    const lifted = /\n[^\n]*> \.xlsx-refusal\[data-lifted\]:not\(:empty\) \{[^}]*\}/;
+    expect(css).toMatch(lifted);
+    expect(css.replace(exception, '').replace(warned, '').replace(lifted, '')).not.toMatch(
       /\.xlsx-(refusal|notice)[^{]*\{[^}]*position: absolute/
     );
     // In a narrow editor each notice under a refusal takes its own row.

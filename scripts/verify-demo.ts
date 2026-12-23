@@ -30,10 +30,11 @@
 //   and quick clicks on two cells open none. A drag whose press commits an open edit selects the
 //   cells under the pointer. A double-click on a column edge fits the column, and a protected
 //   sheet and view only keep their values (`verify-demo-double-click.ts`).
-// - On a page of its own, with no message, the status strip takes no room between the formula
-//   bar and the grid, and keeps its live status nodes. A refused formula gives the strip a
-//   height, and the grid keeps its scroll position and its selection while the message shows
-//   and after Escape clears it (`verify-demo-status-strip.ts`).
+// - On a page of its own, the status strip keeps one height under the grid, with and without a
+//   message, and keeps its live status nodes. The grid keeps its box, its scroll position, and its
+//   selection while a message shows and after Escape clears it. In both demos, a click after a
+//   message selects the cell that the user aimed at, also in the last row, and a long message shows
+//   in full from its button (`verify-demo-status-strip.ts`).
 // - A copy of a cell with Control+C or Command+C, pasted with Control+V or Command+V, reaches
 //   the grid as clipboard events with the private clipboard type, and undo takes it back
 //   (`verify-demo-engine.ts`).

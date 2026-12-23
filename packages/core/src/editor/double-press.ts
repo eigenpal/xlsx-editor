@@ -5,7 +5,7 @@
 // reads no clock.
 //
 // The grid can move between the presses, with no action of the user. The first press can commit
-// an open edit: a message then takes room above the grid, or a row (`x:row/@ht`, `CT_Row`,
+// an open edit: the page can then take room above the grid, or a row (`x:row/@ht`, `CT_Row`,
 // ECMA-376 Part 1, 18.3.1.73) gets taller. The second press, at the same place, then selects
 // another cell. That is right for a single press, and at the press nothing tells the two apart.
 // The `dblclick` does. So the record keeps the grid as the user saw it at the first press. When
@@ -18,8 +18,8 @@
 // `repeated` gives the first cell again. A later click, which the browser counts as a new first
 // one, keeps the cell that it selected.
 //
-// A message can also cover the first cell, so the second press is not on the grid (`strip-press.ts`).
-// Then `covered` gives the first cell.
+// A message can also cover the first cell, such as one in the last row, so the second press is not
+// on the grid (`strip-press.ts`). Then `covered` gives the first cell.
 //
 // The target becomes the active cell (`x:selection/@activeCell`, `CT_Selection`, Part 1,
 // 18.3.1.78). The standard does not describe a pointer: `double-press.test.ts` holds the rule.

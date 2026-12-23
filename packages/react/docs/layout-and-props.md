@@ -16,7 +16,11 @@ This guide describes the parts of a custom layout, the props of `XlsxEditor.Root
 
 Keep `XlsxEditor.StatusMessage` in your layout. It is the only part that shows the text of the editor state: the empty and loading messages, the reason a workbook did not open, the reason an edit was refused, the notice that formula results can be out of date, and the notice for conditional formatting that the grid can leave out.
 
-While a workbook is open, it is a strip above the grid. The strip takes no room when it is empty, so the grid starts under the formula bar. A message pushes the grid down by its height and covers no cell. A refusal shows in full on its own row. A notice that shows alone wraps when the strip is too narrow for it. The `xlsx-footer` class marks the footer region that F6 visits.
+While a workbook is open, it is a strip. Place it directly after `XlsxEditor.Content` and in the same parent element, as `XlsxEditor` does. There, the strip keeps its room, also while it is empty: 29 pixels, or 47 pixels in an editor narrower than 900 pixels. So no message moves, shortens, or scrolls the grid. The grid still scrolls for the user's own steps, such as Enter when the next row is out of view.
+
+At another place, the strip takes no room when it is empty, and a message takes the room that it needs. In an element of your own below the grid, a message makes the grid shorter, and the grid scrolls when the message would hide the active cell. Above the grid, each message moves every cell. In both layouts, the next click can select another cell than the one the user aimed at.
+
+A message that does not fit is cut, and the **Message details** button shows the full text over the grid. It never covers the active cell. A warning about formula results or the connection stays in view beside a refusal, in its short form when the room is small. If an on-screen keyboard or the end of the window hides the strip, a refusal moves up over the grid, shows in full, and does not cover the open cell edit. The `xlsx-footer` class marks the footer region that F6 visits.
 
 In development, `XlsxEditor.Root` logs one warning when the layout has `XlsxEditor.Content` and no `XlsxEditor.StatusMessage`.
 

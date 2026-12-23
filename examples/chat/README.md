@@ -24,7 +24,7 @@ Open `http://localhost:5182`.
 
 ## How it works
 
-One `XlsxEditor.Root` wraps the chat and the panel, so the chat reads and drives the workbook through `useXlsxEditor()`. The panel is `XlsxEditor.Viewport` with the toolbar, the formula bar, the status message, the grid, and the footer. Its header buttons are `XlsxEditor.Toolbar.Action` parts, with icons drawn by `Icon`. The card in the chat shows the sheet with `XlsxEditor.SheetPreview`.
+One `XlsxEditor.Root` wraps the chat and the panel, so the chat reads and drives the workbook through `useXlsxEditor()`. The panel is `XlsxEditor.Viewport` with the toolbar, the formula bar, the grid, the status message, and the footer. Its header buttons are `XlsxEditor.Toolbar.Action` parts, with icons drawn by `Icon`. The card in the chat shows the sheet with `XlsxEditor.SheetPreview`.
 
 | Task in the chat | Call |
 | --- | --- |

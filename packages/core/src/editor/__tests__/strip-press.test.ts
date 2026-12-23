@@ -1,5 +1,6 @@
 // A message covers the cell of a double-click (`strip-press.ts`). The first press commits a draft,
-// and the message of the commit takes room above the grid. The browser then sends the next events
+// and the message of the commit takes room over the last rows, or over the first rows, where a layout
+// of a host has the strip in a box below the grid or above it. The browser then sends the next events
 // of the same series to the message. They act on the cell that the user pressed: it stays the
 // active cell (`x:selection/@activeCell`, `CT_Selection`, ECMA-376 Part 1, 18.3.1.78). The
 // standard does not describe a pointer. happy-dom lays nothing out, so each test names the target
@@ -37,8 +38,11 @@ const PAYMENTS = Array.from({ length: 12 }, (_, i) => i + 1)
   .map((r) => row(r, [c(`A${r}`, `PAY-${r}`), c(`B${r}`, 100 + r)]))
   .join('');
 
-/** An editor below a status strip with a message, and a draft of 55 in B3. */
-async function mount() {
+/**
+ * An editor with a draft of 55 in B3, and with a message in its status strip, which is above the
+ * grid or `below` it.
+ */
+async function mount(below = false) {
   const win = new Window();
   const doc = win.document as unknown as Document;
   const root = doc.createElement('div');
@@ -49,6 +53,8 @@ async function mount() {
   // The page can hold the editor in an element that takes the focus.
   root.tabIndex = -1;
   doc.body.appendChild(root);
+  if (below) root.append(root.firstElementChild!);
+  const size = { height: 400 };
   const message = root.querySelector('span')!;
   const action = root.querySelector('button')!;
   const editor = createXlsxEditor({ fonts: FONTS });
@@ -58,7 +64,7 @@ async function mount() {
   const stage = root.querySelector('.xlsx-stage') as HTMLElement;
   const input = root.querySelector('.xlsx-cell-editor') as HTMLTextAreaElement;
   Object.defineProperty(scroller, 'clientWidth', { get: () => 800 });
-  Object.defineProperty(scroller, 'clientHeight', { get: () => 400 });
+  Object.defineProperty(scroller, 'clientHeight', { get: () => size.height });
   await editor.load(buildXlsx({ sheets: [{ name: 'Payments', headings: true, rows: PAYMENTS }] }));
   flushEditor(editor);
   const W = win as unknown as typeof globalThis;
@@ -113,7 +119,22 @@ async function mount() {
     const { editing, selectionRef } = editor.snapshot();
     return { editing, selectionRef };
   };
-  return { editor, stage, input, message, action, at, send, click, key, draft, text, state };
+  return {
+    editor,
+    scroller,
+    size,
+    stage,
+    input,
+    message,
+    action,
+    at,
+    send,
+    click,
+    key,
+    draft,
+    text,
+    state,
+  };
 }
 
 describe('a message covers the cell of the first press', () => {
@@ -132,6 +153,28 @@ describe('a message covers the cell of the first press', () => {
     m.editor.undo();
     expect([1, 2, 3].map(m.text)).toEqual(['101', '102', '103']);
     expect(m.editor.snapshot().canUndo).toBe(false);
+  });
+
+  test('below the grid, a message over the last row leaves the double-click on its cell', async () => {
+    const m = await mount(true);
+    // Row 12 is the last one that shows.
+    m.size.height = 20 + 12 * 20;
+    flushEditor(m.editor);
+    const b12 = m.at(12);
+    m.click(m.stage, 1, {}, b12);
+    expect(m.state()).toEqual({ editing: false, selectionRef: 'B12' });
+    // The message takes its room at the release, and the grid scrolls to keep B12 in view.
+    m.size.height -= 29;
+    flushEditor(m.editor);
+    expect(m.scroller.scrollTop).toBeGreaterThan(0);
+    expect(m.click(m.message, 2, {}, b12)).toBe(false);
+    expect(m.state()).toEqual({ editing: true, selectionRef: 'B12' });
+    expect(m.input.value).toBe('112');
+    expect(m.click(m.message, 3, {}, b12)).toBe(false);
+    expect([m.input.selectionStart, m.input.selectionEnd]).toEqual([0, 3]);
+    m.input.value = '9';
+    m.editor.commitEdit();
+    expect([3, 11, 12].map(m.text)).toEqual(['55', '111', '9']);
   });
 
   test('a third click selects the whole text, also of a draft', async () => {

@@ -1690,6 +1690,9 @@ export function itemStartingWith(labels: readonly string[], char: string): numbe
 export function keepGridFocus(e: Pick<ChromePress, 'target' | 'preventDefault'>): void;
 
 // @internal
+export function keepRefusalInView(refusal: HTMLElement): () => void;
+
+// @internal
 export function listenForOutsidePress(options: OutsidePressOptions): () => void;
 
 // @internal
@@ -2722,6 +2725,7 @@ export interface StatusNotice {
     readonly id: 'connection' | 'pasteBelowTable' | 'formulaReplaced' | 'textEntry' | 'stale' | 'pivot' | 'filter' | 'protected' | 'conditionalHidden' | 'pastLimit' | 'viewWaits';
     // (undocumented)
     readonly on: boolean;
+    readonly pinned?: boolean;
     readonly sentences?: readonly string[];
     // (undocumented)
     readonly short: boolean;

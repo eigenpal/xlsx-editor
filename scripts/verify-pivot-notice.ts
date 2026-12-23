@@ -114,8 +114,8 @@ function noticeLayout(page: Page) {
       role: node.getAttribute('role'),
       shown: style.display !== 'none' && style.visibility !== 'hidden' && full.offsetHeight > 0,
       cut: full.scrollWidth > full.clientWidth + 1 || full.scrollHeight > full.clientHeight + 1,
-      stripBottom: strip.getBoundingClientRect().bottom,
-      gridTop: scroller.getBoundingClientRect().top,
+      stripTop: strip.getBoundingClientRect().top,
+      gridBottom: scroller.getBoundingClientRect().bottom,
     };
   });
 }
@@ -220,8 +220,8 @@ async function runDemo(demo: Demo, reopen: boolean): Promise<boolean> {
     if (layout.role !== 'status') throw new Error(`the notice role is ${layout.role}`);
     if (!layout.shown) throw new Error('the stored-output notice is not visible');
     if (layout.cut) throw new Error('the stored-output notice is cut');
-    if (layout.gridTop < layout.stripBottom - 1)
-      throw new Error(`the strip covers the grid (${layout.stripBottom} > ${layout.gridTop})`);
+    if (layout.stripTop < layout.gridBottom - 1)
+      throw new Error(`the strip covers the grid (${layout.stripTop} < ${layout.gridBottom})`);
     await showSheet(page, 'Data');
     await goTo(page, 'C2');
     await page.locator('.xlsx-scroller').first().focus();

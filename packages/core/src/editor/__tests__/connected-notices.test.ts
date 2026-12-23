@@ -146,8 +146,7 @@ for (const scope of ['book', 'sheet'])
       else if (reason === 'offline') notice('offline');
       else notice('unauthorized', 'error');
       expect(scroller.querySelector('[data-cell="B1"]')?.textContent).toContain('10');
-      // The mark and the words agree: the text that the strip shows names the mark, also the
-      // short text next to a connection notice.
+      // The full message explains the mark. The short warning fits beside a connection notice.
       expect(staleMarksOf(scroller)).toHaveLength(1);
       const strip = statusView(statusSlice(viewer.snapshot()), false, englishText);
       if (strip.kind !== 'strip') throw Error('missing status');
@@ -155,7 +154,7 @@ for (const scope of ['book', 'sheet'])
       expect([stale.on, stale.short]).toEqual([true, reason !== 'idle']);
       expect(stale.text).toBe(englishText('status.staleStored'));
       expect(stale.text).toContain('corner mark');
-      expect(stale.brief).toContain('corner mark');
+      expect(stale.brief).toBe('Formula results can be out of date.');
     });
   }
 

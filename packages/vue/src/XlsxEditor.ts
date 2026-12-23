@@ -1,5 +1,6 @@
-// The composed editor: the menu bar, the toolbar, the formula bar, the grid, and a footer with
-// the sheet tabs, the selection totals, and the zoom. The Vue twin of the React adapter's
+// The composed editor: the menu bar, the toolbar, the formula bar, the grid, the status messages, and
+// a footer with the sheet tabs, the selection totals, and the zoom. The messages have their own
+// room below the grid, so the cells stay where they are when a message comes or goes. The Vue twin of the React adapter's
 // `XlsxEditor.tsx`, after PPTX Editor's Vue sugar (pptx-editor/packages/vue/src/index.ts at d4502552).
 //
 // Differences from React: the callbacks are emits (`save` and `saveStart` too, as DOCX Editor's
@@ -135,8 +136,8 @@ const Body = defineComponent({
         ...(props.opening === undefined ? {} : { opening: props.opening }),
       }),
       h(FormulaBar),
-      h(StatusMessage),
       h(XlsxEditorContent),
+      h(StatusMessage),
       h('div', { class: 'xlsx-footer', dir: dir.value }, [
         h(SheetTabs),
         h(SelectionTotals),

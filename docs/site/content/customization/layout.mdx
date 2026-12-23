@@ -24,8 +24,8 @@ export function LedgerWorkspace({ bytes }: { bytes: Uint8Array }) {
         <XlsxEditor.Viewport style={{ height: '100%', minHeight: 0 }}>
           <XlsxEditor.Toolbar />
           <XlsxEditor.FormulaBar />
-          <XlsxEditor.StatusMessage />
           <XlsxEditor.Content />
+          <XlsxEditor.StatusMessage />
           <div className="xlsx-footer">
             <XlsxEditor.SheetTabs />
             <XlsxEditor.SelectionTotals />
@@ -66,8 +66,8 @@ defineProps<{ bytes: Uint8Array }>();
       <XlsxEditorViewport :style="{ height: '100%', minHeight: 0 }">
         <XlsxEditorToolbar />
         <FormulaBar />
-        <StatusMessage />
         <XlsxEditorContent />
+        <StatusMessage />
         <div class="xlsx-footer">
           <SheetTabs />
           <SelectionTotals />
@@ -89,11 +89,31 @@ Place each chrome part anywhere inside `XlsxEditor.Viewport`, in any order, or o
 | --- | --- |
 | `XlsxEditor.Viewport` | Bounded height. Without a height in `style` or `className`, the grid has a height of 0. Its width never follows its content, so give it a width from its container, such as a grid column. It accepts `className`, `style`, and `label`. |
 | `XlsxEditor.Content` | The grid. No application controls inside it. While no workbook is ready (none open, a load, or a failed open), the grid is hidden, so `StatusMessage` shows alone. |
-| `XlsxEditor.StatusMessage` | Keep it in the layout. It is the only part that shows the reason for a refused edit. |
+| `XlsxEditor.StatusMessage` | Keep it in the layout, directly after `XlsxEditor.Content` and in the same parent element. It is the only part that shows the reason for a refused edit. |
 | `XlsxEditor.Toolbar`, `.FormulaBar`, `.SheetTabs`, `.SelectionTotals`, `.ZoomControl` | Optional chrome parts. The toolbar takes parts, as [Toolbar](/docs/customization/toolbar) describes. |
 | An element with the `xlsx-footer` class | The footer region that F6 visits. |
 
 To read the editor state in your own panel, place the panel inside `XlsxEditor.Root` and call `useEditorState` or `useEditorCommand`. In Vue, a composable runs only in a descendant of `XlsxEditorRoot`.
+
+## Keep the messages below the grid
+
+A message can come at any time, for example after an edit or when a calculation ends. If it changes the height or the place of the grid, the next click can select another cell than the one the user aimed at. Typed text then replaces the value of that cell.
+
+Place `StatusMessage` directly after `Content`, in the same parent element. The strip then keeps its room below the grid, also while it is empty: 29 pixels, or 47 pixels in an editor narrower than 900 pixels. No message changes the height, the place, or the scroll position of the grid. Do not set a height on `.xlsx-status-strip`.
+
+| Place of `StatusMessage` | What a message does |
+| --- | --- |
+| Directly after `Content`, in the same parent | It changes nothing in the grid. |
+| In an element of your own after `Content` | It makes the grid shorter. The grid scrolls when the message would hide the active cell. |
+| Before `Content` | It moves every cell down. |
+
+The grid still scrolls for the user's own steps. For example, Enter scrolls when the next row is out of view.
+
+A message that does not fit is cut, and a **Message details** button shows at the end of the strip. The button opens the full text over the grid, next to the active cell and never over it. Escape, a press on the grid, or the next key in the grid closes it. F6 moves the keyboard from the grid to the button, also from a refused cell edit.
+
+A warning about formula results or the connection stays in view beside the reason for a refused edit, at each width of the editor. When the room is small, the warning shows its short text, and other notices can be out of view until the user opens **Message details**.
+
+Keep the end of the editor inside the window. If an on-screen keyboard or the end of the window hides the strip, the reason for a refused edit moves up over the grid, shows in full, and does not cover the open cell edit. The notices stay in the strip.
 
 ## Fit a narrow panel
 

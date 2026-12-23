@@ -471,7 +471,7 @@ To leave a field that keeps a key, press Tab.
 | Enter, in the name box | Select the typed reference, and return the keyboard to the grid |
 | Escape, in the name box | Drop the typed reference, and return the keyboard to the grid |
 | Control or Command and Z, Control or Command and Shift and Z, or Control or Command and Y, in the formula bar or the name box | Undo or redo, with no cell edit open and no typed reference. Otherwise the keys undo or redo the typing in the field |
-| F6, Shift+F6 | Move the keyboard to the next or previous region: the menu bar, the toolbar, the formula bar, the grid, and the footer with the sheet tabs and the zoom control. In the formula bar, an open cell edit commits first. The formula bar region starts at the name box |
+| F6, Shift+F6 | Move the keyboard to the next or previous region: the menu bar, the toolbar, the formula bar, the grid, the **Message details** button while a message is cut, and the footer with the sheet tabs and the zoom control. In the formula bar, an open cell edit commits first. The formula bar region starts at the name box |
 
 A press on a cell selects it, and a drag selects the cells that it covers. With Shift, a press or a drag extends the selection from its anchor to the pressed cell, and a press on a row or column heading extends it to whole rows or columns. The active cell stays when the new selection holds it; otherwise the anchor becomes the active cell.
 

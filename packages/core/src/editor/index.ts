@@ -472,6 +472,7 @@ export {
   type MenuBox,
   type MenuPanelPlacement,
 } from './menu-placement.ts';
+export { keepRefusalInView } from './refusal-lift.ts';
 // A connected editor (server task 5.1, private trial): the host opts in with its transport and
 // callbacks. The message types are the typed contract of that transport.
 export {

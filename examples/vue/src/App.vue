@@ -273,8 +273,8 @@ void session.openSample(async () => {
         <div class="demo-workspace">
           <div class="demo-canvas">
             <FormulaBar />
-            <StatusMessage />
             <XlsxEditorContent />
+            <StatusMessage />
             <div class="xlsx-footer">
               <SheetTabs />
               <SelectionTotals />

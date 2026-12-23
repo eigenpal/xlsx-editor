@@ -44,6 +44,7 @@ import {
 import type { EditorSnapshot } from './editor-model.ts';
 import type { EditRefusal } from './cell-input.ts';
 import { PaintedHit, type OpsChange } from './painted-hit.ts';
+import { DoublePress } from './double-press.ts';
 
 export type { OpsChange } from './painted-hit.ts';
 
@@ -137,6 +138,8 @@ export class GridPointer {
   readonly #resize: ResizeDrag;
   /** The geometry of the last paint, for a press before the next paint (`painted-hit.ts`). */
   readonly #paint = new PaintedHit();
+  /** What the last two presses selected, for a double-click (`double-press.ts`). */
+  readonly #double = new DoublePress();
 
   constructor(host: GridPointerHost) {
     this.#host = host;
@@ -186,6 +189,14 @@ export class GridPointer {
     const [first, last] = resizeBand(edge, selection);
     this.#host.resize(edge.axis, first, last, 'fit');
     return true;
+  }
+
+  /**
+   * Whether a double-click edits the active cell: both of its presses selected that cell alone. A
+   * drag, an extended selection, and presses on two cells do not (`double-press.ts`).
+   */
+  editsCell(): boolean {
+    return this.#double.edits(this.#host.current()?.selection);
   }
 
   /** Where a pointer event is: a heading, the corner, or a cell. */
@@ -270,6 +281,7 @@ export class GridPointer {
 
   /** Select what a press hits, as a mouse press or a tap does. Returns whether it acted. */
   #press(e: PointerEvent): boolean {
+    this.#double.start();
     const at = this.hit(e);
     const cur = this.#host.current();
     if (!at || !cur) return false;
@@ -337,7 +349,10 @@ export class GridPointer {
       if (e.shiftKey) selection = keepActive(selection, cur.selection);
       this.#host.setSelection(selection, at.cell, at.cell);
     } else if (e.shiftKey) this.#host.extend(at.cell);
-    else this.#host.select(at.cell);
+    else {
+      this.#host.select(at.cell);
+      this.#double.keep(this.#host.current()?.selection, at.cell);
+    }
     if (e.pointerType === 'touch') return;
     this.#drag = { pointerId: e.pointerId, kind: at.kind };
     try {
@@ -367,8 +382,10 @@ export class GridPointer {
     if (!at || at.kind === 'corner') return;
     if (drag.kind === 'cells') {
       // `extendTo` extends the range of the active cell: the added range of a modifier drag.
-      if (at.cell.row !== cur.focus.row || at.cell.col !== cur.focus.col)
+      if (at.cell.row !== cur.focus.row || at.cell.col !== cur.focus.col) {
         this.#host.extend(at.cell);
+        this.#double.follow(this.#host.current()?.selection);
+      }
       return;
     }
     const anchor = drag.kind === 'columns' ? cur.selection.anchor.col : cur.selection.anchor.row;
@@ -400,6 +417,7 @@ export class GridPointer {
     this.#tap = null;
     this.#drag = null;
     this.#resize.cancel();
+    this.#double.reset();
     this.#paint.forget();
   }
 

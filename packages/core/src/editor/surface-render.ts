@@ -195,7 +195,13 @@ export function paintWindow(els: SurfaceElements, layout: SheetLayout, p: Window
   });
   els.grid.style.left = `${box.headWidth}px`;
   els.grid.style.top = `${box.headHeight}px`;
-  els.grid.replaceChildren(canvas, accessibleGrid(doc, layout, p.labels));
+  // The first press selects the active cell (`x:selection/@activeCell`, `CT_Selection`,
+  // ECMA-376 Part 1, 18.3.1.78). Keep the canvas in the document during this repaint.
+  // Removing it can cancel the double-click. See `double-click-canvas.test.ts`.
+  const rows = accessibleGrid(doc, layout, p.labels);
+  const before = canvas.nextElementSibling;
+  if (before) before.replaceWith(rows);
+  else els.grid.replaceChildren(canvas, rows);
   drawHeadings(els, layout, box, p.selection, p.headings);
   drawSelection(els, box, p.map, p.selection, p.active, p.pending);
 }
@@ -257,14 +263,15 @@ export function bindSurface(cleanups: (() => void)[], els: SurfaceElements, s: S
   on(els.stage, 'pointermove', (e) => s.pointer.move(e));
   on(els.stage, 'pointercancel', (e) => s.pointer.cancel(e));
   // A double-click on a heading edge fits its columns or rows to their content, and a
-  // double-click on a cell edits it in place, as F2 does.
+  // double-click on a cell edits it in place, as F2 does, unless one of its presses extended the
+  // selection or pressed another cell (`double-press.ts`).
   on(els.stage, 'dblclick', (e) => {
     if (e.target === s.input()) return;
     if (s.pointer.fit(e)) {
       e.preventDefault();
       return;
     }
-    if (s.pointer.hit(e)?.kind !== 'cells') return;
+    if (!s.pointer.editsCell()) return;
     e.preventDefault();
     s.beginEdit(undefined, 'edit');
   });

@@ -355,9 +355,10 @@ describe('a double press, a closed surface, and a sheet without a part', () => {
   test('a double press on a cell edits it in place', async () => {
     const { viewer, host, input, W } = await mount(sheet());
     const stage = host.querySelector('.xlsx-stage') as HTMLElement;
-    stage.dispatchEvent(
-      new W.MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: 60, clientY: 30 })
-    );
+    const at = { bubbles: true, cancelable: true, clientX: 60, clientY: 30 };
+    for (const type of ['pointerdown', 'pointerup', 'pointerdown', 'pointerup'])
+      stage.dispatchEvent(new W.PointerEvent(type, { ...at, button: 0, pointerId: 1 }));
+    stage.dispatchEvent(new W.MouseEvent('dblclick', at));
     expect(viewer.snapshot().editing).toBe(true);
     expect(input.value).toBe(content(viewer)!);
   });

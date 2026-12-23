@@ -17,7 +17,7 @@ const pkg = (path: string): string => join(ROOT, 'packages', path);
 /** The port of each adapter's page. Port 5332 stays free for a later page. */
 export const PORTS: Readonly<Record<RouteAdapter, number>> = { react: 5330, vue: 5331 };
 
-function config(adapter: RouteAdapter): UserConfig {
+function config(adapter: RouteAdapter, port: number): UserConfig {
   // The pages name the Vue adapter and the stylesheets by virtual IDs
   // (`page/virtual-modules.d.ts`), so the root type check never compiles the adapter's Vue TSX
   // and needs no stylesheet declaration.
@@ -70,7 +70,7 @@ function config(adapter: RouteAdapter): UserConfig {
     ...(adapter === 'vue' ? { oxc: { jsx: { runtime: 'automatic', importSource: 'vue' } } } : {}),
     server: {
       host: '127.0.0.1',
-      port: PORTS[adapter],
+      port,
       strictPort: true,
       fs: { allow: [ROOT] },
       hmr: false,
@@ -84,10 +84,12 @@ function config(adapter: RouteAdapter): UserConfig {
 /**
  * Starts the page server of one adapter. The caller closes it. When the listen fails, for
  * example on an occupied port, the server is closed before the rejection (`listenOrClose`).
+ * `port` lets a run of one owner use another free port than the shared one of the adapter.
  */
 export async function startPageServer(
-  adapter: RouteAdapter
+  adapter: RouteAdapter,
+  port = PORTS[adapter]
 ): Promise<{ url: string; server: ViteDevServer }> {
-  const server = await listenOrClose(await createServer(config(adapter)));
-  return { url: `http://127.0.0.1:${PORTS[adapter]}/${adapter}.html`, server };
+  const server = await listenOrClose(await createServer(config(adapter, port)));
+  return { url: `http://127.0.0.1:${port}/${adapter}.html`, server };
 }

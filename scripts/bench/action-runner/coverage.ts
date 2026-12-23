@@ -145,6 +145,11 @@ export async function inspectReads(root: string, options: Options) {
     const formatChecks = await formatDialog(head, browser);
     evidence.push(...formatChecks.records);
     errors.push(...formatChecks.errors);
+    // A double-click on the grid runs in a browser too, on the same page servers, one at a time.
+    const { runChecks: doubleClick } = await import('../action-owners/grid-double-click/index.ts');
+    const doubleClickChecks = await doubleClick(head, browser);
+    evidence.push(...doubleClickChecks.records);
+    errors.push(...doubleClickChecks.errors);
     const { runChecks: saveKeys } = await import('../action-owners/save-keys/index.ts');
     const keyChecks = await saveKeys(head, browser);
     evidence.push(...keyChecks.records);

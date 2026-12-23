@@ -134,6 +134,7 @@ test('closing a suspended generator or cancelling before publication leaves the 
     else if (stop === 'cancel') {
       c.abort();
       expect(finish(pending)).toEqual({ ok: false, code: 'cancelled' });
+      expect(b.ledger.status().last?.end).toBe('cancelled');
     } else {
       b.engine.dispose();
       expect(finish(pending)).toEqual({ ok: false, code: 'revision-mismatch' });
@@ -291,7 +292,7 @@ test('every volatile read uses one UTC instant and the selected workbook epoch',
     }
   }
 });
-test('unsupported precision is refused before a run and iteration never publishes a guess', () => {
+test('an unverified displayed value, an unclear setting and iteration never publish a guess', () => {
   for (const [attr, code] of [
     ['fullPrecision="0"', 'precision-unverified'],
     ['iterate="invalid"', 'settings-conflict'],
@@ -299,6 +300,7 @@ test('unsupported precision is refused before a run and iteration never publishe
     const b = book(workbook(attr, ['1+2']));
     expect(b.run()).toEqual({ ok: false, code });
     expect(b.ledger.published()).toBeNull();
+    expect(b.ledger.cell('Inputs', 0, 0)).toEqual({ state: 'stored' });
   }
   for (const iterate of [false, true]) {
     const b = book(workbook('iterate="' + Number(iterate) + '"', ['B1', 'A1', '1+2']));

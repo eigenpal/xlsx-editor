@@ -113,6 +113,7 @@ export function* effects(
     | Extract<HistoryOp, { op: 'insertRows' | 'deleteRows' | 'insertColumns' | 'deleteColumns' }>
     | undefined;
   let sheetOps = 0;
+  let resized = false;
   let positions = 0;
   const delta: Touched = {
     sheets: new Map(),
@@ -216,6 +217,7 @@ export function* effects(
           break;
         }
         case 'setColumnWidths':
+          resized = true;
           for (const { column } of op.columns) {
             yield undefined;
             if (delta.formats.length >= MAX_CHANGED_POSITIONS) return null;
@@ -223,12 +225,15 @@ export function* effects(
           }
           break;
         case 'setColumnWidth':
+          resized = true;
           delta.formats.push(columnArea(sheet.sheet, op.first - 1, op.last - 1));
           break;
         case 'setRowHeight':
+          resized = true;
           delta.visibility.push(rowArea(sheet.sheet, op.first - 1, op.last - 1));
           break;
         case 'setFittedRowHeights':
+          resized = true;
           for (const { row } of op.rows) {
             yield undefined;
             if (delta.visibility.length >= MAX_CHANGED_POSITIONS) return null;
@@ -273,15 +278,17 @@ export function* effects(
     if (names.length !== changed.length || names.some((n, i) => n !== changed[i])) return null;
   }
   if (yield* canResolveStyle(old, current)) delta.stylesRestored = true;
-  // With fullPrecision off, a displayed number format can change
-  // numeric inputs (x:calcPr, CT_CalcPr, ECMA-376 Part 1, 18.2.2).
-  const displayedPrecision =
-    (delta.stylesRestored || delta.formats.length > 0) &&
-    markupCandidates(xmlPartOf(target.pkg, target.book.mainPart)?.root, 'calcPr').some(
-      (el) =>
-        attr(el, 'fullPrecision') !== undefined && xsdBoolean(attr(el, 'fullPrecision')) !== true
-    );
-  if (displayedPrecision && delta.stylesRestored) return null;
+  // With fullPrecision off, a displayed number format can change numeric inputs (x:calcPr,
+  // CT_CalcPr, ECMA-376 Part 1, 18.2.2). A new size can also hide the digits of an input or show
+  // them again (displayed-facts.ts), so no earlier proof of the workbook stays.
+  const displayedPrecision = markupCandidates(
+    xmlPartOf(target.pkg, target.book.mainPart)?.root,
+    'calcPr'
+  ).some(
+    (el) =>
+      attr(el, 'fullPrecision') !== undefined && xsdBoolean(attr(el, 'fullPrecision')) !== true
+  );
+  if (displayedPrecision && (delta.stylesRestored || resized)) return null;
   if (!advanceNames(old, current, stringsChanged)) return null;
   for (const { ordinal } of old.sheets) {
     yield undefined;
@@ -405,8 +412,10 @@ export function* effects(
         if (
           was !== now &&
           (attr(was, 'hidden') !== attr(now, 'hidden') || attr(was, 'ht') !== attr(now, 'ht'))
-        )
+        ) {
+          if (displayedPrecision) return null;
           delta.visibility.push(rowArea(sheet.sheet, row));
+        }
       }
       if (attr(previous.cells.get(key)?.el, 's') !== attr(next.cells.get(key)?.el, 's')) {
         // A refresh-only position is already covered by its format

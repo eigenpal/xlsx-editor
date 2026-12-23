@@ -198,6 +198,7 @@ export class WriterCalculation {
     const { ticket } = pin;
     let candidate: Candidate | undefined;
     let result: ResultGeneration | undefined;
+    let unverified = false;
     try {
       budget.check();
       const requestPlan = prepareCalculation(
@@ -290,11 +291,15 @@ export class WriterCalculation {
       return (this.#last = { ok: true, result, diagnostic, run, counts });
     } catch (error) {
       if (!this.#live(view)) return refuse('revision-mismatch');
+      unverified = error instanceof GraphStopped && error.reason === 'precision-unverified';
       throw error;
     } finally {
       if (!result) {
         if (candidate) this.#engine.cancel(candidate);
-        this.ledger.end(ticket, this.#live(view) ? 'cancelled' : 'superseded');
+        // Nobody cancelled a run that found no verified displayed value (x:calcPr/@fullPrecision,
+        // CT_CalcPr, 18.2.2). Its cells keep the states from before the run.
+        const end = unverified ? 'withdrawn' : 'cancelled';
+        this.ledger.end(ticket, this.#live(view) ? end : 'superseded');
       }
       this.#busy = false;
     }

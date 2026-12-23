@@ -24,6 +24,10 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // - `end` records a cancelled, superseded, timed out or lost run. Its invalidations stay pending.
 //   A cancelled, timed out or lost run is never retried on its own. An end clears only the request
 //   that the run took: a request made after `begin` stays for the next run.
+// - A `withdrawn` run found that it cannot calculate the workbook: no user cancelled it. It leaves
+//   the last recorded end, so each cell keeps its state. Over a current generation it is recorded
+//   as `rejected`: a save must not take a partial generation as the result of the revision.
+//   `counters` counts it as rejected.
 // - A current generation with missing results (not reached, blocked or unavailable) leaves work:
 //   an explicit request runs again. So does a generation whose scan stopped at `maxScan`: it
 //   cannot prove that no result is missing. Unsupported results are final and are never asked
@@ -118,7 +122,11 @@ export interface ResultLedger {
     ticket: RunTicket,
     maxFormulas?: number
   ): { readonly ok: true; readonly generation: ResultGeneration } | LedgerRefusal;
-  end(ticket: RunTicket, end: Exclude<RunEnd, 'lease-lost'>): { readonly ok: true } | LedgerRefusal;
+  /** End a run without publication. `withdrawn`: the run itself refused the calculation. */
+  end(
+    ticket: RunTicket,
+    end: Exclude<RunEnd, 'lease-lost'> | 'withdrawn'
+  ): { readonly ok: true } | LedgerRefusal;
   /**
    * A new lease token. `held`: this worker holds it, and its running run can no longer publish.
    * Not held: another worker holds the lease, and the ledger closes.
@@ -254,14 +262,16 @@ function makeLedger(
     g !== null && g.identity.revision === committed.revision && g.snapshot === committed.snapshot;
 
   /** End the running run; `request` stays for a superseded or fenced run. */
-  function finish(end: LastRun['end']): void {
+  function finish(reason: LastRun['end'] | 'withdrawn'): void {
     const run = running!;
     running = null;
-    last = Object.freeze({
-      runId: run.ticket.identity.runId,
-      revision: run.ticket.identity.revision,
-      end,
-    });
+    const end = reason === 'withdrawn' ? 'rejected' : reason;
+    if (reason !== 'withdrawn' || isCurrent(published))
+      last = Object.freeze({
+        runId: run.ticket.identity.runId,
+        revision: run.ticket.identity.revision,
+        end,
+      });
     if (end === 'superseded' || end === 'lease-lost') c.superseded += 1;
     else if (end === 'cancelled') c.cancelled += 1;
     else if (end === 'timeout' || end === 'worker-lost') c.failed += 1;
@@ -588,7 +598,13 @@ function makeLedger(
       if (!tickets.has(ticket)) return refuse('unknown-run');
       if (!running || running.ticket !== ticket) return refuse('run-ended');
       if (staging) return refuse('busy');
-      if (end !== 'superseded' && end !== 'cancelled' && end !== 'timeout' && end !== 'worker-lost')
+      if (
+        end !== 'superseded' &&
+        end !== 'cancelled' &&
+        end !== 'timeout' &&
+        end !== 'worker-lost' &&
+        end !== 'withdrawn'
+      )
         return refuse('bad-argument');
       finish(end);
       return { ok: true };

@@ -75,6 +75,46 @@ The server SHALL honor calculation mode, save policy, precision, iteration and a
 - **WHEN** a calculation includes volatile formulas
 - **THEN** the server includes their affected readers and uses one consistent time for that run
 
+#### Scenario: Displayed precision
+
+- **GIVEN** `fullPrecision` is false and two inputs of 10.005 show two decimal places
+- **WHEN** a formula with the same format adds them
+- **THEN** its calculated and saved value is 20.02 and both stored inputs remain 10.005
+- **AND** a change of an input number format recalculates the readers of that input
+
+#### Scenario: Displayed value without evidence
+
+- **WHEN** `fullPrecision` is false and a formula needs a displayed value outside the verified formats
+- **THEN** the server refuses the run with `precision-unverified` and publishes no result
+- **AND** no result of that run is current, and a saved copy keeps each stored result
+- **AND** the run is not recorded as a cancellation, and each cell keeps its state from before the run unless a partial result is current
+
+#### Scenario: Displayed zero without a digit
+
+- **GIVEN** `fullPrecision` is false and a number is zero or rounds to zero in a section with no `0` placeholder, such as `#,###` or `#;-#;"-"` for -0.4
+- **WHEN** a formula reads that number or gives it as its result
+- **THEN** the server refuses the run with `precision-unverified` and publishes no result
+- **AND** the same number in a section with a `0` placeholder, such as `#,##0`, is zero
+
+#### Scenario: Displayed value without proven space
+
+- **WHEN** `fullPrecision` is false and a formula needs a number whose cell is hidden or has no proven space for its digits
+- **THEN** the server refuses the run with `precision-unverified`
+- **AND** a new column width or row height calculates the workbook again
+
+#### Scenario: Bounded reads for displayed precision
+
+- **WHEN** a calculation at displayed precision reads a large list of styles or rules
+- **THEN** the read uses the budget of the run, yields and stops on cancellation
+- **AND** a later edit of a value does not read an unchanged list again
+
+#### Scenario: Large content in a shared style entry
+
+- **GIVEN** many cell formats name one font, fill or border
+- **WHEN** a calculation at displayed precision finds content in that entry above the size limit
+- **THEN** the server stops the run with `work-limit` before it resolves a cell format, and publishes no result
+- **AND** a later run checks that entry again
+
 ### Requirement: Formula entry and calculation coverage
 
 The editor SHALL distinguish preservation, input syntax and calculation support. The writer SHALL recheck submitted formula text. A recognized name alone SHALL NOT authorize execution.

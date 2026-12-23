@@ -215,6 +215,11 @@ export async function inspectReads(root: string, options: Options) {
     const totalsChecks = await totals(head, browser);
     evidence.push(...totalsChecks.records);
     errors.push(...totalsChecks.errors);
+    // The number formats that a calculation at displayed precision reads: server checks only.
+    const { runChecks: precision } = await import('../action-owners/displayed-precision/index.ts');
+    const precisionChecks = await precision(head, browser);
+    evidence.push(...precisionChecks.records);
+    errors.push(...precisionChecks.errors);
   }
   if (browser) {
     const { browserEvidence } = await import('./browser-evidence.ts');

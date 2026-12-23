@@ -218,10 +218,15 @@ export function calculationFailureOfRefusal(code: CalculationRefusalCode): Calcu
 
 /** The failure code of a graph stop. Each exhausted resource is `work-limit`. */
 export function calculationFailureOfStop(reason: GraphFailure): CalculationFailureCode {
-  if (reason === 'cancelled' || reason === 'unstable-reads' || reason === 'invalid-source') {
-    return reason;
+  switch (reason) {
+    case 'cancelled':
+    case 'unstable-reads':
+    case 'invalid-source':
+    case 'precision-unverified':
+      return reason;
+    default:
+      return 'work-limit';
   }
-  return 'work-limit';
 }
 
 // ---- Helpers ------------------------------------------------------------------------------------

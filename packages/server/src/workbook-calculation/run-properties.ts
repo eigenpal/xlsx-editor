@@ -17,30 +17,39 @@ import {
 } from '../workbook-source/snapshot';
 import { calcSettings } from '../workbook-results/calc-settings';
 
-export function runProperties(snapshot: WorkbookSnapshot, utcMillis: number) {
+/** A boolean of x:workbookPr or x:calcPr, or undefined when it has no single value. */
+export function calculationFlag(
+  snapshot: WorkbookSnapshot,
+  owner: 'workbookPr' | 'calcPr',
+  name: string,
+  fallback: boolean
+): boolean | undefined {
   const state = snapshotState(snapshot);
-  if (!state || !Number.isFinite(utcMillis)) return { ok: false, code: 'invalid-source' } as const;
+  if (!state) return undefined;
   const root = xmlPartOf(state.pkg, state.book.mainPart)?.root;
   // A choice can carry settings that a fallback omits (ECMA-376 Part 3,
   // 7.5 and 9.3). The absence of a second element does not establish a
   // common date base or calculation mode. Require unambiguous placement
   // of x:workbookPr and x:calcPr (CT_WorkbookPr, 18.2.28 and CT_CalcPr, 18.2.2).
   const direct = new Set(root?.children);
-  function property(owner: 'workbookPr' | 'calcPr', name: string, fallback: boolean) {
-    const values = new Set<boolean | undefined>();
-    for (const element of markupCandidates(root, owner)) {
-      if (!direct.has(element)) return undefined;
-      const raw = attr(element, name);
-      values.add(raw === undefined ? fallback : (xsdBoolean(raw) ?? undefined));
-    }
-    return values.size === 0 ? fallback : values.size === 1 ? [...values][0] : undefined;
+  const values = new Set<boolean | undefined>();
+  for (const element of markupCandidates(root, owner)) {
+    if (!direct.has(element)) return undefined;
+    const raw = attr(element, name);
+    values.add(raw === undefined ? fallback : (xsdBoolean(raw) ?? undefined));
   }
+  return values.size === 0 ? fallback : values.size === 1 ? [...values][0] : undefined;
+}
+
+export function runProperties(snapshot: WorkbookSnapshot, utcMillis: number) {
+  if (!snapshotState(snapshot) || !Number.isFinite(utcMillis))
+    return { ok: false, code: 'invalid-source' } as const;
   // x:calcPr (CT_CalcPr, 18.2.2). Keep a circular component unverified
   // if the workbook requests iteration. Never substitute full precision
-  // for calculation at displayed precision.
-  const precision = property('calcPr', 'fullPrecision', true);
-  const iterate = property('calcPr', 'iterate', false);
-  const date1904 = property('workbookPr', 'date1904', false);
+  // for calculation at displayed precision (displayed-precision.ts).
+  const precision = calculationFlag(snapshot, 'calcPr', 'fullPrecision', true);
+  const iterate = calculationFlag(snapshot, 'calcPr', 'iterate', false);
+  const date1904 = calculationFlag(snapshot, 'workbookPr', 'date1904', false);
   if (
     date1904 === undefined ||
     iterate === undefined ||
@@ -48,7 +57,6 @@ export function runProperties(snapshot: WorkbookSnapshot, utcMillis: number) {
     calcSettings(snapshot)?.conflicting
   )
     return { ok: false, code: 'settings-conflict' } as const;
-  if (!precision) return { ok: false, code: 'precision-unverified' } as const;
   // The writer accepts Transitional workbooks. Part 4, 15.3.4
   // replaces the base dates and bounds in Part 1, 18.17.4.1.
   // The 1900 system reserves serial 60 for the extra February day

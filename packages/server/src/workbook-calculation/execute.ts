@@ -154,7 +154,14 @@ export function* execute(
         const cycle = step.kind === 'cycle';
         if (!cycle || binding.selective) {
           const { result, trace } = evaluate(id, results, order.required);
-          if (!cycle) results.set(id, result);
+          // With `fullPrecision` off, the displayed value is the result (CT_CalcPr, 18.2.2).
+          if (!cycle)
+            results.set(
+              id,
+              inputs.displayed && result.kind !== 'unsupported'
+                ? inputs.displayed(binding.ref, result)
+                : result
+            );
           if (binding.selective) {
             const last = observed.get(id) ?? binding.inputs;
             // Reading a longer prefix is progress. A new unresolved input

@@ -77,13 +77,15 @@ export const CUSTOMIZATION_FEATURES: readonly SupportFeature[] = [
     category: 'viewer',
     status: 'supported',
     notes:
-      'File, Edit, View, Insert, and Format above the toolbar. Each packaged row is a chrome slot with the state of `toolbarCommandState`. A host hides or replaces a row by slot, adds rows, groups, submenus, and menus, and sets `preset={false}`. The bar follows the WAI-ARIA menubar pattern and moves the menus that do not fit into a "More menus" menu. Paste needs a clipboard that the browser lets a page read. Merge cells is disabled when cells other than the top-left cell hold values.',
+      'File, Edit, View, Insert, and Format above the toolbar. Each packaged row is a chrome slot with the state of `toolbarCommandState`. A host hides or replaces a row by slot, adds rows, groups, submenus, and menus, and sets `preset={false}`. The bar follows the WAI-ARIA menubar pattern and moves the menus that do not fit into a "More menus" menu. A submenu opens on mouse hover or on a press. The first press after hover keeps it open, and the next press closes it. A tap opens it, and the next tap closes it. A menu shows one submenu at a time. In a narrow window, a submenu opens above or below its row and does not cover it. When the pointer leaves a submenu that holds the keyboard, the submenu closes and the focus moves to its row. Paste needs a clipboard that the browser lets a page read. Merge cells is disabled when cells other than the top-left cell hold values.',
     docsLink: '/docs/customization/menus',
     evidence: {
       tests: [
         `${CORE}/editor/__tests__/menu-bar.test.ts`,
         'packages/react/src/__tests__/menu.test.tsx',
+        'packages/react/src/__tests__/submenu.test.tsx',
         'packages/vue/test/menu.test.ts',
+        'packages/vue/test/submenu.test.ts',
       ],
     },
   },

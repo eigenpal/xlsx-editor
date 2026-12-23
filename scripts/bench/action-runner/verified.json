@@ -32555,6 +32555,1176 @@
     },
     {
       "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/menu-placement.ts#placeMenuPanel:adapter.addEventListener:1"
+      },
+      "fingerprint": "2474e3972130e531961b18e00e9017d7aac34f5f9feb6c4e6e022b509e4dd199",
+      "check": "submenu.core.resize.active.follows",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "e9c57c196cd03bad38eb0b092d5e4f6f288525f38a8a745bf36f124df0333188",
+      "expected": "v-c8c17b9b395f84ef0809df146da6da744a5edd3d",
+      "actual": "v-c8c17b9b395f84ef0809df146da6da744a5edd3d"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/menu-placement.ts#placeMenuPanel:adapter.addEventListener:1"
+      },
+      "fingerprint": "2474e3972130e531961b18e00e9017d7aac34f5f9feb6c4e6e022b509e4dd199",
+      "check": "submenu.core.resize.active.replaced",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "2b7fecaf0d92875759becd135eeb70ecb670da1c31efb04b1d3c4beb01ad1061",
+      "expected": "v-5d736299f7d3395e5e740b2e05274919dbf18917",
+      "actual": "v-5d736299f7d3395e5e740b2e05274919dbf18917"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/menu-placement.ts#placeMenuPanel:adapter.addEventListener:1"
+      },
+      "fingerprint": "2474e3972130e531961b18e00e9017d7aac34f5f9feb6c4e6e022b509e4dd199",
+      "check": "submenu.core.resize.inactive.hidden",
+      "adapter": "core",
+      "state": "inactive",
+      "inputDigest": "f3b08f25fd4fe8c94d5b0875c7f659be84928fe76a03085bf5955329d81e9268",
+      "expected": "v-8033755f83cb01f9489bd469809e0918e171c541",
+      "actual": "v-8033755f83cb01f9489bd469809e0918e171c541"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/menu-placement.ts#placeMenuPanel:adapter.addEventListener:1"
+      },
+      "fingerprint": "2474e3972130e531961b18e00e9017d7aac34f5f9feb6c4e6e022b509e4dd199",
+      "check": "submenu.core.resize.reopened.again",
+      "adapter": "core",
+      "state": "reopened",
+      "inputDigest": "f027fd4a40c920b03364b8b801d48511f60d2e1458d386dd67f25eb1f9d5e94b",
+      "expected": "v-d4f8bb828e7b49fcd4d45b937294b9d2aaffe490",
+      "actual": "v-d4f8bb828e7b49fcd4d45b937294b9d2aaffe490"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/menu-placement.ts#placeMenuPanel:adapter.addEventListener:1"
+      },
+      "fingerprint": "2474e3972130e531961b18e00e9017d7aac34f5f9feb6c4e6e022b509e4dd199",
+      "check": "submenu.core.resize.disposed.stopped",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "0f4538858f46957dadf410bd2152d0fdf28240a492fca87ef057620a693704bc",
+      "expected": "v-ad533ade26ab633478644f6b1df14bb1a5b97361",
+      "actual": "v-ad533ade26ab633478644f6b1df14bb1a5b97361"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/menu-placement.ts#placeMenuPanel:adapter.addEventListener:1"
+      },
+      "fingerprint": "2474e3972130e531961b18e00e9017d7aac34f5f9feb6c4e6e022b509e4dd199",
+      "check": "submenu.core.resize.disposed.nested",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "9fda1ce9bd09e90effff1a4bf98fae221898e3af34783698846cbde7e6f48fda",
+      "expected": "v-6cee4c400b61a98d8ef1632cdceafb4c4becf24e",
+      "actual": "v-6cee4c400b61a98d8ef1632cdceafb4c4becf24e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/menu-placement.ts#placeMenuPanel:adapter.addEventListener:2"
+      },
+      "fingerprint": "2474e3972130e531961b18e00e9017d7aac34f5f9feb6c4e6e022b509e4dd199",
+      "check": "submenu.core.scroll.active.follows",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "65424fc0e45bc5807dade916a8f50a8e072ac5dfcfa678729cdb8d37f1fd4784",
+      "expected": "v-c8c17b9b395f84ef0809df146da6da744a5edd3d",
+      "actual": "v-c8c17b9b395f84ef0809df146da6da744a5edd3d"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/menu-placement.ts#placeMenuPanel:adapter.addEventListener:2"
+      },
+      "fingerprint": "2474e3972130e531961b18e00e9017d7aac34f5f9feb6c4e6e022b509e4dd199",
+      "check": "submenu.core.scroll.active.replaced",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "abdd316876ab4fe10047a447bb2a67dddf4a39b772d7be912f142b8c9be42c3e",
+      "expected": "v-5d736299f7d3395e5e740b2e05274919dbf18917",
+      "actual": "v-5d736299f7d3395e5e740b2e05274919dbf18917"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/menu-placement.ts#placeMenuPanel:adapter.addEventListener:2"
+      },
+      "fingerprint": "2474e3972130e531961b18e00e9017d7aac34f5f9feb6c4e6e022b509e4dd199",
+      "check": "submenu.core.scroll.inactive.hidden",
+      "adapter": "core",
+      "state": "inactive",
+      "inputDigest": "05683b699e7f8bf199f28c4268394742e4f3162c1aacaa1e4a6d5222b1cbdd57",
+      "expected": "v-8033755f83cb01f9489bd469809e0918e171c541",
+      "actual": "v-8033755f83cb01f9489bd469809e0918e171c541"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/menu-placement.ts#placeMenuPanel:adapter.addEventListener:2"
+      },
+      "fingerprint": "2474e3972130e531961b18e00e9017d7aac34f5f9feb6c4e6e022b509e4dd199",
+      "check": "submenu.core.scroll.reopened.again",
+      "adapter": "core",
+      "state": "reopened",
+      "inputDigest": "d399f4817494afd3778c99ff820d04cdc8c6d534100a1e927eb2640943540643",
+      "expected": "v-d4f8bb828e7b49fcd4d45b937294b9d2aaffe490",
+      "actual": "v-d4f8bb828e7b49fcd4d45b937294b9d2aaffe490"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/menu-placement.ts#placeMenuPanel:adapter.addEventListener:2"
+      },
+      "fingerprint": "2474e3972130e531961b18e00e9017d7aac34f5f9feb6c4e6e022b509e4dd199",
+      "check": "submenu.core.scroll.disposed.stopped",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "78608ef95ae811ace27cd39e83d9283d940781fbffe77fc58e0ccef2f60e6d67",
+      "expected": "v-ad533ade26ab633478644f6b1df14bb1a5b97361",
+      "actual": "v-ad533ade26ab633478644f6b1df14bb1a5b97361"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/menu-placement.ts#placeMenuPanel:adapter.addEventListener:2"
+      },
+      "fingerprint": "2474e3972130e531961b18e00e9017d7aac34f5f9feb6c4e6e022b509e4dd199",
+      "check": "submenu.core.scroll.disposed.nested",
+      "adapter": "core",
+      "state": "disposed",
+      "inputDigest": "fb86a8d404ad3f78966735c8a053d62e44e07a50d1a5dfdb87c76414510d10df",
+      "expected": "v-6cee4c400b61a98d8ef1632cdceafb4c4becf24e",
+      "actual": "v-6cee4c400b61a98d8ef1632cdceafb4c4becf24e"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/XlsxEditorMenuSubmenu:click@button.xlsx-menu-row>inline"
+      },
+      "fingerprint": "62cd3df6ccf2ebb0099fd1fecc7c42b1f51f1bb7b51b6ae8900adb7ac6a7e1b9",
+      "check": "submenu.react.press.editable.after-hover",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "c13a11321df9924f6a1368e226ed9abcef068942e694784f70bb57579e53f96d",
+      "expected": "v-c90c3a9b7f7b70079b6f364d6b2edfdb46570e64",
+      "actual": "v-c90c3a9b7f7b70079b6f364d6b2edfdb46570e64"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/XlsxEditorMenuSubmenu:click@button.xlsx-menu-row>inline"
+      },
+      "fingerprint": "62cd3df6ccf2ebb0099fd1fecc7c42b1f51f1bb7b51b6ae8900adb7ac6a7e1b9",
+      "check": "submenu.react.press.editable.tap",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "249a60f924e1a8b6e0da29a8a4daae2c63f874214e232d84b91a394b0b5d34a6",
+      "expected": "v-2b45ba97a9d0e5ec50839ab80ecb77f27a0b9300",
+      "actual": "v-2b45ba97a9d0e5ec50839ab80ecb77f27a0b9300"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/XlsxEditorMenuSubmenu:click@button.xlsx-menu-row>inline"
+      },
+      "fingerprint": "62cd3df6ccf2ebb0099fd1fecc7c42b1f51f1bb7b51b6ae8900adb7ac6a7e1b9",
+      "check": "submenu.react.press.editable.closes-on-focus",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "d72b58900d8153ca9cd86b57c96b8028f2e271604e0be87c9c6c7e4a02d65e8e",
+      "expected": "v-e7d1496f19f31856ad726c7c8242543745e07763",
+      "actual": "v-e7d1496f19f31856ad726c7c8242543745e07763"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/XlsxEditorMenuSubmenu:click@button.xlsx-menu-row>inline"
+      },
+      "fingerprint": "62cd3df6ccf2ebb0099fd1fecc7c42b1f51f1bb7b51b6ae8900adb7ac6a7e1b9",
+      "check": "submenu.react.press.read-only.after-hover-view",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "6538316f65151d6551a609013f7ec552693599d3c61c14ffd35a7a0e71cb1aa0",
+      "expected": "v-3299640c62d0b68d6f7bf77c88292d38240cfb39",
+      "actual": "v-3299640c62d0b68d6f7bf77c88292d38240cfb39"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/XlsxEditorMenuSubmenu:click@button.xlsx-menu-row>inline"
+      },
+      "fingerprint": "62cd3df6ccf2ebb0099fd1fecc7c42b1f51f1bb7b51b6ae8900adb7ac6a7e1b9",
+      "check": "submenu.react.press.read-only.refused",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "16ba15dd280becfc44e3875a24aba75bd4084eac7571e69b8ea8769a347ff72a",
+      "expected": "v-2e80e65947a80200905c66c2490379d74506e3f5",
+      "actual": "v-2e80e65947a80200905c66c2490379d74506e3f5"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/XlsxEditorMenuSubmenu:pointerenter@div>inline"
+      },
+      "fingerprint": "415249fa54c4d9e6e9f606fd2d66e94df9a663872fb7222716e512fbbe818448",
+      "check": "submenu.react.enter.editable.opens",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "93a5074069e0b1a77d0801d4abc924170c7186362524ce15fd01b6357a9401b1",
+      "expected": "v-4f0e1776af438e5a000789411dd2c6338796ddc8",
+      "actual": "v-4f0e1776af438e5a000789411dd2c6338796ddc8"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/XlsxEditorMenuSubmenu:pointerenter@div>inline"
+      },
+      "fingerprint": "415249fa54c4d9e6e9f606fd2d66e94df9a663872fb7222716e512fbbe818448",
+      "check": "submenu.react.enter.editable.mouse-only",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "db02117e88e72686c9e9ef2127a8f301ceaefef9684faeab743e5766db909b7c",
+      "expected": "v-0b0a3e4246de0650fe517a564d982db6da144eec",
+      "actual": "v-0b0a3e4246de0650fe517a564d982db6da144eec"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/XlsxEditorMenuSubmenu:pointerenter@div>inline"
+      },
+      "fingerprint": "415249fa54c4d9e6e9f606fd2d66e94df9a663872fb7222716e512fbbe818448",
+      "check": "submenu.react.enter.read-only.opens-view",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "c447d7a446398cf86bf7b2ec2704c8bd3a7f817a36f2cd81d19396ac187fc384",
+      "expected": "v-181d3614d1efa3e97249c926a3766160172627e8",
+      "actual": "v-181d3614d1efa3e97249c926a3766160172627e8"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/XlsxEditorMenuSubmenu:pointerenter@div>inline"
+      },
+      "fingerprint": "415249fa54c4d9e6e9f606fd2d66e94df9a663872fb7222716e512fbbe818448",
+      "check": "submenu.react.enter.read-only.refused",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "4a10f248df0620d80e4bed1b6e8a5264ac3ee1820e8fb808b97559aceb2c1d9f",
+      "expected": "v-1233f101d91a5942e4369cc0265d06861a4230ee",
+      "actual": "v-1233f101d91a5942e4369cc0265d06861a4230ee"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/XlsxEditorMenuSubmenu:pointerleave@div>inline"
+      },
+      "fingerprint": "0ed624007c5fa7416e8219612753176646ec30feb594696ca1df69a52afc9fc0",
+      "check": "submenu.react.leave.editable.focus-to-grid",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "76c7074b5f20b5f7e144064bca6f26ef2ce9e910ab27df5594a5eb43b3c311b4",
+      "expected": "v-7aa5a2ccc8f454c2f100066ce3c3aa69bc04c27a",
+      "actual": "v-7aa5a2ccc8f454c2f100066ce3c3aa69bc04c27a"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/XlsxEditorMenuSubmenu:pointerleave@div>inline"
+      },
+      "fingerprint": "0ed624007c5fa7416e8219612753176646ec30feb594696ca1df69a52afc9fc0",
+      "check": "submenu.react.leave.editable.focus-to-draft",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "6cc4f4fb336497f7baa0a56cf9e32bfe43c204a9be7465b13c96706b30206967",
+      "expected": "v-2b5d5e193119a7110df9f6aea51a7f588e483f77",
+      "actual": "v-2b5d5e193119a7110df9f6aea51a7f588e483f77"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/XlsxEditorMenuSubmenu:pointerleave@div>inline"
+      },
+      "fingerprint": "0ed624007c5fa7416e8219612753176646ec30feb594696ca1df69a52afc9fc0",
+      "check": "submenu.react.leave.editable.mouse-only",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "37bba8d6a5fd1bdf880e3d1891f8333fe677f8d33d5162e8d5082f2159960a30",
+      "expected": "v-c5ca4a1ba760da163ec891252b6db6a91795733b",
+      "actual": "v-c5ca4a1ba760da163ec891252b6db6a91795733b"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:react/XlsxEditorMenuSubmenu:pointerleave@div>inline"
+      },
+      "fingerprint": "0ed624007c5fa7416e8219612753176646ec30feb594696ca1df69a52afc9fc0",
+      "check": "submenu.react.leave.read-only.focus-to-grid",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "ef9ac57e5825ddbf540609039be9110d890f54f9ae85123b6d5da6d960991230",
+      "expected": "v-751e6b30ff3cdedd4688ed0686e0235d0e1bfae4",
+      "actual": "v-751e6b30ff3cdedd4688ed0686e0235d0e1bfae4"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:react/XlsxEditorMenuSubmenu/onKeyDown:Enter>show(_)"
+      },
+      "fingerprint": "4af1bdf59b47d3f4f40e682fbb81092968a57586e110d69db93f8c8bdae8bf25",
+      "check": "submenu.react.enter.show.editable.opens",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "0e2fa57c46985e974199503157c5d2ca05f99c71c5147f487a15797700048d16",
+      "expected": "v-1403d02dbb5bab83346a6e9ed6d026428e039951",
+      "actual": "v-1403d02dbb5bab83346a6e9ed6d026428e039951"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:react/XlsxEditorMenuSubmenu/onKeyDown:Enter>show(_)"
+      },
+      "fingerprint": "4af1bdf59b47d3f4f40e682fbb81092968a57586e110d69db93f8c8bdae8bf25",
+      "check": "submenu.react.enter.show.editable.then-press",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "e8665ad0f320638b1594c5cc86996a1ac46fe86689d7c475b5c3993484d09df6",
+      "expected": "v-86d5913708cbd7397ba4482efb2d2781f0502470",
+      "actual": "v-86d5913708cbd7397ba4482efb2d2781f0502470"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:react/XlsxEditorMenuSubmenu/onKeyDown:Enter>show(_)"
+      },
+      "fingerprint": "4af1bdf59b47d3f4f40e682fbb81092968a57586e110d69db93f8c8bdae8bf25",
+      "check": "submenu.react.enter.show.read-only.opens-view",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "dd68a138efab089a5d6c854a644d99e1089269e273799ff5b9726302f47bc00f",
+      "expected": "v-2174c2d22c74d48251e55c3afafbcbd409386341",
+      "actual": "v-2174c2d22c74d48251e55c3afafbcbd409386341"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:react/XlsxEditorMenuSubmenu/onKeyDown:Enter>show(_)"
+      },
+      "fingerprint": "4af1bdf59b47d3f4f40e682fbb81092968a57586e110d69db93f8c8bdae8bf25",
+      "check": "submenu.react.enter.show.read-only.refused",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "0e982e70e9418a9f5333774a1af79fb65e6733689393db16ec64f95962f42d15",
+      "expected": "v-f600953085ecd945bc9b9b6a70616fed7574d1bd",
+      "actual": "v-f600953085ecd945bc9b9b6a70616fed7574d1bd"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:react/XlsxEditorMenuSubmenu/onKeyDown:Enter?expr&open>focusMenuPanelEdge(_,lit#a7937b64b8ca)"
+      },
+      "fingerprint": "ebddac62a54aeaaf21eb83f105b732030112a4d742fff6941a7fa9347db1e1fc",
+      "check": "submenu.react.enter.into.editable.enters",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "4b9eb5ad227e8c51a731657266b468b62c9e9653e14c812b1770fd83acf1c9d4",
+      "expected": "v-c15dcb09f9ea179ede77599f07b186cc3bbbf4b7",
+      "actual": "v-c15dcb09f9ea179ede77599f07b186cc3bbbf4b7"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:react/XlsxEditorMenuSubmenu/onKeyDown:Enter?expr&open>focusMenuPanelEdge(_,lit#a7937b64b8ca)"
+      },
+      "fingerprint": "ebddac62a54aeaaf21eb83f105b732030112a4d742fff6941a7fa9347db1e1fc",
+      "check": "submenu.react.enter.into.read-only.enters-view",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "794a5124d5be3609585c87c4f5bb665bc831d03fdcc7a51acf6224d3d5002111",
+      "expected": "v-5f3f8b31f9e5548d99fc31b9d58d5a6a360363bc",
+      "actual": "v-5f3f8b31f9e5548d99fc31b9d58d5a6a360363bc"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:react/XlsxEditorMenuSubmenu/onKeyDown:Space>show(_)"
+      },
+      "fingerprint": "305e27fe2380edf98d0a9531a1d592312a24274225704aa3df68d733ffb83192",
+      "check": "submenu.react.space.show.editable.opens",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "574e6642e073d114a9f6896465948f61f11ec30e12fc2a5e48e829c373e21ef9",
+      "expected": "v-1403d02dbb5bab83346a6e9ed6d026428e039951",
+      "actual": "v-1403d02dbb5bab83346a6e9ed6d026428e039951"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:react/XlsxEditorMenuSubmenu/onKeyDown:Space>show(_)"
+      },
+      "fingerprint": "305e27fe2380edf98d0a9531a1d592312a24274225704aa3df68d733ffb83192",
+      "check": "submenu.react.space.show.editable.then-press",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "8f5887a4721bdc81196a79d42937b66d5fabd548f2946f9b977912a4f777d47c",
+      "expected": "v-86d5913708cbd7397ba4482efb2d2781f0502470",
+      "actual": "v-86d5913708cbd7397ba4482efb2d2781f0502470"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:react/XlsxEditorMenuSubmenu/onKeyDown:Space>show(_)"
+      },
+      "fingerprint": "305e27fe2380edf98d0a9531a1d592312a24274225704aa3df68d733ffb83192",
+      "check": "submenu.react.space.show.read-only.opens-view",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "69344ed688b208e057bf1744e31b3eb657e6273f96d42673df76a5d669f32345",
+      "expected": "v-2174c2d22c74d48251e55c3afafbcbd409386341",
+      "actual": "v-2174c2d22c74d48251e55c3afafbcbd409386341"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:react/XlsxEditorMenuSubmenu/onKeyDown:Space>show(_)"
+      },
+      "fingerprint": "305e27fe2380edf98d0a9531a1d592312a24274225704aa3df68d733ffb83192",
+      "check": "submenu.react.space.show.read-only.refused",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "ae10ec5c83baf981dcd75c972c7d58c6315464efd5c9c191f5a4da01fa23456a",
+      "expected": "v-f600953085ecd945bc9b9b6a70616fed7574d1bd",
+      "actual": "v-f600953085ecd945bc9b9b6a70616fed7574d1bd"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:react/XlsxEditorMenuSubmenu/onKeyDown:Space?expr&open>focusMenuPanelEdge(_,lit#a7937b64b8ca)"
+      },
+      "fingerprint": "3d43dbfc4b00925b970fb6b9fb51f5f4f11c24460a7ab75b4950b9ac65a45b6b",
+      "check": "submenu.react.space.into.editable.enters",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "fa0ec1b73c8855029ab634de612c2b87e2f95422cba447686b787ec07f65479b",
+      "expected": "v-c15dcb09f9ea179ede77599f07b186cc3bbbf4b7",
+      "actual": "v-c15dcb09f9ea179ede77599f07b186cc3bbbf4b7"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:react/XlsxEditorMenuSubmenu/onKeyDown:Space?expr&open>focusMenuPanelEdge(_,lit#a7937b64b8ca)"
+      },
+      "fingerprint": "3d43dbfc4b00925b970fb6b9fb51f5f4f11c24460a7ab75b4950b9ac65a45b6b",
+      "check": "submenu.react.space.into.read-only.enters-view",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "85680a2ad26dd64b63652d3c1e118a3dcd3d919592c5a7329a3fb2a068675477",
+      "expected": "v-5f3f8b31f9e5548d99fc31b9d58d5a6a360363bc",
+      "actual": "v-5f3f8b31f9e5548d99fc31b9d58d5a6a360363bc"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/react/src/menu/parts.tsx#XlsxEditorMenuSubmenu/onKeyDown:unresolved-key-binding:2"
+      },
+      "fingerprint": "cc959c95c4c75b0551dd7dcb802fb763f8bfb5ed6a811057eae18a59dd995f51",
+      "check": "submenu.react.arrow.show.active.opens-ltr",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "8cd14dd3ba6de298e123e85c236eb41be3caaaf258815dc277a42212f56bd1af",
+      "expected": "v-1403d02dbb5bab83346a6e9ed6d026428e039951",
+      "actual": "v-1403d02dbb5bab83346a6e9ed6d026428e039951"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/react/src/menu/parts.tsx#XlsxEditorMenuSubmenu/onKeyDown:unresolved-key-binding:2"
+      },
+      "fingerprint": "cc959c95c4c75b0551dd7dcb802fb763f8bfb5ed6a811057eae18a59dd995f51",
+      "check": "submenu.react.arrow.show.active.then-press-ltr",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "0be4cd433b9cb95cfa8ac590d02ea34b181bbfbe9fe3b1347929a17862adcd7d",
+      "expected": "v-86d5913708cbd7397ba4482efb2d2781f0502470",
+      "actual": "v-86d5913708cbd7397ba4482efb2d2781f0502470"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/react/src/menu/parts.tsx#XlsxEditorMenuSubmenu/onKeyDown:unresolved-key-binding:2"
+      },
+      "fingerprint": "cc959c95c4c75b0551dd7dcb802fb763f8bfb5ed6a811057eae18a59dd995f51",
+      "check": "submenu.react.arrow.show.active.opens-view-ltr",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "b01cc7598e6b87514ac21f2781ea2c0ec562563252c80367ab1b3ba1ec038706",
+      "expected": "v-2174c2d22c74d48251e55c3afafbcbd409386341",
+      "actual": "v-2174c2d22c74d48251e55c3afafbcbd409386341"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/react/src/menu/parts.tsx#XlsxEditorMenuSubmenu/onKeyDown:unresolved-key-binding:2"
+      },
+      "fingerprint": "cc959c95c4c75b0551dd7dcb802fb763f8bfb5ed6a811057eae18a59dd995f51",
+      "check": "submenu.react.arrow.show.active.refused-ltr",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "5af28df421b571f3df0a92c70dcca657d2a9ba2e1a098673aac2339638004f42",
+      "expected": "v-f600953085ecd945bc9b9b6a70616fed7574d1bd",
+      "actual": "v-f600953085ecd945bc9b9b6a70616fed7574d1bd"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/react/src/menu/parts.tsx#XlsxEditorMenuSubmenu/onKeyDown:unresolved-key-binding:1"
+      },
+      "fingerprint": "611c19504ada0ddcaeddb6894c1761e96bd311dde8992a8d66c4cded55a41950",
+      "check": "submenu.react.arrow.into.active.enters-ltr",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "b0ebc4e02e187eacf1c72f596fccba82fdd4550669a6ed5638600c95ff039b36",
+      "expected": "v-c15dcb09f9ea179ede77599f07b186cc3bbbf4b7",
+      "actual": "v-c15dcb09f9ea179ede77599f07b186cc3bbbf4b7"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/react/src/menu/parts.tsx#XlsxEditorMenuSubmenu/onKeyDown:unresolved-key-binding:1"
+      },
+      "fingerprint": "611c19504ada0ddcaeddb6894c1761e96bd311dde8992a8d66c4cded55a41950",
+      "check": "submenu.react.arrow.into.active.enters-view-ltr",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "feaafc606c9f3a22e7835f8b06e92060d263de1e61d89fce70b83d9d96e890cc",
+      "expected": "v-5f3f8b31f9e5548d99fc31b9d58d5a6a360363bc",
+      "actual": "v-5f3f8b31f9e5548d99fc31b9d58d5a6a360363bc"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/react/src/menu/parts.tsx#XlsxEditorMenuSubmenu/onKeyDown:unresolved-key-binding:2"
+      },
+      "fingerprint": "cc959c95c4c75b0551dd7dcb802fb763f8bfb5ed6a811057eae18a59dd995f51",
+      "check": "submenu.react.arrow.show.active.opens-rtl",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "91d2db4fa39913e5d59a64a8b30ed89b2086270bda8bbb2f6534ce6177807bf7",
+      "expected": "v-1403d02dbb5bab83346a6e9ed6d026428e039951",
+      "actual": "v-1403d02dbb5bab83346a6e9ed6d026428e039951"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/react/src/menu/parts.tsx#XlsxEditorMenuSubmenu/onKeyDown:unresolved-key-binding:1"
+      },
+      "fingerprint": "611c19504ada0ddcaeddb6894c1761e96bd311dde8992a8d66c4cded55a41950",
+      "check": "submenu.react.arrow.into.active.enters-rtl",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "56520bc5500876fe7d25809b2bf4f256e531d99f96c6684887960bcec56c2df9",
+      "expected": "v-c15dcb09f9ea179ede77599f07b186cc3bbbf4b7",
+      "actual": "v-c15dcb09f9ea179ede77599f07b186cc3bbbf4b7"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:react/MenuPanel:useLayoutEffect@cleanup>returns:placeMenuPanel"
+      },
+      "fingerprint": "e24125ee78daacbd17f1924276d662c9aee31997c697f6b6a3c6495469e9164c",
+      "check": "submenu.react.placement.active.follows",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "c88670e381dc72fb4501dffb35a925238445cfcd0ec0da6ff4f35383d0b5e271",
+      "expected": "v-ae55ebe23538fd4c3fae71feec9e49c0d1ac5148",
+      "actual": "v-ae55ebe23538fd4c3fae71feec9e49c0d1ac5148"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:react/MenuPanel:useLayoutEffect@cleanup>returns:placeMenuPanel"
+      },
+      "fingerprint": "e24125ee78daacbd17f1924276d662c9aee31997c697f6b6a3c6495469e9164c",
+      "check": "submenu.react.placement.active.one-submenu",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "222ed6806f8349926cc498852cab747e107b7839ea53925a5ef726bbad03589c",
+      "expected": "v-1a1d46322cfe7d86dd553e33062cdcec5db03771",
+      "actual": "v-1a1d46322cfe7d86dd553e33062cdcec5db03771"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:react/MenuPanel:useLayoutEffect@cleanup>returns:placeMenuPanel"
+      },
+      "fingerprint": "e24125ee78daacbd17f1924276d662c9aee31997c697f6b6a3c6495469e9164c",
+      "check": "submenu.react.placement.disposed.closed",
+      "adapter": "react",
+      "state": "disposed",
+      "inputDigest": "70d356461d1d87ceab8d1a608c2c141243b745cd0863f1fcf8ee279b0b5f7201",
+      "expected": "v-8aabbced7c2bc13d2c3f3e368bf179366b7c701d",
+      "actual": "v-8aabbced7c2bc13d2c3f3e368bf179366b7c701d"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:react/MenuPanel:useLayoutEffect@cleanup>returns:placeMenuPanel"
+      },
+      "fingerprint": "e24125ee78daacbd17f1924276d662c9aee31997c697f6b6a3c6495469e9164c",
+      "check": "submenu.react.placement.disposed.menu-closed",
+      "adapter": "react",
+      "state": "disposed",
+      "inputDigest": "a25878db7cda4fb5f261cf74d312c37438e68bdd3bf194d108fd3b3955c17d88",
+      "expected": "v-9b4bb9ec475f34c5ecc71c2a602674152f73779a",
+      "actual": "v-9b4bb9ec475f34c5ecc71c2a602674152f73779a"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:react/MenuPanel:useLayoutEffect@cleanup>returns:placeMenuPanel"
+      },
+      "fingerprint": "e24125ee78daacbd17f1924276d662c9aee31997c697f6b6a3c6495469e9164c",
+      "check": "submenu.react.placement.disposed.unmounted",
+      "adapter": "react",
+      "state": "disposed",
+      "inputDigest": "7155f2cdb03a73356bb561bd61984761de0a379a9b7436765bcb1957669abdf7",
+      "expected": "v-d44a70db90f91bc948771ea74392047837aa381b",
+      "actual": "v-d44a70db90f91bc948771ea74392047837aa381b"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/XlsxEditorMenuSubmenu:click@button.xlsx-menu-row>inline"
+      },
+      "fingerprint": "b3bfdd1e039065421311ec3bf15bc13ba0799a0772c1e44008d7e2e1163d596f",
+      "check": "submenu.vue.press.editable.after-hover",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "d70869a2a78b11e1d58db9d66c73346739aab7273914cd6f85e2b49e81eb7832",
+      "expected": "v-c90c3a9b7f7b70079b6f364d6b2edfdb46570e64",
+      "actual": "v-c90c3a9b7f7b70079b6f364d6b2edfdb46570e64"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/XlsxEditorMenuSubmenu:click@button.xlsx-menu-row>inline"
+      },
+      "fingerprint": "b3bfdd1e039065421311ec3bf15bc13ba0799a0772c1e44008d7e2e1163d596f",
+      "check": "submenu.vue.press.editable.tap",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "08a0cfa5fb4416dc25a6456a64aa836038e6ebb17becd345c3f3ec712765b908",
+      "expected": "v-2b45ba97a9d0e5ec50839ab80ecb77f27a0b9300",
+      "actual": "v-2b45ba97a9d0e5ec50839ab80ecb77f27a0b9300"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/XlsxEditorMenuSubmenu:click@button.xlsx-menu-row>inline"
+      },
+      "fingerprint": "b3bfdd1e039065421311ec3bf15bc13ba0799a0772c1e44008d7e2e1163d596f",
+      "check": "submenu.vue.press.editable.closes-on-focus",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "f3543493b7122629e03f1900d36a0facee0ddc4cfa89b2608cc53fe90a6bdb2e",
+      "expected": "v-e7d1496f19f31856ad726c7c8242543745e07763",
+      "actual": "v-e7d1496f19f31856ad726c7c8242543745e07763"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/XlsxEditorMenuSubmenu:click@button.xlsx-menu-row>inline"
+      },
+      "fingerprint": "b3bfdd1e039065421311ec3bf15bc13ba0799a0772c1e44008d7e2e1163d596f",
+      "check": "submenu.vue.press.read-only.after-hover-view",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "13c68c9730442880d2e538da340113960d417360b93994e943f41bfefdb60647",
+      "expected": "v-3299640c62d0b68d6f7bf77c88292d38240cfb39",
+      "actual": "v-3299640c62d0b68d6f7bf77c88292d38240cfb39"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/XlsxEditorMenuSubmenu:click@button.xlsx-menu-row>inline"
+      },
+      "fingerprint": "b3bfdd1e039065421311ec3bf15bc13ba0799a0772c1e44008d7e2e1163d596f",
+      "check": "submenu.vue.press.read-only.refused",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "c881ec4c5bfcdd52eef898777fae15eb26a14f7c17da4ba2457f41f0fa411f2e",
+      "expected": "v-2e80e65947a80200905c66c2490379d74506e3f5",
+      "actual": "v-2e80e65947a80200905c66c2490379d74506e3f5"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/XlsxEditorMenuSubmenu:pointerenter@div>inline"
+      },
+      "fingerprint": "d5bd1f218017c56efdbe2cd95933d520caae68f87e477cc5b732c74638d918b5",
+      "check": "submenu.vue.enter.editable.opens",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "96b779cb09052612ec68010996b2a99168df48d369dd75e6f166781abafd20dd",
+      "expected": "v-4f0e1776af438e5a000789411dd2c6338796ddc8",
+      "actual": "v-4f0e1776af438e5a000789411dd2c6338796ddc8"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/XlsxEditorMenuSubmenu:pointerenter@div>inline"
+      },
+      "fingerprint": "d5bd1f218017c56efdbe2cd95933d520caae68f87e477cc5b732c74638d918b5",
+      "check": "submenu.vue.enter.editable.mouse-only",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "1439404487bce2d86f59d71ef74fc2fa6b0591eaa6c5fa44caa68df437a0a98f",
+      "expected": "v-0b0a3e4246de0650fe517a564d982db6da144eec",
+      "actual": "v-0b0a3e4246de0650fe517a564d982db6da144eec"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/XlsxEditorMenuSubmenu:pointerenter@div>inline"
+      },
+      "fingerprint": "d5bd1f218017c56efdbe2cd95933d520caae68f87e477cc5b732c74638d918b5",
+      "check": "submenu.vue.enter.read-only.opens-view",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "7d7717fe6292b256b77e13e46ba902938d2b2b9e7a9b26c9eef6e2050f66cc79",
+      "expected": "v-181d3614d1efa3e97249c926a3766160172627e8",
+      "actual": "v-181d3614d1efa3e97249c926a3766160172627e8"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/XlsxEditorMenuSubmenu:pointerenter@div>inline"
+      },
+      "fingerprint": "d5bd1f218017c56efdbe2cd95933d520caae68f87e477cc5b732c74638d918b5",
+      "check": "submenu.vue.enter.read-only.refused",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "d31727f7171ca3677bda9ccd8cfd0aa2149b223cd8edbf9251fda1217c3ecacf",
+      "expected": "v-1233f101d91a5942e4369cc0265d06861a4230ee",
+      "actual": "v-1233f101d91a5942e4369cc0265d06861a4230ee"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/XlsxEditorMenuSubmenu:pointerleave@div>inline"
+      },
+      "fingerprint": "7f474929b22541c8e95e14aafa658cf051216ee43fa171910c851aec9d4fcb69",
+      "check": "submenu.vue.leave.editable.focus-to-grid",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "a22b59c501cb903343e5e1f962f240f77cfeef57bc41768724f2e44465bf3548",
+      "expected": "v-7aa5a2ccc8f454c2f100066ce3c3aa69bc04c27a",
+      "actual": "v-7aa5a2ccc8f454c2f100066ce3c3aa69bc04c27a"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/XlsxEditorMenuSubmenu:pointerleave@div>inline"
+      },
+      "fingerprint": "7f474929b22541c8e95e14aafa658cf051216ee43fa171910c851aec9d4fcb69",
+      "check": "submenu.vue.leave.editable.focus-to-draft",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "311f053881158081d955b48836c3f7cd86870c996872093c49947f9d00ecc029",
+      "expected": "v-2b5d5e193119a7110df9f6aea51a7f588e483f77",
+      "actual": "v-2b5d5e193119a7110df9f6aea51a7f588e483f77"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/XlsxEditorMenuSubmenu:pointerleave@div>inline"
+      },
+      "fingerprint": "7f474929b22541c8e95e14aafa658cf051216ee43fa171910c851aec9d4fcb69",
+      "check": "submenu.vue.leave.editable.mouse-only",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "b41a9549861eb011f1fe49914d37edbce1da1a7d40dafeef50a21a12f509e336",
+      "expected": "v-c5ca4a1ba760da163ec891252b6db6a91795733b",
+      "actual": "v-c5ca4a1ba760da163ec891252b6db6a91795733b"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:vue/XlsxEditorMenuSubmenu:pointerleave@div>inline"
+      },
+      "fingerprint": "7f474929b22541c8e95e14aafa658cf051216ee43fa171910c851aec9d4fcb69",
+      "check": "submenu.vue.leave.read-only.focus-to-grid",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "7daed670d684e0471efc8a9212059593fd655b7dee68c1f980148f15293a0b08",
+      "expected": "v-751e6b30ff3cdedd4688ed0686e0235d0e1bfae4",
+      "actual": "v-751e6b30ff3cdedd4688ed0686e0235d0e1bfae4"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:vue/XlsxEditorMenuSubmenu/onKeydown:Enter>show(_)"
+      },
+      "fingerprint": "ab3777c97917e5dfb8b216f7551815da323023df4a7642174cb89116d342040b",
+      "check": "submenu.vue.enter.show.editable.opens",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "8af13b6db52783718ae59753651e841e5bfacaf2fe052b13a701040318610dfc",
+      "expected": "v-1403d02dbb5bab83346a6e9ed6d026428e039951",
+      "actual": "v-1403d02dbb5bab83346a6e9ed6d026428e039951"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:vue/XlsxEditorMenuSubmenu/onKeydown:Enter>show(_)"
+      },
+      "fingerprint": "ab3777c97917e5dfb8b216f7551815da323023df4a7642174cb89116d342040b",
+      "check": "submenu.vue.enter.show.editable.then-press",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "d32505d5c89632d3b3c2b433292cc4a9cd5f15aba23851dc52d40377954c3f91",
+      "expected": "v-86d5913708cbd7397ba4482efb2d2781f0502470",
+      "actual": "v-86d5913708cbd7397ba4482efb2d2781f0502470"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:vue/XlsxEditorMenuSubmenu/onKeydown:Enter>show(_)"
+      },
+      "fingerprint": "ab3777c97917e5dfb8b216f7551815da323023df4a7642174cb89116d342040b",
+      "check": "submenu.vue.enter.show.read-only.opens-view",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "eaac4073c49808e8031009a8d0b32e4ea6b8dbb0eb724f6580f5af0cc6ffee79",
+      "expected": "v-2174c2d22c74d48251e55c3afafbcbd409386341",
+      "actual": "v-2174c2d22c74d48251e55c3afafbcbd409386341"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:vue/XlsxEditorMenuSubmenu/onKeydown:Enter>show(_)"
+      },
+      "fingerprint": "ab3777c97917e5dfb8b216f7551815da323023df4a7642174cb89116d342040b",
+      "check": "submenu.vue.enter.show.read-only.refused",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "f3c33ae1568991374126f3a84b0dda2c0eefa915db527227c05c6697b7408945",
+      "expected": "v-f600953085ecd945bc9b9b6a70616fed7574d1bd",
+      "actual": "v-f600953085ecd945bc9b9b6a70616fed7574d1bd"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:vue/XlsxEditorMenuSubmenu/onKeydown:Enter>show(_)"
+      },
+      "fingerprint": "ab3777c97917e5dfb8b216f7551815da323023df4a7642174cb89116d342040b",
+      "check": "submenu.vue.enter.into.editable.enters",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "62ebcc57d9b0caccbdd7f0b47ff78e06f3d09bcc826e5cd8b2e086f4fc05862f",
+      "expected": "v-c15dcb09f9ea179ede77599f07b186cc3bbbf4b7",
+      "actual": "v-c15dcb09f9ea179ede77599f07b186cc3bbbf4b7"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:vue/XlsxEditorMenuSubmenu/onKeydown:Enter>show(_)"
+      },
+      "fingerprint": "ab3777c97917e5dfb8b216f7551815da323023df4a7642174cb89116d342040b",
+      "check": "submenu.vue.enter.into.read-only.enters-view",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "92cc2aab7f47d3f57cb6242bc5907b4d7a3d9b0a5da81db2d91f0d7bb251a964",
+      "expected": "v-5f3f8b31f9e5548d99fc31b9d58d5a6a360363bc",
+      "actual": "v-5f3f8b31f9e5548d99fc31b9d58d5a6a360363bc"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:vue/XlsxEditorMenuSubmenu/onKeydown:Space>show(_)"
+      },
+      "fingerprint": "6ff0fc18645a24b477864471a88284b62b23fe274b2e0b9a27513f85fc25577a",
+      "check": "submenu.vue.space.show.editable.opens",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "91a7d24afa991ac686a29c3c16c6f7c7b28c2913759595cf467184b2b548f1ce",
+      "expected": "v-1403d02dbb5bab83346a6e9ed6d026428e039951",
+      "actual": "v-1403d02dbb5bab83346a6e9ed6d026428e039951"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:vue/XlsxEditorMenuSubmenu/onKeydown:Space>show(_)"
+      },
+      "fingerprint": "6ff0fc18645a24b477864471a88284b62b23fe274b2e0b9a27513f85fc25577a",
+      "check": "submenu.vue.space.show.editable.then-press",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "8781171106b985111730d8c451a9f3ffa08e0b0f284a7db8345c2cc92ed54b9e",
+      "expected": "v-86d5913708cbd7397ba4482efb2d2781f0502470",
+      "actual": "v-86d5913708cbd7397ba4482efb2d2781f0502470"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:vue/XlsxEditorMenuSubmenu/onKeydown:Space>show(_)"
+      },
+      "fingerprint": "6ff0fc18645a24b477864471a88284b62b23fe274b2e0b9a27513f85fc25577a",
+      "check": "submenu.vue.space.show.read-only.opens-view",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "136a37599a04f74dbd3e0cfc506eb11451f3c4696cddce0aa6defd469b4ce8be",
+      "expected": "v-2174c2d22c74d48251e55c3afafbcbd409386341",
+      "actual": "v-2174c2d22c74d48251e55c3afafbcbd409386341"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:vue/XlsxEditorMenuSubmenu/onKeydown:Space>show(_)"
+      },
+      "fingerprint": "6ff0fc18645a24b477864471a88284b62b23fe274b2e0b9a27513f85fc25577a",
+      "check": "submenu.vue.space.show.read-only.refused",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "a587fef8d733514446d814e28e00d6d4f9cbae2408a1c96b517aaf6a453577f8",
+      "expected": "v-f600953085ecd945bc9b9b6a70616fed7574d1bd",
+      "actual": "v-f600953085ecd945bc9b9b6a70616fed7574d1bd"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:vue/XlsxEditorMenuSubmenu/onKeydown:Space>show(_)"
+      },
+      "fingerprint": "6ff0fc18645a24b477864471a88284b62b23fe274b2e0b9a27513f85fc25577a",
+      "check": "submenu.vue.space.into.editable.enters",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "0e93dc6b569c8516ee69b99301cef6050000a9fde74ac1185db1bc30128e0d69",
+      "expected": "v-c15dcb09f9ea179ede77599f07b186cc3bbbf4b7",
+      "actual": "v-c15dcb09f9ea179ede77599f07b186cc3bbbf4b7"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:vue/XlsxEditorMenuSubmenu/onKeydown:Space>show(_)"
+      },
+      "fingerprint": "6ff0fc18645a24b477864471a88284b62b23fe274b2e0b9a27513f85fc25577a",
+      "check": "submenu.vue.space.into.read-only.enters-view",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "9f432ade02cd83ce83da44e07d5b3e29e361466dee60444cbd685c87482718be",
+      "expected": "v-5f3f8b31f9e5548d99fc31b9d58d5a6a360363bc",
+      "actual": "v-5f3f8b31f9e5548d99fc31b9d58d5a6a360363bc"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/vue/src/menu/parts.tsx#XlsxEditorMenuSubmenu/onKeydown:unresolved-key-binding:1"
+      },
+      "fingerprint": "0c775dc1422a6db994eb307e016b0ee0eca2f479d6c5695b7aec763024e0a731",
+      "check": "submenu.vue.arrow.show.active.opens-ltr",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "501e82a0fea74aefa7c5601fe37378b81b9fc65840a01d257871dfc53a98d286",
+      "expected": "v-1403d02dbb5bab83346a6e9ed6d026428e039951",
+      "actual": "v-1403d02dbb5bab83346a6e9ed6d026428e039951"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/vue/src/menu/parts.tsx#XlsxEditorMenuSubmenu/onKeydown:unresolved-key-binding:1"
+      },
+      "fingerprint": "0c775dc1422a6db994eb307e016b0ee0eca2f479d6c5695b7aec763024e0a731",
+      "check": "submenu.vue.arrow.show.active.then-press-ltr",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "a71d087edd59f088818f8f644d125ae274d96805b570e4b23e2b3c80447e0131",
+      "expected": "v-86d5913708cbd7397ba4482efb2d2781f0502470",
+      "actual": "v-86d5913708cbd7397ba4482efb2d2781f0502470"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/vue/src/menu/parts.tsx#XlsxEditorMenuSubmenu/onKeydown:unresolved-key-binding:1"
+      },
+      "fingerprint": "0c775dc1422a6db994eb307e016b0ee0eca2f479d6c5695b7aec763024e0a731",
+      "check": "submenu.vue.arrow.show.active.opens-view-ltr",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "38841b9d5b754518418cdb7168eb50f16cc7e37babb58321909f8b82cef836ae",
+      "expected": "v-2174c2d22c74d48251e55c3afafbcbd409386341",
+      "actual": "v-2174c2d22c74d48251e55c3afafbcbd409386341"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/vue/src/menu/parts.tsx#XlsxEditorMenuSubmenu/onKeydown:unresolved-key-binding:1"
+      },
+      "fingerprint": "0c775dc1422a6db994eb307e016b0ee0eca2f479d6c5695b7aec763024e0a731",
+      "check": "submenu.vue.arrow.show.active.refused-ltr",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "2e9ee43d18556e21f6b5333a78d522e18c6d1b4946385e9059b214af7db9ac4b",
+      "expected": "v-f600953085ecd945bc9b9b6a70616fed7574d1bd",
+      "actual": "v-f600953085ecd945bc9b9b6a70616fed7574d1bd"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/vue/src/menu/parts.tsx#XlsxEditorMenuSubmenu/onKeydown:unresolved-key-binding:1"
+      },
+      "fingerprint": "0c775dc1422a6db994eb307e016b0ee0eca2f479d6c5695b7aec763024e0a731",
+      "check": "submenu.vue.arrow.into.active.enters-ltr",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "16c24f0c4f97f88d2d3d40115970874c66c0b9ba2ad1582f50a88b214a03fbef",
+      "expected": "v-c15dcb09f9ea179ede77599f07b186cc3bbbf4b7",
+      "actual": "v-c15dcb09f9ea179ede77599f07b186cc3bbbf4b7"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/vue/src/menu/parts.tsx#XlsxEditorMenuSubmenu/onKeydown:unresolved-key-binding:1"
+      },
+      "fingerprint": "0c775dc1422a6db994eb307e016b0ee0eca2f479d6c5695b7aec763024e0a731",
+      "check": "submenu.vue.arrow.into.active.enters-view-ltr",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "f4e34f0be318759a0475ef4a1204664ebcc8ef50f620749fcd111af04628b73e",
+      "expected": "v-5f3f8b31f9e5548d99fc31b9d58d5a6a360363bc",
+      "actual": "v-5f3f8b31f9e5548d99fc31b9d58d5a6a360363bc"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/vue/src/menu/parts.tsx#XlsxEditorMenuSubmenu/onKeydown:unresolved-key-binding:1"
+      },
+      "fingerprint": "0c775dc1422a6db994eb307e016b0ee0eca2f479d6c5695b7aec763024e0a731",
+      "check": "submenu.vue.arrow.show.active.opens-rtl",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "8b9912539929395b859c1245b33a1277ea2523106f4eb89d91f51db4b112b9d7",
+      "expected": "v-1403d02dbb5bab83346a6e9ed6d026428e039951",
+      "actual": "v-1403d02dbb5bab83346a6e9ed6d026428e039951"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/vue/src/menu/parts.tsx#XlsxEditorMenuSubmenu/onKeydown:unresolved-key-binding:1"
+      },
+      "fingerprint": "0c775dc1422a6db994eb307e016b0ee0eca2f479d6c5695b7aec763024e0a731",
+      "check": "submenu.vue.arrow.into.active.enters-rtl",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "3c45279250c5a90cebaea1836a464ba2115cc43343f2390bff37dca4dbb41b76",
+      "expected": "v-c15dcb09f9ea179ede77599f07b186cc3bbbf4b7",
+      "actual": "v-c15dcb09f9ea179ede77599f07b186cc3bbbf4b7"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:vue/MenuPanel:onCleanup@watch>returns:placeMenuPanel"
+      },
+      "fingerprint": "deb6fb4ec9c596c69c2f863d314c05f9e98384a82d45cde45122207fff80c78d",
+      "check": "submenu.vue.placement.active.follows",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "6d6a6d8f8f2e0712ea923ccb9e583b425327bddf51023edbe776cba71543e820",
+      "expected": "v-ae55ebe23538fd4c3fae71feec9e49c0d1ac5148",
+      "actual": "v-ae55ebe23538fd4c3fae71feec9e49c0d1ac5148"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:vue/MenuPanel:onCleanup@watch>returns:placeMenuPanel"
+      },
+      "fingerprint": "deb6fb4ec9c596c69c2f863d314c05f9e98384a82d45cde45122207fff80c78d",
+      "check": "submenu.vue.placement.active.one-submenu",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "8873a8219185a3f9d43862e38ca0cdb00cecf0fe81d0479e946e4dca63bd833c",
+      "expected": "v-1a1d46322cfe7d86dd553e33062cdcec5db03771",
+      "actual": "v-1a1d46322cfe7d86dd553e33062cdcec5db03771"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:vue/MenuPanel:onCleanup@watch>returns:placeMenuPanel"
+      },
+      "fingerprint": "deb6fb4ec9c596c69c2f863d314c05f9e98384a82d45cde45122207fff80c78d",
+      "check": "submenu.vue.placement.disposed.closed",
+      "adapter": "vue",
+      "state": "disposed",
+      "inputDigest": "d338a252cf75ef0e980eb2af68d3de12411bafd9f1ccac6c5ac6216bf1e121d6",
+      "expected": "v-8aabbced7c2bc13d2c3f3e368bf179366b7c701d",
+      "actual": "v-8aabbced7c2bc13d2c3f3e368bf179366b7c701d"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:vue/MenuPanel:onCleanup@watch>returns:placeMenuPanel"
+      },
+      "fingerprint": "deb6fb4ec9c596c69c2f863d314c05f9e98384a82d45cde45122207fff80c78d",
+      "check": "submenu.vue.placement.disposed.menu-closed",
+      "adapter": "vue",
+      "state": "disposed",
+      "inputDigest": "c35c84be64d7b1ad0ab162575a21803d77939dc0bb9ce4d4e9bb1b403c829eb5",
+      "expected": "v-9b4bb9ec475f34c5ecc71c2a602674152f73779a",
+      "actual": "v-9b4bb9ec475f34c5ecc71c2a602674152f73779a"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "lifecycle:vue/MenuPanel:onCleanup@watch>returns:placeMenuPanel"
+      },
+      "fingerprint": "deb6fb4ec9c596c69c2f863d314c05f9e98384a82d45cde45122207fff80c78d",
+      "check": "submenu.vue.placement.disposed.unmounted",
+      "adapter": "vue",
+      "state": "disposed",
+      "inputDigest": "392c39cc2ceeb5ded27ccf7b3287ae33f073a8e8bbd1d647a8d74d8f09d15672",
+      "expected": "v-d44a70db90f91bc948771ea74392047837aa381b",
+      "actual": "v-d44a70db90f91bc948771ea74392047837aa381b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/menu/parts.tsx#XlsxEditorMenuSubmenu:editor.toolbarCommandState:1"
+      },
+      "fingerprint": "09ccc697d180ba920fea4d3e0d3e495333a22406f5da427e4231430da78e9028",
+      "check": "submenu.vue.rows.active.follow-mode",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "aec26c42e2ac52718babdcc9730c0dc04e7e696b4710d3a27ff116132c1cd150",
+      "expected": "v-050c059bcad5e742808fcf6cb286923248ef7ad6",
+      "actual": "v-050c059bcad5e742808fcf6cb286923248ef7ad6"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/vue/src/menu/parts.tsx#XlsxEditorMenuSubmenu:editor.toolbarCommandState:1"
+      },
+      "fingerprint": "09ccc697d180ba920fea4d3e0d3e495333a22406f5da427e4231430da78e9028",
+      "check": "submenu.vue.rows.inactive.menu-closed",
+      "adapter": "vue",
+      "state": "inactive",
+      "inputDigest": "7b03c46d5a44180d10377a385901770d82630a75b2a511f6f23148688762583c",
+      "expected": "v-4a512afa6264a917694eb06dd537c14fa6254bce",
+      "actual": "v-4a512afa6264a917694eb06dd537c14fa6254bce"
+    },
+    {
+      "subject": {
         "kind": "route",
         "id": "pointer:react/FormulaBarPart:mousedown@div.xlsx-cell-content-box>pressFieldBox(_,_)"
       },

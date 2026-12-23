@@ -23,12 +23,18 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * package was read. A date (`t="d"`) is its stored ISO 8601 text. A text longer than
  * `VIEW_MAX_TEXT_BYTES` is `too-large` with its length, never cut.
  *
- * All layouts are big-endian. The worker and supervisor share only the type of the read counts.
+ * Version 4 adds the calculation mode of the workbook (`x:calcPr/@calcMode`, `ST_CalcMode`,
+ * 18.18.4) to the open summary. The frame, the query and the page keep the layouts of version 3.
+ * The mode is a fact of the file: it starts no calculation and approves none.
+ *
+ * All layouts are big-endian. The worker and supervisor share only the types of the read counts
+ * and of the calculation mode.
  */
 
 import type { PackageReadCounts } from '@xlsx-editor.dev/core/store';
+import type { CalcMode } from '../workbook-source/calc-mode';
 
-export const WORKBOOK_PROTOCOL_VERSION = 3;
+export const WORKBOOK_PROTOCOL_VERSION = 4;
 /** The logical edit revision of a workbook after open. Residency accepts only positive ones. */
 export const OPEN_REVISION = 1;
 /** The result generation of a read with no result layer: an open, or a revision with no proof. */
@@ -73,6 +79,13 @@ export interface OpenSummary {
   /** Sheets with a full calculation request, from x:calcPr (18.2.2) or x:sheetCalcPr
    * (18.3.1.79), including sheets without formula cells. */
   readonly staleSheets: number;
+  /**
+   * `x:calcPr/@calcMode` (18.2.2) at this revision; `auto`, its default, when the file has none.
+   * `null` when the file does not state one mode: the visible values disagree, one is not an
+   * `ST_CalcMode` (18.18.4), or an `x:calcPr` is in a markup-compatibility branch. The worker
+   * refuses each calculation of such a workbook.
+   */
+  readonly calcMode: CalcMode | null;
   /** Always 0: open never evaluates. A decoder refuses any other value. */
   readonly evaluations: 0;
 }
@@ -319,10 +332,18 @@ export function decodeOpenFrame(bytes: Uint8Array): OpenFrame | undefined {
 // ---- Open summary -------------------------------------------------------------------------------
 
 /**
- * 60 bytes: magic, version, flags (bit 0 `workbookStale`), 2 reserved, revision, generation,
- * sheets, formula cells (`0xffffffff`: not known), stale sheets, evaluations and seven work counts.
+ * 60 bytes: magic, version, flags (bit 0 `workbookStale`), calculation mode (its position in
+ * `CALC_MODE_CODES`), 1 reserved, revision, generation, sheets, formula cells (`0xffffffff`: not known), stale sheets, evaluations and seven work counts.
  */
 export const OPEN_SUMMARY_BYTES = 60;
+
+/** The mode codes on the wire. 0: the file has no one supported mode. Any other byte is a fault. */
+const CALC_MODE_CODES: readonly (CalcMode | null)[] = Object.freeze([
+  null,
+  'manual',
+  'auto',
+  'autoNoTable',
+]);
 
 // A successful open always has a complete inflation count. No status crosses
 // the worker boundary. A refused package never produces an open reply.
@@ -387,6 +408,7 @@ export function isOpenSummary(s: unknown): s is OpenSummary {
     // A workbook request (x:calcPr, CT_CalcPr, 18.2.2) covers all sheets,
     // including those without a local x:sheetCalcPr (CT_SheetCalcPr, 18.3.1.79).
     (!v.workbookStale || v.staleSheets === v.sheets) &&
+    CALC_MODE_CODES.includes(v.calcMode) &&
     v.evaluations === 0
   );
 }
@@ -398,6 +420,7 @@ export function encodeOpenSummary(s: OpenReply): Uint8Array | undefined {
   view.setUint32(0, MAGIC_SUMMARY);
   view.setUint8(4, WORKBOOK_PROTOCOL_VERSION);
   view.setUint8(5, s.workbookStale ? 1 : 0);
+  view.setUint8(6, CALC_MODE_CODES.indexOf(s.calcMode));
   view.setUint32(8, s.revision);
   view.setUint32(12, s.generation);
   view.setUint32(16, s.sheets);
@@ -414,7 +437,8 @@ export function decodeOpenSummary(bytes: Uint8Array): OpenReply | undefined {
   if (view.getUint32(0) !== MAGIC_SUMMARY || view.getUint8(4) !== WORKBOOK_PROTOCOL_VERSION)
     return undefined;
   const flags = view.getUint8(5);
-  if (flags > 1 || view.getUint16(6) !== 0) return undefined;
+  const calcMode = CALC_MODE_CODES[view.getUint8(6)];
+  if (flags > 1 || calcMode === undefined || view.getUint8(7) !== 0) return undefined;
   const summary = {
     revision: view.getUint32(8),
     generation: view.getUint32(12),
@@ -422,6 +446,7 @@ export function decodeOpenSummary(bytes: Uint8Array): OpenReply | undefined {
     formulaCells: view.getUint32(20) === U32_MAX ? null : view.getUint32(20),
     workbookStale: flags === 1,
     staleSheets: view.getUint32(24),
+    calcMode,
     evaluations: view.getUint32(28),
     work: Object.freeze({
       compressedBytes: view.getUint32(32),

@@ -18,6 +18,7 @@ import {
   encodeOpenSummary,
   encodeViewQuery,
 } from '../protocol';
+import { CALC_MODES } from '../../workbook-calculation/request/types';
 import {
   PageWriter,
   decodeViewPage,
@@ -41,6 +42,7 @@ const SUMMARY = {
   formulaCells: 5,
   workbookStale: true,
   staleSheets: 2,
+  calcMode: 'manual' as const,
   evaluations: 0 as const,
   work: {
     compressedBytes: 145,
@@ -83,6 +85,28 @@ function flip(bytes: Uint8Array, at: number, value: number): Uint8Array {
 }
 
 describe('open frame and summary', () => {
+  test('the summary carries the calculation mode in one byte, as an ST_CalcMode or as unknown', () => {
+    // The wire order is fixed: 0 for no supported mode, then the order of the request codec.
+    const modes = [null, ...CALC_MODES];
+    expect(modes).toEqual([null, 'manual', 'auto', 'autoNoTable']);
+    modes.forEach((calcMode, code) => {
+      const bytes = encodeOpenSummary({ ...SUMMARY, calcMode })!;
+      expect([...bytes.subarray(4, 8)]).toEqual([4, 1, code, 0]);
+      expect(decodeOpenSummary(bytes)).toEqual({ ...SUMMARY, calcMode });
+    });
+    for (const calcMode of ['Manual', 'automatic', '', undefined, 1])
+      expect(encodeOpenSummary({ ...SUMMARY, calcMode: calcMode as never })).toBeUndefined();
+  });
+
+  test('a summary with an unknown mode code, a reserved bit or the previous version is refused', () => {
+    const bytes = encodeOpenSummary(SUMMARY)!;
+    for (const code of [4, 0x81, 0xff])
+      expect(decodeOpenSummary(flip(bytes, 6, code))).toBeUndefined();
+    expect(decodeOpenSummary(flip(bytes, 7, 1))).toBeUndefined();
+    // Version 3 has no mode: its zero byte must not read as one.
+    expect(decodeOpenSummary(flip(flip(bytes, 4, 3), 6, 0))).toBeUndefined();
+  });
+
   test('round trip exactly, with an unknown formula count', () => {
     const unknown = { ...SUMMARY, formulaCells: null };
     expect(decodeOpenSummary(encodeOpenSummary(unknown) as Uint8Array)).toEqual(unknown);

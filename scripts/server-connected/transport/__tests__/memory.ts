@@ -87,11 +87,16 @@ export class FakeResponse extends EventEmitter {
 
 /**
  * A loopback host of one session in memory, with the test's limits and clock. `watches` enables
- * the watch channel; `grant` replaces the fixed session grant.
+ * the watch channel; `grant` replaces the fixed session grant; `session` replaces fields of the
+ * fake session, for a test with a session of the real facade.
  */
 export function memoryHost(
   limits?: Partial<LoopbackLimits>,
-  options: { watches?: ConnectedWatchOptions; grant?: () => string | null } = {}
+  options: {
+    watches?: ConnectedWatchOptions;
+    grant?: () => string | null;
+    session?: Partial<ConnectedHostSession>;
+  } = {}
 ) {
   const timers = new ManualScheduler();
   const access = new FakeAccess();
@@ -107,11 +112,11 @@ export function memoryHost(
       edits,
       handle: HANDLE as unknown as ConnectedHostSession['handle'],
       revision: 1,
-      summary: { sheets: 1 } as unknown as ConnectedHostSession['summary'],
+      summary: { sheets: 1, calcMode: 'manual' } as unknown as ConnectedHostSession['summary'],
       sheets: ['Items'],
-      mode: 'manual',
       grant: options.grant ?? (() => TOKEN),
       sourceSha256: DIGEST,
+      ...options.session,
     },
     ...(options.watches !== undefined ? { watches: options.watches } : {}),
     pristine: SOURCE,

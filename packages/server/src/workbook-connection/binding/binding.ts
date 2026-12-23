@@ -71,8 +71,11 @@ export interface WorkbookConnectionOptions {
   readonly revision: number;
   /** The writer's last request id, 0 for a new open. */
   readonly lastRequestId?: number;
-  /** The session summary, when the caller has it: the sheet map must name its sheet count. */
-  readonly summary?: Pick<OpenSummary, 'sheets'>;
+  /**
+   * The session summary, when the caller has it: the sheet map must name its sheet count, and
+   * `mode` must be its calculation mode.
+   */
+  readonly summary?: Pick<OpenSummary, 'sheets' | 'calcMode'>;
   /** The worksheet names of the workbook in `x:sheet` order, as the caller knows them. */
   readonly sheets: readonly string[];
   /** The calculation mode that the caller saw (`x:calcPr/@calcMode`). */
@@ -171,7 +174,10 @@ export function bindWorkbookConnection(options: WorkbookConnectionOptions): Work
     options.generation !== handle.generation
   )
     throw new TypeError('connection generation');
-  if (!MODES.includes(mode)) throw new TypeError('connection mode');
+  // Each request names this mode, and the writer compares it with the file. A summary with
+  // another mode, or with none that is supported, refuses the connection before any request.
+  if (!MODES.includes(mode) || (options.summary && options.summary.calcMode !== mode))
+    throw new TypeError('connection mode');
   const sheets = sheetMap(options.sheets, options.summary);
   const limits = bindingLimits(options.bindingLimits);
   const counts = { calculations: 0, calculationRetries: 0, calculationRefusals: 0, unpublished: 0 };

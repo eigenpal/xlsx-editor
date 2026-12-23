@@ -26565,7 +26565,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-connection/binding/binding.ts#bindWorkbookConnection:adapter.addEventListener:1"
       },
-      "fingerprint": "eeaf5da498f06568bfbebe366fc0508db956cc09e4ec727f4fe1d9eb74cf87d0",
+      "fingerprint": "3f1e457335dcea97d1d4801facfd06d92594fdf27210564c0c9f9a71965141af",
       "check": "connection-lifecycle.server.listener.release.active",
       "adapter": "server",
       "state": "active",
@@ -26578,7 +26578,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-connection/binding/binding.ts#bindWorkbookConnection:adapter.addEventListener:1"
       },
-      "fingerprint": "eeaf5da498f06568bfbebe366fc0508db956cc09e4ec727f4fe1d9eb74cf87d0",
+      "fingerprint": "3f1e457335dcea97d1d4801facfd06d92594fdf27210564c0c9f9a71965141af",
       "check": "connection-lifecycle.server.listener.release.inactive",
       "adapter": "server",
       "state": "inactive",
@@ -26591,7 +26591,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-connection/binding/binding.ts#bindWorkbookConnection:adapter.addEventListener:1"
       },
-      "fingerprint": "eeaf5da498f06568bfbebe366fc0508db956cc09e4ec727f4fe1d9eb74cf87d0",
+      "fingerprint": "3f1e457335dcea97d1d4801facfd06d92594fdf27210564c0c9f9a71965141af",
       "check": "connection-lifecycle.server.listener.release.reopened",
       "adapter": "server",
       "state": "reopened",
@@ -26617,7 +26617,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-connection/binding/binding.ts#bindWorkbookConnection:adapter.addEventListener:1"
       },
-      "fingerprint": "eeaf5da498f06568bfbebe366fc0508db956cc09e4ec727f4fe1d9eb74cf87d0",
+      "fingerprint": "3f1e457335dcea97d1d4801facfd06d92594fdf27210564c0c9f9a71965141af",
       "check": "connection-lifecycle.server.listener.release.disposed",
       "adapter": "server",
       "state": "disposed",
@@ -26643,7 +26643,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-connection/binding/binding.ts#bindWorkbookConnection:adapter.addEventListener:1"
       },
-      "fingerprint": "eeaf5da498f06568bfbebe366fc0508db956cc09e4ec727f4fe1d9eb74cf87d0",
+      "fingerprint": "3f1e457335dcea97d1d4801facfd06d92594fdf27210564c0c9f9a71965141af",
       "check": "connection-lifecycle.server.listener.revision.reopened",
       "adapter": "server",
       "state": "reopened",
@@ -26656,7 +26656,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-connection/binding/binding.ts#bindWorkbookConnection:adapter.addEventListener:1"
       },
-      "fingerprint": "eeaf5da498f06568bfbebe366fc0508db956cc09e4ec727f4fe1d9eb74cf87d0",
+      "fingerprint": "3f1e457335dcea97d1d4801facfd06d92594fdf27210564c0c9f9a71965141af",
       "check": "connection-lifecycle.server.listener.recycled.reopened",
       "adapter": "server",
       "state": "reopened",

@@ -2,11 +2,12 @@
 // the popup, wherever the keyboard is. A key from this editor stops there, so the grid does not
 // spend it too. A key from the host page goes on, with its default prevented, so a host layer
 // that closes on Escape (a side panel that holds the editor) can see that the key closed the
-// popup and stay open.
+// popup and stay open. A press outside the popup closes it, but a press in a dialog that this
+// editor shows above the popup does not.
 
 import { afterEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import { listenForPopupEscape } from '../index.ts';
+import { listenForOutsidePress, listenForPopupEscape, listenForPopupFocusLeave } from '../index.ts';
 
 const stops: (() => void)[] = [];
 afterEach(() => stops.splice(0).forEach((stop) => stop()));
@@ -107,5 +108,59 @@ describe('listenForPopupEscape', () => {
       new View.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, isComposing: true })
     );
     expect(closes).toEqual([]);
+  });
+});
+
+describe('a press outside a popup', () => {
+  /** The page with an editor dialog beside the editor, a host dialog, and a popup in each. */
+  function pageWithDialogs() {
+    const opened = page();
+    opened.doc.body.insertAdjacentHTML(
+      'beforeend',
+      `<dialog class="own" aria-modal="true" data-xlsx-dialog="numberFormat">
+         <div class="own-list"></div><button class="cancel">Cancel</button>
+       </dialog>
+       <div class="host-modal" aria-modal="true"><button class="host-cancel">Cancel</button></div>`
+    );
+    return opened;
+  }
+
+  /** Whether a press on `el` closes `popup`. The popup is in another window than this script. */
+  function closesOnPress(popup: HTMLElement, el: Element): boolean {
+    let closed = false;
+    const stop = listenForOutsidePress({ popup, close: () => (closed = true) });
+    const View = popup.ownerDocument.defaultView as unknown as typeof globalThis;
+    el.dispatchEvent(new View.PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    stop();
+    return closed;
+  }
+
+  test('a press in the dialog of this editor, or on its backdrop, keeps the popup', () => {
+    const { $, popup } = pageWithDialogs();
+    expect(closesOnPress(popup, $('.cancel'))).toBe(false);
+    // A press on the backdrop has the dialog itself as its target.
+    expect(closesOnPress(popup, $('.own'))).toBe(false);
+  });
+
+  test('a press on the grid, on the host page, or in a dialog of the host closes it', () => {
+    const { $, popup } = pageWithDialogs();
+    expect(closesOnPress(popup, $('.option'))).toBe(false);
+    for (const outside of ['.xlsx-scroller', '.host-card', '.host-modal', '.host-cancel'])
+      expect({ outside, closed: closesOnPress(popup, $(outside)) }).toEqual({
+        outside,
+        closed: true,
+      });
+  });
+
+  test('a popup inside the dialog closes on a press or a focus beside it in that dialog', () => {
+    const { doc, $ } = pageWithDialogs();
+    const popup = $('.own-list');
+    expect(closesOnPress(popup, $('.cancel'))).toBe(true);
+    let closes = 0;
+    const contains = (node: Node) => popup.contains(node);
+    stops.push(listenForPopupFocusLeave({ popup, contains, close: () => closes++ }));
+    const View = doc.defaultView as unknown as typeof globalThis;
+    $('.cancel').dispatchEvent(new View.FocusEvent('focusin', { bubbles: true, composed: true }));
+    expect(closes).toBe(1);
   });
 });

@@ -34,22 +34,25 @@ import {
 } from '@xlsx-editor.dev/core/editor';
 import { DialogFrame } from '../dialog-frame.tsx';
 import { useEditorSnapshot, useEditorState, useTranslation, useXlsxEditor } from '../context.ts';
-import { translateKey, useToolbarSlot } from './slot.tsx';
+import { panelCloseKey, translateKey, useToolbarSlot } from './slot.tsx';
 
-/** Opens the number format dialog. `returnTo` takes focus on a cancel, when it is in the page. */
+/**
+ * Opens the number format dialog. `returnTo` takes focus on a cancel, when it is still in the
+ * page. `onGridFocus` runs when the keyboard goes to the grid instead: after an Apply, or after a
+ * cancel when a resize of the bar took `returnTo` away.
+ */
 export interface NumberFormatDialogOpener {
   /** True when the dialog opened; false when the start was refused (`numberFormatDialogStart`). */
-  open(returnTo: HTMLElement | null): boolean;
+  open(returnTo: HTMLElement | null, onGridFocus?: () => void): boolean;
 }
 
 const openerKey: InjectionKey<NumberFormatDialogOpener> = Symbol('xlsxNumberFormatOpener');
 
-/** Closes the toolbar panel that holds an opener, such as the "More" panel. */
-export const panelCloseKey: InjectionKey<() => void> = Symbol('xlsxPanelClose');
-
 /**
  * The opener of the toolbar's number format dialog, or null outside a toolbar. An open from the
- * mouse also closes the panel that holds the opener, because focus does not go back to it.
+ * mouse also closes the panel that holds the opener, because focus does not go back to it. An
+ * open from the keyboard keeps the panel for a cancel. The panel closes when the keyboard goes to
+ * the grid, because an open panel takes the next key.
  */
 export function useNumberFormatDialogOpener(): NumberFormatDialogOpener | null {
   const opener = inject(openerKey, null);
@@ -57,7 +60,7 @@ export function useNumberFormatDialogOpener(): NumberFormatDialogOpener | null {
   if (!opener || !closePanel) return opener;
   return {
     open(returnTo: HTMLElement | null) {
-      const opened = opener.open(returnTo);
+      const opened = opener.open(returnTo, closePanel);
       if (opened && !returnTo) closePanel();
       return opened;
     },
@@ -72,13 +75,14 @@ export const NumberFormatDialogHost = defineComponent({
     const open = shallowRef<{
       readonly returnTo: HTMLElement | null;
       readonly start: NumberFormatDialogStart;
+      readonly onGridFocus: (() => void) | undefined;
     } | null>(null);
     provide(openerKey, {
-      open: (returnTo) => {
+      open: (returnTo, onGridFocus) => {
         // The start commits an open cell edit; a refused commit keeps the dialog closed, and
         // the status message gives the reason.
         const start = editor.value ? numberFormatDialogStart(editor.value) : null;
-        if (start) open.value = { returnTo, start };
+        if (start) open.value = { returnTo, start, onGridFocus };
         return start !== null;
       },
     });
@@ -91,6 +95,7 @@ export const NumberFormatDialogHost = defineComponent({
         <NumberFormatDialog
           returnTo={open.value.returnTo}
           start={open.value.start}
+          onGridFocus={open.value.onGridFocus}
           onClose={close}
         />
       ) : null,
@@ -105,6 +110,7 @@ const NumberFormatDialog = defineComponent({
   props: {
     returnTo: { type: Object as PropType<HTMLElement | null>, default: null },
     start: { type: Object as PropType<NumberFormatDialogStart>, required: true },
+    onGridFocus: { type: Function as PropType<() => void>, default: undefined },
     onClose: { type: Function as PropType<() => void>, required: true },
   },
   setup(props) {
@@ -178,14 +184,18 @@ const NumberFormatDialog = defineComponent({
       },
       { flush: 'post', immediate: true }
     );
+    const finish = (): void => {
+      applied = true;
+      props.onClose();
+    };
     const apply = (): void => {
       const ed = editor.value;
       if (!ed) return;
       const step = numberFormatDialogApplyStep(ed, props.start, code.value);
       if (step.kind === 'closed' || step.kind === 'unchanged') {
         // An unchanged Apply returns the keyboard to the grid, as a writing Apply does.
-        if (step.kind === 'unchanged') applied = true;
-        props.onClose();
+        if (step.kind === 'unchanged') finish();
+        else props.onClose();
         return;
       }
       if (step.kind === 'problem') {
@@ -196,8 +206,7 @@ const NumberFormatDialog = defineComponent({
         return;
       }
       if (s.execute(code.value)) {
-        applied = true;
-        props.onClose();
+        finish();
         return;
       }
       const after = ed.snapshot();
@@ -224,15 +233,13 @@ const NumberFormatDialog = defineComponent({
           kind="numberFormat"
           label={t('dialogs.numberFormat.title')}
           onClose={props.onClose}
-          onRestoreFocus={() => {
-            if (applied && editor.value) {
-              editor.value.focus();
-              return true;
+          onRestoreFocus={(opener: HTMLElement | null) => {
+            const back = applied ? null : (props.returnTo ?? opener);
+            if (back?.isConnected) back.focus({ preventScroll: true });
+            else {
+              props.onGridFocus?.();
+              editor.value?.focus();
             }
-            const back = props.returnTo;
-            if (!back?.isConnected) return false;
-            back.focus({ preventScroll: true });
-            return true;
           }}
           onKeyDown={(event: KeyboardEvent) => {
             // Enter applies from the field and from the list; a button keeps its own Enter.

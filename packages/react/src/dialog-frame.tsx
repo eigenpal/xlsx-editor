@@ -19,8 +19,8 @@
 //   out of the field does not close the dialog. The mousedown handler records where the press
 //   started; the source only stops the event there.
 // - The `dir` is the chrome direction (`useChromeDir`), as DOCX Editor's dialog mount sets it.
-// - `onRestoreFocus` lets the dialog choose where focus goes on close (the grid after an
-//   apply), and replaces `restoreFocus`.
+// - `onRestoreFocus` takes the opener and moves focus on close (to the grid after an apply, or
+//   when the opener is gone), and replaces `restoreFocus`.
 // - A key with `keyCode` 229 counts as composing, as `grid-keys.ts` reads it.
 // - Focus on the page body at open is no opener, so a close does not restore focus to the body.
 // - The cleanup blurs the focused control before the native close, so focus moves once, and
@@ -43,10 +43,11 @@ export interface DialogFrameProps {
   /** Close the dialog: Escape, or a press outside the panel. */
   onClose(): void;
   /**
-   * Where focus goes when the dialog closes. Return true when it took focus; otherwise the
-   * frame focuses the opener, when it is still in the page.
+   * Moves focus when the dialog closes, in place of the frame's own rule. `opener` is the
+   * element that had focus at open, or null, and it may have left the page since. Without this,
+   * the frame focuses the opener when it is still in the page.
    */
-  readonly onRestoreFocus?: () => boolean;
+  readonly onRestoreFocus?: (opener: HTMLElement | null) => void;
   /** The dialog's own keys, after Escape and Tab. */
   readonly onKeyDown?: (event: KeyboardEvent<HTMLDialogElement>) => void;
   /** The parts of the dialog: header, body, and footer. */
@@ -93,8 +94,8 @@ export function DialogFrame({
       if (active && panel.contains(active)) active.blur?.();
       if (typeof panel.close === 'function' && panel.open) panel.close();
       else panel.removeAttribute('open');
-      if (restoreRef.current?.()) return;
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
+      if (restoreRef.current) restoreRef.current(opener);
+      else if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
   }, []);
   return (

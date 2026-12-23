@@ -14,6 +14,7 @@ import {
   shallowRef,
   toValue,
   type ComputedRef,
+  type InjectionKey,
   type MaybeRefOrGetter,
 } from 'vue';
 import {
@@ -34,6 +35,9 @@ import {
 
 export { toolbarHostKey, translateKey };
 
+/** Closes the toolbar panel that holds a control, such as the "More" panel. */
+export const panelCloseKey: InjectionKey<() => void> = Symbol('xlsxPanelClose');
+
 /** The words of one slot. */
 export interface ToolbarSlotWords {
   /** The accessible name. */
@@ -52,7 +56,10 @@ export interface ToolbarSlot extends UseEditorCommandReturn {
   readonly slot: ChromeSlotId;
   readonly control: ChromeControl;
   readonly words: ComputedRef<ToolbarSlotWords>;
-  /** Give the keyboard back to the grid, and keep the selection. */
+  /**
+   * Give the keyboard back to the grid, and keep the selection. It closes the panel that holds
+   * the control: an open panel takes the next key from the grid (`listenForToolbarPopupKeys`).
+   */
   focusGrid(): void;
 }
 
@@ -62,6 +69,7 @@ export function useToolbarSlot(slot: ChromeSlotId): ToolbarSlot {
   const { t } = useTranslation();
   const command = useEditorCommand(slot);
   const control = chromeControlForSlot(slot)!;
+  const closePanel = inject(panelCloseKey, null);
   return {
     ...command,
     words: computed(() =>
@@ -73,7 +81,10 @@ export function useToolbarSlot(slot: ChromeSlotId): ToolbarSlot {
     ),
     slot,
     control,
-    focusGrid: () => editor.value?.focus(),
+    focusGrid: () => {
+      closePanel?.();
+      editor.value?.focus();
+    },
   };
 }
 

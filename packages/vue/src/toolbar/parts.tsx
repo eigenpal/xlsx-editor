@@ -4,8 +4,9 @@
 // rules. Each part renders one slot of the chrome registry through `useToolbarSlot`, and each
 // popup closes through the one close rule, `useDropdownClose`. Chrome `mousedown` keeps the
 // keyboard on the grid, except in a form field (AGENTS.md "Conventions", focus stealing). A
-// pick returns the keyboard to the grid and leaves the selection where it was. A disabled
-// control keeps its focus and carries `aria-disabled` and its reason as the description.
+// pick returns the keyboard to the grid, leaves the selection where it was, and closes the
+// overflow panel that holds the part (`focusGrid`). A disabled control keeps its focus and
+// carries `aria-disabled` and its reason as the description.
 //
 // Differences from React: `usePopup` returns refs; the trigger and the reason text are render
 // functions of the part that owns them, not components; and a style value carries its unit.

@@ -4,7 +4,7 @@
 // the toolbar reads a slot through this hook, so the bar, the menus, the overflow panel, and a
 // host's own control show the same answer, from the one source `toolbarCommandState`.
 
-import { useCallback, useContext, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, type ReactNode } from 'react';
 import {
   chromeControlForSlot,
   editorRowsSlice,
@@ -22,6 +22,9 @@ import {
 
 export { ToolbarHostContext, translateKey };
 
+/** Closes the toolbar panel that holds a control, such as the "More" panel. */
+export const PanelCloseContext = createContext<(() => void) | null>(null);
+
 /** The state, words, and command of one slot. */
 export interface ToolbarSlot extends EditorCommandState {
   readonly slot: ChromeSlotId;
@@ -35,7 +38,10 @@ export interface ToolbarSlot extends EditorCommandState {
    * with the hint on a second line.
    */
   readonly title: string;
-  /** Give the keyboard back to the grid, and keep the selection. */
+  /**
+   * Give the keyboard back to the grid, and keep the selection. It closes the panel that holds
+   * the control: an open panel takes the next key from the grid (`listenForToolbarPopupKeys`).
+   */
   focusGrid(): void;
 }
 
@@ -45,12 +51,16 @@ export function useToolbarSlot(slot: ChromeSlotId): ToolbarSlot {
   const { t } = useTranslation();
   const command = useEditorCommand(slot);
   const control = chromeControlForSlot(slot)!;
+  const closePanel = useContext(PanelCloseContext);
   return {
     ...command,
     ...slotWords(control.labelKey, command, t),
     slot,
     control,
-    focusGrid: () => editor?.focus(),
+    focusGrid: () => {
+      closePanel?.();
+      editor?.focus();
+    },
   };
 }
 

@@ -403,8 +403,9 @@ Inside a toolbar, `file.save` hands the bytes to the toolbar's `onSave`, also in
 | Down arrow on an open list | Move the keyboard into it |
 | Arrow keys, Home, End, Enter, Space, or a character, while a list, a color picker, or a menu that a pointer press opened is open | Move the keyboard into it, also from the grid or an open cell edit, so the key never moves the active cell or types into it. A character goes to the typed size field of the font size list and to the hex field of the color picker. In another list or menu, it moves to the first item that starts with it |
 | Up arrow, Down arrow, Home, End | Move between the items of an open list or menu. In the color picker, Left arrow and Right arrow move by one swatch, Up arrow and Down arrow move by one row, and Up arrow from the first row reaches **Automatic** or **No fill**. |
-| Enter or Space on an item | Apply the item, and return the keyboard to the grid |
+| Enter or Space on an item | Apply the item and return focus to the grid. This also closes the **More** panel |
 | Escape | Close the list, and return the keyboard to its button |
+| Escape or **Cancel** in the number format dialog opened with the keyboard | Return focus to the list button. If a resize removes the button, return focus to the grid |
 
 A disabled control keeps the keyboard: pressing it does nothing. A menu button, such as **Insert and delete** or **Clear**, is disabled with the reason of its first item when every item of its menu is disabled. A control of your own that cannot take the focus, such as a hidden input or a disabled control, is not a stop. If a control of your own moves the focus on when it gets the focus, for example to a field of its own or to a popup, the focus stays where the control moved it.
 

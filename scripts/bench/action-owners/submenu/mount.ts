@@ -17,7 +17,7 @@ const fontsDir = join(
   ),
   'assets'
 );
-const FONTS: FontSource[] = [
+export const FONTS: FontSource[] = [
   {
     family: 'Carlito',
     bold: false,

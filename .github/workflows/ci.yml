@@ -32,8 +32,8 @@ jobs:
         # `bun fmt`; `typecheck` is `bun check` for each package and the lane boundaries; `policy`
         # is the repository rules; `xsd` is the schema validation of saved parts. `build` also
         # installs the packed packages into a fresh app, so the packages build once. `fidelity`
-        # is the fidelity harness and `e2e` the demo smoke check, both in Chromium. `changeset`,
-        # `fidelity`, `policy` and `e2e` need the history of the base branch.
+        # is the fidelity harness, `e2e` the demo and chat checks, and `actions` the action checks,
+        # each with a browser. Fetch the base history for `changeset`, `fidelity`, `policy` and `actions`.
         check: [lint, typecheck, policy, xsd, build, fidelity, e2e, actions, changeset]
     name: ${{ matrix.check }}
     runs-on: ubuntu-24.04
@@ -43,13 +43,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # `0` is falsy in expressions, so `x && 0 || 1` is always 1: test the other case.
-          fetch-depth: ${{ matrix.check != 'changeset' && matrix.check != 'fidelity' && matrix.check != 'e2e' && matrix.check != 'policy' && 1 || 0 }}
+          fetch-depth: ${{ matrix.check != 'changeset' && matrix.check != 'fidelity' && matrix.check != 'actions' && matrix.check != 'policy' && 1 || 0 }}
           persist-credentials: false
       # The target branch can advance after a PR opens. Use the first parent of
       # the tested merge and verify that the second parent is the submitted change.
       - name: Identify the base for action comparisons
         id: action_base
-        if: matrix.check == 'policy' || matrix.check == 'e2e'
+        if: matrix.check == 'policy' || matrix.check == 'actions'
         env:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           PUSH_BASE: ${{ github.event.before }}
@@ -257,14 +257,14 @@ jobs:
       - name: Check recording overhead, failed setup and cleanup
         if: matrix.check == 'actions'
         run: bun run bench:actions --profile --builds
-      - name: Demo smoke check
-        if: matrix.check == 'e2e'
-        run: bun run test:e2e
       - name: Compare action callers and browser outcomes with the base
-        if: matrix.check == 'e2e'
+        if: matrix.check == 'actions'
         env:
           ACTION_BASE: ${{ steps.action_base.outputs.sha }}
         run: bun run bench:actions --coverage --browser --list --base "$ACTION_BASE"
+      - name: Demo smoke check
+        if: matrix.check == 'e2e'
+        run: bun run test:e2e
       # The happy path of the chat example (scripts/verify-chat.ts): the editor in a panel beside
       # a chat, at half the window, a phone-wide window, and the keys between the two.
       - name: Chat example check

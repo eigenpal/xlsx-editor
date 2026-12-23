@@ -52,7 +52,7 @@ bun run bench:actions --work --case grid.commit --compare base.json --json
 
 In JSON mode, standard output contains a versioned report. Standard error shows diagnostics. A missing base leaves the comparison unavailable. The absolute checks still run. A check fails on an incorrect answer, missing evidence for a new caller, invalid report or breached limit. Work counts are exact. Use times from shared machines only as a guide.
 
-The policy job compares the default cases with the base commit in a separate directory. The `action-costs` artifact contains the decisions and comparisons in `review.json`. The job log identifies the callers and the command to reproduce each increase. When the base has no compatible run, the report marks that comparison unavailable.
+The policy job compares the default cases with the base commit in a separate directory. The `action-costs` artifact contains the decisions and comparisons in `review.json`. The job log identifies the callers and the command to reproduce each increase. When the base has no compatible run, the report marks that comparison unavailable. The `actions` job compares the callers and browser outcomes with the same base commit. It also runs the memory, first frame and recording checks.
 
 On a quiet machine, use `bun scripts/bench/action-response/run.ts response --self-test --enforce-timing` to fail a standalone input that takes 200 ms or more to show the first correct frame. The timing report needs 20 equivalent samples for p95 and 100 for p99. For example, select `--adapters react --profiles production --cases input.suffix --samples 100` on the `response` command to measure both percentiles for one case.
 

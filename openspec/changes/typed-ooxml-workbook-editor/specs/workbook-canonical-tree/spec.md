@@ -103,3 +103,23 @@ The system SHALL serialize each modeled part in schema order from the canonical 
 
 - **WHEN** a cell next to a preserved generic element is edited and the workbook is saved
 - **THEN** the generic element is in the saved part with its content and relative order
+
+### Requirement: Saved text of the session
+
+A save SHALL NOT write the text of a shared string item that an edit appended and no cell names. It SHALL keep every item of the opened file, the item that each stored index names, and the live package with its history.
+
+#### Scenario: A save after an undo
+
+- **WHEN** text typed over a shared string cell is undone, another cell is edited, and the workbook is saved
+- **THEN** the cell shows its previous text and no part of the saved file holds the typed text
+- **AND** the items of the opened file keep their content and order, and `x:sst/@uniqueCount` is the number of saved items
+
+#### Scenario: A later item is in use
+
+- **WHEN** a cell takes one text and then another, and the workbook is saved
+- **THEN** the first text is not in the saved file, and the stored index of the cell does not change
+
+#### Scenario: A redo after the save
+
+- **WHEN** a user redoes the edit after that save and saves again
+- **THEN** the cell shows the typed text in the editor and in the new file

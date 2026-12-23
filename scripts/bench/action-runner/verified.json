@@ -2255,7 +2255,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/package-write/save.ts#applySaveRules:store.workbookIndex:1"
       },
-      "fingerprint": "2d363770e4ccac97beedc9eb1833e11ec14c474bd8c536c1546df120dbbfc396",
+      "fingerprint": "af077540709068c9589af4202edb9b70c3f7588e4c47ea870b107363e44d19f3",
       "check": "store.save.string-counts",
       "adapter": "core",
       "state": "active",
@@ -2268,7 +2268,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/package-write/save.ts#applySaveRules:store.workbookIndex:1"
       },
-      "fingerprint": "2d363770e4ccac97beedc9eb1833e11ec14c474bd8c536c1546df120dbbfc396",
+      "fingerprint": "af077540709068c9589af4202edb9b70c3f7588e4c47ea870b107363e44d19f3",
       "check": "store.save.string-order-hidden",
       "adapter": "core",
       "state": "active",
@@ -2281,7 +2281,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/package-write/save.ts#applySaveRules:store.workbookIndex:1"
       },
-      "fingerprint": "2d363770e4ccac97beedc9eb1833e11ec14c474bd8c536c1546df120dbbfc396",
+      "fingerprint": "af077540709068c9589af4202edb9b70c3f7588e4c47ea870b107363e44d19f3",
       "check": "store.save.string-counts-extension",
       "adapter": "core",
       "state": "active",
@@ -2294,7 +2294,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/package-write/save.ts#applySaveRules:store.workbookIndex:1"
       },
-      "fingerprint": "2d363770e4ccac97beedc9eb1833e11ec14c474bd8c536c1546df120dbbfc396",
+      "fingerprint": "af077540709068c9589af4202edb9b70c3f7588e4c47ea870b107363e44d19f3",
       "check": "store.save.string-order-hidden-extension",
       "adapter": "core",
       "state": "active",
@@ -11771,7 +11771,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-writer/writer.ts#makeWriter:store.workbookIndex:1"
       },
-      "fingerprint": "077077bfae63e2766cf99588017161986f35263b37c0438572df027d02fee0a7",
+      "fingerprint": "46c8bb135b40db5e2ab2eb6d4fbfc591fa7c6a43584f8582e03a13aa9c088114",
       "check": "workbook-write.writer.snapshot.active.accepted",
       "adapter": "server",
       "state": "active",
@@ -11784,7 +11784,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-writer/writer.ts#makeWriter:store.workbookIndex:1"
       },
-      "fingerprint": "077077bfae63e2766cf99588017161986f35263b37c0438572df027d02fee0a7",
+      "fingerprint": "46c8bb135b40db5e2ab2eb6d4fbfc591fa7c6a43584f8582e03a13aa9c088114",
       "check": "workbook-write.writer.snapshot.active.no-op",
       "adapter": "server",
       "state": "active",
@@ -12499,7 +12499,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-save/save-copy.ts#saveWorkbookCopy:store.workbookIndex:2"
       },
-      "fingerprint": "820d664838485beb81750c25e499fe1396bcd1cd8155dfd346f1920467dda15b",
+      "fingerprint": "ff7025db88322765abf042cabfde81f81c4a9a6bfe048d8ea956bf1be6e08c9c",
       "check": "workbook-save.save.current",
       "adapter": "server",
       "state": "active",
@@ -12538,7 +12538,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-save/save-copy.ts#saveWorkbookCopy:store.workbookIndex:2"
       },
-      "fingerprint": "820d664838485beb81750c25e499fe1396bcd1cd8155dfd346f1920467dda15b",
+      "fingerprint": "ff7025db88322765abf042cabfde81f81c4a9a6bfe048d8ea956bf1be6e08c9c",
       "check": "workbook-save.save.stale",
       "adapter": "server",
       "state": "active",
@@ -12577,7 +12577,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-save/save-copy.ts#saveWorkbookCopy:store.workbookIndex:2"
       },
-      "fingerprint": "820d664838485beb81750c25e499fe1396bcd1cd8155dfd346f1920467dda15b",
+      "fingerprint": "ff7025db88322765abf042cabfde81f81c4a9a6bfe048d8ea956bf1be6e08c9c",
       "check": "workbook-save.save.later-previous",
       "adapter": "server",
       "state": "active",
@@ -12616,7 +12616,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-save/save-copy.ts#saveWorkbookCopy:store.workbookIndex:2"
       },
-      "fingerprint": "820d664838485beb81750c25e499fe1396bcd1cd8155dfd346f1920467dda15b",
+      "fingerprint": "ff7025db88322765abf042cabfde81f81c4a9a6bfe048d8ea956bf1be6e08c9c",
       "check": "workbook-save.retry.partial-run",
       "adapter": "server",
       "state": "active",
@@ -12655,7 +12655,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-save/save-copy.ts#saveWorkbookCopy:store.workbookIndex:2"
       },
-      "fingerprint": "820d664838485beb81750c25e499fe1396bcd1cd8155dfd346f1920467dda15b",
+      "fingerprint": "ff7025db88322765abf042cabfde81f81c4a9a6bfe048d8ea956bf1be6e08c9c",
       "check": "workbook-save.retry.failed-timeout",
       "adapter": "server",
       "state": "active",
@@ -12694,7 +12694,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-save/save-copy.ts#saveWorkbookCopy:store.workbookIndex:2"
       },
-      "fingerprint": "820d664838485beb81750c25e499fe1396bcd1cd8155dfd346f1920467dda15b",
+      "fingerprint": "ff7025db88322765abf042cabfde81f81c4a9a6bfe048d8ea956bf1be6e08c9c",
       "check": "workbook-save.retry.failed-cancelled",
       "adapter": "server",
       "state": "active",
@@ -12733,7 +12733,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-save/save-copy.ts#saveWorkbookCopy:store.workbookIndex:2"
       },
-      "fingerprint": "820d664838485beb81750c25e499fe1396bcd1cd8155dfd346f1920467dda15b",
+      "fingerprint": "ff7025db88322765abf042cabfde81f81c4a9a6bfe048d8ea956bf1be6e08c9c",
       "check": "workbook-save.retry.published",
       "adapter": "server",
       "state": "active",
@@ -12772,7 +12772,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-save/save-copy.ts#saveWorkbookCopy:store.workbookIndex:2"
       },
-      "fingerprint": "820d664838485beb81750c25e499fe1396bcd1cd8155dfd346f1920467dda15b",
+      "fingerprint": "ff7025db88322765abf042cabfde81f81c4a9a6bfe048d8ea956bf1be6e08c9c",
       "check": "workbook-save.retry.fallback-two",
       "adapter": "server",
       "state": "active",
@@ -12811,7 +12811,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-save/save-copy.ts#saveWorkbookCopy:store.workbookIndex:2"
       },
-      "fingerprint": "820d664838485beb81750c25e499fe1396bcd1cd8155dfd346f1920467dda15b",
+      "fingerprint": "ff7025db88322765abf042cabfde81f81c4a9a6bfe048d8ea956bf1be6e08c9c",
       "check": "workbook-save.retry.fallback-limit",
       "adapter": "server",
       "state": "active",

@@ -62,6 +62,9 @@ const RULE =
   '<conditionalFormatting sqref="A1:A40"><cfRule type="cellIs" dxfId="0" priority="1" ' +
   'operator="greaterThan"><formula>20</formula></cfRule></conditionalFormatting>';
 
+/** The shared strings of the workbook that each sequence opens. */
+const FILE_STRINGS = ['red', 'green', 'blue'];
+
 /** The bytes of the workbook. Each store reads them on its own, so no two share an object. */
 export function workbookBytes(): Uint8Array {
   const rows: string[] = [];
@@ -104,7 +107,7 @@ export function workbookBytes(): Uint8Array {
         afterMerges: RULE,
       },
     ],
-    strings: ['red', 'green', 'blue'],
+    strings: FILE_STRINGS,
     styles: {
       fonts: [LARGE_FONT],
       cellXfs: [WRAP, LARGE],
@@ -140,7 +143,9 @@ function axis(a: AxisIndex, count: number): unknown {
 /**
  * The answers of one revision. `content` excludes the stale state, the window layout that shows
  * it, and the shared string items: an undo keeps the stale state and the appended items by design
- * (`document-store.ts`), so the history compares `content` alone.
+ * (`document-store.ts`), so the history compares `content` alone. `strings` holds the items of
+ * the file and the items that a cell names, each at its index. An appended item that no cell
+ * names is null, and is absent at the end: a save leaves its text out (`applySaveRules`).
  */
 export interface Reads {
   readonly content: string;
@@ -155,6 +160,7 @@ export function reads(pkg: XlsxPackage, measurer: TextMeasurer): Reads {
   const content: unknown[] = [];
   const stale: unknown[] = [index.fullCalcOnLoad];
   const panes: unknown[] = [];
+  const named = new Set<number>();
   for (const entry of index.sheets) {
     const part = xmlPartOf(pkg, entry.partName);
     if (!part) throw new Error(`no part ${entry.partName}`);
@@ -165,6 +171,7 @@ export function reads(pkg: XlsxPackage, measurer: TextMeasurer): Reads {
     for (const key of sheet.order) {
       const e = sheet.cells.get(key)!;
       const shown = cellValue(pkg, index, e.el, false);
+      if (attr(e.el, 't') === 's') named.add(Number(textOf(child(e.el, 'x:v'))));
       stale.push(cellValue(pkg, index, e.el, isStale));
       cells.push([
         key,
@@ -202,7 +209,10 @@ export function reads(pkg: XlsxPackage, measurer: TextMeasurer): Reads {
     content.push(entry.name, sheet.problems, [...sheet.rows.keys()], sheet.formulas, cells);
     content.push(lines, layouts);
   }
-  const items = sharedStringItems(pkg, index).map((si) => textOf(child(si, 'x:t')));
+  const items = sharedStringItems(pkg, index).map((si, i) =>
+    i < FILE_STRINGS.length || named.has(i) ? textOf(child(si, 'x:t')) : null
+  );
+  while (items.at(-1) === null) items.pop();
   return {
     content: JSON.stringify(content),
     stale: JSON.stringify(stale),

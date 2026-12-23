@@ -11,6 +11,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // Part 1, 18.2.2) keeps `calcOnSave` at its default, true.
 import { createHash } from 'node:crypto';
 import { describe, expect, test } from 'bun:test';
+import { readXlsx, sharedStringItems, textOf, workbookIndex } from '@xlsx-editor.dev/core/store';
 import type { SaveHandlerReply, WorkbookHandlerContext } from '../../supervisor/capsule';
 import { replayBody } from '../../supervisor/replay-body';
 import type { ResultLedger } from '../../workbook-results/ledger';
@@ -25,7 +26,7 @@ import {
 } from '../../workbook-wire/save';
 import type { SaveCommand, SaveHeader } from '../../workbook-wire/save-types';
 import type { WriterHandlers } from '../handlers';
-import { GEN_HEX, Supervisor, command } from './harness';
+import { GEN_HEX, Supervisor, command, step } from './harness';
 import { openForSave } from './open-for-save';
 
 const META = new Uint8Array(28);
@@ -270,6 +271,37 @@ describe('save decisions after an edit', () => {
       failure: 'calculation-required',
     });
     expect(ledgers.length).toBe(1);
+  });
+});
+
+describe('typed text that no cell names', () => {
+  test('is not in the file, also after a replay of the journal', async () => {
+    const { s, save } = await session();
+    const typed = (id: number, base: number, ref: string, value: string) =>
+      command(id, base, {
+        kind: 'edit',
+        ops: [{ op: 'setCellValue', sheet: 'Inputs', ref, value: { type: 'string', value } }],
+      });
+    const write = async (cmd: Uint8Array) =>
+      expect((await s.write(cmd)).confirm).toMatchObject({ kind: 'confirmed' });
+    await write(typed(1, 1, 'A5', 'final'));
+    await write(typed(2, 2, 'A6', 'synthetic-marker-7f3a'));
+    await write(step('undo', 3, 3));
+    await write(setInput(4, 4, 4));
+    const check = (file: Uint8Array) => {
+      const read = readXlsx(file);
+      if (!read.ok) throw new Error(read.error.reason);
+      const strings = sharedStringItems(read.pkg, workbookIndex(read.pkg)!);
+      expect(strings.map((item) => textOf(item))).toEqual(['final']);
+    };
+    const first = await save({ kind: 'stale-save' });
+    expect(first.header).toMatchObject({ ok: true, revision: 5 });
+    check(first.file);
+    // A new worker applies the same commands to the same base: it writes the same file.
+    await openForSave(s, {});
+    const again = await save({ kind: 'stale-save' });
+    expect(again.header).toEqual(first.header);
+    check(again.file);
   });
 });
 

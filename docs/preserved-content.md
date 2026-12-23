@@ -141,6 +141,12 @@ The editor keeps `x:workbookProtection` (`CT_WorkbookProtection`, ECMA-376 Part 
 - `tableStyles`
 - `extLst`
 
+## Shared string items that no cell names
+
+A save keeps each item (`x:si`, ECMA-376 Part 1, 18.4.8) of the opened shared string table, in order, also when no cell names it. An edit that removes the last use of such an item leaves its text in the table. An item that an edit added is different: a save leaves out its text when no cell names it. When a later item is in use, the save writes an empty item in its place, so no stored index changes.
+
+This rule applies to the shared string table only. A formula cell stores its last calculated result in `x:v` (ECMA-376 Part 1, 18.3.1.96). That result can hold text that an edit or an undo removed from another cell. A save keeps the result until a calculation replaces it. After an edit that can change a result, the save sets `x:calcPr/@fullCalcOnLoad`.
+
 ## Shared string elements kept as generic nodes
 
 `x:sst` (`CT_Sst`) and `x:si` (`CT_Rst`) children with no typed support:

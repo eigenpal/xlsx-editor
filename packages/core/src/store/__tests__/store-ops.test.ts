@@ -124,7 +124,7 @@ describe('WorkbookDocumentStore.transact', () => {
     }
   });
 
-  test('after an undo, a save keeps added text in a table that the workbook had, and drops a table that the edit created', () => {
+  test('after an undo, a save leaves added text out of a table that the workbook had, and drops a table that the edit created', () => {
     const fixture = (name: string) => {
       const read = readXlsx(new Uint8Array(readFileSync(`${FIXTURE_DIR}/${fixtureFile(name)}`)));
       if (!read.ok) throw new Error(name);
@@ -144,13 +144,16 @@ describe('WorkbookDocumentStore.transact', () => {
     const plain = reopened(created);
     expect(workbookIndex(plain)!.sharedStringsPart).toBeUndefined();
     expect([...plain.parts.keys()].some((p) => p.includes('sharedStrings'))).toBe(false);
-    // basic-values.xlsx has a table: the added text stays in it after the undo.
+    // basic-values.xlsx has a table: the file holds its items, and the live table keeps the added
+    // text for a redo.
     const grown = new WorkbookDocumentStore(fixture('basic-values'));
     expect(grown.transact([set('H1', { type: 'string', value: 'Added' }, 'Values')]).ok).toBe(true);
     expect(grown.undo().ok).toBe(true);
-    const kept = reopened(grown);
-    const items = sharedStringItems(kept, workbookIndex(kept)!).map((i) => textOf(i));
-    expect(items).toContain('Added');
+    const texts = (pkg: XlsxPackage) =>
+      sharedStringItems(pkg, workbookIndex(pkg)!).map((i) => textOf(i));
+    const original = texts(fixture('basic-values'));
+    expect(texts(reopened(grown))).toEqual(original);
+    expect(texts(grown.package)).toEqual([...original, 'Added']);
   });
 
   test('a text longer than 32,767 UTF-16 code units is refused with text-too-long, alone or in a batch', () => {

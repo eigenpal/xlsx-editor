@@ -173,8 +173,11 @@ const endCode = (g: GateChild): string => {
   return `end${e[0]}.err${e[1]}.x${g.exitCode}.${g.deltas()}`;
 };
 
-/** After a stop by a protocol violation, send events and read what reached the gate. */
-async function stoppedThen(env: GateEnv, reset: boolean): Promise<GateChild> {
+/**
+ * After a stop by a protocol violation, send events and read what reached the gate. Exported for
+ * the tests.
+ */
+export async function stoppedThen(env: GateEnv, reset: boolean): Promise<GateChild> {
   const g = new GateChild(env.entry, reset ? 'intercept-reset' : 'intercept');
   if (!(await until(() => g.ready, 3_000))) throw new Error('no ready line');
   if (reset) {
@@ -199,7 +202,8 @@ async function stoppedThen(env: GateEnv, reset: boolean): Promise<GateChild> {
   return g;
 }
 
-const inactiveCode = (g: GateChild, event: 'data' | 'end' | 'error' | 'drain'): string => {
+/** The outcome code of a stopped gate. Exported for the tests. */
+export const inactiveCode = (g: GateChild, event: 'data' | 'end' | 'error' | 'drain'): string => {
   const x = g.report('X')?.slice(1) ?? 'n';
   const i = g.report('I')?.slice(1).split('.').map(Number);
   if (!i || i.length !== 7) return `x${x}.report-missing`;

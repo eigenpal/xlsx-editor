@@ -2922,7 +2922,7 @@
       "check": "isolation.stream-link.destroy.active",
       "adapter": "core",
       "state": "active",
-      "inputDigest": "f05f810f23c9f09d347fda28203682c727161863a13c1fea3a1fb0b2d7bc96b7",
+      "inputDigest": "9845c835a91f88c4952c820298eb5de7e395adb4dfa103317fe1c48410287ba1",
       "expected": "destroyed-y.l0.h0000.write-false",
       "actual": "destroyed-y.l0.h0000.write-false"
     },
@@ -2935,7 +2935,7 @@
       "check": "isolation.stream-link.destroy.disposed",
       "adapter": "core",
       "state": "disposed",
-      "inputDigest": "fd950b56b79f1afd654c6c3f08f6203040e780e0ecdec3457397432ef7516a30",
+      "inputDigest": "e47a827c45207141d1b5559ad9ad9137f8219388e32e9a645e33678d749ef3f1",
       "expected": "noop-y.h0000",
       "actual": "noop-y.h0000"
     },
@@ -2948,7 +2948,7 @@
       "check": "isolation.memory-end.destroy.active",
       "adapter": "core",
       "state": "active",
-      "inputDigest": "98ef99bac8d8a0f4adbaa2f532fd51e990bb4c0aa8e5f2a15e6cd34e426b8d7b",
+      "inputDigest": "9e72f56e0b048bb15763f62192234f85fc5e3d5b15956fbd5fcc76f3cb3f3fae",
       "expected": "peer-end1.peer-data0.write-false",
       "actual": "peer-end1.peer-data0.write-false"
     },
@@ -2961,7 +2961,7 @@
       "check": "isolation.memory-end.destroy.disposed",
       "adapter": "core",
       "state": "disposed",
-      "inputDigest": "f77d7f68c36f2f0705f95bdae60c9287403fb9b09dccd4c68e4d25cb1cf03aaa",
+      "inputDigest": "4b20342906c65252eb41f45ccb43c4e52d75ef1b0b1a55528e4dfcb597096280",
       "expected": "peer-end1.queue0.noop-y",
       "actual": "peer-end1.queue0.noop-y"
     },
@@ -2974,7 +2974,7 @@
       "check": "isolation.connection.close.active",
       "adapter": "core",
       "state": "active",
-      "inputDigest": "1e49dd6b39899711096957163200779333a66460ca1115d5839864656151495c",
+      "inputDigest": "b80326c9ed6c78f4255b9f6f1dcdc8854d2a2b23340fda454e2a8b97d1a34e89",
       "expected": "closed.local-close.peer-close.budget0",
       "actual": "closed.local-close.peer-close.budget0"
     },
@@ -2987,7 +2987,7 @@
       "check": "isolation.connection.close.disposed",
       "adapter": "core",
       "state": "disposed",
-      "inputDigest": "dba2bcc6e289dc7a36c2afe8ae54fd7574f0be1c8bbcd7f987a062ec63dbc274",
+      "inputDigest": "66963ce758da3a93d7fa394c11ab2ab2a36f578dacfd402abb4dad68c564a0fc",
       "expected": "closed.noop-y.budget0",
       "actual": "closed.noop-y.budget0"
     },
@@ -3000,7 +3000,7 @@
       "check": "isolation.gate-link.destroy.active",
       "adapter": "core",
       "state": "active",
-      "inputDigest": "0c31a18b711ce94daf6df50b75fdb92a367ea623617155d475ef4945798c8294",
+      "inputDigest": "1b13c5a03ef05f67201bb204b996719e82158cbe07ca918b37cfd089892ebefc",
       "expected": "end1.write-false",
       "actual": "end1.write-false"
     },
@@ -3013,7 +3013,7 @@
       "check": "isolation.gate-link.destroy.disposed",
       "adapter": "core",
       "state": "disposed",
-      "inputDigest": "54417973e54a42dc126d1be2d8c7b95754f54f5a8a1ff381311973373bf9ebbe",
+      "inputDigest": "611508c72ab7842ec1c1a2c225ea2efbe977233cdc8efe901e9535820e228c50",
       "expected": "end1.noop-y",
       "actual": "end1.noop-y"
     },
@@ -3026,7 +3026,7 @@
       "check": "isolation.gate-link.destroy.before-open.active",
       "adapter": "core",
       "state": "active",
-      "inputDigest": "449245ffc0ea26d9698c5b6ffe222094e0c6435a31a35b097dc582abd309326b",
+      "inputDigest": "3966b99b314922056b51bc96c803ac8ccfe21b4392f95ad2a648c1936f499609",
       "expected": "end0.deferred-end1",
       "actual": "end0.deferred-end1"
     },
@@ -3039,7 +3039,7 @@
       "check": "isolation.supervisor-link.destroy.active",
       "adapter": "core",
       "state": "active",
-      "inputDigest": "ae3cf0fa2eb9597a47b3364e145c63984001bdc16022f5f9d7e9fe68449e4aec",
+      "inputDigest": "ad13a4e854d4cd4616dc4a2378dafce347dc6a0bab6aff9df8ac10d9a72393db",
       "expected": "end1.write-false.data0",
       "actual": "end1.write-false.data0"
     },
@@ -3052,7 +3052,7 @@
       "check": "isolation.supervisor-link.destroy.disposed",
       "adapter": "core",
       "state": "disposed",
-      "inputDigest": "e08af51cb60caffd6b2b87763e917959ff1f518ee1501883cb79cf7382f5f199",
+      "inputDigest": "7fbd5aaced57542b25855a29c10987ee2be94f3bd30503161aeafaa966310699",
       "expected": "end1.noop-y",
       "actual": "end1.noop-y"
     },
@@ -3065,7 +3065,7 @@
       "check": "isolation.supervisor-link.destroy.output-closed.active",
       "adapter": "core",
       "state": "active",
-      "inputDigest": "1a90790e6a428b7b78bc06bf108fb119e4c2f6bc0536cb977fdd871652e6499b",
+      "inputDigest": "8f475f69f8b4ea19de52ff1e55e88cc5bd20b81d1b06e4b07819cb06c16fe3c0",
       "expected": "end0.error1",
       "actual": "end0.error1"
     },
@@ -3078,7 +3078,7 @@
       "check": "isolation.worker-run.close.active",
       "adapter": "core",
       "state": "active",
-      "inputDigest": "06a489413bedd8da6fe7282c1cdf8ef9835f8a8d2676c285d76857d09b14c82f",
+      "inputDigest": "7b1f64a1bbfe3dc53d20710efb967145f1c66045e8483d638270c3ac76c02a01",
       "expected": "exited.closed.verified.containers0",
       "actual": "exited.closed.verified.containers0"
     },
@@ -3091,7 +3091,7 @@
       "check": "isolation.worker-run.close.disposed",
       "adapter": "core",
       "state": "disposed",
-      "inputDigest": "ceb06ee2689798e96d083c6fb1cf9cad7acfdc04032cddda9915a52a6ad17ceb",
+      "inputDigest": "8a7bb32be8c7d72eb770775e69c06fe3ae7f139f6085da68cb7e276be93b17dd",
       "expected": "same-outcome-y.host-calls0",
       "actual": "same-outcome-y.host-calls0"
     },
@@ -3104,7 +3104,7 @@
       "check": "isolation.worker-run.close.before-release.active",
       "adapter": "core",
       "state": "active",
-      "inputDigest": "64a60f6c22be5a1700055ae5367a58b179986dad9f397f79609bf2afefa10c45",
+      "inputDigest": "545fad570294e7628c29bc206091fad12d39d07f50bcc35a0bba35fc8f932ea4",
       "expected": "refused.executor-closed",
       "actual": "refused.executor-closed"
     },
@@ -3117,7 +3117,7 @@
       "check": "isolation.resident.close.active",
       "adapter": "core",
       "state": "active",
-      "inputDigest": "7f3cd566b8e6d53c478b4b0fad125375c6053a4aed048b1f29a02821f4716327",
+      "inputDigest": "45665246ba8826a321393513cec87cc31007b2c5b220edfcca5e198633660f4b",
       "expected": "ended.closed.verified.slots0",
       "actual": "ended.closed.verified.slots0"
     },
@@ -3130,7 +3130,7 @@
       "check": "isolation.resident.close.disposed",
       "adapter": "core",
       "state": "disposed",
-      "inputDigest": "376d37880804ba445bf33cf47c3e20d30781887966676f70e0e04e29af60c815",
+      "inputDigest": "27a1394a1354efa37d6db04cc0e19923f7f2102dbc5b2997a6f31180cc299579",
       "expected": "same-outcome-y.host-calls0",
       "actual": "same-outcome-y.host-calls0"
     },
@@ -3143,7 +3143,7 @@
       "check": "isolation.resident.close.busy.active",
       "adapter": "core",
       "state": "active",
-      "inputDigest": "0e2bac0f2fc189527a38416ec1fa8d4db0b7400cfac9746747b6d67353cbfcde",
+      "inputDigest": "8e2b5945f071b5536a8c51ecb2803ac05a336727e45036c39f7c28c0dcbd1b79",
       "expected": "ended.closed.interrupted",
       "actual": "ended.closed.interrupted"
     },
@@ -3156,7 +3156,7 @@
       "check": "isolation.executor.close.active",
       "adapter": "core",
       "state": "active",
-      "inputDigest": "19c9c53bfdb9348967133c9a93ceb77bc0ea4c25c078358e29fb87d4788db92f",
+      "inputDigest": "97dfa662c017b63b2365cf4f9dd02cffd96aee7ef2a02174269ff59f0380e15e",
       "expected": "clean.worker-closed.containers0.staged0.refuse-launch",
       "actual": "clean.worker-closed.containers0.staged0.refuse-launch"
     },
@@ -3169,7 +3169,7 @@
       "check": "isolation.executor.close.disposed",
       "adapter": "core",
       "state": "disposed",
-      "inputDigest": "28ac3e04a2b326e16b0c7f74bd6c570b11e7e965e0a0342ed1c352ec0beb29fc",
+      "inputDigest": "6e42b6301a676536a40bd690d795ea7241ae257546655785409c5fe5fdd5e581",
       "expected": "clean.host-calls0",
       "actual": "clean.host-calls0"
     },
@@ -3182,7 +3182,7 @@
       "check": "isolation.executor.close.remove-fails.active",
       "adapter": "core",
       "state": "active",
-      "inputDigest": "cb508084013f45076c50bc136860a925ce0b48c30ba6fe8e51c59768fb68d5f7",
+      "inputDigest": "2054f36b4880087d58593c4b1b6e3e861a90c31deff2a0d020ba2acfe05ddd3c",
       "expected": "leftovers",
       "actual": "leftovers"
     },
@@ -3195,7 +3195,7 @@
       "check": "isolation.stream-link.linkData.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "1a1c0e86f34cf5403f22d8dd468be1bc7a7baf935d00949050f2e517b42fb9a2",
+      "inputDigest": "aa5ba69e0f3565cd524fd1d4e3b95ceee9718b93d5f6adbf3a94b47b602eb343",
       "expected": "h1000.l1.s0.bytes-ok",
       "actual": "h1000.l1.s0.bytes-ok"
     },
@@ -3208,7 +3208,7 @@
       "check": "isolation.stream-link.linkData.inactive",
       "adapter": "server",
       "state": "inactive",
-      "inputDigest": "0084225c63db706c00b16eed1b96973cd9d0c9510c357d75084368efe83855e4",
+      "inputDigest": "cc21ae3c8f3c53e4160c022556f5e6fe0502d971623fbe223dbeb3573f2fb03d",
       "expected": "h0000.l0.s1",
       "actual": "h0000.l0.s1"
     },
@@ -3221,7 +3221,7 @@
       "check": "isolation.stream-link.linkData.reopened",
       "adapter": "server",
       "state": "reopened",
-      "inputDigest": "9dec668c12dd25ea5330c6d5ce1b586de8e379a6d900cccdfaafc96e865b5498",
+      "inputDigest": "93ab8ee663cfeec3309fbf8fab7bc43f9327fc8d3fe96b07b1e13995afd8fb24",
       "expected": "h1000.l1.s0.bytes-ok.prior0",
       "actual": "h1000.l1.s0.bytes-ok.prior0"
     },
@@ -3234,7 +3234,7 @@
       "check": "isolation.stream-link.linkData.disposed",
       "adapter": "server",
       "state": "disposed",
-      "inputDigest": "604a641405a341ac2d72ed6e160ed9dbbd742e062f0d4c56bb9e65c777a15735",
+      "inputDigest": "11f79058f859182c5ccb8b05fd115ca33b22cd76b4c0da99fe32573c3d264420",
       "expected": "h0000.l0.destroyed-y.again-y",
       "actual": "h0000.l0.destroyed-y.again-y"
     },
@@ -3247,7 +3247,7 @@
       "check": "isolation.stream-link.linkData.object-mode.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "3e634b943c7ae3af2a1be558282ceba8284823c347ccb94a4777fdd816bec104",
+      "inputDigest": "210db19d3e9760540b2afec506bc3b4bebc0c541f136443f7e487a50702791c5",
       "expected": "h0001.l0.refused",
       "actual": "h0001.l0.refused"
     },
@@ -3260,7 +3260,7 @@
       "check": "isolation.stream-link.linkEnd.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "29c09e1c02da833cae516eb695c1bb09131ec3b4d07481246f55b9bce072b539",
+      "inputDigest": "cd43e709bff8351d3b50135968bbaffe1e3d3fea8a826953b51723173dc573e0",
       "expected": "h0010.l1.s0.bytes-none",
       "actual": "h0010.l1.s0.bytes-none"
     },
@@ -3273,7 +3273,7 @@
       "check": "isolation.stream-link.linkEnd.inactive",
       "adapter": "server",
       "state": "inactive",
-      "inputDigest": "56a6eb0323ae0bc10119f1fb5cd41a7a18f672ffd2d159f37a1929c8f405cc38",
+      "inputDigest": "cf349796c8a327217c85eabfc635e3d9328fcbbf9b7d8d6170b9f69026762fef",
       "expected": "h0000.l0.s1",
       "actual": "h0000.l0.s1"
     },
@@ -3286,7 +3286,7 @@
       "check": "isolation.stream-link.linkEnd.reopened",
       "adapter": "server",
       "state": "reopened",
-      "inputDigest": "eefa1b2ea82be2d11b67c8e8249d2bc40c0d593f5b7d516aa95e8f1cb1ddbdd5",
+      "inputDigest": "35192e3b5f3111c2c600a657e32b591392060f33ea2236b96628cd0ee727e4c6",
       "expected": "h0010.l1.s0.bytes-none.prior0",
       "actual": "h0010.l1.s0.bytes-none.prior0"
     },
@@ -3299,7 +3299,7 @@
       "check": "isolation.stream-link.linkEnd.disposed",
       "adapter": "server",
       "state": "disposed",
-      "inputDigest": "2aaaac5542a20a6abe9f2acd9f4ccaff214269fef97aa3dac419af687834679a",
+      "inputDigest": "1cb1cde7628c72dfd4bb88b7d97de33d86bcc0de1c701602c276d36e8f025b85",
       "expected": "h0000.l0.destroyed-y.again-y",
       "actual": "h0000.l0.destroyed-y.again-y"
     },
@@ -3312,7 +3312,7 @@
       "check": "isolation.stream-link.linkEnd.object-mode.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "1459037d8860c366574174af3010a73c1d166282e55c4f17f5617315cd57bfab",
+      "inputDigest": "f558e52afa1e5bae9baafc85e97d01ecf83ade5201342e2f65b122011cccf292",
       "expected": "h0001.l0.refused",
       "actual": "h0001.l0.refused"
     },
@@ -3325,7 +3325,7 @@
       "check": "isolation.stream-link.linkReadError.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "106c3e1e33a0015e820c041f673430a08680fcbbe22fa246a1aef8aefea99511",
+      "inputDigest": "e2bea61040b566b11ff4001f0dca48b679346d876a599e235479a55d50047218",
       "expected": "h0001.l1.s0.bytes-none",
       "actual": "h0001.l1.s0.bytes-none"
     },
@@ -3338,7 +3338,7 @@
       "check": "isolation.stream-link.linkReadError.inactive",
       "adapter": "server",
       "state": "inactive",
-      "inputDigest": "1df459094d668bf875550e24d5d4b086fd6dd974a8693d8039d3a0938c231dc4",
+      "inputDigest": "ffd8084cac8dacaadfe529503e80a6973582efa693409ccbc8e16ae003e340fe",
       "expected": "h0000.l0.s1",
       "actual": "h0000.l0.s1"
     },
@@ -3351,7 +3351,7 @@
       "check": "isolation.stream-link.linkReadError.reopened",
       "adapter": "server",
       "state": "reopened",
-      "inputDigest": "d5936b15fe8671d13ceb051c6514420c26c783c8cc85756f2d5bf398e759ba73",
+      "inputDigest": "8392a761875c01939cfb364de0aee4da2d4e87feadbc3c8dfbb66a3fdcfac0fd",
       "expected": "h0001.l1.s0.bytes-none.prior0",
       "actual": "h0001.l1.s0.bytes-none.prior0"
     },
@@ -3364,7 +3364,7 @@
       "check": "isolation.stream-link.linkReadError.disposed",
       "adapter": "server",
       "state": "disposed",
-      "inputDigest": "5f5af8487c3b270d0867b5efcbd9b2f94081256524c7bbc08610eef32bab1a16",
+      "inputDigest": "9cc39a4e78ef1b7ba610cc5ac36ca98c766d6672402b964e30b3eac23791c5c1",
       "expected": "h0000.l0.destroyed-y.again-y",
       "actual": "h0000.l0.destroyed-y.again-y"
     },
@@ -3377,7 +3377,7 @@
       "check": "isolation.stream-link.linkReadError.object-mode.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "d664d1e8ea1e586d7fe2e10a4b2b385fe0484283b9aaac5dee671f1dd70703cc",
+      "inputDigest": "19b4a1bfbcbd60d1e8a33e87b0f558fa541c299a6da40e43bdb219319aead990",
       "expected": "h0001.l0.refused",
       "actual": "h0001.l0.refused"
     },
@@ -3390,7 +3390,7 @@
       "check": "isolation.stream-link.linkDrain.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "98951497fbdb6dc7e3133d59accd1f8502b9fc060710d9addac938067c08ff84",
+      "inputDigest": "28d20d84c529d5ceb0a46f0f5e9ed67aff143c65eb2b540c6d18f95b09aa3946",
       "expected": "h0100.l1.s0.bytes-none",
       "actual": "h0100.l1.s0.bytes-none"
     },
@@ -3403,7 +3403,7 @@
       "check": "isolation.stream-link.linkDrain.inactive",
       "adapter": "server",
       "state": "inactive",
-      "inputDigest": "48b7059dc2f110b52136854d423ea44b2794c3f2d87a92c454bbd510572aa111",
+      "inputDigest": "09a2e5d1a6b24ce7dce29324e85968e1ef4afbe2679bebaa7dc58d395207850e",
       "expected": "h0010.l1.s1",
       "actual": "h0010.l1.s1"
     },
@@ -3416,7 +3416,7 @@
       "check": "isolation.stream-link.linkDrain.reopened",
       "adapter": "server",
       "state": "reopened",
-      "inputDigest": "f3e5dccc2894d4db3ce28d544dd42bca0ebc007ad7d21b3855cba53aee452c97",
+      "inputDigest": "903d153263975e8c7eb1b4bd519cbb3fdee942d96ecd7ee6bbb7cc2556f8fa6e",
       "expected": "h0100.l1.s0.bytes-none.prior0",
       "actual": "h0100.l1.s0.bytes-none.prior0"
     },
@@ -3429,7 +3429,7 @@
       "check": "isolation.stream-link.linkDrain.disposed",
       "adapter": "server",
       "state": "disposed",
-      "inputDigest": "29b412e102aa0c80cea6916d41ebf36215342b644d6df5bcb0f5c89f490cfada",
+      "inputDigest": "0b3885d2f8e67bf91adab2bf514f57003127abbebad38c12eabbfba61e204e4b",
       "expected": "h0000.l0.destroyed-y.again-y",
       "actual": "h0000.l0.destroyed-y.again-y"
     },
@@ -3442,7 +3442,7 @@
       "check": "isolation.stream-link.linkDrain.object-mode.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "abf2b482ad09acd01f38c42d744053a3c795bf6328bd2fcb36bb38269b0fb2ff",
+      "inputDigest": "e0d60177949292ef2a3137954868eab4b4826e006656827408a9b276c43ac2ff",
       "expected": "h0001.l0.refused",
       "actual": "h0001.l0.refused"
     },
@@ -3455,7 +3455,7 @@
       "check": "isolation.stream-link.linkWriteError.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "d4451a1bc4bd6384a7764297bef7f3f82aae0650425bacc6516a51d700aa749d",
+      "inputDigest": "c80c42642a65892efe3b66ab6e74ee88bb0a35a6931dbe2d5f6c318c8fc578e9",
       "expected": "h0001.l1.s0.bytes-none",
       "actual": "h0001.l1.s0.bytes-none"
     },
@@ -3468,7 +3468,7 @@
       "check": "isolation.stream-link.linkWriteError.inactive",
       "adapter": "server",
       "state": "inactive",
-      "inputDigest": "cfab5ecbbbc334692c5493764741c8562d88651848332c17afaae791111b2b06",
+      "inputDigest": "5e02650c79be1b4c5c1d27bba465f1a049b09237183622dcce85ed016084e8e2",
       "expected": "h0000.l0.s1",
       "actual": "h0000.l0.s1"
     },
@@ -3481,7 +3481,7 @@
       "check": "isolation.stream-link.linkWriteError.reopened",
       "adapter": "server",
       "state": "reopened",
-      "inputDigest": "00f9790807a30b0de89be4238e6157f5b30a460df1315f954f2147fbac6ff03a",
+      "inputDigest": "2a7d41442c7615e6e70e88adbd0779489d36928388ecbc99edc72bee86adc17a",
       "expected": "h0001.l1.s0.bytes-none.prior0",
       "actual": "h0001.l1.s0.bytes-none.prior0"
     },
@@ -3494,7 +3494,7 @@
       "check": "isolation.stream-link.linkWriteError.disposed",
       "adapter": "server",
       "state": "disposed",
-      "inputDigest": "6aa40cf1082f6c7decad2b6f71f32f3c3941446eb6e9c8503cc52cfcb918e614",
+      "inputDigest": "d7a350139319b6b039999026f41a1d8967fbb13d098c1562b5db59a9715ed5a3",
       "expected": "h0000.l0.destroyed-y.again-y",
       "actual": "h0000.l0.destroyed-y.again-y"
     },
@@ -3507,7 +3507,7 @@
       "check": "isolation.stream-link.linkWriteError.object-mode.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "65b47c1896bc913be77823ba1baface540a8d1cd8cc25d9f83f6253cfacecca8",
+      "inputDigest": "92242602d3f2ffb6f39290f20f7dfeb6749b3a5c81d213edc77f0d665c9e73d4",
       "expected": "h0001.l0.refused",
       "actual": "h0001.l0.refused"
     },
@@ -3520,7 +3520,7 @@
       "check": "isolation.stream-link.linkClose.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "462717b7d57a061514803d92bc0ce0b1ac46e37bd35f7a085af661673a55aa0d",
+      "inputDigest": "04e35b154210361fee375e38528d8e805684ef6dd1ebe5d4b6e758a1fd54b0a5",
       "expected": "h0010.l1.s0.bytes-none",
       "actual": "h0010.l1.s0.bytes-none"
     },
@@ -3533,7 +3533,7 @@
       "check": "isolation.stream-link.linkClose.inactive",
       "adapter": "server",
       "state": "inactive",
-      "inputDigest": "f247f1bde778dcc920064f0a1eb1da44c2c381d1c3b863567bfe76898fbf85b6",
+      "inputDigest": "680a9ca22d6004a422be943ddce6b1b50688107feabe976c6a36085d1e647ec8",
       "expected": "h0000.l0.s1",
       "actual": "h0000.l0.s1"
     },
@@ -3546,7 +3546,7 @@
       "check": "isolation.stream-link.linkClose.reopened",
       "adapter": "server",
       "state": "reopened",
-      "inputDigest": "966bcfbbaa305637d61394bc317ab626947ed9eb0c746a86a5a2dd8e27c5d5b9",
+      "inputDigest": "d25b069d19aa8824d0f72b93c6415157691967536618dfc7ec1a2e121c058631",
       "expected": "h0010.l1.s0.bytes-none.prior0",
       "actual": "h0010.l1.s0.bytes-none.prior0"
     },
@@ -3559,7 +3559,7 @@
       "check": "isolation.stream-link.linkClose.disposed",
       "adapter": "server",
       "state": "disposed",
-      "inputDigest": "b887f039dc3567526076df7507446ae9b4918d955c0f6a95eaebdfb364ee37c9",
+      "inputDigest": "d18c7d04e46688e7bfe22f2ba06c4c3678e89cf937a1aba47eabca54122ecd43",
       "expected": "h0000.l0.destroyed-y.again-y",
       "actual": "h0000.l0.destroyed-y.again-y"
     },
@@ -3572,7 +3572,7 @@
       "check": "isolation.stream-link.linkClose.object-mode.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "ef3e30f9861c6723ea5adce827df8da5a9de936326e8ec13fc8cafba59522d9e",
+      "inputDigest": "ec84e6aee4ce4c1aad85b09e42786774ba02b44950b0c771f84b41e6494dd914",
       "expected": "h0001.l0.refused",
       "actual": "h0001.l0.refused"
     },
@@ -3585,7 +3585,7 @@
       "check": "isolation.gate-abort.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "38e757f7fd1a17c0e2d6ca7df405ccb80d7243966d85c62d2662366bd24d0168",
+      "inputDigest": "53859b2bcfec9838e1f154822274ae1543c5e17ba7d9b16b43703824e072a4d8",
       "expected": "e1.c1.a1.x0",
       "actual": "e1.c1.a1.x0"
     },
@@ -3598,7 +3598,7 @@
       "check": "isolation.gate-abort.inactive",
       "adapter": "server",
       "state": "inactive",
-      "inputDigest": "d3dab79f5e43026bbd494079d7e81ea4677e2cc3a0c4aeb95d4561d3ac60fe87",
+      "inputDigest": "7cb4af47d8fa102b6bf86b46639e7f67acfa88b0b0c75c746e02802447de69d9",
       "expected": "e1.c0.a0.x0.signal-y",
       "actual": "e1.c0.a0.x0.signal-y"
     },
@@ -3611,7 +3611,7 @@
       "check": "isolation.gate-abort.reopened",
       "adapter": "server",
       "state": "reopened",
-      "inputDigest": "78034d205fe4947f484c1af2faa0d0af7fd5d523986d28ea985352c791e5d5c7",
+      "inputDigest": "540119e1b58cb06d9d6e9cdcae6b2c7675fe388fb7a770b7f54624cbeb9f52b9",
       "expected": "e1.c1.a1.x0.prior-e1",
       "actual": "e1.c1.a1.x0.prior-e1"
     },
@@ -3624,7 +3624,7 @@
       "check": "isolation.gate-abort.disposed",
       "adapter": "server",
       "state": "disposed",
-      "inputDigest": "741ec9ba7bf01714858622843a31af8dac03932c2ef7ed8a769719daf8372f93",
+      "inputDigest": "639e4d69f3841d101a59c98e9093dfec1bfb856758f801e6a95af44e4a65309e",
       "expected": "e0.c0.a0.x2.after0",
       "actual": "e0.c0.a0.x2.after0"
     },
@@ -3637,7 +3637,7 @@
       "check": "isolation.gate-abort.begin-single.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "96affc839058daa0d49431b6ab7ccf0231dbbe445cd47ecd1a9faa5103bbabd5",
+      "inputDigest": "e338139b6f0c467e2d22c83fc467cf3d8aad1c4f23db11db80bac4fd100ebbab",
       "expected": "e0.c0.a0.x2",
       "actual": "e0.c0.a0.x2"
     },
@@ -3650,7 +3650,7 @@
       "check": "isolation.payload.resident.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "0ecddf6f704636a963fb25a72625d0d66aaa73982dcb07649a293ca99fbbf74b",
+      "inputDigest": "b4aa3f8d2995577dbbf7c20748d1b70af51a59f396afff1aa4a228dec1f4a468",
       "expected": "v0.l1.prompt-y",
       "actual": "v0.l1.prompt-y"
     },
@@ -3663,7 +3663,7 @@
       "check": "isolation.payload.resident.inactive",
       "adapter": "server",
       "state": "inactive",
-      "inputDigest": "75b4e074ff2d9f895969890e558a27d8fb9e8d4f7188915201de49c781f66979",
+      "inputDigest": "59b1ba21ff15a932b2ab5102e78383c41a04e4e3b6a0357df6aa51f31def1a67",
       "expected": "settled-once.again0",
       "actual": "settled-once.again0"
     },
@@ -3676,7 +3676,7 @@
       "check": "isolation.payload.resident.reopened",
       "adapter": "server",
       "state": "reopened",
-      "inputDigest": "644709e4a1cda28d732426bf36878c98eeefc20ad34a88fabd7e1123397035f4",
+      "inputDigest": "bc3e3c5f889a475853cb61ab7eca022b5e5f16001ca00c6de3f410f89d105b0c",
       "expected": "v0.l1.prompt-y.prior-settled",
       "actual": "v0.l1.prompt-y.prior-settled"
     },
@@ -3689,7 +3689,7 @@
       "check": "isolation.payload.resident.disposed",
       "adapter": "server",
       "state": "disposed",
-      "inputDigest": "471c4874bac17db063802126f243607c75e557618dc28294b89a8497eb1b8ed6",
+      "inputDigest": "41582a56620c3307dfb9aa427c611529a413b93e8e0b98614d12fa7d73372711",
       "expected": "timers0.again0",
       "actual": "timers0.again0"
     },
@@ -3702,7 +3702,7 @@
       "check": "isolation.payload.resident.pre-aborted.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "38c3dcf9a48675f464e80042c4288dcd6dc347e75d6b30fa7681a4e408f7858f",
+      "inputDigest": "14de5ca5d6c71d6f498f0e2a551f07614cbf30a30f50ce2f8d069fef4c2274b7",
       "expected": "v0.l0.prompt-y",
       "actual": "v0.l0.prompt-y"
     },
@@ -3715,7 +3715,7 @@
       "check": "isolation.payload.await-cancel.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "049bbbabda42696cb261b0506f6d805542a1899b782fa9da270f2fd4c712f959",
+      "inputDigest": "4305fed221afe7be57c92948f8f7ba548e663cdd8817ded684351415ebf097a1",
       "expected": "v0.l1.prompt-y",
       "actual": "v0.l1.prompt-y"
     },
@@ -3728,7 +3728,7 @@
       "check": "isolation.payload.await-cancel.inactive",
       "adapter": "server",
       "state": "inactive",
-      "inputDigest": "87a4b4c5aff1931ea209cfb52679873857401fe55d02a3791c95ce7ec2ae7f5a",
+      "inputDigest": "05b5a71e60af2e7cfa3576102e0fe6dfa6c8fe6ff374fb0b127979cd3528f41a",
       "expected": "settled-once.again0",
       "actual": "settled-once.again0"
     },
@@ -3741,7 +3741,7 @@
       "check": "isolation.payload.await-cancel.reopened",
       "adapter": "server",
       "state": "reopened",
-      "inputDigest": "b41267178253193796fa8eac4ade48f01191989615b66f661be89390997be253",
+      "inputDigest": "43fa174d39fcfeb96ee2a43ecf8ec9acd849a9adb0474d59a6d06c08e15768d8",
       "expected": "v0.l1.prompt-y.prior-settled",
       "actual": "v0.l1.prompt-y.prior-settled"
     },
@@ -3754,7 +3754,7 @@
       "check": "isolation.payload.await-cancel.disposed",
       "adapter": "server",
       "state": "disposed",
-      "inputDigest": "af3e260ded8a81e75e148633fd2b2e6290c8bf287a0340f983081e790d98ac8d",
+      "inputDigest": "13d5a8af894b5c5aae5a98cf96ad716904c935483fb6d75f15298df0bae37112",
       "expected": "timers0.again0",
       "actual": "timers0.again0"
     },
@@ -3767,7 +3767,7 @@
       "check": "isolation.payload.await-cancel.pre-aborted.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "0047384d45c0eed46f087c22775cbc1e33d53ad05970406c216274db60d98950",
+      "inputDigest": "e4b4de5e876ec94b22c9aafa0e75c63bde52544233d29d6feb57acb0d110050f",
       "expected": "v0.l0.prompt-y",
       "actual": "v0.l0.prompt-y"
     },
@@ -3780,7 +3780,7 @@
       "check": "isolation.payload.wait-for-abort.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "3ec6b02a21496b6b4bd2d27b68e7699cb595e741acab5204497ccc0e93a6c0a3",
+      "inputDigest": "0deed29938759f949776ad4fbb62243bb6b82496a7a0218762a6c3ac42c6f355",
       "expected": "vrej.l1.prompt-y",
       "actual": "vrej.l1.prompt-y"
     },
@@ -3793,7 +3793,7 @@
       "check": "isolation.payload.wait-for-abort.inactive",
       "adapter": "server",
       "state": "inactive",
-      "inputDigest": "2cecc6d5fc62384b835159488eb039139eaca353506a774e73f3d129f6931a16",
+      "inputDigest": "3482f5c7cb02483c1137f8959e9bbf522d272a603f210fbcc5a693e58e0a0323",
       "expected": "settled-once.again0",
       "actual": "settled-once.again0"
     },
@@ -3806,7 +3806,7 @@
       "check": "isolation.payload.wait-for-abort.reopened",
       "adapter": "server",
       "state": "reopened",
-      "inputDigest": "122f02d314f61e3aae8467b91fc37010ea31d00be7d73b4cd1cc1f3c061fd7c5",
+      "inputDigest": "30b34a854ffd09c59e793f0813d43fb80dbf0d5f9cb847653a05d366bc4fa61c",
       "expected": "vrej.l1.prompt-y.prior-settled",
       "actual": "vrej.l1.prompt-y.prior-settled"
     },
@@ -3819,7 +3819,7 @@
       "check": "isolation.payload.wait-for-abort.disposed",
       "adapter": "server",
       "state": "disposed",
-      "inputDigest": "cf1cea2d3e2b608d4a3495e6491c2d969a6bb3cff967e048f0383833809d377d",
+      "inputDigest": "d21ba2074ade18d373ee7041956c2a82f769298113ff0205efca8a70fe2edce1",
       "expected": "timers0.again0",
       "actual": "timers0.again0"
     },
@@ -3832,7 +3832,7 @@
       "check": "isolation.payload.wait-for-abort.pre-aborted.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "f3f6f6065f5b60eac6da37279874ec281749a2c5bf010464aa6ea23bcdc57c19",
+      "inputDigest": "c8b221503f7b1a9fb7be304ea6bb32fb3fcccda1e10e0ed3f10d6f78afcfd703",
       "expected": "vrej.l0.prompt-y",
       "actual": "vrej.l0.prompt-y"
     },
@@ -3845,7 +3845,7 @@
       "check": "isolation.gate-load.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "dfb0297c7be395af7a057ff197c6f376cf3c0069bfac8d8bd8a4d464ad2ab71c",
+      "inputDigest": "a6916ad4559ad39ba166d5a7c40b58e1661352d083a625ca65e716c1d3121f52",
       "expected": "run-fn.value-7",
       "actual": "run-fn.value-7"
     },
@@ -3858,7 +3858,7 @@
       "check": "isolation.gate-load.missing.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "b246f288379046c16c14c2c4345f786b14534e81c8bf5e8ba13001ac043499ed",
+      "inputDigest": "2f7584be18e24c57b351959b3f29e1be206529d7fae28ee2fddb1dc357e68119",
       "expected": "rejected",
       "actual": "rejected"
     },
@@ -3871,7 +3871,7 @@
       "check": "isolation.gate-io.drain.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "e2f1df1b42f261d2c3a53ae82676d8fa73f20c57c9984c83ef9eb2f729f2861b",
+      "inputDigest": "7b9034fdb53410c8bd893f98e6d4a5cf087832b7de06ee5b646dbf0ea5c29e52",
       "expected": "done-0-21.x0.l1111",
       "actual": "done-0-21.x0.l1111"
     },
@@ -3884,7 +3884,7 @@
       "check": "isolation.gate-io.data.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "fb2845929627d9dc9755a9d99c7006c42b546182eda095ffc3972cdd595057fc",
+      "inputDigest": "7d5d6f9c487d0cd6be198b047b652408625c2b90fdeaa3ecc20da56a972fdfcd",
       "expected": "loaded-y.done-0-21.x0.l1111",
       "actual": "loaded-y.done-0-21.x0.l1111"
     },
@@ -3897,7 +3897,7 @@
       "check": "isolation.gate-io.drain.disposed",
       "adapter": "server",
       "state": "disposed",
-      "inputDigest": "240cb81353024cb742c1fa718dec018add3d3e64c5aaa01882d254286eb9ebb7",
+      "inputDigest": "c86546f5704630d4acecf57a4d90809625bb79961f70f8b88624dad1ce32d629",
       "expected": "x0.closed-y.open-input",
       "actual": "x0.closed-y.open-input"
     },
@@ -3910,7 +3910,7 @@
       "check": "isolation.gate-io.data.disposed",
       "adapter": "server",
       "state": "disposed",
-      "inputDigest": "c31064851dcbc7289bc6c8f911014dfc9d6a8b6a35fe1ecc3f46ed983789cf6e",
+      "inputDigest": "22242c6a22c1b36b033f91dcb223fc337668b06b3b01668f828128a72540e690",
       "expected": "x0.closed-y.open-input",
       "actual": "x0.closed-y.open-input"
     },
@@ -3923,7 +3923,7 @@
       "check": "isolation.gate-io.end.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "ee15e3c04f3be3d523423955c9e1974bc134381c965986c2d609cca4a012ade8",
+      "inputDigest": "7bddf0b7b9297995a2c9c98f5d908592ca01f76823cd3b8ca3f7b7c39f0ad437",
       "expected": "end1.err0.x4.l1111",
       "actual": "end1.err0.x4.l1111"
     },
@@ -3936,7 +3936,7 @@
       "check": "isolation.gate-io.end.disposed",
       "adapter": "server",
       "state": "disposed",
-      "inputDigest": "29d0f5a28ef3f58a3c78a91651f4f5f6dd2ceabc002fe982c7c34882975b3f4f",
+      "inputDigest": "6c9ed1cfaf244127b9b40d17d62733d65f41ffb3624dc74c29b4f8c65255caee",
       "expected": "x4.closed-y",
       "actual": "x4.closed-y"
     },
@@ -3949,7 +3949,7 @@
       "check": "isolation.gate-io.error.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "655c42a49a3a7b5099f6e056e2d34d5f9ea872ee90d099ff1dcb4c9d11caffed",
+      "inputDigest": "ce850c9bb1c0abab264af44d7092b5fad9a375d4968382062ce725480c539280",
       "expected": "end0.err1.x4.l1111",
       "actual": "end0.err1.x4.l1111"
     },
@@ -3962,7 +3962,7 @@
       "check": "isolation.gate-io.error.disposed",
       "adapter": "server",
       "state": "disposed",
-      "inputDigest": "8cdc7f6acb30e2756188a7a80e337301733db0c0e48df9d7690a8abd01fef952",
+      "inputDigest": "36d7b112fad1912bf35a746f355bbd0a1ec0241a3ec65dd3e969184b74ac3e9d",
       "expected": "x4.closed-y",
       "actual": "x4.closed-y"
     },
@@ -3975,7 +3975,7 @@
       "check": "isolation.gate-io.drain.reopened",
       "adapter": "server",
       "state": "reopened",
-      "inputDigest": "ded0d6641277ae88acc7c634d47c7af95ac4b70b425285b37ad13aba8cb9c78e",
+      "inputDigest": "992baafa1d2a1f70157ce66e1fa8df199148861b3725355884c147b181dbba08",
       "expected": "done-0-21.x0.l1111.prior-closed",
       "actual": "done-0-21.x0.l1111.prior-closed"
     },
@@ -3988,7 +3988,7 @@
       "check": "isolation.gate-io.data.reopened",
       "adapter": "server",
       "state": "reopened",
-      "inputDigest": "4c7f7bb74f9cf87c8643c6d42d197a6d18e19a47c44f033d49b5d87bc7ea7a76",
+      "inputDigest": "45d81548fc599df353a8501020a8f1416b69cb2c9e4e11ed807e396c7485eb1f",
       "expected": "loaded-y.done-0-21.x0.l1111.prior-closed",
       "actual": "loaded-y.done-0-21.x0.l1111.prior-closed"
     },
@@ -4001,7 +4001,7 @@
       "check": "isolation.gate-io.end.reopened",
       "adapter": "server",
       "state": "reopened",
-      "inputDigest": "3ca819ee18209989adb980f8f4fd3a859dc292e46fe489038dafeb246a27bb50",
+      "inputDigest": "c7dd91d23b3e32b01d23bce3467961cdca71d684c535fa352fa16d44edefe623",
       "expected": "end1.err0.x4.l1111.prior-closed",
       "actual": "end1.err0.x4.l1111.prior-closed"
     },
@@ -4014,7 +4014,7 @@
       "check": "isolation.gate-io.error.reopened",
       "adapter": "server",
       "state": "reopened",
-      "inputDigest": "9d2ebb0596ad8a2421271f135686201e1d94c78c3cd42611f8cd58284c5a2544",
+      "inputDigest": "6cb160da82a4d13391ec8d45dd5ece0f5730e027047b1f8fe328ea7e94cad4ab",
       "expected": "end0.err1.x4.l1111.prior-closed",
       "actual": "end0.err1.x4.l1111.prior-closed"
     },
@@ -4027,7 +4027,7 @@
       "check": "isolation.gate-io.drain.inactive",
       "adapter": "server",
       "state": "inactive",
-      "inputDigest": "48d6b76631d8658c6ebf218f769fb832f55c4487215cea213a4b106ed1ec67da",
+      "inputDigest": "2bf5951462431e7a3db243c607c3fd7f54102784ecb3ad7b06932e08321d774f",
       "expected": "x2.sink-y.handler0.writes0.exits1",
       "actual": "x2.sink-y.handler0.writes0.exits1"
     },
@@ -4040,7 +4040,7 @@
       "check": "isolation.gate-io.data.inactive",
       "adapter": "server",
       "state": "inactive",
-      "inputDigest": "f277299c995a227f2d2818b1fd729f8ed116946493121bb377c5532db6e76d9c",
+      "inputDigest": "a61738f8ffbf654ef3ecb21537a45a7314cdd306cdd74d2b73ceade77e530ed1",
       "expected": "x2.sink-y.writes0.exits1",
       "actual": "x2.sink-y.writes0.exits1"
     },
@@ -4053,7 +4053,7 @@
       "check": "isolation.gate-io.end.inactive",
       "adapter": "server",
       "state": "inactive",
-      "inputDigest": "cbe33d805488b9e435823dfab407d97d0a6980d10cb01a3387d8e4c23a262a05",
+      "inputDigest": "d8e075afee0ec9637b465c62d40ca7ef85aaaa9397db304a084b66c92b1a3fe6",
       "expected": "x2.sink-y.writes0.exits1",
       "actual": "x2.sink-y.writes0.exits1"
     },
@@ -4066,7 +4066,7 @@
       "check": "isolation.gate-io.error.inactive",
       "adapter": "server",
       "state": "inactive",
-      "inputDigest": "f0ae659fc5e96e117077a49364bb105b4068cf589a0e87783eb8c34f271b025d",
+      "inputDigest": "a1bea5cc4516bec21005e7e7ce436e40fa7480bb9a94cd2ce680af03e3eaa4f6",
       "expected": "x2.sink-y.writes0.exits1",
       "actual": "x2.sink-y.writes0.exits1"
     },
@@ -4079,7 +4079,7 @@
       "check": "isolation.gate-io.drain.small-write.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "aefbb8df9281a7dd7fe9e5c63bb78283b77cb5e827e98fefc5a53c9e4dba81fb",
+      "inputDigest": "c3ea85600b34b51e374d788f8761deda6c6379d127df28ffe71a3c0057ea5de5",
       "expected": "done-0-801.x0.l1111",
       "actual": "done-0-801.x0.l1111"
     },
@@ -4092,7 +4092,7 @@
       "check": "isolation.gate-io.data.bad-release.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "26adacf7d82ff3be70885f4b03a4f76105388c6c96a84f2df3af3a127b3ef7df",
+      "inputDigest": "acbcee3ba2da16ad7000ef51d33acdce4d14c37a71c00a641c66d9c3474f488e",
       "expected": "loaded-n.x2.l1111",
       "actual": "loaded-n.x2.l1111"
     },
@@ -4105,7 +4105,7 @@
       "check": "isolation.host.input-error.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "36459a390b8c05b6cd2b9fb71d91592aaa48e0ffc4786dac7fd254ee22639226",
+      "inputDigest": "c79e559cf36294e487279485a83f1039765abfc50e19d7ac9b4cfff59fe95899",
       "expected": "closed-before-exit-y",
       "actual": "closed-before-exit-y"
     },
@@ -4118,7 +4118,7 @@
       "check": "isolation.host.input-error.reopened",
       "adapter": "server",
       "state": "reopened",
-      "inputDigest": "7aba68f7a1ac82eb1cff8d05725741fde94cb7332c6d1f4f05c08644e5f42a7b",
+      "inputDigest": "f807e63f4fb63e6d52809c7380cdd2c8dc7a00bb41fb4938f065e002ed46adf5",
       "expected": "closed-before-exit-y.prior-x1",
       "actual": "closed-before-exit-y.prior-x1"
     },
@@ -4131,7 +4131,7 @@
       "check": "isolation.host.input-error.disposed",
       "adapter": "server",
       "state": "disposed",
-      "inputDigest": "12e1032eab369157c20c088f276a8dbda07e0be7e6221dbcc21d334f09e3f2ec",
+      "inputDigest": "b9d7832bc00b5403a3b5ec19ee9107d923aba4cdaa4ce0dd6d2fc613034fe968",
       "expected": "x1.closed-y.late-exit-y",
       "actual": "x1.closed-y.late-exit-y"
     },
@@ -4144,7 +4144,7 @@
       "check": "isolation.host.input-error.inactive",
       "adapter": "server",
       "state": "inactive",
-      "inputDigest": "7f1051123b2dfba5ca569fb837563c0d2d8006a4f42f3e77183b4ffd7bd4fca2",
+      "inputDigest": "698c83c846611da65e343c2a670e33b6e4e5457b67b34ed72cc6cc62c34431c4",
       "expected": "refused-y.closed-y",
       "actual": "refused-y.closed-y"
     },
@@ -4157,7 +4157,7 @@
       "check": "isolation.host.drain.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "4b9307f704a18aeae2c56f297d6e41b902b1c041cb6d64fe81b171af25148fa0",
+      "inputDigest": "5747b6db1ebe5b4da8a6e48b44a4aa9e89a26110e9564cabd1d089a657ca09a4",
       "expected": "write-false.drain1",
       "actual": "write-false.drain1"
     },
@@ -4170,7 +4170,7 @@
       "check": "isolation.host.drain.reopened",
       "adapter": "server",
       "state": "reopened",
-      "inputDigest": "dee5026ba6d77f26ef40f026b92de1b7b1b9f58aac8b9d4234cd71dcb700dcf4",
+      "inputDigest": "4de54bd4084e9bfa96a32938e8990321d1286a85d9822230280661991349b7d2",
       "expected": "write-false.drain1.prior-x1",
       "actual": "write-false.drain1.prior-x1"
     },
@@ -4183,7 +4183,7 @@
       "check": "isolation.host.drain.disposed",
       "adapter": "server",
       "state": "disposed",
-      "inputDigest": "bcaa63be0a22caad104123ec48f7ae7739e03eb8889b6fdaea46572fa38f6400",
+      "inputDigest": "c2ba34d1a1f7035c446395e9703be2b6f4a9979d8b39d9d365658447dac29a67",
       "expected": "x1.closed-y.late-exit-y.drain0",
       "actual": "x1.closed-y.late-exit-y.drain0"
     },
@@ -4196,7 +4196,7 @@
       "check": "isolation.host.drain.inactive",
       "adapter": "server",
       "state": "inactive",
-      "inputDigest": "148dbbb0eee3c0a798092eb6bf52246e0f65baa9c42719454a0b46cfd10aa1f7",
+      "inputDigest": "578bdc16df65123cf1fe2838266583edcf0e5b6c5b169cfb7e46768750255148",
       "expected": "refused-y.drain0",
       "actual": "refused-y.drain0"
     },
@@ -4209,7 +4209,7 @@
       "check": "isolation.host.stdout.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "9b8aef56d48cac9fb30bee700284edaee43fde4970deba56ae7676bd919ed211",
+      "inputDigest": "3ae7ed38edd4de39bae5d0ac16bb0422b577c2641305ddf9c57a121c6d5ce9c1",
       "expected": "echo-ok",
       "actual": "echo-ok"
     },
@@ -4222,7 +4222,7 @@
       "check": "isolation.host.stdout.reopened",
       "adapter": "server",
       "state": "reopened",
-      "inputDigest": "09087b3a616797d2ce280a61a35cb8f81d732da065959b355c7c05c0fbfb9c28",
+      "inputDigest": "17aba3d8e3de639ff4afccac9a109adefc5f3ca206f6c2da8538763ad093a8e5",
       "expected": "echo-ok.prior-x1",
       "actual": "echo-ok.prior-x1"
     },
@@ -4235,7 +4235,7 @@
       "check": "isolation.host.stdout.disposed",
       "adapter": "server",
       "state": "disposed",
-      "inputDigest": "6f5bd6a15dc3863807a1310b418fadf253151a6b0ab556aa88dca80786116733",
+      "inputDigest": "2cae3f1510d62ebe179334d33f4dd64d8417acdc86027c72840798e552f926f6",
       "expected": "x1.closed-y.late-exit-y.frozen-y",
       "actual": "x1.closed-y.late-exit-y.frozen-y"
     },
@@ -4248,7 +4248,7 @@
       "check": "isolation.host.stdout.inactive",
       "adapter": "server",
       "state": "inactive",
-      "inputDigest": "99e5b2e44c363e29a509dea2a9e212509558897d35646d3d47f63e5da7b16af2",
+      "inputDigest": "c5f54fe5e5ab3dd9fa45f2aeaf24e5b37aa91d4cc68972a0998447aaa71d74f1",
       "expected": "stopped-y.frozen-y",
       "actual": "stopped-y.frozen-y"
     },
@@ -4261,7 +4261,7 @@
       "check": "isolation.host.stderr.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "ab14776a0c42eb411ad2a4e29f124d0bb29965fe33ffb26f622d4d64eea3fa60",
+      "inputDigest": "c8e5f94d2b1307e4caa753b3aa4f570ddb82f22df091663c5c6b154d808386f6",
       "expected": "marker-ok",
       "actual": "marker-ok"
     },
@@ -4274,7 +4274,7 @@
       "check": "isolation.host.stderr.reopened",
       "adapter": "server",
       "state": "reopened",
-      "inputDigest": "206a7dfe78a905752d64fa006170ec9eb88c6823802a3b52bd8c29cdea70eef2",
+      "inputDigest": "6f7eeb5c4af44463211685bfa7a0eca52cbbac3552f2acdf391b8b4fa97a1725",
       "expected": "marker-ok.prior-x1",
       "actual": "marker-ok.prior-x1"
     },
@@ -4287,7 +4287,7 @@
       "check": "isolation.host.stderr.disposed",
       "adapter": "server",
       "state": "disposed",
-      "inputDigest": "19698d072d3f90f3816363dfdc8a80098e49f94a09a757f0c1f879d684e74b0a",
+      "inputDigest": "ba7d930e331109733b84100c8231f504f64a9a96abc9ecdf93512a7bf9caa2b5",
       "expected": "x1.closed-y.late-exit-y.frozen-y",
       "actual": "x1.closed-y.late-exit-y.frozen-y"
     },
@@ -4300,7 +4300,7 @@
       "check": "isolation.host.stderr.inactive",
       "adapter": "server",
       "state": "inactive",
-      "inputDigest": "52a27ed5a5a3dd6a4f4c43e17bf5c36f096eb112488c5d49af6931a0d33d792c",
+      "inputDigest": "ea106cb8c56a7d55baa6770a25b4843dda5060c7fdc5e03116b8931b520f22cb",
       "expected": "stopped-y.frozen-y",
       "actual": "stopped-y.frozen-y"
     },
@@ -4313,7 +4313,7 @@
       "check": "isolation.host.input-error.open-peer.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "065d59227051a1ebfff4c8a44608a0840ad762a2cf2446252f588cc6c337da95",
+      "inputDigest": "705317435b5a06551faa2b644cfe12ffe5c1b932a3ca9c373b03a79376778354",
       "expected": "closed-before-exit-n",
       "actual": "closed-before-exit-n"
     },
@@ -4326,7 +4326,7 @@
       "check": "isolation.host.drain.small-write.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "b4445172b79aae996b67657a77604cfd8fb2d055095b524f242e2fc0c6b3bbdc",
+      "inputDigest": "0a82d202e4ae102c8511c2eb841ab4cc84ead8eeafa64a178c32fbcc14fbd22b",
       "expected": "write-true.drain0",
       "actual": "write-true.drain0"
     },
@@ -4339,7 +4339,7 @@
       "check": "isolation.host.stdout.bad-id.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "7968c9a5aab1c24b35fdc055c0f945c98e018cd2909e1f6f11f2ce6b168b285e",
+      "inputDigest": "42261c2218e92086db4ae27b0573c60a1f4e5db21335ab54eac7cc9e120ae76a",
       "expected": "attach-null",
       "actual": "attach-null"
     },
@@ -4352,7 +4352,7 @@
       "check": "isolation.host.stderr.bad-id.active",
       "adapter": "server",
       "state": "active",
-      "inputDigest": "38f18ff39797d0909eaa41f245e9a9be468278b3f2a603492eb369c79ded91f9",
+      "inputDigest": "b8d0e5e038a73cb8b72b8a23d156e06dec316d939f239fc0b0c58ef66d270731",
       "expected": "attach-null",
       "actual": "attach-null"
     },

@@ -29,6 +29,7 @@ import {
   type WorkbookIndex,
   type XlsxPackage,
 } from '../store/index.ts';
+import { missesResult } from '../store/workbook/sheet-index.ts';
 import {
   builtinFormatCode,
   cellFormat,
@@ -193,10 +194,10 @@ export interface EditorSnapshot {
    */
   readonly headings: boolean;
   /**
-   * The shown values of formulas can be out of date: the stale flag is set, and the
-   * shown sheet holds a formula cell. That includes a formula cell that the grid does not show:
-   * an `x:c` inside `mc:AlternateContent` (also in a wrapped row), outside a row, or inside
-   * another cell.
+   * The shown values of formulas can be out of date or missing: the stale flag is set, and the
+   * shown sheet holds a formula cell, or a formula cell of the shown sheet has no stored result.
+   * The first case includes a formula cell that the grid does not show: an `x:c` inside
+   * `mc:AlternateContent` (also in a wrapped row), outside a row, or inside another cell.
    */
   readonly stale: boolean;
   /** The connected view withholds results that lack a proof. @internal */
@@ -613,10 +614,7 @@ export const MAX_ZOOM = 4;
 export const clampZoom = (z: number): number =>
   Number.isFinite(z) ? Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(z * 100) / 100)) : 1;
 
-/**
- * The zoom steps of the zoom commands. A fit uses the steps from 50% (`FIT_ZOOMS`,
- * `grid-fit.ts`).
- */
+/** The steps of the zoom commands. A fit uses those from 50% (`FIT_ZOOMS`, `grid-fit.ts`). */
 export const ZOOM_STEPS: readonly number[] = [
   0.1, 0.25, 0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4,
 ];
@@ -799,6 +797,7 @@ export function sheetState(
   const { pkg, index } = opened;
   const at = selection.active;
   const part = xmlPartOf(pkg, entry.partName);
+  const cells = part && sheetIndex(part);
   const protection = part ? readSheetProtection(part.root) : null;
   const format = resolvedFormatAt(pkg, index, entry.partName, at);
   // Merge, decimal and structure commands refuse several ranges without reading any cell.
@@ -840,14 +839,14 @@ export function sheetState(
       locale,
       resultAt
     ),
-    // The notice is about formula results: a sheet with no formula cell shows none, whatever
-    // the stale flag says (design D3 keeps the flag). It counts the formula cells that the
-    // stale flag counts, also the ones that the sheet index skips (`sheetMayHoldFormula`). The
-    // grid does not show those cells, so for them the notice is the only mark. The sheet index
-    // count comes first, because it is already built and the scan reads the whole part.
-    stale: part
-      ? sheetStale(index, part.root) && (sheetIndex(part).formulas > 0 || sheetMayHoldFormula(part))
-      : false,
+    // Check the index before scanning the part for formulas outside the grid. The notice is
+    // their only mark. A missing result also needs the notice, even without a stale flag.
+    stale:
+      part && cells
+        ? sheetStale(index, part.root)
+          ? cells.formulas > 0 || sheetMayHoldFormula(part)
+          : missesResult(cells)
+        : false,
     // The command gives these two refusals before it reads the blockers.
     structureRefusal: multi
       ? { code: 'multiple-ranges' }

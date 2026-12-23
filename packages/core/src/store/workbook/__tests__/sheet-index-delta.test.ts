@@ -23,6 +23,8 @@ import {
   adoptRowDelta,
   cellKey,
   cellRowsBetween,
+  indexTree,
+  missesResult,
   rowRecordOf,
   rowsBetween,
   sheetIndex,
@@ -114,6 +116,7 @@ function shape(ix: SheetIndex, byText: boolean) {
     order: [...ix.order],
     sizes: [ix.cells.size, ix.rows.size],
     formulas: ix.formulas,
+    unresolved: indexTree(ix)?.tree?.unresolved,
     problems: ix.problems,
   };
 }
@@ -219,6 +222,27 @@ describe('a derived sheet index', () => {
       ]);
     });
   }
+
+  test('the index knows whether a formula cell has no stored result, through edits and undo', () => {
+    // `D2` holds an `x:f` and an `x:v`. A formula edit stores an `x:f` only.
+    const rows = row(1, [c('A1', 1)]) + row(2, [c('D2', 2, { f: 'A1*2' })]);
+    const store = new WorkbookDocumentStore(open({ sheets: [{ name: SHEET, rows }] }));
+    const misses = () => {
+      const part = partOf(store.package);
+      const answer = missesResult(sheetIndex(part));
+      expect(answer).toBe(missesResult(sheetIndex(fullCopy(part))));
+      return answer;
+    };
+    const set = (ref: string, value: CellInput) =>
+      expect(store.transact([{ op: 'setCellValue', sheet: SHEET, ref, value }]).ok).toBe(true);
+    expect(misses()).toBe(false);
+    set('B40', { type: 'formula', text: 'A1+1' });
+    expect(misses()).toBe(true);
+    set('B40', { type: 'number', value: 3 });
+    expect(misses()).toBe(false);
+    expect(store.undo().ok).toBe(true);
+    expect(misses()).toBe(true);
+  });
 
   test('a commit indexes only its row, at any sheet size, and copies at most 4 nodes', () => {
     const commit = (rows: number) => {

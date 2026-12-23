@@ -854,15 +854,14 @@ export class Editor implements XlsxEditorInstance {
       locale: this.numberLocale,
     });
     if (!done) return;
-    const { layout, box } = done;
+    const { layout, box, stale } = done;
     [this.priorPaint, this.layout] = [null, layout];
     if (layout.conditionalCut) this.conditionalCut.mark(o.store, entry.partName);
     if (view.pendingTopLeft) this.schedule();
     this.box = box;
     const pending = this.pendingReveal;
     if (pending) {
-      // A reveal asked for while there was no layout: apply it, and lay out the new window.
-      this.pendingReveal = null;
+      this.pendingReveal = null; // Apply the reveal that required this layout.
       const at = { x: view.scrollX, y: view.scrollY };
       this.reveal(pending);
       if (view.scrollX !== at.x || view.scrollY !== at.y) return this.render();
@@ -879,6 +878,7 @@ export class Editor implements XlsxEditorInstance {
       selection: selectionRanges(view.selection),
       active,
       pending: this.clipboard.pendingRange(entry.partName),
+      stale,
       headings: view.headings,
     });
     this.edits.place(this.active, map, box);

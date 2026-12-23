@@ -262,6 +262,55 @@ const sameRange = (a: GridRange, b: GridRange) =>
 /** The width of the outline of a pending copy or cut, in CSS pixels. */
 const PENDING_EDGE = 2;
 
+/** The legs of the corner mark of a stale cell and its light edge, in CSS pixels. */
+const STALE_MARK = 7;
+const STALE_EDGE = 1.5;
+
+const SVG = 'http://www.w3.org/2000/svg';
+
+/**
+ * The marks of the cells of `stale`: a triangle in the top left corner of the shown part of each
+ * cell, at most half as wide and half as high as that part. A corner names one cell: a mark along
+ * an edge also reads as part of the next cell. A cell that is out of the window gets none, also
+ * when its text shows across a cell in the window. One element with two paths draws every mark,
+ * so the number of nodes does not follow the number of cells, which is large at a low zoom. The
+ * accessible rows say the same state in words (`accessibleGrid`).
+ */
+function staleMarks(
+  doc: Document,
+  box: StageBox,
+  view: ViewState,
+  stale: readonly GridRange[]
+): SVGElement[] {
+  const at = (v: number) => Math.round(v * 100) / 100;
+  const triangle = (x: number, y: number, leg: number) =>
+    `M${at(x)} ${at(y)}h${at(leg)}l${-at(leg)} ${at(leg)}z`;
+  let edge = '';
+  let mark = '';
+  for (const range of stale) {
+    const [r] = rangeRects(view, range);
+    if (!r) continue;
+    const [x, y] = [r.x * box.scale, r.y * box.scale];
+    const leg = Math.min(STALE_MARK, (r.width * box.scale) / 2, (r.height * box.scale) / 2);
+    if (leg <= 0) continue;
+    edge += triangle(x, y, leg);
+    mark += triangle(x, y, Math.max(leg - STALE_EDGE, leg / 2));
+  }
+  if (!mark) return [];
+  const svg = doc.createElementNS(SVG, 'svg');
+  svg.setAttribute('class', 'xlsx-stale-cells');
+  for (const [part, d] of [
+    ['edge', edge],
+    ['mark', mark],
+  ] as const) {
+    const path = doc.createElementNS(SVG, 'path');
+    path.setAttribute('class', `xlsx-stale-cells__${part}`);
+    path.setAttribute('d', d);
+    svg.appendChild(path);
+  }
+  return [svg];
+}
+
 /**
  * Draw the selection: a tint over each range of `ranges`, and an outline around `activeRange`,
  * the active cell or the merged range that holds it. A selection of one range that is one cell,
@@ -270,7 +319,8 @@ const PENDING_EDGE = 2;
  * clipped to the window (`rangeRects`), so a range outside it draws nothing. A dashed outline,
  * above them, marks the source range of a pending copy or cut. It has a strip for each edge that
  * shows, inside the range, so a pane seam or the edge of the window adds no line. It lives in this
- * overlay only, never in the canvas of the workbook.
+ * overlay only, never in the canvas of the workbook. The marks of the `stale` cells lie over the
+ * outline of the active cell, so that cell shows its mark too.
  */
 export function drawSelection(
   els: SurfaceElements,
@@ -278,7 +328,8 @@ export function drawSelection(
   view: ViewState,
   ranges: readonly GridRange[],
   activeRange: GridRange,
-  pending: GridRange | null = null
+  pending: GridRange | null = null,
+  stale: readonly GridRange[] = []
 ): void {
   const range = ranges[0];
   const single =
@@ -295,7 +346,7 @@ export function drawSelection(
     box.width - box.headWidth,
     box.height - box.headHeight
   );
-  const out: HTMLElement[] = [];
+  const out: Element[] = [];
   if (!single)
     for (const each of ranges)
       for (const r of rangeRects(view, each)) {
@@ -308,6 +359,7 @@ export function drawSelection(
     place(el, r.x * box.scale, r.y * box.scale, r.width * box.scale, r.height * box.scale);
     out.push(el);
   }
+  out.push(...staleMarks(doc, box, view, stale));
   for (const edge of pending ? rangeOutline(view, pending) : []) {
     const el = div(doc, 'xlsx-pending-edge');
     el.dataset.side = edge.side;

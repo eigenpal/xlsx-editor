@@ -89,8 +89,10 @@
   "status": {
     "empty": "Open a workbook to show it here.",
     "loading": "Opening the workbook",
-    "stale": "Formula results may be out of date. The editor shows the stored results and does not recalculate them.",
-    "staleShort": "Formula results can be out of date.",
+    "stale": "Formula results can be out of date or missing. A corner mark shows each one. To update a saved copy, open it in an application that calculates.",
+    "staleStored": "Formula results can be out of date or missing. A corner mark shows each one. The editor shows the stored results and does not recalculate them.",
+    "staleShort": "Formula results can be out of date. See the corner marks.",
+    "staleWithheld": "Formula results can be out of date.",
     "connection": {
       "waiting": {
         "text": "Waiting for the server to confirm your edits.",

@@ -44,7 +44,7 @@ import type { LoadRequest, LoadSource } from './load-steps.ts';
 import { readHeadings, sheetOpening } from './sheet-opening.ts';
 import { CellEditing, registerEditing, type EditTarget } from './cell-editing.ts';
 import { LiveAnnouncer } from './live-announcer.ts';
-import { commitMove } from './grid-keys.ts';
+import { moveAfterCommit } from './grid-keys.ts';
 import { TabReturn } from './tab-return.ts';
 import type { EditResult } from './cell-input.ts';
 import type { FormatPatch, HistorySelection, StructuralOpName } from '../store/index.ts';
@@ -106,14 +106,14 @@ export class Editor implements XlsxEditorInstance {
   private readonly live = new LiveAnnouncer(() => this.els?.live, this.words.bind(this));
   private box: StageBox | null = null;
   private readonly wheelZoom = new WheelZoom();
-  /** A cell to scroll into view at the next render, when a reveal found no layout. */
+  /** A cell to scroll into view at the next render: a reveal found no layout, or the window changes. */
   private pendingReveal: GridPoint | null = null;
   private readonly scroll = new SurfaceScroll({
     scroller: () => this.els?.scroller ?? null,
     view: () => this.view(),
     scale: (zoom) => zoomProfile(zoom).pixelsPerInch / 72,
     scrolled: () => {
-      this.pointer.syncResize();
+      this.pointer.scrolled();
       this.schedule();
     },
   });
@@ -163,7 +163,9 @@ export class Editor implements XlsxEditorInstance {
       schedule: () => this.schedule(),
       render: () => this.render(),
       reveal: (cell) => this.reveal(cell),
-      moveFrom: (cell, move, inRange) => this.moveFrom(cell, move, inRange),
+      moveFrom: (cell, move, inRange) => {
+        if (this.view()) moveAfterCommit(this, cell, move, inRange);
+      },
       restore: (step, selection, sheet, label, changed) =>
         this.restore(step, selection, sheet, label, changed),
     });
@@ -196,11 +198,12 @@ export class Editor implements XlsxEditorInstance {
         `${this.loadToken}:${this.active}:${this.opened?.store.revision ?? -1}:${this.view()?.zoom}:${this.state.mode}`,
       current: () => {
         const view = this.view();
-        return view ? { sheet: this.active, selection: view.selection, focus: view.focus } : null;
+        return view ? { ...view, sheet: this.active } : null;
       },
       setSelection: (selection, focus, reveal) => this.setSelection(selection, focus, reveal),
       select: (anchor, focus) => this.select(anchor, focus),
       extend: (to) => this.extend(to),
+      revealNext: (cell) => this.schedule(cell),
       merges: () => this.mergesOf(this.active),
       commitOpenEdit: () => this.edits.commitOpenEdit().ok,
       focus: () => this.focus(),
@@ -806,7 +809,8 @@ export class Editor implements XlsxEditorInstance {
     this.previews.repaint();
   };
 
-  private schedule(): void {
+  private schedule(reveal = this.pendingReveal): void {
+    this.pendingReveal = reveal;
     if (!this.els || this.frame !== null) return;
     this.frame = this.timers.requestAnimationFrame(() => {
       this.frame = null;
@@ -851,7 +855,7 @@ export class Editor implements XlsxEditorInstance {
       active,
       field: this.edits.field,
       merges: () => this.merges,
-      dragging: this.pointer.dragging,
+      drag: this.pointer.takeDragMove(),
       measurer: this.measurer,
       profile: zoomProfile(view.zoom),
       locale: this.numberLocale,
@@ -863,7 +867,7 @@ export class Editor implements XlsxEditorInstance {
     if (view.pendingTopLeft) this.schedule();
     const pending = this.pendingReveal;
     if (pending) {
-      this.pendingReveal = null; // Apply the reveal that required this layout.
+      // A reveal asked for while there was no layout: apply it, and lay out the new window.
       const at = { x: view.scrollX, y: view.scrollY };
       this.reveal(pending);
       if (view.scrollX !== at.x || view.scrollY !== at.y) return this.render();
@@ -890,7 +894,7 @@ export class Editor implements XlsxEditorInstance {
     const [view, layout, box] = [this.view(), this.layout, this.box];
     if (view) view.revealed = cell;
     // An edit that just committed dropped the layout: the next render reveals the cell.
-    if (view && (!layout || !box)) this.pendingReveal = cell ?? null;
+    if (view) this.pendingReveal = !layout || !box ? (cell ?? null) : null;
     if (!view || !layout || !box || !cell) return;
     scrollViewToShow(layout, view, box, cell);
     // The extent grows to the cell first, so the jump is not cut short (`extentReaching`).
@@ -952,19 +956,6 @@ export class Editor implements XlsxEditorInstance {
   dataEdge(from: GridPoint, dRow: number, dCol: number): GridPoint {
     const part = xmlPartOf(this.opened!.pkg, this.opened!.index.sheets[this.active]?.partName);
     return part ? dataEdge(sheetFacts(sheetIndex(part)), from, dRow, dCol, this.hidden()) : from;
-  }
-
-  private moveFrom(cell: GridPoint, move: readonly [number, number], inRange: boolean): void {
-    const view = this.view();
-    if (!view) return;
-    const before = view.selection;
-    const from = this.tabReturn.origin(before, cell, move, inRange);
-    const m = commitMove(before, from, move, inRange, this.merges, this.hidden());
-    // A move to another range of a selection of several ranges puts the focus on the new cell.
-    const kept = m.keep?.range === before.range;
-    if (m.keep) this.setSelection(m.keep, kept ? view.focus : m.at, m.at);
-    else this.select(m.at);
-    this.tabReturn.moved(before, cell, m.keep ? before : view.selection, move, inRange);
   }
 
   extend(to: GridPoint): void {

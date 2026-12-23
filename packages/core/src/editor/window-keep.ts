@@ -7,10 +7,15 @@
 // A selection that grows moves its other corner, not the active cell, and can make the grid
 // shorter: its totals can take a row of the footer. So the moving corner stays in the window
 // first, and the active cell too when both fit (`movingCorner`). While a pointer drags a
-// selection, the window waits for the release: a scroll under a pointer that holds still would put
-// another cell there, and each small move would select more cells. The scroll that shows a new cell
-// of the drag uses the window before the change too (`scrollViewToShow`), so a drag selects the
-// same cells as in a grid that keeps its size.
+// selection, room that the footer takes from the end of the window waits for the release: a scroll
+// under a pointer that holds still would put another cell there, and each small move would select
+// more cells. The scroll that shows a new cell of the drag uses the window before the change too
+// (`scrollViewToShow`), so a drag selects the same cells as in a grid that keeps its size.
+//
+// Room that content above the grid takes does not wait (`heldClient`). The grid then starts lower,
+// and its end stays where it was, so cells near the end go out of the window. The drag keeps its
+// row while the grid moves (`grid-motion.ts`), so a scroll shows that row again and selects no
+// other. A pointer past the end of the window scrolls on, as before the change.
 //
 // The cell is `x:selection/@activeCell` (`CT_Selection`, ECMA-376 Part 1, 18.3.1.78), with its
 // merged range (`x:mergeCell`, `CT_MergeCell`, 18.3.1.54), and the corner is one of its `@sqref`
@@ -236,10 +241,30 @@ export function windowKeeper(
 }
 
 /**
+ * The size of the scroll container that a selection drag keeps, in CSS pixels: up to where the
+ * window ended at the last paint. The grid moved by `moved` since then, so the start of the window
+ * took that much of it. `held` says that the container is smaller than this size. A container
+ * rounds its size, so less than one pixel counts for nothing.
+ */
+export function heldClient(
+  { painted }: Pick<KeptView, 'painted'>,
+  client: { readonly width: number; readonly height: number },
+  moved: { readonly x: number; readonly y: number }
+): { readonly width: number; readonly height: number; readonly held: boolean } {
+  const keep = (last: AxisWindow | undefined, now: number, by: number) => {
+    const size = last ? last.client - Math.max(0, by) : now;
+    return size - now < 1 ? now : size;
+  };
+  const width = keep(painted?.x, client.width, moved.x);
+  const height = keep(painted?.y, client.height, moved.y);
+  return { width, height, held: width > client.width || height > client.height };
+}
+
+/**
  * Note the window of a paint. An axis with no room for the body keeps the window before it: a
- * hidden container has no size, and the cell comes back when it shows again. While a selection
- * drag runs (`dragging`), a smaller axis keeps the window before it too, and `view.held` says so:
- * the first paint after the drag then keeps what that window showed.
+ * hidden container has no size, and the cell comes back when it shows again. During a selection
+ * drag, the window is the one that the drag keeps (`heldClient`). `view.held` says that it is larger
+ * than the container: the first paint after the drag then keeps what that window showed.
  */
 export function noteWindow(
   view: KeptView,
@@ -247,17 +272,15 @@ export function noteWindow(
   client: { readonly width: number; readonly height: number },
   width: number,
   height: number,
-  dragging = false
+  held = false
 ): void {
   if (view.pendingTopLeft) return;
   const { x, y } = view.painted ?? {};
   const wide = bodyRoom(geometry.columns, frozenSpan(frozen, 'cols'), width) > 0;
   const high = bodyRoom(geometry.rows, frozenSpan(frozen, 'rows'), height) > 0;
-  const holdX = dragging && !!x && client.width < x.client;
-  const holdY = dragging && !!y && client.height < y.client;
-  view.held = holdX || holdY;
+  view.held = held;
   view.painted = {
-    x: wide && !holdX ? { client: client.width, size: width } : x,
-    y: high && !holdY ? { client: client.height, size: height } : y,
+    x: wide ? { client: client.width, size: width } : x,
+    y: high ? { client: client.height, size: height } : y,
   };
 }

@@ -12,6 +12,15 @@
 // the second press points at the first cell in it, the first cell is the target. An action that
 // moves the cells or the selection on purpose between the presses gives no such target.
 //
+// A third press at the same place has the same problem: the editor opened on the first cell, which
+// moved away, so the press commits it and selects the cell that is there now. A press alone cannot
+// tell a third click from a later aim. The `click` of the browser counts (`UIEvent.detail`), so
+// `repeated` gives the first cell again. A later click, which the browser counts as a new first
+// one, keeps the cell that it selected.
+//
+// A message can also cover the first cell, so the second press is not on the grid (`strip-press.ts`).
+// Then `covered` gives the first cell.
+//
 // The target becomes the active cell (`x:selection/@activeCell`, `CT_Selection`, Part 1,
 // 18.3.1.78). The standard does not describe a pointer: `double-press.test.ts` holds the rule.
 
@@ -38,6 +47,8 @@ interface Press {
 export class DoublePress {
   #first: Press | null = null;
   #second: Press | null = null;
+  /** The cell of the double-click of this series of clicks, until the cells move on purpose. */
+  #opened: GridSelection | null = null;
 
   /**
    * A press starts at `e`, on the grid as `seen`, with `selection` still the one before it. It
@@ -77,6 +88,7 @@ export class DoublePress {
   /** The user moves the cells, or a change moves their addresses: no press keeps its grid. */
   forgetSeen(): void {
     for (const press of [this.#first, this.#second]) if (press) press.seen = null;
+    this.#opened = null;
   }
 
   /**
@@ -94,9 +106,53 @@ export class DoublePress {
     return hit.kind === 'cells' && inRange(a.result.range, hit.cell) ? a.result : null;
   }
 
+  /** The double-click edits `target`: the next press starts a new pair. */
+  open(target: GridSelection): void {
+    this.reset();
+    this.#opened = target;
+  }
+
+  /** Another series of clicks starts. */
+  close(): void {
+    this.#opened = null;
+  }
+
+  /**
+   * The cell of the double-click that a further click of the same series repeats, when its press
+   * selected another place of the sheet, or null. `selection` is the selection now.
+   */
+  repeated(selection: GridSelection | undefined): GridSelection | null {
+    const [target, result] = [this.#opened, this.#second?.result];
+    if (!target || !result || !selection || !sameTarget(result, selection)) return null;
+    const other = target.sheetIndex === selection.sheetIndex && !sameTarget(target, selection);
+    return other ? target : null;
+  }
+
+  /** Whether the last press on the grid, or the cell of its double-click, is still known. */
+  get pending(): boolean {
+    return this.#second !== null || this.#opened !== null;
+  }
+
+  /**
+   * The cell of the last press, when a message covers it now and `e` is at its place in the grid as
+   * the user saw it at that press, or null. `selection` is the selection now.
+   */
+  covered(e: ClientPoint, selection: GridSelection | undefined): GridSelection | null {
+    const { cell, seen, result } = this.#second ?? {};
+    if (!cell || !seen || !result || !selection || !sameTarget(result, selection)) return null;
+    const hit = hitIn(seen, e);
+    return hit.kind === 'cells' && inRange(result.range, hit.cell) ? result : null;
+  }
+
+  /** Whether `selection` is still the cell that the double-click of this series opened. */
+  holdsOpened(selection: GridSelection | undefined): boolean {
+    return !!this.#opened && !!selection && sameTarget(this.#opened, selection);
+  }
+
   /** Forget the presses, as when the surface or the workbook goes. */
   reset(): void {
     this.#first = null;
     this.#second = null;
+    this.#opened = null;
   }
 }

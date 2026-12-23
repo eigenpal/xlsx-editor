@@ -1,7 +1,9 @@
 // The executed checks of a double-click on the grid, for the action coverage
-// (`scripts/bench/action-runner/coverage.ts`). The route belongs to core, and both adapters reach
-// it, so `runChecks` runs the browser checks only with `browser`: one bounded child process for
-// each adapter, one after the other (`run.ts`). Without `browser` it checks the site alone.
+// (`scripts/bench/action-runner/coverage.ts`). The routes belong to core, and both adapters reach
+// them, so `runChecks` runs the browser checks only with `browser`: one bounded child process for
+// each adapter, one after the other (`run.ts`). The end of a series of clicks is an adapter check
+// too, in a child process with a DOM of its own (`series.ts`). Without `browser` it runs the core
+// checks of the held status strip alone (`hold.ts`), and checks the sites.
 //
 // It follows the number format dialog owner. The output of a child is untrusted data: it must
 // hold one row for each case of `cases.ts`, in order, with the input digest that this process
@@ -23,14 +25,17 @@ import {
   ADAPTERS,
   ALL_CASES,
   OWNER,
-  ROUTE,
+  ROUTES,
   STATES,
+  clickWorkbook,
   expectedOf,
   faultOf,
   inputDigest,
   type ClickAdapter,
   type Observation,
 } from './cases.ts';
+import { holdRecords } from './hold.ts';
+import { seriesRecords } from './series.ts';
 
 const RUNNER = join(import.meta.dir, 'run.ts');
 const ROOT = join(import.meta.dir, '../../../..');
@@ -88,10 +93,11 @@ export function recordsOfRun(
   if (output.schema !== 1 || output.adapter !== adapter) return fail('schema');
   const rows = output.rows;
   if (!Array.isArray(rows) || rows.length !== ALL_CASES.length) return fail('row-count');
-  const subject = subjectsOf(head).get(ROUTE);
-  if (!subject) return fail('no-route');
+  const subjects = subjectsOf(head);
+  if (Object.values(ROUTES).some((id) => !subjects.has(id))) return fail('no-route');
   const records: OutcomeEvidence[] = [];
   const errors: string[] = [];
+  const bytes = clickWorkbook();
   for (const [i, k] of ALL_CASES.entries()) {
     const row: unknown = rows[i];
     const label = `${OWNER}.${adapter} ${k.check}`;
@@ -102,7 +108,7 @@ export function recordsOfRun(
       row.state !== k.state
     )
       return fail('row-shape');
-    const digest = inputDigest(adapter, k);
+    const digest = inputDigest(adapter, k, bytes);
     if (row.inputDigest !== digest) return fail('input-digest');
     if (row.error !== null) {
       errors.push(`${label}: did not run`);
@@ -118,8 +124,9 @@ export function recordsOfRun(
     }
     const expected = outcomeCode(expectedOf(k));
     if (actual !== expected) errors.push(`${label}: outcome is not verified`);
+    const subject = subjects.get(ROUTES[k.flow])!;
     records.push({
-      subject: { kind: subject.kind, id: ROUTE },
+      subject: { kind: subject.kind, id: subject.id },
       fingerprint: subject.fingerprint,
       check: k.check,
       adapter,
@@ -134,25 +141,32 @@ export function recordsOfRun(
   return parsed.ok ? { records: parsed.records, errors: [] } : fail('evidence');
 }
 
-/** The site errors of `head`: the inventory must list the route as this owner covers it. */
+/** The site errors of `head`: the inventory must list each route as this owner covers it. */
 export function siteErrors(head: Inventory): string[] {
-  const s = subjectsOf(head).get(ROUTE);
-  if (!s) return [`${OWNER}.site: the inventory does not list the site`];
-  return s.kind === 'route' &&
-    s.adapters.join() === ADAPTERS.join() &&
-    s.states.join() === STATES.join()
-    ? []
-    : [`${OWNER}.site: the inventory lists another kind, adapters or states`];
+  const subjects = subjectsOf(head);
+  return [...new Set(Object.values(ROUTES))].flatMap((id) => {
+    const s = subjects.get(id);
+    if (!s) return [`${OWNER}.site: the inventory does not list a site`];
+    return s.kind === 'route' &&
+      s.adapters.join() === ADAPTERS.join() &&
+      s.states.join() === STATES.join()
+      ? []
+      : [`${OWNER}.site: the inventory lists another kind, adapters or states`];
+  });
 }
 
-/** The checks of the route, bound to `head`. The browser runs only with `browser`. */
+/** The checks of the routes, bound to `head`. The browser runs only with `browser`. */
 export async function runChecks(
   head: Inventory,
   browser: boolean
 ): Promise<{ records: OutcomeEvidence[]; errors: string[] }> {
-  const errors = siteErrors(head);
-  const records: OutcomeEvidence[] = [];
+  const held = holdRecords(head);
+  const errors = [...siteErrors(head), ...held.errors];
+  const records: OutcomeEvidence[] = [...held.records];
   if (!browser) return { records, errors };
+  const series = seriesRecords(head);
+  records.push(...series.records);
+  errors.push(...series.errors);
   for (const adapter of ADAPTERS) {
     const run = childOutput(
       spawnSync(process.execPath, [RUNNER, '--adapter', adapter], {

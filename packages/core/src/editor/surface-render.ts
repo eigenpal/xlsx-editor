@@ -39,8 +39,10 @@ import type { LiveAnnouncer } from './live-announcer.ts';
 import { handleGridKey, type GridKeyHost } from './grid-keys.ts';
 import { GridExit } from './grid-exit.ts';
 import { bindGridContextMenu, type GridContextMenuInput } from './grid-context-menu.ts';
+import { bindStripPress } from './strip-press.ts';
 import { resultScrollY, scrollToTopLeft, viewStateOf, type ViewState } from './view-map.ts';
 import {
+  heldClient,
   leadingCell,
   movingCorner,
   noteWindow,
@@ -66,7 +68,7 @@ export interface SheetView {
   fittedResults?: boolean;
   /** The window of the last paint, so a smaller one keeps the active cell (`window-keep.ts`). */
   painted?: PaintedWindow;
-  /** A selection drag holds `painted` at a larger window (`noteWindow`). */
+  /** A selection drag holds `painted` at a larger window (`heldClient`). */
   held?: boolean;
   /** The last cell that the editor scrolled to for this selection (`movingCorner`). */
   revealed?: GridPoint | undefined;
@@ -106,8 +108,11 @@ export interface WindowInput {
   readonly field?: EditField | null;
   /** The merged ranges of the sheet, read only in a smaller window. */
   readonly merges?: () => Merges;
-  /** A pointer drags a selection: a smaller window waits for its end (`window-keep.ts`). */
-  readonly dragging?: boolean;
+  /**
+   * How far the grid moved in the window since the last paint, in CSS pixels, while a pointer drags
+   * a selection: a smaller window can wait for the end of the drag (`heldClient`). Null with no drag.
+   */
+  readonly drag?: { readonly x: number; readonly y: number } | null;
   readonly measurer: TextMeasurer;
   readonly profile: GridProfile;
   readonly locale: NumberLocale;
@@ -142,12 +147,15 @@ export function layoutWindow(
   // At most one extra pass for a result height change, before sizing the headings.
   const fitting = !!input.resultAt?.rows;
   const prior = input.connectedBox;
-  const resized = !!prior && prior.height !== height && !input.dragging;
+  const resized = !!prior && prior.height !== height && !input.drag;
   const adjust = fitting || view.fittedResults || resized;
   const corner = () => movingCorner(view, input.merges?.() ?? []);
-  const keep = input.dragging
-    ? null
-    : windowKeeper(view, input.active, input, scale, input.field, corner);
+  const kept = input.drag ? heldClient(view, input, input.drag) : { width, height, held: false };
+  // The room that a drag holds past the container, in points.
+  const [moreW, moreH] = [(kept.width - width) / scale, (kept.height - height) / scale];
+  // A drag selects cells: it has no text that needs room.
+  const field = input.drag ? null : input.field;
+  const keep = windowKeeper(view, input.active, kept, scale, field, corner);
   let headings = 0;
   for (let pass = 0; pass < 3; pass += 1) {
     const gridW = Math.max(0, width - headWidth) / scale;
@@ -156,7 +164,7 @@ export function layoutWindow(
       const at = scrollToTopLeft(previous.geometry, previous.frozen, view.pendingTopLeft);
       [view.scrollX, view.scrollY, view.pendingTopLeft] = [at.x, at.y, null];
     }
-    if (previous?.sheet === input.sheetName) keep?.(previous, gridW, gridH);
+    if (previous?.sheet === input.sheetName) keep?.(previous, gridW + moreW, gridH + moreH);
     layout = layoutSheet(
       input.pkg,
       input.sheetName,
@@ -189,7 +197,7 @@ export function layoutWindow(
     }
     previous = layout;
     // An edit since the last paint can move the cell: its new geometry decides.
-    if (pass === 0 && keep?.(layout, gridW, gridH)) continue;
+    if (pass === 0 && keep?.(layout, gridW + moreW, gridH + moreH)) continue;
     if (!view.headings || ++headings >= 2) break;
     let lastRow = 0;
     for (const p of layout.panes) for (const r of p.rows) lastRow = Math.max(lastRow, r.index);
@@ -200,7 +208,7 @@ export function layoutWindow(
   if (!layout) return null;
   const gridW = Math.max(0, width - headWidth) / scale;
   const gridH = Math.max(0, height - headHeight) / scale;
-  noteWindow(view, layout, input, gridW, gridH, input.dragging);
+  noteWindow(view, layout, kept, gridW + moreW, gridH + moreH, kept.held);
   const map = viewStateOf(layout, view, gridW, gridH);
   const box = { scale, headWidth, headHeight, width, height };
   return input.resultAt
@@ -265,7 +273,7 @@ export interface SurfaceInput {
   readonly editor: GridKeyHost & ClipboardEventHost;
   readonly pointer: GridPointer;
   /** The cell editor's input, when one is open. */
-  input(): HTMLElement | null;
+  input(): HTMLTextAreaElement | null;
   /** The stage of the surface that the editor shows now, or null while none is attached. */
   stage(): HTMLElement | null;
   beginEdit(text: string | undefined, mode: CellEditMode): void;
@@ -316,6 +324,7 @@ export function bindSurface(cleanups: (() => void)[], els: SurfaceElements, s: S
   on(els.scroller, 'pointerdown', clip.onPress);
   on(els.stage, 'pointermove', (e) => s.pointer.move(e));
   on(els.stage, 'pointercancel', (e) => s.pointer.cancel(e));
+  on(els.stage, 'lostpointercapture', (e) => s.pointer.lost(e));
   // A double-click on a heading edge fits its columns or rows to their content, and a
   // double-click on a cell edits it in place, as F2 does, unless one of its presses extended the
   // selection or pressed another cell (`double-press.ts`). The cell comes first: when the grid
@@ -327,6 +336,15 @@ export function bindSurface(cleanups: (() => void)[], els: SurfaceElements, s: S
       s.beginEdit(undefined, 'edit');
     } else if (s.pointer.fit(e)) e.preventDefault();
   });
+  // A third click selects the whole text of the cell editor. The browser does it when the editor is
+  // under the pointer. After the grid moved the editor away, this does (`double-press.ts`).
+  on(els.stage, 'click', (e) => {
+    if (!s.pointer.takeRepeat(e.detail) || e.target === s.input()) return;
+    s.beginEdit(undefined, 'edit');
+    s.input()?.select();
+  });
+  // A message can cover the cell of the first press (`strip-press.ts`).
+  bindStripPress(on, els.scroller, s);
   // A secondary press, Shift+F10, or the Menu key asks for the grid context menu.
   bindGridContextMenu(on, els, {
     pointer: s.pointer,

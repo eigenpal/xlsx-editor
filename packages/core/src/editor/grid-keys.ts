@@ -228,25 +228,30 @@ export function cycleSelection(
 }
 
 /**
- * Where a committed edit moves the active cell: one step from `cell`, or, for Enter and Tab
+ * Move the active cell after a committed edit: one step from `cell`, or, for Enter and Tab
  * (`inRange`) inside a multi-cell selection that is not one merged cell, or a selection of
- * several ranges, the next cell in it (`cycleSelection`), and the selection stays (`keep` is
- * the new selection), as the keys do without an edit.
+ * several ranges, to the next cell in it (`cycleSelection`), and the selection stays, as the keys
+ * do without an edit. Enter after a run of Tab moves starts at the column of the run
+ * (`tab-return.ts`).
  */
-export function commitMove(
-  sel: GridSelection,
+export function moveAfterCommit(
+  host: GridKeyHost,
   cell: GridPoint,
   move: readonly [number, number],
-  inRange: boolean,
-  merges: Merges,
-  hidden: HiddenLines
-): { at: GridPoint; keep: GridSelection | null } {
-  if (inRange && (isMultiRange(sel) || cyclesIn(sel.range, cell, merges))) {
+  inRange: boolean
+): void {
+  const { selection: before, merges, tabReturn: run } = host;
+  const from = run?.origin(before, cell, move, inRange) ?? cell;
+  if (inRange && (isMultiRange(before) || cyclesIn(before.range, from, merges))) {
     const dir = (move[0] || move[1]) < 0 ? -1 : 1;
-    const next = cycleSelection(sel, cell, move[1] !== 0, dir, hidden, merges);
-    return { at: next.active, keep: next };
+    const next = cycleSelection(before, from, move[1] !== 0, dir, host.hidden(), merges);
+    // A move to another range of a selection of several ranges puts the focus on the new cell.
+    const focus = next.range === before.range ? host.focusCell : next.active;
+    host.setSelection(next, focus, next.active);
+    return;
   }
-  return { at: step(cell, move[0], move[1], merges, hidden), keep: null };
+  host.select(step(from, move[0], move[1], merges, host.hidden()));
+  run?.moved(before, cell, host.selection, move, inRange);
 }
 
 /** Whether a key types text: one character, with no modifier that makes it a shortcut. */

@@ -42,7 +42,7 @@ export function viewStateOf(
 /**
  * Scroll `view` so that `cell` shows in a stage of `box` (CSS pixels, `scale` for each point),
  * with the headings outside the grid area. While a selection drag holds a larger window
- * (`noteWindow` in `window-keep.ts`), a cell that this window showed needs no scroll: a scroll
+ * (`heldClient` in `window-keep.ts`), a cell that this window showed needs no scroll: a scroll
  * would put another cell under the pointer.
  */
 export function scrollViewToShow(

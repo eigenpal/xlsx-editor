@@ -11,7 +11,7 @@ import { buildXlsx, c, row, type FixtureSheet } from '../../../../../scripts/fix
 import { createXlsxEditor, type XlsxEditorInstance } from '../index.ts';
 import { AxisIndex } from '../../layout/axis.ts';
 import type { FontSource, SheetGeometry } from '../../layout/index.ts';
-import { noteWindow, windowKeeper, type KeptView } from '../window-keep.ts';
+import { heldClient, noteWindow, windowKeeper, type KeptView } from '../window-keep.ts';
 
 const fontsDir = join(
   dirname(Bun.resolveSync('@docx-editor.dev/fonts/package.json', import.meta.dir)),
@@ -867,6 +867,32 @@ describe('the keeper of a window', () => {
     windowKeeper(view, range, { width: to, height: 100 }, 1)?.(map(cols), to, 100);
     return view.scrollX;
   };
+
+  test('a drag holds the window up to the place where it ended', () => {
+    const client = { width: 500, height: 367 };
+    const painted = { x: { client: 500, size: 500 }, y: { client: 400, size: 400 } };
+    const held = (moved: number, now = client) => {
+      const { height, held } = heldClient({ painted }, now, { x: 0, y: moved });
+      return [height, held];
+    };
+    // The footer took 33 pixels: the grid did not move.
+    expect(held(0)).toEqual([400, true]);
+    // A message above took them, also when the page rounds its place.
+    expect(held(33)).toEqual([367, false]);
+    expect(held(32.4)).toEqual([367, false]);
+    // A message took 20 and the footer 13.
+    expect(held(20)).toEqual([380, true]);
+    // The grid moved up, or it is larger now: no more than the last window.
+    expect(held(-20)).toEqual([400, true]);
+    expect(held(0, { width: 500, height: 450 })).toEqual([450, false]);
+    // A panel at the side does the same across.
+    expect(heldClient({ painted }, { width: 300, height: 400 }, { x: 200, y: 0 })).toEqual({
+      width: 300,
+      height: 400,
+      held: false,
+    });
+    expect(heldClient({}, client, { x: 0, y: 0 })).toEqual({ ...client, held: false });
+  });
 
   test('does nothing before a first paint, and for a window that is not smaller', () => {
     const view: KeptView = { scrollX: 0, scrollY: 0, pendingTopLeft: null };

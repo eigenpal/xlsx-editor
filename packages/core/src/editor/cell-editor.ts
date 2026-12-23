@@ -70,6 +70,23 @@ export function editMoveStep(move: EditMove): readonly [number, number] {
 }
 
 /**
+ * Whether a touch that the browser sent to `input` is on the grid beside it. A finger covers more
+ * than one point, so a browser can send a tap to a text field near it. The event keeps the point
+ * of the tap, and the element at that point is what the user sees there. A tap outside the grid
+ * stays with the field, as the browser decides. A mouse has one point, so its target is exact.
+ *
+ * The cell under the tap becomes the active cell (`x:selection/@activeCell`, `CT_Selection`,
+ * ECMA-376 Part 1, 18.3.1.78). The standard does not describe a pointer: `tap-beside.test.ts`
+ * holds the rule.
+ */
+function tapsBeside(e: PointerEvent, input: HTMLElement, stage: HTMLElement): boolean {
+  if (e.pointerType !== 'touch') return false;
+  const root = input.getRootNode() as Document | ShadowRoot;
+  const seen = root.elementFromPoint(e.clientX, e.clientY);
+  return seen !== null && seen !== input && stage.contains(seen);
+}
+
+/**
  * The most UTF-16 code units of a cell's text that a content field holds. Each layout of a page
  * reads the whole text of its fields, so a longer text shows shortened and read-only there.
  *
@@ -243,8 +260,11 @@ export class CellEditor implements EditField {
       this.#composing = false;
       this.#hooks.change(false);
     });
-    // A press inside the editor places the caret; the grid must not take it as a cell press.
-    on('pointerdown', (e) => e.stopPropagation());
+    // A press inside the editor places the caret; the grid must not take it as a cell press. A tap
+    // on a cell beside the editor is a press on that cell, so the grid takes it.
+    on('pointerdown', (e) => {
+      if (!tapsBeside(e, input, stage)) e.stopPropagation();
+    });
   }
 
   /** Associate the refusal with the field that still holds the user's draft. */

@@ -136,7 +136,7 @@ A new `document` value opens that workbook. A pick with no file keeps the open w
 
 ## Edit cells
 
-To edit a cell, select it and type, press F2, or double-click it. A double-click on another cell commits the open edit first, and then opens the cell that you pressed. Press Enter to commit the edit, or Escape to cancel it. Text that starts with `=` is a formula in A1 notation. The editor stores a formula without a result, and the saved workbook asks the next consumer to calculate it.
+To edit a cell, select it and type, press F2, or double-click it. A double-click on another cell commits the open edit first, and then opens the cell that you pressed. A drag from another cell also commits the open edit first, and then selects the cells that you drag over. Press Enter to commit the edit, or Escape to cancel it. Text that starts with `=` is a formula in A1 notation. The editor stores a formula without a result, and the saved workbook asks the next consumer to calculate it.
 
 If the editor cannot store an edit, it keeps your text and shows the reason in the status message of the editor. For typed values, the formula bar, and the name box, see [Edit cells](https://github.com/eigenpal/xlsx-editor/blob/main/packages/react/docs/editing-cells.md). For the toolbar and each key, see [Toolbar and keyboard](https://github.com/eigenpal/xlsx-editor/blob/main/packages/react/docs/toolbar-and-keyboard.md).
 

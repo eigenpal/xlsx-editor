@@ -95,21 +95,39 @@ const watchPage = (page: Page) =>
     }).observe(document.querySelector('.xlsx-grid')!, { childList: true });
   });
 
+/** The one event that the fault of a control row stops before the editor hears it. */
+const STOPS: Partial<Record<Fault, readonly [type: string, on: string, from: number]>> = {
+  'absent-consumer': ['dblclick', '*', 0],
+  'drag-opens': ['dblclick', '*', 0],
+  'moved-unanswered': ['dblclick', '*', 0],
+  'tap-unanswered': ['pointerdown', '.xlsx-cell-editor', 0],
+  'covered-unanswered': ['dblclick', '.xlsx-status-strip', 0],
+  'covered-third-unanswered': ['click', '.xlsx-status-strip', 3],
+  'focus-lost': ['mousedown', '.xlsx-status-strip', 0],
+  'series-kept': ['pointerdown', '.xlsx-status-strip', 0],
+  'moved-third-unanswered': ['click', '.xlsx-stage', 3],
+  'capture-ignored': ['lostpointercapture', '.xlsx-stage', 0],
+};
+
 /** Installs the fault of a control row in the page. It never changes the editor source. */
 const inject = (page: Page, fault: Fault) =>
-  page.evaluate((name) => {
-    if (name === 'canvas-removed') {
-      const grid = document.querySelector('.xlsx-grid')!;
-      const observer = new MutationObserver(() => {
-        // Each paint writes new accessible rows: take the canvas out and put it back then.
-        grid.prepend(grid.querySelector('canvas')!);
-        observer.takeRecords();
-      });
-      observer.observe(grid, { childList: true });
-    } else if (name !== 'mode-kept')
+  page.evaluate(
+    ([name, stop]) => {
+      if (name === 'canvas-removed') {
+        const grid = document.querySelector('.xlsx-grid')!;
+        const observer = new MutationObserver(() => {
+          // Each paint writes new accessible rows: take the canvas out and put it back then.
+          grid.prepend(grid.querySelector('canvas')!);
+          observer.takeRecords();
+        });
+        observer.observe(grid, { childList: true });
+      }
+      if (!stop) return;
+      const [type, on, from] = stop;
       window.addEventListener(
-        'dblclick',
+        type,
         (e) => {
+          if ((e as UIEvent).detail < from || !(e.target as Element).closest?.(on)) return;
           e.stopImmediatePropagation();
           if (name === 'drag-opens')
             document
@@ -118,7 +136,9 @@ const inject = (page: Page, fault: Fault) =>
         },
         true
       );
-  }, fault);
+    },
+    [fault, STOPS[fault] ?? null] as const
+  );
 
 /** The page point of a target, from the painted headings of its cell. */
 async function pointOf(page: Page, t: Target): Promise<{ x: number; y: number }> {
@@ -127,8 +147,9 @@ async function pointOf(page: Page, t: Target): Promise<{ x: number; y: number }>
     const down = document.querySelector(`.xlsx-head[data-row="${row}"]`);
     if (!across || !down) return null;
     const [a, d] = [across.getBoundingClientRect(), down.getBoundingClientRect()];
-    const x = at === 'middle' ? a.x + a.width / 2 : a.right + (at === 'after-border' ? 1 : -1);
-    return { x, y: d.y + d.height / 2 };
+    const beside = at === 'after-border' ? 1 : at === 'before-border' ? -1 : null;
+    const x = beside === null ? a.x + a.width / 2 : a.right + beside;
+    return { x, y: at === 'above-border' ? d.bottom - 3 : d.y + d.height / 2 };
   }, t);
   if (!point) throw new CaseFailure('no-target');
   return point;
@@ -143,24 +164,63 @@ const moveGrid = (page: Page) =>
     document.body.prepend(block);
   });
 
-/** The two presses of a case, each held until the grid painted it. */
+/** A message comes above the grid, and covers the point of a press. */
+async function coverGrid(page: Page, at: { x: number; y: number }): Promise<void> {
+  const covered = await page.evaluate(({ x, y }) => {
+    const strip = document.querySelector('.xlsx-status-strip')!;
+    const message = document.createElement('div');
+    message.className = 'xlsx-notice';
+    message.textContent = 'Message';
+    message.style.height = `${y - strip.getBoundingClientRect().bottom + 40}px`;
+    strip.append(message);
+    return strip.contains(document.elementFromPoint(x, y));
+  }, at);
+  if (!covered) throw new CaseFailure('not-covered');
+}
+
+/** The page takes the capture of the mouse pointer from the grid, as a dialog of it does. */
+async function releaseCapture(page: Page): Promise<void> {
+  const held = await page.evaluate(() => {
+    const stage = document.querySelector('.xlsx-stage')!;
+    // The mouse has this pointer ID.
+    const captured = stage.hasPointerCapture(1);
+    if (captured) stage.releasePointerCapture(1);
+    return captured;
+  });
+  if (!held) throw new CaseFailure('no-capture');
+}
+
+/** The draft of a case in B3, from a click and typed characters. */
+async function typeDraft(page: Page, text: string): Promise<void> {
+  const { x, y } = await pointOf(page, { row: 2, col: 1, at: 'middle' });
+  await page.mouse.click(x, y);
+  await page.keyboard.type(text);
+  await paint(page);
+}
+
+/** The presses of a case, each held until the grid painted it. */
 async function gesture(page: Page, k: ClickCase): Promise<void> {
-  const { presses, shift, moves } = GESTURES[k.flow];
+  const { presses, shift, moves, covers, apart, touch, draft, releases } = GESTURES[k.flow];
+  if (draft !== undefined) await typeDraft(page, draft);
   if (shift) await page.keyboard.down('Shift');
+  let at = { x: 0, y: 0 };
   for (const [i, path] of presses.entries()) {
-    const clickCount = i + 1;
+    const clickCount = apart ? 1 : i + 1;
     for (const [step, target] of path.entries()) {
-      // After the grid moved, the second press is where the pointer is.
-      if (!moves || i === 0) {
-        const { x, y } = await pointOf(page, target);
-        await page.mouse.move(x, y, { steps: step === 0 ? 1 : 4 });
+      // After the grid moved, or a message covers it, the later presses are where the pointer is.
+      if (!(moves || covers || touch) || i === 0) {
+        at = await pointOf(page, target);
+        if (!touch) await page.mouse.move(at.x, at.y, { steps: step === 0 ? 1 : 4 });
       }
-      if (step === 0) await page.mouse.down({ clickCount });
+      if (touch) await page.touchscreen.tap(at.x, at.y);
+      else if (step === 0) await page.mouse.down({ clickCount });
       await paint(page);
+      if (releases && step === 0) await releaseCapture(page);
     }
-    await page.mouse.up({ clickCount });
-    if (moves && i === 0) {
-      await moveGrid(page);
+    if (!touch) await page.mouse.up({ clickCount });
+    if (i === 0 && (moves || covers)) {
+      if (moves) await moveGrid(page);
+      else await coverGrid(page, at);
       await paint(page);
     }
   }
@@ -200,6 +260,7 @@ async function runCase(browser: Browser, url: string, k: ClickCase): Promise<Obs
     timezoneId: 'UTC',
     deviceScaleFactor: 1,
     serviceWorkers: 'block',
+    hasTouch: GESTURES[k.flow].touch === true,
   });
   let failed = false;
   return withRelease(

@@ -18,7 +18,18 @@
 // - A press that commits an open edit can move the grid: the notice of results that wait for a
 //   calculation takes room above it, or a text with a line break makes a row taller. A
 //   double-click then still edits the cell of its first press, at each window width, and the cell
-//   that came under the pointer keeps its value. Later, one click there selects that cell.
+//   that came under the pointer keeps its value. Later, one click there selects that cell. A
+//   third click selects the whole text of the first cell.
+// - In a narrow editor, the notice covers the cell of the first press. The second click is then on
+//   the notice, and still edits that cell, and a third click selects its whole text. A new series
+//   of clicks on the notice selects the text of the notice, and edits no cell.
+// - A drag whose press commits an open edit selects the cells that show under the pointer: the
+//   notice moves the grid only after the release, and Delete clears the selected payments only.
+//   When the press makes a row above taller, a drag to the side stays on the pressed row.
+// - A touch screen gives the same cells. A finger covers more than one point, so the browser can
+//   send a tap on a cell to the open cell editor beside it. A double tap on each cell around the
+//   editor still commits the draft and edits the tapped cell. After a refused commit, the draft
+//   keeps its text and the keyboard. A double tap in the editor selects a word of its text.
 // - After a scroll, and at another zoom, a double-click edits the cell under the pointer.
 // - A double-click on a column edge fits the column, and one on a heading opens no editor. A drag
 //   of the edge still changes the width.
@@ -370,10 +381,172 @@ async function verifyMovedByCommit(page: Page): Promise<void> {
     throw new Error(`a later click on ${refOf(b4)} selected ${got}, or opened an editor`);
 }
 
+/** The notice of the first press covers the cell in row 1, at a width where it has two lines. */
+async function verifyCoveredByNotice(page: Page): Promise<void> {
+  const b1 = { col: 1, row: 1 };
+  for (const width of [600, 390]) {
+    const when = `at ${width} px, with the notice over B1`;
+    await page.setViewportSize({ width, height: 800 });
+    await openLedger(page);
+    await draft(page, 'B3', '-400');
+    const place = await middleOf(page, b1);
+    await opens(page, b1, 'Amount', when);
+    const covered = await page.evaluate(
+      ({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.xlsx-status-strip'),
+      place
+    );
+    if (!covered) throw new Error(`${when}, the notice is not at the second press`);
+    await page.mouse.down({ clickCount: 3 });
+    await page.mouse.up({ clickCount: 3 });
+    await page.keyboard.type('Paid');
+    await page.keyboard.press('Enter');
+    for (const [ref, text] of [
+      ['B1', 'Paid'],
+      ['B2', '20'],
+      ['B3', '-400'],
+    ] as const)
+      await holds(page, ref, text, `${when}, after a third click`);
+    // A new series on the notice is for its text.
+    for (const clickCount of [1, 2, 3]) {
+      await page.mouse.down({ clickCount });
+      await page.mouse.up({ clickCount });
+    }
+    const marked = await page.evaluate(() => String(getSelection()).length);
+    if (marked === 0 || (await editorText(page)) !== null)
+      throw new Error(`${when}, a triple-click on the notice did not only select its text`);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+}
+
+const selection = (page: Page) =>
+  page.getByRole('textbox', { name: 'Cell reference' }).inputValue();
+
+/** A drag, and a third click, after a press that commits an open edit. */
+async function verifyDragsAfterCommit(page: Page): Promise<void> {
+  const rowTop = async (r: number) => (await headBox(page, 'row', r - 1)).y;
+  const [a10, b10, b12] = [
+    { col: 0, row: 10 },
+    { col: 1, row: 10 },
+    { col: 1, row: 12 },
+  ];
+  /** Presses `from`, and drags to `to` as it shows after the press painted. */
+  const drag = async (from: Cell, to: Cell | 'side') => {
+    const start = await middleOf(page, from);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    const top = await rowTop(from.row);
+    const end =
+      to === 'side' ? { x: (await middleOf(page, b10)).x, y: start.y } : await middleOf(page, to);
+    await page.mouse.move(end.x, end.y, { steps: 6 });
+    await paint(page);
+    const moved = (await rowTop(from.row)) - top;
+    await page.mouse.up();
+    await paint(page);
+    return { top, moved };
+  };
+  for (const width of [1280, 600, 390]) {
+    const when = `at ${width} px, after a drag that commits`;
+    await page.setViewportSize({ width, height: 800 });
+    await openLedger(page);
+    await draft(page, 'B3', '-400');
+    const { top, moved } = await drag(a10, b12);
+    if (moved !== 0) throw new Error(`${when}, the grid moved ${moved} pixels before the release`);
+    if ((await rowTop(10)) - top < 20) throw new Error(`${when}, the notice took no room`);
+    const got = await selection(page);
+    if (got !== 'A10:B12') throw new Error(`${when}, the selection is ${got}, not A10:B12`);
+    await page.keyboard.press('Delete');
+    for (const [ref, text] of [
+      ['B3', '-400'],
+      ['B9', '90'],
+      ['A10', ''],
+      ['B12', ''],
+      ['B13', '130'],
+    ] as const)
+      await holds(page, ref, text, when);
+    await page.locator('.xlsx-scroller').first().focus();
+    await page.keyboard.press('ControlOrMeta+z');
+    await holds(page, 'B12', '120', `${when}, after undo`);
+    // Another grid: the first press moves it, and the third click is on another payment.
+    await openLedger(page);
+    await draft(page, 'B3', '-400');
+    await opens(page, b10, '100', `at ${width} px, before a third click`);
+    await page.mouse.down({ clickCount: 3 });
+    await paint(page);
+    await page.mouse.up({ clickCount: 3 });
+    await page.keyboard.type('7');
+    await page.keyboard.press('Enter');
+    for (const [ref, text] of [
+      ['B8', '80'],
+      ['B9', '90'],
+      ['B10', '7'],
+    ] as const)
+      await holds(page, ref, text, `at ${width} px, after a third click`);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openLedger(page);
+  await draft(page, 'A2', 'one\ntwo');
+  const before = await rowTop(10);
+  await drag(a10, 'side');
+  if ((await rowTop(10)) - before < 10) throw new Error('two lines of text kept the row height');
+  const got = await selection(page);
+  if (got !== 'A10:B10') throw new Error(`a drag to the side selected ${got}, not A10:B10`);
+}
+
+/** Taps beside the open cell editor, on a touch screen. */
+async function verifyTaps(page: Page): Promise<void> {
+  /** Two taps at one place, with a paint after each one. */
+  const doubleTap = async ({ x, y }: { x: number; y: number }) => {
+    for (let i = 0; i < 2; i += 1) {
+      await page.touchscreen.tap(x, y);
+      await paint(page);
+    }
+  };
+  for (const width of [600, 390])
+    for (const [cell, text] of [
+      [{ col: 1, row: 2 }, '20'],
+      [{ col: 1, row: 4 }, '40'],
+      [{ col: 0, row: 3 }, 'PAY-3'],
+      [{ col: 1, row: 10 }, '100'],
+    ] as const) {
+      const when = `at ${width} px, a double tap on ${refOf(cell)}`;
+      await page.setViewportSize({ width, height: 800 });
+      await openLedger(page);
+      await draft(page, 'B3', '55');
+      await doubleTap(await middleOf(page, cell));
+      const shown = await editorText(page);
+      if (shown !== text) throw new Error(`${when} opened "${shown}", not "${text}"`);
+      await page.keyboard.type('9');
+      await page.keyboard.press('Enter');
+      await holds(page, refOf(cell), `${text}9`, when);
+      await holds(page, 'B3', '55', when);
+    }
+  await openLedger(page);
+  await draft(page, 'B3', '=1+');
+  for (const cell of [
+    { col: 1, row: 2 },
+    { col: 1, row: 10 },
+  ]) {
+    await doubleTap(await middleOf(page, cell));
+    await page.keyboard.type('+');
+  }
+  const kept = await editorText(page);
+  if (kept !== '=1+++') throw new Error(`after refused taps, the draft is "${kept}"`);
+  await page.keyboard.press('Escape');
+  await draft(page, 'B3', '77 88');
+  const field = (await page.locator('.xlsx-cell-editor').boundingBox())!;
+  await doubleTap({ x: field.x + 8, y: field.y + field.height / 2 });
+  await page.keyboard.type('5');
+  const word = await editorText(page);
+  if (word === null || !word.endsWith('88') || !word.startsWith('5'))
+    throw new Error(`a double tap in the cell editor gave "${word}"`);
+}
+
 async function verifyDemo(page: Page, url: string): Promise<void> {
   await page.goto(url);
   await page.locator('[role=grid][aria-label]').first().waitFor({ timeout: 60_000 });
   await verifyMovedByCommit(page);
+  await verifyCoveredByNotice(page);
+  await verifyDragsAfterCommit(page);
   await openWorkbook(page);
   await verifyCells(page);
   await verifySelections(page);
@@ -408,6 +581,19 @@ export async function verifyDoubleClick(
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();
   adopt(page, () => context.close());
+  const verifyTouch = async (at: string) => {
+    const touch = await browser.newContext({ hasTouch: true });
+    try {
+      const tapped = await touch.newPage();
+      watch(tapped);
+      tapped.on('dialog', (d) => void d.accept());
+      await tapped.goto(at);
+      await tapped.locator('[role=grid][aria-label]').first().waitFor({ timeout: 60_000 });
+      await verifyTaps(tapped);
+    } finally {
+      await touch.close();
+    }
+  };
   try {
     watch(page);
     page.on('dialog', (d) => void d.accept());
@@ -416,15 +602,17 @@ export async function verifyDoubleClick(
       ['first', url],
       ['second', vue.resolvedUrls!.local[0]!],
     ] as const)
-      await verifyDemo(page, at).catch((cause: Error) => {
-        throw new Error(`in the ${demo} demo, ${cause.message}`);
-      });
+      await verifyDemo(page, at)
+        .then(() => verifyTouch(at))
+        .catch((cause: Error) => {
+          throw new Error(`in the ${demo} demo, ${cause.message}`);
+        });
   } finally {
     await vue.close();
   }
   return (
     'in both demos, a double-click across a paint edited the cell under the pointer, also with ' +
-    'an open edit whose commit moved the grid, after a scroll, and at another zoom, a quick ' +
-    'drag after a click selected its range with no editor, and a heading edge fitted and dragged'
+    'an open edit whose commit moved the grid or covered the cell, after a scroll, and at another zoom, a drag and a ' +
+    'third click after such a commit acted on the pressed cells, a quick drag after a click selected its range with no editor, a heading edge fitted and dragged, and a double tap beside an open edit kept its draft and edited the tapped cell'
   );
 }

@@ -235,7 +235,7 @@ Toolbar buttons and menu rows expose `data-active` and `data-disabled` presence 
 
 - Give the editor a width and a height. In a host that sizes its content, such as an inline block, a centered flex column, or an absolute box with no width, the editor is 0 pixels wide: its width never follows its content.
 - Put the theme class on each element that carries `.xlsx-editor`: the viewport, and each popup that you scope with `useScopeClassName()`.
-- Keep `StatusMessage` inside the viewport. The notices of the status strip take their own rows in an editor narrower than 600 pixels. That rule reads the width of the viewport, so it does not apply to a status strip outside it.
+- Keep `StatusMessage` inside the viewport. The notices of the status strip take their own rows in an editor narrower than 600 pixels. That rule reads the width of the viewport, so it does not apply to a status strip outside it. A message in a strip outside the viewport can also move the grid while the user drags over cells. When that message covers a cell, a second click there does not edit the cell.
 - Menus and lists render inside the control that opens them, so keep the toolbar and the sheet tabs inside the viewport.
 - The number format dialog carries its own `.xlsx-editor` scope only when it is outside a `.xlsx-editor` element.
 - Write dark overrides as `.xlsx-editor.<your-class>.dark`, after the editor stylesheet.

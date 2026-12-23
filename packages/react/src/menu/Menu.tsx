@@ -66,7 +66,7 @@ import {
 } from '@xlsx-editor.dev/core/editor';
 import { useEditorState, useTranslation, useXlsxEditor } from '../context.ts';
 import { ToolbarHostContext, translateKey } from '../toolbar/slot.tsx';
-import { NumberFormatDialogHost } from '../toolbar/NumberFormatDialog.tsx';
+import { DialogHost } from '../toolbar/dialog-host.tsx';
 import { warnToolbarProblems } from '../toolbar/host-parts.tsx';
 import {
   MENU_NAMED_ROWS,
@@ -75,6 +75,7 @@ import {
   MenuBarContext,
   MenuEdit,
   MenuFile,
+  MenuData,
   MenuFormat,
   MenuInsert,
   MenuPlacementContext,
@@ -406,7 +407,7 @@ function XlsxEditorMenuRoot({
 
   return (
     <ToolbarHostContext.Provider value={host}>
-      <NumberFormatDialogHost>
+      <DialogHost>
         <MenuBarContext.Provider value={state}>
           {/* The host's loose children sit beside the menu bar element, not in it: they are no
               rows of the menubar and keep their own tab stops. */}
@@ -461,7 +462,7 @@ function XlsxEditorMenuRoot({
             />
           )}
         </MenuBarContext.Provider>
-      </NumberFormatDialogHost>
+      </DialogHost>
     </ToolbarHostContext.Provider>
   );
 }
@@ -477,6 +478,7 @@ export interface XlsxEditorMenuNamespace {
   readonly View: XlsxEditorMenuPart;
   readonly Insert: XlsxEditorMenuPart;
   readonly Format: XlsxEditorMenuPart;
+  readonly Data: XlsxEditorMenuPart;
   /** One chrome slot as a live row. */
   readonly Item: typeof XlsxEditorMenuItem;
   /** A row of your own, for an action that is not a chrome slot. */
@@ -526,10 +528,11 @@ export interface XlsxEditorMenuNamespace {
   readonly NumberFormat: XlsxEditorMenuNamedRow;
   readonly IncreaseDecimals: XlsxEditorMenuNamedRow;
   readonly DecreaseDecimals: XlsxEditorMenuNamedRow;
+  readonly SortAndFilter: XlsxEditorMenuNamedRow;
 }
 
 /**
- * The menu bar: File, Edit, View, Insert, and Format, from the chrome registry. Every row of a
+ * The menu bar: File, Edit, View, Insert, Format, and Data, from the chrome registry. Every row of a
  * built-in menu is a chrome slot, so a row and its toolbar control share one label, one command,
  * and one enabled state. Place it inside `XlsxEditor.Viewport`.
  *
@@ -554,6 +557,7 @@ export const XlsxEditorMenu: XlsxEditorMenuNamespace = Object.assign(XlsxEditorM
   View: MenuView,
   Insert: MenuInsert,
   Format: MenuFormat,
+  Data: MenuData,
   Item: XlsxEditorMenuItem,
   Row: XlsxEditorMenuRow,
   Group: XlsxEditorMenuGroup,

@@ -65,7 +65,7 @@ import { ChromeIcon, panelCloseKey, toolbarHostKey, translateKey } from './slot.
 import { GroupMenu, type PartLayout } from './parts.tsx';
 import { popupTriggerKeys, usePopup } from './popup.ts';
 import { ICON_MORE } from './icons.ts';
-import { NumberFormatDialogHost } from './NumberFormatDialog.tsx';
+import { DialogHost } from './dialog-host.tsx';
 import {
   XlsxEditorToolbarGroup,
   XlsxEditorToolbarSlot,
@@ -444,7 +444,7 @@ const XlsxEditorToolbarRoot = defineComponent({
         body = items;
       }
       return (
-        <NumberFormatDialogHost>
+        <DialogHost>
           {{
             default: () => (
               <div
@@ -464,7 +464,7 @@ const XlsxEditorToolbarRoot = defineComponent({
               </div>
             ),
           }}
-        </NumberFormatDialogHost>
+        </DialogHost>
       );
     };
   },

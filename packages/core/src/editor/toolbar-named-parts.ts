@@ -50,6 +50,7 @@ export const TOOLBAR_NAMED_PARTS = {
   ClearContents: 'clear.contents',
   ClearFormatting: 'clear.formats',
   ClearAll: 'clear.all',
+  SortAndFilter: 'table.filter',
   Save: 'file.save',
 } as const satisfies Record<string, ChromeSlotId>;
 

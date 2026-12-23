@@ -34,6 +34,7 @@ import { NS } from '../package/namespaces.ts';
 import { countWork } from '../work-probe.ts';
 import {
   forEachRecord,
+  hiddenBetween,
   lowerBoundInt,
   recordAfter,
   recordAt,
@@ -640,6 +641,14 @@ export function rowsBetween(
   const core = coreOfIndex.get(sheet);
   return core ? recordsBetween(core.tree, top, bottom) : undefined;
 }
+
+/**
+ * @internal The number of hidden rows (`x:row/@hidden`, 18.3.1.73) from `top` to `bottom`
+ * (0-based), from the summaries of the index: no row is read. 0 for an object that `sheetIndex`
+ * did not make.
+ */
+export const hiddenRowsBetween = (sheet: SheetIndex, top: number, bottom: number): number =>
+  hiddenBetween(coreOfIndex.get(sheet)?.tree, top, bottom);
 
 /**
  * The non-empty rows of the inclusive, zero-based interval, in row order.

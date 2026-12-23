@@ -619,7 +619,7 @@ type StructuralOps = {
 }[StructuralOpName];
 
 // @public
-const STRUCTURE_SUBJECT_KINDS: readonly ['cell', 'wrapped-formula', 'cell-content', 'row', 'merged-range', 'columns', 'hyperlink', 'sheet-view', 'conditional-formatting', 'data-validation', 'filter', 'table', 'comment', 'drawing', 'linked-drawing', 'linked-content', 'unchecked-link', 'control', 'chart', 'pivot-table', 'other-sheet', 'not-worksheet', 'defined-name', 'sheet-content', 'workbook-content', 'macros'];
+const STRUCTURE_SUBJECT_KINDS: readonly ['cell', 'wrapped-formula', 'cell-content', 'row', 'merged-range', 'columns', 'hyperlink', 'sheet-view', 'conditional-formatting', 'data-validation', 'filter', 'table-filter', 'outline-group', 'table', 'comment', 'drawing', 'linked-drawing', 'linked-content', 'unchecked-link', 'control', 'chart', 'pivot-table', 'other-sheet', 'not-worksheet', 'defined-name', 'sheet-content', 'workbook-content', 'macros'];
 
 // @public
 export function structureOp(sheet: string, selection: GridSelection, name: StructuralOpName): WorkbookOp;
@@ -630,6 +630,8 @@ interface StructureSubject {
     readonly kind: StructureSubjectKind;
     // (undocumented)
     readonly name?: string;
+    // (undocumented)
+    readonly range?: string;
 }
 
 // @public
@@ -765,6 +767,19 @@ export type TableOp =
     readonly op: 'reapplyTableFilter';
     readonly sheet: string;
     readonly table: TableSelector;
+}
+/**
+* Remove every criterion of the table and show all its hidden data rows, also the rows that were
+* hidden when the workbook opened. The file does not say why those rows are hidden
+* (`x:row/@hidden`, 18.3.1.73), so the op never selects some of them, and the confirmation is
+* required. It is refused for rows that another filter also controls, for a hidden row in an
+* outline group, and for a criterion with content that the store does not know.
+*/
+| {
+    readonly op: 'showTableRows';
+    readonly sheet: string;
+    readonly table: TableSelector;
+    readonly confirm: 'show-hidden-rows';
 };
 
 // @public
@@ -780,19 +795,21 @@ export type TableRejectionCode =
 /** A header cell edit whose column name does not change to the same text (18.5.1.3). */
 | 'table-header'
 /** A range that meets another table, a merged range, an array or data table formula range,
-* the sheet filter, or a pivot table location. */
+* the sheet filter, or a pivot table location. Also a worksheet filter with a table on the rows
+* of its records, or with a filtered column that a merged range or an array range meets. */
 | 'table-overlap'
 /** A range outside the grid or with fewer than 2 rows, a resize that moves the header row or
 * the left column, or an append over cells that hold a value. */
 | 'table-range-invalid'
-/** No table of that name on the sheet. */
+/** No table of that name on the sheet, no such column, or a worksheet with no filter. */
 | 'table-unknown'
 /** A table that the index cannot verify, of a type other than `worksheet`, with a totals row
-* that an append would move, or a selector that names two tables. */
+* that an append would move, or a selector that names two tables. Also a filter whose range,
+* criteria or cells the store cannot verify. */
 | 'table-unverified'
 /** A reference that names what the op changes, which this version cannot rewrite. */
 | 'table-reference'
-/** `deleteTable` without the confirmation. */
+/** `deleteTable`, `showTableRows` or `showWorksheetFilterRows` without the confirmation. */
 | 'table-destructive'
 /** An op name that is not a typed op. Such an op never reaches a cell write. */
 | 'unsupported-op';
@@ -910,7 +927,7 @@ type WorkbookOp = {
 * `mc:AlternateContent` whose text the edit would change refuses it with `structure-blocked`,
 * because the editor does not rewrite each branch.
 */
-| StructuralOps | TableOp
+| StructuralOps | TableOp | WorksheetFilterOp
 /**
 * Add an empty worksheet named `name` at position `index` of the sheet list (0 is the first
 * tab; the sheet count adds it at the end). A name that breaks the rules of a sheet name is
@@ -1092,6 +1109,83 @@ export type WorkbookOpenDiagnosticCode = 'open.zip-corrupt' | 'open.zip-invalid-
 
 // @public
 export type WorkbookOpenLimit = 'zip.maxEntries' | 'zip.maxTotalBytes' | 'zip.maxRatio' | 'xml.maxBytes' | 'xml.maxElements' | 'xml.maxDepth' | 'workbook.maxSheetNameLength';
+
+// @public
+export type WorksheetFilterOp =
+/**
+* Show only the records whose cell in the column `colId` holds one of `values`, as text compared
+* without regard to case, or is blank when `blank` is set. `colId` counts from 0 at the left of
+* the filter range. The criterion is saved as `x:filters` (`CT_Filters`, ECMA-376 Part 1,
+* 18.3.2.8). A row that was hidden when the workbook opened stays hidden, also when it matches.
+* An empty `values` list with no `blank` flag hides every record.
+*
+* Each cell of a filtered column holds text or is blank. A formula, a number, a date, a Boolean
+* value or an error in the column refuses the op. One op reads at most 100,000 stored rows and
+* 10,000 values, and creates at most 16,384 hidden rows for records with no stored row.
+*/
+    {
+    readonly op: 'setWorksheetFilter';
+    readonly sheet: string;
+    readonly colId: number;
+    readonly values: readonly string[];
+    readonly blank?: boolean;
+}
+/**
+* Remove the criterion of the column `colId`, or of every column when `colId` is absent, and
+* show the records that the filter hid in this session and that no criterion hides now. The
+* filter range stays. A criterion with content that the store does not know is refused.
+*/
+| {
+    readonly op: 'clearWorksheetFilter';
+    readonly sheet: string;
+    readonly colId?: number;
+}
+/** Evaluate the criteria again against the stored values, with the limits of a set. */
+| {
+    readonly op: 'reapplyWorksheetFilter';
+    readonly sheet: string;
+}
+/**
+* Remove every criterion and show every hidden record of the range, also the rows that were
+* hidden when the workbook opened. The file does not say why those rows are hidden
+* (`x:row/@hidden`, `CT_Row`, 18.3.1.73), so the confirmation is required. A hidden row in an
+* outline group refuses the op.
+*/
+| {
+    readonly op: 'showWorksheetFilterRows';
+    readonly sheet: string;
+    readonly confirm: 'show-hidden-rows';
+}
+/**
+* Put the records of the filter range in the order of `keys`: the first key first, and each
+* later key among the records that the earlier keys leave equal. Records that all keys leave
+* equal keep their order, and a record with only blank keys is last. A record is a whole row
+* below the first row of the range, with its cells and its row settings (`x:row`, `CT_Row`,
+* ECMA-376 Part 1, 18.3.1.73), so a hidden record moves and stays hidden. A row outside the
+* range does not move. When a record of the range is hidden, or its row has a height of 0
+* (`@ht`), an order that changes needs the confirmation, because the user does not see that record move (`worksheetRowVisibility` lists
+* these records). Every other cause of a refusal comes first. Text compares without regard to case
+* unless `caseSensitive`.
+*
+* The file does not record the order: the op writes no `x:sortState` (`CT_SortState`,
+* 18.3.1.92), and a filter that holds one is refused. A filter with criteria is refused too:
+* clear it, sort, and set it again. The limits and the other refusals are those of `sortTable`.
+*/
+| {
+    readonly op: 'sortWorksheetFilter';
+    readonly sheet: string;
+    readonly keys: readonly WorksheetSortKey[];
+    readonly caseSensitive?: boolean;
+    readonly confirm?: 'move-hidden-rows';
+};
+
+// @public
+export interface WorksheetSortKey {
+    // (undocumented)
+    readonly colId: number;
+    // (undocumented)
+    readonly descending?: boolean;
+}
 
 // (No @packageDocumentation comment for this package)
 

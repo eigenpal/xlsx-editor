@@ -14,6 +14,7 @@ import {
 import en from '../../../../i18n/en.json';
 import { MENU_ONLY_SLOTS } from '../menu-commands.ts';
 import {
+  EMPTY_SNAPSHOT,
   CHROME_GROUPS,
   CHROME_SLOT_IDS,
   COLOR_CHOICES,
@@ -91,12 +92,8 @@ const document_of = (viewer: XlsxEditorInstance): Document => documents.get(view
 const EN = { decimal: '.', group: ',' } as const;
 /** A snapshot of a ready viewer with a one-cell selection and no refusal. */
 const readySnapshot = (): EditorSnapshot => ({
+  ...EMPTY_SNAPSHOT,
   status: 'ready',
-  failure: null,
-  partsPastLimit: [],
-  pivotNotice: null,
-  pasteBelowTable: null,
-  formulaReplacement: null,
   themeColors: [],
   sheets: [],
   activeSheet: 0,
@@ -218,8 +215,8 @@ describe('the chrome registry', () => {
     // made holds: they run on the viewer, after every other slot.
     const steps = new Set<ChromeSlotId>(['number.increaseDecimals', 'number.decreaseDecimals']);
     for (const slot of CHROME_SLOT_IDS) {
-      // The menu bar's own slots have their tests in menu-commands.test.ts.
-      if (steps.has(slot) || MENU_ONLY_SLOTS.has(slot)) continue;
+      // The slots of the menu bar and of the table dialog have their own tests.
+      if (steps.has(slot) || MENU_ONLY_SLOTS.has(slot) || slot === 'table.filter') continue;
       calls.length = 0;
       const r = runToolbarCommand(fake, slot, VALUE[slot], { save: (b) => saved.push(b) });
       expect({ slot, ok: r.ok }).toEqual({ slot, ok: true });

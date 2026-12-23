@@ -4,7 +4,7 @@ description: 'Customize the XLSX editor menu bar and grid context menu with pack
 category: 'Customization'
 ---
 
-The menu bar shows File, Edit, View, Insert, and Format above the toolbar. Each packaged row is a chrome slot, so it takes its label, icon, enabled state, and command from the same source as the toolbar control for that command. A row for a command that the editor does not run is not in the menus.
+The menu bar shows File, Edit, View, Insert, Format, and Data above the toolbar. Each packaged row is a chrome slot, so it takes its label, icon, enabled state, and command from the same source as the toolbar control for that command. A row for a command that the editor does not run is not in the menus.
 
 ## Show or hide the menu bar
 
@@ -167,7 +167,7 @@ Every part accepts `className`.
 | Part | Options |
 | --- | --- |
 | `Menu` | `preset`, `overflow`, file props, child menus. |
-| Named menu: `File`, `Edit`, `View`, `Insert`, `Format` | `preset`, `hidden`, `label`, `labelKey`. Replaces its menu in place. |
+| Named menu: `File`, `Edit`, `View`, `Insert`, `Format`, `Data` | `preset`, `hidden`, `label`, `labelKey`. Replaces its menu in place. |
 | `Menu.Menu` | `id`, `label` or `labelKey`, `icon`, `after`, `preset`, `hidden`. A new `id` adds a menu. |
 | `Menu.Item` and named rows | `slotId` (`Item` only), `label`, `labelKey`, `shortcut`, `hidden`. |
 | `Menu.Row` | `label`, `icon`, `shortcut`, `disabled`, `disabledReason`, `active`, `selected`, `onSelect`. With `selected`, the row is one of a one-of set (`menuitemradio`), and `active` marks the one value. |

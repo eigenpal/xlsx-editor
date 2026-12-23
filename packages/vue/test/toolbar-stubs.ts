@@ -71,14 +71,14 @@ export const clipBox = (clip: Clip): Rect =>
 export const groupWidth = (el: HTMLElement): Rect | null =>
   el.dataset.group ? { width: (el.getAttribute('aria-label') ?? '').length * 10 } : null;
 
-/** Open a workbook in a toolbar of `barWidth` pixels, with `locale`. */
-export async function openNarrow(barWidth: number, locale?: Translations) {
+/** Open `file` in a toolbar of `barWidth` pixels, with `locale`. */
+export async function openNarrow(barWidth: number, locale?: Translations, file = workbook()) {
   let viewer: XlsxEditorInstance | null = null;
   const state = shallowReactive<{ locale?: Translations }>({ locale });
   const view = mount(() =>
     h('div', { style: { height: '400px' } }, [
       h(XlsxEditor, {
-        document: workbook(),
+        document: file,
         fonts: FONTS,
         onReady: (v: XlsxEditorInstance) => (viewer = v),
         ...(state.locale ? { locale: state.locale } : {}),

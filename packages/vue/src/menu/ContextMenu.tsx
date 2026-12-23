@@ -41,7 +41,7 @@ import {
 } from '@xlsx-editor.dev/core/editor';
 import { useEditorState, useTranslation, useXlsxEditor } from '../context.ts';
 import { toolbarHostKey } from '../toolbar/slot.tsx';
-import { NumberFormatDialogHost } from '../toolbar/NumberFormatDialog.tsx';
+import { DialogHost } from '../toolbar/dialog-host.tsx';
 import { visibleNodes } from '../toolbar/host-parts.tsx';
 import {
   MENU_NAMED_ROWS,
@@ -259,7 +259,7 @@ const XlsxEditorContextMenuRoot = defineComponent({
       const label = t('contextMenu.ariaLabel');
       const { start, rest } = splitStart(visibleNodes(slots.default?.()));
       return (
-        <NumberFormatDialogHost>
+        <DialogHost>
           {{
             default: () => (
               <div
@@ -288,7 +288,7 @@ const XlsxEditorContextMenuRoot = defineComponent({
               </div>
             ),
           }}
-        </NumberFormatDialogHost>
+        </DialogHost>
       );
     };
   },
@@ -321,6 +321,7 @@ export interface XlsxEditorContextMenuNamespace {
   readonly MergeCells: XlsxEditorMenuNamedRow;
   readonly MergeAndCenter: XlsxEditorMenuNamedRow;
   readonly UnmergeCells: XlsxEditorMenuNamedRow;
+  readonly SortAndFilter: XlsxEditorMenuNamedRow;
   readonly NumberFormat: XlsxEditorMenuNamedRow;
 }
 
@@ -352,5 +353,6 @@ export const XlsxEditorContextMenu = Object.assign(XlsxEditorContextMenuRoot, {
   MergeCells: MENU_NAMED_ROWS.MergeCells,
   MergeAndCenter: MENU_NAMED_ROWS.MergeAndCenter,
   UnmergeCells: MENU_NAMED_ROWS.UnmergeCells,
+  SortAndFilter: MENU_NAMED_ROWS.SortAndFilter,
   NumberFormat: MENU_NAMED_ROWS.NumberFormat,
 }) as unknown as XlsxEditorContextMenuNamespace;

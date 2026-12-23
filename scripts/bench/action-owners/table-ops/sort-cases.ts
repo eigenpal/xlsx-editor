@@ -45,7 +45,18 @@ interface Trial {
   readonly staleKey?: boolean;
   readonly outside?: string;
   readonly recordFormula?: string;
+  /** Whether the other sheet has a formatting rule that reads one record. */
+  readonly rule?: boolean;
+  /** Whether the table filter has a criterion. */
+  readonly filtered?: boolean;
 }
+
+/** x:conditionalFormatting (CT_ConditionalFormatting, ECMA-376 Part 1, 18.3.1.18). */
+const RULE =
+  '<conditionalFormatting sqref="C1:C3"><cfRule type="expression" priority="1">' +
+  '<formula>Data!$D$2&gt;1</formula></cfRule></conditionalFormatting>';
+/** x:filterColumn (CT_FilterColumn, 18.3.2.7) of the first column. */
+const CRITERION = '<filterColumn colId="0"><filters><filter val="z"/></filters></filterColumn>';
 
 function sortBook({
   last = 7,
@@ -53,11 +64,14 @@ function sortBook({
   staleKey,
   outside,
   recordFormula,
+  rule,
+  filtered,
 }: Trial = {}): FixtureWorkbook {
   const total = last + 1;
   const table =
     `<table xmlns="${NS_X}" id="1" name="Batch" displayName="Batch" ref="B1:E${total}" totalsRowCount="1">` +
-    `<autoFilter ref="B1:E${last}"/><tableColumns count="4">` +
+    `<autoFilter ref="B1:E${last}"${filtered ? `>${CRITERION}</autoFilter>` : '/>'}` +
+    '<tableColumns count="4">' +
     '<tableColumn id="17" name="Group"/><tableColumn id="31" name="Rank"/>' +
     '<tableColumn id="6" name="Id"/><tableColumn id="42" name="Double"/>' +
     '</tableColumns></table>';
@@ -89,6 +103,7 @@ function sortBook({
       {
         name: 'Other',
         rows: row(1, [c('A1', 142, { f: outside ?? `SUM(Data!D2:D${last})` })]),
+        ...(rule ? { afterMerges: RULE } : {}),
       },
     ],
     extraParts: [[TABLE, TABLE_CONTENT_TYPE, new TextEncoder().encode(table)]],
@@ -165,6 +180,35 @@ const runSort =
       preview: [before, read(after), paint()],
     };
   };
+
+/** What a refusal tells the user to check, in place of the part or the element that stopped it. */
+const runReason: OwnerCase['run'] = ([pkg], call) => {
+  const store = new WorkbookDocumentStore(pkg!);
+  const result = call('transact', (ops: readonly WorkbookOp[]) => store.transact(ops))([SORT]);
+  if (result.ok) return { committed: result.revision };
+  const { code, about } = result.rejection;
+  const unchanged = store.package === pkg && store.revision === 0 && !store.canUndo;
+  return { refused: code, about: [about?.kind, about?.name, about?.range], unchanged };
+};
+const REASON_WORK = {
+  sortRecords: 3,
+  sortKeyCells: 6,
+  appliedOps: 0,
+  refusedOps: 1,
+  touchedPartChecks: 0,
+};
+const reason = (
+  name: string,
+  trial: Trial,
+  refused: string,
+  about: readonly (string | null)[]
+): OwnerCase => ({
+  check: `${OWNER}.sort.${name}`,
+  ids: SCANNED,
+  books: [sortBook(trial)],
+  expected: { result: { refused, about, unchanged: true }, work: REASON_WORK },
+  run: runReason,
+});
 
 // The two records with keys move to rows 2 and 3. The missing row 3 ranks
 // before the explicit blank at row 4, so the hidden record moves to row 5.
@@ -286,6 +330,15 @@ export const SORT_CASES: readonly OwnerCase[] = [
       work: { ...REFUSED, sortRowsMoved: 1, 'table.sheetBuilds': 2 },
     }
   ),
+  // The refusal names the rule and its range. The filter is the last reason: a refusal that names
+  // it means that a clear is enough.
+  reason('rule', { rule: true }, 'table-reference', ['conditional-formatting', 'Other', 'C1:C3']),
+  reason('filtered', { filtered: true }, 'table-unverified', ['table-filter', 'Batch', null]),
+  reason('filtered-rule', { filtered: true, rule: true }, 'table-reference', [
+    'conditional-formatting',
+    'Other',
+    'C1:C3',
+  ]),
 ];
 
 const variant = (name: string, change: Partial<Pick<OwnerCase, 'books' | 'run'>>): OwnerCase => {
@@ -300,6 +353,9 @@ export const SORT_FAULTS: readonly (readonly [string, () => OwnerCase])[] = [
   ['sort-missing-formula', () => variant('stale-key', { books: [sortBook()] })],
   ['sort-other-sheet', () => variant('outside', { books: [sortBook({ outside: 'Other!D2' })] })],
   ['sort-other-record', () => variant('late', { books: [sortBook({ recordFormula: 'D2*2' })] })],
+  ['sort-rule-absent', () => variant('rule', { books: [sortBook()] })],
+  ['sort-filter-absent', () => variant('filtered', { books: [sortBook()] })],
+  ['sort-filter-only', () => variant('filtered-rule', { books: [sortBook({ filtered: true })] })],
   ['sort-stale-preview', () => variant('shared', { run: runSort('stale-preview') })],
   ['sort-paint-rescan', () => variant('shared', { run: runSort('rescan') })],
 ];

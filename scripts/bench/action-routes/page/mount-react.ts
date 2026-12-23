@@ -1,12 +1,14 @@
 // The React page of the route checks: the published `XlsxEditor` component with its toolbar,
 // mounted with `createElement`, so this file needs no JSX. The menu bar and the context menu
-// are left out, so each toolbar slot renders once.
+// are left out, so each toolbar slot renders once. A page with `?chrome=full` has both.
 
 import 'virtual:action-routes/react-styles';
 import { createElement, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { XlsxEditor, type XlsxEditorRef } from '@xlsx-editor.dev/react';
 import { installRoutes, type ProbeRef } from './probe.ts';
+
+const full = window.location.search === '?chrome=full';
 
 installRoutes(async (host, { bytes, mode, onSave }) => {
   const ref = createRef<XlsxEditorRef>();
@@ -15,8 +17,8 @@ installRoutes(async (host, { bytes, mode, onSave }) => {
       ref,
       document: bytes,
       mode,
-      menu: false,
-      contextMenu: false,
+      menu: full,
+      contextMenu: full,
       style: { height: '100%' },
       onSave: (saved, info) => onSave(saved, info.revision),
     })

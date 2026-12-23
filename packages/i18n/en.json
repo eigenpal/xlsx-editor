@@ -24,6 +24,22 @@
     "decimalsIncreased": "Decimal places increased.",
     "decimalsDecreased": "Decimal places decreased.",
     "numberFormatChanged": "Number format changed.",
+    "recordsNotShown": "{hidden} of {count, plural, one {# record} other {# records}} {hidden, plural, one {does} other {do}} not show.",
+    "recordsAllShown": "{count, plural, =0 {There are no records.} one {The only record shows.} other {All # records show.}}",
+    "tableSortedAscending": "Sorted the table {table} by {column}, ascending.",
+    "tableSortedDescending": "Sorted the table {table} by {column}, descending.",
+    "tableFiltered": "Applied the table filter.",
+    "tableRecordsShown": "{filters, plural, =0 {Showed} other {Cleared the table filter and showed}} every hidden record. The table has {count, plural, one {# record} other {# records}}.",
+    "tableRecordsShownFlat": "{filters, plural, =0 {Showed} other {Cleared the table filter and showed}} the hidden rows of the table. {count, plural, one {# record has} other {# records have}} a row height of 0 and still {count, plural, one {does} other {do}} not show.",
+    "tableFilterCleared": "Cleared the table filter.",
+    "tableColumnCleared": "Cleared the filter of the column {column}. {others, plural, one {Another column filter of the table is} other {# other column filters of the table are}} still active.",
+    "listSortedAscending": "Sorted the list {table} by {column}, ascending.",
+    "listSortedDescending": "Sorted the list {table} by {column}, descending.",
+    "listFiltered": "Applied the worksheet filter.",
+    "listRecordsShown": "{filters, plural, =0 {Showed} other {Cleared the worksheet filter and showed}} every hidden row of the list. The list has {count, plural, one {# record} other {# records}}.",
+    "listRecordsShownFlat": "{filters, plural, =0 {Showed} other {Cleared the worksheet filter and showed}} the hidden rows of the list. {count, plural, one {# record has} other {# records have}} a row height of 0 and still {count, plural, one {does} other {do}} not show.",
+    "listFilterCleared": "Cleared the worksheet filter.",
+    "listColumnCleared": "Cleared the filter of the column {column}. {others, plural, one {Another column filter of the list is} other {# other column filters of the list are}} still active.",
     "activeFormula": "{ref}, {content}, formula {formula}",
     "activeFormulaNoResult": "{ref}, no result, formula {formula}",
     "staleResult": "{text}, not recalculated",
@@ -195,6 +211,17 @@
     "viewWaitsShort": "View mode waits for the cell edit.",
     "conditionalHidden": "This sheet has conditional formatting that the grid can leave out. Where it does, a cell can show its own format or the format of another rule. A save keeps every rule.",
     "conditionalHiddenShort": "The grid can leave out some conditional formatting.",
+    "filter": {
+      "table": "The table {table} has an active filter, so some records can be hidden.",
+      "more": "{count, plural, one {# other table also has} other {# other tables also have}} an active filter.",
+      "worksheet": "This sheet has an active worksheet filter, so some rows can be hidden.",
+      "brief": "A filter is active.",
+      "hidden": "The table {table} has hidden records and no active filter.",
+      "hiddenMore": "{count, plural, one {# other table also has} other {# other tables also have}} hidden records and no active filter.",
+      "hiddenBrief": "A table has hidden records.",
+      "hiddenWorksheet": "The list with the worksheet filter has hidden rows and no active filter.",
+      "hiddenWorksheetBrief": "A list has hidden rows."
+    },
     "pivot": {
       "named": "The pivot table {name} on {sheet}",
       "unnamed": "An unnamed pivot table on {sheet}",
@@ -478,7 +505,23 @@
       "structure": "The rows or columns were not changed: the sheet is protected, and inserting or deleting them is not allowed.",
       "size": "The size was not changed: the sheet is protected, and changing the width of columns or the height of rows is not allowed.",
       "workbook": "The sheets were not changed: the workbook is protected, and adding, renaming, deleting, or moving sheets is not allowed.",
-      "merge": "The cells were not merged or unmerged: the sheet is protected."
+      "merge": "The cells were not merged or unmerged: the sheet is protected.",
+      "table": "The table was not changed: the sheet is protected."
+    },
+    "subjectRange": "{subject}, range {range}",
+    "sortRefused": {
+      "table-unverified": "The records were not sorted: the editor cannot prove that the new order is safe. Check {subject}.",
+      "table-reference": "The records were not sorted: the editor cannot prove that every reference to the records keeps its meaning. Check {subject}.",
+      "filtered": "The records were not sorted: {subject} is active. Clear all filters of that table, then sort again.",
+      "range-too-large": "The records were not sorted: they hold more rows, keys, or text than one sort can read.",
+      "table-overlap": "The records were not sorted: another table, a pivot table, or a range uses the same rows. Check {subject}."
+    },
+    "filterRefused": {
+      "table-unverified": "The filter was not changed: the editor cannot verify the filter or its values. Check {subject}.",
+      "table-reference": "The filter was not changed: a reference to the table would change its meaning. Check {subject}.",
+      "range-too-large": "The filter was not changed: the list holds more records, values, text, or empty rows than one filter can process.",
+      "outline": "The hidden records were not shown: {subject} holds a hidden row, and the editor cannot open or close an outline group.",
+      "table-overlap": "The filter was not changed: a table uses the same rows, or a merged or formula range is in the column. Check {subject}."
     },
     "saveRefused": {
       "table-unverified": "The workbook was not saved: the editor cannot verify the table content. Press Escape to cancel the edit.",
@@ -526,6 +569,7 @@
       "number": "Number format",
       "cells": "Insert and delete",
       "clear": "Clear",
+      "table": "Table",
       "file": "File",
       "edit": "Edit",
       "view": "View",
@@ -640,7 +684,98 @@
       "existing": "Formats in this workbook",
       "noExisting": "This workbook has no custom formats.",
       "notApplied": "The format was not applied."
+    },
+    "table": {
+      "title": "Sort and filter {table}",
+      "column": "Column",
+      "columnFiltered": "{name} (filtered)",
+      "sort": "Sort all records",
+      "ascending": "Sort ascending",
+      "descending": "Sort descending",
+      "filter": "Show records with these values",
+      "all": "Select all",
+      "blank": "(Blank)",
+      "records": "{count, plural, one {# record} other {# records}}",
+      "recordsShown": "{available} of {count, plural, one {# record} other {# records}} can show",
+      "page": "Values {first} to {last} of {total}",
+      "previous": "Previous values",
+      "next": "Next values",
+      "clearColumn": "Clear column filter",
+      "clearAll": "Clear all filters",
+      "reapply": "Reapply",
+      "close": "Close",
+      "noChoice": "Select at least one value.",
+      "noRecord": "The filter was not changed: it would show no record. Every record with these values is hidden for another reason or has a row height of 0.",
+      "changed": "The workbook changed. The list shows the current values. Select the values again.",
+      "cleared": "The filter is cleared. Some records stay hidden.",
+      "clearedColumn": "The filter of this column is cleared. {others, plural, one {Another column filter is} other {# other column filters are}} still active. Some records stay hidden.",
+      "shown": "{filters, plural, =0 {Every record shows.} other {Every record shows, and all filters of this table are cleared.}}",
+      "shownFlat": "{filters, plural, =0 {} other {All filters of this table are cleared. }}Every hidden row shows, except a row with a height of 0.",
+      "inOrder": {
+        "ascending": "The records are already in ascending order by {column}.",
+        "descending": "The records are already in descending order by {column}.",
+        "unchanged": "The sort did not change the workbook.",
+        "stored": "The table now stores this sort order. No record moved."
+      },
+      "hidden": "{hidden} of {count, plural, one {# record is} other {# records are}} hidden.",
+      "stored": "{count, plural, one {# record was} other {# records were}} hidden when the workbook opened. The file does not say why. {count, plural, one {It stays} other {They stay}} hidden when you change or clear the filter.",
+      "flat": "{count, plural, one {# record has} other {# records have}} a row height of 0, so {count, plural, one {it does} other {they do}} not show. {count, plural, one {Row} other {Rows}}: {rows}. A sort moves {count, plural, one {this record} other {these records}} too, and a filter does not change a row height. To show {count, plural, one {it} other {them}}, close this dialog and drag the bottom edge of {count, plural, one {its} other {each}} row heading down.",
+      "flatHidden": "{count, plural, one {# hidden record also has} other {# hidden records also have}} a row height of 0. {count, plural, one {Row} other {Rows}}: {rows}. {count, plural, one {It still does} other {They still do}} not show after you clear the filter or show the hidden records. After that, close this dialog and drag the bottom edge of {count, plural, one {its} other {each}} row heading down.",
+      "flatRest": "{count, plural, one {# blank record uses} other {# blank records use}} the default row height of this sheet, which is 0. {count, plural, one {It does} other {They do}} not show.",
+      "partial": "Some records cannot show with a filter of this column. They were hidden when the workbook opened, they have a row height of 0, or another column filter excludes them. If a value shows no record, you cannot change it on its own.",
+      "textCell": "Cell {cell} holds text. An ascending sort puts text after all numbers, and a descending sort puts it before them, even if the text looks like a number.",
+      "showHidden": "Show hidden records…",
+      "confirm": {
+        "showTitle": "Show hidden records?",
+        "clearTitle": "Clear the filter?",
+        "stored": "{count, plural, one {# record was} other {# records were}} hidden when the workbook opened. {count, plural, one {Hidden row} other {Hidden rows}}: {rows}.",
+        "more": "{rows}, and {count, plural, one {# more row} other {# more rows}}",
+        "unknown": "The file does not say if a filter or a person hid {count, plural, one {it} other {them}}.",
+        "unexplained": "{count, plural, one {# hidden record matches} other {# hidden records match}} the active filter. The filter does not explain why {count, plural, one {it is} other {they are}} hidden.",
+        "effect": "If you show hidden records, every hidden row of this table shows{filters, plural, =0 {} other {, and all filters of the table are cleared}}. The editor cannot select only some of the rows. You can undo this change.",
+        "keep": "If you clear only the filter, {count, plural, one {this record stays} other {these records stay}} hidden.",
+        "show": "Show all hidden records",
+        "clear": "Clear only the filter",
+        "back": "Go back",
+        "sortTitle": "Move hidden records?",
+        "unseen": "{count, plural, one {# record does} other {# records do}} not show. {count, plural, one {Row} other {Rows}}: {rows}.",
+        "moves": "The sort moves {count, plural, one {this record} other {these records}} too. {count, plural, one {It stays} other {They stay}} hidden in {count, plural, one {its new row} other {their new rows}}. Each record keeps its own values.",
+        "order": "To see {count, plural, one {the record} other {the records}} first, go back. You can undo the sort.",
+        "orderOther": "To see {count, plural, one {the other record} other {the other records}} first, go back. You can undo the sort.",
+        "undo": "You can undo the sort.",
+        "flat": "{count, plural, one {# record has} other {# records have}} a row height of 0. This dialog cannot show {count, plural, one {it} other {them}}.",
+        "ascending": "Sort all records ascending",
+        "descending": "Sort all records descending"
+      },
+      "replaces": "The editor cannot evaluate the stored filter of this column. If you select values and apply them, they replace that filter.",
+      "sortReason": {
+        "formula": "The table cannot be sorted by this column. Cell {cell} holds a value that the editor cannot read, or a formula, whose stored result can be out of date."
+      },
+      "filterReason": {
+        "noFilter": "The filter of this table is turned off, so you can only sort it.",
+        "tooLarge": "This column holds too much data for a list. A filter reads at most {records} records and {values} different values.",
+        "unread": "The editor cannot verify the filter of this table.",
+        "formula": "This column cannot be filtered. Cell {cell} holds a value that the editor cannot read, or a formula, whose stored result can be out of date.",
+        "nontext": "This column cannot be filtered. Cell {cell} holds a number, a date, a Boolean value, or an error. The editor filters only text and blank cells.",
+        "otherColumn": "Another column has a filter that the editor cannot evaluate. Clear that filter first."
+      },
+      "list": {
+        "range": "The records are in rows {first} to {last}. Row {header} holds the column names.",
+        "below": "Row {row} holds a value too, but it is outside this list. A sort and a filter leave it as it is.",
+        "column": "Column {letters}",
+        "repeated": "{name} (column {letters})",
+        "filtered": "Clear all filters, sort, then filter again. The editor does not sort records while a filter is active.",
+        "sortState": "The file stores an earlier sort of this list. The editor cannot update that information, so it does not sort the list.",
+        "formula": "The list cannot be sorted by this column. Cell {cell} holds a value that the editor cannot read, or a formula, whose stored result can be out of date.",
+        "unread": "The editor cannot verify the filter of this list.",
+        "shown": "{filters, plural, =0 {Every hidden row of this list shows.} other {Every hidden row of this list shows, and its filter is cleared.}}",
+        "shownFlat": "{filters, plural, =0 {} other {The filter of this list is cleared. }}Every hidden row shows, except a row with a height of 0.",
+        "effect": "If you show hidden records, every hidden row of this list shows{filters, plural, =0 {} other {, and all filters of the list are cleared}}. The editor cannot select only some of the rows. You can undo this change."
+      }
     }
+  },
+  "table": {
+    "sortFilter": "Sort and filter"
   },
   "cells": {
     "insertRows": "Insert rows",
@@ -665,6 +800,7 @@
     "view": "View",
     "insert": "Insert",
     "format": "Format",
+    "data": "Data",
     "more": "More menus",
     "open": "Open…",
     "cut": "Cut",
@@ -697,6 +833,8 @@
     "conditional-formatting": "conditional formatting on sheet {name}",
     "data-validation": "data validation on sheet {name}",
     "filter": "a filter on sheet {name}",
+    "table-filter": "the filter of the table {name}",
+    "outline-group": "the outline group at {name}",
     "table": "a table",
     "comment": "a comment",
     "drawing": "a drawing",
@@ -715,7 +853,9 @@
   },
   "hint": {
     "conditionalFormat": "Conditional formatting changes how this cell shows. This control reads and sets the cell format.",
-    "decimalsLargeSelection": "The other format controls cannot change a selection this large. This control changes only the selected cells that hold numbers."
+    "decimalsLargeSelection": "The other format controls cannot change a selection this large. This control changes only the selected cells that hold numbers.",
+    "tableFiltered": "This table has an active filter.",
+    "worksheetFiltered": "This list has an active filter."
   },
   "disabledReason": {
     "editorNotReady": "The editor is not ready.",
@@ -790,7 +930,12 @@
     "noClipboard": "The browser does not let the page read the clipboard. Press Control or Command and V in the grid.",
     "zoomMax": "The zoom is at its largest.",
     "zoomMin": "The zoom is at its smallest.",
-    "zoomActual": "The zoom is 100%."
+    "zoomActual": "The zoom is 100%.",
+    "tableNone": "Select a cell in a table or in a list with a worksheet filter.",
+    "tableWorksheetFilter": "The editor cannot verify this worksheet filter.",
+    "tableUnverified": "The editor cannot verify this table.",
+    "tableLocked": "The sheet is protected.",
+    "tableConnected": "A connected workbook does not support sorting and filtering."
   },
   "contextMenu": {
     "ariaLabel": "Context menu"

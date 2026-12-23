@@ -136,6 +136,8 @@ export interface ToolbarNamedParts {
   readonly ClearFormatting: ToolbarPartComponent;
   /** `clear.all`. */
   readonly ClearAll: ToolbarPartComponent;
+  /** `table.filter`: opens the sort and filter dialog of the active table. */
+  readonly SortAndFilter: ToolbarSlotPartComponent;
   /** `file.save`. */
   readonly Save: ToolbarPartComponent;
 }

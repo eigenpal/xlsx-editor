@@ -26,8 +26,8 @@
 // - The cleanup blurs the focused control before the native close, so focus moves once, and
 //   removes the `open` attribute when `close` is missing (DOM test environments).
 // - The `role`, `style`, `className`, `describedBy`, `panelRef`, `dismissOutside`, session
-//   signal, and busy props and the link focus fallback are left out, because this editor's one
-//   dialog uses none of them.
+//   signal, and busy props and the link focus fallback are left out, because this editor's
+//   dialogs use none of them.
 
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { isDialogBackdropPoint, trapTabWithin } from '@xlsx-editor.dev/core/editor';
@@ -37,7 +37,7 @@ import { useChromeDir } from './locale.tsx';
 /** Props of {@link DialogFrame}. */
 export interface DialogFrameProps {
   /** The `data-xlsx-dialog` kind: the styling hook of the dialog. */
-  readonly kind: 'numberFormat';
+  readonly kind: 'numberFormat' | 'table';
   /** The accessible name. */
   readonly label: string;
   /** Close the dialog: Escape, or a press outside the panel. */

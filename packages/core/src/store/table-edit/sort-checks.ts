@@ -8,12 +8,16 @@
 //   sort (`locked`), and so does a protected range (`x:protectedRange/@sqref`,
 //   `CT_ProtectedRange`, 18.3.1.71) that meets the block: a move would change what it guards.
 // - A row of the block (`x:row`, `CT_Row`, 18.3.1.73) with an outline level or a collapsed
-//   group, or with a cell outside the table columns, does not move as a record of the table.
+//   group, or with a cell outside the columns of the records, does not move as a record.
 // - A merged range (`x:mergeCell`, 18.3.1.54), also a wrapped one, and an array or data table
 //   formula range (`x:f/@t`, 18.3.1.40) that meets the rows of the block (`table-overlap`).
 // - A range of a rule or of other sheet content that names some of the records, and not all
 //   (conditional formatting, 18.3.1.18; data validation, 18.3.1.32; a hyperlink, 18.3.1.47; an
-//   ignored error, 18.3.1.50; a cell watch, 18.3.1.8; and a range in an extension list).
+//   ignored error, 18.3.1.50; a cell watch, 18.3.1.8; an input cell of a scenario, 18.3.1.52,
+//   which would write its value to another record; a result cell of the scenarios, 18.3.1.76; a
+//   smart tag, 18.3.1.7; and a range in an extension list).
+// - A pivot table of the sheet whose location (`x:location/@ref`, `CT_Location`, 18.10.1.49)
+//   meets the rows of the block: its cells have a meaning by their place in the report.
 // - A drawing, a legacy drawing (notes), embedded objects or controls, a child of the
 //   worksheet in another namespace, and a relationship of the sheet other than a table, a
 //   hyperlink, an image, printer settings or a pivot table: they can be anchored to a record.
@@ -25,8 +29,9 @@ import { NS } from '../package/namespaces.ts';
 import { attr, child, textOf } from '../package/query.ts';
 import type { Element, XmlPart } from '../package/tree.ts';
 import { PIVOT_RELS } from '../pivot/pivot-parts.ts';
+import { reportOf } from '../pivot/pivot-report.ts';
 import { arrayFormulaIn, arrayRangeCount } from '../store/cells.ts';
-import type { OpRejection } from '../store/ops.ts';
+import type { OpRejection, StructureSubject } from '../store/ops.ts';
 import { rowsBetween, type SheetIndex } from '../workbook/sheet-index.ts';
 import { readBoolean } from '../workbook/table-definition.ts';
 import { tableRange } from '../workbook/table-index.ts';
@@ -44,19 +49,20 @@ const KEPT_RELS: ReadonlySet<string> = new Set([
   PIVOT_RELS.table,
 ]);
 /** The children of the worksheet that can anchor content to a cell. */
-const ANCHORS: ReadonlySet<string> = new Set([
-  'drawing',
-  'legacyDrawing',
-  'oleObjects',
-  'controls',
-  'webPublishItems',
+const ANCHORS: ReadonlyMap<string, StructureSubject['kind']> = new Map([
+  ['drawing', 'drawing'],
+  ['legacyDrawing', 'comment'],
+  ['oleObjects', 'sheet-content'],
+  ['controls', 'control'],
+  ['webPublishItems', 'sheet-content'],
 ]);
 
-const no = (code: OpRejection['code'], subject: string, detail: string): OpRejection => ({
-  code,
-  subject,
-  detail,
-});
+const no = (
+  code: OpRejection['code'],
+  subject: string,
+  detail: string,
+  about?: StructureSubject
+): OpRejection => ({ code, subject, detail, ...(about ? { about } : {}) });
 
 /** The areas of a space-separated `ST_Sqref` (18.18.76), or undefined when one does not read. */
 function areas(
@@ -122,7 +128,7 @@ export function rowsRejection(index: SheetIndex, block: SortBlock, sheet: string
       return no(
         'table-unverified',
         `${sheet}!${record.row + 1}:${record.row + 1}`,
-        'a record row holds a cell outside the table'
+        'a record row holds a cell outside the columns of the records'
       );
   }
   return undefined;
@@ -141,7 +147,10 @@ export function rangesRejection(part: XmlPart, block: SortBlock, sheet: string) 
     const ref = attr(el, 'ref');
     const box = tableRange(ref);
     if (!box || (box[0] <= block.bottom && box[2] >= block.top))
-      return no('table-overlap', sheet, 'a merged range meets the records or does not read');
+      return no('table-overlap', sheet, 'a merged range meets the records or does not read', {
+        kind: 'merged-range',
+        name: `${sheet}!${ref ?? '?'}`,
+      });
   }
   if (arrayRangeCount(part).unreadable > 0)
     return no(
@@ -162,7 +171,18 @@ const RANGED: Readonly<Record<string, string>> = {
   hyperlink: 'ref',
   ignoredError: 'sqref',
   cellWatch: 'r',
+  inputCells: 'r',
+  scenarios: 'sqref',
+  cellSmartTags: 'r',
 };
+/** The elements of `RANGED` that need no range (`CT_Scenarios`, 18.3.1.76). */
+const OPTIONAL_RANGE: ReadonlySet<string> = new Set(['scenarios']);
+/** What a user can look for, by the element. Any other element is content of the sheet. */
+const RANGED_KINDS: ReadonlyMap<string, StructureSubject['kind']> = new Map([
+  ['conditionalFormatting', 'conditional-formatting'],
+  ['dataValidation', 'data-validation'],
+  ['hyperlink', 'hyperlink'],
+]);
 
 /** Content of the sheet that names some of the records, or that can be anchored to one. */
 export function contentRejection(
@@ -178,13 +198,16 @@ export function contentRejection(
       return no(
         'table-unverified',
         sheet,
-        `${sheet}: a child of the worksheet in another namespace can refer to the records`
+        `${sheet}: a child of the worksheet in another namespace can refer to the records`,
+        { kind: 'sheet-content', name: sheet }
       );
-    if (ANCHORS.has(n.local))
+    const anchor = ANCHORS.get(n.local);
+    if (anchor)
       return no(
         'table-unverified',
         sheet,
-        `${sheet}: the ${n.local} of the sheet can be anchored to a record`
+        `${sheet}: the ${n.local} of the sheet can be anchored to a record`,
+        { kind: anchor, name: sheet }
       );
   }
   const found = carriers(
@@ -195,12 +218,18 @@ export function contentRejection(
   );
   for (const { el } of found) {
     const raw = attr(el, RANGED[el.local]!);
+    if (raw === undefined && OPTIONAL_RANGE.has(el.local)) continue;
     const list = areas(raw);
     if (!list || list.some((a) => namesSome(a, block)))
       return no(
         'table-unverified',
         `${sheet}!${raw ?? '?'}`,
-        `the ${el.local} range ${raw ?? '?'} names some of the records`
+        `the ${el.local} range ${raw ?? '?'} names some of the records`,
+        {
+          kind: RANGED_KINDS.get(el.local) ?? 'sheet-content',
+          name: sheet,
+          ...(raw === undefined ? {} : { range: raw }),
+        }
       );
   }
   // A range in an extension list (`xm:sqref`) names positions too.
@@ -211,15 +240,30 @@ export function contentRejection(
       return no(
         'table-unverified',
         `${sheet}!${raw}`,
-        `an extension range ${raw} names some of the records`
+        `an extension range ${raw} names some of the records`,
+        { kind: 'sheet-content', name: sheet, range: raw }
       );
   }
-  for (const rel of relationshipsOf(pkg, sheetPart))
+  for (const rel of relationshipsOf(pkg, sheetPart)) {
+    if (rel.type === PIVOT_RELS.table) {
+      const part = rel.external || !rel.target ? undefined : pkg.parts.get(rel.target);
+      const read = part ? reportOf(pkg, part) : undefined;
+      const box = read && 'parsed' in read ? read.parsed.location?.box : undefined;
+      if (!box || (box[0] <= block.bottom && box[2] >= block.top))
+        return no(
+          'table-overlap',
+          sheet,
+          `${sheet}: a pivot table is on the rows of the records, or its location does not read`,
+          { kind: 'pivot-table', name: sheet }
+        );
+    }
     if (!KEPT_RELS.has(rel.type))
       return no(
         'table-unverified',
         sheet,
-        `${sheet}: the relationship ${rel.id} (${rel.type}) can be anchored to a record`
+        `${sheet}: the relationship ${rel.id} (${rel.type}) can be anchored to a record`,
+        { kind: 'sheet-content', name: sheet }
       );
+  }
   return undefined;
 }

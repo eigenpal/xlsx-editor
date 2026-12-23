@@ -73,6 +73,8 @@ import { SITE_CASES } from './site-cases.ts';
 import { FORMAT_CASES } from './format-cases.ts';
 import { SORT_CASES } from './sort-cases.ts';
 import { FILTER_CASES } from './filter-cases.ts';
+import { LIST_FILTER_CASES } from './worksheet-filter-cases.ts';
+import { LIST_SORT_CASES } from './worksheet-sort-cases.ts';
 
 export type Call = <A extends unknown[], R>(
   name: string,
@@ -546,6 +548,30 @@ const CASES: readonly OwnerCase[] = [
       ops(pkg!, call, [{ op: 'convertTableToRange', sheet: 'Items', table: 'Rates' }], 'Items'),
   },
   {
+    // Only the exact confirmation shows the rows that the file hides.
+    check: `${OWNER}.show.unconfirmed`,
+    ids: RESOLVED,
+    books: [previewBook()],
+    expected: {
+      result: { refused: 'table-destructive', subject: 'Rates' },
+      work: { refusedOps: 1, filterRowsChanged: 0 },
+    },
+    run: ([pkg], call) =>
+      ops(
+        pkg!,
+        call,
+        [
+          {
+            op: 'showTableRows',
+            sheet: 'Items',
+            table: 'Rates',
+            confirm: 'delete-values',
+          } as unknown as WorkbookOp,
+        ],
+        'Items'
+      ),
+  },
+  {
     check: `${OWNER}.delete.unconfirmed`,
     ids: RESOLVED,
     books: [previewBook()],
@@ -789,5 +815,7 @@ export const SOURCE_CASES: readonly OwnerCase[] = [
   ...FORMAT_CASES,
   ...SORT_CASES,
   ...FILTER_CASES,
+  ...LIST_FILTER_CASES,
+  ...LIST_SORT_CASES,
 ];
 export const CHECK_IDS: readonly string[] = SOURCE_CASES.map((k) => k.check);

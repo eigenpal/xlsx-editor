@@ -84,8 +84,6 @@ export {
 export type { FormatToggle, MergeOptions } from '../automation/index.ts';
 export {
   EMPTY_SNAPSHOT,
-  MAX_ZOOM,
-  MIN_ZOOM,
   type ActiveCellFormat,
   type EditorFailure,
   type PartPastLimit,
@@ -96,11 +94,13 @@ export {
   type WorkbookKind,
   type XlsxEditorOptions,
 } from './editor-model.ts';
+export { MAX_ZOOM, MIN_ZOOM } from './zoom-steps.ts';
 export type { PasteBelowTable } from './paste-below-table.ts';
 export type { PivotNotice } from './pivot-feedback.ts';
 export type { FormulaReplacement } from './formula-replacement.ts';
 /** @internal */
 export type { TextEntryNotice } from './text-entries.ts';
+export type { ActiveTable, ActiveWorksheetFilter, FilterNotice } from './table-feedback.ts';
 export type { PivotStaleReason } from '../store/index.ts';
 export {
   loadSubstituteFonts,
@@ -202,6 +202,14 @@ export {
   type NumberFormatListEntry,
   type NumberFormatListView,
 } from './number-format-list.ts';
+export {
+  openTableDialog,
+  type TableDialog,
+  type TableDialogChoice,
+  type TableDialogState,
+  type TableDialogConfirm,
+  type TableDialogView,
+} from './table-dialog.ts';
 export { type DecimalSteps } from './decimal-selection.ts';
 export {
   sheetCommandState,

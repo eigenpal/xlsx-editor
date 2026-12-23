@@ -20,7 +20,7 @@ export const DialogFrame = defineComponent({
   name: 'XlsxDialogFrame',
   props: {
     /** The `data-xlsx-dialog` kind: the styling hook of the dialog. */
-    kind: { type: String as PropType<'numberFormat'>, required: true },
+    kind: { type: String as PropType<'numberFormat' | 'table'>, required: true },
     /** The accessible name. */
     label: { type: String, required: true },
     /** Close the dialog: Escape, or a press outside the panel. */

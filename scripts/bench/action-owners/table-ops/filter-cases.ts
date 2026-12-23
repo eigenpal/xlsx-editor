@@ -8,6 +8,9 @@
 // Row 4 already has x:row/@hidden (CT_Row, 18.3.1.73). Only the store
 // that hid rows 3 and 6 can show them again. A new store sees the same
 // flags with no proof of their owner. These cases check both stores.
+//
+// x:sheetPr/@filterMode (CT_SheetPr, 18.3.1.82) of the file also covers an advanced filter. A
+// clear removes it only when no built-in name (x:definedName, CT_DefinedName, 18.2.5) shows one.
 
 import { NS_R, NS_X, c, row, type FixtureWorkbook } from '../../../fixtures/builder.ts';
 import { TABLE_CONTENT_TYPE } from '../../../fixtures/table-cases.ts';
@@ -25,6 +28,7 @@ import {
   FILTER_APPLY_GUARD,
   FILTER_APPLY_SHEET,
   FILTER_CHANGES,
+  FILTER_FLAG,
   FILTER_GROW,
   FILTER_GUARD,
   FILTER_READ_BOOK,
@@ -44,6 +48,8 @@ const TARGET = { sheet: 'Data', table: 'Batch' };
 const COLOR = { ...TARGET, column: 13 };
 const SET = { op: 'setTableFilter', ...COLOR, values: ['RED', 'red'], blank: true } as const;
 const EXCLUDE_BLANK = { ...SET, blank: false } as const;
+const SHIP = { op: 'setTableFilter', ...TARGET, column: 29, values: ['Ship'] } as const;
+const SHOW = { op: 'showTableRows', ...TARGET, confirm: 'show-hidden-rows' } as const;
 const CONVERT = { op: 'convertTableToRange', ...TARGET } as const;
 const DELETE = { op: 'deleteTable', ...TARGET, confirm: 'delete-values' } as const;
 const CLEAR = { op: 'clearTableFilter', ...COLOR } as const;
@@ -64,10 +70,14 @@ const APPLY = [
   FILTER_APPLY_BOOK,
   FILTER_CHANGES,
 ];
+const FLAG = [...APPLY, FILTER_FLAG];
+const OWN_RANGE = '$B$1:$D$6';
 const READER_GUARD = [FILTER_GUARD, FILTER_READ_GUARD];
 const READ = [...READER_GUARD, FILTER_READ_BOOK, FILTER_READ_SHEET];
 const ITEMS_GUARD = [...READER_GUARD, SUMMARY_SHEET, ITEMS_SHEET];
 const ITEMS = [...READ, SUMMARY_SHEET, SUMMARY_BOOK, ITEMS_SHEET, ITEMS_BOOK];
+/** A show decides no record: it stops at the guard, or it reads the rows of the cell index. */
+const SHOW_GUARD = [FILTER_GUARD, FILTER_APPLY_GUARD];
 const VISIBILITY = [...READ, VISIBILITY_SHEET, VISIBILITY_BOOK];
 const BOTH = [...new Set([...APPLY, ...VISIBILITY])];
 
@@ -78,6 +88,10 @@ interface Trial {
   readonly numeric?: boolean;
   readonly duplicate?: 'Data' | 'Other';
   readonly zone?: boolean;
+  /** Whether row 4, which the file hides, is in an outline group. */
+  readonly outline?: boolean;
+  /** The range of the sheet `Data` that the built-in name of a filter database gives. */
+  readonly database?: string;
 }
 
 const criterion =
@@ -99,7 +113,11 @@ function book(o: Trial = {}): FixtureWorkbook {
     row(1, [c('B1', 'Id'), c('C1', 'Color'), c('D1', 'Zone')]) +
     row(2, [c('B2', 11), c('C2', 0, { t: 's' }), c('D2', o.zone ? 9 : 'Hold')]) +
     row(3, [c('B3', 12), c('C3', o.numeric ? 12 : 'Blue'), c('D3', 'Ship')], excluded) +
-    row(4, [c('B4', 13), c('C4', 'red'), c('D4', 'Hold')], hidden) +
+    row(
+      4,
+      [c('B4', 13), c('C4', 'red'), c('D4', 'Hold')],
+      o.outline ? `${hidden} outlineLevel="1"` : hidden
+    ) +
     row(5, [c('B5', 14), c('D5', 'Hold')]) +
     row(
       6,
@@ -113,6 +131,11 @@ function book(o: Trial = {}): FixtureWorkbook {
     (o.duplicate === 'Data' ? duplicate : '');
   return {
     strings: ['Red'],
+    ...(o.database
+      ? {
+          definedNames: `<definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">Data!${o.database}</definedName>`,
+        }
+      : {}),
     sheets: [
       {
         name: 'Data',
@@ -207,6 +230,17 @@ const edit =
     };
   };
 
+/** The ops in a new store, after another store set the filter. The flag is then of the file. */
+const reopened =
+  (ops: readonly WorkbookOp[]): OwnerCase['run'] =>
+  ([pkg], call, mark) => {
+    const store = new WorkbookDocumentStore(pkg!);
+    const set = call('transact', (list: readonly WorkbookOp[]) => store.transact(list))([SET]);
+    if (!set.ok) return { refused: set.rejection.code };
+    const flag = stored(store.package).active;
+    return { flag, after: edit(ops, false)([store.package], call, mark) };
+  };
+
 interface Request {
   readonly column: number;
   readonly offset?: number;
@@ -224,7 +258,7 @@ const page = (store: WorkbookDocumentStore, call: Call, q: Request) => {
     records,
     total,
     items: items.map((i) => [i.text, i.count, i.shown]),
-    blank,
+    blank: { count: blank.count, shown: blank.shown },
     other,
     stale,
   };
@@ -234,6 +268,30 @@ const items =
   (request: Request): OwnerCase['run'] =>
   ([pkg], call) =>
     page(new WorkbookDocumentStore(pkg!), call, request);
+
+// The records that a filter of the column can show, next to every record with the value. A row that
+// was hidden at open cannot show, and neither can a row that another criterion excludes. The store
+// that hid a row can show it again. The count is absent when another criterion does not decide.
+const available =
+  (ops: readonly WorkbookOp[], fault?: 'forget'): OwnerCase['run'] =>
+  ([pkg], call) => {
+    const store = new WorkbookDocumentStore(pkg!);
+    for (const op of ops) {
+      const result = call('transact', (list: readonly WorkbookOp[]) => store.transact(list))([op]);
+      if (!result.ok) return { refused: result.rejection.code };
+    }
+    const reader = fault === 'forget' ? new WorkbookDocumentStore(store.package) : store;
+    const read = call('tableFilterItems', (request: typeof COLOR) =>
+      reader.tableFilterItems(request)
+    )(COLOR);
+    if (!read.ok) return { refused: read.rejection.code };
+    const { items: list, blank } = read.value;
+    const count = (entry: { readonly count: number; readonly available?: number }) => [
+      entry.count,
+      entry.available ?? null,
+    ];
+    return { items: list.map((i) => [i.text, ...count(i)]), blank: count(blank) };
+  };
 
 type PageFault = 'rebuild' | 'stale';
 
@@ -295,6 +353,11 @@ const cleared = (committed: number, hidden: number[]) => ({
     rows: hidden.map((r) => [r, 'stored', null, [], []]),
   },
 });
+/** The clear in a new store: the rows that the file hides stay, and the flag of the file is `active`. */
+const flagged = (active: boolean) => ({
+  flag: true,
+  after: { committed: 1, tables: [{ ref: 'B1:D6', columns: [], hidden: [3, 4, 6], active }] },
+});
 const refused = (subject: string) => ({ refused: 'table-unverified', subject, unchanged: true });
 const SET_WORK = {
   appliedOps: 1,
@@ -310,6 +373,14 @@ const SET_WORK = {
   touchedPartChecks: 1,
   'table.cellLookups': 0,
   'table.rowLookups': 0,
+};
+/** The set and the clear each visit the five records. The clear needs no key and moves no row. */
+const FLAG_WORK = {
+  ...SET_WORK,
+  appliedOps: 2,
+  filterRows: 10,
+  visibilityRows: 0,
+  touchedPartChecks: 2,
 };
 const STOP = {
   appliedOps: 0,
@@ -336,6 +407,8 @@ const READ_WORK = {
   sheetIndexBuilds: 1,
   sharedListBuilds: 1,
 };
+/** One summary of the four color cells. An op before it can add builds of the other indexes. */
+const COUNT_WORK = { filterSummaryBuilds: 1, filterSummaryHits: 0, filterItemCells: 4 };
 const FIRST = {
   criterion: 'none',
   offset: 0,
@@ -442,6 +515,17 @@ export const FILTER_CASES: readonly OwnerCase[] = [
     filterRowsChanged: 0,
     filterKeyCells: 0,
   }),
+  // The name gives the range of the table filter, so no advanced filter explains the flag.
+  make('flag', FLAG, { database: OWN_RANGE }, reopened([CLEAR]), flagged(false), FLAG_WORK),
+  // The name gives another range, so the flag can belong to an advanced filter.
+  make(
+    'flag-advanced',
+    FLAG,
+    { database: '$F$1:$G$6' },
+    reopened([CLEAR]),
+    flagged(true),
+    FLAG_WORK
+  ),
   make(
     'reapply',
     BOTH,
@@ -603,6 +687,103 @@ export const FILTER_CASES: readonly OwnerCase[] = [
     },
     { ...PAGED_WORK, filterItemCells: 9, touchedPartChecks: 0 }
   ),
+  // The file hides row 4, so one of the two red records can show.
+  make(
+    'available',
+    ITEMS,
+    {},
+    available([]),
+    {
+      items: [
+        ['Amber', 1, 1],
+        ['Blue', 1, 1],
+        ['Red', 2, 1],
+      ],
+      blank: [1, 1],
+    },
+    COUNT_WORK
+  ),
+  // The file hides rows 3, 4 and 6 and stores the criterion: no filter shows Amber or Blue.
+  make(
+    'available-stored',
+    ITEMS,
+    STORED,
+    available([]),
+    {
+      items: [
+        ['Amber', 1, 0],
+        ['Blue', 1, 0],
+        ['Red', 2, 1],
+      ],
+      blank: [1, 1],
+    },
+    COUNT_WORK
+  ),
+  // This store hid rows 3 and 6 itself, so it can show them again.
+  make(
+    'available-session',
+    ITEMS,
+    {},
+    available([SET]),
+    {
+      items: [
+        ['Amber', 1, 1],
+        ['Blue', 1, 1],
+        ['Red', 2, 1],
+      ],
+      blank: [1, 1],
+    },
+    COUNT_WORK
+  ),
+  // The zone criterion keeps rows 3 and 6 only.
+  make(
+    'available-other-column',
+    ITEMS,
+    {},
+    available([SHIP]),
+    {
+      items: [
+        ['Amber', 1, 1],
+        ['Blue', 1, 1],
+        ['Red', 2, 0],
+      ],
+      blank: [1, 0],
+    },
+    COUNT_WORK
+  ),
+  // D2 holds a number, which the zone criterion does not decide, so no count holds.
+  make(
+    'available-undecided',
+    ITEMS,
+    { zone: true },
+    available([]),
+    {
+      items: [
+        ['Amber', 1, null],
+        ['Blue', 1, null],
+        ['Red', 2, null],
+      ],
+      blank: [1, null],
+    },
+    COUNT_WORK
+  ),
+  // A confirmed show removes the criterion and shows the three rows that the file hides. It reads
+  // no key and decides no record, so it counts no filter row.
+  make('show', SHOW_GUARD, STORED, edit([SHOW], true), cleared(1, []), {
+    ...SET_WORK,
+    filterRows: 0,
+    filterKeyCells: 0,
+    filterRowsChanged: 3,
+  }),
+  // A collapsed outline group can hide a row for its own reason (x:row/@outlineLevel, 18.3.1.73).
+  make(
+    'show-outline',
+    SHOW_GUARD,
+    { ...STORED, outline: true },
+    edit([SHOW], false),
+    refused('Data!4:4'),
+    { ...STOP, filterRows: 0, filterKeyCells: 0 }
+  ),
   make('items-invalid', ITEMS_GUARD, { duplicate: 'Data' }, items(PAGE), BAD, BLOCKED),
   make(
     'visibility-invalid',
@@ -625,6 +806,10 @@ export const FILTER_FAULTS: readonly (readonly [string, () => OwnerCase])[] = [
   ['filter-owner-lost', () => variant('set', { run: edit([SET], true, 'forget') })],
   ['filter-paint-rescan', () => variant('set', { run: edit([SET], true, 'rescan') })],
   ['filter-reveal-stored', () => variant('clear-stored', { run: edit([CLEAR], true, 'reveal') })],
+  // No clear, a name with another range, and no name: each gives another flag.
+  ['filter-flag-uncleared', () => variant('flag', { run: reopened([]) })],
+  ['filter-flag-other-range', () => variant('flag', { books: [book({ database: '$F$1:$G$6' })] })],
+  ['filter-flag-no-name', () => variant('flag-advanced', { books: [book()] })],
   ['filter-skip-second-key', () => variant('excluded-undecided', { books: [book()] })],
   [
     'filter-reapply-other-cell',
@@ -648,6 +833,12 @@ export const FILTER_FAULTS: readonly (readonly [string, () => OwnerCase])[] = [
   ['items-stale', () => variant('pages-edit', { run: pages('edit', 'stale') })],
   ['items-other-column', () => variant('items', { run: items({ ...PAGE, column: 29 }) })],
   ['items-other-page', () => variant('items-later', { run: items(PAGE) })],
+  // A new store does not know that the filter hid rows 3 and 6.
+  ['available-owner-lost', () => variant('available-session', { run: available([SET], 'forget') })],
+  ['available-other-unset', () => variant('available-other-column', { run: available([]) })],
+  ['available-decided', () => variant('available-undecided', { books: [book()] })],
+  ['show-clears-only', () => variant('show', { run: edit([CLEAR], true) })],
+  ['show-outline-absent', () => variant('show-outline', { books: [book(STORED)] })],
   ['items-wrong-sheet', () => variant('items-invalid', { books: [book({ duplicate: 'Other' })] })],
   [
     'visibility-wrong-sheet',

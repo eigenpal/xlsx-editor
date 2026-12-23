@@ -150,6 +150,12 @@ export async function inspectReads(root: string, options: Options) {
     const doubleClickChecks = await doubleClick(head, browser);
     evidence.push(...doubleClickChecks.records);
     errors.push(...doubleClickChecks.errors);
+    // The table dialog: its model on every call, and with `browser` its adapter parts in a child
+    // process with its own DOM and its routes in a browser, on ports of its own.
+    const { runChecks: tableDialog } = await import('../action-owners/table-dialog/index.ts');
+    const tableDialogChecks = await tableDialog(head, browser);
+    evidence.push(...tableDialogChecks.records);
+    errors.push(...tableDialogChecks.errors);
     const { runChecks: saveKeys } = await import('../action-owners/save-keys/index.ts');
     const keyChecks = await saveKeys(head, browser);
     evidence.push(...keyChecks.records);

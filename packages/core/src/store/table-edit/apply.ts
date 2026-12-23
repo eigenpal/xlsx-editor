@@ -172,6 +172,14 @@ function applyOne(
       return removeTable(pkg, t, true, checks, baseline);
     case 'sortTable':
       return sortRecords(pkg, t, op.keys, op.caseSensitive);
+    case 'showTableRows':
+      if (op.confirm !== 'show-hidden-rows')
+        return refusal(
+          'table-destructive',
+          t.info.displayName,
+          'the file does not say why the rows are hidden; the op needs `confirm: "show-hidden-rows"`'
+        );
+      return applyFilterOp(pkg, t, op, baseline);
     case 'setTableFilter':
     case 'clearTableFilter':
     case 'reapplyTableFilter':

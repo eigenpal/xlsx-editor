@@ -309,6 +309,20 @@ export const CHROME_GROUPS = [
     ],
   },
   {
+    id: 'table',
+    labelKey: 'formattingBar.groups.table',
+    controls: [
+      // The dialog runs the table ops (`table-dialog.ts`), so the slot takes no string value.
+      {
+        id: 'filter',
+        shape: 'dialog',
+        labelKey: 'table.sortFilter',
+        paths: icon('filter_alt'),
+        kind: 'value',
+      },
+    ],
+  },
+  {
     id: 'file',
     labelKey: 'formattingBar.groups.file',
     controls: [

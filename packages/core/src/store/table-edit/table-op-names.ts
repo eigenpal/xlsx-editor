@@ -16,6 +16,7 @@ const TABLE_OPS: { readonly [K in TableOpName]: true } = {
   setTableFilter: true,
   clearTableFilter: true,
   reapplyTableFilter: true,
+  showTableRows: true,
 };
 
 /** Whether an op is a table op. */

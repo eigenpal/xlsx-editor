@@ -4,6 +4,13 @@ import type { SubstituteFontFailure } from './substitute-fonts.ts';
 import type { PasteBelowTable } from './paste-below-table.ts';
 import type { FormulaReplacement } from './formula-replacement.ts';
 import { pivotNotice, type PivotNotice, type PivotNoticeSource } from './pivot-feedback.ts';
+import {
+  NO_TABLE_STATE,
+  tableState,
+  type ActiveTable,
+  type ActiveWorksheetFilter,
+  type FilterNotice,
+} from './table-feedback.ts';
 import type { GridPoint, GridSelection } from '../contracts/index.ts';
 import {
   attr,
@@ -70,7 +77,6 @@ import type { ClearSession } from './shown-cells.ts';
 // Not on the public store entry: only the state of several ranges reads it.
 import { shownFormula, type FormulaResultReader } from '../layout/formula-result.ts';
 import { lockedCellInBoxes } from '../store/store/sheet-protection.ts';
-
 import { builtinOrCode } from './number-format-commands.ts';
 import {
   selectionDecimalSteps,
@@ -220,9 +226,8 @@ export interface EditorSnapshot {
    */
   readonly editChanged: boolean;
   /**
-   * An input method composes in the open cell editor, or in a field that reported it through
-   * `setEditText`. Every command that would commit the
-   * edit, and undo, is refused with `composing` until the composition ends.
+   * An input method composes in the open cell editor, or in a field that called `setEditText`.
+   * Until it ends, undo and each command that would commit the edit are refused with `composing`.
    */
   readonly composing: boolean;
   readonly canUndo: boolean;
@@ -240,9 +245,8 @@ export interface EditorSnapshot {
   /**
    * An open cell edit with changed text was dropped without a commit (a load, `close`, or a
    * surface that closed while an input method composed). It stays true after the load
-   * settles, until the next command after the load, done or refused, an edit that the editor
-   * stores, or a selection change, or the next load. A cell edit that opens keeps it. While the load runs, it stays true when a `loading` refusal
-   * replaces `edit-dropped` in `refusal`.
+   * settles, until the next command after the load, done or refused, a stored edit, a selection
+   * change, or the next load. An opened cell edit, or a `loading` refusal in `refusal`, keeps it.
    */
   readonly editDropped: boolean;
   /** The number locale of the shown values, which `refusalText` groups a number with. */
@@ -258,8 +262,7 @@ export interface EditorSnapshot {
    * Why the structural commands (insert and delete rows and columns) are refused, or null:
    * `multiple-ranges` when the selection holds several ranges, `whole-sheet` when the whole
    * sheet is selected, or the refusal of the shown sheet whatever the selection. A command that
-   * this does not refuse can still be
-   * refused by its own rows or columns, for example with `grid-full`.
+   * this does not refuse can still be refused by its own rows or columns (`grid-full`).
    */
   readonly structureRefusal: EditRefusal | null;
   /**
@@ -272,10 +275,9 @@ export interface EditorSnapshot {
    * The shown sheet has conditional formatting that the grid can leave out, for one of these
    * causes:
    * - a rule kind or operand that the engine does not evaluate, or a malformed rule;
-   * - rules past the read limits;
    * - more than 64 shown rules or 1,024 shown ranges, so the caps of one cell or one row can
    *   take effect;
-   * - rules in an extension list (`x:extLst`);
+   * - rules past the read limits, or in an extension list (`x:extLst`);
    * - a layout of this sheet that ran out of its check budget. This cause depends on the window
    *   that was shown; once set, it stays until the shown sheet changes or another workbook
    *   opens, and a return to the sheet starts without it.
@@ -333,10 +335,9 @@ export interface EditorSnapshot {
    * The formula range, as `Sheet!A1:B2`, that a clear of the selection would break, or null:
    * Clear contents and Clear all are then refused with `shared-formula`. It is the subject of
    * that refusal: the formula range, or the blocking cell when that range cannot be read or does
-   * not hold the blocking cell. It comes from
-   * the checks that the clear runs before it changes a cell (`clearRangeBlocker`). A clear that
-   * would move the formula of a shared child out of the grid is refused only when it runs, so
-   * this field is null for it. Null when `selectionContentBlocked` names a cell.
+   * not hold the blocking cell. It comes from the checks that the clear runs first
+   * (`clearRangeBlocker`). A clear that would move the formula of a shared child out of the grid is
+   * refused only when it runs, so this is null. Null when `selectionContentBlocked` names a cell.
    */
   readonly selectionFormulaRangeBlocked: string | null;
   /**
@@ -364,9 +365,8 @@ export interface EditorSnapshot {
   readonly selectionMerged: boolean;
   /**
    * Whether the selection is one cell, or exactly one merged range. False for a selection of
-   * several ranges. A pick of the number format
-   * list that shows the current entry then keeps the format, and a decimal step reason speaks
-   * of this cell, not of a selected cell.
+   * several ranges. A pick of the number format list that shows the current entry then keeps the
+   * format, and a decimal step reason speaks of this cell, not of a selected cell.
    */
   readonly selectionSingle: boolean;
   /**
@@ -388,20 +388,18 @@ export interface EditorSnapshot {
    * Why a rename or a delete of each sheet of the opened file is refused, or null: macros, a
    * chart, a pivot table, or a sheet that is not a worksheet in the workbook, or a workbook or
    * package relationship outside the allowlist (`structure-blocked`). A sheet that the editor
-   * added in this session has its own reason in `EditorSheet.editRefusal`, which the sheet menu
-   * reads (`sheetCommandState`). When its `about` kind is `macros`, it holds for every sheet, and
-   * Add and the moves are disabled too. A rename or a delete that this does not refuse can still
-   * be refused by its own sheet.
+   * added in this session has its own reason in `EditorSheet.editRefusal` (`sheetCommandState`).
+   * When its `about` kind is `macros`, it holds for every sheet, and Add and the moves are disabled
+   * too. A rename or a delete that this does not refuse can still be refused by its own sheet.
    */
   readonly sheetEditRefusal: EditRefusal | null;
   /** `edit`, or `view` when every edit command is refused (`setMode`). */
   readonly mode: EditorMode;
   /**
    * The count of `setMode` calls that applied a mode, also the mode that the editor has; a
-   * refused call does not count. It is host coordination, kept public on purpose: an adapter
-   * that waits to apply a mode of its own (the React root's `mode` prop) reads in it that a
-   * host call applied a newer mode, and ends its wait. An internal accessor would hide that
-   * rule from a host that builds its own adapter.
+   * refused call does not count. It is public for a host that builds its own adapter: an adapter
+   * that waits to apply its own mode (the `mode` prop of the React root) ends its wait when a host
+   * call applied a newer mode.
    */
   readonly modeRequests: number;
   /**
@@ -432,27 +430,37 @@ export interface EditorSnapshot {
   /**
    * The pivot table notice of the shown sheet, or null when no pivot table applies. A report of
    * the shown sheet applies, and a report of another sheet that a source edit marks stale when
-   * the shown sheet can hold its source. The notice says that the output is stored, missing, unreadable, or can be
-   * out of date. The editor never refreshes a pivot table, so no notice says that one is
-   * current. An undo that restores the source cells removes the stale state when the source is
-   * one known range; with an uncertain cache or source, the state stays stale. A new snapshot can
-   * give an equal notice in a new object: compare its fields.
+   * the shown sheet can hold its source. The notice says that the output is stored, missing,
+   * unreadable, or can be out of date. The editor never refreshes a pivot table, so no notice says
+   * that one is current. An undo that restores the source cells removes the stale state when the
+   * source is one known range, not with an uncertain cache or source. Compare its fields.
    */
   readonly pivotNotice: PivotNotice | null;
   /**
    * Set when the last paste on the shown sheet put data below a table: the data is not in the
-   * table (`x:table/@ref`, `CT_Table`, ECMA-376 Part 1, 18.5.1.2), and a paste never expands
-   * it. Null for every other paste, for a connected paste that waits, and after the next change
-   * of the workbook. The status bar shows a notice.
+   * table (`x:table/@ref`, `CT_Table`, ECMA-376 Part 1, 18.5.1.2), and a paste never expands it.
+   * Null for every other paste, a connected paste that waits, and after the next workbook change.
+   * The status strip shows a notice.
    */
   readonly pasteBelowTable: PasteBelowTable | null;
   /**
    * The values that the last change of the workbook wrote over formulas in calculated columns of
    * tables (`x:calculatedColumnFormula`, `CT_TableFormula`, ECMA-376 Part 1, 18.5.1.1) on the shown
-   * sheet, or null. The next change, an undo, and another workbook clear it. A redo of the change
-   * sets it again.
+   * sheet, or null. The next change, an undo, and another workbook clear it. A redo restores it.
    */
   readonly formulaReplacement: FormulaReplacement | null;
+  /** The table that holds the active cell, or null. Compare its fields, not its identity. */
+  readonly activeTable: ActiveTable | null;
+  /**
+   * The worksheet filter whose range holds the active cell, or null, also when a table holds the
+   * cell. Compare its fields, not its identity.
+   */
+  readonly activeWorksheetFilter: ActiveWorksheetFilter | null;
+  /**
+   * The filters of the shown sheet that have criteria or hidden records, or null when none has.
+   * Criteria from the file count too. Compare its fields, not its identity.
+   */
+  readonly filterNotice: FilterNotice | null;
   /**
    * The color scheme of the workbook theme as `RRGGBB`, in theme index order: `lt1`, `dk1`,
    * `lt2`, `dk2`, then the six accents (`a:clrScheme`, `CT_ColorScheme`, ECMA-376 Part 1,
@@ -606,25 +614,8 @@ export const EMPTY_SNAPSHOT: EditorSnapshot = Object.freeze({
   pivotNotice: null,
   pasteBelowTable: null,
   formulaReplacement: null,
+  ...NO_TABLE_STATE,
 });
-
-/** The zoom limits of `x:sheetView/@zoomScale` (10 to 400%). */
-export const MIN_ZOOM = 0.1;
-export const MAX_ZOOM = 4;
-
-export const clampZoom = (z: number): number =>
-  Number.isFinite(z) ? Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(z * 100) / 100)) : 1;
-
-/** The steps of the zoom commands. A fit uses those from 50% (`FIT_ZOOMS`, `grid-fit.ts`). */
-export const ZOOM_STEPS: readonly number[] = [
-  0.1, 0.25, 0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4,
-];
-
-/** The zoom one step in (+1) or out (-1) from `z`, held at the first or the last step. */
-export const zoomStepFrom = (z: number, direction: 1 | -1): number =>
-  direction > 0
-    ? (ZOOM_STEPS.find((s) => s > z + 0.001) ?? ZOOM_STEPS[ZOOM_STEPS.length - 1]!)
-    : ([...ZOOM_STEPS].reverse().find((s) => s < z - 0.001) ?? ZOOM_STEPS[0]!);
 
 /** The sheet a workbook opens on: `activeTab` when it can show, else the first that can. */
 export function openingSheet(sheets: readonly EditorSheet[], activeTab: number): number {
@@ -753,6 +744,9 @@ export type SheetState = Pick<
   | 'selectionSingle'
   | 'selectionDropsValuesAt'
   | 'pivotNotice'
+  | 'activeTable'
+  | 'activeWorksheetFilter'
+  | 'filterNotice'
 >;
 
 /** The sheet state with no sheet shown. */
@@ -779,6 +773,7 @@ export const NO_SHEET_STATE: SheetState = Object.freeze({
   selectionSingle: false,
   selectionDropsValuesAt: null,
   pivotNotice: null,
+  ...NO_TABLE_STATE,
 });
 
 /** The range that holds the active cell, in the store's range shape. */
@@ -796,8 +791,9 @@ export function sheetState(
   session?: ClearSession | null
 ): SheetState {
   const { pkg, index } = opened;
+  const { partName } = entry;
   const at = selection.active;
-  const part = xmlPartOf(pkg, entry.partName);
+  const part = xmlPartOf(pkg, partName);
   const cells = part && sheetIndex(part);
   const protection = part ? readSheetProtection(part.root) : null;
   const format = resolvedFormatAt(pkg, index, entry.partName, at);
@@ -813,6 +809,7 @@ export function sheetState(
   const cleared =
     part &&
     shownState((s) => firstOf(boxesOf(s), (box) => clearRangeBlocker(part, entry.name, box)));
+  const formulaRange = cleared?.code === 'shared-formula' ? cleared : undefined;
   // Skip single cells and existing merges. Always refuse a merge that loses a hidden value.
   const lost =
     part &&
@@ -831,15 +828,7 @@ export function sheetState(
       : selectionDecimalSteps(pkg, index, entry.partName, selection, locale, shown, resultAt),
     // The editor clears `conditionalFormat` after a cut of the layout budget.
     conditionalHidden: part ? sheetHasHiddenRules(part.root) : false,
-    conditionalFormat: conditionalFormatAt(
-      pkg,
-      index,
-      entry.partName,
-      at,
-      format,
-      locale,
-      resultAt
-    ),
+    conditionalFormat: conditionalFormatAt(pkg, index, partName, at, format, locale, resultAt),
     // Check the index before scanning the part for formulas outside the grid. The notice is
     // their only mark. A missing result also needs the notice, even without a stale flag.
     stale:
@@ -874,19 +863,17 @@ export function sheetState(
       }, true) !== undefined,
     selectionContentBlocked:
       cleared?.code === 'cell-alternate-content' ? (cleared.subject ?? null) : null,
-    selectionFormulaRangeBlocked:
-      cleared?.code === 'shared-formula' ? (cleared.subject ?? null) : null,
-    selectionFormulaRangeCauseCell:
-      cleared?.code === 'shared-formula' ? (cleared.causeCell ?? null) : null,
-    selectionFormulaRangeCauseUnreadable:
-      cleared?.code === 'shared-formula' ? (cleared.causeUnreadable ?? null) : null,
-    selectionFormulaRangeMasterCell:
-      cleared?.code === 'shared-formula' ? (cleared.masterCell ?? null) : null,
+    selectionFormulaRangeBlocked: formulaRange?.subject ?? null,
+    selectionFormulaRangeCauseCell: formulaRange?.causeCell ?? null,
+    selectionFormulaRangeCauseUnreadable: formulaRange?.causeUnreadable ?? null,
+    selectionFormulaRangeMasterCell: formulaRange?.masterCell ?? null,
     selectionMerged: merged,
     selectionSingle: !multi && isSingleSelection(part?.root, selection),
     selectionDropsValuesAt: lost && !hiddenMergeRefusal({ pkg, entry, selection }) ? lost : null,
     // The report preview of the store; a workbook with no pivot table reads none.
     pivotNotice: pivotNotice(opened, entry.name),
+    // The kept table facts, which an edit of a cell value reuses (`carryTables`). No row is read.
+    ...(entry.partName ? tableState(pkg, entry.name, entry.partName, at) : NO_TABLE_STATE),
   };
 }
 

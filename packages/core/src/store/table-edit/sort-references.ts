@@ -29,7 +29,8 @@ import { sheetNameKey } from '../workbook/workbook-index.ts';
 /** The records that a sort moves: rows and columns, 0-based, on the sheet `sheet` (folded). */
 export interface SortBlock {
   readonly sheet: string;
-  readonly table: string;
+  /** The folded name of the table that owns the records. A worksheet filter has no name. */
+  readonly table: string | undefined;
   readonly top: number;
   readonly bottom: number;
   readonly left: number;
@@ -129,6 +130,7 @@ function wholeBlock(t: ReferenceToken, block: SortBlock) {
 const currentRow = (t: FormulaToken) => /\[\s*#This\s+Row\s*\]|\[\s*@/i.test(t.text);
 // A row selector for another table can change when a record moves (18.17.2).
 function ownRow(t: FormulaToken, block: SortBlock) {
+  if (block.table === undefined) return false;
   const name = t.text.slice(0, t.text.indexOf('['));
   return !name || sheetNameKey(name) === block.table;
 }
@@ -170,6 +172,7 @@ export function textRejection(
     if (sheet === null || (sheet !== undefined && sheet !== block.sheet)) continue;
     if (sheet === undefined) return `the reference ${clip(token.text)} can name the sorted sheet`;
     const relative = relativeRow(token.from) || relativeRow(token.to);
+    if (host === undefined && relative) return relativeName(token);
     if (
       options.shared &&
       (relative || token.from.col?.absolute === false || token.to?.col?.absolute === false)
@@ -207,6 +210,59 @@ export function textRejection(
   }
   return undefined;
 }
+
+/** The most defined names that one reference goes through. */
+const MAX_NAME_DEPTH = 8;
+
+/**
+ * Why content that reads or writes cells by their position can read the records of `block`
+ * through `text`, or undefined. Such content is not a formula of a cell: a reference that covers
+ * every record still gives the first of them as the first value, so any reference that meets the
+ * records counts. `textsOf` gives the texts of a name (`x:definedName`, `CT_DefinedName`,
+ * 18.2.5), or undefined for a name that the workbook does not hold.
+ */
+export function readsRecords(
+  text: string,
+  host: string | undefined,
+  block: SortBlock,
+  textsOf: (name: string) => readonly string[] | undefined,
+  depth = 0
+): string | undefined {
+  const read = tokenizeFormula(text);
+  if (!read.ok) return `the reference ${clip(text)} does not read (${read.problem})`;
+  for (const token of read.tokens) {
+    if (computedAddress(token)) return dynamicReason;
+    if (token.kind === 'structured' && (currentRow(token) || ownRow(token, block)))
+      return `the reference ${clip(token.text)} can name the records`;
+    if (token.kind === 'name') {
+      // A name of another workbook reads no record of this one.
+      if (token.sheet && sheetOf(token, host, block) === null && token.sheet.book !== undefined)
+        continue;
+      const texts = textsOf(token.text.slice(token.sheet?.raw.length ?? 0));
+      if (!texts || depth >= MAX_NAME_DEPTH) return `the name ${clip(token.text)} does not read`;
+      for (const t of texts) {
+        const why = readsRecords(t, undefined, block, textsOf, depth + 1);
+        if (why) return why;
+      }
+      continue;
+    }
+    if (token.kind !== 'reference') continue;
+    const sheet = sheetOf(token, host, block);
+    if (sheet === null || (sheet !== undefined && sheet !== block.sheet)) continue;
+    if (sheet === undefined) return `the reference ${clip(token.text)} can name the sorted sheet`;
+    if (host === undefined && (relativeRow(token.from) || relativeRow(token.to)))
+      return relativeName(token);
+    const [top, bottom, left, right] = spans(token);
+    if (top <= block.bottom && bottom >= block.top && left <= block.right && right >= block.left)
+      return `the reference ${clip(token.text)} reads the records by position`;
+  }
+  return undefined;
+}
+
+// A name has no cell of its own, so a relative row in it counts from the cell that uses the name
+// (CT_DefinedName, 18.2.5). It then names other rows for each such cell.
+const relativeName = (token: ReferenceToken) =>
+  `the relative reference ${clip(token.text)} of a name can name some of the records`;
 
 function endText(end: RefEnd): string {
   let out = '';

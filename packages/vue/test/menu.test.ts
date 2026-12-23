@@ -81,11 +81,11 @@ describe('menu bar', () => {
   test('shows the registry menus in order, as one tab stop', async () => {
     const { bar } = await open(() => h(XlsxEditorMenu));
     expect(bar.getAttribute('aria-label')).toBe('Menu bar');
-    expect(triggers(bar)).toEqual(['File', 'Edit', 'View', 'Insert', 'Format']);
+    expect(triggers(bar)).toEqual(['File', 'Edit', 'View', 'Insert', 'Format', 'Data']);
     const stops = [...bar.querySelectorAll('[role="menuitem"]')].map((b) =>
       b.getAttribute('tabindex')
     );
-    expect(stops).toEqual(['0', '-1', '-1', '-1', '-1']);
+    expect(stops).toEqual(['0', '-1', '-1', '-1', '-1', '-1']);
   });
 
   test('a press opens a panel with the registry rows, and a second press closes it', async () => {
@@ -424,8 +424,8 @@ describe('menu bar keys', () => {
     expect(focused()).toBe(trigger(bar, 'edit'));
     expect(trigger(bar, 'edit').getAttribute('tabindex')).toBe('0');
     await key(trigger(bar, 'edit'), 'End');
-    expect(focused()).toBe(trigger(bar, 'format'));
-    await key(trigger(bar, 'format'), 'ArrowRight');
+    expect(focused()).toBe(trigger(bar, 'data'));
+    await key(trigger(bar, 'data'), 'ArrowRight');
     expect(focused()).toBe(file);
     await key(file, 'Home');
     expect(focused()).toBe(file);
@@ -593,7 +593,7 @@ describe('menu bar parts', () => {
           ]),
         ])
       );
-      expect(triggers(bar)).toEqual(['File', 'Edit', 'View', 'Insert', 'Format']);
+      expect(triggers(bar)).toEqual(['File', 'Edit', 'View', 'Insert', 'Format', 'Data']);
       expect(bar.parentElement!.querySelector('[data-slot="font.italic"]')).toBeNull();
       await click(trigger(bar, 'edit'));
       await waitFor(() => expect(warnings.length).toBe(3));
@@ -659,7 +659,7 @@ describe('menu bar parts', () => {
         ]),
       ])
     );
-    expect(triggers(bar)).toEqual(['File', 'Edit', 'Share', 'Insert', 'Format']);
+    expect(triggers(bar)).toEqual(['File', 'Edit', 'Share', 'Insert', 'Format', 'Data']);
     await click(trigger(bar, 'share'));
     expect(rowsOf(panel(bar)!)).toEqual(['>Copy link']);
   });

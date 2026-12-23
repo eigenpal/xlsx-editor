@@ -1,10 +1,73 @@
 ---
 title: 'Edit workbook tables'
-description: 'Create a table, change its range or headers, and choose whether to keep the cell values when removing it.'
+description: 'Sort and filter a table or a worksheet list in the editor. Create, change, or remove a table through the workbook store.'
 category: 'Reference'
 ---
 
-Pass a `TableOp` to `WorkbookDocumentStore.transact` in a host that owns the workbook store. Group related changes in one transaction. If a check fails, the store rejects the whole transaction. A successful transaction makes one undo step.
+People can sort and filter a table, or a list that has a worksheet filter, in the editor. For the other operations, pass a `TableOp` to `WorkbookDocumentStore.transact` in a host that owns the workbook store. Group related changes in one transaction. If a check fails, the store rejects the whole transaction. A successful transaction makes one undo step.
+
+## Sort and filter in the editor
+
+Select a cell in a table, or in a list that has a worksheet filter. Then select **Sort and filter** in the toolbar, the **Data** menu, or the grid context menu. The dialog works on the table or the list that holds the active cell. Its title shows the table name, or the worksheet name and the filter range.
+
+1. In **Column**, choose the column to sort or filter.
+2. To sort every record, select **Sort ascending** or **Sort descending**.
+3. To filter, select the values to show, and then select **Apply**. The list includes **(Blank)** when the column has blank cells. It shows 50 values on each page.
+
+The list counts the records of each value. If some of them cannot show, the count says so, for example `1 of 2 records can show`. A record cannot show when it was hidden in the file, when its row has a height of 0, or when the filter of another column excludes it. If a value shows no record, you cannot change it on its own. If your selection would show no record, **Apply** changes nothing and the dialog stays open.
+
+Each column keeps its own filter. If you clear **Select all** and then select some values, **Apply** stores exactly those values. They stay the filter of the column when you clear the filter of another column, and when you save. This is also true when they are the only values that can show now, so **Apply** then hides no more records. To remove the filter of a column, select **Clear column filter**, or select every value with **Select all** and then select **Apply**.
+
+**Select all** shows the state of every value on every page, also of the values that show no record. It looks partly selected when some values are selected and others are not. It selects or clears every value, also the values that you cannot change on their own.
+
+**Apply** uses only the values that look selected, so equal selections always give an equal result. If every value is selected, the column has no filter after **Apply**. If the selection is equal to the stored filter, **Apply** changes nothing. If the editor cannot evaluate the stored filter of a column, no value is selected at first. That filter stays until you clear it or apply other values.
+
+If the records already have the order that you select, no record moves. The dialog stays open and says so, and it keeps the values that you selected. A table then stores the sort order if it held a different one.
+
+**Clear column filter** and **Clear all filters** remove stored criteria. **Reapply** checks every record again after an edit. Each action makes one undo step. In a table, it also selects the header cell of the column, so the active cell is never in a record that the filter hid. A screen reader announces the result. After you apply, reapply or clear a filter, it announces how many records do not show. That number includes hidden rows and rows with a height of 0. If every record shows, it says that instead, for example `Cleared the table filter. All 24 records show.` If you clear one column and another column still has a filter, it says so.
+
+The status strip shows a message while a filter on the sheet has criteria, also when the criteria come from the file. It also shows a message for a table or a list that has hidden records and no criteria. The toolbar button of a filtered table or list looks pressed.
+
+When more than one message shows, the filter message uses its short text after a refusal, a connection message, or a message about a paste, a replaced formula, text that looks like a value, results that can be out of date, or a pivot table. It shows in full before the messages about protection and conditional formatting. If you build your own status display, read `filterNotice` from the editor snapshot. It is `null` when the shown sheet has no such filter.
+
+If a column holds more numbers than texts, the dialog names the first cell with text. An ascending sort puts text after all numbers, and a descending sort puts it before them. This includes an amount that is stored as text.
+
+### Sort and filter a worksheet list
+
+A worksheet can have a filter on a range that is not a table, such as a list of bank payments. The dialog uses the range that the file has. Check it before you start:
+
+- The dialog shows the rows of the records and the row that holds the column names.
+- If the row below the range holds a value, the dialog names that row. It isn't part of the list, so a sort and a filter leave it as it is. The editor can't change the range.
+- A column without a name, or with a name that another column has, shows its column letter.
+
+Two rules differ from a table:
+
+- When a sort would move a record that doesn't show, the dialog names the rows and asks first. A record doesn't show when its row is hidden or has a height of 0. The record stays hidden in its new row.
+- The active cell stays where it is, because the header cells aren't protected. If the action hides its row, the first record that shows becomes active. If no record shows, the header cell does.
+
+The file doesn't store the order of a worksheet list. To restore the order after you save, sort by a column that defines it, such as a payment number.
+
+### Show records that were hidden in the file
+
+A file does not say why a row is hidden: a filter or a person can hide it. After you save and reopen a filtered workbook, the filter and its hidden rows are still there. The dialog shows how many records were hidden when the workbook opened. Those records stay hidden when you change or clear the filter. The dialog also names the records with a row height of 0, in a table and in a worksheet list. No action in the dialog changes a height, so the dialog cannot show these records. To show one, close the dialog and drag the bottom edge of its row heading down. That edge is just below the heading of the row above it. If the row is also hidden, clear the filter or show the hidden records first.
+
+To show the hidden records, select **Show hidden records**. The dialog lists the hidden rows and asks you to confirm. **Show all hidden records** shows every hidden row of the table or the list and clears all its filters, in one undo step. The result says that filters were cleared only if a filter was active. If a record has a row height of 0, the dialog then says that this record still does not show. The editor cannot select only some of the rows, because it cannot know which rows a person hid.
+
+When you clear a filter that seems to hide some of these records, the dialog asks the same question first. Select **Clear only the filter** to keep the records hidden. The editor refuses to show the records when a hidden row is in an outline group, or when another filter controls the same rows.
+
+### When an action is not available
+
+The dialog gives the reason when an action is not available:
+
+- A column with a formula cannot be sorted or filtered, because its stored results can be out of date.
+- A filter lists only text and blank cells. A column with a number, a date, a Boolean value, or an error has no list.
+- A table or a list with an active filter cannot be sorted. The sort buttons are off, and the dialog tells you to clear all filters, sort, and then filter again. After you clear the filters, another condition can still prevent the sort.
+- The editor refuses a sort when it cannot prove that the new order is safe. Formulas, conditional formatting, data validation, defined names, charts, and pivot tables can refer to records by position. The dialog names what to check, and the records keep their order. The refusal does not mean that the sort would cause an error.
+- A worksheet list with a stored sort order cannot be sorted, because the editor cannot update that order in the file.
+- A worksheet filter turns the control off when its range has no records or meets a table, or when it has content that the editor cannot keep.
+- A protected sheet, view mode, and a connected workbook turn the control off.
+
+The dialog sorts by one column. To sort by more columns, use `sortTable` in a host that owns the workbook store.
 
 ## Create a table and rename a column
 
@@ -89,9 +152,19 @@ Specify 1 to 64 distinct column IDs. The first key has priority. Each later key 
 
 The header and totals stay in place. The records keep their cells, row heights and hidden flags. The store saves the sort conditions with the table. Undo restores the previous order and conditions.
 
-Clear active filter criteria before sorting. Select a key with stored values. The store refuses a sort when a key cell contains a formula. It also refuses a sort that can separate records from data in other columns or change an unresolved reference.
+Clear active filter criteria before sorting. The store checks the criteria last, so a refusal with the kind `table-filter` in `rejection.about` means that nothing else prevents the sort. Select a key with stored values. The store refuses a sort when a key cell contains a formula. It also refuses a sort that can separate records from data in other columns or change an unresolved reference.
 
 The store compares worksheet names after it decodes their stored text. If two names match, the store refuses the sort. It also refuses a sort when a pivot cache refers to only some records.
+
+Some content uses cells by their position instead of by a formula. The store refuses a sort when such content uses a record:
+
+- A data consolidation with a source that includes a record, even if the source includes every record. A consolidation can combine cells by position.
+- A control or a shape on another worksheet that is linked to a record, or a query parameter that reads one.
+- A scenario with an input or a result cell in some of the records, or a smart tag on one.
+- A pivot table on the rows of the records.
+- A defined name with a relative row on the sorted worksheet. The name refers to different rows in different cells.
+
+Content that uses other cells, another worksheet or another workbook doesn't prevent the sort. The same rules apply to [a list that is not a table](#sort-a-list-that-is-not-a-table).
 
 One sort can examine up to 100,000 stored rows and 250,000 keys. Missing rows do not consume key reads. The store also bounds text and comparison work. A refusal with `range-too-large` leaves the order unchanged.
 
@@ -123,7 +196,7 @@ const rows = store.tableRowVisibility({ sheet, table, offset: 0, limit: 50 });
 if (!rows.ok) throw new Error(rows.rejection.code);
 ```
 
-The list groups text without regard to case. It returns the first spelling and the record count. Read `blank`, `other` and `stale` separately. A value list requires text or blank cells throughout the selected column. The store refuses a filter on a column that contains a formula, number, date, Boolean value or error.
+The list groups text without regard to case. It returns the first spelling and the record count. Read `blank`, `text`, `other` and `stale` separately. `text` and `other` give the number of cells and the first cell with text, or with another type of value. The number in `available` counts the records that a filter of this column can show. It leaves out rows hidden in the file, rows with a height of 0, and rows that another criterion excludes. It is absent when another criterion does not evaluate. A value list requires text or blank cells throughout the selected column. The store refuses a filter on a column that contains a formula, number, date, Boolean value or error.
 
 An empty `values` list hides every record. Add `blank: true` to keep only the blank records. The store refuses an empty text in `values`.
 
@@ -131,13 +204,142 @@ After changing a value, send `reapplyTableFilter` with the same sheet and table.
 
 Two filters cannot control the same rows. If another table or a worksheet filter has criteria on those rows, the store refuses to set or reapply a filter. You can still clear all criteria of either table. The store refuses to clear a criterion with content that it does not recognize.
 
-The visibility page returns zero-based row numbers. It lists the column IDs for failed and undecided criteria. Clearing a filter shows only the rows that the filter hid in this session. A saved workbook records one hidden flag for each row. After reopening, the store preserves that flag because it can also mean manual hiding. Clearing or changing the filter then keeps those rows hidden, including rows that match the new filter. The store has no operation to show them. To review the records, call `tableRowVisibility`. It reports the reason `stored` for these rows.
+The visibility page returns zero-based row numbers. It lists the column IDs for failed and undecided criteria. Clearing a filter shows only the rows that the filter hid in this session. A saved workbook records one hidden flag for each row. After reopening, the store preserves that flag because it can also mean manual hiding. Clearing or changing the filter then keeps those rows hidden, including rows that match the new filter. To review the records, call `tableRowVisibility`. It reports the reason `stored` for these rows. It also lists each row that is not hidden but has a height of 0, with the reason `height`. No filter operation changes a height.
 
-A worksheet also has a flag for active filters. Clearing a filter removes the flag only if a filter in this session set it. A flag from the file stays because it can belong to an advanced filter.
+Use `showTableRows` to show every hidden record of a table. It also clears every criterion of the table. The operation needs a confirmation, because the file does not say why the rows are hidden. Show the user which rows are hidden before you send it. It keeps each row height, so a row with a height of 0 still does not show.
+
+```ts
+const shown = store.transact([{ op: 'showTableRows', sheet, table, confirm: 'show-hidden-rows' }]);
+if (!shown.ok) throw new Error(shown.rejection.code);
+```
+
+The store refuses `showTableRows` when another filter controls the same rows, when a hidden row is in an outline group, and when a criterion has unknown content. A refusal shows no row.
+
+A worksheet also has a flag for active filters. Clearing the last filter of a worksheet removes the flag that a filter in this session set. It also removes the flag of a reopened workbook if the cleared criteria are the only known reason for the flag. The hidden rows of the file stay hidden.
+
+The flag can also belong to an advanced filter. A flag from the file stays in these cases:
+
+- No filter had criteria when the workbook opened.
+- Another filter still has criteria, or a filter or a table cannot be read completely.
+- A built-in name shows an advanced filter, or `_xlnm._FilterDatabase` names a range that is not the range of a filter of the worksheet.
+
+An advanced filter without a built-in name cannot be found, because the worksheet does not record one. Converting or deleting a table keeps a flag from the file.
 
 Both read methods work on a protected worksheet. The store refuses filter changes there, even if the protection permits filters.
 
 One filter accepts up to 100,000 records and 10,000 text values. The store refuses to list a column with more than 10,000 distinct texts. Read up to 1,000 entries per page. A filter can create up to 16,384 hidden rows for missing records. The store also limits key reads and text length. A refusal leaves the workbook unchanged.
+
+### Filter a list that is not a table
+
+A worksheet can have one filter of its own, on a list that is not a table. Use `WorksheetFilterOp` to change its criteria. The operations use the filter range that the file has. They cannot add, move or remove a filter.
+
+This example takes a store whose `Payments` worksheet has a filter over `A1:D5`. It shows the payments of one invoice, and then clears that column. The third column of the range holds the invoice numbers.
+
+```ts
+import type { WorkbookDocumentStore } from '@xlsx-editor.dev/core/store';
+
+function reviewInvoice(store: WorkbookDocumentStore, invoice: string) {
+  const sheet = 'Payments';
+  const colId = 2;
+  const filtered = store.transact([
+    { op: 'setWorksheetFilter', sheet, colId, values: [invoice] },
+  ]);
+  if (!filtered.ok) throw new Error(filtered.rejection.code);
+
+  const cleared = store.transact([{ op: 'clearWorksheetFilter', sheet, colId }]);
+  if (!cleared.ok) throw new Error(cleared.rejection.code);
+}
+```
+
+The number in `colId` is the position of the column in the filter range. The first column is 0. It isn't a column ID or a worksheet column number.
+
+| Operation | Arguments | Effect |
+| --- | --- | --- |
+| `setWorksheetFilter` | `colId`, `values`, optional `blank` | Show the records that hold one of the texts, or a blank. |
+| `clearWorksheetFilter` | Optional `colId` | Remove one criterion. Omit `colId` to remove every criterion. |
+| `reapplyWorksheetFilter` | None | Check every record again after an edit. |
+| `showWorksheetFilterRows` | `confirm: 'show-hidden-rows'` | Remove every criterion and show every hidden record, including the rows hidden in the file. |
+
+The rules for text, blanks, hidden rows, undo and saving are the same as for a table filter. A column with a number, a date, a Boolean value, an error or a formula cannot be filtered. After you save and reopen a filtered workbook, a clear keeps its hidden rows hidden. Use `showWorksheetFilterRows` after you show the user which rows are hidden.
+
+The filter covers only the records in its range. A record that you type below the range is not filtered.
+
+The limit of 100,000 records counts stored rows, so a range can name whole columns. A filter that hides blanks must also create a hidden row for each missing record. The store refuses it when more than 16,384 records are missing. A clear of every criterion has no record limit.
+
+The store refuses these cases without a change to the workbook:
+
+- The worksheet has no filter, two filters, or a filter whose range does not read. A range with only a header row is also refused.
+- The filter has an extension list.
+- The filter range overlaps a table, or a table is on the same rows as the records. You can still clear every criterion when the table is beside the range.
+- A filtered column has a merged range over more than one record, or results of an array or data table formula. You can still clear every criterion.
+- The worksheet is protected, even if the protection permits filters.
+- The top level of the worksheet has markup compatibility content that can hold another filter.
+
+`tableFilterItems` and `tableRowVisibility` read tables only. For a worksheet filter, use `worksheetFilterItems` with a `colId` to list the values of a column, and `worksheetRowVisibility` to list the records that don't show. They return the same counts and pages. Connected sessions cannot change a worksheet filter.
+
+### Sort a list that is not a table
+
+Use `sortWorksheetFilter` to sort the records of a worksheet filter. This example puts the largest payments first. The fourth column of the range holds the amounts, and the second column holds the payment numbers.
+
+```ts
+import type { WorkbookDocumentStore } from '@xlsx-editor.dev/core/store';
+
+function largestFirst(store: WorkbookDocumentStore) {
+  const sorted = store.transact([
+    {
+      op: 'sortWorksheetFilter',
+      sheet: 'Payments',
+      keys: [{ colId: 3, descending: true }, { colId: 1 }],
+    },
+  ]);
+  if (!sorted.ok) throw new Error(sorted.rejection.code);
+}
+```
+
+The keys, the order, the limits and `caseSensitive` work as in [a table sort](#sort-complete-records), but each key has a `colId`. A record is a complete worksheet row below the header row of the range. Its cells, formats, height and hidden flag move together. A formula in a record follows its own row.
+
+A hidden record moves too, and it stays hidden in its new row. The user can't see that change, so the store asks first. If the range has a hidden record, or one with a row height of 0, and the order changes, the store refuses the sort with the code `table-destructive`. Show the user which records are hidden, and then send the operation again with `confirm: 'move-hidden-rows'`:
+
+```ts
+import type { WorkbookDocumentStore } from '@xlsx-editor.dev/core/store';
+
+function sortByAmount(store: WorkbookDocumentStore, ask: (rows: number[]) => boolean) {
+  const sheet = 'Payments';
+  const keys = [{ colId: 3 }];
+  const first = store.transact([{ op: 'sortWorksheetFilter', sheet, keys }]);
+  if (first.ok) return;
+  if (first.rejection.code !== 'table-destructive') throw new Error(first.rejection.code);
+
+  const hidden = store.worksheetRowVisibility({ sheet, offset: 0, limit: 50 });
+  if (!hidden.ok) throw new Error(hidden.rejection.code);
+  if (!ask(hidden.value.rows.map(({ row }) => row + 1))) return;
+  const second = store.transact([
+    { op: 'sortWorksheetFilter', sheet, keys, confirm: 'move-hidden-rows' },
+  ]);
+  if (!second.ok) throw new Error(second.rejection.code);
+}
+```
+
+`worksheetRowVisibility` returns the filter range, the number of records and the hidden records, in pages of up to 1,000 rows. The reason `filter` means that the filter hid the record in this session. The reason `stored` means that the record was hidden in the file. The reason `height` means that the row isn't hidden, but its height is 0. The result also states whether the filter has criteria or a stored sort state, because each of them prevents a sort. The store asks about hidden records only when nothing else prevents the sort. The confirmation doesn't bypass another refusal.
+
+`sortTable` moves hidden records without this question. The editor dialog shows their number before the user sorts a table, and names the rows with a height of 0.
+
+The sort moves every record of the range, and no other row. A record that you type below the range stays where it is. Check that the range holds the complete list before you sort.
+
+The workbook doesn't store the order as a sort state. To restore the order after you save, sort by a column that defines it, such as a payment number. In the same session, use `store.undo()`.
+
+A sort marks the workbook for a full calculation if it contains a formula. Undo restores the rows, but it doesn't remove this mark.
+
+The store refuses these cases without a change to the workbook:
+
+- The filter has criteria. Clear them, sort, and then set them again. The store checks the criteria after every other condition.
+- The filter has a stored sort state, or a sort state of the worksheet includes the records.
+- The worksheet filter does not pass the checks in the previous section, or a table is on the same rows.
+- A key cell has a formula. Its stored result can be old.
+- A cell outside the columns of the range is on the row of a record.
+- A merged range, an array formula, an outline group, a protected range, a note or a drawing can depend on the row of a record. This includes the content in the list of [a table sort](#sort-complete-records).
+- A formula, a defined name, a rule, a chart or a pivot table can read some of the records by position. `Payments!D5`, `INDEX` and `SUMIF` are examples. A total over every record, such as `SUM(Payments!D:D)`, is accepted.
+- The name that stores the filter range does not include every record.
 
 ### Change the range of a filtered table
 
@@ -148,7 +350,7 @@ The range can change while the table has filter criteria. The criteria stay with
 
 In both cases, call `clearTableFilter` without `column` first. Criteria from the file alone do not limit the range. This includes criteria that the store cannot read or clear. If the table grows past 100,000 records, reduce its range before you change or clear the filter.
 
-A hidden row can join or leave the table. It stays hidden, and clearing the filter does not show it. An added record stays visible until you send `reapplyTableFilter`. An added record on a hidden row stays hidden. To find hidden rows, call `tableRowVisibility`.
+A hidden row can join or leave the table. It stays hidden, and clearing the filter does not show it. Only `showTableRows` shows a hidden row of the table. An added record stays visible until you send `reapplyTableFilter`. An added record on a hidden row stays hidden. To find hidden rows, call `tableRowVisibility`.
 
 ## Remove a table
 

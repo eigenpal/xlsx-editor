@@ -61,11 +61,11 @@ describe('menu bar', () => {
   test('shows the registry menus in order, as one tab stop', async () => {
     const { bar } = await open(<XlsxEditor.Menu />);
     expect(bar.getAttribute('aria-label')).toBe('Menu bar');
-    expect(triggers(bar)).toEqual(['File', 'Edit', 'View', 'Insert', 'Format']);
+    expect(triggers(bar)).toEqual(['File', 'Edit', 'View', 'Insert', 'Format', 'Data']);
     const stops = [...bar.querySelectorAll('[role="menuitem"]')].map((b) =>
       b.getAttribute('tabindex')
     );
-    expect(stops).toEqual(['0', '-1', '-1', '-1', '-1']);
+    expect(stops).toEqual(['0', '-1', '-1', '-1', '-1', '-1']);
   });
 
   test('a press opens a panel with the registry rows, and a second press closes it', async () => {
@@ -433,11 +433,11 @@ describe('menu bar keys', () => {
     expect(bar.ownerDocument.activeElement).toBe(trigger(bar, 'edit'));
     expect(trigger(bar, 'edit').getAttribute('tabindex')).toBe('0');
     key(trigger(bar, 'edit'), 'End');
-    expect(bar.ownerDocument.activeElement).toBe(trigger(bar, 'format'));
-    key(trigger(bar, 'format'), 'ArrowRight');
+    expect(bar.ownerDocument.activeElement).toBe(trigger(bar, 'data'));
+    key(trigger(bar, 'data'), 'ArrowRight');
     expect(bar.ownerDocument.activeElement).toBe(file);
     key(file, 'ArrowLeft');
-    expect(bar.ownerDocument.activeElement).toBe(trigger(bar, 'format'));
+    expect(bar.ownerDocument.activeElement).toBe(trigger(bar, 'data'));
     key(trigger(bar, 'format'), 'Home');
     expect(bar.ownerDocument.activeElement).toBe(file);
   });
@@ -601,7 +601,7 @@ describe('menu bar parts', () => {
           </XlsxEditor.Menu.Edit>
         </XlsxEditor.Menu>
       );
-      expect(triggers(bar)).toEqual(['File', 'Edit', 'View', 'Insert', 'Format']);
+      expect(triggers(bar)).toEqual(['File', 'Edit', 'View', 'Insert', 'Format', 'Data']);
       expect(bar.parentElement!.querySelector('[data-slot="font.bold"]')).toBeNull();
       await waitFor(() => expect(warnings.length).toBe(3));
       expect(warnings.join('\n')).toContain(
@@ -666,7 +666,7 @@ describe('menu bar parts', () => {
         </XlsxEditor.Menu.Menu>
       </XlsxEditor.Menu>
     );
-    expect(triggers(bar)).toEqual(['File', 'Edit', 'Share', 'Insert', 'Format']);
+    expect(triggers(bar)).toEqual(['File', 'Edit', 'Share', 'Insert', 'Format', 'Data']);
     fireEvent.click(trigger(bar, 'share'));
     expect(rowsOf(panel(bar)!)).toEqual(['>Copy link']);
   });

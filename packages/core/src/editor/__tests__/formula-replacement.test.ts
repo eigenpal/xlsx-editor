@@ -537,6 +537,7 @@ describe('a paste that also leaves data below the table', () => {
       ['connection', true],
       ['pasteBelowTable', false],
       ['formulaReplaced', true],
+      ['filter', true],
     ]);
     connection.channelDown();
     expect(both(viewer)).toEqual([BELOW, { ...D5, canUndo: false }]);
@@ -545,6 +546,7 @@ describe('a paste that also leaves data below the table', () => {
       ['connection', false],
       ['pasteBelowTable', true],
       ['formulaReplaced', true],
+      ['filter', true],
     ]);
     // The undo waits, so nothing changes until it lands after the reconnect.
     expect(viewer.undo().ok).toBe(true);
@@ -575,11 +577,13 @@ test('each instruction to recover shows in full before the replaced formula, and
       expect(drawn(code, refused)).toEqual([
         ['connection', false],
         ['formulaReplaced', true],
+        ['filter', true],
       ]);
   for (const code of ['waiting', 'stale', 'calculating', 'cancelled', 'incomplete'] as const)
     expect(drawn(code, false)).toEqual([
       ['connection', true],
       ['formulaReplaced', false],
+      ['filter', true],
     ]);
 });
 

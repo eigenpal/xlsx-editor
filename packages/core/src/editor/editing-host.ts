@@ -112,6 +112,8 @@ export interface RunHistory {
    * redo keeps the sheet that the editor shows.
    */
   readonly after: (before: HistorySelection) => HistorySelection | null;
+  /** The selection after the command, from the workbook after it, in place of `after`. */
+  readonly afterIn?: (after: XlsxPackage) => HistorySelection;
 }
 
 /**

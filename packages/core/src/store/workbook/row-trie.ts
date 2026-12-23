@@ -3,7 +3,7 @@
 // covers the 1,048,576 rows of a worksheet (`MAX_ROWS`). A leaf slot holds the record of one
 // indexed `x:row`. Each node keeps a summary of its subtree: the rows, cells, formula cells (with
 // a separate count of those with no stored result) and cells with a value, and the last row and
-// column that hold a value.
+// column that hold a value, and the hidden rows.
 //
 // A change copies the four nodes on the path from the root to the row, and shares every other
 // node with the previous revision. So a changed row costs at most 4 nodes of 32 slots, and the
@@ -13,6 +13,7 @@
 // revision.
 
 import type { Element } from '../package/tree.ts';
+import { attr } from '../package/query.ts';
 import { MAX_ROWS } from '../cell-ref.ts';
 import { countWork } from '../work-probe.ts';
 // Defined as `true` in the package build, so each work probe below is dead code there
@@ -42,6 +43,8 @@ interface Summary {
   /** The last 0-based row and column with a valued cell, or -1. */
   readonly lastValueRow: number;
   readonly lastValueCol: number;
+  /** Rows with `x:row/@hidden` (`CT_Row`, ECMA-376 Part 1, 18.3.1.73). */
+  readonly hidden: number;
 }
 
 /** The record of one indexed `x:row`. */
@@ -86,6 +89,12 @@ export function lowerBoundInt(list: Int32Array, v: number): number {
 /** Whether a cell element holds a child element: a value, a formula or inline text. */
 export const isValued = (el: Element): boolean => el.children.some((n) => n.type === 'element');
 
+/** Whether `x:row/@hidden` (an `xsd:boolean`) is true. */
+const isHiddenRow = (el: Element): boolean => {
+  const flag = attr(el, 'hidden')?.trim();
+  return flag === '1' || flag === 'true';
+};
+
 /** The record of a row, from its cells in document order. */
 export function rowRecord(
   row: number,
@@ -120,6 +129,7 @@ export function rowRecord(
     valued,
     lastValueRow: valued > 0 ? row : -1,
     lastValueCol: valued > 0 ? valueCols[valued - 1]! : -1,
+    hidden: isHiddenRow(el) ? 1 : 0,
   };
 }
 
@@ -132,6 +142,7 @@ function node(kids: (RowNode | RowRecord | undefined)[]): RowNode | undefined {
   let valued = 0;
   let lastValueRow = -1;
   let lastValueCol = -1;
+  let hidden = 0;
   while (kids.length > 0 && kids[kids.length - 1] === undefined) kids.pop();
   for (const k of kids) {
     if (!k) continue;
@@ -140,6 +151,7 @@ function node(kids: (RowNode | RowRecord | undefined)[]): RowNode | undefined {
     formulas += k.formulas;
     unresolved += k.unresolved;
     valued += k.valued;
+    hidden += k.hidden;
     if (k.lastValueRow > lastValueRow) lastValueRow = k.lastValueRow;
     if (k.lastValueCol > lastValueCol) lastValueCol = k.lastValueCol;
   }
@@ -154,6 +166,7 @@ function node(kids: (RowNode | RowRecord | undefined)[]): RowNode | undefined {
     valued,
     lastValueRow,
     lastValueCol,
+    hidden,
   };
 }
 
@@ -294,6 +307,27 @@ export function* recordsBetween(
     }
   }
   if (root && first <= last) yield* walk(root, TOP, 0);
+}
+
+/**
+ * The number of hidden rows from row `first` to row `last`. A subtree inside the rows gives its
+ * summary, so the cost is the two paths to the ends, never the rows between them.
+ */
+export function hiddenBetween(root: RowNode | undefined, first: number, last: number): number {
+  const count = (n: RowNode, level: number, base: number): number => {
+    const span = 1 << (level * BITS);
+    let sum = 0;
+    for (let i = 0; i < n.kids.length; i += 1) {
+      const k = n.kids[i];
+      const start = base + i * span;
+      if (!k || k.hidden === 0 || start + span - 1 < first) continue;
+      if (start > last) break;
+      if (k.leaf || (start >= first && start + span - 1 <= last)) sum += k.hidden;
+      else sum += count(k, level - 1, start);
+    }
+    return sum;
+  };
+  return root && root.hidden > 0 && first <= last ? count(root, TOP, 0) : 0;
 }
 
 /**

@@ -15,7 +15,7 @@
 import type { NumberLocale } from '../cascade/index.ts';
 import { fitColumnWidths, fitRowHeights, zoomProfile, type TextMeasurer } from '../layout/index.ts';
 import type { CellEditing } from './cell-editing.ts';
-import { ZOOM_STEPS } from './editor-model.ts';
+import { ZOOM_STEPS } from './zoom-steps.ts';
 import type { EditResult } from './cell-input.ts';
 import type { ResizeAxis } from './grid-resize.ts';
 

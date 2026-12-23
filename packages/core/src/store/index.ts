@@ -65,6 +65,12 @@ export type {
   TableSelector,
   TableSortKey,
 } from './table-edit/table-op-types.ts';
+export type { WorksheetFilterOp, WorksheetSortKey } from './table-edit/worksheet-filter-ops.ts';
+export type {
+  HiddenWorksheetRow,
+  WorksheetFilterItemsRequest,
+  WorksheetRowVisibility,
+} from './table-edit/worksheet-filter.ts';
 export type {
   FilterPage,
   FilterRead,

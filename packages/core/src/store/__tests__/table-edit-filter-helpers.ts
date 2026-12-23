@@ -156,6 +156,12 @@ export const clear = (column?: number): Op => ({
   table: 'Items',
   ...(column === undefined ? {} : { column }),
 });
+export const show: Op = {
+  op: 'showTableRows',
+  sheet: 'Data',
+  table: 'Items',
+  confirm: 'show-hidden-rows',
+};
 export const reapply: Op = { op: 'reapplyTableFilter', sheet: 'Data', table: 'Items' };
 
 /** The one-based hidden rows of `Data`. */

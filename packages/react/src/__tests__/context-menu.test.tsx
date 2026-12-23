@@ -81,6 +81,7 @@ describe('grid context menu', () => {
       'merge.merge',
       'merge.unmerge',
       '|',
+      'table.filter',
       'number.custom',
     ]);
     expect(document.activeElement?.getAttribute('data-slot')).toBe('edit.cut');

@@ -142,7 +142,20 @@ export type TableOp =
    * Evaluate the criteria of the table again against the stored values of its records, with the
    * limits of `setTableFilter`.
    */
-  | { readonly op: 'reapplyTableFilter'; readonly sheet: string; readonly table: TableSelector };
+  | { readonly op: 'reapplyTableFilter'; readonly sheet: string; readonly table: TableSelector }
+  /**
+   * Remove every criterion of the table and show all its hidden data rows, also the rows that were
+   * hidden when the workbook opened. The file does not say why those rows are hidden
+   * (`x:row/@hidden`, 18.3.1.73), so the op never selects some of them, and the confirmation is
+   * required. It is refused for rows that another filter also controls, for a hidden row in an
+   * outline group, and for a criterion with content that the store does not know.
+   */
+  | {
+      readonly op: 'showTableRows';
+      readonly sheet: string;
+      readonly table: TableSelector;
+      readonly confirm: 'show-hidden-rows';
+    };
 
 /**
  * One key of `sortTable`: the column with `@id` `column` (`x:tableColumn`, `CT_TableColumn`,
@@ -171,19 +184,21 @@ export type TableRejectionCode =
   /** A header cell edit whose column name does not change to the same text (18.5.1.3). */
   | 'table-header'
   /** A range that meets another table, a merged range, an array or data table formula range,
-   * the sheet filter, or a pivot table location. */
+   * the sheet filter, or a pivot table location. Also a worksheet filter with a table on the rows
+   * of its records, or with a filtered column that a merged range or an array range meets. */
   | 'table-overlap'
   /** A range outside the grid or with fewer than 2 rows, a resize that moves the header row or
    * the left column, or an append over cells that hold a value. */
   | 'table-range-invalid'
-  /** No table of that name on the sheet. */
+  /** No table of that name on the sheet, no such column, or a worksheet with no filter. */
   | 'table-unknown'
   /** A table that the index cannot verify, of a type other than `worksheet`, with a totals row
-   * that an append would move, or a selector that names two tables. */
+   * that an append would move, or a selector that names two tables. Also a filter whose range,
+   * criteria or cells the store cannot verify. */
   | 'table-unverified'
   /** A reference that names what the op changes, which this version cannot rewrite. */
   | 'table-reference'
-  /** `deleteTable` without the confirmation. */
+  /** `deleteTable`, `showTableRows` or `showWorksheetFilterRows` without the confirmation. */
   | 'table-destructive'
   /** An op name that is not a typed op. Such an op never reaches a cell write. */
   | 'unsupported-op';
@@ -204,6 +219,39 @@ export interface ReferenceSubject {
     readonly columns: readonly { readonly name: string; readonly id?: number }[];
   };
   readonly sheetPart: string;
+}
+
+/**
+ * What a filter edit reads of the owner of the filter: a table (`ResolvedTable`), or the
+ * worksheet (`worksheet-filter.ts`). `partName` is the part that holds the `x:autoFilter`, and
+ * the session marks of the hidden rows name it. `columns` gives a column by its offset in the
+ * filter range (`x:filterColumn/@colId`, 18.3.2.7).
+ */
+export interface FilterSubject {
+  readonly sheetName: string;
+  readonly sheetPart: string;
+  readonly info: Pick<TableInfo, 'displayName' | 'partName'> & {
+    readonly columns: {
+      readonly [colId: number]: { readonly name: string; readonly id?: number } | undefined;
+    };
+  };
+}
+
+/**
+ * What a sort reads of the owner of the records: a table (`ResolvedTable`), or the filter of the
+ * worksheet, whose `partName` is the worksheet part and whose `columns` list is empty
+ * (`sort.ts`). `dataRows` gives the first and the last record.
+ */
+export interface SortSubject {
+  readonly sheetName: string;
+  readonly sheetPart: string;
+  readonly info: Pick<TableInfo, 'displayName' | 'partName' | 'range' | 'dataRows' | 'filter'> & {
+    readonly columns: readonly {
+      readonly id: number | undefined;
+      readonly name: string;
+      readonly col: number;
+    }[];
+  };
 }
 
 /** What an op changes, for the reference check. */

@@ -71,7 +71,7 @@ import {
 } from '@xlsx-editor.dev/core/editor';
 import { useTranslation, useXlsxEditor } from '../context.ts';
 import { ChromeIcon, translateKey, useRowsState, useToolbarSlot } from '../toolbar/slot.tsx';
-import { useNumberFormatDialogOpener } from '../toolbar/NumberFormatDialog.tsx';
+import { opensDialog, useDialogOpener } from '../toolbar/dialog-host.tsx';
 import { warnToolbarProblems } from '../toolbar/host-parts.tsx';
 import { ICON_MORE } from '../toolbar/icons.ts';
 
@@ -300,7 +300,7 @@ function SlotRow({ slotId, labelKey, label, shortcut, className }: XlsxEditorMen
   const editor = useXlsxEditor();
   const { t } = useTranslation();
   const s = useToolbarSlot(slotId);
-  const opener = useNumberFormatDialogOpener();
+  const opener = useDialogOpener(slotId);
   const text = label ?? (labelKey ? translateKey(t, labelKey) : s.label);
   const chord = shortcut ?? chromeMenuShortcut(slotId);
   return (
@@ -328,7 +328,7 @@ function SlotRow({ slotId, labelKey, label, shortcut, className }: XlsxEditorMen
         // after a keyboard open first, so a closed picker or dialog leaves it there; every other row gives it to the
         // grid after its command.
         bar?.closeAll(menuRowKeepsFocus(slotId) ? 'origin' : 'none');
-        if (slotId === 'number.custom') {
+        if (opensDialog(slotId)) {
           if (!opener?.open(null)) editor?.focus();
           return;
         }
@@ -895,6 +895,7 @@ export const MenuEdit = defineMenu('edit');
 export const MenuView = defineMenu('view');
 export const MenuInsert = defineMenu('insert');
 export const MenuFormat = defineMenu('format');
+export const MenuData = defineMenu('data');
 
 /** What the bar reads from a menu child: its id and props, or null for any other child. */
 export function menuSpecOf(

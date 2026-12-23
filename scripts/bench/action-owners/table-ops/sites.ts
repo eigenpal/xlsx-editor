@@ -29,6 +29,8 @@ const HEADERS = 'table-edit/validate-headers.ts';
 const RANGE = 'table-edit/validate-range.ts';
 const SORT = 'table-edit/sort.ts';
 const FILTER = 'table-edit/filter.ts';
+const FILTER_SCOPE = 'table-edit/filter-scope.ts';
+const LIST_FILTER = 'table-edit/worksheet-filter.ts';
 const PROTECT = 'store/sheet-protection.ts';
 
 export const APPLY_ONE = id(APPLY, 'applyOne', 'workbookIndex', 1);
@@ -48,15 +50,28 @@ export const MOVED = id(SORT, 'moved', 'sheetIndex', 1);
 export const FILTER_GUARD = id(FILTER, 'sheetBlocker', 'sheetIndex', 1);
 export const FILTER_APPLY_GUARD = id(FILTER, 'applyFilterOp', 'sheetIndex', 1);
 export const FILTER_APPLY_SHEET = id(FILTER, 'applyFilterOp', 'sheetIndex', 2);
-export const FILTER_APPLY_BOOK = id(FILTER, 'applyFilterOp', 'workbookIndex', 1);
 export const FILTER_CHANGES = id(FILTER, 'visibilityChanges', 'workbookIndex', 1);
+export const FILTER_APPLY_BOOK = id(FILTER, 'applyFilterOp', 'workbookIndex', 1);
+/** The worksheet filter: the sheet list, the index problems, and the rows after the filter edit. */
+export const LIST_FILTER_BOOK = id(LIST_FILTER, 'applyOne', 'workbookIndex', 1);
+export const LIST_FILTER_PROBLEM = id(LIST_FILTER, 'applyOne', 'sheetIndex', 1);
+export const LIST_FILTER_ROWS = id(LIST_FILTER, 'applyOne', 'sheetIndex', 2);
+/** The worksheet of an op or of the reader, by `worksheetOf`, and the reader of hidden records. */
+export const LIST_SHEET_BOOK = id(LIST_FILTER, 'worksheetOf', 'workbookIndex', 1);
+export const LIST_SHEET_CELLS = id(LIST_FILTER, 'worksheetOf', 'sheetIndex', 1);
+export const LIST_ROWS_BOOK = id(LIST_FILTER, 'worksheetRowVisibility', 'workbookIndex', 1);
+export const LIST_ROWS_SHEET = id(LIST_FILTER, 'worksheetRowVisibility', 'sheetIndex', 1);
+/** The reader of the distinct values of a worksheet filter. */
+export const LIST_ITEMS_BOOK = id(LIST_FILTER, 'worksheetFilterItems', 'workbookIndex', 1);
+export const LIST_ITEMS_SHEET = id(LIST_FILTER, 'worksheetFilterItems', 'sheetIndex', 1);
+/** The rows of a worksheet filter, in the module of the table filter. */
+export const LIST_FILTER_CHANGES = id(FILTER, 'filteredSheet', 'workbookIndex', 1);
+export const LIST_FILTER_OP_BOOK = id(LIST_FILTER, 'applyWorksheetFilterOp', 'workbookIndex', 1);
+export const LIST_FILTER_OP_SHEET = id(LIST_FILTER, 'applyWorksheetFilterOp', 'sheetIndex', 1);
 export const FILTER_GROW = id(FILTER, 'filterRowsRejection', 'sheetIndex', 1);
-export const FILTER_REMOVE = id(
-  'table-edit/filter-scope.ts',
-  'filterRemovalRejection',
-  'sheetIndex',
-  1
-);
+export const FILTER_REMOVE = id(FILTER_SCOPE, 'filterRemovalRejection', 'sheetIndex', 1);
+/** The sheet position that a built-in name can give, for the filter flag of the file. */
+export const FILTER_FLAG = id(FILTER_SCOPE, 'onlyAutoFilters', 'workbookIndex', 1);
 export const FILTER_READ_GUARD = id(FILTER, 'readTable', 'sheetIndex', 1);
 export const FILTER_READ_SHEET = id(FILTER, 'readTable', 'sheetIndex', 2);
 export const FILTER_READ_BOOK = id(FILTER, 'readTable', 'workbookIndex', 1);
@@ -188,16 +203,31 @@ const FILTER_OP = ['transact', 'tableOps', 'sheetIndexBuilds'];
 const FILTER_ROWS = [...FILTER_OP, 'filterRows'];
 const ITEMS = ['tableFilterItems', 'sheetIndexBuilds'];
 const VISIBILITY = ['tableRowVisibility', 'sheetIndexBuilds'];
+const LIST_ROWS = ['worksheetRowVisibility', 'sheetIndexBuilds'];
+const LIST_ITEMS = ['worksheetFilterItems', 'sheetIndexBuilds'];
 
 /** The fixed sites, with the calls that every record of each must show. */
 export const SITES: Readonly<Record<string, Site>> = {
   [FILTER_GUARD]: site('filter-guard', ['sheetIndexBuilds']),
   [FILTER_APPLY_GUARD]: site('filter-apply-guard', FILTER_OP),
   [FILTER_APPLY_SHEET]: site('filter-apply-sheet', FILTER_ROWS),
-  [FILTER_APPLY_BOOK]: site('filter-apply-book', FILTER_ROWS),
   [FILTER_CHANGES]: site('filter-changes', FILTER_ROWS),
+  [FILTER_APPLY_BOOK]: site('filter-apply-book', FILTER_ROWS),
+  [LIST_FILTER_CHANGES]: site('list-filter-changes', FILTER_ROWS),
+  [LIST_FILTER_BOOK]: site('list-filter-book', FILTER_OP),
+  [LIST_FILTER_PROBLEM]: site('list-filter-problem', FILTER_OP),
+  [LIST_FILTER_ROWS]: site('list-filter-rows', FILTER_ROWS),
+  [LIST_FILTER_OP_BOOK]: site('list-filter-op-book', FILTER_OP),
+  [LIST_FILTER_OP_SHEET]: site('list-filter-op-sheet', FILTER_OP),
+  [LIST_SHEET_BOOK]: site('list-sheet-book', ['sheetIndexBuilds']),
+  [LIST_SHEET_CELLS]: site('list-sheet-cells', ['sheetIndexBuilds']),
+  [LIST_ROWS_BOOK]: site('list-rows-book', LIST_ROWS),
+  [LIST_ROWS_SHEET]: site('list-rows-sheet', LIST_ROWS),
+  [LIST_ITEMS_BOOK]: site('list-items-book', LIST_ITEMS),
+  [LIST_ITEMS_SHEET]: site('list-items-sheet', LIST_ITEMS),
   [FILTER_GROW]: site('filter-grow', FILTER_OP),
   [FILTER_REMOVE]: site('filter-remove', FILTER_OP),
+  [FILTER_FLAG]: site('filter-flag', FILTER_ROWS),
   [FILTER_READ_GUARD]: site('filter-read-guard', ['sheetIndexBuilds']),
   [FILTER_READ_SHEET]: site('filter-read-sheet', ['sheetIndexBuilds']),
   [FILTER_READ_BOOK]: site('filter-read-book', ['sheetIndexBuilds']),

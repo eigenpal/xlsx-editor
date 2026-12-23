@@ -8,31 +8,17 @@
 // engine (protection, a refused commit) shows in the dialog too, but leaves the field valid:
 // the code is valid, and the selection or the sheet is what the engine refused.
 //
-// One host per toolbar renders the dialog, after DOCX Editor's `ParagraphDialogHost`
-// (docx-editor/packages/react/src/editor/paragraph-dialog-host.tsx at 03735f11): the bar moves
-// its controls between the bar and the "More" panel when it measures, and a dialog mounted in
-// a control would be lost. The workbook's codes are file text: they render as text only.
+// The dialog host of the toolbar or the menu renders it (`dialog-host.tsx`). The workbook's codes
+// are file text: they render as text only.
 //
 // Difference: DOCX Editor exports its dialogs (`DocxEditorParagraphDialog` and its hook) from
 // its React entry. This dialog is internal to `XlsxEditor.Toolbar`, as every toolbar part is,
 // until the toolbar takes part children and host groups (task 8.4 of the active change); an
 // export of this dialog and its opener is a follow-up of that task. A host with its own
 // chrome uses `useEditorCommand('number.custom')` and the core functions that this dialog
-// reads. A second editor dialog moves both to the shape of DOCX Editor's `DialogHost`
-// registry, so a second host does not grow beside this one.
+// reads.
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useId,
-  useMemo,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useId, useMemo, useLayoutEffect, useRef, useState } from 'react';
 import {
   numberFormatDialogApplyStep,
   numberFormatDialogCurrent,
@@ -44,79 +30,18 @@ import {
 } from '@xlsx-editor.dev/core/editor';
 import { DialogFrame } from '../dialog-frame.tsx';
 import { useEditorSnapshot, useEditorState, useTranslation, useXlsxEditor } from '../context.ts';
-import { PanelCloseContext, translateKey, useToolbarSlot } from './slot.tsx';
+import type { DialogStart } from './dialog-host.tsx';
+import { translateKey, useToolbarSlot } from './slot.tsx';
 
 /**
- * Opens the number format dialog. `returnTo` takes focus on a cancel, when it is still in the
- * page. `onGridFocus` runs when the keyboard goes to the grid instead: after an Apply, or after a
- * cancel when a resize of the bar took `returnTo` away.
+ * The number format dialog in the dialog host: its start on the editor, and what the host renders.
+ * A refused commit of an open cell edit keeps the dialog closed, and the status message gives the
+ * reason.
  */
-export interface NumberFormatDialogOpener {
-  /** True when the dialog opened; false when the start was refused (`numberFormatDialogStart`). */
-  open(returnTo: HTMLElement | null, onGridFocus?: () => void): boolean;
-}
-
-const OpenerContext = createContext<NumberFormatDialogOpener | null>(null);
-
-/**
- * The opener of the toolbar's number format dialog, or null outside a toolbar. An open from the
- * mouse also closes the panel that holds the opener, because focus does not go back to it. An
- * open from the keyboard keeps the panel for a cancel. The panel closes when the keyboard goes to
- * the grid, because an open panel takes the next key.
- */
-export function useNumberFormatDialogOpener(): NumberFormatDialogOpener | null {
-  const opener = useContext(OpenerContext);
-  const closePanel = useContext(PanelCloseContext);
-  return useMemo(
-    () =>
-      opener && closePanel
-        ? {
-            open(returnTo: HTMLElement | null) {
-              const opened = opener.open(returnTo, closePanel);
-              if (opened && !returnTo) closePanel();
-              return opened;
-            },
-          }
-        : opener,
-    [opener, closePanel]
-  );
-}
-
-/** Renders the number format dialog of a toolbar, once, beside its controls. */
-export function NumberFormatDialogHost({ children }: { readonly children: ReactNode }) {
-  const editor = useXlsxEditor();
-  const [open, setOpen] = useState<{
-    readonly returnTo: HTMLElement | null;
-    readonly start: NumberFormatDialogStart;
-    readonly onGridFocus: (() => void) | undefined;
-  } | null>(null);
-  const opener = useMemo<NumberFormatDialogOpener>(
-    () => ({
-      open: (returnTo, onGridFocus) => {
-        // The start commits an open cell edit; a refused commit keeps the dialog closed, and
-        // the status message gives the reason.
-        const start = editor ? numberFormatDialogStart(editor) : null;
-        if (start) setOpen({ returnTo, start, onGridFocus });
-        return start !== null;
-      },
-    }),
-    [editor]
-  );
-  const close = useCallback(() => setOpen(null), []);
-  return (
-    <OpenerContext.Provider value={opener}>
-      {children}
-      {open ? (
-        <NumberFormatDialog
-          returnTo={open.returnTo}
-          start={open.start}
-          onGridFocus={open.onGridFocus}
-          onClose={close}
-        />
-      ) : null}
-    </OpenerContext.Provider>
-  );
-}
+export const NumberFormatDialogHost: DialogStart = (editor) => {
+  const start = numberFormatDialogStart(editor);
+  return start && ((mount) => <NumberFormatDialog {...mount} start={start} />);
+};
 
 const HEX6 = /^[0-9A-Fa-f]{6}$/;
 

@@ -58,6 +58,7 @@ import { isDevelopment } from '../is-development.ts';
 import { translateKey } from './slot.tsx';
 import {
   ColorPalette,
+  DialogButton,
   FontFamilyList,
   FontSizeList,
   NumberFormatDialogButton,
@@ -218,8 +219,9 @@ function BuiltInControl({
   const listed = (id: string) =>
     group.controls.some((c) => c.id === id) && !replaced?.has(`${group.id}.${id}`);
   if (slot === 'number.format') return <NumberFormatList layout={layout} more={listed('custom')} />;
-  if (control.shape === 'dialog' && slot === 'number.custom')
+  if (slot === 'number.custom')
     return listed('format') ? null : <NumberFormatDialogButton layout={layout} />;
+  if (control.shape === 'dialog') return <DialogButton slot={slot} layout={layout} />;
   if (slot === 'font.color' || slot === 'fill.color')
     return <ColorPalette slot={slot} layout={layout} />;
   return <ToolbarButton slot={slot} layout={layout} />;

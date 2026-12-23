@@ -694,6 +694,7 @@ describe('the notice text and the status strip', () => {
       'textEntry',
       'stale',
       'pivot',
+      'filter',
       'protected',
       'conditionalHidden',
       'pastLimit',
@@ -707,7 +708,7 @@ describe('the notice text and the status strip', () => {
     });
     const waits = statusView(statusSlice(viewer.snapshot()), true, englishText);
     if (waits.kind !== 'strip') throw new Error(waits.kind);
-    expect(waits.notices[8]).toMatchObject({ on: true, short: true });
+    expect(waits.notices[9]).toMatchObject({ id: 'viewWaits', on: true, short: true });
     // With no pivot table, the notice is mounted with no text.
     viewer.setActiveSheet(DATA);
     const none = statusView(statusSlice(viewer.snapshot()), false, englishText);

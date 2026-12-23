@@ -84,9 +84,10 @@ With `asChild`, your single child element renders the control. It receives the c
 | `NumberFormat`, `MoreNumberFormats`, `IncreaseDecimals`, `DecreaseDecimals` | The slots of the `number` group |
 | `InsertRows`, `InsertColumns`, `DeleteRows`, `DeleteColumns` | The slots of the `cells` group |
 | `ClearContents`, `ClearFormatting`, `ClearAll` | `clear.contents`, `clear.formats`, `clear.all` |
+| `SortAndFilter` | `table.filter` |
 | `Save` | `file.save` |
 
-`FontFamily`, `FontSize`, `NumberFormat`, and `MoreNumberFormats` are value controls: a list or a dialog opener. They take `hidden`, `className`, and `overflowContent` only.
+`FontFamily`, `FontSize`, `NumberFormat`, `MoreNumberFormats`, and `SortAndFilter` are value controls: a list or a dialog opener. They take `hidden`, `className`, and `overflowContent` only.
 
 `FontColor` and `FillColor` are split buttons, as in the DOCX and PPTX editors. The main half applies the last color that it applied, which the bar under its glyph shows. The caret opens the color picker: **Automatic** (or **No fill**), the workbook theme colors with five rows of tints and shades, the standard colors, and a custom hex color. The hex field takes six digits with or without `#`, so a pasted `#00FF00` applies whole, and it sets `aria-invalid` while its text is not a color. They take `hidden`, `className`, `overflowContent`, and `icon`. The `icon` replaces the glyph above the bar, and the bar keeps its color.
 
@@ -287,7 +288,7 @@ For an editor command, use `useEditorCommand(slotId)`. It returns `execute`, `is
 
 ## Configure overflow
 
-When width runs out, the bar first moves its wide fields into **More**: the font family field and the number format field. The rest of each group stays in the bar. If the bar is still too short, it moves whole groups into **More**, in collapse order, and then gives a wide field back to a group that stays when there is room. The built-in groups leave from the end of the bar: `file` has the priority 10, and `history` has 90. An application group without a `priority` leaves before every built-in group. In the **More** panel, each group is a section with its heading, and an action is a row with its icon and label.
+When width runs out, the bar first moves its wide fields into **More**: the font family field and the number format field. The rest of each group stays in the bar. If the bar is still too short, it moves whole groups into **More**, in collapse order, and then gives a wide field back to a group that stays when there is room. The built-in groups leave from the end of the bar: `file` has the priority 10, `table` has 15, `clear` has 20, and `history` has 90. An application group without a `priority` leaves before every built-in group. In the **More** panel, each group is a section with its heading, and an action is a row with its icon and label.
 
 Apply a font, color, or number format in **More** to close the panel. The next key edits the active cell. Escape closes the list first, then the panel. Commands such as **Align center** keep the panel open.
 

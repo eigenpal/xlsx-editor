@@ -293,10 +293,11 @@ describe('distinct list', () => {
       stale: { count: 0 },
     });
     expect(all.items).toEqual([
-      { text: 'Apple', count: 2, shown: true },
-      { text: 'Fig', count: 1, shown: true },
-      { text: 'pear', count: 1, shown: true },
-      { text: 'plum', count: 1, shown: true },
+      // Row 4 is hidden in the file, so a filter can show one of the two records.
+      { text: 'Apple', count: 2, shown: true, available: 1 },
+      { text: 'Fig', count: 1, shown: true, available: 1 },
+      { text: 'pear', count: 1, shown: true, available: 1 },
+      { text: 'plum', count: 1, shown: true, available: 1 },
     ]);
     expect(work.snapshot().filterItemCells).toBe(5);
     expect(list(items(), NAME, 1, 2).items.map((i) => i.text)).toEqual(['Fig', 'pear']);
@@ -422,15 +423,13 @@ describe('a table with criteria in the file', () => {
 });
 
 describe('the filter flag of the worksheet', () => {
-  test('a flag from the file survives set, clear, conversion, undo and redo', () => {
-    for (const filter of ['', PEAR]) {
-      const open = items({ filter, sheetXml: withProps('<sheetPr filterMode="1"/>') });
-      const store = done(new WorkbookDocumentStore(open), set(NAME, ['plum']), clear());
-      expect(propsOf(reload(store.package))).toBe('<sheetPr filterMode="1"/>');
-      expect(store.undo().ok && store.undo().ok && store.redo().ok && store.redo().ok).toBe(true);
-      done(store, REMOVALS[0]!('Items'));
-      expect(propsOf(reload(store.package))).toBe('<sheetPr filterMode="1"/>');
-    }
+  test('a flag that no criterion of the file explains survives set, clear, conversion and undo', () => {
+    const open = items({ sheetXml: withProps('<sheetPr filterMode="1"/>') });
+    const store = done(new WorkbookDocumentStore(open), set(NAME, ['plum']), clear());
+    expect(propsOf(reload(store.package))).toBe('<sheetPr filterMode="1"/>');
+    expect(store.undo().ok && store.undo().ok && store.redo().ok && store.redo().ok).toBe(true);
+    done(store, REMOVALS[0]!('Items'));
+    expect(propsOf(reload(store.package))).toBe('<sheetPr filterMode="1"/>');
   });
 
   test('a clear restores what the filter replaced', () => {

@@ -369,7 +369,7 @@ describe('XlsxEditorToolbar.Action', () => {
 
   test('in a collapsed group, the action is a row of the More panel with its label', async () => {
     let pressed = 0;
-    const restore = stubLayout(groupWidth, 759);
+    const restore = stubLayout(groupWidth, 809);
     try {
       const { bar, view } = await open(() =>
         h(T, null, () => [
@@ -477,7 +477,7 @@ describe('asChild with a template child', () => {
   });
 
   test('the More panel opened from the keyboard focuses a host element of asChild', async () => {
-    const restore = stubLayout(groupWidth, 759);
+    const restore = stubLayout(groupWidth, 809);
     try {
       const { bar, view } = await open(() =>
         h(T, null, () => [
@@ -548,7 +548,7 @@ describe('priority and pinned', () => {
         [...panel.querySelectorAll('.xlsx-toolbar-section')].map((s) =>
           s.getAttribute('aria-label')
         )
-      ).toEqual(['Number format', 'Insert and delete', 'Clear', 'File']);
+      ).toEqual(['Number format', 'Insert and delete', 'Clear', 'Table', 'File']);
     } finally {
       restore();
     }

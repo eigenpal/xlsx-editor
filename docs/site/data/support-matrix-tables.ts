@@ -15,7 +15,7 @@ export const TABLE_FEATURES: readonly SupportFeature[] = [
     category: 'save',
     status: 'partial',
     notes:
-      'The editor preserves table parts, relationships, unknown extensions and worksheet filters. It shows stored values for calculated columns and totals. The grid omits table styles and filter buttons. The editor refuses structural edits on worksheets with a table or filter.',
+      'The editor preserves table parts, relationships, unknown extensions and worksheet filters. It shows stored values for calculated columns and totals. The grid omits table styles and filter buttons. The status strip shows a message while a filter on the sheet has criteria, or a table or a worksheet list has hidden records. The editor refuses structural edits on worksheets with a table or filter.',
     evidence: {
       saveVerified: ['table-preview'],
       tests: [
@@ -37,7 +37,7 @@ export const TABLE_FEATURES: readonly SupportFeature[] = [
     category: 'editing',
     status: 'partial',
     notes:
-      'A host can create a table with headers, resize it, append empty rows or rename the table or a column. Conversion keeps the cells. Deletion requires confirmation and clears the values. Both keep rows hidden in the file and require a filter that hides rows in this session to be cleared first. A resize has the same requirement when it would take out such a row. Filter criteria from the file do not limit the range. The store refuses a direct header edit and changes that can alter unresolved references. An incomplete table list blocks table operations on that worksheet. These operations have no connected session command or toolbar control.',
+      'A host can create a table with headers, resize it, append empty rows or rename the table or a column. Conversion keeps the cells. Deletion requires confirmation and clears the values. Both keep rows hidden in the file and require a filter that hides rows in this session to be cleared first. A resize has the same requirement when it would take out such a row. Filter criteria from the file do not limit the range. The store refuses a direct header edit and changes that can alter unresolved references. An incomplete table list blocks table operations on that worksheet. These operations have no connected session command or editor control.',
     docsLink: '/docs/table-editing',
     evidence: {
       tests: [
@@ -94,11 +94,16 @@ export const TABLE_FEATURES: readonly SupportFeature[] = [
     category: 'editing',
     status: 'partial',
     notes:
-      'The workbook store sorts complete records by up to 64 stored value columns. Blank keys sort last. Cells, row heights and hidden flags move together. Headers and totals stay in place. The store saves the sort state and supports undo and redo. It refuses formula keys, active filters, uncertain references and operations that could discard metadata. Connected commands, toolbar controls, custom lists, colors and icons are outside this subset.',
+      'The editor sorts the table at the active cell by one column, in either direction. The control is in the toolbar, the Data menu and the grid context menu. The workbook store sorts complete records by up to 64 stored value columns. Blank keys sort last. Cells, row heights and hidden flags move together. Headers and totals stay in place. The store saves the sort state and supports undo and redo. It refuses formula keys, active filters, uncertain references and operations that could discard metadata. It also refuses a data consolidation, a control, a linked shape, a query parameter or a pivot table that uses the records by position. The dialog names the content to check, and says when a sort moves no record. Its sort buttons are off, with the reason, while a filter of the table is active. Before a sort, it says how many records are hidden and names the ones with a row height of 0. Connected commands, custom lists, colors and icons are outside this subset.',
     docsLink: '/docs/table-editing',
     evidence: {
       tests: [
         `${CORE}/store/__tests__/table-edit-sort.test.ts`,
+        `${CORE}/store/__tests__/table-edit-sort-reasons.test.ts`,
+        `${CORE}/store/__tests__/sort-positions.test.ts`,
+        `${CORE}/editor/__tests__/table-dialog.test.ts`,
+        'packages/react/src/__tests__/table-dialog.test.tsx',
+        'packages/vue/test/table-dialog.test.ts',
         `${CORE}/store/__tests__/table-edit-mc-regions.test.ts`,
       ],
     },
@@ -109,12 +114,45 @@ export const TABLE_FEATURES: readonly SupportFeature[] = [
     category: 'editing',
     status: 'partial',
     notes:
-      'The workbook store sets, clears and reapplies text and blank filters. It preserves rows hidden in the file. The store lists distinct values and hidden rows in pages of up to 1,000 entries. Both lists also read protected worksheets. Each filter supports up to 100,000 records, 10,000 distinct texts and 16,384 new hidden rows. The store refuses a filter on a column with a formula or a nontext value. It also refuses unknown criteria and rows that another filter controls. Rows hidden in the file stay hidden after a filter changes, clears or loses its table, and when they join or leave the table. While a filter in this session hides rows, the table cannot grow past 100,000 records. Tests save and reopen filtered workbooks. No committed save check covers a filtered table yet. The editor and connected sessions have no filter command yet.',
+      'The editor lists the text and blank values of a column of the table at the active cell, in pages of 50. It applies, clears and reapplies the filter in one undo step. A screen reader announces how many records do not show, or that every record shows. A message shows a filter that is active, also one from the file, and a table with hidden records. The list counts the records that a filter can show, and locks a value with none. The box for every value also changes the locked values. The selected boxes alone decide the result, and with every box selected the column has no filter. The selected values stay the filter of their column after a clear of another column filter and after a save. After a confirmation, the editor shows every hidden record and clears the filters. The dialog names a record with a row height of 0, which no filter and no confirmation shows. The workbook store sets, clears and reapplies text and blank filters. It preserves rows hidden in the file. The store lists distinct values and hidden rows in pages of up to 1,000 entries. Both lists also read protected worksheets. Each filter supports up to 100,000 records, 10,000 distinct texts and 16,384 new hidden rows. The store refuses a filter on a column with a formula or a nontext value. It also refuses unknown criteria and rows that another filter controls. Rows hidden in the file stay hidden after a filter changes, clears or loses its table, and when they join or leave the table. Only the confirmed operation shows them, all together. While a filter in this session hides rows, the table cannot grow past 100,000 records. Tests save and reopen filtered workbooks. No committed save check covers a filtered table yet. Connected sessions have no filter command. The editor cannot show hidden rows in an outline group, or show only some of the rows hidden in the file.',
     docsLink: '/docs/table-editing',
     evidence: {
       tests: [
+        `${CORE}/editor/__tests__/table-feedback.test.ts`,
+        `${CORE}/editor/__tests__/status-priority.test.ts`,
         `${CORE}/store/__tests__/table-edit-filter.test.ts`,
         `${CORE}/store/__tests__/table-edit-filter-range.test.ts`,
+        `${CORE}/store/__tests__/table-edit-filter-show.test.ts`,
+        `${CORE}/store/__tests__/filter-flag-reopen.test.ts`,
+        `${CORE}/editor/__tests__/table-dialog.test.ts`,
+        `${CORE}/editor/__tests__/table-dialog-columns.test.ts`,
+        'packages/react/src/__tests__/table-dialog.test.tsx',
+        'packages/vue/test/table-dialog.test.ts',
+      ],
+    },
+  },
+  {
+    id: 'editing.worksheet-filter',
+    name: 'Worksheet filter and sort',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'Select a cell in a worksheet filter range. Use the table dialog to sort or filter the list. The dialog shows the filter range and names a row below it that holds a value. The selected values stay the filter of their column after a clear of another column filter and after a save. The dialog lists hidden records and asks before a sort moves them. This includes rows with zero height. The dialog cannot make these rows visible. It cannot sort while a filter is active. The control is in the toolbar, the Data menu and the grid context menu. A screen reader announces how many records do not show, or that every record shows. A host can set, clear and reapply text and blank criteria on an existing worksheet filter outside a table. Each operation makes one undo step. A clear shows only the rows that the filter hid in this session. Rows hidden in the file stay hidden until a confirmed operation shows them all. A filter change keeps the range and its sort state. A sort uses stored values from up to 64 columns. It moves complete records with their formats, heights and hidden flags. It writes no sort state. It moves hidden records only after a confirmation, and a reader lists them first. Active criteria, a stored sort state, formula keys and cells beside the records prevent sorting. The store also refuses partial references to the records and content that depends on record positions. Each filter reads up to 100,000 stored rows and creates up to 16,384 hidden rows for missing records. The store refuses number, date, error and formula columns, unknown criteria, extension lists, overlapping tables, tables on the same rows and protected worksheets. A filtered column cannot have a merged range over more than one record or array formula results. Tests save and reopen a filtered list and a sorted list. No committed save check covers a filtered or sorted worksheet list yet. Connected sessions have no command. The dialog sorts by one column. The editor cannot add, move or remove a worksheet filter.',
+    docsLink: '/docs/table-editing',
+    evidence: {
+      tests: [
+        `${CORE}/store/__tests__/worksheet-filter.test.ts`,
+        `${CORE}/store/__tests__/worksheet-filter-refusals.test.ts`,
+        `${CORE}/store/__tests__/filter-flag-reopen.test.ts`,
+        `${CORE}/store/__tests__/worksheet-sort.test.ts`,
+        `${CORE}/store/__tests__/worksheet-sort-refusals.test.ts`,
+        `${CORE}/store/__tests__/worksheet-filter-readers.test.ts`,
+        `${CORE}/store/__tests__/sort-positions.test.ts`,
+        `${CORE}/editor/__tests__/table-dialog-worksheet.test.ts`,
+        `${CORE}/editor/__tests__/table-dialog-columns.test.ts`,
+        'packages/react/src/__tests__/table-dialog.test.tsx',
+        'packages/vue/test/table-dialog.test.ts',
+        'packages/server/src/workbook-command/__tests__/decode.test.ts',
       ],
     },
   },

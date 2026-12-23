@@ -88,7 +88,7 @@ const SHEET_SAFE = new Set([
  * Workbook children that hold no cell reference, or that a structural edit moves. Each name is
  * a child of the `CT_Workbook` sequence (sml.xsd).
  */
-const WORKBOOK_SAFE = new Set([
+export const WORKBOOK_SAFE: ReadonlySet<string> = new Set([
   'fileVersion',
   'fileSharing',
   'workbookPr',
@@ -121,7 +121,7 @@ const SHEET_RELS = new Set<string>([
  * theme, the external links (each holds a cache of another workbook), the calculation chain
  * (dropped by design D5), custom XML data, and cell metadata.
  */
-const WORKBOOK_RELS = new Set<string>([
+export const WORKBOOK_RELS: ReadonlySet<string> = new Set<string>([
   REL.worksheet,
   REL.sharedStrings,
   REL.styles,
@@ -164,7 +164,7 @@ const SHEET_KINDS: ReadonlyMap<string, StructureSubjectKind> = new Map([
  * The related parts of another sheet that can link a shape or a control to a cell of the
  * edited sheet, with the kind of user content that the refusal names.
  */
-const LINKING_RELS: ReadonlyMap<string, StructureSubjectKind> = new Map([
+export const LINKING_RELS: ReadonlyMap<string, StructureSubjectKind> = new Map([
   [REL.drawing, 'linked-drawing'],
   ['http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing', 'control'],
   ['http://schemas.openxmlformats.org/officeDocument/2006/relationships/ctrlProp', 'control'],
@@ -340,7 +340,7 @@ export function longSheetNameBlocker(index: WorkbookIndex): OpRejection | undefi
 }
 
 /** Whether a text names the sheet, directly or through a sheet range that spans it. */
-function textMentions(text: string, m: SheetMentions): boolean {
+export function textMentions(text: string, m: SheetMentions): boolean {
   const u = sheetNameKey(text);
   mentionScanWork.chars += u.length;
   if (m.direct.some((x) => u.includes(x))) return true;
@@ -460,7 +460,7 @@ function withoutMarkup(text: string, decode: (run: string) => string): string {
 }
 
 /** Whether the text or the attribute values of an element name a sheet. Bounded by depth. */
-function mentions(el: Element, needles: SheetMentions, depth = 0): boolean {
+export function mentions(el: Element, needles: SheetMentions, depth = 0): boolean {
   if (depth > MAX_SCAN_DEPTH) return true;
   const hit = (s: string) => textMentions(s, needles);
   if (el.attrs.some((a) => hit(a.value))) return true;

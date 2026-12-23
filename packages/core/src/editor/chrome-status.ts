@@ -17,6 +17,7 @@ import { formulaReplacementText } from './formula-replacement.ts';
 import { pivotNoticeText } from './pivot-feedback.ts';
 import { totalText } from './selection-totals.ts';
 import { textEntryNoticeText } from './text-entries.ts';
+import { filterNoticeText } from './table-feedback.ts';
 
 /** Whether two slices hold the same values, key by key. @internal */
 export function sameSlice<T extends object>(a: T, b: T): boolean {
@@ -56,6 +57,13 @@ export const statusSlice = (s: EditorSnapshot) => ({
   replacedRef: s.formulaReplacement?.ref ?? '',
   replacedColumn: s.formulaReplacement?.column ?? '',
   replacedCanUndo: s.formulaReplacement?.canUndo ?? false,
+  // The fields of the filter notice, for the same reason.
+  filterTable: s.filterNotice?.table ?? '',
+  filterTables: s.filterNotice?.tables ?? 0,
+  filterWorksheet: s.filterNotice?.worksheet ?? false,
+  filterHiddenTable: s.filterNotice?.hiddenTable ?? '',
+  filterHiddenTables: s.filterNotice?.hiddenTables ?? 0,
+  filterHiddenWorksheet: s.filterNotice?.hiddenWorksheet ?? false,
   protected: s.protection !== null,
   conditionalHidden: s.conditionalHidden,
 });
@@ -367,6 +375,7 @@ export interface StatusNotice {
     | 'textEntry'
     | 'stale'
     | 'pivot'
+    | 'filter'
     | 'protected'
     | 'conditionalHidden'
     | 'pastLimit'
@@ -489,6 +498,23 @@ export function statusView(
           )
         : null;
     const entry = snap.textEntry ? textEntryNoticeText(snap.textEntry, t, snap.numberLocale) : null;
+    const filter =
+      snap.filterTables > 0 ||
+      snap.filterWorksheet ||
+      snap.filterHiddenTables > 0 ||
+      snap.filterHiddenWorksheet
+        ? filterNoticeText(
+            {
+              table: snap.filterTable,
+              tables: snap.filterTables,
+              worksheet: snap.filterWorksheet,
+              hiddenTable: snap.filterHiddenTable,
+              hiddenTables: snap.filterHiddenTables,
+              hiddenWorksheet: snap.filterHiddenWorksheet,
+            },
+            t
+          )
+        : null;
     const connection = snap.connectionNotice;
     const recovery = RECOVERY_NOTICES.has(connection);
     // A connection warning cannot replace a warning about stored values still on screen.
@@ -504,6 +530,7 @@ export function statusView(
       entry !== null,
       stale || !!connection,
       pivot !== null,
+      filter !== null,
       snap.protected,
       snap.conditionalHidden,
       pastLimit,
@@ -550,30 +577,37 @@ export function statusView(
         brief: pivot?.brief ?? '',
       },
       {
+        id: 'filter',
+        on: filter !== null,
+        short: before(6),
+        text: filter?.text ?? '',
+        brief: filter?.brief ?? '',
+      },
+      {
         id: 'protected',
         on: snap.protected,
-        short: before(6),
+        short: before(7),
         text: t('status.protected'),
         brief: t('status.protectedShort'),
       },
       {
         id: 'conditionalHidden',
         on: snap.conditionalHidden,
-        short: before(7),
+        short: before(8),
         text: t('status.conditionalHidden'),
         brief: t('status.conditionalHiddenShort'),
       },
       {
         id: 'pastLimit',
         on: pastLimit,
-        short: before(8),
+        short: before(9),
         text: pastLimitText(snap.partsPastLimit, t),
         brief: t('status.pastLimit.short'),
       },
       {
         id: 'viewWaits',
         on: modeWaits,
-        short: before(9),
+        short: before(10),
         text: t('status.viewWaits'),
         brief: t('status.viewWaitsShort'),
       },

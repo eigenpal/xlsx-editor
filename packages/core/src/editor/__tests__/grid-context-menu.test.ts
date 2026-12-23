@@ -148,7 +148,7 @@ describe('the default rows', () => {
   const slots = (kind: Parameters<typeof gridContextMenuEntries>[0]) =>
     gridContextMenuEntries(kind).map((e) => (e.kind === 'item' ? e.slot : '|'));
 
-  test('cells show the clipboard, rows and columns, clear, merge, and the number format', () => {
+  test('cells show the clipboard, rows and columns, clear, merge, sort and filter, and the number format', () => {
     expect(slots('cells')).toEqual([
       'edit.cut',
       'edit.copy',
@@ -165,6 +165,7 @@ describe('the default rows', () => {
       'merge.merge',
       'merge.unmerge',
       '|',
+      'table.filter',
       'number.custom',
     ]);
   });

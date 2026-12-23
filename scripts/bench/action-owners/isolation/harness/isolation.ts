@@ -31,6 +31,7 @@ import {
 } from '../../../../../packages/server/src/isolation/test-payload.ts';
 import { SupervisorLink } from '../../../../../packages/server/src/isolation/worker-link.ts';
 import { handlerCounts, inputDigest, Sink, turns, until, yn } from './common.ts';
+import { SubjectTimers } from './timers.ts';
 
 const ascii = (text: string): Uint8Array => Uint8Array.from(text, (c) => c.charCodeAt(0));
 
@@ -293,11 +294,11 @@ function payloadControl(mode: number, signal: AbortSignal) {
   return { control, handler: () => handler };
 }
 
-const timeouts = (): number =>
-  process.getActiveResourcesInfo().filter((r) => r === 'Timeout').length;
-
-/** Start the subject and return its settle promise and the signal that its listener holds. */
-async function startPayload(key: PayloadKey, preAbort: boolean) {
+/**
+ * Start the subject and return its settle promise and the signal that its listener holds. With
+ * `timers`, the subject starts and aborts inside that probe, and the harness waits stay outside.
+ */
+async function startPayload(key: PayloadKey, preAbort: boolean, timers?: SubjectTimers) {
   const outer = new AbortController();
   const target = new AbortController();
   if (preAbort) (key === 'wait-for-abort' ? target : outer).abort();
@@ -305,14 +306,16 @@ async function startPayload(key: PayloadKey, preAbort: boolean) {
   const { control, handler } = payloadControl(mode, outer.signal);
   const signal = key === 'wait-for-abort' ? target.signal : outer.signal;
   const base = getEventListeners(signal, 'abort').length;
-  const runPromise = payloadRun(control);
+  const start = () => payloadRun(control);
+  const runPromise = timers ? timers.run(start) : start();
   let pending: Promise<number> = runPromise;
   if (key === 'wait-for-abort') {
     await turns(2);
     const h = handler();
     if (h === null) throw new Error('no operations');
     // Operation kind 2 waits through `waitForAbort` (job ordinal modulo 10).
-    pending = h({ job: 12, attempt: 1, signal: target.signal, phase: () => undefined });
+    const begin = () => h({ job: 12, attempt: 1, signal: target.signal, phase: () => undefined });
+    pending = timers ? timers.run(begin) : begin();
   }
   const state = { settled: 0, value: 'none' as string };
   pending.then(
@@ -327,16 +330,18 @@ async function startPayload(key: PayloadKey, preAbort: boolean) {
   );
   await turns(2);
   const delta = getEventListeners(signal, 'abort').length - base;
-  const abort = () => (key === 'wait-for-abort' ? target : outer).abort();
+  const stop = () => (key === 'wait-for-abort' ? target : outer).abort();
+  const abort = () => (timers ? timers.end(stop) : stop());
   return { state, delta, abort, signal, outer, runPromise };
 }
 
-async function payloadListeners(sink: Sink): Promise<void> {
+/** The abort listeners of the trusted payload. Exported for the tests. */
+export async function payloadListeners(sink: Sink): Promise<void> {
   for (const key of ['resident', 'await-cancel', 'wait-for-abort'] as const) {
     const name = `isolation.payload.${key}`;
     const settings = `${key}.job-12`;
-    const activeRun = async (pre = false) => {
-      const t = await startPayload(key, pre);
+    const activeRun = async (pre = false, timers?: SubjectTimers) => {
+      const t = await startPayload(key, pre, timers);
       const start = performance.now();
       if (!pre) t.abort();
       const prompt = await until(() => t.state.settled > 0, 1_000);
@@ -371,15 +376,21 @@ async function payloadListeners(sink: Sink): Promise<void> {
       return `${second.code}.prior-${prior}`;
     });
     await sink.run(`${name}.disposed`, inputDigest(`${name}.disposed`, settings), async () => {
-      const base = timeouts();
-      const { t } = await activeRun();
-      await release(t);
-      await turns(4);
-      const left = timeouts() - base;
-      const settled = t.state.settled;
-      t.signal.dispatchEvent(new Event('abort'));
-      await turns(4);
-      return `timers${left}.again${t.state.settled - settled}`;
+      const timers = new SubjectTimers();
+      try {
+        const { t } = await activeRun(false, timers);
+        await release(t);
+        await turns(4);
+        // Both waits start a timer. A probe that saw none proves nothing about its clear.
+        if (key !== 'resident' && timers.started === 0) throw new Error('no timer seen');
+        const left = timers.left;
+        const settled = t.state.settled;
+        t.signal.dispatchEvent(new Event('abort'));
+        await turns(4);
+        return `timers${left}.again${t.state.settled - settled}`;
+      } finally {
+        timers.dispose();
+      }
     });
     const control = `${name}.pre-aborted.active`;
     await sink.run(control, inputDigest(control, settings, 'pre-aborted'), async () => {

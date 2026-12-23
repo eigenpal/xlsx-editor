@@ -122,6 +122,7 @@ export function sourceProblems() {
   const roots = [
     ...BROWSER_PACKAGES.map((name) => join(ROOT, 'packages', name, 'src')),
     ...readdirSync(join(ROOT, 'examples')).map((name) => join(ROOT, 'examples', name, 'src')),
+    join(ROOT, 'scripts/server-sample/page'),
   ];
   return roots.flatMap((root) =>
     filesBelow(root, (path) => /\.(?:[cm]?[jt]sx?|vue)$/.test(path) && !isTestFile(path)).flatMap(
@@ -261,10 +262,13 @@ export function bundleProblems(label, report) {
 /** 5. Each browser demo: build it with its own Vite config and read the graphs. */
 export async function browserBundleReports() {
   const reports = [];
-  for (const name of readdirSync(join(ROOT, 'examples')).sort()) {
-    const configFile = join(ROOT, 'examples', name, 'vite.config.ts');
+  const pages = readdirSync(join(ROOT, 'examples'))
+    .sort()
+    .map((name) => `examples/${name}`);
+  pages.push('scripts/server-sample/page');
+  for (const label of pages) {
+    const configFile = join(ROOT, label, 'vite.config.ts');
     if (!existsSync(configFile)) continue;
-    const label = `examples/${name}`;
     try {
       for (const build of await recordBrowserBuild({ configFile }))
         reports.push({ label, report: analyzeBrowserBuild(build, serverRules()) });

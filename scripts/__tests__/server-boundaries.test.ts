@@ -369,6 +369,7 @@ describe('real browser builds', () => {
     const labels = reports.map((r) => r.label);
     expect(labels).toContain('examples/vite');
     expect(labels).toContain('examples/vue');
+    expect(labels).toContain('scripts/server-sample/page');
     for (const { label, report, error } of reports) {
       if (!report) throw new Error(`${label} failed its browser build: ${error}`);
       expect(bundleProblems(label, report)).toEqual([]);

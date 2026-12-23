@@ -1,6 +1,8 @@
 import { afterEach, expect, test } from 'bun:test';
 import { buildXlsx, c, row } from '../../../../../scripts/fixtures/builder.ts';
 import { flushEditor } from './flush-editor';
+import { staleMarksOf } from './stale-marks';
+import { englishText } from '../english';
 import { mountConnected } from './connected-mount';
 import { connectEditor, type ClientMessage, type XlsxEditorInstance } from '../index';
 import type { CalculationState, ConnectionNotice } from '../connection/types';
@@ -120,8 +122,8 @@ test('an edit awaiting a reply cannot mask authorization loss or a request to re
 });
 
 for (const scope of ['book', 'sheet'])
-  for (const reason of ['offline', 'denied']) {
-    test('stored values keep the ' + scope + ' warning when ' + reason, async () => {
+  for (const reason of ['idle', 'offline', 'denied']) {
+    test('stored values keep the ' + scope + ' warning and its mark when ' + reason, async () => {
       // x:calcPr (CT_CalcPr, 18.2.2) and x:sheetCalcPr (CT_SheetCalcPr, 18.3.1.79)
       // can mark the stored x:v of a formula cell for recalculation on load.
       const flag = 'fullCalcOnLoad="1"';
@@ -138,16 +140,37 @@ for (const scope of ['book', 'sheet'])
         })
       );
       if (reason === 'offline') conn.channelDown();
-      else conn.receive({ kind: 'denied', code: 'revoked' });
+      if (reason === 'denied') conn.receive({ kind: 'denied', code: 'revoked' });
       flushEditor(viewer);
-      if (reason === 'offline') notice('offline');
+      if (reason === 'idle') expect(viewer.snapshot().connectionNotice).toBeUndefined();
+      else if (reason === 'offline') notice('offline');
       else notice('unauthorized', 'error');
       expect(scroller.querySelector('[data-cell="B1"]')?.textContent).toContain('10');
-      const strip = statusView(statusSlice(viewer.snapshot()), false, (key) => key);
+      // The mark and the words agree: the text that the strip shows names the mark, also the
+      // short text next to a connection notice.
+      expect(staleMarksOf(scroller)).toHaveLength(1);
+      const strip = statusView(statusSlice(viewer.snapshot()), false, englishText);
       if (strip.kind !== 'strip') throw Error('missing status');
-      expect(strip.notices.filter((n) => n.on).map((n) => n.text)).toContain('status.stale');
+      const stale = strip.notices.find((n) => n.id === 'stale')!;
+      expect([stale.on, stale.short]).toEqual([true, reason !== 'idle']);
+      expect(stale.text).toBe(englishText('status.staleStored'));
+      expect(stale.text).toContain('corner mark');
+      expect(stale.brief).toContain('corner mark');
     });
   }
+
+test('a session that withholds the stored results draws no mark and names none', async () => {
+  const { viewer, conn, scroller } = await session();
+  viewer.enterValue('4', { row: 0, col: 0 });
+  conn.receive(receipt(1, 1));
+  flushEditor(viewer);
+  expect(viewer.snapshot().resultsWithheld).toBe(true);
+  expect(staleMarksOf(scroller)).toHaveLength(0);
+  const strip = statusView(statusSlice(viewer.snapshot()), false, englishText);
+  if (strip.kind !== 'strip') throw Error('missing status');
+  const stale = strip.notices.find((n) => n.id === 'stale')!;
+  expect(stale.text + stale.brief).not.toContain('corner mark');
+});
 for (const replaceFormula of [true, false])
   test(
     'no calculation notice on a sheet without formulas, after replacement = ' + replaceFormula,

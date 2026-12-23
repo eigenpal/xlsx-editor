@@ -1,8 +1,9 @@
 // The persistent row structure of the sheet index (change `workbook-action-performance`, task
 // 2.2): a radix tree over the 0-based row number with 32 slots on each of four levels, which
 // covers the 1,048,576 rows of a worksheet (`MAX_ROWS`). A leaf slot holds the record of one
-// indexed `x:row`. Each node keeps a summary of its subtree: the rows, cells, formula cells and
-// cells with a value, and the last row and column that hold a value.
+// indexed `x:row`. Each node keeps a summary of its subtree: the rows, cells, formula cells (with
+// a separate count of those with no stored result) and cells with a value, and the last row and
+// column that hold a value.
 //
 // A change copies the four nodes on the path from the root to the row, and shares every other
 // node with the previous revision. So a changed row costs at most 4 nodes of 32 slots, and the
@@ -34,6 +35,8 @@ interface Summary {
   readonly rows: number;
   readonly cellCount: number;
   readonly formulas: number;
+  /** Formula cells with no stored result: an `x:f` and no `x:v`. */
+  readonly unresolved: number;
   /** Cells with a child element: a value, a formula or inline text. */
   readonly valued: number;
   /** The last 0-based row and column with a valued cell, or -1. */
@@ -89,7 +92,8 @@ export function rowRecord(
   el: Element,
   cells: readonly CellEntry[],
   formulas: number,
-  inOrder: boolean
+  inOrder: boolean,
+  unresolved = 0
 ): RowRecord {
   const byCol = inOrder ? cells : cells.slice().sort((a, b) => a.col - b.col);
   const cols = new Int32Array(byCol.length);
@@ -112,6 +116,7 @@ export function rowRecord(
     rows: 1,
     cellCount: cells.length,
     formulas,
+    unresolved,
     valued,
     lastValueRow: valued > 0 ? row : -1,
     lastValueCol: valued > 0 ? valueCols[valued - 1]! : -1,
@@ -123,6 +128,7 @@ function node(kids: (RowNode | RowRecord | undefined)[]): RowNode | undefined {
   let rows = 0;
   let cellCount = 0;
   let formulas = 0;
+  let unresolved = 0;
   let valued = 0;
   let lastValueRow = -1;
   let lastValueCol = -1;
@@ -132,12 +138,23 @@ function node(kids: (RowNode | RowRecord | undefined)[]): RowNode | undefined {
     rows += k.rows;
     cellCount += k.cellCount;
     formulas += k.formulas;
+    unresolved += k.unresolved;
     valued += k.valued;
     if (k.lastValueRow > lastValueRow) lastValueRow = k.lastValueRow;
     if (k.lastValueCol > lastValueCol) lastValueCol = k.lastValueCol;
   }
   if (rows === 0) return undefined;
-  return { leaf: false, kids, rows, cellCount, formulas, valued, lastValueRow, lastValueCol };
+  return {
+    leaf: false,
+    kids,
+    rows,
+    cellCount,
+    formulas,
+    unresolved,
+    valued,
+    lastValueRow,
+    lastValueCol,
+  };
 }
 
 /** The record of `row`, or undefined. */

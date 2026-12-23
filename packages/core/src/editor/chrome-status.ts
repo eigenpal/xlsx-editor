@@ -358,6 +358,21 @@ export type StatusView =
     };
 
 /**
+ * The stale notice, full and short. While the grid marks the stale cells, both name the mark. An
+ * editor with no connected session gives the next step: after an edit, the saved copy keeps
+ * `x:calcPr/@fullCalcOnLoad`, so an application that calculates does so when it opens the copy
+ * (`CT_CalcPr`, ECMA-376 Part 1, 18.2.2). A session has its own next step. While it withholds
+ * the stored results, the grid shows no mark (`layoutWindow`).
+ */
+const staleText = (withheld: boolean | undefined) =>
+  withheld
+    ? { text: 'status.staleWithheld', brief: 'status.staleWithheld' }
+    : {
+        text: withheld === undefined ? 'status.stale' : 'status.staleStored',
+        brief: 'status.staleShort',
+      };
+
+/**
  * The status strip of `snap` (`statusSlice`), with `modeWaits` when a change of the `mode` prop
  * to view mode waits for the open cell edit. While a workbook is ready, the strip shows every
  * notice, empty when it is off, so a screen reader announces each one when its text arrives.
@@ -405,6 +420,7 @@ export function statusView(
     const recovery = RECOVERY_NOTICES.has(connection);
     // A connection warning cannot replace a warning about stored values still on screen.
     const stale = snap.stale && (!connection || !snap.resultsWithheld);
+    const staleNotice = staleText(snap.resultsWithheld);
     const shown = [
       refusal !== null,
       // The results of the last command come before the states of the sheet. The paste and the
@@ -450,8 +466,8 @@ export function statusView(
         id: 'stale',
         on: stale,
         short: before(4) || !!connection,
-        text: t(snap.resultsWithheld ? 'status.staleShort' : 'status.stale'),
-        brief: t('status.staleShort'),
+        text: t(staleNotice.text),
+        brief: t(staleNotice.brief),
       },
       {
         id: 'pivot',

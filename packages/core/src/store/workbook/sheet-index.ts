@@ -371,6 +371,7 @@ function holdsWrappedContent(node: Element): boolean {
 function indexRow(rowNode: Element, row: number, problems: SheetProblem[]): RowRecord {
   const cells: CellEntry[] = [];
   let formulas = 0;
+  let unresolved = 0;
   let lastCol = -1;
   let inOrder = true;
   // The columns of the row, made only at the first cell out of order: a row in order needs no
@@ -418,9 +419,11 @@ function indexRow(rowNode: Element, row: number, problems: SheetProblem[]): RowR
     lastCol = Math.max(lastCol, col);
     cells.push({ row, col, el: cellNode, rowEl: rowNode });
     seen?.add(col);
-    if (child(cellNode, 'x:f')) formulas += 1;
+    if (!child(cellNode, 'x:f')) continue;
+    formulas += 1;
+    if (!child(cellNode, 'x:v')) unresolved += 1;
   }
-  return rowRecord(row, rowNode, cells, formulas, inOrder);
+  return rowRecord(row, rowNode, cells, formulas, inOrder, unresolved);
 }
 
 /** The core of `sheetData`, built in full. */
@@ -598,6 +601,13 @@ export function sheetIndex(part: XmlPart): SheetIndex {
 export function indexTree(sheet: SheetIndex): { readonly tree: RowNode | undefined } | undefined {
   return coreOfIndex.get(sheet);
 }
+
+/**
+ * @internal Whether an indexed cell holds an `x:f` and no `x:v`, so it has no stored result
+ * (`CT_Cell`, ECMA-376 Part 1, 18.3.1.4). The count comes from the summary of the row tree.
+ */
+export const missesResult = (sheet: SheetIndex): boolean =>
+  (coreOfIndex.get(sheet)?.tree?.unresolved ?? 0) > 0;
 
 /**
  * @internal The valued rows of each column of an index that `sheetIndex` made, or undefined for

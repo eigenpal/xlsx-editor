@@ -50,7 +50,7 @@ The stale state SHALL be `x:calcPr/@fullCalcOnLoad="1"` (the whole workbook) or 
 #### Scenario: A formula with no cached value
 
 - **WHEN** a formula cell has no `x:v`
-- **THEN** the cell shows no value and the stale state
+- **THEN** the cell shows no value and the stale state, and the snapshot reports `stale` as true for its sheet, so the adapters show the stale notice
 
 ### Requirement: Number formats
 

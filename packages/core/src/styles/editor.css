@@ -529,6 +529,30 @@
     display: none;
   }
 }
+/* The formula cells whose stored result can be out of date: a triangle in the top left corner of
+   each one, all in one drawing. The canvas is never themed, also in forced colors, so the
+   triangle has the dark tone and its edge the light tone in every theme. The edge keeps the
+   shape clear on a dark cell fill. */
+.xlsx-stale-cells {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  forced-color-adjust: none;
+}
+.xlsx-stale-cells__mark,
+.xlsx-editor.dark .xlsx-stale-cells__edge {
+  fill: var(--doc-warning-text);
+}
+.xlsx-stale-cells__edge,
+.xlsx-editor.dark .xlsx-stale-cells__mark {
+  fill: var(--doc-warning-bg);
+}
+@media print {
+  .xlsx-stale-cells {
+    display: none;
+  }
+}
 /* The cell editor: a text input over the active cell, above the selection outline. */
 .xlsx-cell-editor {
   position: absolute;

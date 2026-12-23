@@ -27,6 +27,7 @@ import { sameRange, selectCell, type Merges } from './selection.ts';
 import { contentFieldText } from './cell-editor.ts';
 import { cellContent, selectionRef } from './editor-model.ts';
 import { rangeRef } from './selection-ranges.ts';
+import { staleArrayOutput } from './stale-cells.ts';
 import { isWholeSheet, selectionBand } from '../automation/index.ts';
 import { selectionRanges } from '../automation/structure-commands.ts';
 
@@ -87,7 +88,9 @@ export function cellAnnouncement(
     : t(content ? 'grid.activeCell' : 'grid.activeCellEmpty', { ref, content });
   // Cut the words first, so the stale mark always stays.
   const heard = heardStart(said, t);
-  return resolved.stale ? t('grid.staleResult', { text: heard }) : heard;
+  // An output cell of an array formula has no `x:f`, and its stored result can be old too.
+  const stale = resolved.stale || (!resultAt && staleArrayOutput(index, part, at.row, at.col));
+  return stale ? t('grid.staleResult', { text: heard }) : heard;
 }
 
 /** The start of `text` that the live region says, and that the text continues when it does. */

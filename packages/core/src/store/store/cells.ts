@@ -652,3 +652,32 @@ export function arrayFormulaWhere(
 export function arrayFormulaAt(part: XmlPart, row: number, col: number): string | undefined {
   return arrayFormulaIn(part, row, col, row, col);
 }
+
+/**
+ * The array and data table ranges that meet `area`, as 0-based bounds sorted by first row.
+ * A cell in one of them can hold a result of its master with no `x:f` of its own (`CT_CellFormula`,
+ * ECMA-376 Part 1, 18.3.1.40). It reads the masters that exist, never the cells of a range.
+ */
+export function arrayFormulaBounds(part: XmlPart, area: CellBounds): CellBounds[] {
+  const out: CellBounds[] = [];
+  for (const { range } of arrayRangesOf(part)) {
+    if (!range) continue;
+    const [firstRow, firstCol, lastRow, lastCol] = range;
+    if (
+      firstRow <= area.lastRow &&
+      lastRow >= area.firstRow &&
+      firstCol <= area.lastCol &&
+      lastCol >= area.firstCol
+    )
+      out.push({ firstRow, firstCol, lastRow, lastCol });
+  }
+  return out.sort((a, b) => a.firstRow - b.firstRow);
+}
+
+/** The 0-based bounds of a block of cells, inclusive. */
+export interface CellBounds {
+  readonly firstRow: number;
+  readonly firstCol: number;
+  readonly lastRow: number;
+  readonly lastCol: number;
+}

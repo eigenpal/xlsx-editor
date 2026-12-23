@@ -22,6 +22,7 @@ import {
 import { hostTimers, hostWindowOf } from './host-realm.ts';
 import { TaskMark } from './task-mark.ts';
 import type { SheetOpening } from './sheet-opening.ts';
+import { staleWindow } from './stale-cells.ts';
 import {
   drawHeadings,
   drawSelection,
@@ -101,11 +102,18 @@ export interface WindowInput {
  * heading. A pending top-left cell sets the scroll of `view` from the previous layout. A window
  * smaller than at the last paint keeps the active cell that it showed (`windowKeeper`), before the
  * layout, so a resize lays out no more than another paint.
+ * `stale`
+ * lists the shown cells to mark. It is empty while a connected session supplies the results,
+ * because its own notices state what each result waits for.
  */
 export function layoutWindow(
   view: SheetView,
   input: WindowInput
-): { readonly layout: SheetLayout; readonly box: StageBox } | null {
+): {
+  readonly layout: SheetLayout;
+  readonly box: StageBox;
+  readonly stale: readonly GridRange[];
+} | null {
   const { zoom } = view;
   const scale = input.profile.pixelsPerInch / 72;
   const { width, height } = input;
@@ -170,7 +178,8 @@ export function layoutWindow(
   if (!layout) return null;
   const gridW = Math.max(0, width - headWidth) / scale;
   noteWindow(view, layout, input, gridW, Math.max(0, height - headHeight) / scale);
-  return { layout, box: { scale, headWidth, headHeight, width, height } };
+  const box = { scale, headWidth, headHeight, width, height };
+  return input.resultAt ? { layout, box, stale: [] } : { ...staleWindow(input.pkg, layout), box };
 }
 
 /** What `paintWindow` draws besides the layout. */
@@ -186,6 +195,8 @@ export interface WindowPaint {
   readonly active: GridRange;
   /** The source range of a pending copy or cut on this sheet, or null. */
   readonly pending: GridRange | null;
+  /** The shown cells whose stored result can be out of date (`staleWindow`). */
+  readonly stale: readonly GridRange[];
   readonly headings: boolean;
 }
 
@@ -219,7 +230,7 @@ export function paintWindow(els: SurfaceElements, layout: SheetLayout, p: Window
   if (before) before.replaceWith(rows);
   else els.grid.replaceChildren(canvas, rows);
   drawHeadings(els, layout, box, p.selection, p.headings);
-  drawSelection(els, box, p.map, p.selection, p.active, p.pending);
+  drawSelection(els, box, p.map, p.selection, p.active, p.pending, p.stale);
 }
 
 /** What the input events of the surface call (`bindSurface`). */

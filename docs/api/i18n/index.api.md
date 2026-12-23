@@ -131,7 +131,9 @@ const enJson: {
         empty: string;
         loading: string;
         stale: string;
+        staleStored: string;
         staleShort: string;
+        staleWithheld: string;
         connection: {
             waiting: {
                 text: string;

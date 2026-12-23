@@ -158,13 +158,13 @@ describe('XlsxEditor', () => {
     )!;
     expect(notice.hasAttribute('data-short')).toBe(true);
     expect(notice.querySelector('.xlsx-notice-brief')!.textContent).toBe(
-      'Formula results can be out of date.'
+      'Formula results can be out of date. See the corner marks.'
     );
     expect(notice.querySelector('.xlsx-notice-brief')!.getAttribute('aria-hidden')).toBe('true');
     expect(notice.querySelector('.xlsx-notice-full')!.textContent).toContain(
-      'out of date. The editor shows the stored results'
+      'open it in an application that calculates'
     );
-    expect(notice.title).toContain('out of date. The editor shows the stored results');
+    expect(notice.title).toContain('open it in an application that calculates');
     expect(view.container.querySelector('.xlsx-status-strip')).toBe(strip);
     expect(grid.previousElementSibling).toBe(strip);
     // With no message, the strip takes no room: no height, padding, or line. Its line shows

@@ -75,6 +75,7 @@ import { PASTE_CASES, PASTE_CONSUMERS } from './paste-checks.ts';
 import { DATE_CASES, DATE_CONSUMERS } from './date-checks.ts';
 import { SAVE_CASES, SAVE_CONSUMERS } from './save-checks.ts';
 import { LAYOUT_CASES, LAYOUT_CONSUMERS } from './layout-checks.ts';
+import { STALE_CASES, STALE_CONSUMERS } from './stale-checks.ts';
 import { GEOMETRY_CASES, GEOMETRY_CONSUMERS } from './geometry-checks.ts';
 import { HISTORY_CASES, HISTORY_CONSUMERS } from './history-checks.ts';
 import { AUTOMATION_CASES, AUTOMATION_CONSUMERS } from './automation-checks.ts';
@@ -163,6 +164,7 @@ export const STORE_CONSUMERS: Readonly<Record<string, readonly string[]>> = {
   ...DATE_CONSUMERS,
   ...SAVE_CONSUMERS,
   ...LAYOUT_CONSUMERS,
+  ...STALE_CONSUMERS,
   ...GEOMETRY_CONSUMERS,
   ...HISTORY_CONSUMERS,
   ...AUTOMATION_CONSUMERS,
@@ -517,6 +519,7 @@ export const STORE_CASES: readonly StoreCase[] = [
   ...DATE_CASES,
   ...SAVE_CASES,
   ...LAYOUT_CASES,
+  ...STALE_CASES,
   ...GEOMETRY_CASES,
   ...HISTORY_CASES,
   ...AUTOMATION_CASES,

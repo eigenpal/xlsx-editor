@@ -764,15 +764,15 @@ export function App() {
 }
 
 /**
- * The formula bar, the grid, the footer with the sheet tabs and the zoom, and the grid context
- * menu, in one card.
+ * The formula bar, the grid, the status messages, the footer with the sheet tabs and the zoom, and
+ * the grid context menu, in one card.
  */
 function Workbench() {
   return (
     <div className="demo-canvas">
       <XlsxEditor.FormulaBar />
-      <XlsxEditor.StatusMessage />
       <XlsxEditor.Content />
+      <XlsxEditor.StatusMessage />
       <div className="xlsx-footer">
         <XlsxEditor.SheetTabs />
         <XlsxEditor.SelectionTotals />

@@ -25,6 +25,7 @@
 // The input element comes from the document of the stage it is mounted in (`host-realm.ts`).
 
 import type { GridRange } from '../contracts/index.ts';
+import { focusCutMessage } from './chrome-focus.ts';
 import { historyShortcutOf } from './history-shortcut.ts';
 import { afterCommand } from './command-boundary.ts';
 import { showCaretLine } from './formula-field.ts';
@@ -467,10 +468,13 @@ export class CellEditor implements EditField {
 
   #onKey(e: KeyboardEvent): void {
     // F6 and Shift+F6 commit the edit and pass to the adapter, which moves the keyboard to the
-    // next region. A refused commit keeps the edit open and the key.
+    // next region. A refused commit keeps the edit open and the key, but F6 goes to the button of a
+    // reason that is cut (`focusCutMessage`).
     const f6 = e.key === 'F6' && !e.altKey && !e.ctrlKey && !e.metaKey;
-    if (f6 && this.#open && !e.isComposing && !this.#composing)
+    if (f6 && this.#open && !e.isComposing && !this.#composing) {
       if (this.#hooks.commit(this.input.value, null)) return;
+      if (!e.shiftKey && focusCutMessage(this.input)) e.preventDefault();
+    }
     // The grid's own keys never see a key typed in the editor.
     e.stopPropagation();
     if (!this.#open) return;

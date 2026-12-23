@@ -106,6 +106,48 @@ The editor SHALL turn every cell edit into typed store ops, with one undo step f
 - **THEN** the cell editor stays open with the typed text, the cell does not change, and the refusal has the command `commit`
 - **AND** the message tells the user to cancel the cell edit, and does not tell the user to edit another cell
 
+#### Scenario: A message that comes between two entries
+
+- **GIVEN** a workbook whose results wait for a calculation after the first edit, in the packaged editor of each adapter, with `E5` and `D6` in view
+- **WHEN** a user types `12.6` into `D5`, presses Enter, clicks where `E5` was before the message came, types `9`, and presses Enter
+- **THEN** `D5` holds `12.6`, `E5` holds `9`, and `E4` keeps its value: the active cell of each entry (`x:selection/@activeCell`, `CT_Selection`, ECMA-376 Part 1, 18.3.1.78) is the cell that the user aimed at
+- **AND** the message is directly below the grid, in room that the editor keeps there also with no message: one line, or two lines in an editor narrower than 900 pixels
+- **AND** the grid keeps its place, its height, and its scroll position when a message comes, changes, gets longer, or goes, so the result is the same when `D6` is in the last visible row
+- **AND** a press on the message or its empty room selects no cell, and the message keeps its live status nodes
+
+#### Scenario: Enter at the end of the visible rows
+
+- **WHEN** a user presses Enter in the last row that shows whole
+- **THEN** the grid scrolls to show the next active cell, with or without a message
+
+#### Scenario: A message that does not fit
+
+- **WHEN** a refusal or a notice is too long for its room, or shows its short text beside another message
+- **THEN** the strip shows a button with a localized name, F6 reaches it from the grid and from the refused cell edit, and a mouse press on it leaves the focus on the grid
+- **AND** the button opens the full text over the grid, the grid keeps its height and its scroll position, and the text does not cover the active cell or its open cell editor
+- **AND** Escape closes the full text and keeps an open cell edit, and a press on a cell closes the full text and selects that cell
+
+#### Scenario: A refused edit while a warning shows
+
+- **GIVEN** a warning that formula results can be out of date, a warning about the connection, or both, in the packaged editor of each adapter
+- **WHEN** the editor refuses an edit, with a reason of any length, in an editor from 320 pixels wide, also at a browser zoom that gives that width
+- **THEN** the start of the reason and the first sentence of each warning show together, and the strip keeps its height
+- **AND** a warning whose full text does not fit shows its short text, its live node keeps the full text, and the button opens every full text
+- **AND** the other notices give up their room first
+
+#### Scenario: A layout of a host with the messages at another place
+
+- **GIVEN** a layout with the status message above the grid, or below it in an element of the host
+- **WHEN** a message comes
+- **THEN** the strip takes the room that the message needs, and takes none when it is empty
+- **AND** a message that comes while a mouse button is down on the grid covers no cell and takes its room after the release only, and a double-click whose cell the message then covers edits that cell
+
+#### Scenario: A refused edit while an on-screen keyboard is open
+
+- **WHEN** the editor refuses the commit of an open cell edit, and an on-screen keyboard or the end of the window hides the message below the grid
+- **THEN** the reason goes up over the grid into the part of the window that shows, shows in full, does not cover the open cell editor, and goes back when the keyboard closes
+- **AND** the other notices stay below the grid, so they cover no cell
+
 #### Scenario: Overwrite a shared formula master
 
 - **WHEN** `B1` is the master of a shared formula over `B1:B5` and a user types `7` into `B1`

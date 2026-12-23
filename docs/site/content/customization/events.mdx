@@ -109,8 +109,8 @@ export function Workbook({ bytes }: { bytes: Uint8Array }) {
         <XlsxEditor.Toolbar />
         <XlsxEditor.FormulaBar />
         <XlsxEditor.Content />
-        <XlsxEditor.SheetTabs />
         <XlsxEditor.StatusMessage />
+        <XlsxEditor.SheetTabs />
       </XlsxEditor.Viewport>
       <EditorEvents onSave={(revision) => console.log('save', revision)} />
     </XlsxEditor.Root>

@@ -15,16 +15,17 @@
 //   Delete clears the range. A drag that comes back to its cell, a double-click with Shift, and
 //   quick clicks on each side of a cell border open no editor either. Each case also checks that
 //   the browser sent `dblclick`.
-// - A press that commits an open edit can move the grid: the notice of results that wait for a
-//   calculation takes room above it, or a text with a line break makes a row taller. A
-//   double-click then still edits the cell of its first press, at each window width, and the cell
-//   that came under the pointer keeps its value. Later, one click there selects that cell. A
-//   third click selects the whole text of the first cell.
-// - In a narrow editor, the notice covers the cell of the first press. The second click is then on
-//   the notice, and still edits that cell, and a third click selects its whole text. A new series
-//   of clicks on the notice selects the text of the notice, and edits no cell.
+// - A press that commits an open edit can move the grid: the page takes room above it, or a text
+//   with a line break makes a row taller. A double-click then still edits the cell of its first
+//   press, at each window width, and the cell that came under the pointer keeps its value. Later,
+//   one click there selects that cell. A third click selects the whole text of the first cell.
+// - The notice of results that wait for a calculation has its room under the grid, so a double-click
+//   in the last row stays on its cell. In a layout of a host that keeps no room for it, the notice
+//   comes over the last row. A second click there is on the notice, and still edits the cell of the
+//   first press. A third click selects its whole text. A new series of clicks on the notice selects
+//   the text of the notice, and edits no cell.
 // - A drag whose press commits an open edit selects the cells that show under the pointer: the
-//   notice moves the grid only after the release, and Delete clears the selected payments only.
+//   notice moves no cell, and Delete clears the selected payments only.
 //   When the press makes a row above taller, a drag to the side stays on the pressed row.
 // - A touch screen gives the same cells. A finger covers more than one point, so the browser can
 //   send a tap on a cell to the open cell editor beside it. A double tap on each cell around the
@@ -323,7 +324,24 @@ async function openLedger(page: Page): Promise<void> {
   if (!(await showsSheet(page, 'Ledger'))) throw new Error('the ledger did not show');
 }
 
-/** The first press of a double-click commits an open edit, which moves the grid. */
+/** The height of the status strip. */
+const stripHeight = (page: Page) =>
+  page.locator('.xlsx-status-strip').evaluate((el) => el.getBoundingClientRect().height);
+
+/** The host page takes 24 pixels above the grid, more than a row, at the next release of the button. */
+const moveAtRelease = (page: Page) =>
+  page.evaluate(() => {
+    document.querySelector('[data-verify-block]')?.remove();
+    const block = document.createElement('div');
+    block.setAttribute('data-verify-block', '');
+    block.style.cssText = 'flex: none; height: 24px';
+    const add = () => document.querySelector('.demo-canvas')!.prepend(block);
+    window.addEventListener('pointerup', add, { once: true });
+  });
+const removeBlock = (page: Page) =>
+  page.evaluate(() => document.querySelector('[data-verify-block]')?.remove());
+
+/** The first press of a double-click commits an open edit, and the page then moves the grid. */
 async function verifyMovedByCommit(page: Page): Promise<void> {
   const [b4, b5] = [
     { col: 1, row: 4 },
@@ -336,13 +354,15 @@ async function verifyMovedByCommit(page: Page): Promise<void> {
     await paint(page);
   };
   for (const width of [1280, 600, 390]) {
-    const when = `at ${width} px, with a notice that comes`;
+    const when = `at ${width} px, with a grid that moves`;
     await page.setViewportSize({ width, height: 800 });
     await openLedger(page);
     await draft(page, 'B3', '-400');
     const top = await rowTop(5);
+    await moveAtRelease(page);
     await opens(page, b5, '50', when);
     if ((await rowTop(5)) - top < 20) throw new Error(`${when}, the grid did not move`);
+    await page.locator('.xlsx-notice:not(:empty)').first().waitFor({ timeout: WAIT_MS });
     await page.keyboard.type('9');
     await page.keyboard.press('Enter');
     for (const [ref, text] of [
@@ -356,6 +376,7 @@ async function verifyMovedByCommit(page: Page): Promise<void> {
     await holds(page, 'B5', '50', `${when}, after undo`);
     await undo();
     await holds(page, 'B3', '30', `${when}, after a second undo`);
+    await removeBlock(page);
   }
   await page.setViewportSize({ width: 1280, height: 800 });
   await openLedger(page);
@@ -364,11 +385,14 @@ async function verifyMovedByCommit(page: Page): Promise<void> {
   // The second press is on a column heading, which paints a selected column.
   await openLedger(page);
   await draft(page, 'B3', '-400');
+  await moveAtRelease(page);
   await opens(page, { col: 1, row: 1 }, 'Amount', 'with the column heading under the pointer');
+  await removeBlock(page);
   // One click, and another click at the same place that the browser counts as a new one.
   await openLedger(page);
   await draft(page, 'B3', '-400');
   const { x, y } = await middleOf(page, b5);
+  await moveAtRelease(page);
   for (let i = 0; i < 2; i += 1) {
     await page.mouse.move(x, y);
     await page.mouse.down({ clickCount: 1 });
@@ -379,18 +403,80 @@ async function verifyMovedByCommit(page: Page): Promise<void> {
   const got = await page.getByRole('textbox', { name: 'Cell reference' }).inputValue();
   if (got !== refOf(b4) || (await editorText(page)) !== null)
     throw new Error(`a later click on ${refOf(b4)} selected ${got}, or opened an editor`);
+  await removeBlock(page);
 }
 
-/** The notice of the first press covers the cell in row 1, at a width where it has two lines. */
-async function verifyCoveredByNotice(page: Page): Promise<void> {
-  const b1 = { col: 1, row: 1 };
-  for (const width of [600, 390]) {
-    const when = `at ${width} px, with the notice over B1`;
-    await page.setViewportSize({ width, height: 800 });
+/** The last row that shows whole (1-based), and the pixels of the grid under it. */
+const lastRow = (page: Page) =>
+  page.evaluate(() => {
+    const { bottom } = document.querySelector('.xlsx-stage')!.getBoundingClientRect();
+    const rows = [...document.querySelectorAll<HTMLElement>('.xlsx-row-heads [data-row]')]
+      .map((el) => ({ row: Number(el.dataset.row) + 1, end: el.getBoundingClientRect().bottom }))
+      .filter(({ end }) => end <= bottom + 0.5);
+    const last = rows.reduce((a, b) => (a.row > b.row ? a : b));
+    return { row: last.row, rest: Math.max(0, bottom - last.end) };
+  });
+
+/**
+ * A layout of a host has the status strip in a box of its own, so the strip keeps no room for a
+ * message. The adapter takes the strip out of its own place, so `false` puts it back first.
+ */
+const boxStrip = (page: Page, boxed: boolean) =>
+  page.evaluate((on) => {
+    const strip = document.querySelector('.xlsx-status-strip')!;
+    const had = strip.closest('[data-verify-box]');
+    if (on && !had) {
+      const box = document.createElement('div');
+      box.setAttribute('data-verify-box', '');
+      strip.before(box);
+      box.append(strip);
+    } else if (!on && had) had.replaceWith(strip);
+  }, boxed);
+
+/** In the default layout, the notice of the first press covers no cell of the last row. */
+async function verifyLastRowKept(page: Page): Promise<void> {
+  for (const width of [1280, 600, 390]) {
+    await page.setViewportSize({ width, height: 480 });
     await openLedger(page);
+    const { rest } = await lastRow(page);
+    await page.setViewportSize({ width, height: 480 - Math.floor(rest) });
+    await paint(page);
     await draft(page, 'B3', '-400');
-    const place = await middleOf(page, b1);
-    await opens(page, b1, 'Amount', when);
+    const last = { col: 1, row: (await lastRow(page)).row };
+    if (last.row < 5 || last.row > 19)
+      throw new Error(`the last row at ${width} px is ${last.row}`);
+    const when = `at ${width} px, in the last row ${last.row} over the notice`;
+    const place = await middleOf(page, last);
+    await opens(page, last, String(10 * last.row), when);
+    const moved = await middleOf(page, last);
+    if (Math.abs(moved.y - place.y) > 0.5)
+      throw new Error(`${when}, the row went from ${place.y} to ${moved.y}`);
+    if ((await stripHeight(page)) < 28) throw new Error(`${when}, the notice has no room`);
+    await page.keyboard.press('Escape');
+    await holds(page, 'B3', '-400', when);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+}
+
+/** With no room for it, the notice covers the cell in the last row, also with two lines. */
+async function verifyCoveredByNotice(page: Page): Promise<void> {
+  // A window so low that the last row that shows is a payment, and ends with the grid.
+  for (const width of [1280, 600, 390]) {
+    await page.setViewportSize({ width, height: 480 });
+    await openLedger(page);
+    await boxStrip(page, true);
+    await paint(page);
+    const { rest } = await lastRow(page);
+    await page.setViewportSize({ width, height: 480 - Math.floor(rest) });
+    await paint(page);
+    await draft(page, 'B3', '-400');
+    const last = { col: 1, row: (await lastRow(page)).row };
+    const [ref, was] = [refOf(last), String(10 * last.row)];
+    if (last.row < 5 || last.row > 19)
+      throw new Error(`the last row at ${width} px is ${last.row}`);
+    const when = `at ${width} px, with the notice over ${ref}`;
+    const place = await middleOf(page, last);
+    await opens(page, last, was, when);
     const covered = await page.evaluate(
       ({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.xlsx-status-strip'),
       place
@@ -400,12 +486,12 @@ async function verifyCoveredByNotice(page: Page): Promise<void> {
     await page.mouse.up({ clickCount: 3 });
     await page.keyboard.type('Paid');
     await page.keyboard.press('Enter');
-    for (const [ref, text] of [
-      ['B1', 'Paid'],
+    for (const [cell, text] of [
+      [ref, 'Paid'],
       ['B2', '20'],
       ['B3', '-400'],
     ] as const)
-      await holds(page, ref, text, `${when}, after a third click`);
+      await holds(page, cell, text, `${when}, after a third click`);
     // A new series on the notice is for its text.
     for (const clickCount of [1, 2, 3]) {
       await page.mouse.down({ clickCount });
@@ -414,6 +500,7 @@ async function verifyCoveredByNotice(page: Page): Promise<void> {
     const marked = await page.evaluate(() => String(getSelection()).length);
     if (marked === 0 || (await editorText(page)) !== null)
       throw new Error(`${when}, a triple-click on the notice did not only select its text`);
+    await boxStrip(page, false);
   }
   await page.setViewportSize({ width: 1280, height: 800 });
 }
@@ -451,7 +538,8 @@ async function verifyDragsAfterCommit(page: Page): Promise<void> {
     await draft(page, 'B3', '-400');
     const { top, moved } = await drag(a10, b12);
     if (moved !== 0) throw new Error(`${when}, the grid moved ${moved} pixels before the release`);
-    if ((await rowTop(10)) - top < 20) throw new Error(`${when}, the notice took no room`);
+    if ((await rowTop(10)) !== top) throw new Error(`${when}, the notice moved the grid`);
+    await page.locator('.xlsx-notice:not(:empty)').first().waitFor({ timeout: WAIT_MS });
     const got = await selection(page);
     if (got !== 'A10:B12') throw new Error(`${when}, the selection is ${got}, not A10:B12`);
     await page.keyboard.press('Delete');
@@ -469,6 +557,7 @@ async function verifyDragsAfterCommit(page: Page): Promise<void> {
     // Another grid: the first press moves it, and the third click is on another payment.
     await openLedger(page);
     await draft(page, 'B3', '-400');
+    await moveAtRelease(page);
     await opens(page, b10, '100', `at ${width} px, before a third click`);
     await page.mouse.down({ clickCount: 3 });
     await paint(page);
@@ -481,6 +570,7 @@ async function verifyDragsAfterCommit(page: Page): Promise<void> {
       ['B10', '7'],
     ] as const)
       await holds(page, ref, text, `at ${width} px, after a third click`);
+    await removeBlock(page);
   }
   await page.setViewportSize({ width: 1280, height: 800 });
   await openLedger(page);
@@ -545,6 +635,7 @@ async function verifyDemo(page: Page, url: string): Promise<void> {
   await page.goto(url);
   await page.locator('[role=grid][aria-label]').first().waitFor({ timeout: 60_000 });
   await verifyMovedByCommit(page);
+  await verifyLastRowKept(page);
   await verifyCoveredByNotice(page);
   await verifyDragsAfterCommit(page);
   await openWorkbook(page);

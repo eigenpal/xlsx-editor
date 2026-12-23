@@ -72,9 +72,8 @@
  *   File > Rename opens it over the menu bar. Here the name keeps its place at every width, so
  *   File > Rename workbook edits it in place and needs no `.demo-file--open` rule. The source's tablet rule (240 px name width) is ported.
  * - `html`, `body`, and `#root` fill the window with no margin: PPTX sets this in `examples/vite/index.html`.
- * - The editor's status strip keeps its 28 px room over the grid while it is empty, so a
- *   refusal or a notice never moves the grid (packages/core/src/styles/editor.css); PPTX shows
- *   its notices over the slide.
+ * - The editor's status strip keeps one height below the grid, so a refusal or a notice does not
+ *   move or scroll the grid (packages/core/src/styles/editor.css).
  * - On a phone, the editor's toolbar keeps Undo and Redo and moves the other groups into its
  *   overflow menu: the overflow and its `more_horiz` icon are the editor's own
  *   (packages/react/src/toolbar/Toolbar.tsx), where PPTX's toolbar uses `more_vert`.
@@ -507,8 +506,8 @@ body,
     0 12px 32px -20px #1b1a194d;
 }
 
-/* The status strip over the grid takes no room while it is empty (packages/core/src/styles/
-   editor.css); in the card a shown message takes the card's quiet surface, not the page color. */
+/* The status strip under the grid keeps its room while it is empty (packages/core/src/styles/
+   editor.css). In the card it takes the card's quiet surface, not the page color. */
 .demo-root .xlsx-status-strip {
   background: var(--demo-surface-2);
 }

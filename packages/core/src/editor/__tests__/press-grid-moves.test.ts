@@ -599,9 +599,12 @@ describe('a scroll of the user during a press', () => {
 });
 
 describe('the status strip during a press', () => {
-  /** An editor with a status strip above the grid, whose message has the height `HEIGHT`. */
+  /**
+   * An editor with a status strip above or below the grid, in a layout of a host that keeps no room
+   * for a message. Its message has the height `HEIGHT`.
+   */
   const HEIGHT = '47px';
-  async function withStrip() {
+  async function withStrip(below = false) {
     const m = await mount();
     m.page.className = 'xlsx-editor';
     const strip = m.page.ownerDocument.createElement('div');
@@ -610,9 +613,13 @@ describe('the status strip during a press', () => {
     const sheet = m.page.ownerDocument.createElement('style');
     const rule = (height: string) => (sheet.textContent = `.xlsx-status-strip{height:${height}}`);
     m.page.prepend(sheet, strip);
+    if (below) {
+      m.page.append(strip);
+      strip.getBoundingClientRect = () => ({ top: m.place.top + m.place.height }) as DOMRect;
+    }
     rule('0px');
     const held = () => [strip.hasAttribute('data-held'), strip.style.height];
-    return { m, held, message: () => rule(HEIGHT) };
+    return { m, held, strip, message: () => rule(HEIGHT) };
   }
   const down = { buttons: 1 };
 
@@ -650,6 +657,81 @@ describe('the status strip during a press', () => {
         expect(point(m, 18, 1).y).toBeLessThan(m.place.top + m.place.height);
       }
     }
+  });
+
+  test('its message grows away from the grid', async () => {
+    for (const below of [false, true]) {
+      const { m, strip } = await withStrip(below);
+      const at = point(m, 9, 1);
+      m.send('pointerdown', at, down);
+      expect(strip.getAttribute('data-held')).toBe(below ? 'below' : '');
+      m.send('pointerup', at);
+      expect(strip.hasAttribute('data-held')).toBe(false);
+    }
+  });
+
+  test('below the grid, a message moves no cell, and only the last rows make it scroll', async () => {
+    // The last row that shows whole, and one that the message does not reach.
+    for (const [line, scrolls] of [
+      [18, true],
+      [9, false],
+    ] as const) {
+      const { m, held, message } = await withStrip(true);
+      m.draft('55');
+      const at = point(m, line, 1);
+      m.send('pointerdown', at, down);
+      message();
+      m.frame();
+      // While the button is down, every cell stays.
+      expect([held(), m.scroller.scrollTop]).toEqual([[true, '0px'], 0]);
+      expect(point(m, line, 1)).toEqual(at);
+      m.send('pointerup', at);
+      expect(held()).toEqual([false, '']);
+      m.place.height -= 47;
+      flushEditor(m.editor);
+      m.frame();
+      expect(m.ref()).toBe(`B${line + 1}`);
+      expect(contentOf(m, 'B3')).toBe('55');
+      m.editor.select({ row: line, col: 1 });
+      m.frame();
+      if (scrolls) {
+        expect(m.scroller.scrollTop).toBeGreaterThan(0);
+        // As far as the pressed row needs, and no more.
+        expect(m.scroller.scrollTop).toBeLessThanOrEqual(47);
+        expect(point(m, line, 1).y + ROW / 2).toBeLessThanOrEqual(m.place.top + m.place.height + 1);
+      } else {
+        expect(m.scroller.scrollTop).toBe(0);
+        expect(point(m, line, 1)).toEqual(at);
+      }
+    }
+  });
+
+  test('below the grid, a later click selects the cell at the place that the user saw', async () => {
+    const { m, message } = await withStrip(true);
+    // D5 with a draft, Enter, and then the message with no button down.
+    m.editor.select({ row: 4, col: 3 });
+    m.frame();
+    const next = point(m, 4, 4);
+    m.key('1');
+    (m.host.querySelector('.xlsx-cell-editor') as HTMLTextAreaElement).value = '12.6';
+    m.editor.commitEdit('down');
+    m.frame();
+    message();
+    m.place.height -= 47;
+    flushEditor(m.editor);
+    m.frame();
+    m.send('pointerdown', next, down);
+    m.send('pointerup', next);
+    expect(m.ref()).toBe('E5');
+    m.key('9');
+    (m.host.querySelector('.xlsx-cell-editor') as HTMLTextAreaElement).value = '9';
+    m.editor.commitEdit('down');
+    expect(['D5', 'E4', 'E5', 'E6'].map((ref) => contentOf(m, ref))).toEqual([
+      '12.6',
+      '4',
+      '9',
+      '6',
+    ]);
   });
 
   for (const end of ['pointercancel', 'a move with no button', 'detach'] as const)

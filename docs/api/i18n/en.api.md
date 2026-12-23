@@ -134,6 +134,7 @@ const enJson: {
     status: {
         empty: string;
         loading: string;
+        details: string;
         stale: string;
         staleStored: string;
         staleShort: string;

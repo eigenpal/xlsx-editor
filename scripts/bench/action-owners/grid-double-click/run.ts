@@ -155,7 +155,7 @@ async function pointOf(page: Page, t: Target): Promise<{ x: number; y: number }>
   return point;
 }
 
-/** The page takes the height of one row above the grid, as a message there does. */
+/** The page takes the height of one row above the grid, as a message bar of the host does. */
 const moveGrid = (page: Page) =>
   page.evaluate(() => {
     const { height } = document.querySelector('.xlsx-head[data-row="1"]')!.getBoundingClientRect();
@@ -164,13 +164,16 @@ const moveGrid = (page: Page) =>
     document.body.prepend(block);
   });
 
-/** A message comes above the grid, and covers the point of a press. */
+/** A message comes in the status strip, and covers the point of a press. */
 async function coverGrid(page: Page, at: { x: number; y: number }): Promise<void> {
   const covered = await page.evaluate(({ x, y }) => {
     const strip = document.querySelector('.xlsx-status-strip')!;
     const message = document.createElement('div');
     message.className = 'xlsx-notice';
     message.textContent = 'Message';
+    // Directly after the grid, the strip keeps its height, and a message covers no cell. In a layout
+    // of a host with the strip above the grid, a message grows down to the point.
+    document.querySelector('.xlsx-canvas')!.before(strip);
     message.style.height = `${y - strip.getBoundingClientRect().bottom + 40}px`;
     strip.append(message);
     return strip.contains(document.elementFromPoint(x, y));

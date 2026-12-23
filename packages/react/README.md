@@ -138,8 +138,8 @@ export const WorkbookEditor = dynamic(
   <XlsxEditor.Viewport style={{ height: 600 }}>
     <XlsxEditor.Toolbar />
     <XlsxEditor.FormulaBar />
-    <XlsxEditor.StatusMessage />
     <XlsxEditor.Content />
+    <XlsxEditor.StatusMessage />
     <div className="xlsx-footer">
       <XlsxEditor.SheetTabs />
       <XlsxEditor.SelectionTotals />
@@ -151,7 +151,7 @@ export const WorkbookEditor = dynamic(
 
 To replace, remove, or add toolbar controls in this layout, pass parts to `XlsxEditor.Toolbar`. For the parts, see [Toolbar parts](docs/toolbar-and-keyboard.md#toolbar-parts).
 
-Keep `XlsxEditor.StatusMessage` in your layout. It is the only part that shows the text of the editor state, such as the reason for a refused edit. `XlsxEditor` takes the props of `XlsxEditor.Root`, and also `className`, `style`, `onSave`, `onSaveStart`, and `opening`.
+Keep `XlsxEditor.StatusMessage` in your layout, directly after `XlsxEditor.Content` and in the same parent element. It is the only part that shows the text of the editor state, such as the reason for a refused edit. There, it keeps its room, so no message moves the cells while the user works. `XlsxEditor` takes the props of `XlsxEditor.Root`, and also `className`, `style`, `onSave`, `onSaveStart`, and `opening`.
 
 For each prop, the hooks, and a sample that tracks unsaved edits, see [Layout and props](docs/layout-and-props.md).
 

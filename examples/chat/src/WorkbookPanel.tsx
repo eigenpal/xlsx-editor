@@ -163,8 +163,8 @@ export function WorkbookPanel({
       </div>
       <div className="book__sheet">
         <XlsxEditor.FormulaBar />
-        <XlsxEditor.StatusMessage />
         <XlsxEditor.Content />
+        <XlsxEditor.StatusMessage />
         <div className="xlsx-footer" dir={dir}>
           <XlsxEditor.SheetTabs />
           {phone ? null : <XlsxEditor.ZoomControl />}

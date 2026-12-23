@@ -1,7 +1,7 @@
 // How a selection drag reads the grid while the grid moves under the pointer. A press can commit
 // an open edit, and the page can take new results while the button is down. Then a row can get
 // another height, or the page can move the editor, and other cells come under a pointer that did
-// not move. (A status message above the grid waits for its room until the release, so it moves no
+// not move. (A status message waits for its room until the release, so it moves and covers no
 // cell: `strip-hold.ts`.)
 //
 // A drag selects to the cell that the user sees under the pointer. There is one exception, on each

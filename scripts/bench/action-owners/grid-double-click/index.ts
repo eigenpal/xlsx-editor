@@ -2,8 +2,11 @@
 // (`scripts/bench/action-runner/coverage.ts`). The routes belong to core, and both adapters reach
 // them, so `runChecks` runs the browser checks only with `browser`: one bounded child process for
 // each adapter, one after the other (`run.ts`). The end of a series of clicks is an adapter check
-// too, in a child process with a DOM of its own (`series.ts`). Without `browser` it runs the core
-// checks of the held status strip alone (`hold.ts`), and checks the sites.
+// too, in a child process with a DOM of its own (`series.ts`), and so is the start and the end of a
+// refusal (`lift-adapters.ts`), and so is the button that opens the full messages
+// (`details-adapters.ts`). Without `browser` it runs the core checks of the held status strip
+// (`hold.ts`), of the refusal that stays in view (`lift.ts`), and of the open messages
+// (`details.ts`) alone, and checks the sites.
 //
 // It follows the number format dialog owner. The output of a child is untrusted data: it must
 // hold one row for each case of `cases.ts`, in order, with the input digest that this process
@@ -34,7 +37,11 @@ import {
   type ClickAdapter,
   type Observation,
 } from './cases.ts';
+import { buttonRecords } from './details-adapters.ts';
+import { detailsRecords } from './details.ts';
 import { holdRecords } from './hold.ts';
+import { refusalRecords } from './lift-adapters.ts';
+import { liftRecords } from './lift.ts';
 import { seriesRecords } from './series.ts';
 
 const RUNNER = join(import.meta.dir, 'run.ts');
@@ -160,13 +167,14 @@ export async function runChecks(
   head: Inventory,
   browser: boolean
 ): Promise<{ records: OutcomeEvidence[]; errors: string[] }> {
-  const held = holdRecords(head);
-  const errors = [...siteErrors(head), ...held.errors];
-  const records: OutcomeEvidence[] = [...held.records];
+  const core = [holdRecords(head), liftRecords(head), detailsRecords(head)];
+  const errors = [...siteErrors(head), ...core.flatMap((checks) => checks.errors)];
+  const records: OutcomeEvidence[] = core.flatMap((checks) => checks.records);
   if (!browser) return { records, errors };
-  const series = seriesRecords(head);
-  records.push(...series.records);
-  errors.push(...series.errors);
+  for (const checks of [seriesRecords(head), refusalRecords(head), buttonRecords(head)]) {
+    records.push(...checks.records);
+    errors.push(...checks.errors);
+  }
   for (const adapter of ADAPTERS) {
     const run = childOutput(
       spawnSync(process.execPath, [RUNNER, '--adapter', adapter], {

@@ -6,11 +6,18 @@
 // the grid (AGENTS.md "Conventions", focus stealing). Each part takes DOCX Editor's `t` prop and
 // sets the chrome direction on its element (`usePartTranslation` in `locale.ts`).
 
-import { defineComponent, type ExtractPublicPropTypes, type PropType } from 'vue';
+import {
+  defineComponent,
+  shallowRef,
+  watch,
+  type ExtractPublicPropTypes,
+  type PropType,
+} from 'vue';
 import {
   MAX_ZOOM,
   MIN_ZOOM,
   keepGridFocus,
+  keepRefusalInView,
   sameSlice,
   selectionTotalsSlice,
   selectionTotalsView,
@@ -20,7 +27,7 @@ import {
   type ChromePartTranslate,
 } from '@xlsx-editor.dev/core/editor';
 import { useEditorState, useLayoutPart, useViewModeWaits, useXlsxEditor } from './context.ts';
-import { ZoomInIcon, ZoomOutIcon } from './icons.tsx';
+import { ExpandIcon, ZoomInIcon, ZoomOutIcon } from './icons.tsx';
 import { usePartTranslation } from './locale.ts';
 
 const zoomControlProps = {
@@ -164,13 +171,15 @@ export const SelectionTotals = defineComponent({
 /**
  * One notice of the status strip: a live status node whose text is the full text while `on`.
  * `short` shows the brief text in its place, visually only: the full text stays in the node,
- * hidden from view, and the brief text is hidden from assistive technology. With `sentences`,
+ * hidden from view, and the brief text is hidden from assistive technology. `pinned` names
+ * a warning that keeps its place in the strip directly after the grid (its CSS in core). With `sentences`,
  * each sentence is a node of its own and the live node is not atomic, so a screen reader announces
  * only a sentence that comes, and nothing when one goes.
  */
 function Notice(props: {
   on: boolean;
   short: boolean;
+  pinned?: string;
   text: string;
   sentences?: readonly string[];
   brief: string;
@@ -185,6 +194,7 @@ function Notice(props: {
       aria-atomic={sentences ? 'false' : undefined}
       {...(on ? { title: text } : {})}
       {...(on && short ? { 'data-short': '' } : {})}
+      data-pinned={on ? props.pinned : undefined}
     >
       {on
         ? [
@@ -200,11 +210,36 @@ function Notice(props: {
   );
 }
 
+/** The refusal of the status strip. While it shows, it stays in the part of the window that shows. */
+const Refusal = defineComponent({
+  name: 'XlsxEditorRefusal',
+  props: { text: { type: String, required: true } },
+  setup(props) {
+    const element = shallowRef<HTMLElement | null>(null);
+    watch(
+      element,
+      (el, _old, onCleanup) => {
+        if (el) onCleanup(keepRefusalInView(el));
+      },
+      { flush: 'post' }
+    );
+    return () => (
+      <div ref={element} class="xlsx-refusal">
+        {props.text}
+      </div>
+    );
+  },
+});
+
 /**
  * The state of the editor when it shows no grid, the reason the last edit was refused, the
  * stale-results notice, and the notice for conditional formatting that the grid can leave out
  * (`conditionalHidden`). The engine's live region announces the refusal, so the refusal here
- * has no live role: it is shown, not announced twice. @public
+ * has no live role: it is shown, not announced twice.
+ *
+ * Place it directly after `XlsxEditorContent`, in the same parent element. There, it keeps its room also
+ * while it is empty, so no message moves or scrolls the cells. A message that does not fit has a
+ * button that shows its full text. @public
  */
 export const StatusMessage = defineComponent({
   name: 'StatusMessage',
@@ -214,10 +249,13 @@ export const StatusMessage = defineComponent({
     const snap = useEditorState(statusSlice, sameSlice);
     const modeWaits = useViewModeWaits();
     useLayoutPart('statusMessages');
-    // The status strip is present while a workbook is ready. With no message it takes no room (its
-    // CSS in core), and the notices stay mounted as live nodes. A message pushes the grid down and
-    // covers no cell. A refusal shows in full on its own row. When more than one message shows, a
-    // notice shows its short text and keeps its full text in `title`. The short text is visual only
+    // The status strip is present while a workbook is ready, and the notices stay mounted as live
+    // nodes. Directly below the grid it keeps one height, also with no message (its CSS in core), so
+    // a message never changes the grid. A text that does not fit has the button at the end of the
+    // strip. Core shows that button and opens the full texts (`strip-details.ts` there), so `hidden`
+    // and `aria-expanded` never change here. A refusal also shows when an on-screen keyboard hides
+    // the strip (`Refusal`). When more than one message shows, a notice shows its short text and
+    // keeps its full text in `title`. The short text is visual only
     // (`Notice`), so a notice's live text changes only by a sentence that comes or goes while
     // its state stays the same, and a screen reader announces each sentence once. The stale
     // notice, the pivot table notice, the protection of the shown sheet, the conditional
@@ -227,19 +265,30 @@ export const StatusMessage = defineComponent({
       const view = statusView(snap.value, modeWaits.value, t);
       if (view.kind === 'strip')
         return (
-          <div class="xlsx-status-strip" dir={dir.value}>
-            {view.refusal ? <div class="xlsx-refusal">{view.refusal}</div> : null}
+          <div key="strip" class="xlsx-status-strip" dir={dir.value}>
+            {view.refusal ? <Refusal text={view.refusal} /> : null}
             {view.notices.map((n) => (
               <Notice
                 key={n.id}
                 on={n.on}
                 short={n.short}
+                pinned={n.pinned ? n.id : undefined}
                 text={n.text}
                 sentences={n.sentences}
                 brief={n.brief}
                 tone={n.tone}
               />
             ))}
+            <button
+              type="button"
+              class="xlsx-status-more"
+              aria-label={t('status.details')}
+              title={t('status.details')}
+              aria-expanded="false"
+              hidden
+            >
+              <ExpandIcon />
+            </button>
           </div>
         );
       // Without a grid, the live region announced each refusal already, so it is plain text.

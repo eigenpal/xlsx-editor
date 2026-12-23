@@ -382,6 +382,11 @@ export interface StatusNotice {
     | 'viewWaits';
   readonly on: boolean;
   readonly short: boolean;
+  /**
+   * Whether the notice warns that a result can be wrong or that work can be lost. The strip
+   * directly after the grid shows such a notice before every other notice, also beside a refusal.
+   */
+  readonly pinned?: boolean;
   readonly text: string;
   /**
    * The sentences of `text`, when a sentence can come or go while the notice stays on, else
@@ -409,9 +414,17 @@ function noticeTone(key: NonNullable<EditorSnapshot['connectionNotice']>): Statu
   }
 }
 
+/** Whether a connection notice is a warning or an error, not the progress of the session. */
+const warns = (key: EditorSnapshot['connectionNotice']): boolean => {
+  if (!key) return false;
+  const tone = noticeTone(key);
+  return tone !== 'info' && tone !== 'success';
+};
+
 /**
  * The connection notices that tell the user how to keep or recover their work. No other message
- * shortens them, because a failed session accepts no edit that can end that message.
+ * shortens them, because a failed session accepts no edit that can end that message. Only a strip
+ * directly after the grid with no room for the full text shows the short one (`editor.css`).
  */
 const RECOVERY_NOTICES: ReadonlySet<EditorSnapshot['connectionNotice']> = new Set([
   'failed',
@@ -440,7 +453,7 @@ export type StatusView =
     };
 
 /**
- * The stale notice, full and short. While the grid marks the stale cells, both name the mark. An
+ * The full notice explains the corner marks. The short notice states the risk. An
  * editor with no connected session gives the next step: after an edit, the saved copy keeps
  * `x:calcPr/@fullCalcOnLoad`, so an application that calculates does so when it opens the copy
  * (`CT_CalcPr`, ECMA-376 Part 1, 18.2.2). A session has its own next step. While it withholds
@@ -566,6 +579,7 @@ export function statusView(
         id: 'stale',
         on: stale,
         short: before(4) || !!connection,
+        pinned: stale,
         text: t(staleNotice.text),
         brief: t(staleNotice.brief),
       },
@@ -618,6 +632,7 @@ export function statusView(
         id: 'connection',
         on: !!connection,
         short: before(4) && !recovery,
+        pinned: warns(connection),
         text: connection ? t(`status.connection.${connection}.text`) : '',
         brief: connection ? t(`status.connection.${connection}.short`) : '',
         tone: connection && noticeTone(connection),

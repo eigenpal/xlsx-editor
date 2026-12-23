@@ -1,7 +1,8 @@
 /** @jsxImportSource react */
-// The composed editor: the menu bar, the toolbar, the formula bar, the grid, and a footer with
-// the sheet tabs, the selection totals, and the zoom. The `menu` prop shows or hides the menu bar,
-// as DOCX Editor's `menu` prop does (docx-editor/packages/react/src/components/DocxEditor.tsx at
+// The composed editor: the menu bar, the toolbar, the formula bar, the grid, the status messages, and
+// a footer with the sheet tabs, the selection totals, and the zoom. The messages have their own room
+// below the grid, so the cells stay where they are when a message comes or goes. The `menu` prop
+// shows or hides the menu bar, as DOCX Editor's `menu` prop does (docx-editor/packages/react/src/components/DocxEditor.tsx at
 // ad686574). The `contextMenu` prop mounts the grid context menu, as DOCX Editor's prop of the same name.
 
 import { forwardRef, type CSSProperties } from 'react';
@@ -94,8 +95,8 @@ function Body({
         {...(opening === undefined ? {} : { opening })}
       />
       <FormulaBar />
-      <StatusMessage />
       <XlsxEditorContent />
+      <StatusMessage />
       <div className="xlsx-footer" dir={dir}>
         <SheetTabs />
         <SelectionTotals />

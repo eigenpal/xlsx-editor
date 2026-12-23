@@ -141,14 +141,14 @@ describe('XlsxEditor', () => {
     expect(viewer.snapshot().stale).toBe(true);
   });
 
-  test('the status strip keeps its place above the grid, and a refusal shows with a short notice', async () => {
+  test('the status strip keeps its place below the grid, and a refusal shows with a short notice', async () => {
     const { view, viewer } = await open();
     const grid = view.container.querySelector('.xlsx-canvas') as HTMLElement;
     const strip = view.container.querySelector('.xlsx-status-strip') as HTMLElement;
     expect(strip.textContent).toBe('');
     // Empty, it keeps its live status nodes mounted, so a later notice is announced.
     expect(strip.querySelectorAll('[role="status"]').length).toBeGreaterThan(0);
-    expect(grid.previousElementSibling).toBe(strip);
+    expect(grid.nextElementSibling).toBe(strip);
     viewer.enterValue('7');
     viewer.beginEdit('=SUM(', 'enter');
     viewer.commitEdit();
@@ -158,7 +158,7 @@ describe('XlsxEditor', () => {
     )!;
     expect(notice.hasAttribute('data-short')).toBe(true);
     expect(notice.querySelector('.xlsx-notice-brief')!.textContent).toBe(
-      'Formula results can be out of date. See the corner marks.'
+      'Formula results can be out of date.'
     );
     expect(notice.querySelector('.xlsx-notice-brief')!.getAttribute('aria-hidden')).toBe('true');
     expect(notice.querySelector('.xlsx-notice-full')!.textContent).toContain(
@@ -166,7 +166,7 @@ describe('XlsxEditor', () => {
     );
     expect(notice.title).toContain('open it in an application that calculates');
     expect(view.container.querySelector('.xlsx-status-strip')).toBe(strip);
-    expect(grid.previousElementSibling).toBe(strip);
+    expect(grid.nextElementSibling).toBe(strip);
   });
 
   test('F6 and Shift+F6 move the keyboard among the menu bar, the toolbar, the formula bar, the grid, and the footer', async () => {

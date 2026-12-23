@@ -1004,14 +1004,15 @@
     line-height: inherit;
   }
 }
-/* The status strip: present above the grid while a workbook is ready. With no message it takes
-   no room: no height, padding, or line, so the grid starts under the formula bar. Its notices
-   stay mounted with `role="status"`, at zero size, so a screen reader announces a later notice.
-   A message pushes the grid down by its height, after the release of a mouse button that is down
-   on the grid (`data-held`), and covers no cell: the notices can stay for the whole session, so
-   they sit in the flow, not over the column headings. A refusal shows in full on its own row, in
-   every layout; the catalog keeps each refusal text short, and a name in it is cut to 64
-   characters. The notices go on the next row. */
+/* The status strip: present while a workbook is ready. Its notices stay mounted with
+   `role="status"`, so a screen reader announces a later notice. The notices can stay for the whole
+   session, so they sit in the flow, not over cells.
+   Directly after the grid, as in the default layouts, the strip keeps one height (below, "The strip
+   directly after the grid"). The rules here are for a strip at another place in a layout of a host,
+   such as above the grid. With no message it takes no room: no height, padding, or line. A message
+   takes the height that it needs, after the release of a mouse button that is down on the grid
+   (`data-held`), and pushes the grid. A refusal shows in full on its own row; a name in it is cut to
+   64 characters. The notices go on the next row. */
 .xlsx-status-strip {
   display: flex;
   flex-wrap: wrap;
@@ -1021,12 +1022,12 @@
   box-sizing: border-box;
 }
 /* The line under the strip shows only while a message shows. */
-.xlsx-status-strip:has(> :not(:empty)) {
+.xlsx-status-strip:has(> .xlsx-refusal, > .xlsx-notice:not(:empty)) {
   border-bottom: 1px solid var(--doc-border);
 }
 /* While a mouse button is down on the grid, the strip keeps its height, so no cell moves under the
-   pointer (`strip-hold.ts`). A message that comes meanwhile shows at once: it grows up from the
-   grid, over the chrome before the strip, and covers no cell. */
+   pointer (`strip-hold.ts`). A message that comes meanwhile shows at once and covers no cell: it
+   grows away from the grid, over the chrome on the other side of the strip. */
 .xlsx-status-strip[data-held] {
   position: relative;
   z-index: var(--doc-z-overlay);
@@ -1034,6 +1035,14 @@
   overflow: visible;
   border-bottom: 0;
   pointer-events: none;
+}
+.xlsx-status-strip[data-held='below'] {
+  align-content: flex-start;
+}
+/* An on-screen keyboard or the end of the window hides the strip: the refusal goes up over the grid
+   until it goes away (`refusal-lift.ts`). */
+.xlsx-status-strip:has(> .xlsx-refusal[data-lifted]) {
+  overflow: visible;
 }
 .xlsx-refusal,
 .xlsx-notice {
@@ -1053,6 +1062,9 @@
   overflow-wrap: anywhere;
   background: var(--doc-error-bg);
   color: var(--doc-error);
+}
+.xlsx-refusal[data-lifted] {
+  z-index: var(--doc-z-chrome);
 }
 .xlsx-notice {
   flex: 1 1 auto;
@@ -1153,6 +1165,303 @@
   .xlsx-selection-total {
     white-space: nowrap;
   }
+}
+/* The button of a message that is cut, at the end of the strip. Core shows it (`strip-details.ts`),
+   and only in a strip directly after the grid. */
+.xlsx-status-more {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  padding: 0;
+  border: 0;
+  border-inline-start: 1px solid var(--doc-border);
+  background: var(--doc-surface);
+  color: var(--doc-text);
+  cursor: pointer;
+}
+.xlsx-status-more[hidden] {
+  display: none;
+}
+.xlsx-status-more:hover {
+  background: var(--doc-bg-hover);
+}
+.xlsx-status-more:focus-visible {
+  outline: 2px solid var(--doc-focus-ring);
+  outline-offset: -2px;
+}
+.xlsx-status-more svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+/* The texts open up, over the grid. */
+.xlsx-status-more[aria-expanded='false'] svg {
+  transform: rotate(180deg);
+}
+/* The strip directly after the grid. It keeps one height: a line of 28 pixels, or two lines of 23
+   pixels in a narrow editor, and a line above them. The height never depends on a message, so a
+   message that comes, changes, or goes moves no cell and never scrolls the grid. Empty, it is a
+   quiet part of the footer, with no line above it. A text that does not fit is cut, and the strip
+   then has a button for the full texts (`data-cut`, `data-open`; `strip-details.ts`). */
+.xlsx-canvas ~ .xlsx-status-strip {
+  position: relative;
+  flex-wrap: nowrap;
+  height: 29px;
+  border-top: 1px solid transparent;
+  border-bottom: 0;
+}
+.xlsx-canvas ~ .xlsx-status-strip:has(> .xlsx-refusal, > .xlsx-notice:not(:empty)) {
+  border-top-color: var(--doc-border);
+  border-bottom: 0;
+}
+/* A message during a press has its place already. */
+.xlsx-canvas ~ .xlsx-status-strip[data-held] {
+  align-content: normal;
+  overflow: hidden;
+}
+.xlsx-canvas ~ .xlsx-status-strip[data-cut] {
+  padding-inline-end: 36px;
+}
+.xlsx-canvas ~ .xlsx-status-strip:not([data-open]) > :is(.xlsx-refusal, .xlsx-notice):not(:empty) {
+  flex: 0 100000 auto;
+  max-width: 100%;
+  padding: 0 12px;
+  border-top: 0;
+  line-height: 28px;
+  white-space: nowrap;
+}
+.xlsx-canvas ~ .xlsx-status-strip > .xlsx-refusal ~ .xlsx-notice:not(:empty) {
+  border-inline-start: 1px solid var(--doc-border);
+}
+/* A refusal and a full text take the room that the short texts leave, and the largest part of it. */
+.xlsx-canvas ~ .xlsx-status-strip:not([data-open]) > .xlsx-refusal:not(:empty),
+.xlsx-canvas ~ .xlsx-status-strip:not([data-open]) > .xlsx-notice:not(:empty, [data-short]) {
+  flex: 1 100000000 auto;
+  min-width: 40%;
+}
+@container xlsx-editor (max-width: 899px) {
+  .xlsx-canvas ~ .xlsx-status-strip {
+    flex-wrap: wrap;
+    height: 47px;
+  }
+  .xlsx-canvas ~ .xlsx-status-strip[data-cut] {
+    padding-inline-end: 44px;
+  }
+  .xlsx-canvas ~ .xlsx-status-strip > .xlsx-status-more {
+    width: 44px;
+  }
+  .xlsx-canvas
+    ~ .xlsx-status-strip:not([data-open])
+    > :is(.xlsx-refusal, .xlsx-notice):not(:empty) {
+    flex: 1 1 auto;
+    line-height: 23px;
+  }
+  /* A refusal, or a full text that shows alone, can take both lines. */
+  .xlsx-canvas ~ .xlsx-status-strip:not([data-open]) > .xlsx-refusal:not(:empty),
+  .xlsx-canvas ~ .xlsx-status-strip:not([data-open]) > .xlsx-notice:not(:empty, [data-short]) {
+    display: -webkit-box;
+    flex: 1 1 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  /* Beside another notice, a full text takes the first line, so the next short text shows too. */
+  .xlsx-canvas
+    ~ .xlsx-status-strip:not([data-open]):has(> .xlsx-notice:not(:empty) ~ .xlsx-notice:not(:empty))
+    > .xlsx-notice:not(:empty, [data-short]) {
+    -webkit-line-clamp: 1;
+  }
+}
+/* A warning about old formula results or the connection (`data-pinned`, with its name) keeps its
+   place beside any other message, so a user reads it together with the reason for a refused edit. It
+   is the last text to get narrower: next to the shrink factors above, its own one takes no visible
+   part of the missing room. When the texts do not fit (`data-cut`, and not its value `short`), it
+   shows its short text, and the full one stays in the live node. `:where` keeps each condition at no
+   weight, so the later rule wins. */
+.xlsx-canvas
+  ~ .xlsx-status-strip:not([data-open]):where(
+    :has(> .xlsx-refusal),
+    :has(> .xlsx-notice:not(:empty):not([data-pinned])),
+    :has(> [data-pinned='connection']):has(> [data-pinned='stale'])
+  )
+  > .xlsx-notice[data-pinned] {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+}
+.xlsx-canvas
+  ~ .xlsx-status-strip[data-cut]:not([data-open]):where(:not([data-cut='short'])):where(
+    :has(> .xlsx-refusal),
+    :has(> .xlsx-notice:not(:empty):not([data-pinned])),
+    :has(> [data-pinned='connection']):has(> [data-pinned='stale'])
+  )
+  > .xlsx-notice[data-pinned]
+  .xlsx-notice-brief {
+  display: inline;
+}
+.xlsx-canvas
+  ~ .xlsx-status-strip[data-cut]:not([data-open]):where(:not([data-cut='short'])):where(
+    :has(> .xlsx-refusal),
+    :has(> .xlsx-notice:not(:empty):not([data-pinned])),
+    :has(> [data-pinned='connection']):has(> [data-pinned='stale'])
+  )
+  > .xlsx-notice[data-pinned]
+  .xlsx-notice-full {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Both warnings: the one about the connection keeps its short text whole, and a refusal or another
+   full text leaves them more room. */
+.xlsx-canvas
+  ~ .xlsx-status-strip:not([data-open]):where(
+    :has(> [data-pinned='connection']):has(> [data-pinned='stale'])
+  )
+  > :is(.xlsx-refusal, .xlsx-notice:not([data-short], [data-pinned])):not(:empty) {
+  min-width: 30%;
+}
+.xlsx-canvas
+  ~ .xlsx-status-strip:not([data-open]):where(
+    :has(> [data-pinned='connection']):has(> [data-pinned='stale'])
+  )
+  > .xlsx-notice[data-pinned='connection'] {
+  flex: 1 0 auto;
+  max-width: 40%;
+}
+@container xlsx-editor (max-width: 899px) {
+  /* The refusal, the warnings, and then the other notices, which can be out of view. The button
+     shows then, and the full texts keep the order of the live nodes. */
+  .xlsx-canvas ~ .xlsx-status-strip:not([data-open]) > .xlsx-refusal:not(:empty) {
+    order: -2;
+  }
+  .xlsx-canvas ~ .xlsx-status-strip:not([data-open]) > .xlsx-notice[data-pinned] {
+    order: -1;
+    border-inline-start: 0;
+  }
+  /* The refusal has the first line, and the warnings the second one. */
+  .xlsx-canvas
+    ~ .xlsx-status-strip:not([data-open]):where(
+      :has(> .xlsx-refusal):has(> .xlsx-notice:not(:empty))
+    )
+    > .xlsx-refusal:not(:empty) {
+    -webkit-line-clamp: 1;
+  }
+  /* Both warnings share one line. Their smallest widths fit in it, so none goes to a third line. */
+  .xlsx-canvas
+    ~ .xlsx-status-strip:not([data-open]):where(
+      :has(> [data-pinned='connection']):has(> [data-pinned='stale'])
+    )
+    > .xlsx-notice[data-pinned='connection'] {
+    flex: 0 1 auto;
+    max-width: 50%;
+  }
+  .xlsx-canvas
+    ~ .xlsx-status-strip:not([data-open]):where(
+      :has(> [data-pinned='connection']):has(> [data-pinned='stale'])
+    )
+    > .xlsx-notice[data-pinned='stale'] {
+    flex: 1000 1 0;
+    min-width: 45%;
+    border-inline-start: 1px solid var(--doc-border);
+  }
+}
+@container xlsx-editor (max-width: 599px) {
+  /* One line is too short for both warnings here: each one can take its own. */
+  .xlsx-canvas
+    ~ .xlsx-status-strip:not([data-open]):where(
+      :has(> [data-pinned='connection']):has(> [data-pinned='stale'])
+    )
+    > .xlsx-notice[data-pinned]:not(:empty) {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    border-inline-start: 0;
+  }
+  /* A refusal beside a notice, or both warnings beside another notice: three lines of 15 pixels in
+     the same height. A refusal takes two of them, or one before both warnings. */
+  .xlsx-canvas
+    ~ .xlsx-status-strip:not([data-open]):where(
+      :has(> .xlsx-refusal):has(> .xlsx-notice:not(:empty)),
+      :has(> [data-pinned='connection']):has(> [data-pinned='stale']):has(
+          > .xlsx-notice:not(:empty, [data-pinned])
+        )
+    )
+    > :is(.xlsx-refusal, .xlsx-notice):not(:empty, [data-lifted]) {
+    font-size: 12px;
+    line-height: 15px;
+  }
+  .xlsx-canvas
+    ~ .xlsx-status-strip:not([data-open]):where(
+      :not(:has(> [data-pinned='connection']):has(> [data-pinned='stale']))
+    )
+    > .xlsx-refusal:not(:empty) {
+    -webkit-line-clamp: 2;
+  }
+}
+/* The full texts, one under the other. The strip grows up over the grid, and an equal negative
+   margin keeps its place, so the grid keeps its height. */
+.xlsx-canvas ~ .xlsx-status-strip[data-open] {
+  z-index: var(--doc-z-overlay);
+  flex-wrap: wrap;
+  align-content: flex-start;
+  padding-inline-end: 0;
+  box-shadow: var(--doc-card-shadow-strong);
+}
+.xlsx-canvas ~ .xlsx-status-strip[data-open] > :is(.xlsx-refusal, .xlsx-notice):not(:empty) {
+  flex: 1 1 100%;
+  padding-block: 5px;
+  padding-inline: 12px 52px;
+  border-inline-start: 0;
+  line-height: 18px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.xlsx-canvas ~ .xlsx-status-strip[data-open] > .xlsx-notice:not(:empty) ~ .xlsx-notice:not(:empty) {
+  border-top: 1px solid var(--doc-border);
+}
+.xlsx-canvas ~ .xlsx-status-strip[data-open] .xlsx-notice-brief {
+  display: none;
+}
+.xlsx-canvas ~ .xlsx-status-strip[data-open] .xlsx-notice-full {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+}
+/* The button stays at the end of the last line that shows, also while the texts scroll. */
+.xlsx-canvas ~ .xlsx-status-strip[data-open] > .xlsx-status-more {
+  position: sticky;
+  inset: auto;
+  bottom: 0;
+  flex: none;
+  height: 28px;
+  margin-block-start: -28px;
+  margin-inline-start: auto;
+}
+/* Over the grid, a refusal shows in full (`refusal-lift.ts`). It leaves its place in the strip, so
+   its lines never change the strip. */
+.xlsx-canvas ~ .xlsx-status-strip:has(> .xlsx-refusal[data-lifted]) {
+  overflow: visible;
+}
+.xlsx-canvas ~ .xlsx-status-strip:not([data-open]) > .xlsx-refusal[data-lifted]:not(:empty) {
+  position: absolute;
+  inset-inline: 0;
+  display: block;
+  padding: 5px 12px;
+  line-height: 18px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .xlsx-message {
   margin: auto;

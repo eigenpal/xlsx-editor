@@ -2,6 +2,8 @@
 // Inline SVG icons, as AGENTS.md "Icons" asks: Material Symbols path data (Apache-2.0), 24 by
 // 960 view box.
 
+import { CHROME_ICON_PATHS } from '@xlsx-editor.dev/core/editor';
+
 const ADD = 'M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z';
 const REMOVE = 'M200-440v-80h560v80H200Z';
 
@@ -16,3 +18,4 @@ function Icon({ d }: { readonly d: string }) {
 export const ZoomInIcon = () => <Icon d={ADD} />;
 export const ZoomOutIcon = () => <Icon d={REMOVE} />;
 export const AddIcon = () => <Icon d={ADD} />;
+export const ExpandIcon = () => <Icon d={CHROME_ICON_PATHS.expand_more[0]!} />;

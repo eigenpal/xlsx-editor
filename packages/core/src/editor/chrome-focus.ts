@@ -7,10 +7,12 @@
 // support, not a stable API.
 //
 // F6 and Shift+F6 visit, in this order: the menu bar (its tab stop), the toolbar, the formula
-// bar (its name box first), the grid, and the footer (the sheet tabs and the zoom control). A region that the host's layout
-// does not render is skipped. The grid takes the focus through the editor, so its own focus
-// rules apply. F6 in the formula bar with an open cell edit commits the edit first, as F6 in the
-// cell editor does; a refused commit keeps the keyboard in the bar.
+// bar (its name box first), the grid, the button of a message that is cut (`strip-details.ts`), and
+// the footer (the sheet tabs and the zoom control). A region that the host's layout does not
+// render, and a strip with no shown button, is skipped. The grid takes the focus through the editor,
+// so its own focus rules apply. F6 in the formula bar with an open cell edit commits the edit first,
+// as F6 in the cell editor does. A refused commit keeps the keyboard in the bar, except that F6
+// goes to the button when the reason is cut, and the edit stays open.
 
 import { blockNextClick, commitFocusedRename, renameFocused } from './rename-commit.ts';
 import type { XlsxEditorInstance } from './xlsx-editor.ts';
@@ -72,11 +74,27 @@ const REGIONS = [
   '[role="toolbar"]',
   '.xlsx-formula-bar',
   '.xlsx-scroller',
+  '.xlsx-status-strip',
   '.xlsx-footer',
 ] as const;
 
+/** The button of a cut message in `root`, when it shows. */
+const moreButton = (root: Element | null): HTMLElement | null =>
+  root?.querySelector<HTMLElement>('.xlsx-status-strip > .xlsx-status-more:not([hidden])') ?? null;
+
+/**
+ * Move the keyboard from a refused cell edit in `from` to the button that shows the whole reason,
+ * when the reason is cut. The edit stays open. Returns whether the button took the keyboard.
+ */
+export function focusCutMessage(from: Element): boolean {
+  const button = moreButton(from.closest('.xlsx-editor'));
+  button?.focus();
+  return button !== null;
+}
+
 /** The control that takes the keyboard in a region: the selected tab, else the first control. */
 function entryOf(region: Element): HTMLElement | null {
+  if (region.matches('.xlsx-status-strip')) return moreButton(region.parentElement);
   return (
     region.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]') ??
     // The menu bar's one tab stop.
@@ -99,6 +117,7 @@ export function cycleRegion(
   const bar = regions[at]?.matches('.xlsx-formula-bar') === true;
   if (bar && editor?.snapshot().editing && !editor.commitEdit().ok) {
     e.preventDefault();
+    if (!e.shiftKey) focusCutMessage(root);
     return true;
   }
   const step = e.shiftKey ? -1 : 1;

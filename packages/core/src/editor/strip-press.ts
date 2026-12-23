@@ -1,7 +1,8 @@
 // A press on a message that covers the cell of the press before it. The first press of a
-// double-click commits an open edit. The message of that commit then takes room above the grid
-// (`strip-hold.ts`), and in a narrow editor it can cover row 1 or 2. The second press, at the
-// same place, is then on the message. The focus would go to the page, and the next keys with it.
+// double-click commits an open edit. Directly after the grid, the strip keeps its room, and the
+// message of that commit covers no cell. In a layout of a host with the strip elsewhere, the message
+// takes the room of the last or the first rows (`strip-hold.ts`). The second press, at the same place,
+// is then on the message. The focus would go to the page, and the next keys with it.
 //
 // The browser counts the clicks at one place (`UIEvent.detail`). So a second or later press of a
 // series that started on the grid is meant for the grid: it leaves the focus there. A double-click

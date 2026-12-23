@@ -14,7 +14,7 @@
 // scene shows and no store change since then moved a cell address (`painted-hit.ts`). Then it
 // selects that cell address with the current state of the editor.
 //
-// A message above the grid takes its room at the release of the button, so it moves no cell under
+// A status message takes its room at the release of the button, so it moves and covers no cell under
 // a drag (`strip-hold.ts`). A row that gets another height, or the page, can still move the grid.
 // A drag straight to the side then stays on its row, and a drag that leaves the row selects to the
 // cell that the user sees under the pointer (`grid-motion.ts`).

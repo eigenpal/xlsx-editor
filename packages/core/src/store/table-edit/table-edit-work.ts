@@ -1,5 +1,5 @@
 // Work counters of the table ops and of the table header guard, for the work check
-// `table.filter` (change `workbook-table-editing`, task 2.1): "Count existing rows visited,
+// `table.filter` (change `workbook-table-editing`, tasks 2.1 and 2.3): "Count existing rows visited,
 // summary builds and invalidated readers after one edit." A count is exact on every machine, a
 // wall-clock limit is not. The table index counts its own builds (`workbook/table-work.ts`), and
 // the checks count their own reads (`validate-work.ts`).
@@ -38,6 +38,19 @@ const tableEditWork = {
   sortReferenceTexts: 0,
   /** Rows that a sort moved to another position. */
   sortRowsMoved: 0,
+  /** Data rows that a filter op evaluated, filtered cells that it read, and rows it changed. */
+  filterRows: 0,
+  filterKeyCells: 0,
+  filterRowsChanged: 0,
+  /** Cells that the distinct list read, and data rows that the visibility reader visited. */
+  filterItemCells: 0,
+  visibilityRows: 0,
+  /** Repeated pages of one column share a summary until a workbook change. */
+  filterSummaryBuilds: 0,
+  filterSummaryHits: 0,
+  filterOutputRows: 0,
+  /** Data rows that a removal, a resize or an append checked for a filter of the session. */
+  filterOwnerRows: 0,
 };
 
 /** The name of one table edit work counter. */

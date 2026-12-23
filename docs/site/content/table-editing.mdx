@@ -89,7 +89,7 @@ Specify 1 to 64 distinct column IDs. The first key has priority. Each later key 
 
 The header and totals stay in place. The records keep their cells, row heights and hidden flags. The store saves the sort conditions with the table. Undo restores the previous order and conditions.
 
-Clear active filter criteria before sorting. Select a key with stored values. A key with a formula needs a confirmed calculation result. The store refuses a sort that can separate records from data in other columns or change an unresolved reference.
+Clear active filter criteria before sorting. Select a key with stored values. The store refuses a sort when a key cell contains a formula. It also refuses a sort that can separate records from data in other columns or change an unresolved reference.
 
 The store compares worksheet names after it decodes their stored text. If two names match, the store refuses the sort. It also refuses a sort when a pivot cache refers to only some records.
 
@@ -105,9 +105,56 @@ If you build your own status display, read `formulaReplacement` from the editor 
 
 A cell that already held a value gives no notice. The editor also gives none when you clear a cell or enter another formula.
 
+## Filter table records
+
+Use the stored column ID to select the column. This example keeps records with the text `Pens`. It also keeps blank records.
+
+```ts
+const column = 1;
+const page = store.tableFilterItems({ sheet, table, column, offset: 0, limit: 50 });
+if (!page.ok) throw new Error(page.rejection.code);
+
+const filtered = store.transact([
+  { op: 'setTableFilter', sheet, table, column, values: ['Pens'], blank: true },
+]);
+if (!filtered.ok) throw new Error(filtered.rejection.code);
+
+const rows = store.tableRowVisibility({ sheet, table, offset: 0, limit: 50 });
+if (!rows.ok) throw new Error(rows.rejection.code);
+```
+
+The list groups text without regard to case. It returns the first spelling and the record count. Read `blank`, `other` and `stale` separately. A value list requires text or blank cells throughout the selected column. The store refuses a filter on a column that contains a formula, number, date, Boolean value or error.
+
+An empty `values` list hides every record. Add `blank: true` to keep only the blank records. The store refuses an empty text in `values`.
+
+After changing a value, send `reapplyTableFilter` with the same sheet and table. Use `clearTableFilter` with `column` to remove one criterion. Omit `column` to clear the table filter. Clear all criteria before sorting the table.
+
+Two filters cannot control the same rows. If another table or a worksheet filter has criteria on those rows, the store refuses to set or reapply a filter. You can still clear all criteria of either table. The store refuses to clear a criterion with content that it does not recognize.
+
+The visibility page returns zero-based row numbers. It lists the column IDs for failed and undecided criteria. Clearing a filter shows only the rows that the filter hid in this session. A saved workbook records one hidden flag for each row. After reopening, the store preserves that flag because it can also mean manual hiding. Clearing or changing the filter then keeps those rows hidden, including rows that match the new filter. The store has no operation to show them. To review the records, call `tableRowVisibility`. It reports the reason `stored` for these rows.
+
+A worksheet also has a flag for active filters. Clearing a filter removes the flag only if a filter in this session set it. A flag from the file stays because it can belong to an advanced filter.
+
+Both read methods work on a protected worksheet. The store refuses filter changes there, even if the protection permits filters.
+
+One filter accepts up to 100,000 records and 10,000 text values. The store refuses to list a column with more than 10,000 distinct texts. Read up to 1,000 entries per page. A filter can create up to 16,384 hidden rows for missing records. The store also limits key reads and text length. A refusal leaves the workbook unchanged.
+
+### Change the range of a filtered table
+
+The range can change while the table has filter criteria. The criteria stay with the table. Two limits apply only while a filter in this session hides a row of the table:
+
+- `resizeTable` refuses a range that leaves out a row that this filter hid. No operation could show that row again.
+- `resizeTable` and `appendTableRows` refuse to extend the table past 100,000 records.
+
+In both cases, call `clearTableFilter` without `column` first. Criteria from the file alone do not limit the range. This includes criteria that the store cannot read or clear. If the table grows past 100,000 records, reduce its range before you change or clear the filter.
+
+A hidden row can join or leave the table. It stays hidden, and clearing the filter does not show it. An added record stays visible until you send `reapplyTableFilter`. An added record on a hidden row stays hidden. To find hidden rows, call `tableRowVisibility`.
+
 ## Remove a table
 
 Use `convertTableToRange` to keep the cell values and formats. To clear the values too, use `deleteTable` with `confirm: 'delete-values'`. Neither operation deletes worksheet rows.
+
+If a filter in this session hides rows, the store refuses both operations. Call `clearTableFilter` without `column` first. Filter criteria from the file do not block these operations when no filter in this session hides a row. Rows hidden in the file stay hidden after the table is removed. `deleteTable` also clears the values in hidden rows.
 
 ## Handle a refusal
 

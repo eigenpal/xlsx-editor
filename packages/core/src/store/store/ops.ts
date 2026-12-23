@@ -51,7 +51,7 @@ import { applySheetOp } from '../structure/sheet-ops.ts';
 import { countRefusedWrite } from '../structure/move-work.ts';
 import { opNameRejection } from './op-names.ts';
 import { applyTableOp, isTableOp } from '../table-edit/apply.ts';
-import type { TableOp, TableRejectionCode } from '../table-edit/table-op-types.ts';
+import type { OpenedFacts, TableOp, TableRejectionCode } from '../table-edit/table-op-types.ts';
 import { restoreRows } from './restore-rows.ts';
 import { applyAxisSize, applyColumnWidths, applyFittedRowHeights } from './axis-size.ts';
 import { applyMerge } from './merge-cells.ts';
@@ -651,14 +651,14 @@ export const unchanged = (pkg: XlsxPackage): OpResult => ({
 /**
  * Apply ops in order to a package. Atomic: a refused op refuses the whole list. Inverse ops are
  * refused unless `history` is set, which only undo and redo of the document store set.
- * `openedParts` holds the part names of the package that the store opened, for the sheet ops
- * (`applySheetOp`).
+ * `opened` holds the part names of the package that the store opened, for the sheet ops
+ * (`applySheetOp`), and the filter marks of the session (`filter-baseline.ts`).
  */
 export function applyOps(
   pkg: XlsxPackage,
   ops: readonly HistoryOp[],
   history = false,
-  openedParts?: ReadonlySet<string>
+  opened?: OpenedFacts
 ): ApplyResult {
   if (!history)
     for (const op of ops) {
@@ -710,7 +710,7 @@ export function applyOps(
             : setCellValues(current, run as Extract<WorkbookOp, { op: 'setCellValue' }>[]);
     // Ranges that overlap apply one by one, with no new batch for the rest of the run.
     if (run && !batch && op.op === 'applyFormat') unbatched = end;
-    const r = batch ?? applyOp(current, op, openedParts);
+    const r = batch ?? applyOp(current, op, opened);
     i = batch ? end : i + 1;
     if (typeof __XLSX_SHIPPING__ === 'undefined' && !r.ok) countRefusedWrite(op);
     if (!r.ok) return r;
@@ -744,7 +744,7 @@ export function applyOps(
 /** Whether a patch is valid, so its op can join a run of applyFormat ops. */
 const validPatch = (patch: FormatPatch): boolean => patchProblem(patch) === undefined;
 
-function applyOp(pkg: XlsxPackage, op: HistoryOp, openedParts?: ReadonlySet<string>): OpResult {
+function applyOp(pkg: XlsxPackage, op: HistoryOp, opened?: OpenedFacts): OpResult {
   if (op.op === 'setFullCalcOnLoad' || op.op === 'dropCalcChain') {
     const next = op.op === 'setFullCalcOnLoad' ? withFullCalcOnLoad(pkg) : withoutCalcChain(pkg);
     return { ok: true, pkg: next ?? pkg, inverse: [], value: false, formula: false };
@@ -755,7 +755,7 @@ function applyOp(pkg: XlsxPackage, op: HistoryOp, openedParts?: ReadonlySet<stri
   if (op.op === 'setCellFormatIndex') return setCellFormatIndexes(pkg, [op]);
   if (op.op === 'restoreStyles') return restoreStyles(pkg, op.part);
   if (op.op === 'restoreParts') return restoreParts(pkg, op.parts);
-  if (isTableOp(op)) return applyTableOp(pkg, op);
+  if (isTableOp(op)) return applyTableOp(pkg, op, undefined, opened?.baseline);
   if (
     op.op === 'insertRows' ||
     op.op === 'deleteRows' ||
@@ -769,7 +769,7 @@ function applyOp(pkg: XlsxPackage, op: HistoryOp, openedParts?: ReadonlySet<stri
     op.op === 'deleteSheet' ||
     op.op === 'moveSheet'
   )
-    return applySheetOp(pkg, op, openedParts);
+    return applySheetOp(pkg, op, opened?.parts);
   if (op.op === 'setColumnWidth' || op.op === 'setRowHeight') return applyAxisSize(pkg, op);
   if (op.op === 'mergeCells' || op.op === 'unmergeCells') return applyMerge(pkg, op);
   if (op.op === 'setColumnWidths') return applyColumnWidths(pkg, op);

@@ -12,6 +12,8 @@ import type { XlsxPackage } from '../package/package.ts';
 import type { OpRejection } from '../store/ops.ts';
 import type { TableInfo, TableRange } from '../workbook/table-index.ts';
 
+export type { FilterBaseline, OpenedFacts } from './filter-baseline.ts';
+
 /**
  * A table of one sheet, named by its `@displayName`. Display names are unique in a workbook
  * without regard to case (18.5.1.2), so the selector matches without regard to case.
@@ -32,14 +34,24 @@ export type TableOp =
       readonly name: string;
       readonly hasHeaders: true;
     }
-  /** Give the table the range `ref`, with the same header row and the same left column. */
+  /**
+   * Give the table the range `ref`, with the same header row and the same left column. The filter
+   * criteria stay. A row that a filter of the session hides cannot leave the table: clear the
+   * filter first. While such a row exists, the table grows to at most 100,000 records. Criteria
+   * from the file alone do not limit the range. A hidden row that joins or leaves stays hidden,
+   * and a clear does not show it.
+   */
   | {
       readonly op: 'resizeTable';
       readonly sheet: string;
       readonly table: TableSelector;
       readonly ref: string;
     }
-  /** Add `count` empty records below the last record. The cells there must hold nothing. */
+  /**
+   * Add `count` empty records below the last record. The cells there must hold nothing. A hidden
+   * row that joins stays hidden, and the filter criteria do not hide a new record until a
+   * reapply. The limit of 100,000 records of `resizeTable` applies here too.
+   */
   | {
       readonly op: 'appendTableRows';
       readonly sheet: string;
@@ -61,9 +73,16 @@ export type TableOp =
       readonly column: number;
       readonly name: string;
     }
-  /** Remove the table and keep the values and formats of its cells. */
+  /**
+   * Remove the table and keep the values and formats of its cells. A table with rows that a
+   * filter of the session hides is refused: clear its filter first. A row that was hidden when
+   * the workbook opened stays hidden.
+   */
   | { readonly op: 'convertTableToRange'; readonly sheet: string; readonly table: TableSelector }
-  /** Remove the table and clear the values of its cells. The confirmation is required. */
+  /**
+   * Remove the table and clear the values of its cells, hidden rows included. The confirmation is
+   * required. The filter of the session refuses it as it refuses `convertTableToRange`.
+   */
   | {
       readonly op: 'deleteTable';
       readonly sheet: string;
@@ -83,7 +102,47 @@ export type TableOp =
       readonly table: TableSelector;
       readonly keys: readonly TableSortKey[];
       readonly caseSensitive?: boolean;
-    };
+    }
+  /**
+   * Show only the records whose cell in the column with `@id` `column` holds one of `values`, as
+   * text compared without regard to case, or is blank when `blank` is set. The criterion is saved
+   * as `x:filters` (`CT_Filters`, 18.3.2.8) in the `x:filterColumn` (`CT_FilterColumn`,
+   * 18.3.2.7) of the column, and each record that fails a criterion of the table gets
+   * `x:row/@hidden` (18.3.1.73). A row that was hidden when the workbook opened stays hidden,
+   * also when it matches.
+   *
+   * An empty `values` list with no `blank` flag matches no record, so it hides every record. An
+   * empty text in `values` is refused: use `blank`.
+   *
+   * Each cell of a filtered column holds text or is blank. A formula, a number, a date, a
+   * boolean or an error in the column refuses the op. One op reads at most 100,000 records and
+   * 10,000 values, and creates at most 16,384 hidden rows for records with no stored row.
+   */
+  | {
+      readonly op: 'setTableFilter';
+      readonly sheet: string;
+      readonly table: TableSelector;
+      readonly column: number;
+      readonly values: readonly string[];
+      readonly blank?: boolean;
+    }
+  /**
+   * Remove the criterion of the column with `@id` `column`, or of every column when `column` is
+   * absent, and show the records that a filter of the session hid and that no criterion of the
+   * table hides now. The criteria that stay evaluate again, with the limits of `setTableFilter`.
+   * A criterion with content that the store does not know is refused, not dropped.
+   */
+  | {
+      readonly op: 'clearTableFilter';
+      readonly sheet: string;
+      readonly table: TableSelector;
+      readonly column?: number;
+    }
+  /**
+   * Evaluate the criteria of the table again against the stored values of its records, with the
+   * limits of `setTableFilter`.
+   */
+  | { readonly op: 'reapplyTableFilter'; readonly sheet: string; readonly table: TableSelector };
 
 /**
  * One key of `sortTable`: the column with `@id` `column` (`x:tableColumn`, `CT_TableColumn`,

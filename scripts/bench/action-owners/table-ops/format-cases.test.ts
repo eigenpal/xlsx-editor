@@ -15,6 +15,7 @@ import { FORMAT_CASES, FORMAT_FAULTS } from './format-cases.ts';
 import { runChecks } from './index.ts';
 import { SITE_CASES } from './site-cases.ts';
 import { SORT_CASES } from './sort-cases.ts';
+import { FILTER_CASES } from './filter-cases.ts';
 import {
   APPLY_ONE_CREATE,
   BOOK_BLOCKER,
@@ -111,9 +112,8 @@ describe('style and workbook read sites', () => {
   });
 
   test('the basic and site checks remain distinct from the format checks', () => {
-    expect(SOURCE_CASES.length - SITE_CASES.length - FORMAT_CASES.length - SORT_CASES.length).toBe(
-      33
-    );
+    const groups = [SITE_CASES, FORMAT_CASES, SORT_CASES, FILTER_CASES];
+    expect(SOURCE_CASES.length - groups.flat().length).toBe(33);
     expect(SITE_CASES).toHaveLength(17);
     expect(FORMAT_CASES).toHaveLength(27);
     expect(new Set(CHECK_IDS).size).toBe(CHECK_IDS.length);

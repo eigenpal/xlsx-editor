@@ -62,7 +62,8 @@
 // The store holds no session state in the tree: history lives here, and so do the part names of
 // the package that the store opened. A sheet whose part is not among them is a sheet that an add
 // op of the session made, which the sheet ops can rename and delete in a workbook whose content
-// refuses that for the sheets of the file (`sheetEditBlocker`).
+// refuses that for the sheets of the file (`sheetEditBlocker`). The store tracks the hidden attributes
+// created by a filter in this session (`table-edit/filter-baseline.ts`).
 //
 // Listeners are isolated: one that throws does not stop delivery to the others, and never makes
 // a committed transaction look failed.
@@ -92,6 +93,16 @@ import {
   namesCachedResults,
   type CachedResultsWrite,
 } from './cached-results.ts';
+import { FilterBaseline } from '../table-edit/filter-baseline.ts';
+import {
+  TableFilterPages,
+  tableRowVisibility,
+  type TableFilterItemsRequest,
+  type TableFilterItems,
+  type FilterPage,
+  type TableRowVisibility,
+  type FilterRead,
+} from '../table-edit/filter.ts';
 // Defined as `true` in the package build, so each work count below is dead code there
 // (`work-probe.ts`).
 declare const __XLSX_SHIPPING__: true | undefined;
@@ -443,6 +454,8 @@ export class WorkbookDocumentStore {
   readonly #openedParts: ReadonlySet<string>;
   /** The opened package, kept only when it holds a pivot cache definition part. */
   readonly #opened: XlsxPackage | undefined;
+  readonly #filterRows = new FilterBaseline();
+  readonly #filterPages = new TableFilterPages();
   /** The save copy of the current package, cleared at each package replacement. */
   #saveCopy: { readonly from: XlsxPackage; readonly copy: XlsxPackage } | undefined;
   #revision = 0;
@@ -616,6 +629,26 @@ export class WorkbookDocumentStore {
     );
   }
 
+  /**
+   * Read one page of distinct stored text values and counts from a table column. It reads at most
+   * 100,000 records and 10,000 distinct texts, and gives at most 1,000 items per page. It changes
+   * nothing, so it also reads a protected worksheet.
+   */
+  tableFilterItems(request: TableFilterItemsRequest): FilterRead<TableFilterItems> {
+    return this.#filterPages.read(this.#pkg, request);
+  }
+
+  /**
+   * Read hidden table rows and the reasons that this session can prove. It reads at most 100,000
+   * records and gives at most 1,000 rows per page. It changes nothing, so it also reads a
+   * protected worksheet.
+   */
+  tableRowVisibility(
+    request: { readonly sheet: string; readonly table: string } & FilterPage
+  ): FilterRead<TableRowVisibility> {
+    return tableRowVisibility(this.#pkg, request, this.#filterRows, this.#filterPages);
+  }
+
   get canUndo(): boolean {
     return this.#undo.length > 0;
   }
@@ -688,7 +721,8 @@ export class WorkbookDocumentStore {
         readonly effects: readonly WorkbookOp[];
       }
     | { readonly ok: false; readonly rejection: OpRejection } {
-    const r = applyOps(this.#pkg, ops, history, this.#openedParts);
+    const baseline = this.#filterRows;
+    const r = applyOps(this.#pkg, ops, history, { parts: this.#openedParts, baseline });
     if (!r.ok) return r;
     const parts = changedParts(this.#pkg, r.pkg);
     const violation = touchedPartViolation(this.#pkg, r.pkg, parts, history);

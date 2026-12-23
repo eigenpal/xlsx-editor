@@ -28,6 +28,7 @@ const GUARD = 'table-edit/header-guard.ts';
 const HEADERS = 'table-edit/validate-headers.ts';
 const RANGE = 'table-edit/validate-range.ts';
 const SORT = 'table-edit/sort.ts';
+const FILTER = 'table-edit/filter.ts';
 const PROTECT = 'store/sheet-protection.ts';
 
 export const APPLY_ONE = id(APPLY, 'applyOne', 'workbookIndex', 1);
@@ -44,6 +45,27 @@ export const SORT_SCAN = id(
 /** The second cell index read of sortRecords goes through moved. */
 export const SORT_MOVE = id(SORT, 'sortRecords', 'sheetIndex', 2);
 export const MOVED = id(SORT, 'moved', 'sheetIndex', 1);
+export const FILTER_GUARD = id(FILTER, 'sheetBlocker', 'sheetIndex', 1);
+export const FILTER_APPLY_GUARD = id(FILTER, 'applyFilterOp', 'sheetIndex', 1);
+export const FILTER_APPLY_SHEET = id(FILTER, 'applyFilterOp', 'sheetIndex', 2);
+export const FILTER_APPLY_BOOK = id(FILTER, 'applyFilterOp', 'workbookIndex', 1);
+export const FILTER_CHANGES = id(FILTER, 'visibilityChanges', 'workbookIndex', 1);
+export const FILTER_GROW = id(FILTER, 'filterRowsRejection', 'sheetIndex', 1);
+export const FILTER_REMOVE = id(
+  'table-edit/filter-scope.ts',
+  'filterRemovalRejection',
+  'sheetIndex',
+  1
+);
+export const FILTER_READ_GUARD = id(FILTER, 'readTable', 'sheetIndex', 1);
+export const FILTER_READ_SHEET = id(FILTER, 'readTable', 'sheetIndex', 2);
+export const FILTER_READ_BOOK = id(FILTER, 'readTable', 'workbookIndex', 1);
+export const SUMMARY_SHEET = id(FILTER, 'filterSummary', 'sheetIndex', 1);
+export const SUMMARY_BOOK = id(FILTER, 'filterSummary', 'workbookIndex', 1);
+export const ITEMS_SHEET = id(FILTER, 'TableFilterPages.read', 'sheetIndex', 1);
+export const ITEMS_BOOK = id(FILTER, 'TableFilterPages.read', 'workbookIndex', 1);
+export const VISIBILITY_SHEET = id(FILTER, 'tableRowVisibility', 'sheetIndex', 1);
+export const VISIBILITY_BOOK = id(FILTER, 'tableRowVisibility', 'workbookIndex', 1);
 export const CREATE = id(APPLY, 'createTable', 'workbookIndex', 1);
 export const ROWS_OLD = id(GUARD, 'rowsChanged', 'sheetIndex', 1);
 export const ROWS_NEW = id(GUARD, 'rowsChanged', 'sheetIndex', 2);
@@ -162,9 +184,29 @@ const HEADER_OP = [...OP, 'headerCellsRead'];
 const SAME_GUARD = ['transact', ...WRAPPED_GUARD, 'guardHeaderCells'];
 const SORT_READ = ['transact', 'tableOps', 'sortRecords', 'sortKeyCells'];
 const SORT_MOVED = [...SORT_READ, 'sortRowsMoved'];
+const FILTER_OP = ['transact', 'tableOps', 'sheetIndexBuilds'];
+const FILTER_ROWS = [...FILTER_OP, 'filterRows'];
+const ITEMS = ['tableFilterItems', 'sheetIndexBuilds'];
+const VISIBILITY = ['tableRowVisibility', 'sheetIndexBuilds'];
 
 /** The fixed sites, with the calls that every record of each must show. */
 export const SITES: Readonly<Record<string, Site>> = {
+  [FILTER_GUARD]: site('filter-guard', ['sheetIndexBuilds']),
+  [FILTER_APPLY_GUARD]: site('filter-apply-guard', FILTER_OP),
+  [FILTER_APPLY_SHEET]: site('filter-apply-sheet', FILTER_ROWS),
+  [FILTER_APPLY_BOOK]: site('filter-apply-book', FILTER_ROWS),
+  [FILTER_CHANGES]: site('filter-changes', FILTER_ROWS),
+  [FILTER_GROW]: site('filter-grow', FILTER_OP),
+  [FILTER_REMOVE]: site('filter-remove', FILTER_OP),
+  [FILTER_READ_GUARD]: site('filter-read-guard', ['sheetIndexBuilds']),
+  [FILTER_READ_SHEET]: site('filter-read-sheet', ['sheetIndexBuilds']),
+  [FILTER_READ_BOOK]: site('filter-read-book', ['sheetIndexBuilds']),
+  [SUMMARY_SHEET]: site('summary-sheet', ITEMS),
+  [SUMMARY_BOOK]: site('summary-book', [...ITEMS, 'filterSummaryBuilds', 'filterItemCells']),
+  [ITEMS_SHEET]: site('items-sheet', ITEMS),
+  [ITEMS_BOOK]: site('items-book', [...ITEMS, 'filterSummaryBuilds', 'filterItemCells']),
+  [VISIBILITY_SHEET]: site('visibility-sheet', VISIBILITY),
+  [VISIBILITY_BOOK]: site('visibility-book', [...VISIBILITY, 'visibilityRows']),
   [SORT_BOOK]: site('sort-book', SORT_READ),
   [SORT_KEYS]: site('sort-keys', SORT_READ),
   [SORT_STRINGS]: site('sort-strings', [...SORT_READ, 'sharedListBuilds', 'sharedListVisits']),

@@ -34,6 +34,7 @@ import {
 import { OWNER } from './sites.ts';
 import { FORMAT_FAULTS } from './format-cases.ts';
 import { SORT_FAULTS } from './sort-cases.ts';
+import { FILTER_FAULTS } from './filter-cases.ts';
 
 export interface FaultResult {
   /** The constant name of the control. */
@@ -107,6 +108,7 @@ export const FAULTS: readonly (readonly [string, () => OwnerCase])[] = [
   // The style, guard and sheet list reads (`format-cases.ts`).
   ...FORMAT_FAULTS,
   ...SORT_FAULTS,
+  ...FILTER_FAULTS,
 ];
 
 /** Runs every control. */

@@ -1930,7 +1930,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/ops.ts#applyOp:store.sheetIndex:1"
       },
-      "fingerprint": "332167f54588d6a3c5c222bf76b5c266fc6ea937fe1b015f6e861de96ce2e0cf",
+      "fingerprint": "f4174948b6cb9d96e9a08791628447e1bce1d0ad225b96f67eceff3b6f0ede3b",
       "check": "store.edit.value.row-format",
       "adapter": "core",
       "state": "active",
@@ -1943,7 +1943,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/ops.ts#applyOp:store.sheetIndex:2"
       },
-      "fingerprint": "332167f54588d6a3c5c222bf76b5c266fc6ea937fe1b015f6e861de96ce2e0cf",
+      "fingerprint": "f4174948b6cb9d96e9a08791628447e1bce1d0ad225b96f67eceff3b6f0ede3b",
       "check": "store.edit.value.row-format",
       "adapter": "core",
       "state": "active",
@@ -1956,7 +1956,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/ops.ts#applyOp:store.sheetIndex:3"
       },
-      "fingerprint": "332167f54588d6a3c5c222bf76b5c266fc6ea937fe1b015f6e861de96ce2e0cf",
+      "fingerprint": "f4174948b6cb9d96e9a08791628447e1bce1d0ad225b96f67eceff3b6f0ede3b",
       "check": "store.edit.value.row-format",
       "adapter": "core",
       "state": "active",
@@ -1969,7 +1969,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/ops.ts#applyOp:store.styleLists:1"
       },
-      "fingerprint": "4052dce5b5acd757209c4ac789610b698e0477035e8ea12dae2b8073fcdeae9a",
+      "fingerprint": "d52a130b26fdf0911f1c6523d8f53969b1f44e72c0e9ab3829fdd67337c9b7da",
       "check": "store.edit.value.row-format",
       "adapter": "core",
       "state": "active",
@@ -1982,7 +1982,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/ops.ts#applyOps:store.sheetIndex:1"
       },
-      "fingerprint": "1af33118f6c958505cc8f5357afebb8488af01fad114df2af711793d1e026d72",
+      "fingerprint": "1b725897f9beca50fb4a39f2c906fd4bdec71e6c6c2f4b540357c86693343457",
       "check": "store.edit.value.row-format",
       "adapter": "core",
       "state": "active",
@@ -1995,7 +1995,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/ops.ts#applyOps:store.styleLists:1"
       },
-      "fingerprint": "eaf218795aa1935f58c5ede2a2a71c40ac39e9f66a7711fb385b81524ba6fc80",
+      "fingerprint": "8f0abd9f0667286fca0c89791a283ae0f2312c7b586c6c348b2d36cb8b2906e6",
       "check": "store.edit.value.row-format",
       "adapter": "core",
       "state": "active",
@@ -2008,7 +2008,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/ops.ts#applyOps:store.workbookIndex:1"
       },
-      "fingerprint": "fa47f3413dfbbb8fd68f4ac7efc0fd34c2d56f94033d5047a8fa777e143d4279",
+      "fingerprint": "69759368adbc446074541a16cf71fc350570c9cab440670fb12b612227f291d8",
       "check": "store.edit.value.row-format",
       "adapter": "core",
       "state": "active",
@@ -2021,7 +2021,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/ops.ts#applyOp:store.sheetIndex:1"
       },
-      "fingerprint": "332167f54588d6a3c5c222bf76b5c266fc6ea937fe1b015f6e861de96ce2e0cf",
+      "fingerprint": "f4174948b6cb9d96e9a08791628447e1bce1d0ad225b96f67eceff3b6f0ede3b",
       "check": "store.edit.value.shared-master",
       "adapter": "core",
       "state": "active",
@@ -2034,7 +2034,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/ops.ts#applyOp:store.sheetIndex:2"
       },
-      "fingerprint": "332167f54588d6a3c5c222bf76b5c266fc6ea937fe1b015f6e861de96ce2e0cf",
+      "fingerprint": "f4174948b6cb9d96e9a08791628447e1bce1d0ad225b96f67eceff3b6f0ede3b",
       "check": "store.edit.value.shared-master",
       "adapter": "core",
       "state": "active",
@@ -2047,7 +2047,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/ops.ts#applyOp:store.sheetIndex:3"
       },
-      "fingerprint": "332167f54588d6a3c5c222bf76b5c266fc6ea937fe1b015f6e861de96ce2e0cf",
+      "fingerprint": "f4174948b6cb9d96e9a08791628447e1bce1d0ad225b96f67eceff3b6f0ede3b",
       "check": "store.edit.value.shared-master",
       "adapter": "core",
       "state": "active",
@@ -2060,7 +2060,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/ops.ts#applyOp:store.styleLists:1"
       },
-      "fingerprint": "4052dce5b5acd757209c4ac789610b698e0477035e8ea12dae2b8073fcdeae9a",
+      "fingerprint": "d52a130b26fdf0911f1c6523d8f53969b1f44e72c0e9ab3829fdd67337c9b7da",
       "check": "store.edit.value.shared-master",
       "adapter": "core",
       "state": "active",
@@ -2073,7 +2073,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/ops.ts#applyOps:store.sheetIndex:1"
       },
-      "fingerprint": "1af33118f6c958505cc8f5357afebb8488af01fad114df2af711793d1e026d72",
+      "fingerprint": "1b725897f9beca50fb4a39f2c906fd4bdec71e6c6c2f4b540357c86693343457",
       "check": "store.edit.value.shared-master",
       "adapter": "core",
       "state": "active",
@@ -2086,7 +2086,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/ops.ts#applyOps:store.styleLists:1"
       },
-      "fingerprint": "eaf218795aa1935f58c5ede2a2a71c40ac39e9f66a7711fb385b81524ba6fc80",
+      "fingerprint": "8f0abd9f0667286fca0c89791a283ae0f2312c7b586c6c348b2d36cb8b2906e6",
       "check": "store.edit.value.shared-master",
       "adapter": "core",
       "state": "active",
@@ -2099,7 +2099,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/ops.ts#applyOps:store.workbookIndex:1"
       },
-      "fingerprint": "fa47f3413dfbbb8fd68f4ac7efc0fd34c2d56f94033d5047a8fa777e143d4279",
+      "fingerprint": "69759368adbc446074541a16cf71fc350570c9cab440670fb12b612227f291d8",
       "check": "store.edit.value.shared-master",
       "adapter": "core",
       "state": "active",
@@ -2164,7 +2164,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/ops.ts#applyOp:store.sheetIndex:1"
       },
-      "fingerprint": "332167f54588d6a3c5c222bf76b5c266fc6ea937fe1b015f6e861de96ce2e0cf",
+      "fingerprint": "f4174948b6cb9d96e9a08791628447e1bce1d0ad225b96f67eceff3b6f0ede3b",
       "check": "store.edit.value.wrapped-cell",
       "adapter": "core",
       "state": "active",
@@ -2177,7 +2177,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/ops.ts#applyOps:store.sheetIndex:1"
       },
-      "fingerprint": "1af33118f6c958505cc8f5357afebb8488af01fad114df2af711793d1e026d72",
+      "fingerprint": "1b725897f9beca50fb4a39f2c906fd4bdec71e6c6c2f4b540357c86693343457",
       "check": "store.edit.value.wrapped-cell",
       "adapter": "core",
       "state": "active",
@@ -2190,7 +2190,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/ops.ts#applyOps:store.workbookIndex:1"
       },
-      "fingerprint": "fa47f3413dfbbb8fd68f4ac7efc0fd34c2d56f94033d5047a8fa777e143d4279",
+      "fingerprint": "69759368adbc446074541a16cf71fc350570c9cab440670fb12b612227f291d8",
       "check": "store.edit.value.flag-set",
       "adapter": "core",
       "state": "active",
@@ -20741,7 +20741,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.workbookIndex:1"
       },
-      "fingerprint": "c0e26d36f675bcb2ac607f3c5245b85e7ff0129856b13bd06f8e53a10e54bd2a",
+      "fingerprint": "048a699a4c8d20539484ad6a0d708735422dbb032775ef8b4e8e1c71fd0a83f0",
       "check": "table-ops.create.applied",
       "adapter": "core",
       "state": "active",
@@ -20754,7 +20754,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.workbookIndex:1"
       },
-      "fingerprint": "b7eac7760b5fc084d4286613977cfb2a43658a04287e1ebfe99ca577c3ec5ff5",
+      "fingerprint": "0bebd0ed635e22efe63ff4c9c44ef1d0b709cd9f70590b1872ad35453d5cfd49",
       "check": "table-ops.create.applied",
       "adapter": "core",
       "state": "active",
@@ -20767,7 +20767,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#createTable:store.workbookIndex:1"
       },
-      "fingerprint": "8b23e7ec912b1de264ed349d6347b249985254e6a8b76aa0d30a97ce33bc8d1a",
+      "fingerprint": "9e2033440295b955b00f2a9145fee2fdb7c0f027fc64d1b01ddf752ba4adfa3e",
       "check": "table-ops.create.applied",
       "adapter": "core",
       "state": "active",
@@ -20936,7 +20936,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.workbookIndex:1"
       },
-      "fingerprint": "c0e26d36f675bcb2ac607f3c5245b85e7ff0129856b13bd06f8e53a10e54bd2a",
+      "fingerprint": "048a699a4c8d20539484ad6a0d708735422dbb032775ef8b4e8e1c71fd0a83f0",
       "check": "table-ops.create.repeated-header",
       "adapter": "core",
       "state": "active",
@@ -20949,7 +20949,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.workbookIndex:1"
       },
-      "fingerprint": "b7eac7760b5fc084d4286613977cfb2a43658a04287e1ebfe99ca577c3ec5ff5",
+      "fingerprint": "0bebd0ed635e22efe63ff4c9c44ef1d0b709cd9f70590b1872ad35453d5cfd49",
       "check": "table-ops.create.repeated-header",
       "adapter": "core",
       "state": "active",
@@ -20962,7 +20962,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#createTable:store.workbookIndex:1"
       },
-      "fingerprint": "8b23e7ec912b1de264ed349d6347b249985254e6a8b76aa0d30a97ce33bc8d1a",
+      "fingerprint": "9e2033440295b955b00f2a9145fee2fdb7c0f027fc64d1b01ddf752ba4adfa3e",
       "check": "table-ops.create.repeated-header",
       "adapter": "core",
       "state": "active",
@@ -21118,7 +21118,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.workbookIndex:1"
       },
-      "fingerprint": "c0e26d36f675bcb2ac607f3c5245b85e7ff0129856b13bd06f8e53a10e54bd2a",
+      "fingerprint": "048a699a4c8d20539484ad6a0d708735422dbb032775ef8b4e8e1c71fd0a83f0",
       "check": "table-ops.create.overlap",
       "adapter": "core",
       "state": "active",
@@ -21131,7 +21131,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.workbookIndex:1"
       },
-      "fingerprint": "b7eac7760b5fc084d4286613977cfb2a43658a04287e1ebfe99ca577c3ec5ff5",
+      "fingerprint": "0bebd0ed635e22efe63ff4c9c44ef1d0b709cd9f70590b1872ad35453d5cfd49",
       "check": "table-ops.create.overlap",
       "adapter": "core",
       "state": "active",
@@ -21144,7 +21144,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#createTable:store.workbookIndex:1"
       },
-      "fingerprint": "8b23e7ec912b1de264ed349d6347b249985254e6a8b76aa0d30a97ce33bc8d1a",
+      "fingerprint": "9e2033440295b955b00f2a9145fee2fdb7c0f027fc64d1b01ddf752ba4adfa3e",
       "check": "table-ops.create.overlap",
       "adapter": "core",
       "state": "active",
@@ -21209,7 +21209,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.workbookIndex:1"
       },
-      "fingerprint": "c0e26d36f675bcb2ac607f3c5245b85e7ff0129856b13bd06f8e53a10e54bd2a",
+      "fingerprint": "048a699a4c8d20539484ad6a0d708735422dbb032775ef8b4e8e1c71fd0a83f0",
       "check": "table-ops.create.name-taken",
       "adapter": "core",
       "state": "active",
@@ -21222,7 +21222,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.workbookIndex:1"
       },
-      "fingerprint": "b7eac7760b5fc084d4286613977cfb2a43658a04287e1ebfe99ca577c3ec5ff5",
+      "fingerprint": "0bebd0ed635e22efe63ff4c9c44ef1d0b709cd9f70590b1872ad35453d5cfd49",
       "check": "table-ops.create.name-taken",
       "adapter": "core",
       "state": "active",
@@ -21235,7 +21235,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#createTable:store.workbookIndex:1"
       },
-      "fingerprint": "8b23e7ec912b1de264ed349d6347b249985254e6a8b76aa0d30a97ce33bc8d1a",
+      "fingerprint": "9e2033440295b955b00f2a9145fee2fdb7c0f027fc64d1b01ddf752ba4adfa3e",
       "check": "table-ops.create.name-taken",
       "adapter": "core",
       "state": "active",
@@ -21261,7 +21261,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.workbookIndex:1"
       },
-      "fingerprint": "c0e26d36f675bcb2ac607f3c5245b85e7ff0129856b13bd06f8e53a10e54bd2a",
+      "fingerprint": "048a699a4c8d20539484ad6a0d708735422dbb032775ef8b4e8e1c71fd0a83f0",
       "check": "table-ops.rename.applied",
       "adapter": "core",
       "state": "active",
@@ -21274,7 +21274,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.workbookIndex:1"
       },
-      "fingerprint": "b7eac7760b5fc084d4286613977cfb2a43658a04287e1ebfe99ca577c3ec5ff5",
+      "fingerprint": "0bebd0ed635e22efe63ff4c9c44ef1d0b709cd9f70590b1872ad35453d5cfd49",
       "check": "table-ops.rename.applied",
       "adapter": "core",
       "state": "active",
@@ -21287,7 +21287,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/resolve.ts#resolveTable:store.workbookIndex:1"
       },
-      "fingerprint": "2c827a8b76d87ea0770fe5023eff92c2d4d15957bb63f88d301d8ecdfa71725c",
+      "fingerprint": "e4edfe629d6d8bd2e639fb3f2648f1d54b53f14d8fa2a90f2ccc392d81e8166b",
       "check": "table-ops.rename.applied",
       "adapter": "core",
       "state": "active",
@@ -21352,7 +21352,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.workbookIndex:1"
       },
-      "fingerprint": "c0e26d36f675bcb2ac607f3c5245b85e7ff0129856b13bd06f8e53a10e54bd2a",
+      "fingerprint": "048a699a4c8d20539484ad6a0d708735422dbb032775ef8b4e8e1c71fd0a83f0",
       "check": "table-ops.rename.table-formula",
       "adapter": "core",
       "state": "active",
@@ -21365,7 +21365,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.workbookIndex:1"
       },
-      "fingerprint": "b7eac7760b5fc084d4286613977cfb2a43658a04287e1ebfe99ca577c3ec5ff5",
+      "fingerprint": "0bebd0ed635e22efe63ff4c9c44ef1d0b709cd9f70590b1872ad35453d5cfd49",
       "check": "table-ops.rename.table-formula",
       "adapter": "core",
       "state": "active",
@@ -21378,7 +21378,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/resolve.ts#resolveTable:store.workbookIndex:1"
       },
-      "fingerprint": "2c827a8b76d87ea0770fe5023eff92c2d4d15957bb63f88d301d8ecdfa71725c",
+      "fingerprint": "e4edfe629d6d8bd2e639fb3f2648f1d54b53f14d8fa2a90f2ccc392d81e8166b",
       "check": "table-ops.rename.table-formula",
       "adapter": "core",
       "state": "active",
@@ -21417,7 +21417,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.workbookIndex:1"
       },
-      "fingerprint": "c0e26d36f675bcb2ac607f3c5245b85e7ff0129856b13bd06f8e53a10e54bd2a",
+      "fingerprint": "048a699a4c8d20539484ad6a0d708735422dbb032775ef8b4e8e1c71fd0a83f0",
       "check": "table-ops.rename.cell-formula",
       "adapter": "core",
       "state": "active",
@@ -21430,7 +21430,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.workbookIndex:1"
       },
-      "fingerprint": "b7eac7760b5fc084d4286613977cfb2a43658a04287e1ebfe99ca577c3ec5ff5",
+      "fingerprint": "0bebd0ed635e22efe63ff4c9c44ef1d0b709cd9f70590b1872ad35453d5cfd49",
       "check": "table-ops.rename.cell-formula",
       "adapter": "core",
       "state": "active",
@@ -21443,7 +21443,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/resolve.ts#resolveTable:store.workbookIndex:1"
       },
-      "fingerprint": "2c827a8b76d87ea0770fe5023eff92c2d4d15957bb63f88d301d8ecdfa71725c",
+      "fingerprint": "e4edfe629d6d8bd2e639fb3f2648f1d54b53f14d8fa2a90f2ccc392d81e8166b",
       "check": "table-ops.rename.cell-formula",
       "adapter": "core",
       "state": "active",
@@ -21495,7 +21495,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.workbookIndex:1"
       },
-      "fingerprint": "c0e26d36f675bcb2ac607f3c5245b85e7ff0129856b13bd06f8e53a10e54bd2a",
+      "fingerprint": "048a699a4c8d20539484ad6a0d708735422dbb032775ef8b4e8e1c71fd0a83f0",
       "check": "table-ops.rename.unknown-table",
       "adapter": "core",
       "state": "active",
@@ -21508,7 +21508,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.workbookIndex:1"
       },
-      "fingerprint": "b7eac7760b5fc084d4286613977cfb2a43658a04287e1ebfe99ca577c3ec5ff5",
+      "fingerprint": "0bebd0ed635e22efe63ff4c9c44ef1d0b709cd9f70590b1872ad35453d5cfd49",
       "check": "table-ops.rename.unknown-table",
       "adapter": "core",
       "state": "active",
@@ -21521,7 +21521,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/resolve.ts#resolveTable:store.workbookIndex:1"
       },
-      "fingerprint": "2c827a8b76d87ea0770fe5023eff92c2d4d15957bb63f88d301d8ecdfa71725c",
+      "fingerprint": "e4edfe629d6d8bd2e639fb3f2648f1d54b53f14d8fa2a90f2ccc392d81e8166b",
       "check": "table-ops.rename.unknown-table",
       "adapter": "core",
       "state": "active",
@@ -21534,7 +21534,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.workbookIndex:1"
       },
-      "fingerprint": "c0e26d36f675bcb2ac607f3c5245b85e7ff0129856b13bd06f8e53a10e54bd2a",
+      "fingerprint": "048a699a4c8d20539484ad6a0d708735422dbb032775ef8b4e8e1c71fd0a83f0",
       "check": "table-ops.append.applied",
       "adapter": "core",
       "state": "active",
@@ -21547,7 +21547,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.workbookIndex:1"
       },
-      "fingerprint": "b7eac7760b5fc084d4286613977cfb2a43658a04287e1ebfe99ca577c3ec5ff5",
+      "fingerprint": "0bebd0ed635e22efe63ff4c9c44ef1d0b709cd9f70590b1872ad35453d5cfd49",
       "check": "table-ops.append.applied",
       "adapter": "core",
       "state": "active",
@@ -21560,7 +21560,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/resolve.ts#resolveTable:store.workbookIndex:1"
       },
-      "fingerprint": "2c827a8b76d87ea0770fe5023eff92c2d4d15957bb63f88d301d8ecdfa71725c",
+      "fingerprint": "e4edfe629d6d8bd2e639fb3f2648f1d54b53f14d8fa2a90f2ccc392d81e8166b",
       "check": "table-ops.append.applied",
       "adapter": "core",
       "state": "active",
@@ -21625,7 +21625,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.workbookIndex:1"
       },
-      "fingerprint": "c0e26d36f675bcb2ac607f3c5245b85e7ff0129856b13bd06f8e53a10e54bd2a",
+      "fingerprint": "048a699a4c8d20539484ad6a0d708735422dbb032775ef8b4e8e1c71fd0a83f0",
       "check": "table-ops.append.occupied",
       "adapter": "core",
       "state": "active",
@@ -21638,7 +21638,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.workbookIndex:1"
       },
-      "fingerprint": "b7eac7760b5fc084d4286613977cfb2a43658a04287e1ebfe99ca577c3ec5ff5",
+      "fingerprint": "0bebd0ed635e22efe63ff4c9c44ef1d0b709cd9f70590b1872ad35453d5cfd49",
       "check": "table-ops.append.occupied",
       "adapter": "core",
       "state": "active",
@@ -21651,7 +21651,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/resolve.ts#resolveTable:store.workbookIndex:1"
       },
-      "fingerprint": "2c827a8b76d87ea0770fe5023eff92c2d4d15957bb63f88d301d8ecdfa71725c",
+      "fingerprint": "e4edfe629d6d8bd2e639fb3f2648f1d54b53f14d8fa2a90f2ccc392d81e8166b",
       "check": "table-ops.append.occupied",
       "adapter": "core",
       "state": "active",
@@ -21716,7 +21716,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.workbookIndex:1"
       },
-      "fingerprint": "c0e26d36f675bcb2ac607f3c5245b85e7ff0129856b13bd06f8e53a10e54bd2a",
+      "fingerprint": "048a699a4c8d20539484ad6a0d708735422dbb032775ef8b4e8e1c71fd0a83f0",
       "check": "table-ops.resize.applied",
       "adapter": "core",
       "state": "active",
@@ -21729,7 +21729,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.workbookIndex:1"
       },
-      "fingerprint": "b7eac7760b5fc084d4286613977cfb2a43658a04287e1ebfe99ca577c3ec5ff5",
+      "fingerprint": "0bebd0ed635e22efe63ff4c9c44ef1d0b709cd9f70590b1872ad35453d5cfd49",
       "check": "table-ops.resize.applied",
       "adapter": "core",
       "state": "active",
@@ -21742,7 +21742,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/resolve.ts#resolveTable:store.workbookIndex:1"
       },
-      "fingerprint": "2c827a8b76d87ea0770fe5023eff92c2d4d15957bb63f88d301d8ecdfa71725c",
+      "fingerprint": "e4edfe629d6d8bd2e639fb3f2648f1d54b53f14d8fa2a90f2ccc392d81e8166b",
       "check": "table-ops.resize.applied",
       "adapter": "core",
       "state": "active",
@@ -21794,7 +21794,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.workbookIndex:1"
       },
-      "fingerprint": "c0e26d36f675bcb2ac607f3c5245b85e7ff0129856b13bd06f8e53a10e54bd2a",
+      "fingerprint": "048a699a4c8d20539484ad6a0d708735422dbb032775ef8b4e8e1c71fd0a83f0",
       "check": "table-ops.resize.totals-row",
       "adapter": "core",
       "state": "active",
@@ -21807,7 +21807,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.workbookIndex:1"
       },
-      "fingerprint": "b7eac7760b5fc084d4286613977cfb2a43658a04287e1ebfe99ca577c3ec5ff5",
+      "fingerprint": "0bebd0ed635e22efe63ff4c9c44ef1d0b709cd9f70590b1872ad35453d5cfd49",
       "check": "table-ops.resize.totals-row",
       "adapter": "core",
       "state": "active",
@@ -21820,7 +21820,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/resolve.ts#resolveTable:store.workbookIndex:1"
       },
-      "fingerprint": "2c827a8b76d87ea0770fe5023eff92c2d4d15957bb63f88d301d8ecdfa71725c",
+      "fingerprint": "e4edfe629d6d8bd2e639fb3f2648f1d54b53f14d8fa2a90f2ccc392d81e8166b",
       "check": "table-ops.resize.totals-row",
       "adapter": "core",
       "state": "active",
@@ -21833,7 +21833,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.workbookIndex:1"
       },
-      "fingerprint": "c0e26d36f675bcb2ac607f3c5245b85e7ff0129856b13bd06f8e53a10e54bd2a",
+      "fingerprint": "048a699a4c8d20539484ad6a0d708735422dbb032775ef8b4e8e1c71fd0a83f0",
       "check": "table-ops.rename-column.applied",
       "adapter": "core",
       "state": "active",
@@ -21846,7 +21846,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.workbookIndex:1"
       },
-      "fingerprint": "b7eac7760b5fc084d4286613977cfb2a43658a04287e1ebfe99ca577c3ec5ff5",
+      "fingerprint": "0bebd0ed635e22efe63ff4c9c44ef1d0b709cd9f70590b1872ad35453d5cfd49",
       "check": "table-ops.rename-column.applied",
       "adapter": "core",
       "state": "active",
@@ -21859,7 +21859,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/resolve.ts#resolveTable:store.workbookIndex:1"
       },
-      "fingerprint": "2c827a8b76d87ea0770fe5023eff92c2d4d15957bb63f88d301d8ecdfa71725c",
+      "fingerprint": "e4edfe629d6d8bd2e639fb3f2648f1d54b53f14d8fa2a90f2ccc392d81e8166b",
       "check": "table-ops.rename-column.applied",
       "adapter": "core",
       "state": "active",
@@ -21898,7 +21898,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.workbookIndex:1"
       },
-      "fingerprint": "c0e26d36f675bcb2ac607f3c5245b85e7ff0129856b13bd06f8e53a10e54bd2a",
+      "fingerprint": "048a699a4c8d20539484ad6a0d708735422dbb032775ef8b4e8e1c71fd0a83f0",
       "check": "table-ops.rename-column.formula",
       "adapter": "core",
       "state": "active",
@@ -21911,7 +21911,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.workbookIndex:1"
       },
-      "fingerprint": "b7eac7760b5fc084d4286613977cfb2a43658a04287e1ebfe99ca577c3ec5ff5",
+      "fingerprint": "0bebd0ed635e22efe63ff4c9c44ef1d0b709cd9f70590b1872ad35453d5cfd49",
       "check": "table-ops.rename-column.formula",
       "adapter": "core",
       "state": "active",
@@ -21924,7 +21924,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/resolve.ts#resolveTable:store.workbookIndex:1"
       },
-      "fingerprint": "2c827a8b76d87ea0770fe5023eff92c2d4d15957bb63f88d301d8ecdfa71725c",
+      "fingerprint": "e4edfe629d6d8bd2e639fb3f2648f1d54b53f14d8fa2a90f2ccc392d81e8166b",
       "check": "table-ops.rename-column.formula",
       "adapter": "core",
       "state": "active",
@@ -21976,7 +21976,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.workbookIndex:1"
       },
-      "fingerprint": "c0e26d36f675bcb2ac607f3c5245b85e7ff0129856b13bd06f8e53a10e54bd2a",
+      "fingerprint": "048a699a4c8d20539484ad6a0d708735422dbb032775ef8b4e8e1c71fd0a83f0",
       "check": "table-ops.convert.table-formula",
       "adapter": "core",
       "state": "active",
@@ -21989,7 +21989,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.workbookIndex:1"
       },
-      "fingerprint": "b7eac7760b5fc084d4286613977cfb2a43658a04287e1ebfe99ca577c3ec5ff5",
+      "fingerprint": "0bebd0ed635e22efe63ff4c9c44ef1d0b709cd9f70590b1872ad35453d5cfd49",
       "check": "table-ops.convert.table-formula",
       "adapter": "core",
       "state": "active",
@@ -22002,7 +22002,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/resolve.ts#resolveTable:store.workbookIndex:1"
       },
-      "fingerprint": "2c827a8b76d87ea0770fe5023eff92c2d4d15957bb63f88d301d8ecdfa71725c",
+      "fingerprint": "e4edfe629d6d8bd2e639fb3f2648f1d54b53f14d8fa2a90f2ccc392d81e8166b",
       "check": "table-ops.convert.table-formula",
       "adapter": "core",
       "state": "active",
@@ -22028,7 +22028,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.workbookIndex:1"
       },
-      "fingerprint": "c0e26d36f675bcb2ac607f3c5245b85e7ff0129856b13bd06f8e53a10e54bd2a",
+      "fingerprint": "048a699a4c8d20539484ad6a0d708735422dbb032775ef8b4e8e1c71fd0a83f0",
       "check": "table-ops.convert.applied",
       "adapter": "core",
       "state": "active",
@@ -22041,7 +22041,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.workbookIndex:1"
       },
-      "fingerprint": "b7eac7760b5fc084d4286613977cfb2a43658a04287e1ebfe99ca577c3ec5ff5",
+      "fingerprint": "0bebd0ed635e22efe63ff4c9c44ef1d0b709cd9f70590b1872ad35453d5cfd49",
       "check": "table-ops.convert.applied",
       "adapter": "core",
       "state": "active",
@@ -22054,7 +22054,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/resolve.ts#resolveTable:store.workbookIndex:1"
       },
-      "fingerprint": "2c827a8b76d87ea0770fe5023eff92c2d4d15957bb63f88d301d8ecdfa71725c",
+      "fingerprint": "e4edfe629d6d8bd2e639fb3f2648f1d54b53f14d8fa2a90f2ccc392d81e8166b",
       "check": "table-ops.convert.applied",
       "adapter": "core",
       "state": "active",
@@ -22093,7 +22093,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.workbookIndex:1"
       },
-      "fingerprint": "c0e26d36f675bcb2ac607f3c5245b85e7ff0129856b13bd06f8e53a10e54bd2a",
+      "fingerprint": "048a699a4c8d20539484ad6a0d708735422dbb032775ef8b4e8e1c71fd0a83f0",
       "check": "table-ops.delete.unconfirmed",
       "adapter": "core",
       "state": "active",
@@ -22106,7 +22106,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.workbookIndex:1"
       },
-      "fingerprint": "b7eac7760b5fc084d4286613977cfb2a43658a04287e1ebfe99ca577c3ec5ff5",
+      "fingerprint": "0bebd0ed635e22efe63ff4c9c44ef1d0b709cd9f70590b1872ad35453d5cfd49",
       "check": "table-ops.delete.unconfirmed",
       "adapter": "core",
       "state": "active",
@@ -22119,7 +22119,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/resolve.ts#resolveTable:store.workbookIndex:1"
       },
-      "fingerprint": "2c827a8b76d87ea0770fe5023eff92c2d4d15957bb63f88d301d8ecdfa71725c",
+      "fingerprint": "e4edfe629d6d8bd2e639fb3f2648f1d54b53f14d8fa2a90f2ccc392d81e8166b",
       "check": "table-ops.delete.unconfirmed",
       "adapter": "core",
       "state": "active",
@@ -22132,7 +22132,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.workbookIndex:1"
       },
-      "fingerprint": "c0e26d36f675bcb2ac607f3c5245b85e7ff0129856b13bd06f8e53a10e54bd2a",
+      "fingerprint": "048a699a4c8d20539484ad6a0d708735422dbb032775ef8b4e8e1c71fd0a83f0",
       "check": "table-ops.delete.applied",
       "adapter": "core",
       "state": "active",
@@ -22145,7 +22145,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.workbookIndex:1"
       },
-      "fingerprint": "b7eac7760b5fc084d4286613977cfb2a43658a04287e1ebfe99ca577c3ec5ff5",
+      "fingerprint": "0bebd0ed635e22efe63ff4c9c44ef1d0b709cd9f70590b1872ad35453d5cfd49",
       "check": "table-ops.delete.applied",
       "adapter": "core",
       "state": "active",
@@ -22158,7 +22158,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/resolve.ts#resolveTable:store.workbookIndex:1"
       },
-      "fingerprint": "2c827a8b76d87ea0770fe5023eff92c2d4d15957bb63f88d301d8ecdfa71725c",
+      "fingerprint": "e4edfe629d6d8bd2e639fb3f2648f1d54b53f14d8fa2a90f2ccc392d81e8166b",
       "check": "table-ops.delete.applied",
       "adapter": "core",
       "state": "active",
@@ -22301,7 +22301,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/document-store.ts#WorkbookDocumentStore.#stage:store.touchedPartViolation:1"
       },
-      "fingerprint": "8d210c4717fcf244bc7338fd1937bf709a7debc8e7d42c652a832bfaa3697652",
+      "fingerprint": "5aa4b968d18f0a68284e0b6a3dfef213775361fd21ffb9fe4733f2ac876c0def",
       "check": "table-ops.stage.record-edit",
       "adapter": "core",
       "state": "active",
@@ -22314,7 +22314,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/document-store.ts#WorkbookDocumentStore.#stage:store.touchedPartViolation:1"
       },
-      "fingerprint": "8d210c4717fcf244bc7338fd1937bf709a7debc8e7d42c652a832bfaa3697652",
+      "fingerprint": "5aa4b968d18f0a68284e0b6a3dfef213775361fd21ffb9fe4733f2ac876c0def",
       "check": "table-ops.stage.header-edit",
       "adapter": "core",
       "state": "active",
@@ -22366,7 +22366,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/document-store.ts#WorkbookDocumentStore.#stage:store.touchedPartViolation:1"
       },
-      "fingerprint": "8d210c4717fcf244bc7338fd1937bf709a7debc8e7d42c652a832bfaa3697652",
+      "fingerprint": "5aa4b968d18f0a68284e0b6a3dfef213775361fd21ffb9fe4733f2ac876c0def",
       "check": "table-ops.stage.header-same",
       "adapter": "core",
       "state": "active",
@@ -22418,7 +22418,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/document-store.ts#WorkbookDocumentStore.#stage:store.touchedPartViolation:1"
       },
-      "fingerprint": "8d210c4717fcf244bc7338fd1937bf709a7debc8e7d42c652a832bfaa3697652",
+      "fingerprint": "5aa4b968d18f0a68284e0b6a3dfef213775361fd21ffb9fe4733f2ac876c0def",
       "check": "table-ops.stage.number-header-general",
       "adapter": "core",
       "state": "active",
@@ -22483,7 +22483,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/document-store.ts#WorkbookDocumentStore.#stage:store.touchedPartViolation:1"
       },
-      "fingerprint": "8d210c4717fcf244bc7338fd1937bf709a7debc8e7d42c652a832bfaa3697652",
+      "fingerprint": "5aa4b968d18f0a68284e0b6a3dfef213775361fd21ffb9fe4733f2ac876c0def",
       "check": "table-ops.stage.number-header-date",
       "adapter": "core",
       "state": "active",
@@ -22548,7 +22548,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/document-store.ts#WorkbookDocumentStore.#stage:store.touchedPartViolation:1"
       },
-      "fingerprint": "8d210c4717fcf244bc7338fd1937bf709a7debc8e7d42c652a832bfaa3697652",
+      "fingerprint": "5aa4b968d18f0a68284e0b6a3dfef213775361fd21ffb9fe4733f2ac876c0def",
       "check": "table-ops.stage.number-header-changed",
       "adapter": "core",
       "state": "active",
@@ -22756,7 +22756,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.sheetIndex:2"
       },
-      "fingerprint": "54e09d6e7f51606ffb6eb2dc66ee2e740ab04d630d7083df697a3b2eb8e0e80d",
+      "fingerprint": "cb062263e313122c403f98cfbf112b63a0cfb8dd911fbe91810771c5e4f902bb",
       "check": "table-ops.list.rename-clean",
       "adapter": "core",
       "state": "active",
@@ -22769,7 +22769,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.sheetIndex:1"
       },
-      "fingerprint": "95a2f49831ec49cc45af51acb95ffc1b58a0700367b47d3e503c2220ba4a7790",
+      "fingerprint": "83488362b4548fdb3635458e9d6c7c93fcb44d7ebf8407d8459ba54d82fedeb1",
       "check": "table-ops.list.rename-clean",
       "adapter": "core",
       "state": "active",
@@ -22795,7 +22795,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.sheetIndex:2"
       },
-      "fingerprint": "54e09d6e7f51606ffb6eb2dc66ee2e740ab04d630d7083df697a3b2eb8e0e80d",
+      "fingerprint": "cb062263e313122c403f98cfbf112b63a0cfb8dd911fbe91810771c5e4f902bb",
       "check": "table-ops.list.rename-problem",
       "adapter": "core",
       "state": "active",
@@ -22808,7 +22808,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.sheetIndex:1"
       },
-      "fingerprint": "95a2f49831ec49cc45af51acb95ffc1b58a0700367b47d3e503c2220ba4a7790",
+      "fingerprint": "83488362b4548fdb3635458e9d6c7c93fcb44d7ebf8407d8459ba54d82fedeb1",
       "check": "table-ops.list.rename-problem",
       "adapter": "core",
       "state": "active",
@@ -22834,7 +22834,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.sheetIndex:2"
       },
-      "fingerprint": "54e09d6e7f51606ffb6eb2dc66ee2e740ab04d630d7083df697a3b2eb8e0e80d",
+      "fingerprint": "cb062263e313122c403f98cfbf112b63a0cfb8dd911fbe91810771c5e4f902bb",
       "check": "table-ops.list.rename-problem-elsewhere",
       "adapter": "core",
       "state": "active",
@@ -22847,7 +22847,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.sheetIndex:1"
       },
-      "fingerprint": "95a2f49831ec49cc45af51acb95ffc1b58a0700367b47d3e503c2220ba4a7790",
+      "fingerprint": "83488362b4548fdb3635458e9d6c7c93fcb44d7ebf8407d8459ba54d82fedeb1",
       "check": "table-ops.list.rename-problem-elsewhere",
       "adapter": "core",
       "state": "active",
@@ -22873,7 +22873,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.sheetIndex:1"
       },
-      "fingerprint": "5f719c8bd131a627e81011bbef957112b7dbaab642e380bb06ee379d61b62588",
+      "fingerprint": "71c46c92e5889e95e2e0d3c79c845f00da1c82b90107b2aea6e145b44e235d5b",
       "check": "table-ops.list.create-clean",
       "adapter": "core",
       "state": "active",
@@ -22886,7 +22886,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#createTable:store.sheetIndex:1"
       },
-      "fingerprint": "41fc065ee35d40ba11e5ac5584a5fa03f24e749421f530185cf7fb9b7d106a47",
+      "fingerprint": "55539dff3b4b54304ae5e004e19471cf8cce6992c47e178094e7693c17cd875d",
       "check": "table-ops.list.create-clean",
       "adapter": "core",
       "state": "active",
@@ -22899,7 +22899,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.sheetIndex:1"
       },
-      "fingerprint": "95a2f49831ec49cc45af51acb95ffc1b58a0700367b47d3e503c2220ba4a7790",
+      "fingerprint": "83488362b4548fdb3635458e9d6c7c93fcb44d7ebf8407d8459ba54d82fedeb1",
       "check": "table-ops.list.create-clean",
       "adapter": "core",
       "state": "active",
@@ -22925,7 +22925,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.sheetIndex:1"
       },
-      "fingerprint": "5f719c8bd131a627e81011bbef957112b7dbaab642e380bb06ee379d61b62588",
+      "fingerprint": "71c46c92e5889e95e2e0d3c79c845f00da1c82b90107b2aea6e145b44e235d5b",
       "check": "table-ops.list.create-problem",
       "adapter": "core",
       "state": "active",
@@ -22938,7 +22938,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#createTable:store.sheetIndex:1"
       },
-      "fingerprint": "41fc065ee35d40ba11e5ac5584a5fa03f24e749421f530185cf7fb9b7d106a47",
+      "fingerprint": "55539dff3b4b54304ae5e004e19471cf8cce6992c47e178094e7693c17cd875d",
       "check": "table-ops.list.create-problem",
       "adapter": "core",
       "state": "active",
@@ -22951,7 +22951,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.sheetIndex:1"
       },
-      "fingerprint": "95a2f49831ec49cc45af51acb95ffc1b58a0700367b47d3e503c2220ba4a7790",
+      "fingerprint": "83488362b4548fdb3635458e9d6c7c93fcb44d7ebf8407d8459ba54d82fedeb1",
       "check": "table-ops.list.create-problem",
       "adapter": "core",
       "state": "active",
@@ -22977,7 +22977,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.sheetIndex:1"
       },
-      "fingerprint": "5f719c8bd131a627e81011bbef957112b7dbaab642e380bb06ee379d61b62588",
+      "fingerprint": "71c46c92e5889e95e2e0d3c79c845f00da1c82b90107b2aea6e145b44e235d5b",
       "check": "table-ops.list.create-problem-elsewhere",
       "adapter": "core",
       "state": "active",
@@ -22990,7 +22990,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#createTable:store.sheetIndex:1"
       },
-      "fingerprint": "41fc065ee35d40ba11e5ac5584a5fa03f24e749421f530185cf7fb9b7d106a47",
+      "fingerprint": "55539dff3b4b54304ae5e004e19471cf8cce6992c47e178094e7693c17cd875d",
       "check": "table-ops.list.create-problem-elsewhere",
       "adapter": "core",
       "state": "active",
@@ -23003,7 +23003,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.sheetIndex:1"
       },
-      "fingerprint": "95a2f49831ec49cc45af51acb95ffc1b58a0700367b47d3e503c2220ba4a7790",
+      "fingerprint": "83488362b4548fdb3635458e9d6c7c93fcb44d7ebf8407d8459ba54d82fedeb1",
       "check": "table-ops.list.create-problem-elsewhere",
       "adapter": "core",
       "state": "active",
@@ -25694,7 +25694,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.workbookIndex:1"
       },
-      "fingerprint": "c0e26d36f675bcb2ac607f3c5245b85e7ff0129856b13bd06f8e53a10e54bd2a",
+      "fingerprint": "048a699a4c8d20539484ad6a0d708735422dbb032775ef8b4e8e1c71fd0a83f0",
       "check": "table-ops.workbook.sheets-wrapped",
       "adapter": "core",
       "state": "active",
@@ -25707,7 +25707,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.workbookIndex:1"
       },
-      "fingerprint": "b7eac7760b5fc084d4286613977cfb2a43658a04287e1ebfe99ca577c3ec5ff5",
+      "fingerprint": "0bebd0ed635e22efe63ff4c9c44ef1d0b709cd9f70590b1872ad35453d5cfd49",
       "check": "table-ops.workbook.sheets-wrapped",
       "adapter": "core",
       "state": "active",
@@ -25733,7 +25733,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.workbookIndex:1"
       },
-      "fingerprint": "c0e26d36f675bcb2ac607f3c5245b85e7ff0129856b13bd06f8e53a10e54bd2a",
+      "fingerprint": "048a699a4c8d20539484ad6a0d708735422dbb032775ef8b4e8e1c71fd0a83f0",
       "check": "table-ops.workbook.sheets-plain",
       "adapter": "core",
       "state": "active",
@@ -25746,7 +25746,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyTableOp:store.workbookIndex:1"
       },
-      "fingerprint": "b7eac7760b5fc084d4286613977cfb2a43658a04287e1ebfe99ca577c3ec5ff5",
+      "fingerprint": "0bebd0ed635e22efe63ff4c9c44ef1d0b709cd9f70590b1872ad35453d5cfd49",
       "check": "table-ops.workbook.sheets-plain",
       "adapter": "core",
       "state": "active",
@@ -25759,7 +25759,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.workbookIndex:2"
       },
-      "fingerprint": "9521887f68f3d282c5d3fe2668d0ff1439e11efbcec1962133bfe9f0e492cdbc",
+      "fingerprint": "68cc4f263a13039b426a0ba56b89b7c5fe8d8709a5c4928baa89efaf0b4a0e6f",
       "check": "table-ops.create.unknown-sheet",
       "adapter": "core",
       "state": "active",
@@ -25772,7 +25772,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#createTable:store.workbookIndex:1"
       },
-      "fingerprint": "8b23e7ec912b1de264ed349d6347b249985254e6a8b76aa0d30a97ce33bc8d1a",
+      "fingerprint": "9e2033440295b955b00f2a9145fee2fdb7c0f027fc64d1b01ddf752ba4adfa3e",
       "check": "table-ops.create.unknown-sheet",
       "adapter": "core",
       "state": "active",
@@ -25785,7 +25785,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#applyOne:store.workbookIndex:2"
       },
-      "fingerprint": "9521887f68f3d282c5d3fe2668d0ff1439e11efbcec1962133bfe9f0e492cdbc",
+      "fingerprint": "68cc4f263a13039b426a0ba56b89b7c5fe8d8709a5c4928baa89efaf0b4a0e6f",
       "check": "table-ops.create.known-sheet",
       "adapter": "core",
       "state": "active",
@@ -25798,7 +25798,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/table-edit/apply.ts#createTable:store.workbookIndex:1"
       },
-      "fingerprint": "8b23e7ec912b1de264ed349d6347b249985254e6a8b76aa0d30a97ce33bc8d1a",
+      "fingerprint": "9e2033440295b955b00f2a9145fee2fdb7c0f027fc64d1b01ddf752ba4adfa3e",
       "check": "table-ops.create.known-sheet",
       "adapter": "core",
       "state": "active",
@@ -30797,6 +30797,1761 @@
       "inputDigest": "ee47c4753664b1bbd497662889dd8b1f775ca093a2239138f685c0fdb2407822",
       "expected": "v-db031658ab9af9117501f98f49c94b4140e014c6",
       "actual": "v-db031658ab9af9117501f98f49c94b4140e014c6"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#sheetBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "1ec5112703b65e0228e3a73a0a5a6f14d328d5587e5956dc7c3273bf1ec46bd5",
+      "check": "table-ops.filter.set",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3770f9502df89c6825487e3b589e97ce621553c002e7a85f52ab7812ba641de6",
+      "expected": "v-bc74b34eac210a6e38a1755ac1512f51f2289e4e",
+      "actual": "v-bc74b34eac210a6e38a1755ac1512f51f2289e4e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.sheetIndex:1"
+      },
+      "fingerprint": "54e9eaad39c43bf0820df8acd778fc58071db1214459798b215279857af0345f",
+      "check": "table-ops.filter.set",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3770f9502df89c6825487e3b589e97ce621553c002e7a85f52ab7812ba641de6",
+      "expected": "v-bc74b34eac210a6e38a1755ac1512f51f2289e4e",
+      "actual": "v-bc74b34eac210a6e38a1755ac1512f51f2289e4e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.sheetIndex:2"
+      },
+      "fingerprint": "67d514d49d76fc469f7da8b1e1779a9e9f77800ef8e819ff36a670e081f1cc9c",
+      "check": "table-ops.filter.set",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3770f9502df89c6825487e3b589e97ce621553c002e7a85f52ab7812ba641de6",
+      "expected": "v-bc74b34eac210a6e38a1755ac1512f51f2289e4e",
+      "actual": "v-bc74b34eac210a6e38a1755ac1512f51f2289e4e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.workbookIndex:1"
+      },
+      "fingerprint": "63ca83673ce560f3c9b4a3f2185d42ed8f82a2bd84161ae81c99924f08d2c9dd",
+      "check": "table-ops.filter.set",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3770f9502df89c6825487e3b589e97ce621553c002e7a85f52ab7812ba641de6",
+      "expected": "v-bc74b34eac210a6e38a1755ac1512f51f2289e4e",
+      "actual": "v-bc74b34eac210a6e38a1755ac1512f51f2289e4e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#visibilityChanges:store.workbookIndex:1"
+      },
+      "fingerprint": "3fd7b9b9155e6623f530fd04c9a4adc01df861cd3c859e715bc46b1d164005fd",
+      "check": "table-ops.filter.set",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3770f9502df89c6825487e3b589e97ce621553c002e7a85f52ab7812ba641de6",
+      "expected": "v-bc74b34eac210a6e38a1755ac1512f51f2289e4e",
+      "actual": "v-bc74b34eac210a6e38a1755ac1512f51f2289e4e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.sheetIndex:1"
+      },
+      "fingerprint": "bec11918162192e89d6b3a214d276d0ba2db51d3005804f14c8b81d7da209664",
+      "check": "table-ops.filter.set",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3770f9502df89c6825487e3b589e97ce621553c002e7a85f52ab7812ba641de6",
+      "expected": "v-bc74b34eac210a6e38a1755ac1512f51f2289e4e",
+      "actual": "v-bc74b34eac210a6e38a1755ac1512f51f2289e4e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.workbookIndex:1"
+      },
+      "fingerprint": "9b2642f8391b4db3dd6ff535fe00501107e7a8ee749f8526b32d13c71f60447b",
+      "check": "table-ops.filter.set",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3770f9502df89c6825487e3b589e97ce621553c002e7a85f52ab7812ba641de6",
+      "expected": "v-bc74b34eac210a6e38a1755ac1512f51f2289e4e",
+      "actual": "v-bc74b34eac210a6e38a1755ac1512f51f2289e4e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.sheetIndex:2"
+      },
+      "fingerprint": "6ace366b938769de8fab63054d7dabb8282842dc55d3accec6856109575537d9",
+      "check": "table-ops.filter.set",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3770f9502df89c6825487e3b589e97ce621553c002e7a85f52ab7812ba641de6",
+      "expected": "v-bc74b34eac210a6e38a1755ac1512f51f2289e4e",
+      "actual": "v-bc74b34eac210a6e38a1755ac1512f51f2289e4e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#tableRowVisibility:store.sheetIndex:1"
+      },
+      "fingerprint": "1b1e8a6194e8a9c8598a69c1e6e298019bd7586d1d4a1b4398ab8a8c443b5f6b",
+      "check": "table-ops.filter.set",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3770f9502df89c6825487e3b589e97ce621553c002e7a85f52ab7812ba641de6",
+      "expected": "v-bc74b34eac210a6e38a1755ac1512f51f2289e4e",
+      "actual": "v-bc74b34eac210a6e38a1755ac1512f51f2289e4e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#tableRowVisibility:store.workbookIndex:1"
+      },
+      "fingerprint": "a4495e7990be1fd05229e3171959deafe1656a7aaa9a1e6097a12270ba9fd736",
+      "check": "table-ops.filter.set",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3770f9502df89c6825487e3b589e97ce621553c002e7a85f52ab7812ba641de6",
+      "expected": "v-bc74b34eac210a6e38a1755ac1512f51f2289e4e",
+      "actual": "v-bc74b34eac210a6e38a1755ac1512f51f2289e4e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#sheetBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "1ec5112703b65e0228e3a73a0a5a6f14d328d5587e5956dc7c3273bf1ec46bd5",
+      "check": "table-ops.filter.sparse",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "5a5c4de92f07b96ecfb58225204720f476caf3845a927c7f928e05deb9032887",
+      "expected": "v-4eea18e40053978486a4bc0ae3961a6ce1ec60d0",
+      "actual": "v-4eea18e40053978486a4bc0ae3961a6ce1ec60d0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.sheetIndex:1"
+      },
+      "fingerprint": "54e9eaad39c43bf0820df8acd778fc58071db1214459798b215279857af0345f",
+      "check": "table-ops.filter.sparse",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "5a5c4de92f07b96ecfb58225204720f476caf3845a927c7f928e05deb9032887",
+      "expected": "v-4eea18e40053978486a4bc0ae3961a6ce1ec60d0",
+      "actual": "v-4eea18e40053978486a4bc0ae3961a6ce1ec60d0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.sheetIndex:2"
+      },
+      "fingerprint": "67d514d49d76fc469f7da8b1e1779a9e9f77800ef8e819ff36a670e081f1cc9c",
+      "check": "table-ops.filter.sparse",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "5a5c4de92f07b96ecfb58225204720f476caf3845a927c7f928e05deb9032887",
+      "expected": "v-4eea18e40053978486a4bc0ae3961a6ce1ec60d0",
+      "actual": "v-4eea18e40053978486a4bc0ae3961a6ce1ec60d0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.workbookIndex:1"
+      },
+      "fingerprint": "63ca83673ce560f3c9b4a3f2185d42ed8f82a2bd84161ae81c99924f08d2c9dd",
+      "check": "table-ops.filter.sparse",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "5a5c4de92f07b96ecfb58225204720f476caf3845a927c7f928e05deb9032887",
+      "expected": "v-4eea18e40053978486a4bc0ae3961a6ce1ec60d0",
+      "actual": "v-4eea18e40053978486a4bc0ae3961a6ce1ec60d0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#visibilityChanges:store.workbookIndex:1"
+      },
+      "fingerprint": "3fd7b9b9155e6623f530fd04c9a4adc01df861cd3c859e715bc46b1d164005fd",
+      "check": "table-ops.filter.sparse",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "5a5c4de92f07b96ecfb58225204720f476caf3845a927c7f928e05deb9032887",
+      "expected": "v-4eea18e40053978486a4bc0ae3961a6ce1ec60d0",
+      "actual": "v-4eea18e40053978486a4bc0ae3961a6ce1ec60d0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.sheetIndex:1"
+      },
+      "fingerprint": "bec11918162192e89d6b3a214d276d0ba2db51d3005804f14c8b81d7da209664",
+      "check": "table-ops.filter.sparse",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "5a5c4de92f07b96ecfb58225204720f476caf3845a927c7f928e05deb9032887",
+      "expected": "v-4eea18e40053978486a4bc0ae3961a6ce1ec60d0",
+      "actual": "v-4eea18e40053978486a4bc0ae3961a6ce1ec60d0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.workbookIndex:1"
+      },
+      "fingerprint": "9b2642f8391b4db3dd6ff535fe00501107e7a8ee749f8526b32d13c71f60447b",
+      "check": "table-ops.filter.sparse",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "5a5c4de92f07b96ecfb58225204720f476caf3845a927c7f928e05deb9032887",
+      "expected": "v-4eea18e40053978486a4bc0ae3961a6ce1ec60d0",
+      "actual": "v-4eea18e40053978486a4bc0ae3961a6ce1ec60d0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.sheetIndex:2"
+      },
+      "fingerprint": "6ace366b938769de8fab63054d7dabb8282842dc55d3accec6856109575537d9",
+      "check": "table-ops.filter.sparse",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "5a5c4de92f07b96ecfb58225204720f476caf3845a927c7f928e05deb9032887",
+      "expected": "v-4eea18e40053978486a4bc0ae3961a6ce1ec60d0",
+      "actual": "v-4eea18e40053978486a4bc0ae3961a6ce1ec60d0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#tableRowVisibility:store.sheetIndex:1"
+      },
+      "fingerprint": "1b1e8a6194e8a9c8598a69c1e6e298019bd7586d1d4a1b4398ab8a8c443b5f6b",
+      "check": "table-ops.filter.sparse",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "5a5c4de92f07b96ecfb58225204720f476caf3845a927c7f928e05deb9032887",
+      "expected": "v-4eea18e40053978486a4bc0ae3961a6ce1ec60d0",
+      "actual": "v-4eea18e40053978486a4bc0ae3961a6ce1ec60d0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#tableRowVisibility:store.workbookIndex:1"
+      },
+      "fingerprint": "a4495e7990be1fd05229e3171959deafe1656a7aaa9a1e6097a12270ba9fd736",
+      "check": "table-ops.filter.sparse",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "5a5c4de92f07b96ecfb58225204720f476caf3845a927c7f928e05deb9032887",
+      "expected": "v-4eea18e40053978486a4bc0ae3961a6ce1ec60d0",
+      "actual": "v-4eea18e40053978486a4bc0ae3961a6ce1ec60d0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#sheetBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "1ec5112703b65e0228e3a73a0a5a6f14d328d5587e5956dc7c3273bf1ec46bd5",
+      "check": "table-ops.filter.hide-blanks",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "ae30e46623f5b25cb82fc18f7a9d27c1e31a5f31667613d1b246497fa3172b15",
+      "expected": "v-a0e5a3851f84d418ad56302cd86e5a32ef50c0aa",
+      "actual": "v-a0e5a3851f84d418ad56302cd86e5a32ef50c0aa"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.sheetIndex:1"
+      },
+      "fingerprint": "54e9eaad39c43bf0820df8acd778fc58071db1214459798b215279857af0345f",
+      "check": "table-ops.filter.hide-blanks",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "ae30e46623f5b25cb82fc18f7a9d27c1e31a5f31667613d1b246497fa3172b15",
+      "expected": "v-a0e5a3851f84d418ad56302cd86e5a32ef50c0aa",
+      "actual": "v-a0e5a3851f84d418ad56302cd86e5a32ef50c0aa"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.sheetIndex:2"
+      },
+      "fingerprint": "67d514d49d76fc469f7da8b1e1779a9e9f77800ef8e819ff36a670e081f1cc9c",
+      "check": "table-ops.filter.hide-blanks",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "ae30e46623f5b25cb82fc18f7a9d27c1e31a5f31667613d1b246497fa3172b15",
+      "expected": "v-a0e5a3851f84d418ad56302cd86e5a32ef50c0aa",
+      "actual": "v-a0e5a3851f84d418ad56302cd86e5a32ef50c0aa"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.workbookIndex:1"
+      },
+      "fingerprint": "63ca83673ce560f3c9b4a3f2185d42ed8f82a2bd84161ae81c99924f08d2c9dd",
+      "check": "table-ops.filter.hide-blanks",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "ae30e46623f5b25cb82fc18f7a9d27c1e31a5f31667613d1b246497fa3172b15",
+      "expected": "v-a0e5a3851f84d418ad56302cd86e5a32ef50c0aa",
+      "actual": "v-a0e5a3851f84d418ad56302cd86e5a32ef50c0aa"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#visibilityChanges:store.workbookIndex:1"
+      },
+      "fingerprint": "3fd7b9b9155e6623f530fd04c9a4adc01df861cd3c859e715bc46b1d164005fd",
+      "check": "table-ops.filter.hide-blanks",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "ae30e46623f5b25cb82fc18f7a9d27c1e31a5f31667613d1b246497fa3172b15",
+      "expected": "v-a0e5a3851f84d418ad56302cd86e5a32ef50c0aa",
+      "actual": "v-a0e5a3851f84d418ad56302cd86e5a32ef50c0aa"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#sheetBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "1ec5112703b65e0228e3a73a0a5a6f14d328d5587e5956dc7c3273bf1ec46bd5",
+      "check": "table-ops.filter.bounded-output",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "704a035b1659034cd8a6a9604b95865e0b185c49953ce05106bec25406194f06",
+      "expected": "v-a444f58355cb022c3359ed916cc497402b8b69f8",
+      "actual": "v-a444f58355cb022c3359ed916cc497402b8b69f8"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.sheetIndex:1"
+      },
+      "fingerprint": "54e9eaad39c43bf0820df8acd778fc58071db1214459798b215279857af0345f",
+      "check": "table-ops.filter.bounded-output",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "704a035b1659034cd8a6a9604b95865e0b185c49953ce05106bec25406194f06",
+      "expected": "v-a444f58355cb022c3359ed916cc497402b8b69f8",
+      "actual": "v-a444f58355cb022c3359ed916cc497402b8b69f8"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.sheetIndex:2"
+      },
+      "fingerprint": "67d514d49d76fc469f7da8b1e1779a9e9f77800ef8e819ff36a670e081f1cc9c",
+      "check": "table-ops.filter.bounded-output",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "704a035b1659034cd8a6a9604b95865e0b185c49953ce05106bec25406194f06",
+      "expected": "v-a444f58355cb022c3359ed916cc497402b8b69f8",
+      "actual": "v-a444f58355cb022c3359ed916cc497402b8b69f8"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.workbookIndex:1"
+      },
+      "fingerprint": "63ca83673ce560f3c9b4a3f2185d42ed8f82a2bd84161ae81c99924f08d2c9dd",
+      "check": "table-ops.filter.bounded-output",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "704a035b1659034cd8a6a9604b95865e0b185c49953ce05106bec25406194f06",
+      "expected": "v-a444f58355cb022c3359ed916cc497402b8b69f8",
+      "actual": "v-a444f58355cb022c3359ed916cc497402b8b69f8"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#visibilityChanges:store.workbookIndex:1"
+      },
+      "fingerprint": "3fd7b9b9155e6623f530fd04c9a4adc01df861cd3c859e715bc46b1d164005fd",
+      "check": "table-ops.filter.bounded-output",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "704a035b1659034cd8a6a9604b95865e0b185c49953ce05106bec25406194f06",
+      "expected": "v-a444f58355cb022c3359ed916cc497402b8b69f8",
+      "actual": "v-a444f58355cb022c3359ed916cc497402b8b69f8"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#sheetBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "1ec5112703b65e0228e3a73a0a5a6f14d328d5587e5956dc7c3273bf1ec46bd5",
+      "check": "table-ops.filter.clear",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3f20213f88da39ef6c803c5d3ae08db5fe23b6e70ba741baa808073c9625eb2b",
+      "expected": "v-89060c74e3b498689963b5bf2465d6ceb6b1376b",
+      "actual": "v-89060c74e3b498689963b5bf2465d6ceb6b1376b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.sheetIndex:1"
+      },
+      "fingerprint": "54e9eaad39c43bf0820df8acd778fc58071db1214459798b215279857af0345f",
+      "check": "table-ops.filter.clear",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3f20213f88da39ef6c803c5d3ae08db5fe23b6e70ba741baa808073c9625eb2b",
+      "expected": "v-89060c74e3b498689963b5bf2465d6ceb6b1376b",
+      "actual": "v-89060c74e3b498689963b5bf2465d6ceb6b1376b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.sheetIndex:2"
+      },
+      "fingerprint": "67d514d49d76fc469f7da8b1e1779a9e9f77800ef8e819ff36a670e081f1cc9c",
+      "check": "table-ops.filter.clear",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3f20213f88da39ef6c803c5d3ae08db5fe23b6e70ba741baa808073c9625eb2b",
+      "expected": "v-89060c74e3b498689963b5bf2465d6ceb6b1376b",
+      "actual": "v-89060c74e3b498689963b5bf2465d6ceb6b1376b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.workbookIndex:1"
+      },
+      "fingerprint": "63ca83673ce560f3c9b4a3f2185d42ed8f82a2bd84161ae81c99924f08d2c9dd",
+      "check": "table-ops.filter.clear",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3f20213f88da39ef6c803c5d3ae08db5fe23b6e70ba741baa808073c9625eb2b",
+      "expected": "v-89060c74e3b498689963b5bf2465d6ceb6b1376b",
+      "actual": "v-89060c74e3b498689963b5bf2465d6ceb6b1376b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#visibilityChanges:store.workbookIndex:1"
+      },
+      "fingerprint": "3fd7b9b9155e6623f530fd04c9a4adc01df861cd3c859e715bc46b1d164005fd",
+      "check": "table-ops.filter.clear",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3f20213f88da39ef6c803c5d3ae08db5fe23b6e70ba741baa808073c9625eb2b",
+      "expected": "v-89060c74e3b498689963b5bf2465d6ceb6b1376b",
+      "actual": "v-89060c74e3b498689963b5bf2465d6ceb6b1376b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.sheetIndex:1"
+      },
+      "fingerprint": "bec11918162192e89d6b3a214d276d0ba2db51d3005804f14c8b81d7da209664",
+      "check": "table-ops.filter.clear",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3f20213f88da39ef6c803c5d3ae08db5fe23b6e70ba741baa808073c9625eb2b",
+      "expected": "v-89060c74e3b498689963b5bf2465d6ceb6b1376b",
+      "actual": "v-89060c74e3b498689963b5bf2465d6ceb6b1376b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.workbookIndex:1"
+      },
+      "fingerprint": "9b2642f8391b4db3dd6ff535fe00501107e7a8ee749f8526b32d13c71f60447b",
+      "check": "table-ops.filter.clear",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3f20213f88da39ef6c803c5d3ae08db5fe23b6e70ba741baa808073c9625eb2b",
+      "expected": "v-89060c74e3b498689963b5bf2465d6ceb6b1376b",
+      "actual": "v-89060c74e3b498689963b5bf2465d6ceb6b1376b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.sheetIndex:2"
+      },
+      "fingerprint": "6ace366b938769de8fab63054d7dabb8282842dc55d3accec6856109575537d9",
+      "check": "table-ops.filter.clear",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3f20213f88da39ef6c803c5d3ae08db5fe23b6e70ba741baa808073c9625eb2b",
+      "expected": "v-89060c74e3b498689963b5bf2465d6ceb6b1376b",
+      "actual": "v-89060c74e3b498689963b5bf2465d6ceb6b1376b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#tableRowVisibility:store.sheetIndex:1"
+      },
+      "fingerprint": "1b1e8a6194e8a9c8598a69c1e6e298019bd7586d1d4a1b4398ab8a8c443b5f6b",
+      "check": "table-ops.filter.clear",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3f20213f88da39ef6c803c5d3ae08db5fe23b6e70ba741baa808073c9625eb2b",
+      "expected": "v-89060c74e3b498689963b5bf2465d6ceb6b1376b",
+      "actual": "v-89060c74e3b498689963b5bf2465d6ceb6b1376b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#tableRowVisibility:store.workbookIndex:1"
+      },
+      "fingerprint": "a4495e7990be1fd05229e3171959deafe1656a7aaa9a1e6097a12270ba9fd736",
+      "check": "table-ops.filter.clear",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3f20213f88da39ef6c803c5d3ae08db5fe23b6e70ba741baa808073c9625eb2b",
+      "expected": "v-89060c74e3b498689963b5bf2465d6ceb6b1376b",
+      "actual": "v-89060c74e3b498689963b5bf2465d6ceb6b1376b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#sheetBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "1ec5112703b65e0228e3a73a0a5a6f14d328d5587e5956dc7c3273bf1ec46bd5",
+      "check": "table-ops.filter.clear-stored",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "d124750b322d5d86681e9819083e79ee75b80b8f037065e851ba7fdd89acaa7d",
+      "expected": "v-f1c15d6d31494b805e6e03f8def9cd9f2510e8d4",
+      "actual": "v-f1c15d6d31494b805e6e03f8def9cd9f2510e8d4"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.sheetIndex:1"
+      },
+      "fingerprint": "54e9eaad39c43bf0820df8acd778fc58071db1214459798b215279857af0345f",
+      "check": "table-ops.filter.clear-stored",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "d124750b322d5d86681e9819083e79ee75b80b8f037065e851ba7fdd89acaa7d",
+      "expected": "v-f1c15d6d31494b805e6e03f8def9cd9f2510e8d4",
+      "actual": "v-f1c15d6d31494b805e6e03f8def9cd9f2510e8d4"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.sheetIndex:2"
+      },
+      "fingerprint": "67d514d49d76fc469f7da8b1e1779a9e9f77800ef8e819ff36a670e081f1cc9c",
+      "check": "table-ops.filter.clear-stored",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "d124750b322d5d86681e9819083e79ee75b80b8f037065e851ba7fdd89acaa7d",
+      "expected": "v-f1c15d6d31494b805e6e03f8def9cd9f2510e8d4",
+      "actual": "v-f1c15d6d31494b805e6e03f8def9cd9f2510e8d4"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.workbookIndex:1"
+      },
+      "fingerprint": "63ca83673ce560f3c9b4a3f2185d42ed8f82a2bd84161ae81c99924f08d2c9dd",
+      "check": "table-ops.filter.clear-stored",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "d124750b322d5d86681e9819083e79ee75b80b8f037065e851ba7fdd89acaa7d",
+      "expected": "v-f1c15d6d31494b805e6e03f8def9cd9f2510e8d4",
+      "actual": "v-f1c15d6d31494b805e6e03f8def9cd9f2510e8d4"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#visibilityChanges:store.workbookIndex:1"
+      },
+      "fingerprint": "3fd7b9b9155e6623f530fd04c9a4adc01df861cd3c859e715bc46b1d164005fd",
+      "check": "table-ops.filter.clear-stored",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "d124750b322d5d86681e9819083e79ee75b80b8f037065e851ba7fdd89acaa7d",
+      "expected": "v-f1c15d6d31494b805e6e03f8def9cd9f2510e8d4",
+      "actual": "v-f1c15d6d31494b805e6e03f8def9cd9f2510e8d4"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.sheetIndex:1"
+      },
+      "fingerprint": "bec11918162192e89d6b3a214d276d0ba2db51d3005804f14c8b81d7da209664",
+      "check": "table-ops.filter.clear-stored",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "d124750b322d5d86681e9819083e79ee75b80b8f037065e851ba7fdd89acaa7d",
+      "expected": "v-f1c15d6d31494b805e6e03f8def9cd9f2510e8d4",
+      "actual": "v-f1c15d6d31494b805e6e03f8def9cd9f2510e8d4"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.workbookIndex:1"
+      },
+      "fingerprint": "9b2642f8391b4db3dd6ff535fe00501107e7a8ee749f8526b32d13c71f60447b",
+      "check": "table-ops.filter.clear-stored",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "d124750b322d5d86681e9819083e79ee75b80b8f037065e851ba7fdd89acaa7d",
+      "expected": "v-f1c15d6d31494b805e6e03f8def9cd9f2510e8d4",
+      "actual": "v-f1c15d6d31494b805e6e03f8def9cd9f2510e8d4"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.sheetIndex:2"
+      },
+      "fingerprint": "6ace366b938769de8fab63054d7dabb8282842dc55d3accec6856109575537d9",
+      "check": "table-ops.filter.clear-stored",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "d124750b322d5d86681e9819083e79ee75b80b8f037065e851ba7fdd89acaa7d",
+      "expected": "v-f1c15d6d31494b805e6e03f8def9cd9f2510e8d4",
+      "actual": "v-f1c15d6d31494b805e6e03f8def9cd9f2510e8d4"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#tableRowVisibility:store.sheetIndex:1"
+      },
+      "fingerprint": "1b1e8a6194e8a9c8598a69c1e6e298019bd7586d1d4a1b4398ab8a8c443b5f6b",
+      "check": "table-ops.filter.clear-stored",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "d124750b322d5d86681e9819083e79ee75b80b8f037065e851ba7fdd89acaa7d",
+      "expected": "v-f1c15d6d31494b805e6e03f8def9cd9f2510e8d4",
+      "actual": "v-f1c15d6d31494b805e6e03f8def9cd9f2510e8d4"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#tableRowVisibility:store.workbookIndex:1"
+      },
+      "fingerprint": "a4495e7990be1fd05229e3171959deafe1656a7aaa9a1e6097a12270ba9fd736",
+      "check": "table-ops.filter.clear-stored",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "d124750b322d5d86681e9819083e79ee75b80b8f037065e851ba7fdd89acaa7d",
+      "expected": "v-f1c15d6d31494b805e6e03f8def9cd9f2510e8d4",
+      "actual": "v-f1c15d6d31494b805e6e03f8def9cd9f2510e8d4"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#sheetBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "1ec5112703b65e0228e3a73a0a5a6f14d328d5587e5956dc7c3273bf1ec46bd5",
+      "check": "table-ops.filter.reapply",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8ef6a7483f361def3a11ae742f7f945735263fda75d4dce8e6b159b3cdf5399e",
+      "expected": "v-81efc7a3daf151c9079f3710d2504852b847624a",
+      "actual": "v-81efc7a3daf151c9079f3710d2504852b847624a"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.sheetIndex:1"
+      },
+      "fingerprint": "54e9eaad39c43bf0820df8acd778fc58071db1214459798b215279857af0345f",
+      "check": "table-ops.filter.reapply",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8ef6a7483f361def3a11ae742f7f945735263fda75d4dce8e6b159b3cdf5399e",
+      "expected": "v-81efc7a3daf151c9079f3710d2504852b847624a",
+      "actual": "v-81efc7a3daf151c9079f3710d2504852b847624a"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.sheetIndex:2"
+      },
+      "fingerprint": "67d514d49d76fc469f7da8b1e1779a9e9f77800ef8e819ff36a670e081f1cc9c",
+      "check": "table-ops.filter.reapply",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8ef6a7483f361def3a11ae742f7f945735263fda75d4dce8e6b159b3cdf5399e",
+      "expected": "v-81efc7a3daf151c9079f3710d2504852b847624a",
+      "actual": "v-81efc7a3daf151c9079f3710d2504852b847624a"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.workbookIndex:1"
+      },
+      "fingerprint": "63ca83673ce560f3c9b4a3f2185d42ed8f82a2bd84161ae81c99924f08d2c9dd",
+      "check": "table-ops.filter.reapply",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8ef6a7483f361def3a11ae742f7f945735263fda75d4dce8e6b159b3cdf5399e",
+      "expected": "v-81efc7a3daf151c9079f3710d2504852b847624a",
+      "actual": "v-81efc7a3daf151c9079f3710d2504852b847624a"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#visibilityChanges:store.workbookIndex:1"
+      },
+      "fingerprint": "3fd7b9b9155e6623f530fd04c9a4adc01df861cd3c859e715bc46b1d164005fd",
+      "check": "table-ops.filter.reapply",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8ef6a7483f361def3a11ae742f7f945735263fda75d4dce8e6b159b3cdf5399e",
+      "expected": "v-81efc7a3daf151c9079f3710d2504852b847624a",
+      "actual": "v-81efc7a3daf151c9079f3710d2504852b847624a"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.sheetIndex:1"
+      },
+      "fingerprint": "bec11918162192e89d6b3a214d276d0ba2db51d3005804f14c8b81d7da209664",
+      "check": "table-ops.filter.reapply",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8ef6a7483f361def3a11ae742f7f945735263fda75d4dce8e6b159b3cdf5399e",
+      "expected": "v-81efc7a3daf151c9079f3710d2504852b847624a",
+      "actual": "v-81efc7a3daf151c9079f3710d2504852b847624a"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.workbookIndex:1"
+      },
+      "fingerprint": "9b2642f8391b4db3dd6ff535fe00501107e7a8ee749f8526b32d13c71f60447b",
+      "check": "table-ops.filter.reapply",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8ef6a7483f361def3a11ae742f7f945735263fda75d4dce8e6b159b3cdf5399e",
+      "expected": "v-81efc7a3daf151c9079f3710d2504852b847624a",
+      "actual": "v-81efc7a3daf151c9079f3710d2504852b847624a"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.sheetIndex:2"
+      },
+      "fingerprint": "6ace366b938769de8fab63054d7dabb8282842dc55d3accec6856109575537d9",
+      "check": "table-ops.filter.reapply",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8ef6a7483f361def3a11ae742f7f945735263fda75d4dce8e6b159b3cdf5399e",
+      "expected": "v-81efc7a3daf151c9079f3710d2504852b847624a",
+      "actual": "v-81efc7a3daf151c9079f3710d2504852b847624a"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#tableRowVisibility:store.sheetIndex:1"
+      },
+      "fingerprint": "1b1e8a6194e8a9c8598a69c1e6e298019bd7586d1d4a1b4398ab8a8c443b5f6b",
+      "check": "table-ops.filter.reapply",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8ef6a7483f361def3a11ae742f7f945735263fda75d4dce8e6b159b3cdf5399e",
+      "expected": "v-81efc7a3daf151c9079f3710d2504852b847624a",
+      "actual": "v-81efc7a3daf151c9079f3710d2504852b847624a"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#tableRowVisibility:store.workbookIndex:1"
+      },
+      "fingerprint": "a4495e7990be1fd05229e3171959deafe1656a7aaa9a1e6097a12270ba9fd736",
+      "check": "table-ops.filter.reapply",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "8ef6a7483f361def3a11ae742f7f945735263fda75d4dce8e6b159b3cdf5399e",
+      "expected": "v-81efc7a3daf151c9079f3710d2504852b847624a",
+      "actual": "v-81efc7a3daf151c9079f3710d2504852b847624a"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#sheetBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "1ec5112703b65e0228e3a73a0a5a6f14d328d5587e5956dc7c3273bf1ec46bd5",
+      "check": "table-ops.filter.stale",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "06e81e15a72cf44b55d618548f35b2ac9de4cfbb3df44dc4617b6fce7c63dc1a",
+      "expected": "v-d85f91e297fa82d705b661ca0e5f53333321fa4e",
+      "actual": "v-d85f91e297fa82d705b661ca0e5f53333321fa4e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.sheetIndex:1"
+      },
+      "fingerprint": "54e9eaad39c43bf0820df8acd778fc58071db1214459798b215279857af0345f",
+      "check": "table-ops.filter.stale",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "06e81e15a72cf44b55d618548f35b2ac9de4cfbb3df44dc4617b6fce7c63dc1a",
+      "expected": "v-d85f91e297fa82d705b661ca0e5f53333321fa4e",
+      "actual": "v-d85f91e297fa82d705b661ca0e5f53333321fa4e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.sheetIndex:2"
+      },
+      "fingerprint": "67d514d49d76fc469f7da8b1e1779a9e9f77800ef8e819ff36a670e081f1cc9c",
+      "check": "table-ops.filter.stale",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "06e81e15a72cf44b55d618548f35b2ac9de4cfbb3df44dc4617b6fce7c63dc1a",
+      "expected": "v-d85f91e297fa82d705b661ca0e5f53333321fa4e",
+      "actual": "v-d85f91e297fa82d705b661ca0e5f53333321fa4e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.workbookIndex:1"
+      },
+      "fingerprint": "63ca83673ce560f3c9b4a3f2185d42ed8f82a2bd84161ae81c99924f08d2c9dd",
+      "check": "table-ops.filter.stale",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "06e81e15a72cf44b55d618548f35b2ac9de4cfbb3df44dc4617b6fce7c63dc1a",
+      "expected": "v-d85f91e297fa82d705b661ca0e5f53333321fa4e",
+      "actual": "v-d85f91e297fa82d705b661ca0e5f53333321fa4e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#visibilityChanges:store.workbookIndex:1"
+      },
+      "fingerprint": "3fd7b9b9155e6623f530fd04c9a4adc01df861cd3c859e715bc46b1d164005fd",
+      "check": "table-ops.filter.stale",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "06e81e15a72cf44b55d618548f35b2ac9de4cfbb3df44dc4617b6fce7c63dc1a",
+      "expected": "v-d85f91e297fa82d705b661ca0e5f53333321fa4e",
+      "actual": "v-d85f91e297fa82d705b661ca0e5f53333321fa4e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#sheetBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "1ec5112703b65e0228e3a73a0a5a6f14d328d5587e5956dc7c3273bf1ec46bd5",
+      "check": "table-ops.filter.reapply-stale",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "0aabea013eb3fd03afa2bd9c8b0e22f6757a6f8d927109614bafbd1db5b954bb",
+      "expected": "v-d85f91e297fa82d705b661ca0e5f53333321fa4e",
+      "actual": "v-d85f91e297fa82d705b661ca0e5f53333321fa4e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.sheetIndex:1"
+      },
+      "fingerprint": "54e9eaad39c43bf0820df8acd778fc58071db1214459798b215279857af0345f",
+      "check": "table-ops.filter.reapply-stale",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "0aabea013eb3fd03afa2bd9c8b0e22f6757a6f8d927109614bafbd1db5b954bb",
+      "expected": "v-d85f91e297fa82d705b661ca0e5f53333321fa4e",
+      "actual": "v-d85f91e297fa82d705b661ca0e5f53333321fa4e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.sheetIndex:2"
+      },
+      "fingerprint": "67d514d49d76fc469f7da8b1e1779a9e9f77800ef8e819ff36a670e081f1cc9c",
+      "check": "table-ops.filter.reapply-stale",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "0aabea013eb3fd03afa2bd9c8b0e22f6757a6f8d927109614bafbd1db5b954bb",
+      "expected": "v-d85f91e297fa82d705b661ca0e5f53333321fa4e",
+      "actual": "v-d85f91e297fa82d705b661ca0e5f53333321fa4e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.workbookIndex:1"
+      },
+      "fingerprint": "63ca83673ce560f3c9b4a3f2185d42ed8f82a2bd84161ae81c99924f08d2c9dd",
+      "check": "table-ops.filter.reapply-stale",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "0aabea013eb3fd03afa2bd9c8b0e22f6757a6f8d927109614bafbd1db5b954bb",
+      "expected": "v-d85f91e297fa82d705b661ca0e5f53333321fa4e",
+      "actual": "v-d85f91e297fa82d705b661ca0e5f53333321fa4e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#visibilityChanges:store.workbookIndex:1"
+      },
+      "fingerprint": "3fd7b9b9155e6623f530fd04c9a4adc01df861cd3c859e715bc46b1d164005fd",
+      "check": "table-ops.filter.reapply-stale",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "0aabea013eb3fd03afa2bd9c8b0e22f6757a6f8d927109614bafbd1db5b954bb",
+      "expected": "v-d85f91e297fa82d705b661ca0e5f53333321fa4e",
+      "actual": "v-d85f91e297fa82d705b661ca0e5f53333321fa4e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#sheetBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "1ec5112703b65e0228e3a73a0a5a6f14d328d5587e5956dc7c3273bf1ec46bd5",
+      "check": "table-ops.filter.excluded-undecided",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "45ce77ea6915cb4f9ca6c197aaec689eaae50a132f04afd17c726c807ebc8f0e",
+      "expected": "v-001471895109f5a0b8dc060fcb2c8c86498945d3",
+      "actual": "v-001471895109f5a0b8dc060fcb2c8c86498945d3"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.sheetIndex:1"
+      },
+      "fingerprint": "54e9eaad39c43bf0820df8acd778fc58071db1214459798b215279857af0345f",
+      "check": "table-ops.filter.excluded-undecided",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "45ce77ea6915cb4f9ca6c197aaec689eaae50a132f04afd17c726c807ebc8f0e",
+      "expected": "v-001471895109f5a0b8dc060fcb2c8c86498945d3",
+      "actual": "v-001471895109f5a0b8dc060fcb2c8c86498945d3"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.sheetIndex:2"
+      },
+      "fingerprint": "67d514d49d76fc469f7da8b1e1779a9e9f77800ef8e819ff36a670e081f1cc9c",
+      "check": "table-ops.filter.excluded-undecided",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "45ce77ea6915cb4f9ca6c197aaec689eaae50a132f04afd17c726c807ebc8f0e",
+      "expected": "v-001471895109f5a0b8dc060fcb2c8c86498945d3",
+      "actual": "v-001471895109f5a0b8dc060fcb2c8c86498945d3"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.workbookIndex:1"
+      },
+      "fingerprint": "63ca83673ce560f3c9b4a3f2185d42ed8f82a2bd84161ae81c99924f08d2c9dd",
+      "check": "table-ops.filter.excluded-undecided",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "45ce77ea6915cb4f9ca6c197aaec689eaae50a132f04afd17c726c807ebc8f0e",
+      "expected": "v-001471895109f5a0b8dc060fcb2c8c86498945d3",
+      "actual": "v-001471895109f5a0b8dc060fcb2c8c86498945d3"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#visibilityChanges:store.workbookIndex:1"
+      },
+      "fingerprint": "3fd7b9b9155e6623f530fd04c9a4adc01df861cd3c859e715bc46b1d164005fd",
+      "check": "table-ops.filter.excluded-undecided",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "45ce77ea6915cb4f9ca6c197aaec689eaae50a132f04afd17c726c807ebc8f0e",
+      "expected": "v-001471895109f5a0b8dc060fcb2c8c86498945d3",
+      "actual": "v-001471895109f5a0b8dc060fcb2c8c86498945d3"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#sheetBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "1ec5112703b65e0228e3a73a0a5a6f14d328d5587e5956dc7c3273bf1ec46bd5",
+      "check": "table-ops.filter.clear-undecided",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "c79cb4b7cc64646a2b3330250d410ac3fb1c547eef63f5a40deb02f2cea041dd",
+      "expected": "v-280fd19cd6a2545d3afd6aa00ec01a3a0e17f7e1",
+      "actual": "v-280fd19cd6a2545d3afd6aa00ec01a3a0e17f7e1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.sheetIndex:1"
+      },
+      "fingerprint": "54e9eaad39c43bf0820df8acd778fc58071db1214459798b215279857af0345f",
+      "check": "table-ops.filter.clear-undecided",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "c79cb4b7cc64646a2b3330250d410ac3fb1c547eef63f5a40deb02f2cea041dd",
+      "expected": "v-280fd19cd6a2545d3afd6aa00ec01a3a0e17f7e1",
+      "actual": "v-280fd19cd6a2545d3afd6aa00ec01a3a0e17f7e1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.sheetIndex:2"
+      },
+      "fingerprint": "67d514d49d76fc469f7da8b1e1779a9e9f77800ef8e819ff36a670e081f1cc9c",
+      "check": "table-ops.filter.clear-undecided",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "c79cb4b7cc64646a2b3330250d410ac3fb1c547eef63f5a40deb02f2cea041dd",
+      "expected": "v-280fd19cd6a2545d3afd6aa00ec01a3a0e17f7e1",
+      "actual": "v-280fd19cd6a2545d3afd6aa00ec01a3a0e17f7e1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#applyFilterOp:store.workbookIndex:1"
+      },
+      "fingerprint": "63ca83673ce560f3c9b4a3f2185d42ed8f82a2bd84161ae81c99924f08d2c9dd",
+      "check": "table-ops.filter.clear-undecided",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "c79cb4b7cc64646a2b3330250d410ac3fb1c547eef63f5a40deb02f2cea041dd",
+      "expected": "v-280fd19cd6a2545d3afd6aa00ec01a3a0e17f7e1",
+      "actual": "v-280fd19cd6a2545d3afd6aa00ec01a3a0e17f7e1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#visibilityChanges:store.workbookIndex:1"
+      },
+      "fingerprint": "3fd7b9b9155e6623f530fd04c9a4adc01df861cd3c859e715bc46b1d164005fd",
+      "check": "table-ops.filter.clear-undecided",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "c79cb4b7cc64646a2b3330250d410ac3fb1c547eef63f5a40deb02f2cea041dd",
+      "expected": "v-280fd19cd6a2545d3afd6aa00ec01a3a0e17f7e1",
+      "actual": "v-280fd19cd6a2545d3afd6aa00ec01a3a0e17f7e1"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#filterRowsRejection:store.sheetIndex:1"
+      },
+      "fingerprint": "9fb559f28b841d9fc0e6f7491da2a86acf2ee7bace49a87b0e7f556af29a52b0",
+      "check": "table-ops.filter.append-filtered",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "c1a2db46dae6a6660b416dcca4e767192a421550f4994c51f09066e9329b6e4e",
+      "expected": "v-540bd003aaf043367e19503becb0e057a2502033",
+      "actual": "v-540bd003aaf043367e19503becb0e057a2502033"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#filterRowsRejection:store.sheetIndex:1"
+      },
+      "fingerprint": "9fb559f28b841d9fc0e6f7491da2a86acf2ee7bace49a87b0e7f556af29a52b0",
+      "check": "table-ops.filter.append-stored",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "af71d4521a98f7aede8d7c29ef5a364902729267770c05ddaa718202b7776218",
+      "expected": "v-e2a3466054788cc59b9d8b7f9d3bea5f6117b573",
+      "actual": "v-e2a3466054788cc59b9d8b7f9d3bea5f6117b573"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#filterRowsRejection:store.sheetIndex:1"
+      },
+      "fingerprint": "9fb559f28b841d9fc0e6f7491da2a86acf2ee7bace49a87b0e7f556af29a52b0",
+      "check": "table-ops.filter.resize-filtered",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3e3f017250e4bce8bad07005c74c37817465a36acdac7dcb18adf5fcc5f9aced",
+      "expected": "v-9ec93f17796c9de4de659b82f2bad72dfb75f7a6",
+      "actual": "v-9ec93f17796c9de4de659b82f2bad72dfb75f7a6"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#filterRowsRejection:store.sheetIndex:1"
+      },
+      "fingerprint": "9fb559f28b841d9fc0e6f7491da2a86acf2ee7bace49a87b0e7f556af29a52b0",
+      "check": "table-ops.filter.resize-stored",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "32ebb7d38f1a649768751b266f105562278aa76ab52ac3f9b4d25870519dd002",
+      "expected": "v-b98d5328d2e7dbd699cc0246b4e7658d69c67afc",
+      "actual": "v-b98d5328d2e7dbd699cc0246b4e7658d69c67afc"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter-scope.ts#filterRemovalRejection:store.sheetIndex:1"
+      },
+      "fingerprint": "cfbff46bd44725c8fb0d68ba85fd65b3837b1520b4dee1076e0f16f0c96e3596",
+      "check": "table-ops.filter.convert-filtered",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "61ed091a457382044c8fd7c6a91422916440ae7b1b00ba166e1c3129d620b2c7",
+      "expected": "v-9ec93f17796c9de4de659b82f2bad72dfb75f7a6",
+      "actual": "v-9ec93f17796c9de4de659b82f2bad72dfb75f7a6"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter-scope.ts#filterRemovalRejection:store.sheetIndex:1"
+      },
+      "fingerprint": "cfbff46bd44725c8fb0d68ba85fd65b3837b1520b4dee1076e0f16f0c96e3596",
+      "check": "table-ops.filter.convert-stored",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "51d4a1115f9280ff319c3448963654ba3be3bca92ed943fc22cae9a96071106a",
+      "expected": "v-f40d5852b784407cca7fce968d075b1ef22c00ba",
+      "actual": "v-f40d5852b784407cca7fce968d075b1ef22c00ba"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter-scope.ts#filterRemovalRejection:store.sheetIndex:1"
+      },
+      "fingerprint": "cfbff46bd44725c8fb0d68ba85fd65b3837b1520b4dee1076e0f16f0c96e3596",
+      "check": "table-ops.filter.delete-filtered",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "987dfe924eaa17e2a03656ff09efe087c47b3cf0107eec739eae2d2699980d44",
+      "expected": "v-9ec93f17796c9de4de659b82f2bad72dfb75f7a6",
+      "actual": "v-9ec93f17796c9de4de659b82f2bad72dfb75f7a6"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter-scope.ts#filterRemovalRejection:store.sheetIndex:1"
+      },
+      "fingerprint": "cfbff46bd44725c8fb0d68ba85fd65b3837b1520b4dee1076e0f16f0c96e3596",
+      "check": "table-ops.filter.delete-stored",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "e770533acdbc6466d20194468efeda74657ad2efae82b5c0da524c49b0961800",
+      "expected": "v-f40d5852b784407cca7fce968d075b1ef22c00ba",
+      "actual": "v-f40d5852b784407cca7fce968d075b1ef22c00ba"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#sheetBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "1ec5112703b65e0228e3a73a0a5a6f14d328d5587e5956dc7c3273bf1ec46bd5",
+      "check": "table-ops.filter.items",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "c8132ae3659338b59937c49de3b2b8c28bb44cac117c2c51be2026a68b9dd999",
+      "expected": "v-f2861b82206b1af815f9663d67c85115e63de445",
+      "actual": "v-f2861b82206b1af815f9663d67c85115e63de445"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.sheetIndex:1"
+      },
+      "fingerprint": "bec11918162192e89d6b3a214d276d0ba2db51d3005804f14c8b81d7da209664",
+      "check": "table-ops.filter.items",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "c8132ae3659338b59937c49de3b2b8c28bb44cac117c2c51be2026a68b9dd999",
+      "expected": "v-f2861b82206b1af815f9663d67c85115e63de445",
+      "actual": "v-f2861b82206b1af815f9663d67c85115e63de445"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.workbookIndex:1"
+      },
+      "fingerprint": "9b2642f8391b4db3dd6ff535fe00501107e7a8ee749f8526b32d13c71f60447b",
+      "check": "table-ops.filter.items",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "c8132ae3659338b59937c49de3b2b8c28bb44cac117c2c51be2026a68b9dd999",
+      "expected": "v-f2861b82206b1af815f9663d67c85115e63de445",
+      "actual": "v-f2861b82206b1af815f9663d67c85115e63de445"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.sheetIndex:2"
+      },
+      "fingerprint": "6ace366b938769de8fab63054d7dabb8282842dc55d3accec6856109575537d9",
+      "check": "table-ops.filter.items",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "c8132ae3659338b59937c49de3b2b8c28bb44cac117c2c51be2026a68b9dd999",
+      "expected": "v-f2861b82206b1af815f9663d67c85115e63de445",
+      "actual": "v-f2861b82206b1af815f9663d67c85115e63de445"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#filterSummary:store.sheetIndex:1"
+      },
+      "fingerprint": "b26b8035849a7058cc6aeaaae326400acbdfefe927406198bc0f9f3214e4f587",
+      "check": "table-ops.filter.items",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "c8132ae3659338b59937c49de3b2b8c28bb44cac117c2c51be2026a68b9dd999",
+      "expected": "v-f2861b82206b1af815f9663d67c85115e63de445",
+      "actual": "v-f2861b82206b1af815f9663d67c85115e63de445"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#filterSummary:store.workbookIndex:1"
+      },
+      "fingerprint": "e30051e1390ca652d61e5901e9e432c9361c1ba6f60d7aa14ecc0fa8993b0149",
+      "check": "table-ops.filter.items",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "c8132ae3659338b59937c49de3b2b8c28bb44cac117c2c51be2026a68b9dd999",
+      "expected": "v-f2861b82206b1af815f9663d67c85115e63de445",
+      "actual": "v-f2861b82206b1af815f9663d67c85115e63de445"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#TableFilterPages.read:store.sheetIndex:1"
+      },
+      "fingerprint": "c65fabc5f3fb1f3ca74d05c1bb0d3c9a415b056c72c42e7a699c54aa111a9af9",
+      "check": "table-ops.filter.items",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "c8132ae3659338b59937c49de3b2b8c28bb44cac117c2c51be2026a68b9dd999",
+      "expected": "v-f2861b82206b1af815f9663d67c85115e63de445",
+      "actual": "v-f2861b82206b1af815f9663d67c85115e63de445"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#TableFilterPages.read:store.workbookIndex:1"
+      },
+      "fingerprint": "adc7a143cdb76bb098116f884b8a51ab026a6387303150d1d587e4eaf462f56e",
+      "check": "table-ops.filter.items",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "c8132ae3659338b59937c49de3b2b8c28bb44cac117c2c51be2026a68b9dd999",
+      "expected": "v-f2861b82206b1af815f9663d67c85115e63de445",
+      "actual": "v-f2861b82206b1af815f9663d67c85115e63de445"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#sheetBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "1ec5112703b65e0228e3a73a0a5a6f14d328d5587e5956dc7c3273bf1ec46bd5",
+      "check": "table-ops.filter.items-later",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "993da41643f8a91f4680209afc7d473ee61ca9379d5a5ce98682681af0008e0c",
+      "expected": "v-2d56cf1a0afdea36bf1727ec00a8a692fcd9a8dc",
+      "actual": "v-2d56cf1a0afdea36bf1727ec00a8a692fcd9a8dc"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.sheetIndex:1"
+      },
+      "fingerprint": "bec11918162192e89d6b3a214d276d0ba2db51d3005804f14c8b81d7da209664",
+      "check": "table-ops.filter.items-later",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "993da41643f8a91f4680209afc7d473ee61ca9379d5a5ce98682681af0008e0c",
+      "expected": "v-2d56cf1a0afdea36bf1727ec00a8a692fcd9a8dc",
+      "actual": "v-2d56cf1a0afdea36bf1727ec00a8a692fcd9a8dc"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.workbookIndex:1"
+      },
+      "fingerprint": "9b2642f8391b4db3dd6ff535fe00501107e7a8ee749f8526b32d13c71f60447b",
+      "check": "table-ops.filter.items-later",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "993da41643f8a91f4680209afc7d473ee61ca9379d5a5ce98682681af0008e0c",
+      "expected": "v-2d56cf1a0afdea36bf1727ec00a8a692fcd9a8dc",
+      "actual": "v-2d56cf1a0afdea36bf1727ec00a8a692fcd9a8dc"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.sheetIndex:2"
+      },
+      "fingerprint": "6ace366b938769de8fab63054d7dabb8282842dc55d3accec6856109575537d9",
+      "check": "table-ops.filter.items-later",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "993da41643f8a91f4680209afc7d473ee61ca9379d5a5ce98682681af0008e0c",
+      "expected": "v-2d56cf1a0afdea36bf1727ec00a8a692fcd9a8dc",
+      "actual": "v-2d56cf1a0afdea36bf1727ec00a8a692fcd9a8dc"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#filterSummary:store.sheetIndex:1"
+      },
+      "fingerprint": "b26b8035849a7058cc6aeaaae326400acbdfefe927406198bc0f9f3214e4f587",
+      "check": "table-ops.filter.items-later",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "993da41643f8a91f4680209afc7d473ee61ca9379d5a5ce98682681af0008e0c",
+      "expected": "v-2d56cf1a0afdea36bf1727ec00a8a692fcd9a8dc",
+      "actual": "v-2d56cf1a0afdea36bf1727ec00a8a692fcd9a8dc"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#filterSummary:store.workbookIndex:1"
+      },
+      "fingerprint": "e30051e1390ca652d61e5901e9e432c9361c1ba6f60d7aa14ecc0fa8993b0149",
+      "check": "table-ops.filter.items-later",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "993da41643f8a91f4680209afc7d473ee61ca9379d5a5ce98682681af0008e0c",
+      "expected": "v-2d56cf1a0afdea36bf1727ec00a8a692fcd9a8dc",
+      "actual": "v-2d56cf1a0afdea36bf1727ec00a8a692fcd9a8dc"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#TableFilterPages.read:store.sheetIndex:1"
+      },
+      "fingerprint": "c65fabc5f3fb1f3ca74d05c1bb0d3c9a415b056c72c42e7a699c54aa111a9af9",
+      "check": "table-ops.filter.items-later",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "993da41643f8a91f4680209afc7d473ee61ca9379d5a5ce98682681af0008e0c",
+      "expected": "v-2d56cf1a0afdea36bf1727ec00a8a692fcd9a8dc",
+      "actual": "v-2d56cf1a0afdea36bf1727ec00a8a692fcd9a8dc"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#TableFilterPages.read:store.workbookIndex:1"
+      },
+      "fingerprint": "adc7a143cdb76bb098116f884b8a51ab026a6387303150d1d587e4eaf462f56e",
+      "check": "table-ops.filter.items-later",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "993da41643f8a91f4680209afc7d473ee61ca9379d5a5ce98682681af0008e0c",
+      "expected": "v-2d56cf1a0afdea36bf1727ec00a8a692fcd9a8dc",
+      "actual": "v-2d56cf1a0afdea36bf1727ec00a8a692fcd9a8dc"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#sheetBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "1ec5112703b65e0228e3a73a0a5a6f14d328d5587e5956dc7c3273bf1ec46bd5",
+      "check": "table-ops.filter.items-mixed",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "66fed31aaa231cd338a8dd5985ea4a8a0f9dd2fabc29570f305f5b3c2c1feaec",
+      "expected": "v-5d4568ff48f6de58f8680399eea21f7b0bdc5e29",
+      "actual": "v-5d4568ff48f6de58f8680399eea21f7b0bdc5e29"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.sheetIndex:1"
+      },
+      "fingerprint": "bec11918162192e89d6b3a214d276d0ba2db51d3005804f14c8b81d7da209664",
+      "check": "table-ops.filter.items-mixed",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "66fed31aaa231cd338a8dd5985ea4a8a0f9dd2fabc29570f305f5b3c2c1feaec",
+      "expected": "v-5d4568ff48f6de58f8680399eea21f7b0bdc5e29",
+      "actual": "v-5d4568ff48f6de58f8680399eea21f7b0bdc5e29"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.workbookIndex:1"
+      },
+      "fingerprint": "9b2642f8391b4db3dd6ff535fe00501107e7a8ee749f8526b32d13c71f60447b",
+      "check": "table-ops.filter.items-mixed",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "66fed31aaa231cd338a8dd5985ea4a8a0f9dd2fabc29570f305f5b3c2c1feaec",
+      "expected": "v-5d4568ff48f6de58f8680399eea21f7b0bdc5e29",
+      "actual": "v-5d4568ff48f6de58f8680399eea21f7b0bdc5e29"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.sheetIndex:2"
+      },
+      "fingerprint": "6ace366b938769de8fab63054d7dabb8282842dc55d3accec6856109575537d9",
+      "check": "table-ops.filter.items-mixed",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "66fed31aaa231cd338a8dd5985ea4a8a0f9dd2fabc29570f305f5b3c2c1feaec",
+      "expected": "v-5d4568ff48f6de58f8680399eea21f7b0bdc5e29",
+      "actual": "v-5d4568ff48f6de58f8680399eea21f7b0bdc5e29"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#filterSummary:store.sheetIndex:1"
+      },
+      "fingerprint": "b26b8035849a7058cc6aeaaae326400acbdfefe927406198bc0f9f3214e4f587",
+      "check": "table-ops.filter.items-mixed",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "66fed31aaa231cd338a8dd5985ea4a8a0f9dd2fabc29570f305f5b3c2c1feaec",
+      "expected": "v-5d4568ff48f6de58f8680399eea21f7b0bdc5e29",
+      "actual": "v-5d4568ff48f6de58f8680399eea21f7b0bdc5e29"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#filterSummary:store.workbookIndex:1"
+      },
+      "fingerprint": "e30051e1390ca652d61e5901e9e432c9361c1ba6f60d7aa14ecc0fa8993b0149",
+      "check": "table-ops.filter.items-mixed",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "66fed31aaa231cd338a8dd5985ea4a8a0f9dd2fabc29570f305f5b3c2c1feaec",
+      "expected": "v-5d4568ff48f6de58f8680399eea21f7b0bdc5e29",
+      "actual": "v-5d4568ff48f6de58f8680399eea21f7b0bdc5e29"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#TableFilterPages.read:store.sheetIndex:1"
+      },
+      "fingerprint": "c65fabc5f3fb1f3ca74d05c1bb0d3c9a415b056c72c42e7a699c54aa111a9af9",
+      "check": "table-ops.filter.items-mixed",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "66fed31aaa231cd338a8dd5985ea4a8a0f9dd2fabc29570f305f5b3c2c1feaec",
+      "expected": "v-5d4568ff48f6de58f8680399eea21f7b0bdc5e29",
+      "actual": "v-5d4568ff48f6de58f8680399eea21f7b0bdc5e29"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#TableFilterPages.read:store.workbookIndex:1"
+      },
+      "fingerprint": "adc7a143cdb76bb098116f884b8a51ab026a6387303150d1d587e4eaf462f56e",
+      "check": "table-ops.filter.items-mixed",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "66fed31aaa231cd338a8dd5985ea4a8a0f9dd2fabc29570f305f5b3c2c1feaec",
+      "expected": "v-5d4568ff48f6de58f8680399eea21f7b0bdc5e29",
+      "actual": "v-5d4568ff48f6de58f8680399eea21f7b0bdc5e29"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#sheetBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "1ec5112703b65e0228e3a73a0a5a6f14d328d5587e5956dc7c3273bf1ec46bd5",
+      "check": "table-ops.filter.pages-edit",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "df511f939930627081d8f6667ab2c836e8aca8ef4a3ed05f12c0fcf3de29a900",
+      "expected": "v-44fc77ecbb569782d3a8b376bb4a64a2b1e4a753",
+      "actual": "v-44fc77ecbb569782d3a8b376bb4a64a2b1e4a753"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.sheetIndex:1"
+      },
+      "fingerprint": "bec11918162192e89d6b3a214d276d0ba2db51d3005804f14c8b81d7da209664",
+      "check": "table-ops.filter.pages-edit",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "df511f939930627081d8f6667ab2c836e8aca8ef4a3ed05f12c0fcf3de29a900",
+      "expected": "v-44fc77ecbb569782d3a8b376bb4a64a2b1e4a753",
+      "actual": "v-44fc77ecbb569782d3a8b376bb4a64a2b1e4a753"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.workbookIndex:1"
+      },
+      "fingerprint": "9b2642f8391b4db3dd6ff535fe00501107e7a8ee749f8526b32d13c71f60447b",
+      "check": "table-ops.filter.pages-edit",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "df511f939930627081d8f6667ab2c836e8aca8ef4a3ed05f12c0fcf3de29a900",
+      "expected": "v-44fc77ecbb569782d3a8b376bb4a64a2b1e4a753",
+      "actual": "v-44fc77ecbb569782d3a8b376bb4a64a2b1e4a753"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.sheetIndex:2"
+      },
+      "fingerprint": "6ace366b938769de8fab63054d7dabb8282842dc55d3accec6856109575537d9",
+      "check": "table-ops.filter.pages-edit",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "df511f939930627081d8f6667ab2c836e8aca8ef4a3ed05f12c0fcf3de29a900",
+      "expected": "v-44fc77ecbb569782d3a8b376bb4a64a2b1e4a753",
+      "actual": "v-44fc77ecbb569782d3a8b376bb4a64a2b1e4a753"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#filterSummary:store.sheetIndex:1"
+      },
+      "fingerprint": "b26b8035849a7058cc6aeaaae326400acbdfefe927406198bc0f9f3214e4f587",
+      "check": "table-ops.filter.pages-edit",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "df511f939930627081d8f6667ab2c836e8aca8ef4a3ed05f12c0fcf3de29a900",
+      "expected": "v-44fc77ecbb569782d3a8b376bb4a64a2b1e4a753",
+      "actual": "v-44fc77ecbb569782d3a8b376bb4a64a2b1e4a753"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#filterSummary:store.workbookIndex:1"
+      },
+      "fingerprint": "e30051e1390ca652d61e5901e9e432c9361c1ba6f60d7aa14ecc0fa8993b0149",
+      "check": "table-ops.filter.pages-edit",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "df511f939930627081d8f6667ab2c836e8aca8ef4a3ed05f12c0fcf3de29a900",
+      "expected": "v-44fc77ecbb569782d3a8b376bb4a64a2b1e4a753",
+      "actual": "v-44fc77ecbb569782d3a8b376bb4a64a2b1e4a753"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#TableFilterPages.read:store.sheetIndex:1"
+      },
+      "fingerprint": "c65fabc5f3fb1f3ca74d05c1bb0d3c9a415b056c72c42e7a699c54aa111a9af9",
+      "check": "table-ops.filter.pages-edit",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "df511f939930627081d8f6667ab2c836e8aca8ef4a3ed05f12c0fcf3de29a900",
+      "expected": "v-44fc77ecbb569782d3a8b376bb4a64a2b1e4a753",
+      "actual": "v-44fc77ecbb569782d3a8b376bb4a64a2b1e4a753"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#TableFilterPages.read:store.workbookIndex:1"
+      },
+      "fingerprint": "adc7a143cdb76bb098116f884b8a51ab026a6387303150d1d587e4eaf462f56e",
+      "check": "table-ops.filter.pages-edit",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "df511f939930627081d8f6667ab2c836e8aca8ef4a3ed05f12c0fcf3de29a900",
+      "expected": "v-44fc77ecbb569782d3a8b376bb4a64a2b1e4a753",
+      "actual": "v-44fc77ecbb569782d3a8b376bb4a64a2b1e4a753"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#sheetBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "1ec5112703b65e0228e3a73a0a5a6f14d328d5587e5956dc7c3273bf1ec46bd5",
+      "check": "table-ops.filter.pages-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "caf019f3b7919cd7fa2ddc92b45cd8fe2e10b5a0be1e248915948d9ed09fd876",
+      "expected": "v-655f4b317ac1cc8ce27eadf3d432a23c9889247b",
+      "actual": "v-655f4b317ac1cc8ce27eadf3d432a23c9889247b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.sheetIndex:1"
+      },
+      "fingerprint": "bec11918162192e89d6b3a214d276d0ba2db51d3005804f14c8b81d7da209664",
+      "check": "table-ops.filter.pages-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "caf019f3b7919cd7fa2ddc92b45cd8fe2e10b5a0be1e248915948d9ed09fd876",
+      "expected": "v-655f4b317ac1cc8ce27eadf3d432a23c9889247b",
+      "actual": "v-655f4b317ac1cc8ce27eadf3d432a23c9889247b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.workbookIndex:1"
+      },
+      "fingerprint": "9b2642f8391b4db3dd6ff535fe00501107e7a8ee749f8526b32d13c71f60447b",
+      "check": "table-ops.filter.pages-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "caf019f3b7919cd7fa2ddc92b45cd8fe2e10b5a0be1e248915948d9ed09fd876",
+      "expected": "v-655f4b317ac1cc8ce27eadf3d432a23c9889247b",
+      "actual": "v-655f4b317ac1cc8ce27eadf3d432a23c9889247b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.sheetIndex:2"
+      },
+      "fingerprint": "6ace366b938769de8fab63054d7dabb8282842dc55d3accec6856109575537d9",
+      "check": "table-ops.filter.pages-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "caf019f3b7919cd7fa2ddc92b45cd8fe2e10b5a0be1e248915948d9ed09fd876",
+      "expected": "v-655f4b317ac1cc8ce27eadf3d432a23c9889247b",
+      "actual": "v-655f4b317ac1cc8ce27eadf3d432a23c9889247b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#filterSummary:store.sheetIndex:1"
+      },
+      "fingerprint": "b26b8035849a7058cc6aeaaae326400acbdfefe927406198bc0f9f3214e4f587",
+      "check": "table-ops.filter.pages-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "caf019f3b7919cd7fa2ddc92b45cd8fe2e10b5a0be1e248915948d9ed09fd876",
+      "expected": "v-655f4b317ac1cc8ce27eadf3d432a23c9889247b",
+      "actual": "v-655f4b317ac1cc8ce27eadf3d432a23c9889247b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#filterSummary:store.workbookIndex:1"
+      },
+      "fingerprint": "e30051e1390ca652d61e5901e9e432c9361c1ba6f60d7aa14ecc0fa8993b0149",
+      "check": "table-ops.filter.pages-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "caf019f3b7919cd7fa2ddc92b45cd8fe2e10b5a0be1e248915948d9ed09fd876",
+      "expected": "v-655f4b317ac1cc8ce27eadf3d432a23c9889247b",
+      "actual": "v-655f4b317ac1cc8ce27eadf3d432a23c9889247b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#TableFilterPages.read:store.sheetIndex:1"
+      },
+      "fingerprint": "c65fabc5f3fb1f3ca74d05c1bb0d3c9a415b056c72c42e7a699c54aa111a9af9",
+      "check": "table-ops.filter.pages-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "caf019f3b7919cd7fa2ddc92b45cd8fe2e10b5a0be1e248915948d9ed09fd876",
+      "expected": "v-655f4b317ac1cc8ce27eadf3d432a23c9889247b",
+      "actual": "v-655f4b317ac1cc8ce27eadf3d432a23c9889247b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#TableFilterPages.read:store.workbookIndex:1"
+      },
+      "fingerprint": "adc7a143cdb76bb098116f884b8a51ab026a6387303150d1d587e4eaf462f56e",
+      "check": "table-ops.filter.pages-column",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "caf019f3b7919cd7fa2ddc92b45cd8fe2e10b5a0be1e248915948d9ed09fd876",
+      "expected": "v-655f4b317ac1cc8ce27eadf3d432a23c9889247b",
+      "actual": "v-655f4b317ac1cc8ce27eadf3d432a23c9889247b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#sheetBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "1ec5112703b65e0228e3a73a0a5a6f14d328d5587e5956dc7c3273bf1ec46bd5",
+      "check": "table-ops.filter.items-invalid",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "a634e05227c29260b8e7e79722411f424482ca3da7c505b231097548ba282a54",
+      "expected": "v-d43318775d469a6e11cdd9625ff3d47b967c8e2f",
+      "actual": "v-d43318775d469a6e11cdd9625ff3d47b967c8e2f"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.sheetIndex:1"
+      },
+      "fingerprint": "bec11918162192e89d6b3a214d276d0ba2db51d3005804f14c8b81d7da209664",
+      "check": "table-ops.filter.items-invalid",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "a634e05227c29260b8e7e79722411f424482ca3da7c505b231097548ba282a54",
+      "expected": "v-d43318775d469a6e11cdd9625ff3d47b967c8e2f",
+      "actual": "v-d43318775d469a6e11cdd9625ff3d47b967c8e2f"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#filterSummary:store.sheetIndex:1"
+      },
+      "fingerprint": "b26b8035849a7058cc6aeaaae326400acbdfefe927406198bc0f9f3214e4f587",
+      "check": "table-ops.filter.items-invalid",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "a634e05227c29260b8e7e79722411f424482ca3da7c505b231097548ba282a54",
+      "expected": "v-d43318775d469a6e11cdd9625ff3d47b967c8e2f",
+      "actual": "v-d43318775d469a6e11cdd9625ff3d47b967c8e2f"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#TableFilterPages.read:store.sheetIndex:1"
+      },
+      "fingerprint": "c65fabc5f3fb1f3ca74d05c1bb0d3c9a415b056c72c42e7a699c54aa111a9af9",
+      "check": "table-ops.filter.items-invalid",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "a634e05227c29260b8e7e79722411f424482ca3da7c505b231097548ba282a54",
+      "expected": "v-d43318775d469a6e11cdd9625ff3d47b967c8e2f",
+      "actual": "v-d43318775d469a6e11cdd9625ff3d47b967c8e2f"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#sheetBlocker:store.sheetIndex:1"
+      },
+      "fingerprint": "1ec5112703b65e0228e3a73a0a5a6f14d328d5587e5956dc7c3273bf1ec46bd5",
+      "check": "table-ops.filter.visibility-invalid",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "c5e5e5d6db406071fcd4381dd7a616cfcc48e24cf06d085015fbb61596be3dcc",
+      "expected": "v-d43318775d469a6e11cdd9625ff3d47b967c8e2f",
+      "actual": "v-d43318775d469a6e11cdd9625ff3d47b967c8e2f"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#readTable:store.sheetIndex:1"
+      },
+      "fingerprint": "bec11918162192e89d6b3a214d276d0ba2db51d3005804f14c8b81d7da209664",
+      "check": "table-ops.filter.visibility-invalid",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "c5e5e5d6db406071fcd4381dd7a616cfcc48e24cf06d085015fbb61596be3dcc",
+      "expected": "v-d43318775d469a6e11cdd9625ff3d47b967c8e2f",
+      "actual": "v-d43318775d469a6e11cdd9625ff3d47b967c8e2f"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/table-edit/filter.ts#tableRowVisibility:store.sheetIndex:1"
+      },
+      "fingerprint": "1b1e8a6194e8a9c8598a69c1e6e298019bd7586d1d4a1b4398ab8a8c443b5f6b",
+      "check": "table-ops.filter.visibility-invalid",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "c5e5e5d6db406071fcd4381dd7a616cfcc48e24cf06d085015fbb61596be3dcc",
+      "expected": "v-d43318775d469a6e11cdd9625ff3d47b967c8e2f",
+      "actual": "v-d43318775d469a6e11cdd9625ff3d47b967c8e2f"
     }
   ]
 }

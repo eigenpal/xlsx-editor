@@ -13,6 +13,9 @@ const TABLE_OPS: { readonly [K in TableOpName]: true } = {
   convertTableToRange: true,
   deleteTable: true,
   sortTable: true,
+  setTableFilter: true,
+  clearTableFilter: true,
+  reapplyTableFilter: true,
 };
 
 /** Whether an op is a table op. */

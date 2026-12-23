@@ -72,6 +72,7 @@ import {
 import { SITE_CASES } from './site-cases.ts';
 import { FORMAT_CASES } from './format-cases.ts';
 import { SORT_CASES } from './sort-cases.ts';
+import { FILTER_CASES } from './filter-cases.ts';
 
 export type Call = <A extends unknown[], R>(
   name: string,
@@ -787,5 +788,6 @@ export const SOURCE_CASES: readonly OwnerCase[] = [
   ...SITE_CASES,
   ...FORMAT_CASES,
   ...SORT_CASES,
+  ...FILTER_CASES,
 ];
 export const CHECK_IDS: readonly string[] = SOURCE_CASES.map((k) => k.check);

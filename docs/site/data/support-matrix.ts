@@ -650,7 +650,7 @@ export const supportFeatures: readonly SupportFeature[] = [
     category: 'editing',
     status: 'supported',
     notes:
-      'Typing starts an edit, F2 or a double-click on a cell edits in place, Enter and Tab commit and move, and Escape cancels. A quick drag after a click selects a range and starts no edit, and neither does a double-click with Shift. When the first press of a double-click commits an open edit and the grid moves, the double-click edits the cell of the first press. When a message covers the place of the second press, no editor opens, and no cell changes. Alt+Enter adds a line break. A commit of text with a line break turns on wrap text (`x:alignment/@wrapText`) of the cell in the same undo step. It does not when the cell format wraps already, or when the sheet protection does not allow formatting cells. An input method composes text in the cell editor, and a composition commits nothing until it ends.',
+      'Typing starts an edit, F2 or a double-click on a cell edits in place, Enter and Tab commit and move, and Escape cancels. A quick drag after a click selects a range and starts no edit, and neither does a double-click with Shift. When the first press of a double-click commits an open edit and the grid moves, the double-click edits the cell of the first press. When a message covers the place of the second press, no editor opens, and no cell changes. Alt+Enter adds a line break. A commit of text with a line break turns on wrap text (`x:alignment/@wrapText`) of the cell in the same undo step. It does not when the cell format wraps already, or when the sheet protection does not allow formatting cells. An input method composes text in the cell editor, and a composition commits nothing until it ends. The field of the edit ends at the edge of the grid. When typed text needs more room, the grid scrolls to make room, and then the text scrolls inside the field. When the grid gets smaller, it scrolls to keep the active cell in view, with the caret of an open edit. It keeps its scroll position when the active cell was already out of view.',
     evidence: {
       saveVerified: ['basic-values'],
       tests: [
@@ -659,6 +659,9 @@ export const supportFeatures: readonly SupportFeature[] = [
         `${CORE}/editor/__tests__/double-click-canvas.test.ts`,
         `${CORE}/editor/__tests__/double-press.test.ts`,
         `${CORE}/editor/__tests__/line-break-wrap.test.ts`,
+        `${CORE}/editor/__tests__/window-keep.test.ts`,
+        `packages/react/src/__tests__/window-resize.test.tsx`,
+        `packages/vue/test/window-resize.test.ts`,
       ],
     },
   },

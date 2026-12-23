@@ -828,8 +828,7 @@ export class Editor implements XlsxEditorInstance {
   render(): void {
     const els = this.els;
     if (!els) return;
-    const o = this.opened;
-    const view = this.view();
+    const [o, view] = [this.opened, this.view()];
     const entry = o?.index.sheets[this.active];
     els.scroller.setAttribute('aria-busy', this.state.status === 'loading' ? 'true' : 'false');
     if (!o || !view || !entry || !this.measurer) return clearSurface(els);
@@ -838,6 +837,7 @@ export class Editor implements XlsxEditorInstance {
     // Names the exit from the grid before the user needs it (`grid-exit.ts`).
     els.scroller.setAttribute('aria-description', this.t('grid.exitDescription'));
     els.scroller.setAttribute('aria-readonly', String(this.state.mode === 'view'));
+    const active = selectCell(this.active, view.selection.active, this.merges).range;
     const done = layoutWindow(view, {
       pkg: o.pkg,
       sheetName: entry.name,
@@ -847,14 +847,15 @@ export class Editor implements XlsxEditorInstance {
       headWidth: this.box?.headWidth,
       width: els.scroller.clientWidth,
       height: els.scroller.clientHeight,
+      active,
+      field: this.edits.field,
       measurer: this.measurer,
       profile: zoomProfile(view.zoom),
       locale: this.numberLocale,
     });
     if (!done) return;
     const { layout, box } = done;
-    this.priorPaint = null;
-    this.layout = layout;
+    [this.priorPaint, this.layout] = [null, layout];
     if (layout.conditionalCut) this.conditionalCut.mark(o.store, entry.partName);
     if (view.pendingTopLeft) this.schedule();
     this.box = box;
@@ -876,7 +877,7 @@ export class Editor implements XlsxEditorInstance {
       pictures: o.pictures,
       labels: accessibleLabels(this.t),
       selection: selectionRanges(view.selection),
-      active: selectCell(this.active, view.selection.active, this.mergesOf(this.active)).range,
+      active,
       pending: this.clipboard.pendingRange(entry.partName),
       headings: view.headings,
     });

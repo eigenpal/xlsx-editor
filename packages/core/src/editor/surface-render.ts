@@ -39,6 +39,7 @@ import { handleGridKey, type GridKeyHost } from './grid-keys.ts';
 import { GridExit } from './grid-exit.ts';
 import { bindGridContextMenu, type GridContextMenuInput } from './grid-context-menu.ts';
 import { resultScrollY, scrollToTopLeft, viewStateOf, type ViewState } from './view-map.ts';
+import { noteWindow, windowKeeper, type EditField, type PaintedWindow } from './window-keep.ts';
 import { editorCommand } from './command-boundary.ts';
 
 /** The view state of one sheet: zoom, scroll in points, and selection. */
@@ -54,6 +55,8 @@ export interface SheetView {
   pendingTopLeft: GridPoint | null;
   /** The previous paint fitted the rows of a connected view. */
   fittedResults?: boolean;
+  /** The window of the last paint, so a smaller one keeps the active cell (`window-keep.ts`). */
+  painted?: PaintedWindow;
 }
 
 /** The view of a sheet when it first shows: what the file states, and its first selection. */
@@ -84,6 +87,10 @@ export interface WindowInput {
   /** The size of the scroll container, in CSS pixels. */
   readonly width: number;
   readonly height: number;
+  /** The range of the active cell: its merged range, or the cell. */
+  readonly active: GridRange;
+  /** The field of an open edit in the active cell. */
+  readonly field?: EditField | null;
   readonly measurer: TextMeasurer;
   readonly profile: GridProfile;
   readonly locale: NumberLocale;
@@ -91,7 +98,9 @@ export interface WindowInput {
 
 /**
  * Lay out the window of `view`. A second pass runs when the last shown row needs a wider row
- * heading. A pending top-left cell sets the scroll of `view` from the previous layout.
+ * heading. A pending top-left cell sets the scroll of `view` from the previous layout. A window
+ * smaller than at the last paint keeps the active cell that it showed (`windowKeeper`), before the
+ * layout, so a resize lays out no more than another paint.
  */
 export function layoutWindow(
   view: SheetView,
@@ -108,6 +117,7 @@ export function layoutWindow(
   const fitting = !!input.resultAt?.rows;
   const prior = input.connectedBox;
   const adjust = fitting || view.fittedResults || (prior && prior.height !== height);
+  const keep = windowKeeper(view, input.active, input, scale, input.field);
   let headings = 0;
   for (let pass = 0; pass < 3; pass += 1) {
     const gridW = Math.max(0, width - headWidth) / scale;
@@ -116,6 +126,7 @@ export function layoutWindow(
       const at = scrollToTopLeft(previous.geometry, previous.frozen, view.pendingTopLeft);
       [view.scrollX, view.scrollY, view.pendingTopLeft] = [at.x, at.y, null];
     }
+    if (previous?.sheet === input.sheetName) keep?.(previous, gridW, gridH);
     layout = layoutSheet(
       input.pkg,
       input.sheetName,
@@ -147,6 +158,8 @@ export function layoutWindow(
       }
     }
     previous = layout;
+    // An edit since the last paint can move the cell: its new geometry decides.
+    if (pass === 0 && keep?.(layout, gridW, gridH)) continue;
     if (!view.headings || ++headings >= 2) break;
     let lastRow = 0;
     for (const p of layout.panes) for (const r of p.rows) lastRow = Math.max(lastRow, r.index);
@@ -154,7 +167,10 @@ export function layoutWindow(
     if (need === headWidth) break;
     headWidth = need;
   }
-  return layout ? { layout, box: { scale, headWidth, headHeight, width, height } } : null;
+  if (!layout) return null;
+  const gridW = Math.max(0, width - headWidth) / scale;
+  noteWindow(view, layout, input, gridW, Math.max(0, height - headHeight) / scale);
+  return { layout, box: { scale, headWidth, headHeight, width, height } };
 }
 
 /** What `paintWindow` draws besides the layout. */

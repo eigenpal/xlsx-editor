@@ -8,6 +8,10 @@ import { windowScale } from './host-frame.ts';
 import { fieldHistoryKey, type FieldKeys } from './field-keys.ts';
 import type { XlsxEditorInstance } from './xlsx-editor.ts';
 
+/** Whether `el` has the keyboard, also inside a shadow root. */
+const focused = (el: HTMLElement): boolean =>
+  (el.getRootNode() as Document | ShadowRoot).activeElement === el;
+
 /** The end of the line that the one-row field `el` shows, as an offset in its text. */
 function shownLineEnd(el: HTMLTextAreaElement): number {
   const line = parseFloat(el.ownerDocument.defaultView?.getComputedStyle(el).lineHeight ?? '');
@@ -41,7 +45,7 @@ export function pressFieldBox(el: HTMLTextAreaElement | null, e: FieldBoxPress):
   const at = shownLineEnd(el);
   const forward = el.selectionDirection !== 'backward';
   const anchor = forward ? el.selectionStart : el.selectionEnd;
-  const extend = e.shiftKey && el.ownerDocument.activeElement === el;
+  const extend = e.shiftKey && focused(el);
   el.focus();
   if (extend && anchor > at) el.setSelectionRange(at, anchor, 'backward');
   else el.setSelectionRange(extend ? anchor : at, at, 'forward');
@@ -71,7 +75,7 @@ export function insertFieldText(el: HTMLTextAreaElement, text: string): boolean 
  * edge: the browser does not scroll such a caret into view. @internal
  */
 export function showCaretLine(el: HTMLTextAreaElement | null, reveal = false): void {
-  if (!el || el.ownerDocument.activeElement !== el) return;
+  if (!el || !focused(el)) return;
   const style = el.ownerDocument.defaultView?.getComputedStyle(el);
   const line = parseFloat(style?.lineHeight ?? '');
   if (!style || !(line > 0)) return;
@@ -91,8 +95,10 @@ export function showCaretLine(el: HTMLTextAreaElement | null, reveal = false): v
     return;
   }
   // A reveal puts the caret, at a line end, at the right edge, so the text before it shows
-  // whatever the scroll was before.
-  if (reveal) el.scrollLeft = width + left + right - el.clientWidth;
+  // whatever the scroll was before. A field whose text runs from right to left scrolls to
+  // negative offsets.
+  const past = width + left + right - el.clientWidth;
+  if (reveal) el.scrollLeft = style.direction === 'rtl' ? -past : past;
 }
 
 /**

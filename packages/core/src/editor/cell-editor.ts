@@ -18,10 +18,19 @@
 // would commit does only that, so an edit never commits to a cell that the user cannot see.
 // A window too small to show any part of the cell lets the key act.
 //
+// The field never passes the end of the window: the caret would leave it, and the browser would
+// scroll the stage to it, away from the headings. Text that needs more room asks for it
+// (`CellEditorHooks.grow`), and scrolls inside the field when there is no more.
+//
 // The input element comes from the document of the stage it is mounted in (`host-realm.ts`).
 
+import type { GridRange } from '../contracts/index.ts';
 import { historyShortcutOf } from './history-shortcut.ts';
 import { afterCommand } from './command-boundary.ts';
+import { showCaretLine } from './formula-field.ts';
+import type { StageBox } from './grid-surface.ts';
+import { rangeRect, type ViewState } from './view-map.ts';
+import { fieldRoom, type EditField } from './window-keep.ts';
 
 /** How an edit started: by typing (arrows commit) or with F2 (arrows move the caret). */
 export type CellEditMode = 'enter' | 'edit';
@@ -113,18 +122,57 @@ export interface CellEditorHooks {
   change(typed: boolean): void;
   /** Scroll the edited cell into view: the editor is out of the window. */
   reveal(): void;
+  /** Paint again: the text needs more room, which a scroll can give (`CellEditor.grown`). */
+  grow?(): void;
 }
 
 /** A box in the stage, in CSS pixels. */
 export interface EditorBox {
   readonly left: number;
   readonly top: number;
+  /** The size of the whole cell. */
   readonly width: number;
   readonly height: number;
   /** The font size of the text, in CSS pixels. */
   readonly fontSize: number;
   /** The CSS font family list of the text. */
   readonly fontFamily: string;
+  /** The size from the start of the cell to the end of the window: the limit of the field. */
+  readonly maxWidth: number;
+  readonly maxHeight: number;
+  /** Whether a scroll of the grid can raise each limit (`fieldRoom`). */
+  readonly moreX: boolean;
+  readonly moreY: boolean;
+}
+
+/** The height of a field of one line past its text: its padding and border in `editor.css`. */
+const FIELD_EDGE_PX = 6;
+/** The `line-height` of the field in `editor.css`. */
+const FIELD_LINE = 1.2;
+
+/** The box of an editor over the whole of `range` in the window of `map`, in the font of a cell. */
+export function editorBox(
+  map: ViewState,
+  range: GridRange,
+  box: StageBox,
+  font: { readonly family: string; readonly sizePt: number }
+): EditorBox {
+  const rect = rangeRect(map, range);
+  const room = fieldRoom(map, range, rect);
+  const fontSize = font.sizePt * box.scale;
+  return {
+    left: box.headWidth + rect.x * box.scale,
+    top: box.headHeight + rect.y * box.scale,
+    width: rect.width * box.scale,
+    height: rect.height * box.scale,
+    fontSize,
+    fontFamily: font.family,
+    maxWidth: room.width * box.scale,
+    // A row can be lower than its field: one line always shows whole, as a low row needs.
+    maxHeight: Math.max(room.height * box.scale, fontSize * FIELD_LINE + FIELD_EDGE_PX),
+    moreX: room.moreX,
+    moreY: room.moreY,
+  };
 }
 
 const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
@@ -136,13 +184,16 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
 
 let reasonId = 0;
 
-export class CellEditor {
+export class CellEditor implements EditField {
   #reason: HTMLSpanElement | undefined;
   readonly input: HTMLTextAreaElement;
   #mode: CellEditMode = 'enter';
   #composing = false;
   #open = false;
   #offscreen = false;
+  /** The box of the last placement of the open edit in the window. */
+  #box: EditorBox | undefined;
+  #grown = { x: false, y: false };
   /**
    * The count of the changes of the text, the composition, and the opening of the editor: a
    * delayed command compares it, so a change and its undo between the issue and the end of the
@@ -180,7 +231,7 @@ export class CellEditor {
     on('input', () => {
       this.#clearReason();
       this.#changes += 1;
-      this.#hooks.change(true);
+      this.#textTyped();
     });
     on('compositionstart', () => {
       this.#changes += 1;
@@ -262,6 +313,8 @@ export class CellEditor {
     this.#open = true;
     this.#mode = mode;
     this.#composing = false;
+    this.#box = undefined;
+    this.#grown = { x: false, y: false };
     this.input.value = text;
     this.input.hidden = false;
     if (focus) this.input.focus({ preventScroll: true });
@@ -282,17 +335,83 @@ export class CellEditor {
     }
   }
 
-  /** Put the editor over the whole cell, or keep it unseen when the cell is out of the window. */
+  /**
+   * Put the editor over the cell, up to the end of the window, or keep it unseen when the cell is
+   * out of the window. A field that opens, comes back into the window, or gets less room than
+   * before, scrolls its text to the caret: the browser does so only when the caret moves.
+   */
   place(box: EditorBox, visible: boolean): void {
     const s = this.input.style;
     s.left = `${box.left}px`;
     s.top = `${box.top}px`;
-    s.minWidth = `${Math.max(0, box.width)}px`;
-    s.minHeight = `${Math.max(0, box.height)}px`;
+    // `min-width` wins over `max-width` in CSS, so a cell past the window takes the limit too.
+    const limit = (size: number, most: number) =>
+      Math.max(0, visible ? Math.min(size, most) : size);
+    s.minWidth = `${limit(box.width, box.maxWidth)}px`;
+    s.minHeight = `${limit(box.height, box.maxHeight)}px`;
+    s.maxWidth = visible ? `${box.maxWidth}px` : '';
+    s.maxHeight = visible ? `${box.maxHeight}px` : '';
     s.fontSize = `${box.fontSize}px`;
     s.fontFamily = box.fontFamily;
+    const back = this.#offscreen;
     this.#offscreen = !visible;
     this.input.toggleAttribute('data-offscreen', !visible);
+    this.#grown = { x: false, y: false };
+    if (!visible) return;
+    const was = this.#box;
+    this.#box = box;
+    // An unseen field has no limit, so the browser cut its scroll: a field that is back needs it
+    // again, also at the same limit. Each axis looks at its own limit, so a scroll of the rows
+    // never moves the text along its line.
+    const fresh = !was || back;
+    const lessX = fresh || box.maxWidth < was.maxWidth;
+    const lessY = fresh || box.maxHeight < was.maxHeight;
+    if (!(lessX && this.#hidden('x') > 0) && !(lessY && this.#hidden('y') > 0)) return;
+    showCaretLine(this.input, true);
+    // A scroll that takes room from the open field is the user's: only the opening asks for more.
+    if (!was) this.#askRoom();
+  }
+
+  /** The pixels of the text that a field at the limit of its box hides on one axis. */
+  #hidden(axis: 'x' | 'y'): number {
+    const el = this.input;
+    const [size, most, text, shown] =
+      axis === 'x'
+        ? [el.offsetWidth, this.#box?.maxWidth ?? 0, el.scrollWidth, el.clientWidth]
+        : [el.offsetHeight, this.#box?.maxHeight ?? 0, el.scrollHeight, el.clientHeight];
+    // The browser rounds each size. A field below its limit hides text only in a browser that
+    // does not size it to its text, where more room does not help.
+    return size >= most - 1 && text > shown + 1 ? text - shown : 0;
+  }
+
+  get naturalWidth(): number {
+    return this.input.offsetWidth + this.#hidden('x');
+  }
+
+  get naturalHeight(): number {
+    return this.input.offsetHeight + this.#hidden('y');
+  }
+
+  get grown(): { readonly x: boolean; readonly y: boolean } {
+    return this.#grown;
+  }
+
+  /** Ask for a paint that gives hidden text more room, when a scroll can and the user types here. */
+  #askRoom(): void {
+    const box = this.#box;
+    const root = this.input.getRootNode() as Document | ShadowRoot;
+    if (!box || this.#offscreen || root.activeElement !== this.input) return;
+    const x = box.moreX && this.#hidden('x') > 0;
+    const y = box.moreY && this.#hidden('y') > 0;
+    if (!x && !y) return;
+    this.#grown = { x, y };
+    this.#hooks.grow?.();
+  }
+
+  /** The user typed: ask for room before the listeners change the page, then tell them. */
+  #textTyped(): void {
+    this.#askRoom();
+    this.#hooks.change(true);
   }
 
   /**
@@ -403,7 +522,7 @@ export class CellEditor {
     }
     if (done) return;
     this.input.setRangeText('\n', this.input.selectionStart, this.input.selectionEnd, 'end');
-    this.#hooks.change(true);
+    this.#textTyped();
   }
 
   /** Whether a key commits the edit: Enter (not Alt+Enter), Tab, or an arrow that commits. */

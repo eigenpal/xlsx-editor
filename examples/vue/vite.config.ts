@@ -39,7 +39,11 @@ export default defineConfig({
       { find: /^@xlsx-editor\.dev\/i18n$/, replacement: pkg('i18n/src/index.ts') },
     ],
   },
-  optimizeDeps: { exclude: ['harfbuzzjs', '@docx-editor.dev/fonts'] },
+  optimizeDeps: {
+    // The compiler adds this import. Include it at startup to avoid a reload on the first request.
+    include: ['vue/jsx-dev-runtime'],
+    exclude: ['harfbuzzjs', '@docx-editor.dev/fonts'],
+  },
   // The adapter's complex parts are Vue TSX (`/** @jsxImportSource vue */`); its tsconfig keeps
   // `jsx: preserve` for the type checker, so the demo compiles their JSX with Vue's runtime.
   oxc: { jsx: { runtime: 'automatic', importSource: 'vue' } },

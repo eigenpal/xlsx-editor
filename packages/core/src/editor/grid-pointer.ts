@@ -19,7 +19,6 @@
 // selection, which would otherwise clear it: a press never hides the reason of its own commit.
 
 import type { GridPoint, GridSelection } from '../contracts/index.ts';
-import { windowScale } from './host-frame.ts';
 import { hostWindowOf } from './host-realm.ts';
 import { isApplePlatform } from './chrome-menus.ts';
 import { selectionRanges } from '../automation/structure-commands.ts';
@@ -32,7 +31,6 @@ import {
   withActiveRange,
   type Merges,
 } from './selection.ts';
-import { cellAtPoint } from './view-map.ts';
 import {
   ResizeDrag,
   resizable,
@@ -43,10 +41,17 @@ import {
 } from './grid-resize.ts';
 import type { EditorSnapshot } from './editor-model.ts';
 import type { EditRefusal } from './cell-input.ts';
-import { PaintedHit, type OpsChange } from './painted-hit.ts';
-import { DoublePress } from './double-press.ts';
+import {
+  PaintedHit,
+  hitIn,
+  seenGrid,
+  type ClientPoint,
+  type Hit,
+  type OpsChange,
+} from './painted-hit.ts';
+import { DoublePress, sameTarget } from './double-press.ts';
 
-export type { OpsChange } from './painted-hit.ts';
+export type { Hit, OpsChange } from './painted-hit.ts';
 
 /** What the pointer input reads and calls on the editor. */
 export interface GridPointerHost {
@@ -127,18 +132,24 @@ function appleContextPress(e: PointerEvent, target: Element | undefined): boolea
 
 /** How far a touch can move, in CSS pixels, and still be a tap. */
 const TAP_SLOP = 10;
-
-export type Hit = { kind: 'corner' } | { kind: 'columns' | 'rows' | 'cells'; cell: GridPoint };
+/**
+ * How far a press can move, in CSS pixels, before it is a drag. The commit of the press can move
+ * the grid under the pointer: the next small move must not extend the selection to the cell that
+ * came under it.
+ */
+const DRAG_SLOP = 4;
 
 export class GridPointer {
   #drag: { pointerId: number; kind: 'cells' | 'columns' | 'rows' } | null = null;
+  /** Where the last mouse press started, until it moves past `DRAG_SLOP`. */
+  #from: ClientPoint | null = null;
   /** A touch that has not moved: a tap selects on release; a move pans the sheet instead. */
   #tap: { pointerId: number; x: number; y: number } | null = null;
   readonly #host: GridPointerHost;
   readonly #resize: ResizeDrag;
   /** The geometry of the last paint, for a press before the next paint (`painted-hit.ts`). */
   readonly #paint = new PaintedHit();
-  /** What the last two presses selected, for a double-click (`double-press.ts`). */
+  /** The last two presses, for a double-click (`double-press.ts`). */
   readonly #double = new DoublePress();
 
   constructor(host: GridPointerHost) {
@@ -172,7 +183,7 @@ export class GridPointer {
    * paint, and a resize drag follows the change (`syncResize`).
    */
   followStore(change: OpsChange): void {
-    this.#paint.follow(change);
+    if (!this.#paint.follow(change)) this.#double.forgetSeen();
     this.#resize.sync();
   }
 
@@ -192,32 +203,30 @@ export class GridPointer {
   }
 
   /**
-   * Whether a double-click edits the active cell: both of its presses selected that cell alone. A
-   * drag, an extended selection, and presses on two cells do not (`double-press.ts`).
+   * Whether a double-click edits the active cell: both of its presses pointed at that cell alone.
+   * A drag, an extended selection, and presses on two cells do not. When the grid moved between
+   * the presses, the second one selected another cell: this selects the first cell again
+   * (`double-press.ts`).
    */
-  editsCell(): boolean {
-    return this.#double.edits(this.#host.current()?.selection);
+  takeDouble(): boolean {
+    const selection = () => this.#host.current()?.selection;
+    const [target, now] = [this.#double.target(selection()), selection()];
+    if (!target || !now) return false;
+    this.#double.reset();
+    if (!sameTarget(target, now)) this.#host.select(target.active);
+    const after = selection();
+    return !!after && sameTarget(target, after);
+  }
+
+  /** The user turned a wheel over the grid: it moves the cells, or zooms them. */
+  wheel(): void {
+    this.#double.forgetSeen();
   }
 
   /** Where a pointer event is: a heading, the corner, or a cell. */
   hit(e: MouseEvent): Hit | null {
     const painted = this.#painted();
-    if (!painted) return null;
-    const { stage, box, map } = painted;
-    // Window pixels to the stage's layout pixels, inside a host that scales the editor.
-    const r = stage.getBoundingClientRect();
-    const scale = windowScale(stage);
-    const x = (e.clientX - r.left) / scale.x;
-    const y = (e.clientY - r.top) / scale.y;
-    const cell = cellAtPoint(
-      map,
-      Math.max(0, x - box.headWidth) / box.scale,
-      Math.max(0, y - box.headHeight) / box.scale
-    );
-    if (x < box.headWidth && y < box.headHeight) return { kind: 'corner' };
-    if (y < box.headHeight) return { kind: 'columns', cell };
-    if (x < box.headWidth) return { kind: 'rows', cell };
-    return { kind: 'cells', cell };
+    return painted && hitIn(seenGrid(painted), e);
   }
 
   /**
@@ -281,14 +290,17 @@ export class GridPointer {
 
   /** Select what a press hits, as a mouse press or a tap does. Returns whether it acted. */
   #press(e: PointerEvent): boolean {
-    this.#double.start();
-    const at = this.hit(e);
-    const cur = this.#host.current();
-    if (!at || !cur) return false;
-    if (e.pointerType !== 'touch') e.preventDefault();
-    // The painted state before the commit: a commit clears the layout until the next paint. A
-    // tap never starts a resize.
+    // The painted state before the commit: a commit clears the layout until the next paint, and
+    // can move the grid.
     const painted = this.#painted();
+    const seen = painted && seenGrid(painted);
+    const at = seen && hitIn(seen, e);
+    const cur = this.#host.current();
+    this.#double.start(e, seen, cur?.selection);
+    if (!at || !cur) return false;
+    this.#from = { clientX: e.clientX, clientY: e.clientY };
+    if (e.pointerType !== 'touch') e.preventDefault();
+    // A tap never starts a resize.
     const heading = at.kind === 'columns' || at.kind === 'rows';
     const edge = heading && e.pointerType !== 'touch' ? this.#resize.edgeAt(e, painted) : null;
     if (!this.#host.commitOpenEdit()) return true;
@@ -312,11 +324,13 @@ export class GridPointer {
     if (context) return;
     if (resize) {
       this.#resize.down(e, resize.edge, resize.painted);
+      this.#double.land(cur.selection);
       return;
     }
     if (at.kind === 'corner') {
       const all = selectBand(cur.sheet, 'all', 0, 0);
       this.#host.setSelection(all, all.active);
+      this.#double.land(this.#host.current()?.selection);
       return;
     }
     const adds = e.pointerType !== 'touch' && addsRange(e, this.#painted()?.stage);
@@ -348,6 +362,7 @@ export class GridPointer {
       // it, as `extendTo` keeps it.
       if (e.shiftKey) selection = keepActive(selection, cur.selection);
       this.#host.setSelection(selection, at.cell, at.cell);
+      if (!e.shiftKey) this.#double.land(this.#host.current()?.selection);
     } else if (e.shiftKey) this.#host.extend(at.cell);
     else {
       this.#host.select(at.cell);
@@ -363,7 +378,11 @@ export class GridPointer {
   }
 
   move(e: PointerEvent): void {
+    const from = this.#from;
+    if (from && Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) >= DRAG_SLOP)
+      this.#from = null;
     if (this.#resize.active) {
+      if (!this.#from) this.#double.follow(undefined);
       this.#resize.move(e);
       return;
     }
@@ -377,7 +396,7 @@ export class GridPointer {
     const drag = this.#drag;
     if (!drag) this.#resize.hover(e);
     const cur = this.#host.current();
-    if (!drag || drag.pointerId !== e.pointerId || !cur) return;
+    if (!drag || drag.pointerId !== e.pointerId || !cur || this.#from) return;
     const at = this.hit(e);
     if (!at || at.kind === 'corner') return;
     if (drag.kind === 'cells') {
@@ -416,6 +435,7 @@ export class GridPointer {
   reset(): void {
     this.#tap = null;
     this.#drag = null;
+    this.#from = null;
     this.#resize.cancel();
     this.#double.reset();
     this.#paint.forget();

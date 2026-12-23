@@ -16,6 +16,9 @@
 // - `drag-back`: the drag comes back to B2 before the release. Delete clears B2 only.
 // - `shift`: two presses on C4 with Shift select A1:C4. Delete clears it.
 // - `two-cells`: a press on each side of the border of B2 and C2 selects C2. Delete clears it.
+// - `moved`: between two presses at one place on B3, the page moves the grid down by one row, so
+//   the second press is on B2. The browser sends one `dblclick`, and the editor opens on B3 with
+//   `302`. The typed `7` and Enter commit `3027` there, and B2 keeps its value.
 // In view mode, each flow selects the same cells, the edit and each key are refused with
 // `view-mode`, and the saved bytes stay the same.
 //
@@ -36,11 +39,12 @@ export type ClickAdapter = (typeof ADAPTERS)[number];
 export const STATES = ['editable', 'read-only'] as const;
 export type ClickState = (typeof STATES)[number];
 
-export const FLOWS = ['edit', 'drag', 'drag-back', 'shift', 'two-cells'] as const;
+export const FLOWS = ['edit', 'drag', 'drag-back', 'shift', 'two-cells', 'moved'] as const;
 export type Flow = (typeof FLOWS)[number];
 
 /** A deliberate fault of a control row. */
-export type Fault = 'absent-consumer' | 'canvas-removed' | 'drag-opens' | 'mode-kept';
+export type Fault =
+  'absent-consumer' | 'canvas-removed' | 'drag-opens' | 'mode-kept' | 'moved-unanswered';
 
 /** A pointer target: the middle of a cell, or 1 pixel left or right of its right border. */
 export interface Target {
@@ -50,6 +54,7 @@ export interface Target {
 }
 const middle = (r: number, col: number): Target => ({ row: r, col, at: 'middle' });
 const B2 = middle(1, 1);
+const B3 = middle(2, 1);
 const C4 = middle(3, 2);
 
 /** The input of a flow: the path of each press, whether Shift is down, and the keys after it. */
@@ -57,6 +62,8 @@ export interface Gesture {
   readonly presses: readonly [readonly Target[], readonly Target[]];
   readonly shift: boolean;
   readonly keys: readonly string[];
+  /** The page moves the grid down by one row between the presses, and the pointer stays. */
+  readonly moves?: true;
 }
 /** Escape closes an editor that a fault opened. On the grid it changes no cell. */
 const CLEAR = ['Delete', 'Escape'];
@@ -70,6 +77,7 @@ export const GESTURES: Readonly<Record<Flow, Gesture>> = {
     shift: false,
     keys: CLEAR,
   },
+  moved: { presses: [[B3], [B3]], shift: false, keys: ['7', 'Enter'], moves: true },
 };
 
 const ROWS = 4;
@@ -151,16 +159,17 @@ const EDITABLE: Readonly<Record<Flow, Observation>> = {
   'drag-back': selected('B2', cleared('B2')),
   shift: selected('A1:C4', cleared(...REFS)),
   'two-cells': selected('C2', cleared('C2')),
+  moved: { ...EDITED, opened: '302', selection: 'B3', cells: cellsText({ B3: '3027' }) },
 };
 
 /**
- * The expected observation of a case. In view mode, `edit` has two refusals: the double-click and
- * the typed character. Each other flow has one, for Delete.
+ * The expected observation of a case. In view mode, `edit` and `moved` have two refusals: the
+ * double-click and the typed character. Each other flow has one, for Delete.
  */
 export function expectedOf(k: ClickCase): Observation {
   const editable = EDITABLE[k.flow];
   if (k.state === 'editable') return editable;
-  const edit = k.flow === 'edit';
+  const edit = k.flow === 'edit' || k.flow === 'moved';
   return {
     ...editable,
     opened: null,
@@ -184,6 +193,8 @@ const REPLACED: Observation = { ...EDITED, opened: null, cells: cellsText({ B2: 
  * - `drag-opens`: `dblclick` opens the editor after a drag. Delete then edits the text of the
  *   editor, and the range keeps its values.
  * - `mode-kept`: the harness omits the switch to view mode, so the double-click edits.
+ * - `moved-unanswered`: a capture listener stops `dblclick` after the grid moved. The second press
+ *   keeps B2, and the typed `7` replaces its value: the loss that the `moved` flow prevents.
  */
 const FAULTS: Readonly<Record<Fault, Observation>> = {
   'absent-consumer': REPLACED,
@@ -197,6 +208,7 @@ const FAULTS: Readonly<Record<Fault, Observation>> = {
     bytesSame: true,
   },
   'mode-kept': EDITED,
+  'moved-unanswered': REPLACED,
 };
 
 /** The exact observation of a control's fault, or null for a route case. */
@@ -221,6 +233,7 @@ export const CONTROL_CASES: readonly ClickCase[] = [
   control('canvas-removed', 'edit'),
   control('drag-opens', 'drag'),
   control('mode-kept', 'edit', 'read-only'),
+  control('moved-unanswered', 'moved'),
 ];
 
 export const ALL_CASES: readonly ClickCase[] = [...ROUTE_CASES, ...CONTROL_CASES];

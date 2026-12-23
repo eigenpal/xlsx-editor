@@ -178,10 +178,21 @@ function entries(panes: readonly PaneLayout[], axis: 'rows' | 'columns'): readon
 function clipHead(el: HTMLElement, e: HeadEntry, scale: number, vertical: boolean): void {
   const before = Math.max(0, e.band[0] - e.start) * scale;
   const after = Math.max(0, e.start + e.size - e.band[1]) * scale;
-  if (before <= 0 && after <= 0) return;
-  el.style.clipPath = vertical
-    ? `inset(${px(before)} 0 ${px(after)} 0)`
-    : `inset(0 ${px(after)} 0 ${px(before)})`;
+  if (before <= 0 && after <= 0) el.style.clipPath = '';
+  else
+    el.style.clipPath = vertical
+      ? `inset(${px(before)} 0 ${px(after)} 0)`
+      : `inset(0 ${px(after)} 0 ${px(before)})`;
+}
+
+/**
+ * Give `band` one heading element for each entry, and keep the elements that it has. A press on a
+ * heading paints, and a browser sends no `dblclick` for a press whose element left the document.
+ */
+function headsOf(band: HTMLElement, count: number): HTMLElement[] {
+  while (band.childElementCount > count) band.lastElementChild!.remove();
+  while (band.childElementCount < count) band.append(div(band.ownerDocument, 'xlsx-head'));
+  return [...band.children] as HTMLElement[];
 }
 
 /**
@@ -195,7 +206,6 @@ export function drawHeadings(
   selected: readonly GridRange[],
   show: boolean
 ): void {
-  const doc = els.stage.ownerDocument;
   for (const el of [els.corner, els.columnHeads, els.rowHeads]) el.hidden = !show;
   if (!show) {
     els.columnHeads.replaceChildren();
@@ -208,28 +218,28 @@ export function drawHeadings(
   const fontSize = px(Math.max(6, Math.min(24, box.headHeight * 0.55)));
   els.columnHeads.style.fontSize = fontSize;
   els.rowHeads.style.fontSize = fontSize;
-  const cols = entries(layout.panes, 'columns').map((e) => {
-    const el = div(doc, 'xlsx-head');
+  const cols = entries(layout.panes, 'columns');
+  const colHeads = headsOf(els.columnHeads, cols.length);
+  for (const [i, e] of cols.entries()) {
+    const el = colHeads[i]!;
     el.textContent = columnLetters(e.index + 1);
     el.dataset.col = String(e.index);
-    if (selected.some((r) => e.index >= r.start.col && e.index <= r.end.col))
-      el.classList.add('xlsx-head-selected');
+    const on = selected.some((r) => e.index >= r.start.col && e.index <= r.end.col);
+    el.classList.toggle('xlsx-head-selected', on);
     place(el, e.start * box.scale, 0, e.size * box.scale, box.headHeight);
     clipHead(el, e, box.scale, false);
-    return el;
-  });
-  const rows = entries(layout.panes, 'rows').map((e) => {
-    const el = div(doc, 'xlsx-head');
+  }
+  const rows = entries(layout.panes, 'rows');
+  const rowHeads = headsOf(els.rowHeads, rows.length);
+  for (const [i, e] of rows.entries()) {
+    const el = rowHeads[i]!;
     el.textContent = String(e.index + 1);
     el.dataset.row = String(e.index);
-    if (selected.some((r) => e.index >= r.start.row && e.index <= r.end.row))
-      el.classList.add('xlsx-head-selected');
+    const on = selected.some((r) => e.index >= r.start.row && e.index <= r.end.row);
+    el.classList.toggle('xlsx-head-selected', on);
     place(el, 0, e.start * box.scale, box.headWidth, e.size * box.scale);
     clipHead(el, e, box.scale, true);
-    return el;
-  });
-  els.columnHeads.replaceChildren(...cols);
-  els.rowHeads.replaceChildren(...rows);
+  }
 }
 
 /** Empty the surface: no workbook is shown. */

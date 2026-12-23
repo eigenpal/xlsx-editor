@@ -1,45 +1,97 @@
-// Whether a `dblclick` on the grid asks to edit a cell. The browser alone decides the timing: it
-// sends `dblclick` by the setting of the user, also when the second press became a drag, and also
-// when the two presses are a few pixels apart on two cells. So the pointer input
-// (`grid-pointer.ts`) records what its last two presses selected, and only two plain presses that
-// each selected the same cell and nothing more edit it. It reads no clock.
+// Which cell a `dblclick` on the grid asks to edit. The browser alone decides the timing: it sends
+// `dblclick` by the setting of the user, also when the second press became a drag, and also when
+// the two presses are a few pixels apart on two cells. So the pointer input (`grid-pointer.ts`)
+// records what its last two presses selected, and only two plain presses on one cell edit it. It
+// reads no clock.
+//
+// The grid can move between the presses, with no action of the user. The first press can commit
+// an open edit: a message then takes room above the grid, or a row (`x:row/@ht`, `CT_Row`,
+// ECMA-376 Part 1, 18.3.1.73) gets taller. The second press, at the same place, then selects
+// another cell. That is right for a single press, and at the press nothing tells the two apart.
+// The `dblclick` does. So the record keeps the grid as the user saw it at the first press. When
+// the second press points at the first cell in it, the first cell is the target. An action that
+// moves the cells or the selection on purpose between the presses gives no such target.
+//
+// The target becomes the active cell (`x:selection/@activeCell`, `CT_Selection`, Part 1,
+// 18.3.1.78). The standard does not describe a pointer: `double-press.test.ts` holds the rule.
 
 import type { GridPoint, GridSelection } from '../contracts/index.ts';
+import { hitIn, type ClientPoint, type SeenGrid } from './painted-hit.ts';
 import { inRange, sameRange } from './selection.ts';
 
-const same = (a: GridSelection, b: GridSelection): boolean =>
+/** Whether two selections of one range are the same range of the same sheet. */
+export const sameTarget = (a: GridSelection, b: GridSelection): boolean =>
   a.sheetIndex === b.sheetIndex && sameRange(a.range, b.range);
 
-/** What the last two primary presses of one grid surface selected. */
-export class DoublePress {
-  /** The cell, or its merged range, that each press selected; null for any other press. */
-  #first: GridSelection | null = null;
-  #second: GridSelection | null = null;
+/** One primary press. */
+interface Press {
+  readonly at: ClientPoint;
+  /** The grid at the press, before its commit; null after an action that moves the cells. */
+  seen: SeenGrid | null;
+  /** The selection after a press with no modifier key; null for any other press, and a drag. */
+  result: GridSelection | null;
+  /** Whether `result` is the pressed cell, or its merged range. */
+  cell: boolean;
+}
 
-  /** A press starts. It counts only after `keep`. */
-  start(): void {
-    this.#first = this.#second;
-    this.#second = null;
+/** The last two primary presses of one grid surface. */
+export class DoublePress {
+  #first: Press | null = null;
+  #second: Press | null = null;
+
+  /**
+   * A press starts at `e`, on the grid as `seen`, with `selection` still the one before it. It
+   * counts only after `keep` or `land`.
+   */
+  start(e: ClientPoint, seen: SeenGrid | null, selection: GridSelection | undefined): void {
+    const first = (this.#first = this.#second);
+    // A key or a command selected other cells since the first press.
+    if (first?.result && !(selection && sameTarget(first.result, selection))) first.seen = null;
+    // The fields of the event only: an event keeps its DOM target.
+    const at = { clientX: e.clientX, clientY: e.clientY };
+    this.#second = { at, seen, result: null, cell: false };
   }
 
   /** The press selected `cell` alone, with no modifier key: `selection` is the result. */
   keep(selection: GridSelection | undefined, cell: GridPoint): void {
-    this.#second = selection && inRange(selection.range, cell) ? selection : null;
+    if (!this.#second || !selection || !inRange(selection.range, cell)) return;
+    this.#second.result = selection;
+    this.#second.cell = true;
+  }
+
+  /** The press was on a heading, with no modifier key: `selection` is the result. */
+  land(selection: GridSelection | undefined): void {
+    if (this.#second) this.#second.result = selection ?? null;
   }
 
   /**
    * The pointer moved during the press, and `selection` is the result. A press that extends the
    * selection is a drag from then on, also when the pointer comes back. A move inside the cell, or
-   * inside its merged range, extends nothing.
+   * inside its merged range, extends nothing. A resize drag gives no selection.
    */
   follow(selection: GridSelection | undefined): void {
-    if (this.#second && !(selection && same(this.#second, selection))) this.#second = null;
+    const press = this.#second;
+    if (press?.result && !(selection && sameTarget(press.result, selection))) press.result = null;
   }
 
-  /** Whether both presses selected the same cell and `selection` is still that cell. */
-  edits(selection: GridSelection | undefined): boolean {
+  /** The user moves the cells, or a change moves their addresses: no press keeps its grid. */
+  forgetSeen(): void {
+    for (const press of [this.#first, this.#second]) if (press) press.seen = null;
+  }
+
+  /**
+   * The cell that both presses pointed at, or null. `selection` is the selection now: it must
+   * still be the result of the second press.
+   */
+  target(selection: GridSelection | undefined): GridSelection | null {
     const [a, b] = [this.#first, this.#second];
-    return !!a && !!b && !!selection && same(a, b) && same(b, selection);
+    if (!a?.cell || !a.result || !b?.result || !selection) return null;
+    if (!sameTarget(b.result, selection)) return null;
+    if (b.cell && sameTarget(a.result, b.result)) return a.result;
+    // At another zoom the user sees another grid.
+    if (!a.seen || a.seen.box.scale !== b.seen?.box.scale) return null;
+    const hit = hitIn(a.seen, b.at);
+    return hit.kind === 'cells' && inRange(a.result.range, hit.cell) ? a.result : null;
   }
 
   /** Forget the presses, as when the surface or the workbook goes. */

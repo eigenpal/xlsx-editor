@@ -106,7 +106,7 @@ const inject = (page: Page, fault: Fault) =>
         observer.takeRecords();
       });
       observer.observe(grid, { childList: true });
-    } else if (name === 'absent-consumer' || name === 'drag-opens')
+    } else if (name !== 'mode-kept')
       window.addEventListener(
         'dblclick',
         (e) => {
@@ -134,19 +134,35 @@ async function pointOf(page: Page, t: Target): Promise<{ x: number; y: number }>
   return point;
 }
 
+/** The page takes the height of one row above the grid, as a message there does. */
+const moveGrid = (page: Page) =>
+  page.evaluate(() => {
+    const { height } = document.querySelector('.xlsx-head[data-row="1"]')!.getBoundingClientRect();
+    const block = document.createElement('div');
+    block.style.height = `${height}px`;
+    document.body.prepend(block);
+  });
+
 /** The two presses of a case, each held until the grid painted it. */
 async function gesture(page: Page, k: ClickCase): Promise<void> {
-  const { presses, shift } = GESTURES[k.flow];
+  const { presses, shift, moves } = GESTURES[k.flow];
   if (shift) await page.keyboard.down('Shift');
   for (const [i, path] of presses.entries()) {
     const clickCount = i + 1;
     for (const [step, target] of path.entries()) {
-      const { x, y } = await pointOf(page, target);
-      await page.mouse.move(x, y, { steps: step === 0 ? 1 : 4 });
+      // After the grid moved, the second press is where the pointer is.
+      if (!moves || i === 0) {
+        const { x, y } = await pointOf(page, target);
+        await page.mouse.move(x, y, { steps: step === 0 ? 1 : 4 });
+      }
       if (step === 0) await page.mouse.down({ clickCount });
       await paint(page);
     }
     await page.mouse.up({ clickCount });
+    if (moves && i === 0) {
+      await moveGrid(page);
+      await paint(page);
+    }
   }
   if (shift) await page.keyboard.up('Shift');
   await paint(page);

@@ -22,7 +22,49 @@
 // hit-tests it, also when the layout exists, never the layout at the new scroll.
 
 import type { HistoryOp } from '../store/index.ts';
+import type { GridPoint } from '../contracts/index.ts';
 import type { PaintedGrid } from './grid-resize.ts';
+import { windowScale, type WindowScale } from './host-frame.ts';
+import { cellAtPoint } from './view-map.ts';
+
+/** What a point of the grid is on: a heading, the corner, or a cell. */
+export type Hit = { kind: 'corner' } | { kind: 'columns' | 'rows' | 'cells'; cell: GridPoint };
+
+/** The part of a pointer event that places it, in window pixels. */
+export type ClientPoint = Pick<MouseEvent, 'clientX' | 'clientY'>;
+
+/**
+ * A painted grid and its place in the window at one moment. It holds no element and no part of
+ * the workbook, so a press can keep it until the next one (`double-press.ts`).
+ */
+export interface SeenGrid extends Pick<PaintedGrid, 'map' | 'box'> {
+  /** The corner of the stage, in window pixels. */
+  readonly left: number;
+  readonly top: number;
+  /** Window pixels for one layout pixel of the stage, inside a host that scales the editor. */
+  readonly scale: WindowScale;
+}
+
+/** The painted grid where it is in the window now. */
+export function seenGrid({ stage, map, box }: PaintedGrid): SeenGrid {
+  const { left, top } = stage.getBoundingClientRect();
+  return { map, box, left, top, scale: windowScale(stage) };
+}
+
+/** What a window point is on in a grid as it was seen. */
+export function hitIn({ map, box, left, top, scale }: SeenGrid, e: ClientPoint): Hit {
+  const x = (e.clientX - left) / scale.x;
+  const y = (e.clientY - top) / scale.y;
+  if (x < box.headWidth && y < box.headHeight) return { kind: 'corner' };
+  const cell = cellAtPoint(
+    map,
+    Math.max(0, x - box.headWidth) / box.scale,
+    Math.max(0, y - box.headHeight) / box.scale
+  );
+  if (y < box.headHeight) return { kind: 'columns', cell };
+  if (x < box.headWidth) return { kind: 'rows', cell };
+  return { kind: 'cells', cell };
+}
 
 /**
  * The store ops that change cell content, cell formats, or line sizes, and move no cell address:
@@ -79,9 +121,14 @@ export class PaintedHit {
     this.#last = grid ? { grid, scene } : null;
   }
 
-  /** Follow a store change: an op that can move a cell address drops the record. */
-  follow(change: OpsChange): void {
-    if (!change.ops.every(keepsAddresses)) this.#last = null;
+  /**
+   * Follow a store change: an op that can move a cell address drops the record. Returns whether
+   * each cell kept its address.
+   */
+  follow(change: OpsChange): boolean {
+    const keeps = change.ops.every(keepsAddresses);
+    if (!keeps) this.#last = null;
+    return keeps;
   }
 
   /** The workbook closed, another opened, or the surface unmounted. */

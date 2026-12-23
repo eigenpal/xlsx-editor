@@ -25,10 +25,10 @@
 // - A press on the line count puts the caret at the end of the shown line, and the bar scrolls
 //   to show it: on a long line, a line shorter than the next, a line of tabs, and in a scaled bar.
 // - In both demos, a double-click whose first press paints the grid opens the cell editor: on
-//   another cell, on the active cell, with an open edit, after a scroll, and at another zoom. A
-//   quick drag after a click, a double-click with Shift, and quick clicks on two cells open none.
-//   A double-click on a column edge fits the column, and a protected sheet and view only keep
-//   their values (`verify-demo-double-click.ts`).
+//   another cell, on the active cell, with an open edit, also when its commit moves the grid,
+//   after a scroll, and at another zoom. A quick drag after a click, a double-click with Shift,
+//   and quick clicks on two cells open none. A double-click on a column edge fits the column, and
+//   a protected sheet and view only keep their values (`verify-demo-double-click.ts`).
 // - On a page of its own, with no message, the status strip takes no room between the formula
 //   bar and the grid, and keeps its live status nodes. A refused formula gives the strip a
 //   height, and the grid keeps its scroll position and its selection while the message shows

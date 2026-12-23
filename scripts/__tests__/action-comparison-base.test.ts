@@ -34,14 +34,16 @@ test.each([
       'bun run bench:action-memory',
       'bun run bench:actions --profile --controlled --self-test',
       'bun run bench:actions --profile --builds',
-      COMPARE,
     ],
   ],
+  ['action-coverage', [COMPARE]],
   ['e2e', ['bun run test:e2e', 'bun run test:e2e:chat']],
 ])('the %s job installs the browser, then runs each of its checks once', (job, checks) => {
   expect(strategy.matrix.check).toContain(job);
   const own = steps.filter((step) => step.if?.includes(`matrix.check == '${job}'`));
   const commands = own.flatMap((step) => (step.run && step !== baseStep ? [step.run] : []));
+  const restore = steps.find((step) => step.id === 'playwright-cache');
+  expect(own).toContain(restore!);
   if (!browserInstall) throw new Error('The build has no browser install step.');
   expect(commands).toEqual([browserInstall, ...checks]);
   for (const command of checks) {
@@ -55,14 +57,14 @@ test.each([
 
 test('each job that reads the base has its full history', () => {
   const checkout = steps.find((step) => step.uses?.startsWith('actions/checkout@'));
-  const shallow = ['changeset', 'fidelity', 'actions', 'policy']
+  const shallow = ['changeset', 'fidelity', 'action-coverage', 'policy']
     .map((job) => `matrix.check != '${job}'`)
     .join(' && ');
   expect(checkout?.with?.['fetch-depth']).toBe(`\${{ ${shallow} && 1 || 0 }}`);
 });
 
-test('the policy and actions jobs compare against the same base', () => {
-  expect(baseStep?.if).toBe("matrix.check == 'policy' || matrix.check == 'actions'");
+test('the policy and action-coverage jobs compare against the same base', () => {
+  expect(baseStep?.if).toBe("matrix.check == 'policy' || matrix.check == 'action-coverage'");
   expect(baseStep?.env).toEqual({
     PR_HEAD: '${{ github.event.pull_request.head.sha }}',
     PUSH_BASE: '${{ github.event.before }}',

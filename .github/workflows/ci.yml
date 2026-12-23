@@ -32,9 +32,12 @@ jobs:
         # `bun fmt`; `typecheck` is `bun check` for each package and the lane boundaries; `policy`
         # is the repository rules; `xsd` is the schema validation of saved parts. `build` also
         # installs the packed packages into a fresh app, so the packages build once. `fidelity`
-        # is the fidelity harness, `e2e` the demo and chat checks, and `actions` the action checks,
-        # each with a browser. Fetch the base history for `changeset`, `fidelity`, `policy` and `actions`.
-        check: [lint, typecheck, policy, xsd, build, fidelity, e2e, actions, changeset]
+        # is the fidelity harness, `e2e` the demo and chat checks, `actions` the memory and
+        # profile checks, and `action-coverage` the comparison of callers and browser outcomes with
+        # the base, each with a browser. The comparison has its own job, and so its own time limit.
+        # Fetch the base history for `changeset`, `fidelity`, `policy` and `action-coverage`.
+        check:
+          [lint, typecheck, policy, xsd, build, fidelity, e2e, actions, action-coverage, changeset]
     name: ${{ matrix.check }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -43,13 +46,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # `0` is falsy in expressions, so `x && 0 || 1` is always 1: test the other case.
-          fetch-depth: ${{ matrix.check != 'changeset' && matrix.check != 'fidelity' && matrix.check != 'actions' && matrix.check != 'policy' && 1 || 0 }}
+          fetch-depth: ${{ matrix.check != 'changeset' && matrix.check != 'fidelity' && matrix.check != 'action-coverage' && matrix.check != 'policy' && 1 || 0 }}
           persist-credentials: false
       # The target branch can advance after a PR opens. Use the first parent of
       # the tested merge and verify that the second parent is the submitted change.
       - name: Identify the base for action comparisons
         id: action_base
-        if: matrix.check == 'policy' || matrix.check == 'actions'
+        if: matrix.check == 'policy' || matrix.check == 'action-coverage'
         env:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           PUSH_BASE: ${{ github.event.before }}
@@ -84,7 +87,7 @@ jobs:
       # Playwright's browser download, keyed by the lockfile that pins its version. The system
       # dependencies still install with `--with-deps`. Saved only by pushes to main.
       - name: Restore Playwright browsers
-        if: matrix.check == 'build' || matrix.check == 'fidelity' || matrix.check == 'e2e' || matrix.check == 'actions'
+        if: matrix.check == 'build' || matrix.check == 'fidelity' || matrix.check == 'e2e' || matrix.check == 'actions' || matrix.check == 'action-coverage'
         id: playwright-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -245,7 +248,7 @@ jobs:
       # own, as in PPTX Editor, and the matrix does not fail fast, so a fidelity failure does not
       # cancel it. Firefox and WebKit stay available locally with `--browser`, outside this gate.
       - name: Install the browser
-        if: matrix.check == 'e2e' || matrix.check == 'actions'
+        if: matrix.check == 'e2e' || matrix.check == 'actions' || matrix.check == 'action-coverage'
         run: bunx playwright install --with-deps chromium
       # Use a separate machine for memory measurements. Shared runner timings are advisory.
       - name: Check cache charges, release and retained objects
@@ -258,7 +261,7 @@ jobs:
         if: matrix.check == 'actions'
         run: bun run bench:actions --profile --builds
       - name: Compare action callers and browser outcomes with the base
-        if: matrix.check == 'actions'
+        if: matrix.check == 'action-coverage'
         env:
           ACTION_BASE: ${{ steps.action_base.outputs.sha }}
         run: bun run bench:actions --coverage --browser --list --base "$ACTION_BASE"

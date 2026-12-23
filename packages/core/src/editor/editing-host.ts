@@ -137,6 +137,11 @@ export interface EditRoute {
     options: TransactOptions,
     applied?: () => void
   ): EditResult | null;
+  /**
+   * The refusal of ops that `edit` cannot send for `store`, by their kinds and their count
+   * (`maxOps`), or null. It sends nothing. Only `edit` finds a full queue or too many bytes.
+   */
+  unsent?(store: WorkbookDocumentStore, ops: readonly WorkbookOp[]): EditResult | null;
   /** Send an undo or a redo, or refuse it. */
   step(target: EditTarget, step: 'undo' | 'redo'): EditResult | null;
   /**

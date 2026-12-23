@@ -47,6 +47,10 @@ A form that your locale reads is stored with no notice, also when its author mea
 
 When you edit the cell again, the cell editor shows a date as ISO 8601, a time on a 24-hour clock, an elapsed time in hours, and a percent with `%`. The formula bar shows the same text, also for such cells in a workbook that you open. A currency amount shows as a plain number. A plain number that you type in a percent cell is not scaled.
 
+## Data validation
+
+The editor refuses a typed or pasted value that a data validation rule with a stop alert excludes, with the code `data-validation`. It checks lists of quoted text, and `whole` and `decimal` comparisons with number constants. It never calculates a rule, so it does not check other rules. It does not check a value that the cell already stores. The status strip shows the error text of the rule, or what the rule accepts. For the checked rules, see the support matrix, `editing.data-validation`.
+
 ## Formula bar
 
 You can also edit the active cell in the formula bar. When you type in its content field, the edit opens over the cell, and the grid shows the same text as you type. Press Enter to commit and move down, Tab to commit and move right, Shift with either to move back, Alt+Enter to add a line break, or Escape to cancel. The grid then takes the keyboard. If the editor cannot store the edit, the text and the keyboard stay in the field, and the status strip shows the reason.

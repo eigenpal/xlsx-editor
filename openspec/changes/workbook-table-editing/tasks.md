@@ -9,6 +9,8 @@
 - [ ] 2.2 Add multi-key sorting and typed movement of whole records.
 - [ ] 2.3 Add filters, distinct menus, visibility reasons, clear and reapply.
 - [ ] 2.4 Connect validation, calculated columns, totals, chart invalidation and conditional formatting.
+- [x] 2.5 Refuse typed and pasted values that a literal list, `whole` or `decimal` rule with a stop alert excludes.
+- [ ] 2.6 Add independent evidence for the `stop` refusal, letter case, range ends, numbers stored as text and overlapping rules.
 
 ## 3. Evidence
 

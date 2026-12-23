@@ -8703,7 +8703,7 @@
         "kind": "route",
         "id": "pointer:react/NumberFormatDialog:click@button.xlsx-dialog__button>apply"
       },
-      "fingerprint": "befe4c55f2ef9cdb07a04618825ec16d7388f9505a9342a37fe3ea0dd5f25e2e",
+      "fingerprint": "6efcccea947dffe7f5cf1cd934e17109d72af49b1eed485a8d72101ea413ceb3",
       "check": "format-dialog.apply.editable",
       "adapter": "react",
       "state": "editable",
@@ -8716,7 +8716,7 @@
         "kind": "route",
         "id": "pointer:react/NumberFormatDialog:click@button.xlsx-dialog__button>apply"
       },
-      "fingerprint": "befe4c55f2ef9cdb07a04618825ec16d7388f9505a9342a37fe3ea0dd5f25e2e",
+      "fingerprint": "6efcccea947dffe7f5cf1cd934e17109d72af49b1eed485a8d72101ea413ceb3",
       "check": "format-dialog.apply.read-only",
       "adapter": "react",
       "state": "read-only",
@@ -8729,7 +8729,7 @@
         "kind": "route",
         "id": "pointer:react/NumberFormatDialog:dblclick@select.xlsx-dialog__list>inline"
       },
-      "fingerprint": "504132b5a2f1d6ac3fe3c9c339130305c608108758da02d7b6449d882e334078",
+      "fingerprint": "15c3fe5d6deda7289e4d467f909edd0b07a543699caf6d22056521a0d923a278",
       "check": "format-dialog.list.editable",
       "adapter": "react",
       "state": "editable",
@@ -8742,7 +8742,7 @@
         "kind": "route",
         "id": "pointer:react/NumberFormatDialog:dblclick@select.xlsx-dialog__list>inline"
       },
-      "fingerprint": "504132b5a2f1d6ac3fe3c9c339130305c608108758da02d7b6449d882e334078",
+      "fingerprint": "15c3fe5d6deda7289e4d467f909edd0b07a543699caf6d22056521a0d923a278",
       "check": "format-dialog.list.read-only",
       "adapter": "react",
       "state": "read-only",
@@ -8755,7 +8755,7 @@
         "kind": "route",
         "id": "pointer:vue/NumberFormatDialog:click@button.xlsx-dialog__button>apply"
       },
-      "fingerprint": "65187100ebe7164cd909e583fa8edcaf18c6e89e2caf6d8df694f6e47f42cb0f",
+      "fingerprint": "91a275090c9787de2273074c3dfb8fd3e0df8a88dbbb0d001de8f00b98eaaca0",
       "check": "format-dialog.apply.editable",
       "adapter": "vue",
       "state": "editable",
@@ -8768,7 +8768,7 @@
         "kind": "route",
         "id": "pointer:vue/NumberFormatDialog:click@button.xlsx-dialog__button>apply"
       },
-      "fingerprint": "65187100ebe7164cd909e583fa8edcaf18c6e89e2caf6d8df694f6e47f42cb0f",
+      "fingerprint": "91a275090c9787de2273074c3dfb8fd3e0df8a88dbbb0d001de8f00b98eaaca0",
       "check": "format-dialog.apply.read-only",
       "adapter": "vue",
       "state": "read-only",
@@ -8781,7 +8781,7 @@
         "kind": "route",
         "id": "pointer:vue/NumberFormatDialog:dblclick@select.xlsx-dialog__list>inline"
       },
-      "fingerprint": "7e69333a226fcb603ea4983a1f819ffec828a53fe516c93c88b0069ed6808e4f",
+      "fingerprint": "d1c61aa1afae2fd9e8bf106ae4533a64d89cc3b600761b066f5df10988f4b404",
       "check": "format-dialog.list.editable",
       "adapter": "vue",
       "state": "editable",
@@ -8794,7 +8794,7 @@
         "kind": "route",
         "id": "pointer:vue/NumberFormatDialog:dblclick@select.xlsx-dialog__list>inline"
       },
-      "fingerprint": "7e69333a226fcb603ea4983a1f819ffec828a53fe516c93c88b0069ed6808e4f",
+      "fingerprint": "d1c61aa1afae2fd9e8bf106ae4533a64d89cc3b600761b066f5df10988f4b404",
       "check": "format-dialog.list.read-only",
       "adapter": "vue",
       "state": "read-only",
@@ -20117,7 +20117,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.sheetIndex:1"
       },
-      "fingerprint": "28cf0f4b7bca8babe71f7dbd88bb18a10b7afc743811967df63b67f719558b7a",
+      "fingerprint": "7a0e9685ae4cbed5e0936df4b4faabfaaefbe641da84a909cb2a778b9ef8b272",
       "check": "store.shared.copy.master",
       "adapter": "core",
       "state": "active",
@@ -20130,7 +20130,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.styleLists:1"
       },
-      "fingerprint": "91d012b7faeb03b7a676ac56570d01a56104229bebda023903f3d757e6256a5f",
+      "fingerprint": "7d25fd4b294938ead84e33710d02c53d0388161d422eabfa75a42e89da384732",
       "check": "store.shared.copy.master",
       "adapter": "core",
       "state": "active",
@@ -20143,7 +20143,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.sheetIndex:1"
       },
-      "fingerprint": "28cf0f4b7bca8babe71f7dbd88bb18a10b7afc743811967df63b67f719558b7a",
+      "fingerprint": "7a0e9685ae4cbed5e0936df4b4faabfaaefbe641da84a909cb2a778b9ef8b272",
       "check": "store.shared.copy.child",
       "adapter": "core",
       "state": "active",
@@ -20156,7 +20156,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.styleLists:1"
       },
-      "fingerprint": "91d012b7faeb03b7a676ac56570d01a56104229bebda023903f3d757e6256a5f",
+      "fingerprint": "7d25fd4b294938ead84e33710d02c53d0388161d422eabfa75a42e89da384732",
       "check": "store.shared.copy.child",
       "adapter": "core",
       "state": "active",
@@ -20169,7 +20169,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.sheetIndex:1"
       },
-      "fingerprint": "28cf0f4b7bca8babe71f7dbd88bb18a10b7afc743811967df63b67f719558b7a",
+      "fingerprint": "7a0e9685ae4cbed5e0936df4b4faabfaaefbe641da84a909cb2a778b9ef8b272",
       "check": "store.shared.copy.missing-format",
       "adapter": "core",
       "state": "active",
@@ -20182,7 +20182,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.styleLists:1"
       },
-      "fingerprint": "91d012b7faeb03b7a676ac56570d01a56104229bebda023903f3d757e6256a5f",
+      "fingerprint": "7d25fd4b294938ead84e33710d02c53d0388161d422eabfa75a42e89da384732",
       "check": "store.shared.copy.missing-format",
       "adapter": "core",
       "state": "active",
@@ -20195,7 +20195,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.sheetIndex:1"
       },
-      "fingerprint": "28cf0f4b7bca8babe71f7dbd88bb18a10b7afc743811967df63b67f719558b7a",
+      "fingerprint": "7a0e9685ae4cbed5e0936df4b4faabfaaefbe641da84a909cb2a778b9ef8b272",
       "check": "store.shared.copy.duplicate",
       "adapter": "core",
       "state": "active",
@@ -20208,7 +20208,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.sheetIndex:1"
       },
-      "fingerprint": "28cf0f4b7bca8babe71f7dbd88bb18a10b7afc743811967df63b67f719558b7a",
+      "fingerprint": "7a0e9685ae4cbed5e0936df4b4faabfaaefbe641da84a909cb2a778b9ef8b272",
       "check": "store.shared.copy.unrelated",
       "adapter": "core",
       "state": "active",
@@ -20221,7 +20221,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.styleLists:1"
       },
-      "fingerprint": "91d012b7faeb03b7a676ac56570d01a56104229bebda023903f3d757e6256a5f",
+      "fingerprint": "7d25fd4b294938ead84e33710d02c53d0388161d422eabfa75a42e89da384732",
       "check": "store.shared.copy.unrelated",
       "adapter": "core",
       "state": "active",
@@ -20234,7 +20234,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#copy:store.sheetIndex:1"
       },
-      "fingerprint": "28cf0f4b7bca8babe71f7dbd88bb18a10b7afc743811967df63b67f719558b7a",
+      "fingerprint": "7a0e9685ae4cbed5e0936df4b4faabfaaefbe641da84a909cb2a778b9ef8b272",
       "check": "store.shared.copy.expired",
       "adapter": "core",
       "state": "active",
@@ -29399,7 +29399,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#pasteInternal:store.sheetIndex:1"
       },
-      "fingerprint": "f71e0d04d9e6282f5847dd60cc920e71fd2c7756c38113cb60770bf2d81f5374",
+      "fingerprint": "c98f1f576ecd4163b397d3b53c749defaef3b8ba11f6d4fc5d6006f328fcd049",
       "check": "hidden-cells.pasteBefore.first",
       "adapter": "core",
       "state": "active",
@@ -29412,7 +29412,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#pasteInternal:store.sheetIndex:1"
       },
-      "fingerprint": "f71e0d04d9e6282f5847dd60cc920e71fd2c7756c38113cb60770bf2d81f5374",
+      "fingerprint": "c98f1f576ecd4163b397d3b53c749defaef3b8ba11f6d4fc5d6006f328fcd049",
       "check": "hidden-cells.pasteBefore.alternate",
       "adapter": "core",
       "state": "active",
@@ -29425,7 +29425,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#pasteInternal:store.sheetIndex:2"
       },
-      "fingerprint": "f71e0d04d9e6282f5847dd60cc920e71fd2c7756c38113cb60770bf2d81f5374",
+      "fingerprint": "c98f1f576ecd4163b397d3b53c749defaef3b8ba11f6d4fc5d6006f328fcd049",
       "check": "hidden-cells.pasteAfter.first",
       "adapter": "core",
       "state": "active",
@@ -29438,7 +29438,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/clipboard.ts#WorkbookClipboard.#pasteInternal:store.sheetIndex:2"
       },
-      "fingerprint": "f71e0d04d9e6282f5847dd60cc920e71fd2c7756c38113cb60770bf2d81f5374",
+      "fingerprint": "c98f1f576ecd4163b397d3b53c749defaef3b8ba11f6d4fc5d6006f328fcd049",
       "check": "hidden-cells.pasteAfter.alternate",
       "adapter": "core",
       "state": "active",
@@ -29737,7 +29737,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/shown-cells.ts#clearManyOps:store.sheetIndex:1"
       },
-      "fingerprint": "06901d3cf809557fa2f21659f72df1b2f1c792feb10f1f028b8456ec7c4fff5d",
+      "fingerprint": "32c8c047cff40fb383b6e4a3d791cb363a2e4675cadf2714fbe39eccfb887ef4",
       "check": "hidden-cells.clearMany.first",
       "adapter": "core",
       "state": "active",
@@ -29750,7 +29750,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/shown-cells.ts#clearManyOps:store.sheetIndex:1"
       },
-      "fingerprint": "06901d3cf809557fa2f21659f72df1b2f1c792feb10f1f028b8456ec7c4fff5d",
+      "fingerprint": "32c8c047cff40fb383b6e4a3d791cb363a2e4675cadf2714fbe39eccfb887ef4",
       "check": "hidden-cells.clearMany.alternate",
       "adapter": "core",
       "state": "active",
@@ -43095,6 +43095,58 @@
       "inputDigest": "a04e1521ebc706c17eedd80a8550a615cb24e3f205bd82336cb1c2d347b40a42",
       "expected": "total-precision-unverified",
       "actual": "total-precision-unverified"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/entry-validation.ts#excludedEntry:store.sheetIndex:1"
+      },
+      "fingerprint": "92a503e8e0e012cb4dc01353cb3646b2ce3b28ac5fcf2a5608bf2cf3a94d8e88",
+      "check": "store.validation.already-blank",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "cdbc082798b5876f059829f8c0a7bec77cd59a37533ef091aee34693d58da276",
+      "expected": "v-604233fa917fdbc1b5a5549af760424e3aef3d1e",
+      "actual": "v-604233fa917fdbc1b5a5549af760424e3aef3d1e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/entry-validation.ts#excludedEntry:store.sheetIndex:1"
+      },
+      "fingerprint": "92a503e8e0e012cb4dc01353cb3646b2ce3b28ac5fcf2a5608bf2cf3a94d8e88",
+      "check": "store.validation.clear-number",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "9e978eaab17d99ae85ffad334f80ff7c90a9d3e88f27b1ae8159a477072ed199",
+      "expected": "v-a84c5aa0ed8777b3fe98c4fcbd86e2e2f3c8cc04",
+      "actual": "v-a84c5aa0ed8777b3fe98c4fcbd86e2e2f3c8cc04"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/entry-validation.ts#validationRefusal:store.sheetIndex:1"
+      },
+      "fingerprint": "e3e6c9f5c318f0665e2dc7938681d99e92cc1c6777fe08150fc3b42cdb299a54",
+      "check": "store.validation.already-blank",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "cdbc082798b5876f059829f8c0a7bec77cd59a37533ef091aee34693d58da276",
+      "expected": "v-604233fa917fdbc1b5a5549af760424e3aef3d1e",
+      "actual": "v-604233fa917fdbc1b5a5549af760424e3aef3d1e"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/entry-validation.ts#validationRefusal:store.sheetIndex:1"
+      },
+      "fingerprint": "e3e6c9f5c318f0665e2dc7938681d99e92cc1c6777fe08150fc3b42cdb299a54",
+      "check": "store.validation.clear-number",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "9e978eaab17d99ae85ffad334f80ff7c90a9d3e88f27b1ae8159a477072ed199",
+      "expected": "v-a84c5aa0ed8777b3fe98c4fcbd86e2e2f3c8cc04",
+      "actual": "v-a84c5aa0ed8777b3fe98c4fcbd86e2e2f3c8cc04"
     }
   ]
 }

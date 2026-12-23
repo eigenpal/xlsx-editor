@@ -13,6 +13,7 @@ import {
 } from '../store/index.ts';
 import type { ChromeDisabledReason } from './toolbar-commands.ts';
 import { DECIMAL_REASON_KEYS, MAX_DECIMAL_STEP_CELLS, groupDigits } from './decimal-reasons.ts';
+import type { ValidationReason } from './entry-validation.ts';
 import { MAX_SELECTION_RANGES } from './selection.ts';
 import {
   readNumberForm,
@@ -126,6 +127,9 @@ export function readCellEntry(
  * a clear of a cell with a formula inside `mc:AlternateContent`, a formula range master or a
  * wrapped shared child too, is refused with `cell-alternate-content` instead.
  *
+ * `data-validation` refuses an entered or pasted value that a data validation rule of the
+ * worksheet excludes. The editor checks only the rules that need no calculation.
+ *
  * @public
  */
 export const EDIT_REFUSAL_CODES = [
@@ -216,6 +220,7 @@ export const EDIT_REFUSAL_CODES = [
   'hidden-delete',
   'hidden-merge',
   'hidden-entry',
+  'data-validation',
 ] as const;
 
 /**
@@ -323,6 +328,8 @@ export interface EditRefusal {
    * the disabled reason.
    */
   readonly reason?: ChromeDisabledReason;
+  /** On a `data-validation` refusal, the rule message that `refusalText` shows. */
+  readonly validation?: ValidationReason;
 }
 
 /**
@@ -433,6 +440,7 @@ export const SAVE_REFUSAL_CODES = [
   'save-failed',
   'table-header',
   'table-unverified',
+  'data-validation',
 ] as const satisfies readonly EditRefusalCode[];
 
 const SAVE_CODES: ReadonlySet<EditRefusalCode> = new Set(SAVE_REFUSAL_CODES);
@@ -628,6 +636,13 @@ function lockedKey(refusal: EditRefusal): string {
   }
 }
 
+/** The message of a refused save for the reason of a data validation rule, or undefined. */
+function validationSaveKey(key: string): string | undefined {
+  const reason = key.slice('editing.validationRefused.'.length);
+  // One cell edit never has too many checks.
+  return reason === 'tooMany' ? undefined : `editing.validationSaveRefused.${reason}`;
+}
+
 /**
  * The user text of a refusal: one whole-sentence message of the catalog, never composed from parts
  * and never cut. It is `editing.refused.<code>` for a command, `editing.saveRefused.<code>` for a
@@ -650,7 +665,9 @@ function lockedKey(refusal: EditRefusal): string {
  * `structure-blocked` or `sheet-range-blocked` refusal whose `about` kind is `wrapped-formula`
  * shows `editing.wrappedFormulaRefused`. Such a refusal whose `about` kind is `unchecked-link`
  * shows `editing.uncheckedLinkRefused`, for every command, and one whose `about` kind is `chart`
- * with `causeUnreadable` shows `editing.uncheckedChartRefused`. A `resize-anchor`
+ * with `causeUnreadable` shows `editing.uncheckedChartRefused`. A `data-validation` refusal
+ * shows its `validation` key, and a save shows the `editing.validationSaveRefused` key of the
+ * same reason. A `resize-anchor`
  * refusal with `causeUnreadable` shows `editing.resizeUnreadDrawing`. `{limit}` is grouped
  * with the separator of `locale`, US English by default. Chrome and the live region show refusals
  * through this one function.
@@ -706,10 +723,15 @@ export function refusalText(
   }
   if (command === 'save') {
     if (!SAVE_CODES.has(code)) return t('editing.saveRefused.other');
+    const reason = refusal.validation && validationSaveKey(refusal.validation.key);
+    if (reason) return t(reason, refusal.validation?.params);
     return unnamed ? t(`editing.saveRefusedUnnamed.${code}`) : t(`editing.saveRefused.${code}`, p);
   }
   if (code === 'locked' && (command !== undefined || refusal.lock !== undefined))
     return t(lockedKey(refusal));
+  // A data validation rule gives its own message: its text in the file, or what it accepts.
+  if (code === 'data-validation' && refusal.validation)
+    return t(refusal.validation.key, refusal.validation.params);
   // A refused sort or filter of a list names what stopped it, and that nothing changed.
   if ((command === 'sort' || command === 'filter') && TABLE_REFUSALS.has(code)) {
     const { kind } = refusal.about ?? {};

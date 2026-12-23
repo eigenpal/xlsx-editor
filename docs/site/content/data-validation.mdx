@@ -1,0 +1,81 @@
+---
+title: 'Data validation'
+description: 'Which data validation rules the editor checks when a user enters or pastes a value, and how to read a refusal.'
+category: 'Reference'
+---
+
+A workbook can limit the values of a cell with data validation rules (`x:dataValidation`, ECMA-376 Part 1, 18.3.1.32). Its constants are in `x:formula1` (18.3.1.44) and `x:formula2` (18.3.1.45). When a user types or pastes a value that a checked rule excludes, the editor refuses the edit and shows the reason. The cell editor stays open with a typed value. The user can correct it, or press Escape to cancel.
+
+A paste is one edit. One refused value refuses the whole paste, and no cell changes.
+
+## Checked rules
+
+The editor checks a rule when all these conditions hold:
+
+- The rule shows an error alert (`showErrorMessage`), and the alert style is `stop`, the default.
+- The rule is one of the types in the following table, with constants in the file.
+
+| Type | Constants | Accepted values |
+| --- | --- | --- |
+| `list` | One quoted text, such as `"Early,Late,Night"` | An item of the list. A comma separates the items. Letter case and spaces around the text do not count. A number matches an item that reads as the same number. |
+| `whole` | One or two numbers | A whole number that meets the comparison. |
+| `decimal` | One or two numbers | A number that meets the comparison. |
+
+Text that reads as a number in the locale is checked as that number, for example `5` typed in a cell with the Text format. Other text and logical values do not meet a `whole` or `decimal` rule. For example, `0.75` is text in a locale with a decimal comma, so such a rule refuses it.
+
+A date in a list, such as `01/09/2026`, reads in the day and month order of the cell's own number format code (`x:numFmt`, 18.8.30), as a typed date does. So in a `dd/mm/yyyy` cell, it is 1 September. A copied cell brings its number format to the target cell, so the editor checks its date in that format. If the code states no order for such a date, as `yyyy-mm-dd` does not, the item reads in the US English order and in the order of the number locale, and the editor accepts both dates.
+
+A date that is valid in one order only, such as `15/09/2026`, is that day in every cell, so the editor accepts 15 September 2026. The year must have four digits.
+
+A date such as `06/12/2026` can be two days. When a list has such a date, the refusal shows a form with the year first after each list date, such as `06/12/2026 (2026-06-12)`. A user who means 6 December then sees that the cell takes this text as 12 June. Enter the form in parentheses: every cell without the Text format reads it as the same day. A cell can save the list text itself as text. For example, a General cell in US English has no month 15, so `15/12/2026` stays text there, but `2026-12-15` is a date. A list date with no form in parentheses is a date with the year first, or a date that the cell saves as text. A cell with the Text format saves every entry as text, so its list has no forms. If the list is too long for the message, the dates that can be two days come first. To make the order certain, write the list dates with the year first, such as `2026-12-06`, or give the cells a number format with a day and month order, such as `dd/mm/yyyy`.
+
+A copied cell can read the list dates in another way than the target cell. For example, copy a `mm/dd/yyyy` cell to a `dd/mm/yyyy` cell whose list has `06/12/2026`. If you type the date in the target cell, it is 6 December. If you type it in the source cell and copy it again, it is 12 June. When the editor refuses such a paste, the message names both cells. First, it shows the list for an entry in the target cell. Then it shows the list dates that the source cell reads in another way:
+
+> The cells were not pasted: Log!A3 accepts only a value of this list: 06/12/2026 (2026-12-06), 14/12/2026 (2026-12-14). The source cell Log!E3 reads these dates in another way: 06/12/2026 (2026-06-12). If a date has a form in parentheses, enter the form of the cell where you type. Then copy or cut Log!E3 again if you corrected it.
+
+To enter 6 December, type `2026-12-06` in the target cell. The source cell cannot give that date, because the pasted cell keeps the source format and then reads the list date as 12 June. The editor compares the full list, and the dates that differ come first. So the message shows a difference in the last date of a long list too. If more dates differ than the message can show, both lists end with `…`. A cut works the same way.
+
+The message names no source cell if an insert or a delete of rows or columns can have moved that cell after the copy. It also names none if the source cell now reads the dates as the target cell does, and only the copy keeps the old format. The message then shows only the list for the target cell. Type the date there, or copy the source cell again.
+
+When several checked rules apply to one cell, the value must meet each of them.
+
+The standard names the icon of a `stop` alert, but not its effect on the entry. The refusal is the behavior of this editor. The standard also does not say whether letter case counts or whether the ends of `between` and `notBetween` are included. There, the editor accepts the value: both ends pass for `between` and for `notBetween`.
+
+With `allowBlank`, an empty entry is accepted. Without it, an empty entry is refused, and so is an empty pasted cell that would remove a value. Delete and the clear commands always apply, also over hidden rows. When a user cuts and pastes, no rule stops the clear of the source cells. The editor checks only the pasted cells.
+
+## Rules and edits that are not checked
+
+The editor keeps every rule in the saved workbook, but it does not check the following rules. An edit that breaks one of them applies with no message:
+
+- A rule that needs a calculation: a reference, a defined name, or a formula. The editor never calculates a validation formula.
+- A date, time, text length, or custom rule.
+- A rule with a warning or information alert, or with no error alert.
+- A rule in an extension list or in `mc:AlternateContent`.
+- A rule that the editor cannot read, such as a `between` rule whose first number is the larger one, or a rule with more than 512 ranges.
+- A list or number that exceeds 8,192 UTF-16 code units after decoding. The count includes quotation marks and spaces.
+- A rule that exceeds a worksheet limit. Each worksheet allows 65,536 rules, 65,536 ranges and 262,144 code units of list text. Identical lists count once before decoding.
+
+The editor does not check an entered formula, an ISO 8601 date in a date cell, or a value that the cell already stores. So a paste of a full record can leave an old value that breaks a rule. Undo and redo restore stored values without a check. Writes through the automation API or `WorkbookDocumentStore.transact` are not checked.
+
+The grid does not show a list to choose from or an input message.
+
+## Read a refusal
+
+`enterValue()`, `commitEdit()`, and `paste()` return a refusal with the code `data-validation`. The status message shows its text. To show the message in a custom interface, pass the refusal to `refusalText`.
+
+```ts
+import { refusalText, type XlsxEditorInstance } from '@xlsx-editor.dev/core/editor';
+import { createT, en, type TranslationKey } from '@xlsx-editor.dev/i18n';
+
+const t = createT(en);
+
+export function enter(editor: XlsxEditorInstance, text: string): string | null {
+  const result = editor.enterValue(text);
+  if (result.ok) return null;
+  return refusalText(result.refusal, (key, params) => t(key as TranslationKey, params));
+}
+```
+
+`refusal.subject` names the first refused cell, such as `Log!B7`. `refusal.validation` holds the catalog key of the message and its parameters. For a refused save, `refusalText` shows a message about the save with the same reason. The error text of the rule and the list items come from the workbook. Show them as text, never as HTML.
+
+In a [connected session](/docs/connected-editing), the editor checks the value before it sends the edit. An edit with too many cells for one command, or with content that the session cannot send, is refused for that reason first.

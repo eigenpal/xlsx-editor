@@ -17,26 +17,24 @@
 // step. A command that acts on one range refuses several ranges with `multiple-ranges`.
 
 import type { GridPoint } from '../contracts/index.ts';
-import {
-  formatCellRef,
-  type TransactOptions,
-  type TransactResult,
-  type WorkbookDocumentStore,
-  type StructuralOpName,
-  type WorkbookOp,
-} from '../store/index.ts';
 import type { NumberLocale } from '../cascade/index.ts';
 import { protectionChecks } from '../store/store/sheet-protection.ts';
 import {
   cellChildBlocker,
   cellKey,
   clearRangeBlocker,
+  formatCellRef,
   protectionRefusal,
   sheetIndex,
   xmlPartOf,
   type CellOverride,
   type FormatPatch,
   type HistorySelection,
+  type StructuralOpName,
+  type TransactOptions,
+  type TransactResult,
+  type WorkbookDocumentStore,
+  type WorkbookOp,
 } from '../store/index.ts';
 import {
   mergeOps,
@@ -72,6 +70,7 @@ import { entryRefusal, hiddenMergeRefusal, structureSelectionRefusal } from './h
 import { editorDecimalStep } from './decimal-selection.ts';
 import { entryOps, formatsFit, lineBreakWrapOp } from './entry-ops.ts';
 import { noteEntries, transactEntries } from './text-entries.ts';
+import { validationRefusal, type PastedCells } from './entry-validation.ts';
 
 export type { CellFont, EditingHost, EditRoute, EditTarget, RunHistory } from './editing-host.ts';
 import type { EditingHost, EditRoute, EditTarget, RunHistory } from './editing-host.ts';
@@ -582,7 +581,8 @@ export class CellEditing {
     ops: readonly WorkbookOp[],
     history?: RunHistory,
     command?: EditRefusal['command'],
-    check?: (target: EditTarget) => EditRefusal | null
+    check?: (target: EditTarget) => EditRefusal | null,
+    pasted?: PastedCells
   ): EditResult {
     if (this.#host.viewing()) return this.#refuse({ code: 'view-mode' });
     const open = this.commitOpenEdit();
@@ -598,7 +598,7 @@ export class CellEditing {
       const refusal = check(target);
       if (refusal) return this.#refuse(refusal);
     }
-    return this.#transact(target, ops, command, true, history);
+    return this.#transact(target, ops, command, true, history, undefined, pasted);
   }
 
   /** Say `words` in the language of the editor, in place of the words of the active cell. */
@@ -880,9 +880,8 @@ export class CellEditing {
 
   /**
    * Commit the ops of `command` (none for a cell edit), which a `locked` refusal names. With
-   * `selected`, the history entry keeps the selection of the command as the selection before
-   * it and after it, so undo and redo select it again. A move of the active cell after a
-   * commit is not part of the command.
+   * `selected`, the history entry keeps the selection before and after it, for undo and redo. A
+   * later move of the active cell is not part of it. A value that a rule excludes refuses all ops.
    */
   #transact(
     target: EditTarget,
@@ -890,17 +889,19 @@ export class CellEditing {
     command: EditRefusal['command'],
     selected = true,
     history?: RunHistory,
-    applied?: () => void
+    applied?: () => void,
+    pasted?: PastedCells
   ): EditResult {
+    const invalid = validationRefusal(target, ops, this.#host.locale(), this.route, pasted);
+    if (invalid) return this.#refuse(invalid, command);
     const selection = historySelection(target.entry.name, target.selection, target.focus);
     const after = history ? history.after(selection) : selection;
     // The ops name cells by reference at the target's revision: a later revision refuses them.
     const options: TransactOptions = {
       label: ops[0]!.op,
       baseRevision: target.revision,
-      // No cell command changes the selection: a value, a format, a clear, and an insert or a
-      // delete of rows or columns all keep it, so the selection after equals the one before.
-      // A sheet op gives its own (`RunHistory`), and a paste names its target sheet.
+      // No cell command changes the selection, an insert or a delete of rows or columns included,
+      // so the one after equals the one before. A sheet op and a paste give their own sheet.
       sheet: history?.sheet ?? target.entry.name,
       ...(selected ? { selectionBefore: selection } : {}),
       ...(selected && after ? { selectionAfter: after } : {}),

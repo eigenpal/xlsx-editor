@@ -91,6 +91,7 @@ import {
   type RefusedBy,
   type RunHistory,
 } from './cell-editing.ts';
+import { PLAIN_CELLS, type PastedCells } from './entry-validation.ts';
 import { refusalOf, type EditRefusal, type EditResult } from './cell-input.ts';
 import { isMultiRange, type Merges } from './selection.ts';
 import { cellContent, selectionRef, typedInput } from './editor-model.ts';
@@ -179,6 +180,8 @@ interface Snapshot {
     readonly span: boolean;
     readonly at: number;
   } | null;
+  /** The store's count of inserts and deletes of rows and columns at the copy (`sourceCells`). */
+  readonly axisEdits: number;
   /** A cut: the store revision of the cut, or null for a copy or a used cut. */
   cutAt: number | null;
 }
@@ -607,6 +610,7 @@ export class WorkbookClipboard {
         formulas.length > 0
           ? { sheets: named, span: deps.span, at: target.store.referenceEdits(named, deps.span) }
           : null,
+      axisEdits: target.store.referenceEdits([]),
       cutAt: cut ? target.revision : null,
     };
     this.#markAt = target.revision;
@@ -837,7 +841,8 @@ export class WorkbookClipboard {
     // A paste of a cut uses the cut, so a repaint during the run does not see an expired cut.
     const cutAt = snap.cutAt;
     snap.cutAt = null;
-    const r = edits.run(ops, pastedHistory(sheet, place.range), 'paste');
+    const pasted = { sourceOf: sourceCells(target, snap, place) };
+    const r = edits.run(ops, pastedHistory(sheet, place.range), 'paste', undefined, pasted);
     if (!r.ok) {
       snap.cutAt = cutAt;
       return r;
@@ -901,7 +906,7 @@ export class WorkbookClipboard {
     noteEntries(ops, entry.partName, place.range.start.row, written, this.#host.locale());
     const r =
       ops.length > 0
-        ? edits.run(ops, pastedHistory(sheet, place.range, block), 'paste')
+        ? edits.run(ops, pastedHistory(sheet, place.range, block), 'paste', undefined, PLAIN_CELLS)
         : ({ ok: true } as const);
     if (r.ok) this.#selectPasted(place, waits ? null : { block });
     return r;
@@ -916,6 +921,21 @@ export class WorkbookClipboard {
     if (noted && store) notePaste(this.#host.edits, store, noted.block);
     this.#host.select(range.start, range.end);
   }
+}
+
+/**
+ * Use the current sheet name. Omit the source if the sheet is gone or a row or column
+ * edit could have moved the cell. A refusal must name the cell that supplied the value.
+ */
+function sourceCells(target: EditTarget, snap: Snapshot, place: Place): PastedCells['sourceOf'] {
+  return (at) => {
+    const home = target.index.sheets.find((s) => s.partName === snap.partName);
+    const row = snap.rows[place.rows.indexOf(at.row)];
+    const col = snap.cols[place.cols.indexOf(at.col)];
+    if (!home || row === undefined || col === undefined) return undefined;
+    if (target.store.referenceEdits([]) !== snap.axisEdits) return undefined;
+    return { sheet: home.name, partName: snap.partName, at: { row, col } };
+  };
 }
 
 /** The cells that a paste writes: its rows and columns, and the range from the first to the last. */

@@ -650,7 +650,7 @@ export const supportFeatures: readonly SupportFeature[] = [
     category: 'editing',
     status: 'supported',
     notes:
-      'Typing starts an edit, F2 or a double-click on a cell edits in place, Enter and Tab commit and move, and Escape cancels. A quick drag after a click selects a range and starts no edit, and neither does a double-click with Shift. Alt+Enter adds a line break. A commit of text with a line break turns on wrap text (`x:alignment/@wrapText`) of the cell in the same undo step. It does not when the cell format wraps already, or when the sheet protection does not allow formatting cells. An input method composes text in the cell editor, and a composition commits nothing until it ends.',
+      'Typing starts an edit, F2 or a double-click on a cell edits in place, Enter and Tab commit and move, and Escape cancels. A quick drag after a click selects a range and starts no edit, and neither does a double-click with Shift. When the first press of a double-click commits an open edit and the grid moves, the double-click edits the cell of the first press. When a message covers the place of the second press, no editor opens, and no cell changes. Alt+Enter adds a line break. A commit of text with a line break turns on wrap text (`x:alignment/@wrapText`) of the cell in the same undo step. It does not when the cell format wraps already, or when the sheet protection does not allow formatting cells. An input method composes text in the cell editor, and a composition commits nothing until it ends.',
     evidence: {
       saveVerified: ['basic-values'],
       tests: [

@@ -15,6 +15,10 @@
 //   Delete clears the range. A drag that comes back to its cell, a double-click with Shift, and
 //   quick clicks on each side of a cell border open no editor either. Each case also checks that
 //   the browser sent `dblclick`.
+// - A press that commits an open edit can move the grid: the notice of results that wait for a
+//   calculation takes room above it, or a text with a line break makes a row taller. A
+//   double-click then still edits the cell of its first press, at each window width, and the cell
+//   that came under the pointer keeps its value. Later, one click there selects that cell.
 // - After a scroll, and at another zoom, a double-click edits the cell under the pointer.
 // - A double-click on a column edge fits the column, and one on a heading opens no editor. A drag
 //   of the edge still changes the width.
@@ -39,10 +43,18 @@ const invoices = (rows: number) =>
   Array.from({ length: rows - 1 }, (_, i) => i + 2)
     .map((r) => row(r, [c(`A${r}`, invoice(r)), c(`B${r}`, customer(r)), c(`C${r}`, 100 + r)]))
     .join('');
+/** A balance with a formula (`x:f`, `CT_CellFormula`, 18.3.1.40), whose result an edit makes old. */
+const LEDGER =
+  row(1, [c('A1', 'Payment'), c('B1', 'Amount')]) +
+  Array.from({ length: 18 }, (_, i) => i + 2)
+    .map((r) => row(r, [c(`A${r}`, `PAY-${r}`), c(`B${r}`, 10 * r)]))
+    .join('') +
+  row(20, [c('A20', 'Balance'), '<c r="B20"><f>SUM(B2:B19)</f><v>1890</v></c>']);
 const WORKBOOK = Buffer.from(
   buildXlsx({
     sheets: [
       { name: 'Invoices', headings: true, rows: invoices(ROWS) },
+      { name: 'Ledger', headings: true, rows: LEDGER },
       {
         name: 'Locked',
         headings: true,
@@ -273,14 +285,96 @@ async function verifyKept(page: Page, cell: Cell, when: string): Promise<void> {
   await holds(page, refOf(cell), customer(cell.row), when);
 }
 
-async function verifyDemo(page: Page, url: string): Promise<void> {
-  await page.goto(url);
-  await page.locator('[role=grid][aria-label]').first().waitFor({ timeout: 60_000 });
+/** Selects `ref`, and types `text` with no commit. A new line is Alt+Enter. */
+async function draft(page: Page, ref: string, text: string): Promise<void> {
+  await goTo(page, ref);
+  await page.locator('.xlsx-scroller').first().focus();
+  for (const [i, line] of text.split('\n').entries()) {
+    if (i > 0) await page.keyboard.press('Alt+Enter');
+    await page.keyboard.type(line);
+  }
+  await paint(page);
+}
+
+/** Opens the workbook, with no edit in it. */
+async function openWorkbook(page: Page): Promise<void> {
   await page
     .locator('.demo-topbar input[type=file]')
     .first()
     .setInputFiles({ name: 'invoices.xlsx', mimeType: MIME, buffer: WORKBOOK });
   if (!(await showsSheet(page, 'Invoices'))) throw new Error('the invoices did not open');
+}
+
+/** Opens the workbook at the ledger. The first edit then shows the notice of old results. */
+async function openLedger(page: Page): Promise<void> {
+  await openWorkbook(page);
+  await page.getByRole('tab', { name: 'Ledger', exact: true }).click();
+  if (!(await showsSheet(page, 'Ledger'))) throw new Error('the ledger did not show');
+}
+
+/** The first press of a double-click commits an open edit, which moves the grid. */
+async function verifyMovedByCommit(page: Page): Promise<void> {
+  const [b4, b5] = [
+    { col: 1, row: 4 },
+    { col: 1, row: 5 },
+  ];
+  const rowTop = async (r: number) => (await headBox(page, 'row', r - 1)).y;
+  const undo = async () => {
+    await page.locator('.xlsx-scroller').first().focus();
+    await page.keyboard.press('ControlOrMeta+z');
+    await paint(page);
+  };
+  for (const width of [1280, 600, 390]) {
+    const when = `at ${width} px, with a notice that comes`;
+    await page.setViewportSize({ width, height: 800 });
+    await openLedger(page);
+    await draft(page, 'B3', '-400');
+    const top = await rowTop(5);
+    await opens(page, b5, '50', when);
+    if ((await rowTop(5)) - top < 20) throw new Error(`${when}, the grid did not move`);
+    await page.keyboard.type('9');
+    await page.keyboard.press('Enter');
+    for (const [ref, text] of [
+      ['B2', '20'],
+      ['B3', '-400'],
+      ['B4', '40'],
+      ['B5', '509'],
+    ] as const)
+      await holds(page, ref, text, when);
+    await undo();
+    await holds(page, 'B5', '50', `${when}, after undo`);
+    await undo();
+    await holds(page, 'B3', '30', `${when}, after a second undo`);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openLedger(page);
+  await draft(page, 'A2', 'one\ntwo');
+  await opens(page, { col: 0, row: 6 }, 'PAY-6', 'with a row above that gets taller');
+  // The second press is on a column heading, which paints a selected column.
+  await openLedger(page);
+  await draft(page, 'B3', '-400');
+  await opens(page, { col: 1, row: 1 }, 'Amount', 'with the column heading under the pointer');
+  // One click, and another click at the same place that the browser counts as a new one.
+  await openLedger(page);
+  await draft(page, 'B3', '-400');
+  const { x, y } = await middleOf(page, b5);
+  for (let i = 0; i < 2; i += 1) {
+    await page.mouse.move(x, y);
+    await page.mouse.down({ clickCount: 1 });
+    await paint(page);
+    await page.mouse.up({ clickCount: 1 });
+    await paint(page);
+  }
+  const got = await page.getByRole('textbox', { name: 'Cell reference' }).inputValue();
+  if (got !== refOf(b4) || (await editorText(page)) !== null)
+    throw new Error(`a later click on ${refOf(b4)} selected ${got}, or opened an editor`);
+}
+
+async function verifyDemo(page: Page, url: string): Promise<void> {
+  await page.goto(url);
+  await page.locator('[role=grid][aria-label]').first().waitFor({ timeout: 60_000 });
+  await verifyMovedByCommit(page);
+  await openWorkbook(page);
   await verifyCells(page);
   await verifySelections(page);
   await verifyHeadings(page);
@@ -330,7 +424,7 @@ export async function verifyDoubleClick(
   }
   return (
     'in both demos, a double-click across a paint edited the cell under the pointer, also with ' +
-    'an open edit, after a scroll, and at another zoom, a quick drag after a click selected its ' +
-    'range with no editor, and a heading edge fitted and dragged'
+    'an open edit whose commit moved the grid, after a scroll, and at another zoom, a quick ' +
+    'drag after a click selected its range with no editor, and a heading edge fitted and dragged'
   );
 }

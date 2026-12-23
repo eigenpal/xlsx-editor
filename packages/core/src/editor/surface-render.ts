@@ -217,6 +217,7 @@ export interface SurfaceInput {
   stage(): HTMLElement | null;
   beginEdit(text: string | undefined, mode: CellEditMode): void;
   onScroll(): void;
+  /** Mod+wheel and a trackpad pinch zoom (`WheelZoom`); a plain wheel scrolls. */
   onWheel(e: WheelEvent): void;
   /** The words that say how to leave the grid, when Escape arms its exit (`grid-exit.ts`). */
   exitHint(): string;
@@ -264,16 +265,14 @@ export function bindSurface(cleanups: (() => void)[], els: SurfaceElements, s: S
   on(els.stage, 'pointercancel', (e) => s.pointer.cancel(e));
   // A double-click on a heading edge fits its columns or rows to their content, and a
   // double-click on a cell edits it in place, as F2 does, unless one of its presses extended the
-  // selection or pressed another cell (`double-press.ts`).
+  // selection or pressed another cell (`double-press.ts`). The cell comes first: when the grid
+  // moved between the presses, a heading edge can be under the pointer now.
   on(els.stage, 'dblclick', (e) => {
     if (e.target === s.input()) return;
-    if (s.pointer.fit(e)) {
+    if (s.pointer.takeDouble()) {
       e.preventDefault();
-      return;
-    }
-    if (!s.pointer.editsCell()) return;
-    e.preventDefault();
-    s.beginEdit(undefined, 'edit');
+      s.beginEdit(undefined, 'edit');
+    } else if (s.pointer.fit(e)) e.preventDefault();
   });
   // A secondary press, Shift+F10, or the Menu key asks for the grid context menu.
   bindGridContextMenu(on, els, {

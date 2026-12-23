@@ -19285,7 +19285,7 @@
         "kind": "route",
         "id": "editor-api:XlsxEditorInstance#attach"
       },
-      "fingerprint": "cde37d2a72abaf821d533bc00d0f8e44e513e60f6a91673c36a5572e8d04db3d",
+      "fingerprint": "e236eb798b0f158d2db008083a07e42e32b7dd198b94c16c3f535fc2a112d819",
       "check": "clipboard.core.attach.editable.moves-surface",
       "adapter": "core",
       "state": "editable",
@@ -19298,7 +19298,7 @@
         "kind": "route",
         "id": "editor-api:XlsxEditorInstance#attach"
       },
-      "fingerprint": "cde37d2a72abaf821d533bc00d0f8e44e513e60f6a91673c36a5572e8d04db3d",
+      "fingerprint": "e236eb798b0f158d2db008083a07e42e32b7dd198b94c16c3f535fc2a112d819",
       "check": "clipboard.core.attach.editable.press-opens-menu",
       "adapter": "core",
       "state": "editable",
@@ -19311,7 +19311,7 @@
         "kind": "route",
         "id": "editor-api:XlsxEditorInstance#attach"
       },
-      "fingerprint": "cde37d2a72abaf821d533bc00d0f8e44e513e60f6a91673c36a5572e8d04db3d",
+      "fingerprint": "e236eb798b0f158d2db008083a07e42e32b7dd198b94c16c3f535fc2a112d819",
       "check": "clipboard.core.attach.editable.press-reattached",
       "adapter": "core",
       "state": "editable",
@@ -30491,7 +30491,7 @@
         "kind": "route",
         "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
       },
-      "fingerprint": "bb8b58759d4ae324cd16f2c5bbda70e6e4320415f31dec380511571f3285331a",
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
       "check": "grid-double-click.edit.editable",
       "adapter": "react",
       "state": "editable",
@@ -30504,7 +30504,7 @@
         "kind": "route",
         "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
       },
-      "fingerprint": "bb8b58759d4ae324cd16f2c5bbda70e6e4320415f31dec380511571f3285331a",
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
       "check": "grid-double-click.edit.read-only",
       "adapter": "react",
       "state": "read-only",
@@ -30517,7 +30517,7 @@
         "kind": "route",
         "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
       },
-      "fingerprint": "bb8b58759d4ae324cd16f2c5bbda70e6e4320415f31dec380511571f3285331a",
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
       "check": "grid-double-click.drag.editable",
       "adapter": "react",
       "state": "editable",
@@ -30530,7 +30530,7 @@
         "kind": "route",
         "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
       },
-      "fingerprint": "bb8b58759d4ae324cd16f2c5bbda70e6e4320415f31dec380511571f3285331a",
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
       "check": "grid-double-click.drag.read-only",
       "adapter": "react",
       "state": "read-only",
@@ -30543,7 +30543,7 @@
         "kind": "route",
         "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
       },
-      "fingerprint": "bb8b58759d4ae324cd16f2c5bbda70e6e4320415f31dec380511571f3285331a",
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
       "check": "grid-double-click.drag-back.editable",
       "adapter": "react",
       "state": "editable",
@@ -30556,7 +30556,7 @@
         "kind": "route",
         "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
       },
-      "fingerprint": "bb8b58759d4ae324cd16f2c5bbda70e6e4320415f31dec380511571f3285331a",
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
       "check": "grid-double-click.drag-back.read-only",
       "adapter": "react",
       "state": "read-only",
@@ -30569,7 +30569,7 @@
         "kind": "route",
         "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
       },
-      "fingerprint": "bb8b58759d4ae324cd16f2c5bbda70e6e4320415f31dec380511571f3285331a",
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
       "check": "grid-double-click.shift.editable",
       "adapter": "react",
       "state": "editable",
@@ -30582,7 +30582,7 @@
         "kind": "route",
         "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
       },
-      "fingerprint": "bb8b58759d4ae324cd16f2c5bbda70e6e4320415f31dec380511571f3285331a",
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
       "check": "grid-double-click.shift.read-only",
       "adapter": "react",
       "state": "read-only",
@@ -30595,7 +30595,7 @@
         "kind": "route",
         "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
       },
-      "fingerprint": "bb8b58759d4ae324cd16f2c5bbda70e6e4320415f31dec380511571f3285331a",
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
       "check": "grid-double-click.two-cells.editable",
       "adapter": "react",
       "state": "editable",
@@ -30608,7 +30608,7 @@
         "kind": "route",
         "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
       },
-      "fingerprint": "bb8b58759d4ae324cd16f2c5bbda70e6e4320415f31dec380511571f3285331a",
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
       "check": "grid-double-click.two-cells.read-only",
       "adapter": "react",
       "state": "read-only",
@@ -30621,7 +30621,7 @@
         "kind": "route",
         "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
       },
-      "fingerprint": "bb8b58759d4ae324cd16f2c5bbda70e6e4320415f31dec380511571f3285331a",
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
       "check": "grid-double-click.edit.editable",
       "adapter": "vue",
       "state": "editable",
@@ -30634,7 +30634,7 @@
         "kind": "route",
         "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
       },
-      "fingerprint": "bb8b58759d4ae324cd16f2c5bbda70e6e4320415f31dec380511571f3285331a",
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
       "check": "grid-double-click.edit.read-only",
       "adapter": "vue",
       "state": "read-only",
@@ -30647,7 +30647,7 @@
         "kind": "route",
         "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
       },
-      "fingerprint": "bb8b58759d4ae324cd16f2c5bbda70e6e4320415f31dec380511571f3285331a",
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
       "check": "grid-double-click.drag.editable",
       "adapter": "vue",
       "state": "editable",
@@ -30660,7 +30660,7 @@
         "kind": "route",
         "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
       },
-      "fingerprint": "bb8b58759d4ae324cd16f2c5bbda70e6e4320415f31dec380511571f3285331a",
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
       "check": "grid-double-click.drag.read-only",
       "adapter": "vue",
       "state": "read-only",
@@ -30673,7 +30673,7 @@
         "kind": "route",
         "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
       },
-      "fingerprint": "bb8b58759d4ae324cd16f2c5bbda70e6e4320415f31dec380511571f3285331a",
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
       "check": "grid-double-click.drag-back.editable",
       "adapter": "vue",
       "state": "editable",
@@ -30686,7 +30686,7 @@
         "kind": "route",
         "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
       },
-      "fingerprint": "bb8b58759d4ae324cd16f2c5bbda70e6e4320415f31dec380511571f3285331a",
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
       "check": "grid-double-click.drag-back.read-only",
       "adapter": "vue",
       "state": "read-only",
@@ -30699,7 +30699,7 @@
         "kind": "route",
         "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
       },
-      "fingerprint": "bb8b58759d4ae324cd16f2c5bbda70e6e4320415f31dec380511571f3285331a",
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
       "check": "grid-double-click.shift.editable",
       "adapter": "vue",
       "state": "editable",
@@ -30712,7 +30712,7 @@
         "kind": "route",
         "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
       },
-      "fingerprint": "bb8b58759d4ae324cd16f2c5bbda70e6e4320415f31dec380511571f3285331a",
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
       "check": "grid-double-click.shift.read-only",
       "adapter": "vue",
       "state": "read-only",
@@ -30725,7 +30725,7 @@
         "kind": "route",
         "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
       },
-      "fingerprint": "bb8b58759d4ae324cd16f2c5bbda70e6e4320415f31dec380511571f3285331a",
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
       "check": "grid-double-click.two-cells.editable",
       "adapter": "vue",
       "state": "editable",
@@ -30738,13 +30738,65 @@
         "kind": "route",
         "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
       },
-      "fingerprint": "bb8b58759d4ae324cd16f2c5bbda70e6e4320415f31dec380511571f3285331a",
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
       "check": "grid-double-click.two-cells.read-only",
       "adapter": "vue",
       "state": "read-only",
       "inputDigest": "936ed89b895cd2f463cbbcc09aee2c29dd831bc8f08856c33e9ba9de11692045",
       "expected": "v-348e3880056d5ea9751df78cb8d607c1cd9f72db",
       "actual": "v-348e3880056d5ea9751df78cb8d607c1cd9f72db"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
+      },
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
+      "check": "grid-double-click.moved.editable",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "d9e35b2dcc5fb7151cd8042d617394f9dcf8a588b01b08d6b7e73d0f553af54a",
+      "expected": "v-22d98bfd67f5f39bd61bc8451711aaae121da117",
+      "actual": "v-22d98bfd67f5f39bd61bc8451711aaae121da117"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
+      },
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
+      "check": "grid-double-click.moved.read-only",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "845104778b3272719a25e7a062fddd41fa7e9774e2d2abe45a97efa4580c35d4",
+      "expected": "v-db031658ab9af9117501f98f49c94b4140e014c6",
+      "actual": "v-db031658ab9af9117501f98f49c94b4140e014c6"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
+      },
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
+      "check": "grid-double-click.moved.editable",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "0009ae0801748a2f102779be9d8f944e2ceebf5588a56072da12cb9d235318e4",
+      "expected": "v-22d98bfd67f5f39bd61bc8451711aaae121da117",
+      "actual": "v-22d98bfd67f5f39bd61bc8451711aaae121da117"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:core/bindSurface:dblclick@els.stage>inline"
+      },
+      "fingerprint": "eff56157c1ea62a72ff3817087cf2af2d992c02fe7affdf08ed0a844380dc74a",
+      "check": "grid-double-click.moved.read-only",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "ee47c4753664b1bbd497662889dd8b1f775ca093a2239138f685c0fdb2407822",
+      "expected": "v-db031658ab9af9117501f98f49c94b4140e014c6",
+      "actual": "v-db031658ab9af9117501f98f49c94b4140e014c6"
     }
   ]
 }

@@ -1,6 +1,5 @@
-// The editor owns the workbook store, the view and the grid. Adapters render each snapshot.
-// Each edit makes one undo step or shows the reason for refusal. The host element gives the
-// document and window at use time, including in a separate window or a frame (host-realm.ts).
+// The editor owns the store, view and grid. Adapters render each snapshot.
+// Each edit makes one undo step or reports a refusal. Resolve the host window at use time.
 
 import type { GridPoint, GridSelection } from '../contracts/index.ts';
 import { sheetIndex, workbookIndex, xmlPartOf, type StoreChange } from '../store/index.ts';
@@ -729,7 +728,6 @@ export class Editor implements XlsxEditorInstance {
     this.edits.cancel();
   }
 
-  // ------------------------------------------------------------------ surface
   attach(element: HTMLElement): void {
     if (this.destroyed) return;
     if (this.host === element) return;
@@ -749,8 +747,10 @@ export class Editor implements XlsxEditorInstance {
       exitHint: () => this.t('grid.exitHint'),
       live: this.live,
       menus: this.events,
-      // Mod+wheel and a trackpad pinch zoom (`WheelZoom`); a plain wheel scrolls.
-      onWheel: (e) => this.wheelZoom.handle(e, (step) => this.zoomStep(step)),
+      onWheel: (e) => {
+        this.pointer.wheel();
+        this.wheelZoom.handle(e, (step) => this.zoomStep(step));
+      },
     });
     const win = hostWindowOf(element);
     if (typeof win.ResizeObserver === 'function') {
@@ -758,10 +758,9 @@ export class Editor implements XlsxEditorInstance {
       this.resize.observe(els.scroller);
     }
     if (this.opened && this.measurer) {
-      // Pictures decode in the window the surface lives in now.
       this.offPictures?.();
       this.opened.pictures.dispose();
-      const pictures = createPictureStore(this.opened.pkg, win);
+      const pictures = createPictureStore(this.opened.pkg, win); // Decode in the new window.
       this.opened = { ...this.opened, pictures };
       this.offPictures = pictures.onReady(this.repaint);
     }

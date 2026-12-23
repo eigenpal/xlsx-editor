@@ -57,9 +57,10 @@ describe('the site and the cases', () => {
     expect(new Set(ALL_CASES.map((k) => k.check)).size).toBe(ALL_CASES.length);
     for (const k of CONTROL_CASES)
       expect(outcomeCode(faultOf(k)!)).not.toBe(outcomeCode(expectedOf(k)));
-    // Only the edit flow opens an editor, and view mode changes no byte.
+    // Only the edit and moved flows open an editor, and view mode changes no byte.
     for (const k of ROUTE_CASES) {
-      expect(expectedOf(k).opened !== null).toBe(k.flow === 'edit' && k.state === 'editable');
+      const opens = k.flow === 'edit' || k.flow === 'moved';
+      expect(expectedOf(k).opened !== null).toBe(opens && k.state === 'editable');
       expect(expectedOf(k).bytesSame).toBe(k.state === 'read-only');
     }
   });

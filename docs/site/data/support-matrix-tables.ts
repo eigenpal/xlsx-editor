@@ -37,7 +37,7 @@ export const TABLE_FEATURES: readonly SupportFeature[] = [
     category: 'editing',
     status: 'partial',
     notes:
-      'A host can create a table with headers, resize it, append empty rows or rename the table or a column. Conversion keeps the cells. Deletion requires confirmation and clears the values. The store refuses a direct header edit and changes that can alter unresolved references. An incomplete table list blocks table operations on that worksheet. These operations have no connected session command or toolbar control.',
+      'A host can create a table with headers, resize it, append empty rows or rename the table or a column. Conversion keeps the cells. Deletion requires confirmation and clears the values. Both keep rows hidden in the file and require a filter that hides rows in this session to be cleared first. A resize has the same requirement when it would take out such a row. Filter criteria from the file do not limit the range. The store refuses a direct header edit and changes that can alter unresolved references. An incomplete table list blocks table operations on that worksheet. These operations have no connected session command or toolbar control.',
     docsLink: '/docs/table-editing',
     evidence: {
       tests: [
@@ -100,6 +100,21 @@ export const TABLE_FEATURES: readonly SupportFeature[] = [
       tests: [
         `${CORE}/store/__tests__/table-edit-sort.test.ts`,
         `${CORE}/store/__tests__/table-edit-mc-regions.test.ts`,
+      ],
+    },
+  },
+  {
+    id: 'editing.table-filter',
+    name: 'Table filter',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'The workbook store sets, clears and reapplies text and blank filters. It preserves rows hidden in the file. The store lists distinct values and hidden rows in pages of up to 1,000 entries. Both lists also read protected worksheets. Each filter supports up to 100,000 records, 10,000 distinct texts and 16,384 new hidden rows. The store refuses a filter on a column with a formula or a nontext value. It also refuses unknown criteria and rows that another filter controls. Rows hidden in the file stay hidden after a filter changes, clears or loses its table, and when they join or leave the table. While a filter in this session hides rows, the table cannot grow past 100,000 records. Tests save and reopen filtered workbooks. No committed save check covers a filtered table yet. The editor and connected sessions have no filter command yet.',
+    docsLink: '/docs/table-editing',
+    evidence: {
+      tests: [
+        `${CORE}/store/__tests__/table-edit-filter.test.ts`,
+        `${CORE}/store/__tests__/table-edit-filter-range.test.ts`,
       ],
     },
   },

@@ -65,6 +65,16 @@ export type {
   TableSelector,
   TableSortKey,
 } from './table-edit/table-op-types.ts';
+export type {
+  FilterPage,
+  FilterRead,
+  HiddenRowReason,
+  HiddenTableRow,
+  TableFilterItem,
+  TableFilterItems,
+  TableFilterItemsRequest,
+  TableRowVisibility,
+} from './table-edit/filter.ts';
 export { STRUCTURE_SUBJECT_KINDS } from './store/ops.ts';
 export type {
   CellInput,

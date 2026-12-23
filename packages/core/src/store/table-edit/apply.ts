@@ -20,6 +20,14 @@
 // - Removing a table part with relationships of its own (`removeTablePart`).
 // - Any op on a workbook whose sheet list (`x:sheets`, 18.2.20) depends on Markup Compatibility
 //   (`sheetListAmbiguity`): the checks could miss the tables and formulas of a sheet.
+// - A resize that takes out a row that a filter of the session hides, and a resize or an append
+//   past the filter limit while such a row exists (`filter.ts`, `filterRowsRejection`).
+// - Removing a table while a filter of the session hides some of its rows
+//   (`filter-scope.ts`, `filterRemovalRejection`). Rows hidden at open stay hidden.
+//
+// The filter ops (`setTableFilter`, `clearTableFilter`, `reapplyTableFilter`, task 2.3) are in
+// `filter.ts`. They take the hidden attributes created in this session
+// (`filter-baseline.ts`), which the store gives through `applyOps`.
 //
 // ECMA-376 Part 1: `x:table` (`CT_Table`, 18.5.1.2), `x:tableColumn` (`CT_TableColumn`,
 // 18.5.1.3), `x:tableColumns` (`CT_TableColumns`, 18.5.1.4), `x:autoFilter` (`CT_AutoFilter`,
@@ -44,6 +52,9 @@ import { tableRange, type TableRange } from '../workbook/table-index.ts';
 import { tablePartPlace } from '../workbook/table-definition.ts';
 import { tableContentTypeTest } from '../workbook/table-types.ts';
 import { tableChecks } from './checks.ts';
+import { applyFilterOp, filterRowsRejection } from './filter.ts';
+import { filterRemovalRejection, withoutTableFilter } from './filter-scope.ts';
+import type { FilterBaseline } from './filter-baseline.ts';
 import { sortRecords } from './sort.ts';
 import { countTableEdit } from './table-edit-work.ts';
 import {
@@ -79,13 +90,18 @@ const unchanged = (pkg: XlsxPackage): OpResult => ({
   formula: false,
 });
 
-/** Apply one table op. `checks` is the production set; tests may give their own. */
+/**
+ * Apply one table op. `checks` is the production set; tests may give their own. `baseline` gives
+ * the visibility marks of this session. Without these marks a filter operation
+ * treats every hidden row as hidden at open.
+ */
 export function applyTableOp(
   pkg: XlsxPackage,
   op: TableOp,
-  checks: TableChecks = tableChecks()
+  checks: TableChecks = tableChecks(),
+  baseline?: FilterBaseline
 ): OpResult {
-  const r = applyOne(pkg, op, checks);
+  const r = applyOne(pkg, op, checks, baseline);
   if (typeof __XLSX_SHIPPING__ === 'undefined') countTableEdit(r.ok ? 'appliedOps' : 'refusedOps');
   return r;
 }
@@ -122,7 +138,12 @@ function workbookBlocker(pkg: XlsxPackage): OpResult | undefined {
     : undefined;
 }
 
-function applyOne(pkg: XlsxPackage, op: TableOp, checks: TableChecks): OpResult {
+function applyOne(
+  pkg: XlsxPackage,
+  op: TableOp,
+  checks: TableChecks,
+  baseline: FilterBaseline | undefined
+): OpResult {
   const workbook = workbookBlocker(pkg);
   if (workbook) return workbook;
   if (op.op === 'createTable') return createTable(pkg, op, checks);
@@ -132,15 +153,15 @@ function applyOne(pkg: XlsxPackage, op: TableOp, checks: TableChecks): OpResult 
   if (blocked) return blocked;
   switch (op.op) {
     case 'resizeTable':
-      return resizeTable(pkg, t, op.ref, checks);
+      return resizeTable(pkg, t, op.ref, checks, baseline);
     case 'appendTableRows':
-      return appendRows(pkg, t, op.count, checks);
+      return appendRows(pkg, t, op.count, checks, baseline);
     case 'renameTable':
       return renameTable(pkg, t, op.name, checks);
     case 'renameTableColumn':
       return renameColumn(pkg, t, op.column, op.name, checks);
     case 'convertTableToRange':
-      return removeTable(pkg, t, false, checks);
+      return removeTable(pkg, t, false, checks, baseline);
     case 'deleteTable':
       if (op.confirm !== 'delete-values')
         return refusal(
@@ -148,9 +169,13 @@ function applyOne(pkg: XlsxPackage, op: TableOp, checks: TableChecks): OpResult 
           t.info.displayName,
           'deleting a table clears its values; the op needs `confirm: "delete-values"`'
         );
-      return removeTable(pkg, t, true, checks);
+      return removeTable(pkg, t, true, checks, baseline);
     case 'sortTable':
       return sortRecords(pkg, t, op.keys, op.caseSensitive);
+    case 'setTableFilter':
+    case 'clearTableFilter':
+    case 'reapplyTableFilter':
+      return applyFilterOp(pkg, t, op, baseline);
   }
 }
 
@@ -174,6 +199,8 @@ function createTable(
   op: Extract<TableOp, { op: 'createTable' }>,
   checks: TableChecks
 ): OpResult {
+  if (typeof op.sheet !== 'string')
+    return refusal('bad-value', String(op.name), 'the worksheet is named by a text');
   const index = workbookIndex(pkg);
   const entry = index ? sheetByName(index, op.sheet) : undefined;
   if (!entry)
@@ -251,11 +278,24 @@ function recordsBlocker(t: ResolvedTable): OpRejection | undefined {
   return why ? { code: 'table-unverified', subject: info.displayName, detail: why } : undefined;
 }
 
+/**
+ * The filter range of `t` for the new table range. `x:filterColumn/@colId` (18.3.2.7) counts from
+ * the left of `x:autoFilter/@ref`, so a filter of the file that starts right of the table keeps
+ * its left column. Its criteria would otherwise move to other columns.
+ */
+function filterRangeOf(t: ResolvedTable, range: TableRange): TableRange {
+  const filter = t.info.filter;
+  return filter?.range && filter.columns.length > 0
+    ? [range[0], filter.range[1], range[2], range[3]]
+    : range;
+}
+
 function resizeTable(
   pkg: XlsxPackage,
   t: ResolvedTable,
   ref: string,
-  checks: TableChecks
+  checks: TableChecks,
+  baseline: FilterBaseline | undefined
 ): OpResult {
   const range = typeof ref === 'string' ? tableRange(ref) : undefined;
   if (!range) return refusal('bad-reference', String(ref), 'the range is not one area of cells');
@@ -271,6 +311,9 @@ function resizeTable(
   if (same(range, old)) return unchanged(pkg);
   const area = checks.tableRangeRejection(pkg, t.sheetPart, range, t);
   if (area) return no(area);
+  // `recordsBlocker` refuses a totals row, so the last row of the range is a data row.
+  const filtered = filterRowsRejection(pkg, t, range[2], baseline);
+  if (filtered) return no(filtered);
   const width = range[3] - range[1] + 1;
   const oldWidth = t.info.columns.length;
   const removed = t.info.columns.slice(width);
@@ -317,7 +360,7 @@ function resizeTable(
   if (refs) return no(refs);
   return edited(pkg, t, {
     range,
-    filterRange: range,
+    filterRange: filterRangeOf(t, range),
     columns: { keep: Math.min(width, oldWidth), add },
   });
 }
@@ -326,7 +369,8 @@ function appendRows(
   pkg: XlsxPackage,
   t: ResolvedTable,
   count: number,
-  checks: TableChecks
+  checks: TableChecks,
+  baseline: FilterBaseline | undefined
 ): OpResult {
   if (!Number.isInteger(count) || count < 1 || count > MAX_ROWS)
     return refusal('bad-value', t.info.displayName, `${count} is not a count of rows to add`);
@@ -342,13 +386,15 @@ function appendRows(
   const range: TableRange = [old[0], old[1], old[2] + count, old[3]];
   const area = checks.tableRangeRejection(pkg, t.sheetPart, range, t);
   if (area) return no(area);
+  const filtered = filterRowsRejection(pkg, t, range[2], baseline);
+  if (filtered) return no(filtered);
   const empty = checks.emptyRowsRejection(pkg, t.sheetPart, [old[2] + 1, old[1], range[2], old[3]]);
   if (empty) return no(empty);
   // The new rows: a `#This Row` reference on such a row, on any sheet, would name a table row
   // after the append, as after a resize to the same range (`references.ts`).
   const refs = checks.tableReferenceRejection(pkg, t, { kind: 'columns', removed: [], range });
   if (refs) return no(refs);
-  return edited(pkg, t, { range, filterRange: range });
+  return edited(pkg, t, { range, filterRange: filterRangeOf(t, range) });
 }
 
 function renameTable(
@@ -424,12 +470,20 @@ function removeTable(
   pkg: XlsxPackage,
   t: ResolvedTable,
   clear: boolean,
-  checks: TableChecks
+  checks: TableChecks,
+  baseline: FilterBaseline | undefined
 ): OpResult {
   const refs = checks.tableReferenceRejection(pkg, t, { kind: 'remove' });
   if (refs) return no(refs);
+  // Removing x:table (CT_Table, 18.5.1.2) must not strand rows that this
+  // session hid by its x:autoFilter (CT_AutoFilter, 18.3.1.2).
+  const filtered = filterRemovalRejection(pkg, t, baseline);
+  if (filtered) return no(filtered);
   const changes = removeTablePart(pkg, t.sheetPart, partKey(pkg, t), t.info.relId);
   if (isRejection(changes)) return no(changes);
+  const sheet = changes.get(t.sheetPart);
+  if (sheet?.kind === 'xml')
+    changes.set(t.sheetPart, xmlPart(withoutTableFilter(pkg, t, sheet.xml, baseline)));
   const first = partsResult(pkg, changes, true);
   if (!clear || !first.ok) return first;
   return chain(first, clearRange(first.pkg, t.sheetName, rangeRef(t.info.range)));

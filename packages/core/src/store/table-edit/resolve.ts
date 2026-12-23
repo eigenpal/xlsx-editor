@@ -50,6 +50,14 @@ export function resolveTable(
   sheet: string,
   selector: TableSelector
 ): ResolvedTable | OpRejection {
+  if (typeof sheet !== 'string')
+    return {
+      code: 'bad-value',
+      detail: 'the worksheet is named by a text',
+      subject: typeof selector === 'string' ? selector : '',
+    };
+  if (typeof selector !== 'string')
+    return { code: 'bad-value', detail: 'the table is named by a text', subject: sheet };
   const index = workbookIndex(pkg);
   const entry = index ? sheetByName(index, sheet) : undefined;
   const part = entry?.partName ? xmlPartOf(pkg, entry.partName) : undefined;

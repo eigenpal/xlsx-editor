@@ -72,6 +72,25 @@ export function settledTotal(
   return { tag: 'Incomplete', text: '—', incomplete: true };
 }
 
+// A fixed value or a blank in D4 has no formula to update. Leave the recovery message on its own.
+// While results are stale, the previous x:v cannot tell us whether D4 still has an x:f
+// (CT_CellFormula, ECMA-376 Part 1, 18.3.1.40). Wait for confirmation before suggesting B2.
+export function quantityGuide(
+  online: boolean,
+  unconfirmed: number,
+  answer: ReturnType<typeof showTotal>
+) {
+  if (!online || unconfirmed || answer.incomplete) return '';
+  switch (answer.tag) {
+    case 'Stored':
+      return 'Change B2 from 2 to 4 and press Enter. Then select Calculate to update the total in D4.';
+    case 'Current':
+      return 'Edit the quantity in B2 and press Enter. Select Calculate to update the total in D4.';
+    default:
+      return '';
+  }
+}
+
 export function savedCopy(calculation: CopyCalculation) {
   if (calculation === 'incomplete')
     return {

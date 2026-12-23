@@ -5,19 +5,16 @@
 import { createHostAuthority } from '../../packages/server/src/authority/authority';
 import { attachWorkbookEdits } from '../../packages/server/src/workbook-access/supervised-edits';
 import type { WorkbookSupervisor } from '../../packages/server/src/supervisor/supervisor';
-import {
-  QUANTITY_INPUT,
-  QUANTITY_MAX_OUTPUT_BYTES,
-  readQuantityInput,
-} from '../server-quantity/fixture';
+import { QUANTITY_MAX_OUTPUT_BYTES } from '../server-quantity/fixture';
 import { SESSION_MS } from './cases';
+import { CONNECTED_INPUT, connectedInput } from './items';
 import { startConnectedServer, type ConnectedServerOptions } from './transport/host-server';
 
 export async function connectItems(
   supervisor: WorkbookSupervisor,
   options: Pick<ConnectedServerOptions, 'allowedOrigin' | 'port' | 'onDetach' | 'limits'>
 ) {
-  const pristine = readQuantityInput();
+  const pristine = connectedInput();
   if (!pristine) throw new Error('fixture');
   const tenant = 'session';
   const principal = 'owner';
@@ -68,7 +65,7 @@ export async function connectItems(
   try {
     const server = await startConnectedServer({
       ...options,
-      // Match the output reservation for this fixture in the supervised quantity check.
+      // Match the output reservation of the supervised quantity check, which has the same cells.
       limits: {
         ...options.limits,
         maxSaveBytes: Math.min(
@@ -88,7 +85,7 @@ export async function connectItems(
         sheets: ['Items'],
         mode: 'manual',
         grant: () => (active ? token : null),
-        sourceSha256: QUANTITY_INPUT.sha256,
+        sourceSha256: CONNECTED_INPUT.sha256,
       },
     });
     return {

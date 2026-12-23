@@ -1,0 +1,336 @@
+// A double-click on the grid in both demos, in each engine, with real mouse input. The first
+// press of a double-click selects the cell, the second press selects it again, and the grid
+// paints after each one while the button is down. A browser sends no `dblclick` when a paint
+// takes the pressed canvas out of the document, so each double-click here holds both presses
+// until the paint ran. No wait is a fixed time, and no event is synthetic.
+// `double-click-canvas.test.ts` and `double-press.test.ts` in `packages/core` hold the same rules
+// with no browser.
+//
+// A user enters invoices on a page of its own for each demo:
+//
+// - A double-click on another cell, and on the active cell, opens the cell editor with the whole
+//   text of that cell. Text that the user adds commits, and undo takes it back.
+// - A double-click on another cell while an edit is open commits that edit first.
+// - A click and then a quick drag from the same cell selects the range, opens no editor, and
+//   Delete clears the range. A drag that comes back to its cell, a double-click with Shift, and
+//   quick clicks on each side of a cell border open no editor either. Each case also checks that
+//   the browser sent `dblclick`.
+// - After a scroll, and at another zoom, a double-click edits the cell under the pointer.
+// - A double-click on a column edge fits the column, and one on a heading opens no editor. A drag
+//   of the edge still changes the width.
+// - On a protected sheet (`x:sheetProtection/@sheet`, `CT_SheetProtection`, ECMA-376 Part 1,
+//   18.3.1.85), and in view only, a double-click selects the cell and changes no value.
+
+import type { Browser, Page } from '@playwright/test';
+import { join } from 'node:path';
+import { createServer } from 'vite';
+import { buildXlsx, c, row } from './fixtures/builder.ts';
+import { goTo, showsSheet, WAIT_MS } from './verify-demo-browser.ts';
+
+const VUE_DEMO = join(import.meta.dir, '../examples/vue');
+const MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const ROWS = 300;
+const HEADER = row(1, [c('A1', 'Invoice'), c('B1', 'Customer'), c('C1', 'Net')]);
+/** The text of column A and B at a 1-based row. */
+const invoice = (r: number) => `INV-${1000 + r}`;
+const customer = (r: number) => `Customer number ${r}`;
+const invoices = (rows: number) =>
+  HEADER +
+  Array.from({ length: rows - 1 }, (_, i) => i + 2)
+    .map((r) => row(r, [c(`A${r}`, invoice(r)), c(`B${r}`, customer(r)), c(`C${r}`, 100 + r)]))
+    .join('');
+const WORKBOOK = Buffer.from(
+  buildXlsx({
+    sheets: [
+      { name: 'Invoices', headings: true, rows: invoices(ROWS) },
+      {
+        name: 'Locked',
+        headings: true,
+        rows: invoices(20),
+        beforeMerges: '<sheetProtection sheet="1"/>',
+      },
+    ],
+  })
+);
+
+/** A cell by its 0-based column and its 1-based row. */
+interface Cell {
+  readonly col: number;
+  readonly row: number;
+}
+/** Waits until the paint that a step before it asked for ran: a paint takes the next frame. */
+const paint = (page: Page) =>
+  page.evaluate(async () => {
+    for (let i = 0; i < 2; i += 1) await new Promise((done) => requestAnimationFrame(done));
+  });
+
+const refOf = ({ col, row: r }: Cell) => `${'ABC'[col]}${r}`;
+
+/**
+ * The page box of a painted heading (0-based index). One call of the page reads it, because each
+ * paint makes new headings.
+ */
+async function headBox(page: Page, axis: 'col' | 'row', index: number) {
+  await paint(page);
+  const box = await page.evaluate(
+    ([name, at]) => {
+      const head = document.querySelector(`.xlsx-head[data-${name}="${at}"]`);
+      return head ? (head.getBoundingClientRect().toJSON() as DOMRect) : null;
+    },
+    [axis, index] as const
+  );
+  if (!box) throw new Error(`the ${axis} heading ${index} is not in the window`);
+  return box;
+}
+
+/** The page point of the middle of a painted cell, from its headings. */
+async function middleOf(page: Page, cell: Cell): Promise<{ x: number; y: number }> {
+  const across = await headBox(page, 'col', cell.col);
+  const down = await headBox(page, 'row', cell.row - 1);
+  return { x: across.x + across.width / 2, y: down.y + down.height / 2 };
+}
+
+/** The text of the open cell editor, or null when none is open. */
+const editorText = (page: Page) =>
+  page.evaluate(() => {
+    const input = document.querySelector<HTMLTextAreaElement>('.xlsx-cell-editor');
+    return input && !input.hidden ? input.value : null;
+  });
+
+/** Double-clicks `cell`, with a paint between each press and its release. */
+async function doubleClick(page: Page, cell: Cell): Promise<void> {
+  const { x, y } = await middleOf(page, cell);
+  await page.mouse.move(x, y);
+  for (const clickCount of [1, 2]) {
+    await page.mouse.down({ clickCount });
+    await paint(page);
+    await page.mouse.up({ clickCount });
+  }
+}
+
+/** Double-clicks `cell`, and throws when the cell editor does not open with `text`. */
+async function opens(page: Page, cell: Cell, text: string, when: string): Promise<void> {
+  await doubleClick(page, cell);
+  const shown = await editorText(page);
+  if (shown === text) return;
+  const got = shown === null ? 'opened no cell editor' : `opened the cell editor with "${shown}"`;
+  throw new Error(`${when}, a double-click on ${refOf(cell)} ${got}, not "${text}"`);
+}
+
+/** Throws when the cell at `ref` does not hold `text`. The name box moves to it. */
+async function holds(page: Page, ref: string, text: string, when: string): Promise<void> {
+  const got = await goTo(page, ref);
+  if (got !== text) throw new Error(`${when}, ${ref} holds "${got}", not "${text}"`);
+}
+
+const columnWidth = async (page: Page, col: number) =>
+  Math.round((await headBox(page, 'col', col)).width);
+
+/** Waits until the width of a column is not `was`, and returns the new width. */
+async function newWidth(page: Page, col: number, was: number, what: string): Promise<number> {
+  await page
+    .waitForFunction(
+      ([index, width]) => {
+        const head = document.querySelector(`.xlsx-column-heads [data-col="${index}"]`);
+        return head && Math.round(head.getBoundingClientRect().width) !== width;
+      },
+      [col, was],
+      { timeout: WAIT_MS }
+    )
+    .catch(() => {
+      throw new Error(`${what} kept the column at ${was} pixels`);
+    });
+  return columnWidth(page, col);
+}
+
+/** The edits of a user who enters invoices with double-clicks. */
+async function verifyCells(page: Page): Promise<void> {
+  const cell = { col: 1, row: 5 };
+  await opens(page, cell, customer(5), 'at open');
+  await page.keyboard.press('Escape');
+  await opens(page, cell, customer(5), 'on the active cell');
+  await page.keyboard.press('End');
+  await page.keyboard.type(' paid');
+  await opens(page, { col: 0, row: 8 }, invoice(8), 'with an open edit');
+  await page.keyboard.press('Escape');
+  await holds(page, 'B5', `${customer(5)} paid`, 'after the double-click on A8');
+  await page.locator('.xlsx-scroller').first().focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  await holds(page, 'B5', customer(5), 'after undo');
+}
+
+/** The number of `dblclick` events that the grid got since the last call. */
+const doubleClicks = (page: Page) =>
+  page
+    .locator('.xlsx-stage')
+    .first()
+    .evaluate((stage) => {
+      const n = Number(stage.getAttribute('data-verify-double') ?? NaN);
+      stage.setAttribute('data-verify-double', '0');
+      if (Number.isNaN(n))
+        stage.addEventListener('dblclick', () => {
+          const count = Number(stage.getAttribute('data-verify-double'));
+          stage.setAttribute('data-verify-double', String(count + 1));
+        });
+      return n;
+    });
+
+/**
+ * Two quick presses, each along the points of its path, that must open no editor. The browser
+ * must send `dblclick` for them, or the case proves nothing.
+ */
+async function opensNone(
+  page: Page,
+  paths: readonly (readonly { x: number; y: number }[])[],
+  selected: string,
+  what: string
+): Promise<void> {
+  await doubleClicks(page);
+  for (const [i, path] of paths.entries()) {
+    const [from, ...rest] = path;
+    await page.mouse.move(from!.x, from!.y);
+    await page.mouse.down({ clickCount: i + 1 });
+    await paint(page);
+    for (const p of rest) {
+      await page.mouse.move(p.x, p.y, { steps: 4 });
+      await paint(page);
+    }
+    await page.mouse.up({ clickCount: i + 1 });
+  }
+  await paint(page);
+  if ((await doubleClicks(page)) !== 1) throw new Error(`${what} sent no single dblclick`);
+  const shown = await editorText(page);
+  if (shown !== null) throw new Error(`${what} opened the cell editor with "${shown}"`);
+  const got = await page.getByRole('textbox', { name: 'Cell reference' }).inputValue();
+  if (got !== selected) throw new Error(`${what} selected ${got}, not ${selected}`);
+}
+
+/** Quick presses that select more than one cell, or two cells, open no editor. */
+async function verifySelections(page: Page): Promise<void> {
+  const b2 = await middleOf(page, { col: 1, row: 2 });
+  const c4 = await middleOf(page, { col: 2, row: 4 });
+  await opensNone(page, [[b2], [b2, c4]], 'B2:C4', 'a quick drag after a click');
+  await page.keyboard.press('Delete');
+  for (const ref of ['B2', 'C4']) await holds(page, ref, '', 'after Delete on the dragged range');
+  await page.locator('.xlsx-scroller').first().focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  await holds(page, 'B2', customer(2), 'after undo of the Delete');
+  await holds(page, 'A1', 'Invoice', 'before the drag that comes back');
+  await opensNone(page, [[b2], [b2, c4, b2]], 'B2', 'a drag that comes back to its cell');
+  await holds(page, 'A1', 'Invoice', 'before the double-click with Shift');
+  await page.keyboard.down('Shift');
+  await opensNone(page, [[c4], [c4]], 'A1:C4', 'a double-click with Shift');
+  await page.keyboard.up('Shift');
+  const head = await headBox(page, 'col', 1);
+  const border = head.x + head.width;
+  const [left, right] = [border - 1, border + 1].map((x) => ({ x, y: b2.y }));
+  await opensNone(page, [[left!], [right!]], 'C2', 'a quick click on each side of a cell border');
+}
+
+/** A column edge fits and drags, and a column heading opens no cell editor. */
+async function verifyHeadings(page: Page): Promise<void> {
+  const head = await headBox(page, 'col', 1);
+  const y = head.y + head.height / 2;
+  await page.mouse.dblclick(head.x + head.width / 2, y);
+  if ((await editorText(page)) !== null) throw new Error('a column heading opened a cell editor');
+  await page.mouse.dblclick(head.x + head.width - 1, y);
+  const fitted = await newWidth(page, 1, Math.round(head.width), 'a double-click on its edge');
+  const edge = head.x + fitted - 1;
+  await page.mouse.move(edge, y);
+  await page.mouse.down();
+  await page.mouse.move(edge + 40, y, { steps: 4 });
+  await page.mouse.up();
+  const dragged = await newWidth(page, 1, fitted, 'a drag of its edge');
+  if (Math.abs(dragged - fitted - 40) > 2)
+    throw new Error(`a drag of 40 pixels took the column from ${fitted} to ${dragged} pixels`);
+}
+
+/** After a scroll and at another zoom, the cell under the pointer opens. */
+async function verifyMovedGrid(page: Page): Promise<void> {
+  const { x, y } = await middleOf(page, { col: 0, row: 6 });
+  await page.mouse.move(x, y);
+  await page.mouse.wheel(0, 2400);
+  const rowHead = (r: number) => page.locator(`.xlsx-row-heads [data-row="${r - 1}"]`);
+  await rowHead(125).waitFor({ timeout: WAIT_MS });
+  await opens(page, { col: 0, row: 125 }, invoice(125), 'after a scroll');
+  await page.keyboard.press('Escape');
+  await goTo(page, 'A1');
+  await rowHead(4).waitFor({ timeout: WAIT_MS });
+  const was = await columnWidth(page, 0);
+  await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+  await newWidth(page, 0, was, 'the zoom');
+  await opens(page, { col: 1, row: 4 }, customer(4), 'at another zoom');
+  await page.keyboard.press('Escape');
+}
+
+/** A cell that cannot change keeps its value after a double-click and typed text. */
+async function verifyKept(page: Page, cell: Cell, when: string): Promise<void> {
+  await doubleClick(page, cell);
+  await page.keyboard.type('9');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  if ((await editorText(page)) !== null) throw new Error(`${when}, the cell editor stays open`);
+  await holds(page, refOf(cell), customer(cell.row), when);
+}
+
+async function verifyDemo(page: Page, url: string): Promise<void> {
+  await page.goto(url);
+  await page.locator('[role=grid][aria-label]').first().waitFor({ timeout: 60_000 });
+  await page
+    .locator('.demo-topbar input[type=file]')
+    .first()
+    .setInputFiles({ name: 'invoices.xlsx', mimeType: MIME, buffer: WORKBOOK });
+  if (!(await showsSheet(page, 'Invoices'))) throw new Error('the invoices did not open');
+  await verifyCells(page);
+  await verifySelections(page);
+  await verifyHeadings(page);
+  await verifyMovedGrid(page);
+  await page.getByRole('tab', { name: 'Locked', exact: true }).click();
+  if (!(await showsSheet(page, 'Locked'))) throw new Error('the protected sheet did not show');
+  await verifyKept(page, { col: 1, row: 5 }, 'on the protected sheet');
+  await page.getByRole('tab', { name: 'Invoices', exact: true }).click();
+  if (!(await showsSheet(page, 'Invoices'))) throw new Error('the invoices did not show again');
+  await page.getByRole('checkbox', { name: 'View only' }).check({ force: true });
+  await verifyKept(page, { col: 1, row: 7 }, 'in view only');
+}
+
+/**
+ * Check both demos. This step serves the second demo. The runner uses `adopt` to take
+ * a screenshot on failure and to close the page.
+ */
+export async function verifyDoubleClick(
+  browser: Browser,
+  url: string,
+  watch: (page: Page) => void,
+  adopt: (page: Page, close: () => Promise<void>) => void
+): Promise<string> {
+  const vue = await createServer({
+    configFile: join(VUE_DEMO, 'vite.config.ts'),
+    root: VUE_DEMO,
+    // Use the next available port after the first demo.
+    server: { host: '127.0.0.1', port: Number(new URL(url).port) + 1, strictPort: false },
+    logLevel: 'error',
+  });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  adopt(page, () => context.close());
+  try {
+    watch(page);
+    page.on('dialog', (d) => void d.accept());
+    await vue.listen();
+    for (const [demo, at] of [
+      ['first', url],
+      ['second', vue.resolvedUrls!.local[0]!],
+    ] as const)
+      await verifyDemo(page, at).catch((cause: Error) => {
+        throw new Error(`in the ${demo} demo, ${cause.message}`);
+      });
+  } finally {
+    await vue.close();
+  }
+  return (
+    'in both demos, a double-click across a paint edited the cell under the pointer, also with ' +
+    'an open edit, after a scroll, and at another zoom, a quick drag after a click selected its ' +
+    'range with no editor, and a heading edge fitted and dragged'
+  );
+}

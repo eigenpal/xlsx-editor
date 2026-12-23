@@ -145,9 +145,14 @@ describe('view mode', () => {
     }
     const stage = host.querySelector('.xlsx-stage') as HTMLElement;
     const W = host.ownerDocument.defaultView as unknown as typeof globalThis;
-    stage.dispatchEvent(
-      new W.MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: 200, clientY: 100 })
-    );
+    const cell = viewer.snapshot().activeCell!.ref;
+    const at = { bubbles: true, cancelable: true, clientX: 20, clientY: 10 };
+    for (const type of ['pointerdown', 'pointerup', 'pointerdown', 'pointerup'])
+      stage.dispatchEvent(new W.PointerEvent(type, { ...at, button: 0, pointerId: 1 }));
+    expect(viewer.snapshot().selectionRef).toBe(cell);
+    viewer.dismissRefusal();
+    stage.dispatchEvent(new W.MouseEvent('dblclick', at));
+    expect(viewer.snapshot().refusal?.code).toBe('view-mode');
     expect(viewer.snapshot().editing).toBe(false);
     expect(content(viewer)).toBe('1');
     expect(viewer.snapshot().activeFormat?.bold).toBe(false);

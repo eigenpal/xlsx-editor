@@ -52,6 +52,7 @@ import {
   guardToolbarMousedown,
   menuBarTriggerKey,
   menuPanelKey,
+  menuPanelOf,
   menuRowKeepsFocus,
   menuRowRole,
   menuKeyWords,
@@ -438,14 +439,17 @@ export interface XlsxEditorMenuSubmenuProps {
  * A row that opens a nested panel beside it. Opening a panel is no command, so each row of the
  * panel answers for itself, and the row is disabled, with the reason of its first row, only when
  * every row of the panel is a disabled slot row (`toolbarRowsState`). It opens on a press, on
- * hover, and with ArrowRight (ArrowLeft right to left), Enter, or Space.
+ * mouse hover, and with ArrowRight (ArrowLeft right to left), Enter, or Space. These keys also move
+ * the focus into a panel that hover opened. The first press after hover keeps it open, and the next
+ * press closes it. A touch only presses. When it closes, the focus inside it moves to its row.
  *
  * @public
  */
 export function XlsxEditorMenuSubmenu(props: XlsxEditorMenuSubmenuProps) {
   const { t } = useTranslation();
   const bar = useContext(MenuBarContext);
-  const [open, setOpen] = useState(false);
+  // `hover` until a press keeps it: a press closes only a `held` panel.
+  const [open, setOpen] = useState<false | 'hover' | 'held'>(false);
   const panelId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const focusEdge = useRef<'first' | 'last' | null>(null);
@@ -456,17 +460,21 @@ export function XlsxEditorMenuSubmenu(props: XlsxEditorMenuSubmenuProps) {
     submenuRowSlots(flatMenuChildren(props.children), slotRowOf, isSeparatorRow)
   );
   const reason = rows.disabledReason;
-  const show = (next: boolean) => setOpen(next && rows.isEnabled);
   const close = () => {
+    const row = trigger.current;
+    // The panel that hides can hold the keyboard. No scroll: it would move rows under the pointer.
+    if (row?.parentElement?.contains(row.ownerDocument.activeElement))
+      row.focus({ preventScroll: true });
     setOpen(false);
-    trigger.current?.focus();
   };
+  const show = (how: 'hover' | 'held') => (rows.isEnabled ? setOpen(how) : close());
   return (
     <div
       role="none"
       className={`xlsx-menu-sub${props.className ? ` ${props.className}` : ''}`}
-      onMouseEnter={() => show(true)}
-      onMouseLeave={() => setOpen(false)}
+      // Only a mouse hovers. A touch enters and leaves around each tap.
+      onPointerEnter={(e) => e.pointerType === 'mouse' && show('hover')}
+      onPointerLeave={(e) => e.pointerType === 'mouse' && close()}
     >
       <button
         ref={trigger}
@@ -474,7 +482,7 @@ export function XlsxEditorMenuSubmenu(props: XlsxEditorMenuSubmenuProps) {
         role="menuitem"
         tabIndex={-1}
         aria-haspopup="menu"
-        aria-expanded={open}
+        aria-expanded={open !== false}
         aria-controls={open ? panelId : undefined}
         className="xlsx-menu-row"
         {...(reason ? { 'aria-disabled': true, 'data-disabled': '' } : {})}
@@ -484,13 +492,15 @@ export function XlsxEditorMenuSubmenu(props: XlsxEditorMenuSubmenuProps) {
               title: t('toolbar.disabledTitle', { label: text, reason }),
             }
           : {})}
-        onClick={() => show(!open)}
+        onClick={() => (open === 'held' ? close() : show('held'))}
         onKeyDown={(e) => {
           if (e.key === openKey || e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             e.stopPropagation();
-            focusEdge.current = 'first';
-            show(true);
+            // A panel that hover opened shows already, so no open follows to move the focus.
+            if (open && rows.isEnabled) focusMenuPanelEdge(menuPanelOf(trigger.current), 'first');
+            else if (rows.isEnabled) focusEdge.current = 'first';
+            show(open || 'held');
           }
         }}
       >
@@ -640,7 +650,7 @@ export function MenuPanel(props: {
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node || hidden || placed) return undefined;
-    return placeMenuPanel(node, { submenu, ...(prefer ? { prefer } : {}) });
+    return placeMenuPanel(node, { submenu, close: props.onClose, ...(prefer ? { prefer } : {}) });
   }, [hidden, submenu, prefer, placed]);
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     const panel = ref.current;

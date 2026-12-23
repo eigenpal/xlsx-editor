@@ -6,7 +6,9 @@
 //   its trigger's start edge first (the "More" panel with its end edge), and a submenu opens at
 //   the end of its row first, and toward the start of the bar when the end has no room.
 // - It reads the direction: in a right-to-left bar, start and end swap sides.
-// - A submenu also moves up when its bottom would pass the bottom of the viewport. A bar menu's
+// - A submenu also moves up when its bottom would pass the bottom of the viewport. When neither
+//   side of its row has room, it opens above or below the row and never over it: a second press
+//   at the same point must reach the row, and not a command of the submenu. A bar menu's
 //   panel keeps its top under the trigger, and its height is limited to the viewport space
 //   below the trigger: a tall menu on a short viewport scrolls (`data-scrolls`). A submenu of a
 //   panel that scrolls is placed against the viewport (`position: fixed`), so the scroll box of
@@ -41,7 +43,8 @@ export interface MenuPanelPlacement {
   readonly side: 'start' | 'end' | 'clamped';
   /**
    * The tallest the panel may be: the viewport space below the trigger for a bar menu's panel,
-   * and the viewport less both margins for a submenu.
+   * the viewport less both margins for a submenu beside its row, and the space on its side of the
+   * row for a submenu above or below it.
    */
   readonly maxHeight: number;
 }
@@ -52,7 +55,10 @@ export interface MenuPanelPlacement {
  * edge with `prefer: 'end'` (the "More" menu at the end of the bar); a submenu opens at the end
  * of its row first. When the preferred side has no room the panel takes the other side, and when
  * neither has room it is clamped to the margins. A submenu also moves up as far as it must to
- * keep its bottom inside the viewport. `maxHeight` limits the panel to the viewport. @internal
+ * keep its bottom inside the viewport. A clamped submenu would cover its row, so it opens above
+ * the row, or below it when only that side has room for its height, and with room on neither, on
+ * the taller side. Above comes first because a pointer goes down a menu: the rows after the open
+ * one stay free. `maxHeight` limits the panel to the viewport. @internal
  */
 export function menuPanelPlacement(input: {
   readonly submenu: boolean;
@@ -97,27 +103,46 @@ export function menuPanelPlacement(input: {
         ];
   const fits = order.find(([, left]) => left >= min && left <= max);
   const [side, left] = fits ?? ['clamped' as const, Math.max(min, Math.min(order[0]![1], max))];
+  const bottom = Math.max(margin, input.viewportHeight - margin);
+  if (input.submenu && !fits) {
+    // The edges of the row, inside the margins: a row can be scrolled out of the viewport.
+    const rowTop = Math.max(margin, Math.min(anchor.top, bottom));
+    const rowBottom = Math.max(margin, Math.min(anchor.bottom, bottom));
+    const above = rowTop - margin;
+    const below = bottom - rowBottom;
+    const up = above >= input.height || (below < input.height && above >= below);
+    return up
+      ? { left, top: rowTop - Math.min(input.height, above), side, maxHeight: above }
+      : { left, top: rowBottom, side, maxHeight: below };
+  }
   const top = input.submenu
     ? Math.max(
         margin,
         Math.min(anchor.top - SUBMENU_RAISE, input.viewportHeight - margin - input.height)
       )
     : anchor.bottom + PANEL_GAP;
-  const bottom = input.viewportHeight - margin;
   const maxHeight = Math.max(0, input.submenu ? bottom - margin : bottom - top);
   return { left, top, side, maxHeight };
 }
+
+/** How to close the open submenu of each menu panel: a panel shows one submenu at a time. */
+const openSubmenus = new WeakMap<HTMLElement, () => void>();
 
 /**
  * Place an open panel of the menu bar inside the viewport of its own window: it measures the
  * panel and its anchor (the parent element: the bar menu or the submenu row), and sets its
  * `left`, `top`, and `max-height` against that parent. A panel taller than its limit gets
- * `data-scrolls`, which the stylesheet scrolls. Returns a function that stops the placement on a
- * resize of the window. @internal
+ * `data-scrolls`, which the stylesheet scrolls. A submenu with `close` closes the other
+ * open submenu of its panel, and closes with that panel: a touch and a key send no hover that
+ * leaves it. Returns a function that stops the placement on a resize of the window. @internal
  */
 export function placeMenuPanel(
   panel: HTMLElement,
-  options: { readonly submenu: boolean; readonly prefer?: 'start' | 'end' }
+  options: {
+    readonly submenu: boolean;
+    readonly prefer?: 'start' | 'end';
+    readonly close?: () => void;
+  }
 ): () => void {
   const view = hostWindowOf(panel);
   const place = (): void => {
@@ -127,6 +152,9 @@ export function placeMenuPanel(
     const anchor = options.submenu
       ? (parent.querySelector<HTMLElement>(':scope > [aria-haspopup="menu"]') ?? parent)
       : parent;
+    // Measure the height that the panel needs, not its last limit.
+    const { scrollTop } = panel;
+    panel.style.maxHeight = '';
     const at = menuPanelPlacement({
       submenu: options.submenu,
       rtl: view.getComputedStyle(panel).direction === 'rtl',
@@ -152,17 +180,28 @@ export function placeMenuPanel(
       panel.style.top = `${2 * at.top - moved.top}px`;
     }
     panel.toggleAttribute('data-scrolls', panel.scrollHeight > panel.clientHeight + 1);
+    if (scrollTop) panel.scrollTop = scrollTop;
   };
   place();
   view.addEventListener('resize', place);
-  // A submenu follows its row when the panel that holds the row scrolls.
-  const outer = options.submenu
-    ? panel.parentElement?.closest<HTMLElement>('.xlsx-menu-panel')
-    : null;
-  outer?.addEventListener('scroll', place, { passive: true });
+  // A submenu follows its row when a panel that holds the row scrolls: its own, or an outer one.
+  const holders: HTMLElement[] = [];
+  const holderOf = (node: HTMLElement) =>
+    node.parentElement?.closest<HTMLElement>('.xlsx-menu-panel');
+  if (options.submenu) for (let at = holderOf(panel); at; at = holderOf(at)) holders.push(at);
+  const [outer] = holders;
+  for (const holder of holders) holder.addEventListener('scroll', place, { passive: true });
+  const { close } = options;
+  if (outer && close) {
+    const other = openSubmenus.get(outer);
+    openSubmenus.set(outer, close);
+    other?.();
+  }
   return () => {
     view.removeEventListener('resize', place);
-    outer?.removeEventListener('scroll', place);
+    for (const holder of holders) holder.removeEventListener('scroll', place);
+    if (outer && openSubmenus.get(outer) === close) openSubmenus.delete(outer);
+    if (panel.hidden) openSubmenus.get(panel)?.();
     for (const name of ['left', 'right', 'top', 'max-height', 'position'])
       panel.style.removeProperty(name);
     panel.removeAttribute('data-scrolls');

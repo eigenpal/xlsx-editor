@@ -145,6 +145,17 @@ describe('a control that opens rows', () => {
     expect(sub.getAttribute('aria-disabled')).toBe('true');
     await click(sub);
     expect(sub.getAttribute('aria-expanded')).toBe('false');
+    // Hover does not open it, and a press after hover does not either.
+    fireEvent.pointerEnter(sub.parentElement!, { pointerType: 'mouse' });
+    await nextTick();
+    expect(sub.getAttribute('aria-expanded')).toBe('false');
+    await click(sub);
+    expect(sub.getAttribute('aria-expanded')).toBe('false');
+    // Its key keeps the focus on the row, with the pointer over it.
+    sub.focus();
+    await key(sub, 'ArrowRight');
+    expect(sub.getAttribute('aria-expanded')).toBe('false');
+    expect(active(sub)).toBe(sub);
     unmountAll();
     const editing = await open('edit');
     await click(trigger(editing.bar, 'edit'));

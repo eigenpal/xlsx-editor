@@ -184,6 +184,12 @@ export async function inspectReads(root: string, options: Options) {
     const hiddenCellChecks = await hiddenCells(head, browser);
     evidence.push(...hiddenCellChecks.records);
     errors.push(...hiddenCellChecks.errors);
+    // The submenus of the menu bar. A group of its own: the listeners of the panel placement run on
+    // every call, and its adapter hosts only with `browser`, each in child processes of its own.
+    const { runChecks: submenu } = await import('../action-owners/submenu/index.ts');
+    const submenuChecks = await submenu(head, browser);
+    evidence.push(...submenuChecks.records);
+    errors.push(...submenuChecks.errors);
     // The caret line of the formula bar's content field. A group of its own: its adapter hosts run
     // only with `browser`, each in a child process with its own DOM and a model of the field.
     const { runChecks: fieldCaret } = await import('../action-owners/field-caret/index.ts');

@@ -2274,6 +2274,7 @@ export function placeContextMenu(anchor: HTMLElement, panel: HTMLElement, x: num
 export function placeMenuPanel(panel: HTMLElement, options: {
     readonly submenu: boolean;
     readonly prefer?: 'start' | 'end';
+    readonly close?: () => void;
 }): () => void;
 
 // @internal

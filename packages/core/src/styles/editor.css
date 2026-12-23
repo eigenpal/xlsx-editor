@@ -2332,7 +2332,8 @@
 .xlsx-menu-panel[data-scrolls] {
   overflow-y: auto;
 }
-/* A submenu panel opens beside its row. */
+/* A submenu panel opens beside its row, or above or below it in a narrow window
+   (`placeMenuPanel`). */
 .xlsx-menu-panel-sub {
   top: -5px;
   left: calc(100% + 4px);
@@ -2340,6 +2341,15 @@
 .xlsx-menu-panel-sub:dir(rtl) {
   left: auto;
   right: calc(100% + 4px);
+}
+/* The gap beside the row of an open submenu belongs to the submenu, so a slow pointer crosses to
+   the panel with it open. It covers only the padding of the menu, which holds no row, and it lies
+   below the row, which takes its own presses. */
+.xlsx-menu-sub:has(> .xlsx-menu-row[aria-expanded='true'])::before {
+  position: absolute;
+  inset: 0 -4px;
+  z-index: -1;
+  content: '';
 }
 .xlsx-menu-row {
   display: flex;

@@ -22,6 +22,7 @@ import {
   inject,
   isVNode,
   provide,
+  shallowReactive,
   shallowRef,
   useId,
   watch,
@@ -490,9 +491,10 @@ const xlsxEditorMenuSubmenuProps = {
 export type XlsxEditorMenuSubmenuProps = ExtractPublicPropTypes<typeof xlsxEditorMenuSubmenuProps>;
 
 /**
- * A row that opens a nested panel beside it. Opening a panel is no command, so the row stays
- * enabled, and each row of the panel answers for itself. It opens on a press, on hover, and
- * with ArrowRight (ArrowLeft right to left), Enter, or Space.
+ * A row that opens a nested panel beside it, disabled only when every row of the panel is. It opens
+ * on a press, on mouse hover, and with ArrowRight (ArrowLeft right to left), Enter, or Space. These
+ * keys also move the focus into a panel that hover opened. The first press after hover keeps it
+ * open, and the next press closes it. When it closes, the focus inside it moves to its row.
  *
  * @public
  */
@@ -502,19 +504,22 @@ export const XlsxEditorMenuSubmenu = defineComponent({
   setup(props, { slots }) {
     const { t } = useTranslation();
     const bar = inject(menuBarKey, null);
-    const open = shallowRef(false);
+    // `hover` until a press keeps it: a press closes only a `held` panel.
+    const open = shallowRef<false | 'hover' | 'held'>(false);
     const panelId = useId();
     const trigger = shallowRef<HTMLButtonElement | null>(null);
-    const focusEdge: { current: 'first' | 'last' | null } = { current: null };
+    const focusEdge = shallowReactive<{ current: 'first' | 'last' | null }>({ current: null });
     const reasonId = useId();
-    // The rows come from the children, which only a render reads: the render reads the state of
-    // their slots from the snapshot (`editorRowsSlice`), as `useRowsState` does.
+    // Only a render reads the children, so it reads the state of their slots (`editorRowsSlice`).
     const snapshot = useEditorState((s) => s);
     const host = inject(toolbarHostKey, shallowRef({}));
     const translate = useTranslator();
     const close = (): void => {
+      const row = trigger.value;
+      // The panel that hides can hold the keyboard. No scroll: it would move rows under the pointer.
+      if (row?.parentElement?.contains(row.ownerDocument.activeElement))
+        row.focus({ preventScroll: true });
       open.value = false;
-      trigger.value?.focus();
     };
     return () => {
       const label = props.label ?? (props.labelKey ? translateKey(t, props.labelKey) : '');
@@ -523,13 +528,14 @@ export const XlsxEditorMenuSubmenu = defineComponent({
       const ids = submenuRowSlots(visibleNodes(children), slotRowOf, isSeparatorRow);
       const rows = editorRowsSlice(snapshot.value, ids, host.value, translate.value);
       const reason = rows.disabledReason;
-      const show = (to: boolean) => (open.value = to && rows.enabled);
+      const show = (how: 'hover' | 'held') => (rows.enabled ? (open.value = how) : close());
       return (
         <div
           role="none"
           class={['xlsx-menu-sub', props.className]}
-          onMouseenter={() => show(true)}
-          onMouseleave={() => (open.value = false)}
+          // Only a mouse hovers. A touch enters and leaves around each tap.
+          onPointerenter={(e: PointerEvent) => e.pointerType === 'mouse' && show('hover')}
+          onPointerleave={(e: PointerEvent) => e.pointerType === 'mouse' && close()}
         >
           <button
             ref={trigger}
@@ -537,7 +543,7 @@ export const XlsxEditorMenuSubmenu = defineComponent({
             role="menuitem"
             tabindex={-1}
             aria-haspopup="menu"
-            aria-expanded={open.value}
+            aria-expanded={open.value !== false}
             aria-controls={open.value ? panelId : undefined}
             class="xlsx-menu-row"
             {...(reason ? { 'aria-disabled': true, 'data-disabled': '' } : {})}
@@ -547,13 +553,13 @@ export const XlsxEditorMenuSubmenu = defineComponent({
                   title: t('toolbar.disabledTitle', { label, reason }),
                 }
               : {})}
-            onClick={() => show(!open.value)}
+            onClick={() => (open.value === 'held' ? close() : show('held'))}
             onKeydown={(e: KeyboardEvent) => {
               if (e.key === openKey || e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 e.stopPropagation();
-                focusEdge.current = 'first';
-                show(true);
+                if (rows.enabled) focusEdge.current = 'first';
+                show(open.value || 'held');
               }
             }}
           >
@@ -661,7 +667,7 @@ export const MenuPanel = defineComponent({
     submenu: { type: Boolean, default: false },
     /** The panel is closed: it stays mounted, hidden. */
     hidden: { type: Boolean, default: false },
-    /** Set when the panel opens from the keyboard: that row takes the focus when it shows. */
+    /** Set by a key: that row takes the focus. Reactive when the panel can show before the key. */
     focusEdge: {
       type: Object as PropType<{ current: 'first' | 'last' | null }>,
       default: undefined,
@@ -676,9 +682,9 @@ export const MenuPanel = defineComponent({
     const bar = inject(menuBarKey, null);
     provide(panelKey, props.submenu);
     const panel = shallowRef<HTMLDivElement | null>(null);
-    // When the panel shows, its rows are in place: a keyboard open moves the focus to one.
+    // When the panel shows, its rows are in place: a key that opens or enters it focuses one.
     watch(
-      [panel, () => props.hidden],
+      [panel, () => props.hidden, () => props.focusEdge?.current],
       ([node, hidden]) => {
         if (!node || hidden) return;
         const edge = props.focusEdge?.current;
@@ -699,12 +705,9 @@ export const MenuPanel = defineComponent({
       [panel, () => props.hidden],
       ([node, hidden], _old, onCleanup) => {
         if (!node || hidden || props.placed) return;
-        onCleanup(
-          placeMenuPanel(node, {
-            submenu: props.submenu,
-            ...(props.menuId === MORE_MENU_ID ? { prefer: 'end' as const } : {}),
-          })
-        );
+        const prefer = props.menuId === MORE_MENU_ID ? ({ prefer: 'end' } as const) : {};
+        const { submenu, onClose: close } = props;
+        onCleanup(placeMenuPanel(node, { submenu, close, ...prefer }));
       },
       { immediate: true, flush: 'post' }
     );

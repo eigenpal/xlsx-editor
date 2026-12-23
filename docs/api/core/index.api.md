@@ -1253,6 +1253,8 @@ export interface EditorSnapshot {
     // (undocumented)
     readonly status: 'empty' | 'loading' | 'ready' | 'failed';
     readonly structureRefusal: EditRefusal | null;
+    // @internal
+    readonly textEntry?: TextEntryNotice | null;
     readonly themeColors: readonly (string | undefined)[];
     readonly workbookKind: WorkbookKind | null;
     readonly workbookProtection: WorkbookProtection | null;
@@ -2634,7 +2636,7 @@ export interface StatusNotice {
     // (undocumented)
     readonly brief: string;
     // (undocumented)
-    readonly id: 'connection' | 'pasteBelowTable' | 'formulaReplaced' | 'stale' | 'pivot' | 'protected' | 'conditionalHidden' | 'pastLimit' | 'viewWaits';
+    readonly id: 'connection' | 'pasteBelowTable' | 'formulaReplaced' | 'textEntry' | 'stale' | 'pivot' | 'protected' | 'conditionalHidden' | 'pastLimit' | 'viewWaits';
     // (undocumented)
     readonly on: boolean;
     readonly sentences?: readonly string[];
@@ -2660,6 +2662,7 @@ export const statusSlice: (s: EditorSnapshot) => {
     resultsWithheld: boolean | undefined;
     connectionNotice: ConnectionNotice | undefined;
     pasteBelowTable: PasteBelowTable | null;
+    textEntry: TextEntryNotice | null | undefined;
     pivotKind: "missing" | "stale" | "stored" | "unavailable" | null;
     pivotName: string;
     pivotSheet: string;
@@ -2763,6 +2766,16 @@ export interface TemplateReset {
     readonly ref: string;
     // (undocumented)
     readonly sheet: string;
+}
+
+// @internal
+export interface TextEntryNotice {
+    readonly again: boolean;
+    readonly atLeast: boolean;
+    // (undocumented)
+    readonly kind: 'number' | 'percent' | 'date' | 'time' | 'minutes';
+    readonly others: number;
+    readonly ref: string;
 }
 
 // @internal

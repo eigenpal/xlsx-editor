@@ -160,6 +160,16 @@
       "undo": "{count, plural, one {Undo restores the formula.} other {Undo restores the formulas.}}",
       "short": "{count, plural, one {A value replaced a formula.} other {# values replaced formulas.}}"
     },
+    "textEntry": {
+      "number": "{ref} holds text, not a number, so totals can leave it out. Enter a number like {example}, or start with an apostrophe to keep text.",
+      "date": "{ref} holds text, not a date, so totals can leave it out. Enter a valid date like {example}, or start with an apostrophe to keep text.",
+      "time": "{ref} holds text, not a time, so totals can leave it out. Enter a time like {example}, or start with an apostrophe to keep text.",
+      "more": "{count, plural, one {# other cell needs} other {# other cells need}} a check.",
+      "moreAtLeast": "At least {count, plural, one {# other cell needs} other {# other cells need}} a check.",
+      "numberShort": "{ref} holds text, not a number.",
+      "dateShort": "{ref} holds text, not a date.",
+      "timeShort": "{ref} holds text, not a time."
+    },
     "protected": "This sheet is protected. Locked cells and locked actions cannot be edited.",
     "protectedShort": "This sheet is protected.",
     "viewWaits": "View mode starts when you commit or cancel the cell edit.",

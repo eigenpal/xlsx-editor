@@ -16,6 +16,7 @@ import type { NumberLocale } from '../cascade/index.ts';
 import type { Merges } from './selection.ts';
 import type { EditorTranslate, EditResult } from './cell-input.ts';
 import type { ShownGeneralText } from './decimal-selection.ts';
+import type { CellChanges } from './connected-cells.ts';
 import type { ConnectedCellResults } from './connected-editor.ts';
 import type { WaitingWrites } from './shown-cells.ts';
 
@@ -156,6 +157,11 @@ export interface EditRoute {
    * lost its access or its revision. The step can still be admitted then, and wait.
    */
   takesStepNow?(): boolean;
+  /**
+   * The cells of the shown sheet that a waiting command can change, or null for none. Text that
+   * equals the content of any other cell writes nothing (`connected-cells.ts`).
+   */
+  changes?(target: EditTarget): CellChanges | null;
   /** The results that paint reads for the shown cells, or null. */
   useStoredValues(): boolean;
   /** Return a status key without scanning a worksheet or contacting the writer. */

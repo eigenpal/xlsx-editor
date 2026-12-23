@@ -48,7 +48,7 @@ import {
   type MergeOptions,
 } from '../automation/index.ts';
 import { rangeRect, rangeRects, type ViewState } from './view-map.ts';
-import { historyRanges, isMultiRange, selectCell, type Merges } from './selection.ts';
+import { historySelection, isMultiRange, selectCell, type Merges } from './selection.ts';
 import type { StageBox } from './grid-surface.ts';
 import {
   CellEditor,
@@ -63,6 +63,7 @@ import { selectionClearOps, selectionFormatOps } from './selection-ranges.ts';
 import { entryRefusal, hiddenMergeRefusal, structureSelectionRefusal } from './hidden-refusals.ts';
 import { editorDecimalStep } from './decimal-selection.ts';
 import { entryOps, formatsFit, lineBreakWrapOp } from './entry-ops.ts';
+import { noteEntries, transactEntries } from './text-entries.ts';
 
 export type { CellFont, EditingHost, EditRoute, EditTarget, RunHistory } from './editing-host.ts';
 import type { EditingHost, EditRoute, EditTarget, RunHistory } from './editing-host.ts';
@@ -375,9 +376,9 @@ export class CellEditing {
     const { pkg, index } = target;
     const part = target.entry.partName;
     const current = cellContent(pkg, index, part, cell, locale);
-    // A queued edit or history step can still change this cell. A user who
+    // A queued edit or history step can still change this cell (`connected-cells.ts`). A user who
     // enters the confirmed value again may be restoring it after that step.
-    if (text === current && !this.route?.waiting())
+    if (text === current && !this.route?.changes?.(target)?.(cell.row, cell.col))
       return this.#settle(undefined, { ok: true, revision: target.store.revision });
     // A date cell (`t="d"`) shows its ISO 8601 text; ISO text typed in it stays a date.
     // A form such as `12%` also sets its number format on a General cell, in one undo step.
@@ -404,6 +405,7 @@ export class CellEditing {
     // A value written to another cell than the active one keeps no selection in the history.
     const own =
       !at || (at.row === target.selection.active.row && at.col === target.selection.active.col);
+    noteEntries(ops, part, cell.row, [{ at: cell, text, entry }], locale);
     return this.#transact(target, ops, command, own);
   }
 
@@ -881,15 +883,7 @@ export class CellEditing {
     history?: RunHistory,
     applied?: () => void
   ): EditResult {
-    const { range, active, anchor } = target.selection;
-    const selection: HistorySelection = {
-      sheet: target.entry.name,
-      range: [range.start.row, range.start.col, range.end.row, range.end.col],
-      active,
-      anchor,
-      focus: target.focus,
-      ...historyRanges(target.selection),
-    };
+    const selection = historySelection(target.entry.name, target.selection, target.focus);
     const after = history ? history.after(selection) : selection;
     // The ops name cells by reference at the target's revision: a later revision refuses them.
     const options: TransactOptions = {
@@ -905,7 +899,8 @@ export class CellEditing {
     // A connected session sends the ops, and the store takes them only with their receipt.
     const routed = this.route?.edit(target, ops, options, applied);
     if (routed) return this.#routed(command, routed);
-    const done = this.#settle(command, target.store.transact(ops, options));
+    const r = transactEntries(this, target.store, ops, options, this.#host);
+    const done = this.#settle(command, r);
     if (done.ok) applied?.();
     return done;
   }

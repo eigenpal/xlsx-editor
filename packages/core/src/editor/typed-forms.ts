@@ -188,7 +188,7 @@ function readAmount(text: string, locale: NumberLocale): NumberForm | undefined 
  * Digits with optional group separators and an optional decimal part, in the locale's
  * separators: `1,234.5`, `1234`, `.5`. A group after the first holds exactly three digits.
  */
-function readGrouped(
+export function readGrouped(
   text: string,
   locale: NumberLocale
 ): { value: number; text: string; grouped: boolean; decimals: boolean } | undefined {

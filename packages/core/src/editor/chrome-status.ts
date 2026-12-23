@@ -15,6 +15,7 @@ import {
 import { pasteBelowTableText } from './paste-below-table.ts';
 import { formulaReplacementText } from './formula-replacement.ts';
 import { pivotNoticeText } from './pivot-feedback.ts';
+import { textEntryNoticeText } from './text-entries.ts';
 
 /** Whether two slices hold the same values, key by key. @internal */
 export function sameSlice<T extends object>(a: T, b: T): boolean {
@@ -40,6 +41,8 @@ export const statusSlice = (s: EditorSnapshot) => ({
   connectionNotice: s.connectionNotice,
   // One object for each paste, so it changes only with the notice.
   pasteBelowTable: s.pasteBelowTable,
+  // One object until the next change or entry.
+  textEntry: s.textEntry,
   // The fields of the pivot table notice, so an equal notice in a new object changes nothing.
   pivotKind: s.pivotNotice?.kind ?? null,
   pivotName: s.pivotNotice?.name ?? '',
@@ -288,6 +291,7 @@ export interface StatusNotice {
     | 'connection'
     | 'pasteBelowTable'
     | 'formulaReplaced'
+    | 'textEntry'
     | 'stale'
     | 'pivot'
     | 'protected'
@@ -396,15 +400,19 @@ export function statusView(
             t
           )
         : null;
+    const entry = snap.textEntry ? textEntryNoticeText(snap.textEntry, t, snap.numberLocale) : null;
     const connection = snap.connectionNotice;
     const recovery = RECOVERY_NOTICES.has(connection);
     // A connection warning cannot replace a warning about stored values still on screen.
     const stale = snap.stale && (!connection || !snap.resultsWithheld);
     const shown = [
       refusal !== null,
-      // The results of the command that just ran come before the states of the sheet.
+      // The results of the last command come before the states of the sheet. The paste and the
+      // replaced formula are first: their notices end at the next change, and the notice of the
+      // text then shows in full.
       pasted !== null,
       replaced !== null,
+      entry !== null,
       stale || !!connection,
       pivot !== null,
       snap.protected,
@@ -432,44 +440,51 @@ export function statusView(
         brief: replaced?.brief ?? '',
       },
       {
+        id: 'textEntry',
+        on: entry !== null,
+        short: before(3) || recovery,
+        text: entry?.text ?? '',
+        brief: entry?.brief ?? '',
+      },
+      {
         id: 'stale',
         on: stale,
-        short: before(3) || !!connection,
+        short: before(4) || !!connection,
         text: t(snap.resultsWithheld ? 'status.staleShort' : 'status.stale'),
         brief: t('status.staleShort'),
       },
       {
         id: 'pivot',
         on: pivot !== null,
-        short: before(4),
+        short: before(5),
         text: pivot?.text ?? '',
         brief: pivot?.brief ?? '',
       },
       {
         id: 'protected',
         on: snap.protected,
-        short: before(5),
+        short: before(6),
         text: t('status.protected'),
         brief: t('status.protectedShort'),
       },
       {
         id: 'conditionalHidden',
         on: snap.conditionalHidden,
-        short: before(6),
+        short: before(7),
         text: t('status.conditionalHidden'),
         brief: t('status.conditionalHiddenShort'),
       },
       {
         id: 'pastLimit',
         on: pastLimit,
-        short: before(7),
+        short: before(8),
         text: pastLimitText(snap.partsPastLimit, t),
         brief: t('status.pastLimit.short'),
       },
       {
         id: 'viewWaits',
         on: modeWaits,
-        short: before(8),
+        short: before(9),
         text: t('status.viewWaits'),
         brief: t('status.viewWaitsShort'),
       },
@@ -479,7 +494,7 @@ export function statusView(
       notices.unshift({
         id: 'connection',
         on: !!connection,
-        short: before(3) && !recovery,
+        short: before(4) && !recovery,
         text: connection ? t(`status.connection.${connection}.text`) : '',
         brief: connection ? t(`status.connection.${connection}.short`) : '',
         tone: connection && noticeTone(connection),

@@ -23,11 +23,27 @@ A number format has an order when it shows the day and the month as numbers, onc
 
 A time with one `:` is always hours and minutes, also in an `mm:ss` cell. There, `05:30` stores 5 hours 30 minutes, and the cell shows `30:00`. For 5 minutes 30 seconds, type `0:05:30`.
 
-The editor never selects an order from the numbers. A date that is not valid in its order, such as `12/30/2026` in a `dd/mm/yyyy` cell, stays text, with no message. A `.` separates a date only when the cell format or the short date uses `.`, and the date reads in the order of the one that does. So with a `dd.mm.yyyy` short date, `05.12.2026` in an `mm/dd/yyyy` cell is 5 December 2026, but `05/12/2026` is 12 May 2026. A paste of plain text reads each value in the order of the cell that receives it.
+The editor never selects an order from the numbers. A date that is not valid in its order, such as `12/30/2026` in a `dd/mm/yyyy` cell, stays text, and the status strip [names the cell](#text-that-looks-like-a-number-or-a-date). A `.` separates a date only when the cell format or the short date uses `.`, and the date reads in the order of the one that does. So with a `dd.mm.yyyy` short date, `05.12.2026` in an `mm/dd/yyyy` cell is 5 December 2026, but `05/12/2026` is 12 May 2026. A paste of plain text reads each value in the order of the cell that receives it.
 
 ### Exceptions
 
 On a sheet whose protection does not allow formatting cells, or in a workbook whose list of cell formats or number formats is full, or whose styles part the editor cannot read, the cell keeps its format and stores the number. So does a code of the number locale that the editor cannot read. To keep any entry as text, start it with an apostrophe (`'007`). In a date cell (`x:c/@t="d"`), ISO 8601 text such as `2024-03-01` stays a date.
+
+### Text that looks like a number or a date
+
+The editor never guesses the meaning of a form that it does not read with the number locale and the date order of the cell. With US English rules, `1,2` and `1.166,67` stay text, and so do `2026-02-31` and `30 Nov 2026`. Functions such as `SUM` can leave such text out of a total. When you type or paste such text in a field of numbers or dates, the status strip names the cell and shows a form that the editor reads. The other cells of the paste keep their values.
+
+- A field of numbers or dates is a cell with a number, date, or time format. A cell with the General format also counts when the cell above it, or above the pasted block, holds a number.
+- To correct the cell, enter the value again in the form that the notice shows. An ISO 8601 date, such as `2026-12-31`, and a time, such as `18:30`, read in each locale. The form fits the number format of the cell: `18.30` in an `h:mm` cell asks for a time.
+- To keep the text, enter it with an apostrophe at its start (`'1,2`). The notice then ends for that cell, and an undo of another edit does not bring it back.
+- To keep a range as text, apply the Text format to it. The notice then ends for its cells. When you undo the format, the notice comes back.
+- The notice stays until you correct or clear each such cell of the sheet, or undo the entry. It counts the cells that still need a check, for at most 1,000 cells. After a larger paste, check the rest of the range too. When you undo a correction, the text and its notice come back, and a redo ends the notice again.
+- When the same paste also leaves data below a table, the strip shows both notices. The notice of the table comes first and ends at the next change. The notice of the text is then short: it names the cell and the problem, and counts the other cells.
+- When the value also replaces a formula in a calculated column of a table, the notice of the formula comes before the notice of the text in the same way.
+- In a connected editor, the notice comes when the host confirms the entry.
+- A label such as `N/A` or `12 kg`, and a cell with the Text format, give no notice. Text that the file already holds gives none either.
+
+A form that your locale reads is stored with no notice, also when its author meant another value: with US English rules, `1,234` is one thousand two hundred thirty-four. Set `numberLocale` to the locale of your users.
 
 When you edit the cell again, the cell editor shows a date as ISO 8601, a time on a 24-hour clock, an elapsed time in hours, and a percent with `%`. The formula bar shows the same text, also for such cells in a workbook that you open. A currency amount shows as a plain number. A plain number that you type in a percent cell is not scaled.
 

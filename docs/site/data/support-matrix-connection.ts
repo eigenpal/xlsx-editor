@@ -9,13 +9,14 @@ export const CONNECTION_FEATURES: readonly SupportFeature[] = [
     category: 'editing',
     status: 'partial',
     notes:
-      'Connect an unedited workbook to an authorized writer under the EigenPal Pro License. Send cell values, formulas, clears, undo and redo. Read a bounded view or watch a range. Localized notices distinguish pending edits, cancelled runs and confirmed results. A current view does not confirm the entire worksheet. Other edits are refused. One edit sends at most 1,024 operations. A larger edit is refused with `command-too-large` before anything is sent. A paste sends one operation for each changed cell. So does a clear that hidden lines split into more than 32 parts. That clear also removes an entry that waits for its confirmation. During a pending undo or redo, that clear sends one operation per visible, unlocked cell. The editor refuses more than 1,024 such cells. A clear of a locked value is refused with `locked` before anything is sent. The live region says that hidden cells stayed only after the writer confirms the clear. A saved copy can contain old values for unresolved formulas.',
+      'Connect an unedited workbook to an authorized writer under the EigenPal Pro License. Send cell values, formulas, clears, undo and redo. Read a bounded view or watch a range. Localized notices distinguish pending edits, cancelled runs and confirmed results. A current view does not confirm the entire worksheet. A paste or an entry that equals the content of a cell writes nothing there, unless a pending edit, clear, undo or redo changes that cell. So the cell keeps its rich text, error, formula result or array formula. When a change of a cell and its undo both wait, an equal value replaces that content, because the undo can fail. An array formula or a data table range is the exception: the writer refuses each edit there, so an equal value never goes there. Other edits are refused. One edit sends at most 1,024 operations. A larger edit is refused with `command-too-large` before anything is sent. A paste sends one operation for each changed cell. So does a clear that hidden lines split into more than 32 parts. That clear also removes an entry that waits for its confirmation. During a pending undo or redo, that clear sends one operation per visible, unlocked cell. The editor refuses more than 1,024 such cells. A clear of a locked value is refused with `locked` before anything is sent. The live region says that hidden cells stayed only after the writer confirms the clear. A saved copy can contain old values for unresolved formulas.',
     evidence: {
       approximations: ['hidden-cells'],
       tests: [
         `${CORE}/editor/__tests__/connected-editor.test.ts`,
         `${CORE}/editor/__tests__/connected-notices.test.ts`,
         `${CORE}/editor/__tests__/hidden-cells-connected.test.ts`,
+        `${CORE}/editor/__tests__/connected-cells.test.ts`,
         `${CORE}/editor/connection/watches/__tests__/client.test.ts`,
         'packages/server/src/workbook-connection/__tests__/bridge-watches.test.ts',
         'packages/server/src/workbook-connection/__tests__/edit-limit.test.ts',

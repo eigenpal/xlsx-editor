@@ -82,7 +82,7 @@ describe('a paste that leaves data below a table', () => {
     expect(notice(v)).toBeNull();
     expect(paste(v, 3, 0, 'Plums\t4\nFigs\t6\n').ok).toBe(true);
     expect(notice(v)).toEqual(FRUIT);
-    const [first, , stale] = strip(v).notices;
+    const [first, ...rest] = strip(v).notices;
     expect(first).toMatchObject({
       id: 'pasteBelowTable',
       on: true,
@@ -90,7 +90,7 @@ describe('a paste that leaves data below a table', () => {
       text: 'The data that you pasted below the table Fruit (A1:B3) is not in the table. Formulas that refer to the table by name do not include that data. Check them before you use their results.',
       brief: 'Some pasted data is not in the table above it.',
     });
-    expect(stale).toMatchObject({ id: 'stale', on: true, short: true });
+    expect(rest.find((n) => n.on)).toMatchObject({ id: 'stale', short: true });
     const saved = readXlsx(v.save()!);
     if (!saved.ok) throw new Error('save');
     expect(tablesOn(saved.pkg, 'S')[0]!.range).toEqual([0, 0, 2, 1]);

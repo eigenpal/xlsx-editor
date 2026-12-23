@@ -389,6 +389,26 @@ describe('cancellation', () => {
     }
   });
 
+  test('a withdrawn run leaves each state, and never hides an unfinished generation', () => {
+    const { ledger } = edited();
+    const before = ledger.status();
+    expect(ledger.end(begun(ledger), 'withdrawn')).toEqual({ ok: true });
+    expect(ledger.status()).toEqual(before);
+    expect(ledger.cell(...B1)).toEqual({ state: 'stale', previous: null });
+    expect(ledger.begin()).toEqual({ ok: false, code: 'not-requested' });
+    // A real cancellation stays the last recorded end.
+    ledger.end(begun(ledger), 'cancelled');
+    ledger.end(begun(ledger), 'withdrawn');
+    expect(ledger.cell(...B1)).toEqual({ state: 'cancelled', previous: null });
+    // Only B1 has a result. A save after the refused retry must not take it as complete.
+    calculate(ledger, totals(9).slice(0, 1));
+    expect(ledger.saveFacts().lastEnd).toBeNull();
+    ledger.end(begun(ledger), 'withdrawn');
+    expect(ledger.saveFacts()).toMatchObject({ current: { complete: false }, lastEnd: 'rejected' });
+    expect(ledger.cell(...B1)).toMatchObject({ state: 'current' });
+    expect(ledger.counters()).toMatchObject({ runs: 5, published: 1, cancelled: 1, rejected: 3 });
+  });
+
   test('one running run', () => {
     const { ledger } = edited();
     begun(ledger);

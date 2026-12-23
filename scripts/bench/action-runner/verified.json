@@ -13370,7 +13370,7 @@
         "kind": "route",
         "id": "lifecycle:server/makeLedger:dispose@object>inline"
       },
-      "fingerprint": "56a3176f211d9f406460f5467f70ee5af24487c7fd897d1de97c3bf602393572",
+      "fingerprint": "53daea46b158d913506666cba490525d10842489c6b6401fb6964a2cbe031069",
       "check": "workbook-save.ledger.dispose.active.running",
       "adapter": "core",
       "state": "active",
@@ -13383,7 +13383,7 @@
         "kind": "route",
         "id": "lifecycle:server/makeLedger:dispose@object>inline"
       },
-      "fingerprint": "56a3176f211d9f406460f5467f70ee5af24487c7fd897d1de97c3bf602393572",
+      "fingerprint": "53daea46b158d913506666cba490525d10842489c6b6401fb6964a2cbe031069",
       "check": "workbook-save.ledger.dispose.active.save-closed",
       "adapter": "core",
       "state": "active",
@@ -13396,7 +13396,7 @@
         "kind": "route",
         "id": "lifecycle:server/makeLedger:dispose@object>inline"
       },
-      "fingerprint": "56a3176f211d9f406460f5467f70ee5af24487c7fd897d1de97c3bf602393572",
+      "fingerprint": "53daea46b158d913506666cba490525d10842489c6b6401fb6964a2cbe031069",
       "check": "workbook-save.ledger.dispose.disposed.twice",
       "adapter": "core",
       "state": "disposed",
@@ -13409,7 +13409,7 @@
         "kind": "route",
         "id": "lifecycle:server/makeLedger:dispose@object>inline"
       },
-      "fingerprint": "56a3176f211d9f406460f5467f70ee5af24487c7fd897d1de97c3bf602393572",
+      "fingerprint": "53daea46b158d913506666cba490525d10842489c6b6401fb6964a2cbe031069",
       "check": "workbook-save.ledger.dispose.active.open",
       "adapter": "core",
       "state": "active",
@@ -13422,7 +13422,7 @@
         "kind": "route",
         "id": "lifecycle:server/makeLedger:dispose@object>inline"
       },
-      "fingerprint": "56a3176f211d9f406460f5467f70ee5af24487c7fd897d1de97c3bf602393572",
+      "fingerprint": "53daea46b158d913506666cba490525d10842489c6b6401fb6964a2cbe031069",
       "check": "workbook-save.ledger.dispose.active.lease-held",
       "adapter": "core",
       "state": "active",
@@ -43030,6 +43030,71 @@
       "inputDigest": "848e6312cf6bb123a2d3a7eca998d615aa557ece73282d76cb8102ae774ad776",
       "expected": "v-f1bc3d59ae764d97b3033478255679653211bc66",
       "actual": "v-f1bc3d59ae764d97b3033478255679653211bc66"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-calculation/displayed-precision.ts#displayedValues:store.styleLists:1"
+      },
+      "fingerprint": "6d6ae7acd0b76db76d7223384a53f7391eb958e45222b7bde26943804d016728",
+      "check": "displayed-precision.two-places",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "ee756933b7dee9099e9a07bf1995ccead17762f8aaaaf45d7e985ecb5d7ebcbb",
+      "expected": "total-2002",
+      "actual": "total-2002"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-calculation/displayed-precision.ts#displayedValues:store.styleLists:1"
+      },
+      "fingerprint": "6d6ae7acd0b76db76d7223384a53f7391eb958e45222b7bde26943804d016728",
+      "check": "displayed-precision.no-places",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "8a5584bcba183d87b5f813b379b6f86f8ecdbf87bf81649288c87cf871961e84",
+      "expected": "total-2000",
+      "actual": "total-2000"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-calculation/displayed-precision.ts#displayedValues:store.styleLists:1"
+      },
+      "fingerprint": "6d6ae7acd0b76db76d7223384a53f7391eb958e45222b7bde26943804d016728",
+      "check": "displayed-precision.unverified-format",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "7fb87a468845cd2165f5aee111cddb023798f88762ed93fb5d1b0270900c5800",
+      "expected": "total-precision-unverified",
+      "actual": "total-precision-unverified"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-calculation/displayed-precision.ts#displayedValues:store.styleLists:2"
+      },
+      "fingerprint": "4e6bb0283dc14382f75c11759ee0c99c38841dbff6babb60490f67cf8b062a68",
+      "check": "displayed-precision.default-font",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "7fabe7faeff432df7b2e7c66a6f76ba1127374189a78d95a14940b6882cdd0d3",
+      "expected": "total-2002",
+      "actual": "total-2002"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/server/src/workbook-calculation/displayed-precision.ts#displayedValues:store.styleLists:2"
+      },
+      "fingerprint": "4e6bb0283dc14382f75c11759ee0c99c38841dbff6babb60490f67cf8b062a68",
+      "check": "displayed-precision.small-default-font",
+      "adapter": "server",
+      "state": "active",
+      "inputDigest": "a04e1521ebc706c17eedd80a8550a615cb24e3f205bd82336cb1c2d347b40a42",
+      "expected": "total-precision-unverified",
+      "actual": "total-precision-unverified"
     }
   ]
 }

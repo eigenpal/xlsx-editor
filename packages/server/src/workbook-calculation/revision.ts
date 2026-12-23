@@ -11,9 +11,10 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 import { MAX_COLS, cellHasFormula, cellKey, type SheetIndex } from '@xlsx-editor.dev/core/store';
 import type { CellRef, FormulaCell } from '../formula-engine/source';
 import { sheetIndexOf, snapshotState, type WorkbookSnapshot } from '../workbook-source/snapshot';
-import { connectedInputs, type FormulaInputs } from './bindings';
+import { revisionInputs, type FormulaInputs } from './bindings';
 import { GraphStopped, type GraphBudget } from './budget';
 import { effects, location, type GraphView, type Released, type Touched } from './committed-ops';
+import { DisplayReader } from './displayed-facts';
 import { ChangedAreas } from './reverse-edges';
 import { buildDependencies, type DependencyIndex } from './dependency-index';
 
@@ -212,6 +213,7 @@ export class RevisionGraph {
   #ready: GraphRevision | undefined;
   #busy = false;
   #dirty = new Set<number>();
+  readonly #display = new DisplayReader();
   get current() {
     return this.#ready;
   }
@@ -263,8 +265,9 @@ export class RevisionGraph {
     try {
       let inputs: FormulaInputs | undefined;
       let result: GraphRevision | null = null;
+      const slice = { start: budget.visits + budget.codeUnits + budget.references };
+      const read = () => scan(revisionInputs(snapshot, this.#display), budget, slice);
       if (previous && !rebuild) {
-        const slice = { start: budget.visits + budget.codeUnits + budget.references };
         const changed = yield* scan(
           effects(
             previous.snapshot,
@@ -280,7 +283,7 @@ export class RevisionGraph {
           slice
         );
         if (changed) {
-          inputs = connectedInputs(snapshot);
+          inputs = yield* read();
           result = yield* scan(
             patch(previous, snapshot, view.revision, inputs, changed, budget, this.#dirty),
             budget,
@@ -289,7 +292,7 @@ export class RevisionGraph {
         }
       }
       if (!result) {
-        inputs ??= connectedInputs(snapshot);
+        inputs ??= yield* read();
         const index = yield* buildDependencies(
           inputs,
           snapshot.sheets.map((s) => s.id),

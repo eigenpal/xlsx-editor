@@ -26,7 +26,8 @@ export const GRAPH_LIMITS = Object.freeze({
 });
 export type GraphLimits = typeof GRAPH_LIMITS;
 export type GraphResource = keyof GraphLimits;
-export type GraphFailure = GraphResource | 'cancelled' | 'invalid-source' | 'unstable-reads';
+export type GraphFailure =
+  GraphResource | 'cancelled' | 'invalid-source' | 'precision-unverified' | 'unstable-reads';
 
 export class GraphStopped extends Error {
   constructor(readonly reason: GraphFailure) {

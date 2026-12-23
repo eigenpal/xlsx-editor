@@ -15,21 +15,45 @@ import { provenCellSource } from '../workbook-source/proven-source';
 import { sharedMasterOf, snapshotCellSource } from '../workbook-source/sheet-reader';
 import type { WorkbookSnapshot } from '../workbook-source/snapshot';
 import { GraphStopped, type GraphBudget } from './budget';
+import type { DisplayReader } from './displayed-facts';
+import { displayedSource, displayedValues, type Displayed } from './displayed-precision';
+import { calculationFlag } from './run-properties';
 import type { FormulaTemplates } from './templates';
 
 export interface FormulaInputs {
   readonly source: CellSource;
   readonly allowed?: (place: FormulaCell) => boolean;
   readonly master?: (ref: CellRef) => CellRef | undefined;
+  /** The displayed value of a result, only for a workbook with `fullPrecision` off. */
+  readonly displayed?: Displayed;
 }
 
-/** Never substitute an imported value for a calculated input. */
-export function connectedInputs(snapshot: WorkbookSnapshot): FormulaInputs {
+/** The inputs of one revision. The steps read the facts of its displayed values. */
+export function* revisionInputs(
+  snapshot: WorkbookSnapshot,
+  reader: DisplayReader
+): Generator<undefined, FormulaInputs> {
+  const displayed =
+    fullPrecision(snapshot) === false ? yield* displayedValues(snapshot, reader) : undefined;
+  return connectedInputs(snapshot, displayed);
+}
+
+/** The default of x:calcPr/@fullPrecision is true (CT_CalcPr, ECMA-376 Part 1, 18.2.2). */
+const fullPrecision = (snapshot: WorkbookSnapshot) =>
+  calculationFlag(snapshot, 'calcPr', 'fullPrecision', true);
+
+/**
+ * Never substitute an imported value for a calculated input. Never read a stored value when the
+ * workbook asks for the displayed one, or when its precision setting has no single value.
+ */
+export function connectedInputs(snapshot: WorkbookSnapshot, displayed?: Displayed): FormulaInputs {
   const result = provenCellSource(snapshot, null);
   const raw = snapshotCellSource(snapshot);
   if (!result.ok || !raw) throw new GraphStopped('invalid-source');
+  if (fullPrecision(snapshot) !== !displayed) throw new GraphStopped('precision-unverified');
   return {
-    source: result.source,
+    source: displayed ? displayedSource(result.source, displayed) : result.source,
+    ...(displayed ? { displayed } : {}),
     allowed: result.allowed,
     master: ({ sheet, row, col }) => {
       const base = sharedMasterOf(raw, sheet, row, col);

@@ -30,13 +30,18 @@ import { eager, numberArg, ONE, type FunctionArg, type FunctionEntry } from './t
 export function roundHalfAway(x: number, digits: number): number {
   if (x === 0 || !Number.isFinite(x)) return x;
   // The decimal form at 15 significant digits: d.dddddddddddddd e±n.
-  const [mantissa, power] = Math.abs(x).toExponential(14).split('e') as [string, string];
+  return roundDecimalForm(x, digits, Math.abs(x).toExponential(14));
+}
+
+/** `x` rounded from `form`, a decimal form of its magnitude that `toExponential` gives. */
+export function roundDecimalForm(x: number, digits: number, form: string): number {
+  const [mantissa, power] = form.split('e') as [string, string];
   const significand = mantissa.replace('.', '');
   const exponent = Number(power);
   // The count of significant digits that stay.
   const keep = exponent + 1 + digits;
   let value: number;
-  if (keep >= 15) value = Number(`${significand}e${exponent - 14}`);
+  if (keep >= significand.length) value = Number(form);
   else if (keep < 0) value = 0;
   else {
     const head = keep === 0 ? 0 : Number(significand.slice(0, keep));

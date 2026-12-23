@@ -77,6 +77,23 @@ Run pure tests on hosts without hard isolation. Report missing isolation, missin
 
 10. Test `x:workbookPr/@date1904` (`CT_WorkbookPr`, 18.2.28) in both date systems. Check boundary serials and round trips.
 11. Test `fullPrecision="0"` with mixed formats. Refuse unsupported precision changes. Require explicit acceptance before irreversible rounding.
+
+    The verified subset covers number formats with a fixed count of decimal places (`x:numFmt`, `CT_NumFmt`, 18.8.30 and 18.8.31). A formula reads the displayed value of each input. Its own displayed value becomes its result. The first expected amount is the example of 18.2.2: two cells of 10.005 give 20.02. Stored inputs never change.
+
+    The format is the one that `x:xf/@numFmtId` names (`CT_Xf`, 18.8.45), also with `applyNumberFormat="0"`. The evidence is cell B26 of `fixtures/cell-styles.pdf`.
+
+    A run publishes nothing when a formula needs any other displayed value. `General`, percentages, scaled numbers, scientific notation, fractions, dates, conditional formats and hidden numbers have no committed evidence yet. A zero that shows as a dash or a word, as in accounting formats, has no measured calculation. The same holds for a number of either sign that is zero or rounds to zero in a section with no `0` placeholder. There `#` shows nothing and `?` shows a space (18.8.31), so 0 in `#,###` is empty and -0.4 in `#;-#;"-"` is only a dash. A literal separator next to the digits can look like a decimal point. A calculated half such as `1.3*1.15` also stops the run, because 15 and 17 significant digits round it differently. Add measured cases before extending the subset.
+
+    The refusal has one code for all of these causes. It names no cell and no format. A refused run is not a cancellation. Without a current generation, each cell keeps its state from before the run. Over a current generation, the run is recorded as rejected and a cell with no result is `failed`, so a save after calculation does not take a partial generation as complete. Test this through the writer calculation and the save, not only through the ledger.
+
+    A number that does not fit its column shows number signs and no digits, as `fixtures/text-layout.pdf` shows for a fixed format. No committed case measures a calculation that reads such a cell. A cell therefore needs proven space, counted in the maximum digit widths of `x:col/@width` (`CT_Col`, 18.3.1.13). The count takes five digits for the padding, because 5 pixels are at most five digits. It takes one digit for each digit and common mark, and two for each other character. These limits hold for the open faces of the fixtures and for the names with the same advance widths. The font of the cell must be the default font, in the same size or smaller. This count refuses some cells that do show their digits. A measured case can narrow it.
+
+    A hidden sheet, row or column, a covered cell of a merged range, rotated or repeated text, and a rule that hides the number also stop the run. A sheet with more than 256 merged ranges has no verified numbers.
+
+    The facts of the styles and the sheets are read in charged steps that yield and stop. The writer keeps them for each unchanged list. An edit of a value reads no style list again. A list of more than 16,384 number formats or 65,536 other style records stops the run with `work-limit`.
+
+    Many cell formats can name one font, fill or border, and core reads its content for each of them. A charged step therefore also visits each element that core reads below an entry. An entry stops the run with `work-limit` when its attributes and child nodes, plus one for each 256 characters of an attribute value, exceed 128. This covers `x:font` (18.8.22), `x:fill` (18.8.20), `x:border` (18.8.4), `x:xf` (18.8.45), `x:numFmt` (18.8.30), `x:cellStyle` (18.8.7) and `x:rgbColor` (18.8.34). The color scheme (20.1.6.2) and the font scheme (20.1.4.1.18) of the theme have a limit of 1,024. Content that core does not read, such as `x:extLst` of an `x:xf`, does not count. The attributes of a row are read once for all of its cells. A stopped read keeps no fact of an unfinished list. Test each kind of entry with many formats that share it, and check the visits of the stopped run.
+
 12. Calculate `NOW()` on two worksheets with one supplied time. Both must produce the same serial.
 13. Change a cell read by a custom validation rule and a conditional format. Verify rejection or one coherent accepted update.
 14. Undo a spill owner and verify removal of only owned cells. Test blocked growth against a report in both directions.

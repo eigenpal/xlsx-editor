@@ -622,16 +622,34 @@ export function topRowIndex(
     : exactIndex(lookup, table, true, context, check);
 }
 
-interface ColumnKeys {
+interface OrderedColumn {
   readonly keys: readonly number[];
   readonly rows: ReadonlyMap<number, number>;
   readonly first: number;
 }
 
-// VLOOKUP in x:f (CT_CellFormula, ECMA-376 Part 1, 18.3.1.40 and 18.17.7.343)
-// needs the whole ordered column. Keep only a complete, strictly increasing sequence
-// of numbers for this pass. A later formula still depends on every key, including
-// the empty cells at either end. Read its result cell separately, even on a hit.
+// A missing number in an evenly spaced column usually falls in the
+// interval at its proportional position. Check both neighbors before using
+// it. Rounding, unequal spacing and overflow can only send us to the
+// same binary search as before. Exact keys use the row map instead.
+function betweenKeys(column: OrderedColumn, value: number, counter: RunCounter) {
+  const { keys, first } = column;
+  const last = keys.length - 1;
+  if (value < keys[0]!) return -1;
+  if (value > keys[last]!) return first + last;
+  counter.step();
+  const index = Math.floor(((value - keys[0]!) / (keys[last]! - keys[0]!)) * last);
+  if (index >= 0 && index < last && keys[index]! < value && value < keys[index + 1]!) {
+    return first + index;
+  }
+  return first + lowerBound(keys, value, counter) - 1;
+}
+
+// VLOOKUP and ascending MATCH in x:f (CT_CellFormula, ECMA-376 Part 1,
+// 18.3.1.40, 18.17.7.343 and 18.17.7.204) need the same ordered column.
+// Keep only a complete, strictly increasing sequence of numbers for this
+// pass. Each reader depends on every key, including gaps at either end.
+// VLOOKUP reads its result cell separately, even on a hit.
 function verticalIndex(
   lookup: OperandValue,
   table: Table,
@@ -653,14 +671,10 @@ function verticalIndex(
   const { top, left, bottom } = area;
   const id = `VLOOKUP ${top},${left},${bottom},${sheet}`;
   shared.begin();
-  const known = shared.result(id) as ColumnKeys | undefined;
+  const known = shared.result(id) as OrderedColumn | undefined;
   if (known) {
     counter.step();
-    let row = known.rows.get(lookup.value);
-    if (row === undefined) {
-      const index = lowerBound(known.keys, lookup.value, counter);
-      row = index === 0 ? -1 : known.first + index - 1;
-    }
+    const row = known.rows.get(lookup.value) ?? betweenKeys(known, lookup.value, counter);
     reader.observe(sheet, { ...area, right: left });
     return row;
   }
@@ -742,7 +756,9 @@ const MATCH_CALL = eager(
     const at =
       t === 0
         ? exactIndex(lookup as OperandValue, table, across, context)
-        : approximateIndex(lookup as OperandValue, table, across, t === -1, context);
+        : !across && t === 1
+          ? verticalIndex(lookup as OperandValue, table, context)
+          : approximateIndex(lookup as OperandValue, table, across, t === -1, context);
     if (typeof at !== 'number') return at;
     return at < 0 ? errorValue('#N/A') : numberResult(at + 1);
   }

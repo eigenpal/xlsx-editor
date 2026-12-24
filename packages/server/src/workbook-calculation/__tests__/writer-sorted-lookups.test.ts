@@ -3,7 +3,7 @@ Copyright (c) 2026 Eigenpal, Inc. All rights reserved.
 Licensed under the EigenPal Pro Evaluation License 1.0. See LICENSE.md in this package.
 Production use requires a commercial agreement: licensing@eigenpal.com
 */
-// ECMA-376 Part 1, 18.3.1.40 (x:f, CT_CellFormula) and 18.17.7.343 (VLOOKUP).
+// ECMA-376 Part 1, 18.3.1.40 (x:f, CT_CellFormula), 18.17.7.343 (VLOOKUP) and 18.17.7.204 (MATCH).
 import { expect, test } from 'bun:test';
 import { rows } from './expensive-inputs';
 import { c, error, expected, f, manual, row, session } from './writer-functions';
@@ -140,5 +140,98 @@ test('a partial scan never supplies a later lookup', () => {
     } finally {
       book.dispose();
     }
+  }
+});
+
+test('ascending positions in a price list reuse one scan and follow a changed key', () => {
+  const count = 2000;
+  const book = session(
+    manual([
+      {
+        name: 'Result',
+        rows: rows(count, (i) => [c('A' + i, 2 * i), f('B' + i, `MATCH(${2 * i + 1},A:A,1)`)]),
+      },
+    ])
+  );
+  try {
+    const check = (changed: boolean) => {
+      const run = book.run();
+      expect(run.diagnostic).toBeNull();
+      expect(run.counts.evaluations).toBe(count);
+      expect(run.counts.steps).toBeLessThan(12 * count);
+      for (let i = 1; i <= count; i++) {
+        expect(book.read('B' + i)).toEqual(expected(changed && i === 999 ? 1000 : i));
+      }
+    };
+    check(false);
+    // 1999 is now an exact hit. Its predecessor still sorts before it.
+    book.edit('A1000', { type: 'number', value: 1999 }, 'Result');
+    check(true);
+    book.undo();
+    check(false);
+  } finally {
+    book.dispose();
+  }
+});
+
+test('a position shares only ascending numeric columns and counts leading empty rows', () => {
+  const keys = [2, 3, 4, 900, 901, 919];
+  const checks = [
+    ['VLOOKUP(880,Inputs!A:B,2)', 40],
+    ['MATCH(880,Inputs!A:A)', 5],
+    ['MATCH(901,Inputs!A:A,1)', 7],
+    ['MATCH(903,Inputs!A:A)', 7],
+    ['MATCH(1,Inputs!A:A,1)', error('#N/A')],
+    ['MATCH(999,Inputs!A:A)', 8],
+    ['MATCH(880,Inputs!A3:A8)', 3],
+    ['MATCH(880,Inputs!A:A,0)', error('#N/A')],
+    ['MATCH(880,Inputs!A4:B4,1)', 2],
+    ['MATCH(20,Inputs!D1:D3,-1)', 2],
+    ['MATCH(30,Inputs!D1:D3,0)', 1],
+  ] as const;
+  const book = session(
+    manual([
+      {
+        name: 'Inputs',
+        rows: rows(8, (i) => [
+          ...(i < 3 ? [] : [c('A' + i, keys[i - 3]!), c('B' + i, 10 * keys[i - 3]!)]),
+          ...(i > 3 ? [] : [c('D' + i, 40 - 10 * i)]),
+        ]),
+      },
+      { name: 'Result', rows: rows(checks.length, (i) => [f('A' + i, checks[i - 1]![0])]) },
+    ])
+  );
+  try {
+    book.run();
+    for (const [i, [, value]] of checks.entries())
+      expect(book.read('A' + (i + 1))).toEqual(expected(value));
+    book.edit('A5', { type: 'number', value: 3 });
+    book.run();
+    for (const ref of ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7']) {
+      expect(book.read(ref)).toMatchObject({ kind: 'unsupported', reason: 'unsorted-lookup' });
+    }
+  } finally {
+    book.dispose();
+  }
+});
+
+test('a wide interval can overflow a position estimate without changing the answer', () => {
+  const book = session(
+    manual([
+      {
+        name: 'Result',
+        rows:
+          row(1, [c('A1', -1e308), f('B1', 'MATCH(1,A1:A4,1)')]) +
+          row(2, [c('A2', 2), f('B2', 'MATCH(9E307,A1:A4,1)')]) +
+          row(3, [c('A3', 5), f('B3', 'MATCH(3,A1:A4,1)')]) +
+          row(4, [c('A4', 1e308)]),
+      },
+    ])
+  );
+  try {
+    book.run();
+    expect(['B1', 'B2', 'B3'].map((ref) => book.read(ref))).toEqual([1, 3, 2].map(expected));
+  } finally {
+    book.dispose();
   }
 });

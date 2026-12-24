@@ -20,7 +20,7 @@ import {
 
 export type Host = 'react' | 'vue';
 /** The short name of a subject, used in check IDs and errors. Never a path. */
-export type SubjectKey = 'value' | 'item' | 'dialog-react' | 'dialog-vue' | 'dispose';
+export type SubjectKey = 'value' | 'item' | 'content' | 'dialog-react' | 'dialog-vue' | 'dispose';
 
 export interface TextSubject {
   readonly key: SubjectKey;
@@ -53,6 +53,13 @@ export const TEXT_SUBJECTS: readonly TextSubject[] = [
   {
     key: 'item',
     id: `${VALUES}cellStringItem:store.sharedStringItems:1`,
+    kind: 'consumer',
+    adapters: ['core'],
+    states: ['active'],
+  },
+  {
+    key: 'content',
+    id: 'consumer:packages/core/src/editor/cell-content.ts#cellContent:store.sheetIndex:1',
     kind: 'consumer',
     adapters: ['core'],
     states: ['active'],

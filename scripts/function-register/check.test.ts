@@ -91,6 +91,48 @@ describe('formula entry stays separate from execution', () => {
       );
     }
   });
+  test('rejects a missing text argument, a duplicated prefix and an untranslated path input', () => {
+    const faults = syntaxProblems(
+      FUNCTION_REGISTER,
+      (text) =>
+        ['DBCS()', '_xlfn._xlfn.ENCODEURL(A1)'].includes(text)
+          ? { ok: true, text }
+          : readFormulaInput(text),
+      (text, offset) =>
+        text === '_xlfn.FILTERXML(A1,"/r")' ? { ok: true, text } : moveCopiedFormula(text, offset)
+    );
+    expect(new Set(faults)).toEqual(
+      new Set([
+        'DBCS: missing arguments accepted',
+        '_xlfn._xlfn.ENCODEURL: expected unsupported-function on entry',
+        'FILTERXML: wrong copied spelling',
+        'filterxml: wrong copied spelling',
+        '_xlfn.FILTERXML: wrong copied spelling',
+      ])
+    );
+  });
+  test('detects a missing sheet prefix, a stale lookup reference and an extra argument', () => {
+    const faults = syntaxProblems(
+      FUNCTION_REGISTER,
+      (text) => {
+        if (text === 'FILTER(a1,TRUE,0)') return { ok: true, text: '_xlfn.FILTER(A1,TRUE,0)' };
+        if (text === 'RANDARRAY(1,1,1,1,1,1)') return { ok: true, text };
+        return readFormulaInput(text);
+      },
+      (text, offset) =>
+        text.startsWith('_xlfn.XLOOKUP(') ? { ok: true, text } : moveCopiedFormula(text, offset)
+    );
+    expect(new Set(faults)).toEqual(
+      new Set([
+        'FILTER: wrong entry spelling',
+        'RANDARRAY: too many arguments accepted',
+        'XLOOKUP: wrong copied spelling',
+        'xlookup: wrong copied spelling',
+        '_xlfn.XLOOKUP: wrong copied spelling',
+      ])
+    );
+  });
+
   test('refuses a new spelling, an incorrect translation and an unverified extension', () => {
     const changed = {
       ...FUNCTION_REGISTER,
@@ -231,6 +273,18 @@ describe('inventory, separate cases and engine faults', () => {
     expect(engineProblems(names, FUNCTION_REGISTER, EVIDENCE)).toEqual([]);
     expect(engineProblems(names, FUNCTION_REGISTER, EVIDENCE, ['OFFSET', 'INDIRECT'])).toEqual([]);
     expect(engineProblems(names, FUNCTION_REGISTER, EVIDENCE, ['CALL'])).not.toEqual([]);
+    const recordHandlers = ['.GETFIELDS', 'ENTITY', 'FIELDVALUE'];
+    expect(engineProblems(names, FUNCTION_REGISTER, EVIDENCE, recordHandlers)).toEqual([]);
+    for (const handler of recordHandlers) {
+      const missing = EVIDENCE.filter((r) => r.name.toUpperCase() !== handler);
+      expect(engineProblems(names, FUNCTION_REGISTER, missing, [handler])).toEqual([
+        'connected handler ' + handler + ': no passing ordinary case',
+      ]);
+    }
+    expect(engineProblems(names, FUNCTION_REGISTER, EVIDENCE, ['WEBSERVICE'])).not.toEqual([]);
+    expect(
+      engineProblems(names, FUNCTION_REGISTER, EVIDENCE, ['.GETFIELDS', '.GETFIELDS'])
+    ).not.toEqual([]);
     expect(
       engineProblems(
         names,
@@ -326,6 +380,6 @@ describe('evidence faults', () => {
 
   test('the committed evidence names real tests with current digests', () => {
     expect(evidenceProblems(EVIDENCE, repoReader())).toEqual([]);
-    expect(new Set(EVIDENCE.map((r) => r.test.file)).size).toBe(58);
+    expect(new Set(EVIDENCE.map((r) => r.test.file)).size).toBe(65);
   });
 });

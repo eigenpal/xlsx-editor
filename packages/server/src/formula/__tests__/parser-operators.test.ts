@@ -13,6 +13,25 @@ import { calculatedCell, calculatedRecord } from '../../../../../scripts/fixture
 import { parseFormula, parseFormulaText } from '../parser';
 import { checkStructure, shape, tree } from './tree-shape';
 
+test('immediate calls keep their own argument boundaries and original offsets', () => {
+  const text = 'LAMBDA(x,LAMBDA(y,x+y)(2))(3)';
+  checkStructure(text);
+  const calls = tree(text).nodes.filter((node) => node.kind === 'call');
+  expect(calls.map((node) => [node.start, node.definition, node.args.length])).toEqual([
+    [9, 2, 3],
+    [0, 2, 3],
+  ]);
+  expect(tree('_xlfn.LAMBDA(7)()').nodes.at(-1)).toMatchObject({ definition: 1, args: [0] });
+  expect(tree('LAMBDA(x,y,x)(2,)').nodes.at(-1)).toMatchObject({
+    definition: 3,
+    omitted: 4,
+    args: [0, 1, 2, 3, null],
+  });
+  for (const input of ['LAMBDA(7)()(2)', 'LAMBDA()(3)', 'SUM(1)(2)']) {
+    expect(parseFormulaText(input)).toMatchObject({ ok: false, problem: 'missing-operator' });
+  }
+});
+
 describe('operators and precedence (18.17.2.2)', () => {
   const cases: [string, string][] = [
     ['-2^2', '((-2)^2)'],

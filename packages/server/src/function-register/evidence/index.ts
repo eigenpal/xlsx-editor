@@ -24,6 +24,13 @@ import { WRITER_SELECTIONS } from './writer-selections';
 import { WRITER_ARRAYS } from './writer-arrays';
 import { WRITER_TOTALS } from './writer-totals';
 import { WRITER_RANDOM } from './writer-random';
+import { WRITER_BINDINGS } from './writer-bindings';
+import { WRITER_ENCODING } from './writer-encoding';
+import { WRITER_PATTERNS } from './writer-patterns';
+import { WRITER_CURRENCY } from './writer-currency';
+import { WRITER_GROUPS } from './writer-groups';
+import { WRITER_FORECAST } from './writer-forecast';
+import { WRITER_FIELDS } from './writer-fields';
 import { WRITER_FUNCTIONS } from './writer-functions';
 
 export const EVIDENCE: readonly EvidenceRecord[] = Object.freeze([
@@ -44,6 +51,13 @@ export const EVIDENCE: readonly EvidenceRecord[] = Object.freeze([
   ...WRITER_ARRAYS,
   ...WRITER_TOTALS,
   ...WRITER_RANDOM,
+  ...WRITER_BINDINGS,
+  ...WRITER_ENCODING,
+  ...WRITER_PATTERNS,
+  ...WRITER_CURRENCY,
+  ...WRITER_GROUPS,
+  ...WRITER_FORECAST,
+  ...WRITER_FIELDS,
   ...RESTRICTION_EVIDENCE,
 ]);
 

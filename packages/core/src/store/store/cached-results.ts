@@ -87,9 +87,17 @@ import { withSheetData } from './cells.ts';
 import { IdSource, smlElement, textNode, withAttr, withChild } from './tree-edit.ts';
 import { MAX_CELL_TEXT, type OpRejection } from './ops.ts';
 
-/** An error value of ECMA-376 Part 1, 18.17.3. */
+/** An error from ECMA-376 Part 1, 18.17.3 or a missing field in a calculated value. */
 export type CachedError =
-  '#DIV/0!' | '#GETTING_DATA' | '#N/A' | '#NAME?' | '#NULL!' | '#NUM!' | '#REF!' | '#VALUE!';
+  | '#DIV/0!'
+  | '#GETTING_DATA'
+  | '#N/A'
+  | '#NAME?'
+  | '#NULL!'
+  | '#NUM!'
+  | '#REF!'
+  | '#VALUE!'
+  | '#FIELD!';
 
 const CACHED_ERRORS: ReadonlySet<string> = new Set<CachedError>([
   '#DIV/0!',
@@ -100,6 +108,9 @@ const CACHED_ERRORS: ReadonlySet<string> = new Set<CachedError>([
   '#NUM!',
   '#REF!',
   '#VALUE!',
+  // The missing field extension has a text error cache (18.3.1.96,
+  // x:v, ST_Xstring) and x:c/@t="e" (18.3.1.4, CT_Cell, 18.18.11).
+  '#FIELD!',
 ]);
 
 /**

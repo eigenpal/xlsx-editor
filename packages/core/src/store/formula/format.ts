@@ -17,6 +17,7 @@ import {
   type SheetPrefix,
 } from './tokenizer.ts';
 import { checkFormulaGrammar, checkRangeEnds } from './grammar.ts';
+import { bindingInput } from './binding-input.ts';
 import { PREDEFINED_FUNCTIONS } from './predefined-functions.generated.ts';
 import {
   checkFormulaReferences,
@@ -191,9 +192,9 @@ export function readFormulaInput(text: string, scope?: FormulaScope): FormulaTex
     checkFormulaGrammar(read.tokens) ?? checkRangeEnds(read.tokens, scope?.names ?? NO_NAMES);
   if (grammar) return { ok: false, ...grammar };
   const current = new Map<FormulaToken, string>();
-  // A typed call to a function outside the predefined functions of ECMA-376 Part 1, 18.17.7,
-  // is refused, in any case. A name with a stored-name prefix is not in the set either.
-  // Formulas read from a file never pass here, so their stored text keeps its prefixes.
+  // Keep the predefined functions of ECMA-376 Part 1, 18.17.7 separate
+  // from extensions. Only new input gets canonical stored prefixes.
+  let extension = false;
   for (const token of read.tokens) {
     if (token.kind === 'structured') {
       const stored = currentRowText(token.text);
@@ -208,15 +209,18 @@ export function readFormulaInput(text: string, scope?: FormulaScope): FormulaTex
       return { ok: false, problem: 'bad-name', at: token.start };
     if (token.kind === 'error' && !isAscii(token.text.slice(token.sheet?.raw.length ?? 0)))
       return { ok: false, problem: 'bad-error', at: token.start };
-    if (
-      token.kind === 'function' &&
-      (!isAscii(token.text) || !PREDEFINED_FUNCTIONS.has(token.text.toUpperCase()))
-    )
-      return { ok: false, problem: 'unsupported-function', at: token.start, subject: token.text };
+    if (token.kind === 'function') {
+      if (!isAscii(token.text))
+        return { ok: false, problem: 'unsupported-function', at: token.start, subject: token.text };
+      if (!PREDEFINED_FUNCTIONS.has(token.text.toUpperCase())) extension = true;
+    } else if (token.kind === 'name' && !token.sheet && /^_xlpm\./i.test(token.text))
+      extension = true;
   }
+  const binding = extension ? bindingInput(read.tokens, scope?.names ?? NO_NAMES) : undefined;
+  if (binding && !binding.ok) return binding;
   const refs = scope ? checkFormulaReferences(read.tokens, scope) : null;
   if (refs) return { ok: false, ...refs };
-  const tokens = read.tokens;
+  const tokens = binding?.tokens ?? read.tokens;
   const result = formatTokens(
     current.size
       ? tokens.map((t) => (current.has(t) ? { ...t, text: current.get(t)! } : t))
@@ -301,13 +305,22 @@ export function qualifyFormula(
   if (!read.ok) return read;
   const cross = crossSheetRangeAt(read.tokens);
   if (cross >= 0) return { ok: false, problem: 'ambiguous-sheet-range', at: cross };
+  // A declaration or bound use does not refer to a sheet-local name.
+  const binding =
+    (localNames.size || targetNames.size) &&
+    read.tokens.some(
+      (t) => t.kind === 'function' && /^(?:_xlfn\.)?(LET|LAMBDA|GROUPBY|PIVOTBY)$/i.test(t.text)
+    )
+      ? bindingInput(read.tokens, NO_NAMES)
+      : undefined;
   let out = '';
   for (const token of read.tokens) {
     const sheet = token.kind === 'reference' || token.kind === 'name' ? token.sheet : undefined;
     if (sheet && ambiguousSheetRange(sheet))
       return { ok: false, problem: 'ambiguous-sheet-range', at: token.start };
     const key = sheetNameKey(token.text);
-    const bare = (token.kind === 'name' && !token.sheet) || token.kind === 'function';
+    const bound = binding?.ok && binding.locals.has(token);
+    const bare = !bound && ((token.kind === 'name' && !token.sheet) || token.kind === 'function');
     const local = bare && localNames.has(key);
     if (local && token.kind === 'function')
       return { ok: false, problem: 'scoped-function', at: token.start };

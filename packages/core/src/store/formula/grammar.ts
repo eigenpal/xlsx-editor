@@ -94,7 +94,7 @@ const rangeOperand = (t: FormulaToken | undefined, side: 'left' | 'right'): bool
 const qualified = (t: FormulaToken | undefined): boolean =>
   t?.kind === 'reference' && t.sheet !== undefined;
 
-type Frame = 'call' | 'group' | 'array';
+type Frame = 'call' | 'lambda' | 'group' | 'array';
 
 /** The first grammar problem of a token list from `tokenizeFormula`, or null. */
 export function checkFormulaGrammar(tokens: readonly FormulaToken[]): GrammarProblem | null {
@@ -102,6 +102,7 @@ export function checkFormulaGrammar(tokens: readonly FormulaToken[]): GrammarPro
   let expectOperand = true;
   let prev: FormulaToken | undefined;
   let spaced = false;
+  let afterLambda = false;
   const fail = (problem: FormulaProblem, token: FormulaToken): GrammarProblem => ({
     problem,
     at: token.start,
@@ -123,12 +124,22 @@ export function checkFormulaGrammar(tokens: readonly FormulaToken[]): GrammarPro
     )
       return { problem: 'bad-range', at: token.start + sheet.sheets[0]!.length };
     const top = stack[stack.length - 1];
+    // The second argument list belongs to the literal immediately before it.
+    // ECMA-376 Part 1, 18.17.2.4 defines an ordinary call. The extension
+    // for an anonymous function has separate cases in tokenizer.test.ts.
+    const invoke = afterLambda && !spaced && token.kind === 'open';
+    afterLambda = false;
+    const callFrame = top === 'call' || top === 'lambda';
     const startsOperand =
       OPERAND_KINDS.has(token.kind) ||
       token.kind === 'function' ||
       token.kind === 'open' ||
       token.kind === 'arrayOpen';
-    if (!expectOperand && startsOperand) {
+    // A field operation applies to the value immediately on its left.
+    const method = token.kind === 'function' && token.text.startsWith('.');
+    if (method && (expectOperand || spaced || prev?.kind === 'number'))
+      return fail('missing-operand', token);
+    if (!expectOperand && startsOperand && !invoke && !method) {
       // Two operands: only a space between two references is an operator (intersection).
       const intersect =
         spaced &&
@@ -142,11 +153,11 @@ export function checkFormulaGrammar(tokens: readonly FormulaToken[]): GrammarPro
     switch (token.kind) {
       case 'function':
         // The tokenizer reads a function name only before `(`; the `open` that follows is a call.
-        stack.push('call');
+        stack.push(/^(?:_xlfn\.)?LAMBDA$/i.test(token.text) ? 'lambda' : 'call');
         expectOperand = true;
         break;
       case 'open':
-        if (prev?.kind !== 'function') stack.push('group');
+        if (prev?.kind !== 'function') stack.push(invoke ? 'call' : 'group');
         expectOperand = true;
         break;
       case 'arrayOpen':
@@ -156,9 +167,9 @@ export function checkFormulaGrammar(tokens: readonly FormulaToken[]): GrammarPro
       case 'close':
       case 'arrayClose': {
         // A call can end with an empty argument: `F()` and `F(1,)`.
-        const emptyArgument =
-          top === 'call' && (prev?.kind === 'open' || prev?.kind === 'separator');
+        const emptyArgument = callFrame && (prev?.kind === 'open' || prev?.kind === 'separator');
         if (expectOperand && !emptyArgument) return fail('missing-operand', token);
+        afterLambda = top === 'lambda' && !expectOperand && token.kind === 'close';
         stack.pop();
         expectOperand = false;
         break;
@@ -166,10 +177,7 @@ export function checkFormulaGrammar(tokens: readonly FormulaToken[]): GrammarPro
       case 'separator':
         if (top === undefined) return fail('misplaced-separator', token);
         // A call can have an empty argument (`IF(A1,,1)`); a group and an array cannot.
-        if (
-          expectOperand &&
-          !(top === 'call' && (prev?.kind === 'open' || prev?.kind === 'separator'))
-        )
+        if (expectOperand && !(callFrame && (prev?.kind === 'open' || prev?.kind === 'separator')))
           return fail('missing-operand', token);
         if (token.text === ';' && top !== 'array') return fail('misplaced-separator', token);
         expectOperand = true;

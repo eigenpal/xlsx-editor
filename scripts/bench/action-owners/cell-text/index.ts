@@ -156,8 +156,15 @@ export async function runChecks(
   const first = cases.textBook();
   const replaced = new Uint8Array([...first, ...cases.otherBook()]);
   const repeated = new Uint8Array([...first, ...first]);
+  const formulas = cases.formulaBook();
   const inputFor = (k: TextCheck) =>
-    k.state === 'inactive' ? replaced : k.body === 'dispose.disposed.remount' ? repeated : first;
+    k.subject === 'content'
+      ? formulas
+      : k.state === 'inactive'
+        ? replaced
+        : k.body === 'dispose.disposed.remount'
+          ? repeated
+          : first;
   const rows: TextRow[] = [];
   const errors: string[] = [];
   const ran: TextCheck['runtime'][] = ['core'];

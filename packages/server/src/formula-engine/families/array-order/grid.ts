@@ -57,7 +57,11 @@ export const settled = (value: StackValue): FunctionCall => ({
  * (design D3). A reference reads its existing cells only, through `context.values`, which records
  * each read for a connected run, and stops at its first unsupported input.
  */
-export function readGrid(arg: FunctionArg, context: FunctionContext, name: string): Grid | Stop {
+export function readGrid(
+  arg: FunctionArg,
+  context: Pick<FunctionContext, 'counter' | 'values'>,
+  name: string
+): Grid | Stop {
   if (arg === null) return notCalculated(name);
   if (arg.kind === 'unsupported' || arg.kind === 'error') return arg;
   if (arg.kind === 'reference') {

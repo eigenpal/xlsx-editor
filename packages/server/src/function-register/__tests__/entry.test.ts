@@ -7,6 +7,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // of each argument contract. ECMA-376 Part 1, 18.17.2.4, 18.3.1.40
 // (x:f, CT_CellFormula) and 18.3.1.96 (x:v, ST_Xstring).
 import { expect, test } from 'bun:test';
+import { extensionExamples } from '../../../../../scripts/function-register/extension-examples';
 import { buildXlsx, c, row } from '../../../../../scripts/fixtures/builder.ts';
 import { open } from '../../workbook-source/__tests__/fixtures';
 import { snapshotCellSource } from '../../workbook-source/sheet-reader';
@@ -46,6 +47,31 @@ test('a writer saves each standard call as entered without inventing a result', 
   w.dispose();
 });
 
+test('the writer preserves the checked spelling of each additional call without a cached result', () => {
+  const calls = [...extensionExamples];
+  expect(calls).toHaveLength(132);
+  const w = writerOf(valuesBook());
+  try {
+    const prepared = w.prepare({
+      kind: 'edit',
+      baseRevision: w.revision,
+      ...selection,
+      ops: calls.map(([name, args], i) => op('D' + (i + 1), name.toLowerCase() + args)),
+    });
+    if (!prepared.ok) throw Error(prepared.storeCode ?? prepared.code);
+    expect(w.commit(prepared.ticket, { sequence: 1 }).ok).toBe(true);
+    expect(w.history().entries).toBe(1);
+    const source = snapshotCellSource(open(w.checkpoint()!.bytes).snapshot)!;
+    for (const [i, [name, args]] of calls.entries()) {
+      const prefix = name === 'FILTER' || name === 'SORT' ? '_xlfn._xlws.' : '_xlfn.';
+      const text = prefix + name + args.replace('a1', 'A1');
+      expect(source.cell('Inputs', i, 3)).toMatchObject({ kind: 'formula', text, stored: null });
+    }
+  } finally {
+    w.dispose();
+  }
+});
+
 test('the writer rechecks new calls and keeps stored prefixes on a refused batch', () => {
   const existing = [
     '_xlfn.LET(_xlpm.x,1,_xlpm.x)',
@@ -72,11 +98,14 @@ test('the writer rechecks new calls and keeps stored prefixes on a refused batch
     '\u0131F',
     '_xlfn._xlfn.SUM',
   ]) {
+    // A malformed extension must refuse the whole batch. RANDARRAY
+    // accepts an empty argument list, so use a sixth argument there.
+    const args = name === 'RANDARRAY' ? '(1,1,1,1,1,1)' : '()';
     const prepared = w.prepare({
       kind: 'edit',
       baseRevision: w.revision,
       ...selection,
-      ops: [op('A1', '1+2'), op('B1', name === 'LET' ? 'LET(x,1,x)' : name + '(A1)')],
+      ops: [op('A1', '1+2'), op('B1', name + args)],
     });
     expect(prepared).toMatchObject({
       ok: false,

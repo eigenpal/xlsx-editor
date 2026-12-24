@@ -53,7 +53,7 @@ describe('runChecks', () => {
     expect(records).toHaveLength(coreChecks().length);
     expect(records.every((r) => r.adapter === 'core' && r.actual === r.expected)).toBe(true);
     const subjects = subjectsOf(head());
-    for (const key of ['value', 'item']) {
+    for (const key of ['value', 'item', 'content']) {
       const s = subject(key);
       const mine = records.filter((r) => r.subject.id === s.id);
       expect(verify(subjects.get(s.id)!, mine).state).toBe('verified');
@@ -112,6 +112,14 @@ describe('the core checks', () => {
       builds: 1,
       visits: 3,
     });
+  });
+
+  test('a second sheet index changes the work even when the formula text stays the same', () => {
+    const sample = 'content.active.bound';
+    const expected = { text: '=LET(net,B1,net+2)', same: true, builds: 1, cells: 3 };
+    expect(runCoreBody(sample, null)).toEqual(expected);
+    expect(runCoreBody(sample, 'walk')).toEqual({ ...expected, builds: 2, cells: 6 });
+    expect(runCoreBody(sample, 'elsewhere')?.text).toBe('=IF(REGEXTEST("_xlfn.F","F"),7,0)');
   });
 
   test('an unknown body observes nothing', () => {

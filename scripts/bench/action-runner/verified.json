@@ -10653,7 +10653,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-source/sheet-reader.ts#snapshotCellSource:store.sharedStringItems:1"
       },
-      "fingerprint": "2e38ac8f0cf2fbfdc4a3858b7706fdd579b0d7a9f3c47d2ea13a572a3db18fba",
+      "fingerprint": "277be2fbb0f645eb1d18c1430346cd667f80e0c6c70d8e3bbb99cae2b1b25ad2",
       "check": "workbook-read.source.cell-source.items",
       "adapter": "server",
       "state": "active",
@@ -10718,7 +10718,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-source/sheet-reader.ts#snapshotCellSource:store.sharedStringItems:1"
       },
-      "fingerprint": "2e38ac8f0cf2fbfdc4a3858b7706fdd579b0d7a9f3c47d2ea13a572a3db18fba",
+      "fingerprint": "277be2fbb0f645eb1d18c1430346cd667f80e0c6c70d8e3bbb99cae2b1b25ad2",
       "check": "workbook-read.source.cell-source.markup-text",
       "adapter": "server",
       "state": "active",
@@ -10731,7 +10731,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-source/sheet-reader.ts#snapshotCellSource:store.sharedStringItems:1"
       },
-      "fingerprint": "2e38ac8f0cf2fbfdc4a3858b7706fdd579b0d7a9f3c47d2ea13a572a3db18fba",
+      "fingerprint": "277be2fbb0f645eb1d18c1430346cd667f80e0c6c70d8e3bbb99cae2b1b25ad2",
       "check": "workbook-read.source.cell-source.rows-unordered",
       "adapter": "server",
       "state": "active",
@@ -28398,7 +28398,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/cell-content.ts#cellContent:store.sheetIndex:1"
       },
-      "fingerprint": "e25c3d6f0deb0694d6595379df06f0f0adf64898fe637723645a5e0e2aa337df",
+      "fingerprint": "59375160253fff032412375c8142a57665030cb6247e349727c28649a5010122",
       "check": "store.dates.content.day-first",
       "adapter": "core",
       "state": "active",
@@ -28411,7 +28411,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/cell-content.ts#cellContent:store.sheetIndex:1"
       },
-      "fingerprint": "e25c3d6f0deb0694d6595379df06f0f0adf64898fe637723645a5e0e2aa337df",
+      "fingerprint": "59375160253fff032412375c8142a57665030cb6247e349727c28649a5010122",
       "check": "store.dates.content.month-first",
       "adapter": "core",
       "state": "active",
@@ -43173,6 +43173,45 @@
       "inputDigest": "1c0041899f536b82530b59c3d45bd0380e5fc0927981551cb2ee83705bc798cc",
       "expected": "data-none.qty-none.builds-1.same-yes.again-0",
       "actual": "data-none.qty-none.builds-1.same-yes.again-0"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/cell-content.ts#cellContent:store.sheetIndex:1"
+      },
+      "fingerprint": "59375160253fff032412375c8142a57665030cb6247e349727c28649a5010122",
+      "check": "cell-text.core.content.active.bound",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "f67e0f4eecb0122aaedd9a93acb5a6683fdaa83bda4abf0ae7cc76775fdc6203",
+      "expected": "v-63cf3cc4aa8420df96fc16308235735047810738",
+      "actual": "v-63cf3cc4aa8420df96fc16308235735047810738"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/cell-content.ts#cellContent:store.sheetIndex:1"
+      },
+      "fingerprint": "59375160253fff032412375c8142a57665030cb6247e349727c28649a5010122",
+      "check": "cell-text.core.content.active.quoted",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "be3b87129f805bce1bb5411f0a96694565c0548e15a26df13cf84261cc5980b4",
+      "expected": "v-c612b0bc14392e5e1fb7874376848cfe481b6105",
+      "actual": "v-c612b0bc14392e5e1fb7874376848cfe481b6105"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/cell-content.ts#cellContent:store.sheetIndex:1"
+      },
+      "fingerprint": "59375160253fff032412375c8142a57665030cb6247e349727c28649a5010122",
+      "check": "cell-text.core.content.active.unrecognized",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "3cd7d58b734d759711620c1d27a587259787416bc09c3aef43dee12d98a9463e",
+      "expected": "v-4a59aeab40cf7797f239d9589c09c4a3fe14345d",
+      "actual": "v-4a59aeab40cf7797f239d9589c09c4a3fe14345d"
     }
   ]
 }

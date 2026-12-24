@@ -83,6 +83,8 @@ export interface FunctionEntry {
    * an empty argument before it is not calculated.
    */
   readonly empty?: number;
+  /** The arguments whose arithmetic and comparisons act on each position. */
+  readonly elementwise?: readonly number[];
   /** The kind of the parameter at `index` (18.17.2.4). */
   kind(index: number): ArgumentKind;
   /**

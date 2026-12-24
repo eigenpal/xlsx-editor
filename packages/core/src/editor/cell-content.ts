@@ -7,7 +7,10 @@ import {
   child,
   cellKey,
   decodeXstring,
+  MAX_FORMULA_LENGTH,
+  readFormulaInput,
   sharedFormulaText,
+  tokenizeFormula,
   sheetIndex,
   wrappedFormula,
   xmlPartOf,
@@ -17,6 +20,36 @@ import {
 import { cellFormat, cellValue, formatCodeOf, type NumberLocale } from '../cascade/index.ts';
 import { readCellEntry } from './cell-input.ts';
 import { numberEditText } from './typed-forms.ts';
+
+/**
+ * Return editable call and parameter names only if entry can reproduce
+ * the exact stored x:f (CT_CellFormula, 18.3.1.40, ST_Formula, 18.18.35).
+ * Only a call token or a local name can carry a storage prefix. Keep text,
+ * structured references and sheet qualifiers intact (18.17.2.3 to 18.17.2.5).
+ * The store checks workbook scope separately when an edit commits.
+ */
+function formulaEditText(text: string): string {
+  if (text.length > MAX_FORMULA_LENGTH || !text.includes('_xl')) return text;
+  const read = tokenizeFormula(text);
+  if (!read.ok) return text;
+  let start = 0;
+  const parts: string[] = [];
+  for (const t of read.tokens) {
+    if (t.kind === 'function' && t.text.startsWith('_xlfn.')) {
+      parts.push(text.slice(start, t.start));
+      const prefix = t.text.startsWith('_xlfn._xlws.') ? '_xlfn._xlws.' : '_xlfn.';
+      start = t.start + prefix.length;
+    } else if (t.kind === 'name' && !t.sheet && t.text.startsWith('_xlpm.')) {
+      parts.push(text.slice(start, t.start));
+      start = t.start + '_xlpm.'.length;
+    }
+  }
+  if (!start) return text;
+  parts.push(text.slice(start));
+  const draft = parts.join('');
+  const stored = readFormulaInput(draft);
+  return stored.ok && stored.text === text ? draft : text;
+}
 
 /**
  * What a cell holds, as a formula bar shows it: `=` and the formula, or the value. A shared formula
@@ -46,7 +79,7 @@ export function cellContent(
   const text = f && sharedFormulaText(part, entry, f);
   // `x:f` is an `ST_Formula`, a restriction of `ST_Xstring` (sml.xsd): its `_xHHHH_` escapes
   // read as the characters they stand for.
-  if (text) return `=${decodeXstring(text)}`;
+  if (text) return `=${formulaEditText(decodeXstring(text))}`;
   const v = cellValue(pkg, index, entry.el, false).value;
   const format = cellFormat(pkg, index, attr(entry.el, 's')).format;
   const code = formatCodeOf(format, locale);

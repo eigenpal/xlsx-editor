@@ -132,8 +132,16 @@ export const ORDERED_CALLS: readonly string[] = [
   'ZTEST',
 ];
 
-/** Extensions that sort or group a whole array. */
-export const ARRAY_CALLS: readonly string[] = ['SORT', 'SORTBY', 'UNIQUE'];
+/** Extensions that sort a whole array or fit a model to it. */
+export const ARRAY_CALLS: readonly string[] = [
+  'FORECAST.ETS',
+  'FORECAST.ETS.CONFINT',
+  'FORECAST.ETS.SEASONALITY',
+  'FORECAST.ETS.STAT',
+  'SORT',
+  'SORTBY',
+  'UNIQUE',
+];
 
 /** Extensions of the conditional totals. */
 export const EXTREME_CALLS: readonly string[] = ['MAXIFS', 'MINIFS'];

@@ -22,6 +22,7 @@ import {
   children,
   readXlsx,
   sheetByName,
+  textOf,
   workbookIndex,
   xmlPartOf,
 } from '../../store/index.ts';
@@ -129,14 +130,65 @@ describe('new calls and stored expressions on paste', () => {
       expect(v.snapshot().canUndo).toBe(false);
     }
   });
+  test('a local binding keeps its scope after paste, translation, undo, redo and save', async () => {
+    const v = await mount({ sheets: [{ name: 'S', rows: row(1, [c('A1', 5)]) }] });
+    v.select({ row: 0, col: 1 });
+    expect(v.paste({ text: '=LET(x,A1,LAMBDA(y,x+y)(2))' }).ok).toBe(true);
+    const text = '=LET(x,A1,LAMBDA(y,x+y)(2))';
+    const stored = '_xlfn.LET(_xlpm.x,A1,_xlfn.LAMBDA(_xlpm.y,_xlpm.x+_xlpm.y)(2))';
+    expect(content(v, 0, 1)).toBe(text);
+    const copy = v.copy();
+    if (!copy.ok) throw Error(copy.refusal.code);
+    v.select({ row: 1, col: 1 });
+    expect(v.paste({ token: copy.content.token }).ok).toBe(true);
+    expect(content(v, 1, 1)).toBe(text.replace('A1', 'A2'));
+    expect(v.undo().ok).toBe(true);
+    expect(content(v, 1, 1)).toBe('');
+    expect(v.redo().ok).toBe(true);
+    const bytes = v.save()!;
+    const saved = readXlsx(bytes);
+    if (!saved.ok) throw Error('unreadable');
+    const root = xmlPartOf(saved.pkg, sheetByName(workbookIndex(saved.pkg)!, 'S')!.partName)!.root;
+    const formulas = children(child(root, 'x:sheetData'), 'x:row').flatMap((row) =>
+      children(row, 'x:c')
+        .filter((cell) => child(cell, 'x:f'))
+        .map((cell) => textOf(child(cell, 'x:f')))
+    );
+    expect(formulas).toEqual([stored, stored.replace('A1', 'A2')]);
+    await v.load(bytes);
+    flushEditor(v);
+    expect(content(v, 0, 1)).toBe(text);
+    expect(content(v, 1, 1)).toBe(text.replace('A1', 'A2'));
+  });
+  test('a copied filter formula moves rows and keeps both stored prefixes', async () => {
+    const v = await mount({ sheets: [{ name: 'S', rows: row(1, [c('A1', 1)]) }] });
+    const draft = '=SUM(FILTER(A1:A2,A1:A2>0))';
+    v.select({ row: 0, col: 1 });
+    expect(v.paste({ text: draft }).ok).toBe(true);
+    expect(content(v, 0, 1)).toBe(draft);
+    const copy = v.copy();
+    if (!copy.ok) throw Error(copy.refusal.code);
+    v.select({ row: 1, col: 1 });
+    expect(v.paste({ token: copy.content.token }).ok).toBe(true);
+    const moved = '=SUM(FILTER(A2:A3,A2:A3>0))';
+    expect(content(v, 1, 1)).toBe(moved);
+    const saved = readXlsx(v.save()!);
+    if (!saved.ok) throw Error('unreadable');
+    const root = xmlPartOf(saved.pkg, sheetByName(workbookIndex(saved.pkg)!, 'S')!.partName)!.root;
+    const rows = children(child(root, 'x:sheetData'), 'x:row');
+    expect(textOf(child(child(rows[1], 'x:c'), 'x:f'))).toBe(
+      'SUM(_xlfn._xlws.FILTER(A2:A3,A2:A3>0))'
+    );
+  });
+
   test('a copy cannot introduce a new call by changing its spelling', async () => {
     // ECMA-376 Part 1, 18.3.1.40, x:f (CT_CellFormula). Preserve stored names
     // and lexical parameters when an unrelated verified expression changes.
     const originals = [
       '\u017Fum(A1)',
       '\u0131F(A1,1,0)',
-      '_xlfn.LET(_xlpm.x,1,_xlpm.x)',
-      '_xlfn._xlws.FILTER(A1:A2,A1:A2)',
+      '_xlfn.LET(_xlpm.x,1,_xlpm.x)+_xlfn.UNKNOWN(2)',
+      '_xlfn._xlws.FILTER(A1:A2)',
     ];
     const v = await mount({
       sheets: [
@@ -155,7 +207,7 @@ describe('new calls and stored expressions on paste', () => {
       expect(content(v, 1, i + 1)).toBe('');
       expect(v.snapshot().canUndo).toBe(false);
     }
-    for (const text of ['=LET(x,1,x)', '=\u017Fum(A1)', '=_xlfn.ACOS(A1)', '=_xlpm.SUM(1)']) {
+    for (const text of ['=LET(x,1,x,2,x)', '=\u017Fum(A1)', '=_xlfn.ACOS(A1)', '=_xlpm.SUM(1)']) {
       v.select({ row: 1, col: 0 });
       expect(code(v.paste({ text: '42\t' + text }))).toBe('unsupported-function');
       expect(content(v, 1, 0)).toBe('');

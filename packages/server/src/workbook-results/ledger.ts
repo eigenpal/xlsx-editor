@@ -49,7 +49,7 @@ import type { CalculatedValue } from '../formula/formula-values';
 import type { SheetId } from '../formula-engine/source';
 import type { LogicalRevision, SessionGeneration } from '../workbook-command/types';
 import type { ProofLayer } from '../workbook-source/proven-source';
-import { provenCellSource } from '../workbook-source/proven-source';
+import { resultFormulaReader } from '../workbook-source/proven-source';
 import { snapshotCellSource } from '../workbook-source/sheet-reader';
 import type { WorkbookSnapshot } from '../workbook-source/snapshot';
 import type { WriterView } from '../workbook-writer/writer';
@@ -299,18 +299,7 @@ function makeLedger(
   /** The formula text of a calculable formula cell of `snapshot`, or null. One source per snapshot. */
   function formulaOf(snapshot: WorkbookSnapshot, sheet: SheetId, row: number, col: number) {
     if (memo?.snapshot !== snapshot) {
-      const made = provenCellSource(snapshot, null);
-      const source = made.ok ? made.source : null;
-      memo = {
-        snapshot,
-        text: (s, r, c) => {
-          if (!source || !inGrid(r, MAX_ROWS) || !inGrid(c, MAX_COLS)) return null;
-          const cell = source.cell(s, r, c);
-          return cell.kind === 'formula' && (cell.type === 'normal' || cell.type === 'shared')
-            ? cell.text
-            : null;
-        },
-      };
+      memo = { snapshot, text: resultFormulaReader(snapshot) ?? (() => null) };
     }
     return memo.text(sheet, row, col);
   }
@@ -476,9 +465,8 @@ function makeLedger(
   }
 
   function stageAll(run: Run, ticket: RunTicket, results: Iterable<SuppliedResult>) {
-    const made = provenCellSource(ticket.snapshot, null);
-    if (!made.ok) return reject('wrong-snapshot');
-    const source = made.source;
+    const identify = resultFormulaReader(ticket.snapshot);
+    if (!identify) return reject('wrong-snapshot');
     const sheets = new Set(ticket.snapshot.sheets.map((s) => s.id));
     let staged = 0;
     for (const given of results) {
@@ -495,11 +483,9 @@ function makeLedger(
         run.textUnits += value.text.length;
         if (run.textUnits > limits.maxTextUnits) return reject('too-many-results');
       }
-      // The proven source gives report output and disagreeing branches as `unknown`.
-      const cell = source.cell(sheet, row, col);
-      if (cell.kind !== 'formula' || (cell.type !== 'normal' && cell.type !== 'shared'))
-        return reject('not-formula');
-      if (typeof formula !== 'string' || formula !== cell.text) return reject('wrong-formula');
+      const current = identify(sheet, row, col);
+      if (current === null) return reject('not-formula');
+      if (typeof formula !== 'string' || formula !== current) return reject('wrong-formula');
       let cells = run.staged.get(sheet);
       if (!cells) run.staged.set(sheet, (cells = new Map()));
       const key = cellKey(row, col);

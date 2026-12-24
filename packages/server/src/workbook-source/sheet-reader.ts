@@ -88,7 +88,7 @@ import {
 } from '@xlsx-editor.dev/core/store';
 import { advanceTables, tableLookup, tableRoot } from './table-areas';
 import { cellValue } from '@xlsx-editor.dev/core/cascade';
-import { isFormulaError, type CalculatedValue } from '../formula/formula-values';
+import { isResultError, type CalculatedValue } from '../formula/formula-values';
 import type {
   CellArea,
   CellSource,
@@ -286,7 +286,7 @@ function readValue(
     case 'boolean':
       return { kind: 'boolean', value: value.value };
     case 'error':
-      return isFormulaError(value.code) ? { kind: 'error', code: value.code } : undefined;
+      return isResultError(value.code) ? { kind: 'error', code: value.code } : undefined;
     case 'date':
       return undefined;
   }
@@ -650,9 +650,9 @@ export function snapshotCellSource(snapshot: WorkbookSnapshot): CellSource | und
     if (formula) return Object.freeze({ kind: 'formula', ...formula });
     const entry = data.index.cells.get(key);
     if (!entry) return EMPTY;
-    // A value with no single meaning (wrapped content, hidden string text, an unproven shared
-    // string order) is unknown, never empty or another item.
-    if (valueOpaque(state, entry.el)) return UNKNOWN;
+    // Ambiguous text and values with attached records are display data only.
+    // See x:c@vm (CT_Cell, 18.3.1.4) and x:valueMetadata (CT_MetadataBlocks, 18.9.17).
+    if (attr(entry.el, 'vm') !== undefined || valueOpaque(state, entry.el)) return UNKNOWN;
     const resolved = cellValue(pkg, book, entry.el, false);
     if (resolved.problem) return UNKNOWN;
     const value = readValue(resolved.value);

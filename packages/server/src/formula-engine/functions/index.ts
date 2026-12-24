@@ -45,7 +45,7 @@ export const FUNCTIONS: ReadonlyMap<string, FunctionEntry> = new Map([
 // The server treats HYPERLINK and RTD (ECMA-376 Part 1, 18.17.7.145 and
 // 18.17.7.284) and the related extension calls as stored text only. An
 // optional handler must never change this decision or visit the arguments.
-const INERT: ReadonlySet<string> = new Set([
+export const INERT: ReadonlySet<string> = new Set([
   'CALL',
   'HYPERLINK',
   'REGISTER.ID',

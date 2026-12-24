@@ -27,13 +27,19 @@ export const FORMULA_ERRORS = [
   '#VALUE!',
 ] as const;
 
-/** One error value of 18.17.3. */
-export type FormulaError = (typeof FORMULA_ERRORS)[number];
+/** Keep generated errors distinct from literal tokens of 18.17.3. */
+export type FormulaError = (typeof FORMULA_ERRORS)[number] | '#FIELD!';
 
 const ERRORS: ReadonlySet<string> = new Set(FORMULA_ERRORS);
 
 /** Whether `code` is an error value of 18.17.3, in upper case. */
-export const isFormulaError = (code: string): code is FormulaError => ERRORS.has(code);
+export const isFormulaError = (code: string): code is (typeof FORMULA_ERRORS)[number] =>
+  ERRORS.has(code);
+
+// The extension for a missing field can travel through a checked result
+// and a saved x:v (ST_Xstring, 18.3.1.96). It adds no new formula literal.
+export const isResultError = (code: string): code is FormulaError =>
+  code === '#FIELD!' || isFormulaError(code);
 
 /** A calculated value: a number, a text, a logical value, or an error (18.17.2.6, 18.17.3). */
 export type CalculatedValue =

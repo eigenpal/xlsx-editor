@@ -29,6 +29,7 @@ import {
   type Stop,
   type Unsupported,
 } from '../../../formula/formula-values';
+import { properties } from '../fields/metadata';
 import type { RunCounter } from '../../engine-limits';
 import type { StackValue } from '../../evaluate';
 import { eager, MANY, type FunctionContext, type FunctionEntry } from '../../functions/table';
@@ -77,7 +78,10 @@ function textOfValue(
 export const VALUETOTEXT: FunctionEntry = {
   ...eager(1, 2, MANY, (args, context) => {
     const NAME = 'VALUETOTEXT';
-    const value = single(args[0]!, context, NAME) as OperandValue | Unsupported;
+    const argument = single(args[0]!, context, NAME) as OperandValue | Unsupported;
+    const display = properties(argument)?.display;
+    const value: OperandValue | Unsupported =
+      display === undefined ? argument : { kind: 'string', text: display };
     const format = args.length > 1 ? single(args[1]!, context, NAME) : undefined;
     if (value.kind === 'unsupported') return value;
     if (format?.kind === 'unsupported') return format;

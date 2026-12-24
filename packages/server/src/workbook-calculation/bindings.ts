@@ -7,6 +7,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // position of its x:c (CT_Cell, 18.3.1.4). A shared child uses translated
 // references. Changing its master's formula text can change the child, but
 // the master's calculated value is not a prerequisite of that translation.
+import { localNames } from '../formula/local-names';
 import type { FormulaTree } from '../formula/parser';
 import { referenceBinder, type FormulaInput, type GraphFormula } from '../formula-engine/graph';
 import type { SheetSpan } from '../formula-engine/graph-areas';
@@ -85,6 +86,7 @@ export interface Binding extends GraphFormula {
   /** Whether the formula calls NOW, so its result belongs to one instant. */
   readonly now: boolean;
   readonly selective: boolean;
+  readonly lexical?: true;
   readonly structure: boolean;
   readonly format: boolean;
   readonly visibility: boolean;
@@ -101,6 +103,8 @@ export interface Binding extends GraphFormula {
 // can change the selected reads (ECMA-376 Part 1, 18.17.7.147,
 // 18.17.7.148, 18.17.7.166, 18.17.7.167 and 18.17.7.245).
 const SELECTIVE = new Set([
+  'LET',
+  'LAMBDA',
   'IF',
   'IFERROR',
   'IFNA',
@@ -218,6 +222,7 @@ export function bindings(inputs: FormulaInputs, templates: FormulaTemplates, bud
     if (master) budget.charge('graph-references', 1);
     names = [];
     let selective = false;
+    let lexical = false;
     let total: Binding['total'];
     let volatile = false,
       today = false,
@@ -229,6 +234,13 @@ export function bindings(inputs: FormulaInputs, templates: FormulaTemplates, bud
         budget.step();
         if (node.kind === 'structured') structure = true;
         if (node.kind !== 'call') continue;
+        if (
+          node.name === 'LET' ||
+          node.name === 'LAMBDA' ||
+          node.name === 'GROUPBY' ||
+          node.name === 'PIVOTBY'
+        )
+          lexical = true;
         if (SELECTIVE.has(node.name)) selective = true;
         if (VOLATILE.has(node.name)) volatile = true;
         if (node.name === 'TODAY') today = true;
@@ -239,7 +251,7 @@ export function bindings(inputs: FormulaInputs, templates: FormulaTemplates, bud
         if (node.name === 'AGGREGATE') total ??= 'aggregate';
       }
     const bound = tree
-      ? binder.inputsOf(tree, ref)
+      ? binder.inputsOf(tree, ref, lexical ? localNames(tree, budget.step) : undefined)
       : {
           inputs: [],
           dynamicRanges: undefined,
@@ -261,6 +273,7 @@ export function bindings(inputs: FormulaInputs, templates: FormulaTemplates, bud
       today,
       now,
       selective,
+      ...(lexical ? { lexical: true as const } : {}),
       structure,
       format,
       visibility: total !== undefined,

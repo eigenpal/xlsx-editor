@@ -283,6 +283,62 @@ describe('the place of the help', () => {
     expect(panel.hasAttribute('data-short')).toBe(false);
   });
 
+  test.each(['cell', 'bar'])('a wide hint on a short grid in the %s', (kind) => {
+    const p = page();
+    if (kind === 'cell') p.input.classList.add('xlsx-cell-editor');
+    const grid = p.doc.createElement('div');
+    p.editor.append(grid);
+    p.input.getBoundingClientRect = () =>
+      kind === 'cell' ? box(350, 185, 80, 20) : box(130, 100, 520, 26);
+    let bottom = 420;
+    grid.getBoundingClientRect = () => box(10, 130, 780, bottom - 130);
+    const show = () =>
+      p.menu.show(p.input, [], HINT, 'Functions', none, grid, undefined, p.input, {
+        of: () => CALL,
+        whole: () => false,
+        words: WORDS,
+        picking: false,
+      });
+    show();
+    const panel = p.$('.xlsx-formula-menu')!;
+    const height = () => {
+      if (panel.hasAttribute('data-low')) return 52;
+      switch (panel.getAttribute('data-short')) {
+        case 'example':
+          return 110;
+        case 'all':
+          return 96;
+        case 'signature':
+          return 56;
+        default:
+          return 136;
+      }
+    };
+    Object.defineProperty(panel, 'offsetWidth', { get: () => 410 });
+    Object.defineProperty(panel, 'offsetHeight', { get: height });
+    panel.getBoundingClientRect = () =>
+      box(parseFloat(panel.style.left) || 0, parseFloat(panel.style.top) || 0, 410, height());
+    show();
+    expect(panel.getBoundingClientRect().top).toBeGreaterThan(350);
+    expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(bottom);
+    expect(p.text('.xlsx-formula-menu-argument')).toEqual(['condition']);
+    expect(p.text('.xlsx-formula-help-toggle')).toEqual(['show help']);
+    bottom = 586;
+    show();
+    expect(p.text('.xlsx-formula-help-toggle')).toEqual(['hide help']);
+    bottom = 420;
+    show();
+    expect(p.text('.xlsx-formula-help-toggle')).toEqual(['show help']);
+    p.menu.toggleHelp();
+    expect(panel.hasAttribute('data-short')).toBe(false);
+    expect(p.text('.xlsx-formula-help-toggle')).toEqual(['hide help']);
+    p.menu.toggleHelp();
+    expect(panel.hasAttribute('data-low')).toBe(true);
+    p.menu.toggleHelp();
+    expect(panel.hasAttribute('data-short')).toBe(false);
+    expect(panel.hasAttribute('data-low')).toBe(false);
+  });
+
   test('a long list can scroll and still describe the active function', () => {
     const p = page();
     p.list();

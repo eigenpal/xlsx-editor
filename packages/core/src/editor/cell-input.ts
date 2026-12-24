@@ -723,6 +723,10 @@ export function refusalText(
       : displayName(refusal.subject);
   const { code, command, suggestedFunction: suggestion } = refusal;
   const ofEntry = !command || command === 'commit' || command === 'save';
+  if (code === 'formula-syntax' && ofEntry && refusal.subject === '=')
+    return command === 'save'
+      ? t('editing.formulaCorrection.saveStart')
+      : t('editing.formulaCorrection.start');
   if (code === 'unsupported-function' && ofEntry && subject !== undefined && suggestion) {
     const names = { subject, suggestion: displayName(suggestion) };
     return command === 'save'

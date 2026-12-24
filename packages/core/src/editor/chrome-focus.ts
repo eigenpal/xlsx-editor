@@ -14,6 +14,7 @@
 // as F6 in the cell editor does. A refused commit keeps the keyboard in the bar, except that F6
 // goes to the button when the reason is cut, and the edit stays open.
 
+import { editingOf } from './editing-registry.ts';
 import { blockNextClick, commitFocusedRename, renameFocused } from './rename-commit.ts';
 import type { XlsxEditorInstance } from './xlsx-editor.ts';
 
@@ -115,7 +116,11 @@ export function cycleRegion(
   const active = root.ownerDocument.activeElement;
   const at = regions.findIndex((r) => active !== null && r.contains(active));
   const bar = regions[at]?.matches('.xlsx-formula-bar') === true;
-  if (bar && editor?.snapshot().editing && !editor.commitEdit().ok) {
+  if (
+    bar &&
+    editor?.snapshot().editing &&
+    !(editingOf(editor)?.commitOpenEdit() ?? editor.commitEdit()).ok
+  ) {
     e.preventDefault();
     if (!e.shiftKey) focusCutMessage(root);
     return true;

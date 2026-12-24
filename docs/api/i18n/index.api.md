@@ -1619,6 +1619,8 @@ const enJson: {
             commit: string;
         };
         formulaCorrection: {
+            start: string;
+            saveStart: string;
             parenthesis: string;
             parentheses: string;
             extraParenthesis: string;

@@ -331,39 +331,70 @@ function amounts(r: Rig): void {
   flushEditor(r.editor);
 }
 
-function proposal(r: Rig): string | null {
+function formulas(r: Rig): void {
+  for (const row of [1, 2]) {
+    const n = row + 1;
+    if (!r.editor.enterValue('=B' + n + '*C' + n, { row, col: 4 }).ok)
+      throw new Error('no formula');
+  }
+  flushEditor(r.editor);
+}
+
+function proposal(r: Rig, column = false): string | null {
   if (!r.editor.select({ row: 3, col: 4 })) throw new Error('no cell');
   flushEditor(r.editor);
   r.bar.focus();
   r.meter.start();
-  r.meter.around(() => r.insert(r.bar, '=SUM('));
+  r.meter.around(() => r.insert(r.bar, column ? '=' : '=SUM('));
+  if (column) return r.find('.xlsx-formula-menu-offer-formula')?.textContent ?? null;
   return r.find('.xlsx-formula-help-range')?.textContent?.match(/E\d+:E\d+/)?.[0] ?? null;
 }
 
+/** Hide row 2 for the fault and check that neither offer can draw on its hidden inputs. */
+function lineCheck(r: Rig, column: boolean) {
+  if (column) formulas(r);
+  else amounts(r);
+  const { pkg, entry } = editingOf(r.editor)!.target!;
+  const part = xmlPartOf(pkg, entry.partName);
+  if (!part) throw new Error('no worksheet part');
+  const lines = hiddenLines(sheetIndex(part));
+  const row = lines.row;
+  let checked = false;
+  // The sheet owns this set of lines. Let the same question see E2 as hidden in the fault run.
+  Object.defineProperty(lines, 'row', {
+    configurable: true,
+    value: (i: number) => {
+      if (i === 1) checked = true;
+      return (r.fault === 'blind' && i === 1) || row(i);
+    },
+  });
+  try {
+    const range = proposal(r, column);
+    const { writes, indexBuilds } = r.meter.read();
+    return { range, checked, writes, indexBuilds };
+  } finally {
+    Object.defineProperty(lines, 'row', { configurable: true, writable: true, value: row });
+  }
+}
 const READ_BODIES: Readonly<Record<string, Body>> = {
-  'range-lines.active'(r) {
-    amounts(r);
-    const { pkg, entry } = editingOf(r.editor)!.target!;
-    const part = xmlPartOf(pkg, entry.partName);
-    if (!part) throw new Error('no worksheet part');
-    const lines = hiddenLines(sheetIndex(part));
-    const row = lines.row;
-    let checked = false;
-    // The sheet owns this set of lines. Let the same question see E2 as hidden in the fault run.
-    Object.defineProperty(lines, 'row', {
-      configurable: true,
-      value: (i: number) => {
-        if (i === 1) checked = true;
-        return (r.fault === 'blind' && i === 1) || row(i);
-      },
-    });
-    try {
-      const range = proposal(r);
-      const { writes, indexBuilds } = r.meter.read();
-      return { range, checked, writes, indexBuilds };
-    } finally {
-      Object.defineProperty(lines, 'row', { configurable: true, writable: true, value: row });
-    }
+  'range-lines.active': (r) => lineCheck(r, false),
+  'column-lines.active': (r) => lineCheck(r, true),
+  'column-index.active'(r) {
+    formulas(r);
+    const first = proposal(r, true);
+    const cost = r.meter.read();
+    r.editor.cancelEdit();
+    // A different formula in E3 breaks the pattern. An edit in F3 does not.
+    if (!r.editor.enterValue('=B3+C3', { row: 2, col: r.fault === 'swap' ? 5 : 4 }).ok)
+      throw new Error('no replacement');
+    flushEditor(r.editor);
+    const second = proposal(r, true);
+    const next = r.meter.read();
+    return {
+      ranges: [first, second],
+      indexBuilds: cost.indexBuilds + next.indexBuilds,
+      writes: cost.writes + next.writes,
+    };
   },
   'range-index.active'(r) {
     amounts(r);

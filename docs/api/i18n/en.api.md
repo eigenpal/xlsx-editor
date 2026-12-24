@@ -206,6 +206,9 @@ const enJson: {
             insert: string;
             insertRange: string;
             numbersAbove: string;
+            column: string;
+            dismissColumn: string;
+            columnOffer: string;
             close: string;
             hide: string;
             show: string;

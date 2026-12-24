@@ -43595,7 +43595,7 @@
         "kind": "route",
         "id": "pointer:core/FormulaMenu.#listen:click@panel>inline"
       },
-      "fingerprint": "07e8160b1005d88ad3103e7b58117823645793b60cf4a81fb746ba2ddef5ca48",
+      "fingerprint": "017d6c215635bc9ca3c68eeeeddff701e6e677494ee759da4aa9e2e587a8c6cb",
       "check": "formula-draft.react.row-click.editable.click",
       "adapter": "react",
       "state": "editable",
@@ -43608,7 +43608,7 @@
         "kind": "route",
         "id": "pointer:core/FormulaMenu.#listen:click@panel>inline"
       },
-      "fingerprint": "07e8160b1005d88ad3103e7b58117823645793b60cf4a81fb746ba2ddef5ca48",
+      "fingerprint": "017d6c215635bc9ca3c68eeeeddff701e6e677494ee759da4aa9e2e587a8c6cb",
       "check": "formula-draft.react.row-click.read-only.click",
       "adapter": "react",
       "state": "read-only",
@@ -44518,7 +44518,7 @@
         "kind": "route",
         "id": "pointer:core/FormulaMenu.#listen:click@panel>inline"
       },
-      "fingerprint": "07e8160b1005d88ad3103e7b58117823645793b60cf4a81fb746ba2ddef5ca48",
+      "fingerprint": "017d6c215635bc9ca3c68eeeeddff701e6e677494ee759da4aa9e2e587a8c6cb",
       "check": "formula-draft.vue.row-click.editable.click",
       "adapter": "vue",
       "state": "editable",
@@ -44531,7 +44531,7 @@
         "kind": "route",
         "id": "pointer:core/FormulaMenu.#listen:click@panel>inline"
       },
-      "fingerprint": "07e8160b1005d88ad3103e7b58117823645793b60cf4a81fb746ba2ddef5ca48",
+      "fingerprint": "017d6c215635bc9ca3c68eeeeddff701e6e677494ee759da4aa9e2e587a8c6cb",
       "check": "formula-draft.vue.row-click.read-only.click",
       "adapter": "vue",
       "state": "read-only",
@@ -45974,7 +45974,7 @@
         "kind": "route",
         "id": "pointer:core/FormulaMenu.#listen:click@panel>inline"
       },
-      "fingerprint": "07e8160b1005d88ad3103e7b58117823645793b60cf4a81fb746ba2ddef5ca48",
+      "fingerprint": "017d6c215635bc9ca3c68eeeeddff701e6e677494ee759da4aa9e2e587a8c6cb",
       "check": "formula-draft.react.row-click.editable.other-sheet",
       "adapter": "react",
       "state": "editable",
@@ -46104,7 +46104,7 @@
         "kind": "route",
         "id": "pointer:core/FormulaMenu.#listen:click@panel>inline"
       },
-      "fingerprint": "07e8160b1005d88ad3103e7b58117823645793b60cf4a81fb746ba2ddef5ca48",
+      "fingerprint": "017d6c215635bc9ca3c68eeeeddff701e6e677494ee759da4aa9e2e587a8c6cb",
       "check": "formula-draft.vue.row-click.editable.other-sheet",
       "adapter": "vue",
       "state": "editable",
@@ -47859,7 +47859,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/formula-menu.ts#FormulaMenu.#showCard:adapter.addEventListener:1"
       },
-      "fingerprint": "8b9ea34ead0bf68aa4ebff55b93dee0154baf6a4749e877c7915c2403ceeb80c",
+      "fingerprint": "b21ab063e75407f22a21ba4b1ae638b3150978094f0923f4d9276bd4ec1b1dbb",
       "check": "formula-draft.core.offer-take-click.active.click",
       "adapter": "core",
       "state": "active",
@@ -47872,7 +47872,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/formula-menu.ts#FormulaMenu.#showCard:adapter.addEventListener:1"
       },
-      "fingerprint": "8b9ea34ead0bf68aa4ebff55b93dee0154baf6a4749e877c7915c2403ceeb80c",
+      "fingerprint": "b21ab063e75407f22a21ba4b1ae638b3150978094f0923f4d9276bd4ec1b1dbb",
       "check": "formula-draft.core.offer-take-click.inactive.two-places",
       "adapter": "core",
       "state": "inactive",
@@ -47885,7 +47885,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/formula-menu.ts#FormulaMenu.#showCard:adapter.addEventListener:1"
       },
-      "fingerprint": "8b9ea34ead0bf68aa4ebff55b93dee0154baf6a4749e877c7915c2403ceeb80c",
+      "fingerprint": "b21ab063e75407f22a21ba4b1ae638b3150978094f0923f4d9276bd4ec1b1dbb",
       "check": "formula-draft.core.offer-take-click.reopened.offer",
       "adapter": "core",
       "state": "reopened",
@@ -47898,7 +47898,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/formula-menu.ts#FormulaMenu.#showCard:adapter.addEventListener:1"
       },
-      "fingerprint": "8b9ea34ead0bf68aa4ebff55b93dee0154baf6a4749e877c7915c2403ceeb80c",
+      "fingerprint": "b21ab063e75407f22a21ba4b1ae638b3150978094f0923f4d9276bd4ec1b1dbb",
       "check": "formula-draft.core.offer-take-click.disposed.editor",
       "adapter": "core",
       "state": "disposed",
@@ -47911,7 +47911,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/formula-menu.ts#FormulaMenu.#showCard:adapter.addEventListener:2"
       },
-      "fingerprint": "8b9ea34ead0bf68aa4ebff55b93dee0154baf6a4749e877c7915c2403ceeb80c",
+      "fingerprint": "b21ab063e75407f22a21ba4b1ae638b3150978094f0923f4d9276bd4ec1b1dbb",
       "check": "formula-draft.core.offer-hide-click.active.click",
       "adapter": "core",
       "state": "active",
@@ -47924,7 +47924,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/formula-menu.ts#FormulaMenu.#showCard:adapter.addEventListener:2"
       },
-      "fingerprint": "8b9ea34ead0bf68aa4ebff55b93dee0154baf6a4749e877c7915c2403ceeb80c",
+      "fingerprint": "b21ab063e75407f22a21ba4b1ae638b3150978094f0923f4d9276bd4ec1b1dbb",
       "check": "formula-draft.core.offer-hide-click.inactive.two-places",
       "adapter": "core",
       "state": "inactive",
@@ -47937,7 +47937,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/formula-menu.ts#FormulaMenu.#showCard:adapter.addEventListener:2"
       },
-      "fingerprint": "8b9ea34ead0bf68aa4ebff55b93dee0154baf6a4749e877c7915c2403ceeb80c",
+      "fingerprint": "b21ab063e75407f22a21ba4b1ae638b3150978094f0923f4d9276bd4ec1b1dbb",
       "check": "formula-draft.core.offer-hide-click.reopened.offer",
       "adapter": "core",
       "state": "reopened",
@@ -47950,7 +47950,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/formula-menu.ts#FormulaMenu.#showCard:adapter.addEventListener:2"
       },
-      "fingerprint": "8b9ea34ead0bf68aa4ebff55b93dee0154baf6a4749e877c7915c2403ceeb80c",
+      "fingerprint": "b21ab063e75407f22a21ba4b1ae638b3150978094f0923f4d9276bd4ec1b1dbb",
       "check": "formula-draft.core.offer-hide-click.disposed.editor",
       "adapter": "core",
       "state": "disposed",
@@ -48743,7 +48743,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#escapePick:unresolved-key-binding:1"
       },
-      "fingerprint": "56b44542b380bef7a5167d850f74dda18432a7acb461bb471a77640159b1319d",
+      "fingerprint": "f2f8cbd9cc8e737bdc61db36c1e156175597eb2d92e084da9858c458ca714594",
       "check": "formula-draft.react.escape-guards.active.released",
       "adapter": "react",
       "state": "active",
@@ -48769,7 +48769,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#escapePick:unresolved-key-binding:1"
       },
-      "fingerprint": "56b44542b380bef7a5167d850f74dda18432a7acb461bb471a77640159b1319d",
+      "fingerprint": "f2f8cbd9cc8e737bdc61db36c1e156175597eb2d92e084da9858c458ca714594",
       "check": "formula-draft.react.escape-guards.active.stop-repeats",
       "adapter": "react",
       "state": "active",
@@ -49575,7 +49575,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#escapePick:unresolved-key-binding:1"
       },
-      "fingerprint": "56b44542b380bef7a5167d850f74dda18432a7acb461bb471a77640159b1319d",
+      "fingerprint": "f2f8cbd9cc8e737bdc61db36c1e156175597eb2d92e084da9858c458ca714594",
       "check": "formula-draft.vue.escape-guards.active.released",
       "adapter": "vue",
       "state": "active",
@@ -49601,7 +49601,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#escapePick:unresolved-key-binding:1"
       },
-      "fingerprint": "56b44542b380bef7a5167d850f74dda18432a7acb461bb471a77640159b1319d",
+      "fingerprint": "f2f8cbd9cc8e737bdc61db36c1e156175597eb2d92e084da9858c458ca714594",
       "check": "formula-draft.vue.escape-guards.active.stop-repeats",
       "adapter": "vue",
       "state": "active",
@@ -49913,7 +49913,7 @@
         "kind": "route",
         "id": "pointer:core/FormulaMenu.#listen:click@panel>inline"
       },
-      "fingerprint": "07e8160b1005d88ad3103e7b58117823645793b60cf4a81fb746ba2ddef5ca48",
+      "fingerprint": "017d6c215635bc9ca3c68eeeeddff701e6e677494ee759da4aa9e2e587a8c6cb",
       "check": "formula-draft.react.row-click.editable.amounts",
       "adapter": "react",
       "state": "editable",
@@ -49926,7 +49926,7 @@
         "kind": "route",
         "id": "pointer:core/FormulaMenu.#listen:click@panel>inline"
       },
-      "fingerprint": "07e8160b1005d88ad3103e7b58117823645793b60cf4a81fb746ba2ddef5ca48",
+      "fingerprint": "017d6c215635bc9ca3c68eeeeddff701e6e677494ee759da4aa9e2e587a8c6cb",
       "check": "formula-draft.react.row-click.read-only.amounts",
       "adapter": "react",
       "state": "read-only",
@@ -50004,7 +50004,7 @@
         "kind": "route",
         "id": "pointer:core/FormulaMenu.#listen:click@panel>inline"
       },
-      "fingerprint": "07e8160b1005d88ad3103e7b58117823645793b60cf4a81fb746ba2ddef5ca48",
+      "fingerprint": "017d6c215635bc9ca3c68eeeeddff701e6e677494ee759da4aa9e2e587a8c6cb",
       "check": "formula-draft.vue.row-click.editable.amounts",
       "adapter": "vue",
       "state": "editable",
@@ -50017,7 +50017,7 @@
         "kind": "route",
         "id": "pointer:core/FormulaMenu.#listen:click@panel>inline"
       },
-      "fingerprint": "07e8160b1005d88ad3103e7b58117823645793b60cf4a81fb746ba2ddef5ca48",
+      "fingerprint": "017d6c215635bc9ca3c68eeeeddff701e6e677494ee759da4aa9e2e587a8c6cb",
       "check": "formula-draft.vue.row-click.read-only.amounts",
       "adapter": "vue",
       "state": "read-only",
@@ -50089,6 +50089,214 @@
       "inputDigest": "82711bb4a7f5b8113de6ca3cff38d870f94af01724eea21156d884a675c455bb",
       "expected": "v-dda720bbce3517ea442db3ae87806db17a30404d",
       "actual": "v-dda720bbce3517ea442db3ae87806db17a30404d"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-column.ts#formulaBelow:editor.hiddenLines:1"
+      },
+      "fingerprint": "7b213e919136e7adf87449a1c94569df575ba4cfa8a9851e0d4c57bcae60d747",
+      "check": "formula-draft.core.column-lines.active.visible",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "d09de7749edb6d2b143df960aded333c01b3abcafa3ada6d3c5a1541e0ea0274",
+      "expected": "v-46861f4494a66e4ef96cbb9af79edd96e82e410b",
+      "actual": "v-46861f4494a66e4ef96cbb9af79edd96e82e410b"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/formula-column.ts#formulaBelow:store.sheetIndex:1"
+      },
+      "fingerprint": "2817aab4b8aff7bc086fc1d26282235e6d69bd31e7c03f4b9e6a2270d63f2a4f",
+      "check": "formula-draft.core.column-index.active.revision",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "afaa4f5424a0264d005cb7aee0c45d4ab6e0b3c60f7eebeaeabc767a39619888",
+      "expected": "v-8fb2ce58f42e589cf273c874ee933e581d53e639",
+      "actual": "v-8fb2ce58f42e589cf273c874ee933e581d53e639"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/FormulaDraft.#key:Tab?compare&this.#rangeTab()>take(_)"
+      },
+      "fingerprint": "5fac82ed0f791b1d9ad5a1578ba64526ec98174777b9759e578e5890130d5f6b",
+      "check": "formula-draft.react.range-tab.editable.tab",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "c54967fdf4f150a5c2b54bf088fe3feab51c1ec732bfb53b9713443d25688f06",
+      "expected": "v-dc3c16ecb715f27a30dbc867582f9e10d9553841",
+      "actual": "v-dc3c16ecb715f27a30dbc867582f9e10d9553841"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/FormulaDraft.#key:Tab?compare&this.#rangeTab()>take(_)"
+      },
+      "fingerprint": "5fac82ed0f791b1d9ad5a1578ba64526ec98174777b9759e578e5890130d5f6b",
+      "check": "formula-draft.react.range-tab.read-only.tab",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "7b9de0b4e806930250b1ab11e4b0831257cddc34e0e8a4bb650a6d76a8698aaf",
+      "expected": "v-687df78e43e65594980e6b6f07ff4aef5366e5da",
+      "actual": "v-687df78e43e65594980e6b6f07ff4aef5366e5da"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:core/FormulaMenu.#listen:click@panel>inline"
+      },
+      "fingerprint": "017d6c215635bc9ca3c68eeeeddff701e6e677494ee759da4aa9e2e587a8c6cb",
+      "check": "formula-draft.react.row-click.editable.insert-formula",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "c46a0ecc402717c7e93a2ff62784d6170a0ce39bf66c600d68e243312ea34e1e",
+      "expected": "v-1a33d24e234a7e7b197cc637dc2cd8328557b7c1",
+      "actual": "v-1a33d24e234a7e7b197cc637dc2cd8328557b7c1"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:core/FormulaMenu.#listen:click@panel>inline"
+      },
+      "fingerprint": "017d6c215635bc9ca3c68eeeeddff701e6e677494ee759da4aa9e2e587a8c6cb",
+      "check": "formula-draft.react.row-click.read-only.insert-formula",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "0913ee1e2cf63d2867c6998ae6226593d21a43c40eb74fb561cdac3ae1b031b1",
+      "expected": "v-687df78e43e65594980e6b6f07ff4aef5366e5da",
+      "actual": "v-687df78e43e65594980e6b6f07ff4aef5366e5da"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:core/FormulaMenu.#listen:click@panel>inline"
+      },
+      "fingerprint": "017d6c215635bc9ca3c68eeeeddff701e6e677494ee759da4aa9e2e587a8c6cb",
+      "check": "formula-draft.react.row-click.editable.dismiss-formula",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "d105a1c495fcc58ac8f1378ee94a60778f1631987cee54efd89fb60126d20c47",
+      "expected": "v-68f8cf75c13daa0aa54087390a16cededddf2120",
+      "actual": "v-68f8cf75c13daa0aa54087390a16cededddf2120"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:core/FormulaMenu.#listen:click@panel>inline"
+      },
+      "fingerprint": "017d6c215635bc9ca3c68eeeeddff701e6e677494ee759da4aa9e2e587a8c6cb",
+      "check": "formula-draft.react.row-click.read-only.dismiss-formula",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "088f9e8b8ea17bd04fdce6abe4d6b29db65e3df56638d38536fefc52f35dc066",
+      "expected": "v-687df78e43e65594980e6b6f07ff4aef5366e5da",
+      "actual": "v-687df78e43e65594980e6b6f07ff4aef5366e5da"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#escapePick:unresolved-key-binding:1"
+      },
+      "fingerprint": "f2f8cbd9cc8e737bdc61db36c1e156175597eb2d92e084da9858c458ca714594",
+      "check": "formula-draft.react.escape-guards.active.dismiss-formula",
+      "adapter": "react",
+      "state": "active",
+      "inputDigest": "cabe31357855b197daa82adbc36b41caa13c49a850cf3b2901810c7178435f5b",
+      "expected": "v-549ab7fc59ffbaef4878b2e4854ea10b6029a64d",
+      "actual": "v-549ab7fc59ffbaef4878b2e4854ea10b6029a64d"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/FormulaDraft.#key:Tab?compare&this.#rangeTab()>take(_)"
+      },
+      "fingerprint": "5fac82ed0f791b1d9ad5a1578ba64526ec98174777b9759e578e5890130d5f6b",
+      "check": "formula-draft.vue.range-tab.editable.tab",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "4d487d397486ab6e746143357f49002fde2b22a8cd336f32e0edaf0c040f1b1f",
+      "expected": "v-dc3c16ecb715f27a30dbc867582f9e10d9553841",
+      "actual": "v-dc3c16ecb715f27a30dbc867582f9e10d9553841"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/FormulaDraft.#key:Tab?compare&this.#rangeTab()>take(_)"
+      },
+      "fingerprint": "5fac82ed0f791b1d9ad5a1578ba64526ec98174777b9759e578e5890130d5f6b",
+      "check": "formula-draft.vue.range-tab.read-only.tab",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "d021feeb8608cc495745403a7aae56ca9e007a137c00d04f73a0630a657f82da",
+      "expected": "v-687df78e43e65594980e6b6f07ff4aef5366e5da",
+      "actual": "v-687df78e43e65594980e6b6f07ff4aef5366e5da"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:core/FormulaMenu.#listen:click@panel>inline"
+      },
+      "fingerprint": "017d6c215635bc9ca3c68eeeeddff701e6e677494ee759da4aa9e2e587a8c6cb",
+      "check": "formula-draft.vue.row-click.editable.insert-formula",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "36de0ebbeb047ab4028c9b34a2d3b69667b92256c25ffc2dd411dcc72a594910",
+      "expected": "v-1a33d24e234a7e7b197cc637dc2cd8328557b7c1",
+      "actual": "v-1a33d24e234a7e7b197cc637dc2cd8328557b7c1"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:core/FormulaMenu.#listen:click@panel>inline"
+      },
+      "fingerprint": "017d6c215635bc9ca3c68eeeeddff701e6e677494ee759da4aa9e2e587a8c6cb",
+      "check": "formula-draft.vue.row-click.read-only.insert-formula",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "a9b76477e4ebf94b0e95c03eb3938b074c37adb5bbe698f42ecb823507750b58",
+      "expected": "v-687df78e43e65594980e6b6f07ff4aef5366e5da",
+      "actual": "v-687df78e43e65594980e6b6f07ff4aef5366e5da"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:core/FormulaMenu.#listen:click@panel>inline"
+      },
+      "fingerprint": "017d6c215635bc9ca3c68eeeeddff701e6e677494ee759da4aa9e2e587a8c6cb",
+      "check": "formula-draft.vue.row-click.editable.dismiss-formula",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "3e44916d718c094c7099669c5da6bfe6ef6bef0040ac0dea1998b3ae729e4f04",
+      "expected": "v-68f8cf75c13daa0aa54087390a16cededddf2120",
+      "actual": "v-68f8cf75c13daa0aa54087390a16cededddf2120"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "pointer:core/FormulaMenu.#listen:click@panel>inline"
+      },
+      "fingerprint": "017d6c215635bc9ca3c68eeeeddff701e6e677494ee759da4aa9e2e587a8c6cb",
+      "check": "formula-draft.vue.row-click.read-only.dismiss-formula",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "485f3d0d82714b6791386fa8d60735eba6f7a08d07cfb27c491459ed68f8a492",
+      "expected": "v-687df78e43e65594980e6b6f07ff4aef5366e5da",
+      "actual": "v-687df78e43e65594980e6b6f07ff4aef5366e5da"
+    },
+    {
+      "subject": {
+        "kind": "dynamic",
+        "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#escapePick:unresolved-key-binding:1"
+      },
+      "fingerprint": "f2f8cbd9cc8e737bdc61db36c1e156175597eb2d92e084da9858c458ca714594",
+      "check": "formula-draft.vue.escape-guards.active.dismiss-formula",
+      "adapter": "vue",
+      "state": "active",
+      "inputDigest": "23ce4798bfda376c76ba5e7d740cdf0289aa4f3b81d181942d5bb58dd86ee99c",
+      "expected": "v-549ab7fc59ffbaef4878b2e4854ea10b6029a64d",
+      "actual": "v-549ab7fc59ffbaef4878b2e4854ea10b6029a64d"
     }
   ]
 }

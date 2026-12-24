@@ -138,7 +138,7 @@ describe('the checks', () => {
     ]);
     expect([site('escape-guards'), names('escape-guards')]).toEqual([
       'FormulaDraft.#escapePick:unresolved-key-binding:1',
-      ['released', 'stop-repeats'],
+      ['released', 'stop-repeats', 'dismiss-formula'],
     ]);
     expect([site('cell-arrow'), names('cell-arrow')]).toEqual([
       'CellEditor.#onKey:unresolved-key-binding:2',
@@ -267,7 +267,14 @@ describe('bindRows', () => {
   });
 
   test('a read of the stored cells that the pick lost, or shares, gets no record', () => {
-    for (const key of ['edge-facts', 'edge-index', 'range-lines', 'range-index']) {
+    for (const key of [
+      'edge-facts',
+      'edge-index',
+      'range-lines',
+      'range-index',
+      'column-lines',
+      'column-index',
+    ]) {
       const { id } = subjectOf(key)!;
       const gone = { ...head, consumers: head.consumers.filter((c) => c.id !== id) };
       const bound = bind(passing(), gone);

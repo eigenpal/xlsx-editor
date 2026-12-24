@@ -762,7 +762,7 @@ export class FormulaDraft {
 
   /** Take only the offer at the current caret. Ignore a held Tab after taking a choice. */
   #rangeTab(field: HTMLTextAreaElement, repeat: boolean): boolean {
-    if (repeat) return this.#usedTab;
+    if (repeat) return this.#usedTab || this.#menu.columnOffered;
     if (field !== this.#field() || !this.#menu.takeNearby()) return false;
     this.#usedTab = true;
     return true;
@@ -771,7 +771,7 @@ export class FormulaDraft {
   /** End a repeated pick or take back the range of an unfinished call before canceling the edit. */
   #escapePick(field: HTMLTextAreaElement, e: KeyboardEvent, at: number | null): boolean {
     if (e.key !== 'Escape') return false;
-    if (!this.#repeats.stop(field)) {
+    if (!this.#menu.dismissColumn(e.repeat) && !this.#repeats.stop(field)) {
       if (
         e.repeat ||
         at !== null ||

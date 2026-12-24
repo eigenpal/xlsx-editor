@@ -33,7 +33,7 @@ const ALL_BODIES: typeof BODIES = { ...BODIES, ...OFFER_BODIES, ...RANGE_BODIES 
 
 /** The mode that the check mounts: the function list and the offer each need an edit first. */
 const modeOf = (check: Check, fault: Fault | null) =>
-  check.state === 'read-only' && fault !== 'swap' && !/^(?:row|offer)\./.test(check.body)
+  check.state === 'read-only' && fault !== 'swap' && !/^(?:row|offer|column)\./.test(check.body)
     ? 'view'
     : 'edit';
 

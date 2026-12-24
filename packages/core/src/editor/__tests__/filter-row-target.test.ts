@@ -92,8 +92,8 @@ const NO_COLUMN = (cell: string) =>
 const NO_CELL = (cell: string) =>
   `The new row also needs a value in ${cell}, which merged cells would cover. Unmerge them, then try again.`;
 const COVERED = 'Merged cells cover that cell. Unmerge them, then try again.';
-const RESTORE =
-  'The row cannot go in yet, so put back the formula in Report!B2. Undo the clear, or enter the formula again.';
+const restore = (reason?: string) =>
+  `Finish before saving. A blank cell can count as 0. ${reason ? reason + ' ' : ''}The row cannot go in yet, so put back the formula in Report!B2. Undo the clear, or enter the formula again. A saved file does not keep these steps.`;
 const steps = (e: Editor) => e.v.snapshot().insertSteps;
 
 /** The refusal of a row above row `r`, which changes nothing. */
@@ -131,15 +131,15 @@ describe('a value of the new row in a hidden column', () => {
     const text = `${BALANCE_IN('Report!B2')} ${NO_COLUMN('Bank!D4')}`;
     refuses(e, 4, text);
     e.clear(REPORT, 2, 1);
-    expect(said(e.v)).toBe(`${text} ${RESTORE}`);
+    expect(said(e.v)).toBe(restore(text));
     refuses(e, 4, text);
-    expect(said(e.v)).toBe(RESTORE);
+    expect(said(e.v)).toBe(restore());
     // Another row needs the same column.
     refuses(e, 5, text.replace('Bank!D4', 'Bank!D5'));
     e.v.dismissRowNotice('insertSteps');
     expect(said(e.v)).toBeNull();
     refuses(e, 4, text);
-    expect(said(e.v)).toBe(RESTORE);
+    expect(said(e.v)).toBe(restore());
     // A payment does not go either, because its link is gone.
     e.go(BANK, 3, 0);
     expect(e.v.deleteRows().ok).toBe(false);
@@ -193,7 +193,7 @@ describe('a value of the new row in merged cells', () => {
     refuses(e, 4, text);
     e.clear(REPORT, 2, 1);
     refuses(e, 4, text);
-    expect(said(e.v)).toBe(RESTORE);
+    expect(said(e.v)).toBe(restore());
     e.v.undo();
     e.go(BANK, 3, 3);
     expect(e.v.unmergeCells().ok).toBe(true);
@@ -247,7 +247,7 @@ describe('a formula that merged cells cover', () => {
     refuses(e, 4, text);
     e.clear(REPORT, 2, 0);
     refuses(e, 4, text);
-    expect(said(e.v)).toBe(RESTORE);
+    expect(said(e.v)).toBe(restore());
     expect(e.v.undo().ok).toBe(true);
     expect([saved(e.v, 'Report', 'A2'), saved(e.v, 'Report', 'B2')]).toEqual([77, 30]);
   });

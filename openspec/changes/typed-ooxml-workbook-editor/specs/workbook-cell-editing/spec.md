@@ -438,7 +438,7 @@ Row and column insertion and deletion SHALL move every reference that design D4 
 - **WHEN** a refusal of a new record on `Bank` names `Report!B2`, and the user shows `Report`
 - **THEN** the status strip shows the refusal and the place of the new row
 - **AND** after the user clears `Report!B2`, it says to insert the row on `Bank`, and after the insertion, it says to enter a formula in `Report!B2` again
-- **AND** after the insertion, it gives the formula for a cell that links to `Report!B2` and needs the amount. After the clear and after the insertion, it says to finish before the workbook is closed, because a saved file does not keep the steps
+- **AND** after the insertion, it gives the formula for a cell that links to `Report!B2` and needs the amount. After the clear and after the insertion, the steps start with a warning to finish before saving. A blank cell can count as 0. The short message keeps the instruction to finish before saving. The full message explains that the file does not keep the steps
 - **AND** when `Report!B2` held `=Bank!D3` and the new row is row 4, it gives `=Bank!D4` to count the new row in `Report!B2` and `=Bank!D3` to leave it out, and says to fill `Bank!D4` first while that cell is empty
 - **AND** when `Report!B2` held `=SUM(Bank!C4:C$5)`, it gives `=SUM(Bank!C4:C$6)` to count the row and `=SUM(Bank!C5:C$6)` to leave it out
 - **AND** when `Report!B2` held `=SUM(Bank!C$1:C$5)-SUM(Bank!C$1:C3)`, it gives `=SUM(Bank!C$1:C$6)-SUM(Bank!C$1:C3)` to count the row and `=SUM(Bank!C$1:C$6)-SUM(Bank!C$1:C4)` to leave it out

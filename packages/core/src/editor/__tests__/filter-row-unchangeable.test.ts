@@ -104,8 +104,8 @@ const REASONS = {
 
 /** A closing balance of row 3 on Report. */
 const TOTAL = 'SUM(Bank!C$1:C3)';
-const RESTORE = (cells: string) =>
-  `The row cannot go in yet, so put back the formula in ${cells}. Undo the clear, or enter the formula again.`;
+const restore = (cells: string, reason?: string) =>
+  `Finish before saving. A blank cell can count as 0. ${reason ? reason + ' ' : ''}The row cannot go in yet, so put back the formula in ${cells}. Undo the clear, or enter the formula again. A saved file does not keep these steps.`;
 const shown = (e: Editor) => e.v.snapshot().insertSteps;
 
 describe('a refused record whose formula the user cannot change', () => {
@@ -239,9 +239,9 @@ describe('a cell that is cleared before the row meets one that cannot change', (
 
   test('asks for its formula again, beside the refusal and after it', async () => {
     const e = await stuck(locked);
-    expect([strip(e.v).refusal, said(e.v)]).toEqual([LOCKED, RESTORE('Report!B3')]);
+    expect([strip(e.v).refusal, said(e.v)]).toEqual([LOCKED, restore('Report!B3')]);
     e.go(REPORT, 4, 0);
-    expect([strip(e.v).refusal, said(e.v)]).toEqual([null, `${LOCKED} ${RESTORE('Report!B3')}`]);
+    expect([strip(e.v).refusal, said(e.v)]).toEqual([null, restore('Report!B3', LOCKED)]);
     const steps = shown(e);
     expect(steps).toMatchObject({ step: 'change', cells: ['Report!A4'], restore: ['Report!B3'] });
     // An equal notice keeps its object.
@@ -258,7 +258,7 @@ describe('a cell that is cleared before the row meets one that cannot change', (
     expect(strip(e.v).refusal).toContain('Note that formula, clear its cell, and insert again.');
     expect(e.v.redo().ok).toBe(true);
     expect(e.insert(4).ok).toBe(false);
-    expect([strip(e.v).refusal, said(e.v)]).toEqual([LOCKED, RESTORE('Report!B3')]);
+    expect([strip(e.v).refusal, said(e.v)]).toEqual([LOCKED, restore('Report!B3')]);
   });
 
   test('a formula that is entered again leaves only the reason, until a close', async () => {
@@ -282,15 +282,15 @@ describe('a cell that is cleared before the row meets one that cannot change', (
       names: '<definedName name="Paid">SUM(Bank!$C$2:$C$3)</definedName>',
     });
     const text = `No row was inserted: the defined name Paid can leave out the new row. ${REASONS['defined-name']}`;
-    expect([strip(e.v).refusal, said(e.v)]).toEqual([text, RESTORE('Report!B3')]);
+    expect([strip(e.v).refusal, said(e.v)]).toEqual([text, restore('Report!B3')]);
     e.go(REPORT, 1, 0);
-    expect(said(e.v)).toBe(`${text} ${RESTORE('Report!B3')}`);
+    expect(said(e.v)).toBe(restore('Report!B3', text));
     expect(shown(e)).toMatchObject({ step: 'change', cells: [], restore: ['Report!B3'] });
     // An edit that moves no name keeps the reason. The undo of the clear ends the steps.
     e.enter(REPORT, 9, 0, 'note');
-    expect(said(e.v)).toBe(`${text} ${RESTORE('Report!B3')}`);
+    expect(said(e.v)).toBe(restore('Report!B3', text));
     expect(e.v.undo().ok).toBe(true);
-    expect(said(e.v)).toBe(`${text} ${RESTORE('Report!B3')}`);
+    expect(said(e.v)).toBe(restore('Report!B3', text));
     expect(e.v.undo().ok).toBe(true);
     expect(said(e.v)).toBeNull();
   });

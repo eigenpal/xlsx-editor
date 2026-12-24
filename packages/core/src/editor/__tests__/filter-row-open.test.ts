@@ -205,8 +205,8 @@ describe('the wait', () => {
     e.enter(BANK, 2, 2, '1000');
     const again = await reopen(e.v);
     expect(said(again.v)).toBeNull();
-    // The steps say to finish before the workbook is closed.
-    expect(said(e.v)).toEndWith('a saved file does not keep these steps.');
+    expect(said(e.v)).toStartWith('Finish before saving. A blank cell can count as 0.');
+    expect(said(e.v)).toEndWith('A saved file does not keep these steps.');
     expect(saved(again.v, 'Bank', 'C2')).toBe(1000);
   });
 });

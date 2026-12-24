@@ -24,14 +24,14 @@ afterEach(closeEditors);
 const REFUSED =
   'No row was inserted: Report!B2 can be an opening or a closing balance. Note its formula, clear the cell, and insert again. The editor then gives a formula with the new amount and one without it.';
 /** A cell is empty until the steps are done, and the file does not say so. */
-const UNSAVED = 'Finish before you close the workbook: a saved file does not keep these steps.';
-const AGAIN = `Next, go to sheet Bank and insert a row above row 4. The next step gives the new formula for Report!B2. Do not enter the noted formula, because its row numbers can be wrong then. ${UNSAVED}`;
-const ENTER =
-  'Row 4 is in place on sheet Bank. Fill in the row first. To count it in Report!B2, enter =Bank!D4. To leave it out, enter =Bank!D3. If only a cell that links there needs the amount, enter =Bank!D4 in that cell.';
+const WARNING = 'Finish before saving. A blank cell can count as 0.';
+const UNSAVED = 'A saved file does not keep these steps.';
+const AGAIN = `${WARNING} Next, go to sheet Bank and insert a row above row 4. The next step gives the new formula for Report!B2. Do not enter the noted formula, because its row numbers can be wrong then. ${UNSAVED}`;
+const ENTER = `${WARNING} Row 4 is in place on sheet Bank. Fill in the row first. To count it in Report!B2, enter =Bank!D4. To leave it out, enter =Bank!D3. If only a cell that links there needs the amount, enter =Bank!D4 in that cell.`;
 const FILL = `${ENTER} Fill in Bank!D4 with the new amount before you link to it. ${UNSAVED}`;
 /** The text when each cell has its own formula. */
 const each = (texts: string, row = 4) =>
-  `Row ${row} is in place on sheet Bank. Fill in the row first. Enter only these formulas, because the row numbers changed. ${texts} ${UNSAVED}`;
+  `${WARNING} Row ${row} is in place on sheet Bank. Fill in the row first. Enter only these formulas, because the row numbers changed. ${texts} ${UNSAVED}`;
 describe('the steps of a refused insert', () => {
   test('stay on each sheet until they are done, and never name a step that is done', async () => {
     const { v, go, insert, clear, enter } = await open();
@@ -52,6 +52,18 @@ describe('the steps of a refused insert', () => {
     enter(REPORT, 2, 1, '=Bank!D4');
     expect(said(v)).toBeNull();
     expect(v.snapshot().insertSteps).toBeNull();
+  });
+
+  test('keep the save warning when another message shortens the steps', async () => {
+    const { v, insert, clear } = await open();
+    insert(4);
+    clear(REPORT, 2, 1);
+    expect(v.redo().ok).toBe(false);
+    expect(strip(v).on.find((n) => n.id === 'insertSteps')).toMatchObject({
+      short: true,
+      brief: 'Finish before saving.',
+      text: AGAIN,
+    });
   });
 
   test('follow undo and redo, and end when the undo steps reach the start', async () => {
@@ -146,7 +158,7 @@ describe('the steps of a refused insert', () => {
     expect(insert(4).ok).toBe(true);
     enter(BANK, 4, 2, '1000');
     expect(said(v)).toBe(
-      `Row 4 is in place on sheet Bank. Fill in the row first. To count it in Report!B3, enter =SUM(Bank!C$1:C4). To leave it out, enter =SUM(Bank!C$1:C3). If only a cell that links there needs the amount, enter =SUM(Bank!C$1:C4) in that cell. ${UNSAVED}`
+      `${WARNING} Row 4 is in place on sheet Bank. Fill in the row first. To count it in Report!B3, enter =SUM(Bank!C$1:C4). To leave it out, enter =SUM(Bank!C$1:C3). If only a cell that links there needs the amount, enter =SUM(Bank!C$1:C4) in that cell. ${UNSAVED}`
     );
     // The editor leaves the link alone, and the steps stay until the named cell is filled.
     enter(REPORT, 4, 0, '=SUM(Bank!C$1:C4)');

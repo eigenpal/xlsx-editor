@@ -135,6 +135,13 @@ const SELECTIVE = new Set([
   'COLUMN',
   'COLUMNS',
   'ISREF',
+  'ISFORMULA',
+  'FORMULATEXT',
+  'SHEET',
+  'SHEETS',
+  // Only the upper left position contributes (18.17.7.34 and 18.17.7.251).
+  'CELL',
+  'PHONETIC',
   'ROW',
   'ROWS',
   // The criteria range determines the target extent. Track the actual
@@ -164,9 +171,12 @@ const VOLATILE = new Set([
   'RANDBETWEEN',
   'INDIRECT',
   'OFFSET',
-  'CELL',
   'INFO',
 ]);
+// With a fixed category and an explicit reference, these queries depend
+// only on the reference and workbook structure (18.17.7.34). They need
+// no new selection, style or environment input on an unchanged revision.
+const CELL_FACTS = new Set(['col', 'row', 'contents', 'type', 'address']);
 const STRUCTURAL = new Set([
   'ROW',
   'ROWS',
@@ -246,7 +256,20 @@ export function bindings(inputs: FormulaInputs, templates: FormulaTemplates, bud
         if (node.name === 'TODAY') today = true;
         if (node.name === 'NOW') now = true;
         if (STRUCTURAL.has(node.name)) structure = true;
-        if (node.name === 'CELL') format = true;
+        if (node.name === 'CELL') {
+          const arg = node.args[0];
+          const category = arg == null ? undefined : tree.nodes[arg];
+          if (
+            node.args.length !== 2 ||
+            node.args[1] == null ||
+            category?.kind !== 'string' ||
+            category.text.length > 8 ||
+            !CELL_FACTS.has(category.text.toLowerCase())
+          ) {
+            volatile = true;
+            format = true;
+          }
+        }
         if (node.name === 'SUBTOTAL') total = 'subtotal';
         if (node.name === 'AGGREGATE') total ??= 'aggregate';
       }

@@ -72,7 +72,7 @@ export function syntaxProblems(
         if (!pasted.ok || pasted.text !== stored + example.replace('a1', 'B2'))
           problems.push(`${spelling}: wrong copied spelling`);
       }
-      if (key === 'RANDARRAY') {
+      if (key === 'RANDARRAY' || key === 'SHEET' || key === 'SHEETS') {
         const zero = read(name + '()');
         if (!zero.ok || zero.text !== stored + '()') problems.push(name + ': empty list refused');
         if (read(name + '(1,1,1,1,1,1)').ok) problems.push(name + ': too many arguments accepted');

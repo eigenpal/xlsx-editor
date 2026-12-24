@@ -434,6 +434,18 @@ export function rangeReader(options: RangeReadOptions): RangeReader {
     return undefined;
   };
 
+  // Reading x:f (CT_CellFormula, 18.3.1.40) observes the position even
+  // when it is blank. It never requests that cell's calculated value.
+  function observeMetadata(sheet: SheetId, row: number, col: number) {
+    counter.step(1 + (source.pendingCodeUnits?.(sheet, row, col) ?? 0));
+    options.observe?.({
+      sheet,
+      areas: [{ top: row, left: col, bottom: row, right: col }],
+      start: 0,
+      metadata: true,
+    });
+    work.cellReads++;
+  }
   const reader: RangeReader = {
     work,
     node,
@@ -444,6 +456,15 @@ export function rangeReader(options: RangeReadOptions): RangeReader {
     read,
     values,
     areas,
+    order: source.order,
+    phonetic(sheet, row, col) {
+      observeMetadata(sheet, row, col);
+      return source.phonetic?.(sheet, row, col, counter);
+    },
+    inspectFormula(sheet, row, col) {
+      observeMetadata(sheet, row, col);
+      return source.inspectFormula?.(sheet, row, col);
+    },
   };
   return reader;
 }

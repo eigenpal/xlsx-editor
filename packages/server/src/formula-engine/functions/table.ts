@@ -61,6 +61,8 @@ export interface FunctionContext {
   readonly now?: number;
   /** The scans that the conditional calls of one pass share. Absent when a call stands alone. */
   readonly shared?: import('../criteria/shared-ranges').SharedRanges;
+  /** Validated x:calcPr/@calcMode (CT_CalcPr, 18.2.2) for this calculation. */
+  readonly mode?: 'manual' | 'auto' | 'autoNoTable' | undefined;
 }
 
 /**

@@ -117,6 +117,8 @@ export type InputArea = CellArea & { readonly prefix?: string };
  * "Inputs").
  */
 export interface FormulaInput {
+  /** Recheck on edits, without waiting for a result from this cell. */
+  readonly metadata?: true;
   readonly sheet: SheetId;
   readonly areas: readonly InputArea[];
   readonly start: number;

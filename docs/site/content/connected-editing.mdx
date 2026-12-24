@@ -61,6 +61,12 @@ The formula bar and cell editor hide these prefixes when entry can reproduce the
 They keep prefixes in quoted text, sheet names and unrecognized formulas.
 Copy the formula down one row to use `A2` with the same local names.
 
+Enter `=IF(ISFORMULA(A1),FORMULATEXT(A1),"")` in another cell to show the formula in `A1`.
+If you replace `=1+2` with `=2+1`, the displayed text changes on calculation. Both expressions give 3.
+The writer can inspect a formula without calculating its value.
+It withholds formula text on protected sheets until it can verify visibility.
+Use `=SHEET()` for the current sheet position and `=SHEETS()` to count all sheets, including hidden sheets.
+
 To look up an amount, enter `=XLOOKUP(A2,B2:B5,C2:C5,0)`. A missing key returns zero.
 To add only positive amounts, enter `=SUM(FILTER(C2:C5,C2:C5>0,0))`.
 The sum receives the selected values. The server writes one result to the formula cell.
@@ -274,6 +280,8 @@ A session calculates only the functions in this table. Some arguments leave a fo
 | Text patterns | `REGEXEXTRACT`, `REGEXREPLACE`, `REGEXTEST` |
 | Local records and fields | `.GetFieldNames`, `.GetFields`, `.GetFieldValues`, `.HasField`, `.RemoveFields`, `.SetEntityText`, `.SetFields`, `.SetIcon`, `.SetNumberFormat`, `ENTITY`, `FIELDVALUE`, `FORMATNUMBER` |
 | Text encoding and fixed currency rates | `DBCS`, `ENCODEURL`, `EUROCONVERT`, `FILTERXML` |
+| Formula and sheet inspection | `FORMULATEXT`, `ISFORMULA`, `SHEET`, `SHEETS` |
+| Cell and calculation details | `CELL`, `INFO`, `PHONETIC` |
 
 Other functions, such as `CALL`, `HYPERLINK`, `RTD` and `WEBSERVICE`, stay unresolved.
 
@@ -590,6 +598,21 @@ A callback is a `LAMBDA` expression that another function calls for each value. 
 `REGEXTEST`, `REGEXEXTRACT` and `REGEXREPLACE` accept a limited pattern syntax. A pattern with lookaround or a backreference stays unresolved.
 
 A field operation can return a record or a preferred format. A cell stores only a number, text, a logical value or an error. End the expression with an operation that returns one of these values, such as `.HasField`.
+
+### Read cell and calculation details
+
+| Formula | Result |
+| --- | --- |
+| `=CELL("address",B3)` | `$B$3` |
+| `=CELL("row",B3)` | `3` |
+| `=CELL("type",B3)` | `b` for an empty cell, `l` for text and `v` for another value |
+| `=INFO("recalc")` | `Manual` or `Automatic`, from the calculation mode of the workbook |
+
+`CELL` calculates the categories `address`, `col`, `contents`, `row` and `type`. Always supply the reference. Categories that depend on the file name or on cell formats, such as `filename`, `format` and `width`, stay unresolved.
+
+`INFO` does not reveal details of the server. Categories such as `system` and `release` stay unresolved.
+
+Give `ISFORMULA` one cell. A range of several cells stays unresolved. `FORMULATEXT` returns `#N/A` for a cell that holds no formula. `PHONETIC` reads the phonetic text that the workbook stores with a cell. Incomplete phonetic text stays unresolved.
 
 ## Try a local session
 

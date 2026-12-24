@@ -43,6 +43,7 @@ export interface RunScope {
   /** Try the formulas again that a work limit refused in an earlier run. */
   readonly retry?: boolean;
   readonly deferred?: DeferredTables;
+  readonly mode?: import('../workbook-results/calc-settings').CalcMode;
   readonly now?: number;
   readonly randomSeed?: number | undefined;
   /** Spread large writer jobs across the resident passes before any formula runs. */
@@ -70,7 +71,8 @@ export interface Evaluation {
 
 function sameInput(x: FormulaInput, y: FormulaInput, budget: GraphBudget): boolean {
   budget.step();
-  if (x.sheet !== y.sheet || x.areas.length !== y.areas.length) return false;
+  if (x.metadata !== y.metadata || x.sheet !== y.sheet || x.areas.length !== y.areas.length)
+    return false;
   for (let j = 0; j < x.areas.length; j++) {
     budget.step();
     const p = x.areas[j]!,
@@ -360,6 +362,7 @@ export function* execute(
         },
         {
           functions: table,
+          mode: scope.mode,
           lexical: binding.lexical,
           localWork: binding.lexical ? (name, run) => counter.localWork(name, run) : undefined,
           samples: binding.volatile
@@ -414,8 +417,10 @@ export function* execute(
   ) {
     if (!reads) index.prerequisites(id, budget, see);
     else
-      for (const { sheet, areas } of reads)
+      for (const { sheet, areas, metadata } of reads) {
+        if (metadata) continue;
         for (const area of areas) index.inArea(sheet, area, budget, see);
+      }
   }
   const finished = new Map<number, Finished>();
   /**
@@ -517,6 +522,7 @@ export function* execute(
   function readsFormula(reads: readonly FormulaInput[]): boolean {
     for (const input of reads) {
       budget.step();
+      if (input.metadata) continue;
       for (const area of input.areas) if (index.hasFormula(input.sheet, area, budget)) return true;
     }
     return false;

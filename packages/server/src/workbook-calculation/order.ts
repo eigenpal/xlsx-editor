@@ -250,6 +250,7 @@ function* plan(
     if (reads) {
       for (const input of reads) {
         yield;
+        if (input.metadata) continue;
         for (const area of input.areas) index.inArea(input.sheet, area, budget, include);
       }
     } else index.prerequisites(id, budget, include);

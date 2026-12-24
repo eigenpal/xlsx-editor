@@ -402,6 +402,9 @@ export function formatRangeOverflow(index: SheetIndex, input: RangeBox): {
 export function formatTokens(tokens: readonly FormulaToken[], offset?: FormulaOffset): FormulaTextResult;
 
 // @public
+export function formulaEditText(text: string): string;
+
+// @public
 export interface FormulaOffset {
     // (undocumented)
     readonly cols: number;

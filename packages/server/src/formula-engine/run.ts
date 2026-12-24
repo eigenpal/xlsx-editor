@@ -193,6 +193,7 @@ export function evaluateCell(
   read: InputRead,
   connected?: {
     readonly functions: ReadonlyMap<string, FunctionEntry>;
+    readonly mode?: import('./functions/table').FunctionContext['mode'];
     readonly lexical?: true | undefined;
     readonly localWork?: EvalContext['localWork'];
     readonly samples?: ((site: number, offset: number) => number) | undefined;
@@ -235,6 +236,7 @@ export function evaluateCell(
     col,
     counter,
     references: reader,
+    mode: connected?.mode,
     rowFacts: connected?.rowFacts,
     samples: connected?.samples,
     local: connected?.lexical ? { depth: 0 } : undefined,

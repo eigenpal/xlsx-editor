@@ -121,7 +121,7 @@ export class DependencyIndex {
    */
   prerequisites(id: number, budget: GraphBudget, accept: Visitor) {
     for (const input of this.formula(id).inputs) {
-      if (input.possible) continue;
+      if (input.possible || input.metadata) continue;
       for (const area of input.areas) this.inArea(input.sheet, area, budget, accept);
     }
   }

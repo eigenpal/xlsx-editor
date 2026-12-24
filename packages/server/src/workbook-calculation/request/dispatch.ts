@@ -121,7 +121,7 @@ export function* prepareCalculation(
   const retry = request.job !== 'automatic';
   const candidate = yield* engine.prepare(
     frame,
-    { ...selection, retry, deferred, now, randomSeed, balancePasses: true },
+    { ...selection, retry, deferred, mode: request.mode, now, randomSeed, balancePasses: true },
     budget
   );
   return { ok: true, plan, candidate };

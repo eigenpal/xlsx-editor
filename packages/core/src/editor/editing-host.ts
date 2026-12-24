@@ -20,6 +20,14 @@ import type { CellChanges } from './connected-cells.ts';
 import type { ConnectedCellResults } from './connected-editor.ts';
 import type { WaitingWrites } from './shown-cells.ts';
 
+/** An open edit: the part name of its sheet, its cell, and the number locale that it opened with. */
+export interface OpenEdit {
+  readonly part: string;
+  readonly cell: GridPoint;
+  readonly locale: NumberLocale;
+  readonly revision: number;
+}
+
 /** The workbook and the shown sheet that an edit applies to. */
 export interface EditTarget {
   readonly store: WorkbookDocumentStore;

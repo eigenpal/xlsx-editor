@@ -62,14 +62,11 @@ const isFormula = (text: string): boolean => text.startsWith('=');
 /** The live help of the formula edits of one editor. */
 export class FormulaDraft {
   readonly #edits: CellEditing;
-  readonly #menu = new FormulaMenu(() => this.#draw());
   readonly #outlines = new FormulaOutlines();
+  readonly #menu = new FormulaMenu(() => this.#draw(), this.#outlines);
   readonly #standIn = new FormulaStandIn();
   readonly #inspection: FormulaInspection;
-  readonly #ink = new FormulaInk((index) => {
-    this.#inkReference = index;
-    this.#draw();
-  });
+  readonly #ink = new FormulaInk(() => this.#draw());
   /** The mounted formula bar fields, each with the removal of its listeners. */
   readonly #bars = new Map<HTMLTextAreaElement, () => void>();
   #surface: {
@@ -134,8 +131,6 @@ export class FormulaDraft {
   readonly #references = new ShownReferences();
   /** The field did not show the text of now yet: the next paint looks once more. */
   #late = false;
-  /** The reference whose text is under the pointer: its outline is the strong one. */
-  #inkReference: number | null = null;
 
   constructor(edits: CellEditing) {
     this.#edits = edits;
@@ -323,6 +318,14 @@ export class FormulaDraft {
   /** Whether the next paint shows the picked cells, not the room that the text of the edit needs. */
   get pointing(): boolean {
     return this.dragging || this.#picked;
+  }
+
+  /** Opening a full message also closes the list or hint (`__tests__/strip-details.test.ts`). */
+  dismissHelp(): void {
+    if (!this.#menu.showsHint && this.#menu.active() === null) return;
+    const text = this.#field()?.value;
+    if (text) this.#choices.dismiss(text);
+    this.#refresh();
   }
 
   /** The field with the keyboard, also a read-only one, or null. */
@@ -725,6 +728,7 @@ export class FormulaDraft {
     if (e.key === 'Escape' && this.#drag) {
       take(e);
       this.#escaped = true;
+      this.#choices.dismiss(this.#drag.before.text);
       return this.#cancel();
     }
     if (e.shiftKey) return;
@@ -734,6 +738,17 @@ export class FormulaDraft {
     if (e.key === 'F4') {
       if (this.#toggle(field)) take(e);
       return;
+    }
+    if (e.key === 'Escape') {
+      if (at === null) {
+        const draft = this.#menu.showsHint && this.#draftIn(field);
+        // Escape on another sheet gives the user back the original cell.
+        if (!draft || this.#edits.visiting || this.#liveIn(draft)) return;
+      }
+      take(e);
+      this.#escaped = true;
+      this.#choices.dismiss(field.value);
+      return this.#refresh();
     }
     if (at === null || this.#usedTab) {
       if (e.key === 'Tab' && this.#rangeTab(field, e.repeat)) take(e);
@@ -752,11 +767,6 @@ export class FormulaDraft {
       take(e);
       this.#usedTab = e.key === 'Tab';
       this.#accept(at);
-    } else if (e.key === 'Escape') {
-      take(e);
-      this.#escaped = true;
-      this.#choices.dismiss(field.value);
-      this.#refresh();
     }
   }
 
@@ -772,13 +782,8 @@ export class FormulaDraft {
   #escapePick(field: HTMLTextAreaElement, e: KeyboardEvent, at: number | null): boolean {
     if (e.key !== 'Escape') return false;
     if (!this.#repeats.stop(field)) {
-      if (
-        e.repeat ||
-        at !== null ||
-        this.#edits.visiting ||
-        !this.#history.canRetract(field, this.#live)
-      )
-        return false;
+      if (e.repeat || at !== null || this.#edits.visiting) return false;
+      if (!this.#history.canRetract(field, this.#live)) return false;
       if (!completeParentheses(field.value.slice(1)) || !this.#stepHistory(field, 'undo'))
         return false;
     }
@@ -834,6 +839,7 @@ export class FormulaDraft {
 
   /** Reveal the cell after scrolling to a pick, so Enter commits instead of extending the edit. */
   #showPicked(field: HTMLTextAreaElement): void {
+    this.#ink.useCaret();
     const unseen = field === this.#edits.input && field.hasAttribute('data-offscreen');
     const draft = unseen && !this.#edits.visiting ? this.#draftIn(field) : null;
     const cell = this.#edits.target?.selection.active;
@@ -888,10 +894,10 @@ export class FormulaDraft {
     this.#edits.succeeded();
   }
 
-  /**
-   * Follow the draft, the caret, and the keyboard. A formula bar field with the keyboard marks and
-   * outlines the stored formula and opens no edit. With none, `FormulaInspection` marks it.
-   */
+  // ------------------------------------------------------------------ what shows
+
+  // The focused field marks the stored formula without opening an edit.
+  // With no focused field, FormulaInspection marks it.
   #refresh(): void {
     const surface = this.#surface;
     if (this.#writing || !surface) return;
@@ -957,7 +963,7 @@ export class FormulaDraft {
 
   /** The index of the reference with the strong outline, or null. */
   get #strong(): number | null {
-    return this.#drag?.edge?.index ?? this.#inkReference ?? this.#references.atCaret;
+    return this.#drag?.edge?.index ?? this.#ink.hovered ?? this.#references.atCaret;
   }
 
   /** Outline the references while the edit is open, on the grid that the user sees. */

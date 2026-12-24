@@ -75,6 +75,17 @@ export class FormulaHelpPane {
     return !!this.#given && !this.hidden && !this.#given.picking;
   }
 
+  /** The details share one grid cell, so its size accounts for every choice. */
+  get examplesFit(): boolean {
+    const body = this.#body;
+    return (
+      !!body &&
+      body.clientHeight > 0 &&
+      body.scrollHeight <= body.clientHeight &&
+      body.scrollWidth <= body.clientWidth
+    );
+  }
+
   /**
    * Show the help of `rows` rows before `end`, or with `rows` null the help of the signature.
    * Returns the note of the argument, or no text. The elements stay while the words are the same.
@@ -95,7 +106,7 @@ export class FormulaHelpPane {
       this.#key = key;
       this.#build(end, words, help, rows !== null, picking, nearby);
     }
-    return [help[0]?.note, nearby].filter(Boolean).join(' ');
+    return [help[0]?.note, nearby && help[0]?.use, nearby].filter(Boolean).join(' ');
   }
 
   #build(
@@ -116,6 +127,9 @@ export class FormulaHelpPane {
     const body = make('div', '');
     this.#details = help.map(({ about, example, use, note }, i) => {
       const detail = make('div', '-detail');
+      // A suggested argument names real cells (ECMA-376 Part 1, 18.17.2.3 and 18.17.2.4).
+      // Keep the count with the address. Only a commit writes x:f (CT_CellFormula, 18.3.1.40).
+      if (nearby && use) detail.setAttribute('data-range', '');
       detail.id = `${this.#id}-help-${i}`;
       if (note) detail.append(make('div', '-note', note));
       if (picking && !list) return detail;
@@ -161,6 +175,7 @@ export class FormulaHelpPane {
       insert.setAttribute('type', 'button');
       insert.tabIndex = -1;
       insert.setAttribute('aria-keyshortcuts', 'Tab');
+      if (help[0]?.use) insert.setAttribute('aria-label', nearby + ' · ' + help[0].use);
       this.#nearby = insert;
       foot.append(insert);
     }

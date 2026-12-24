@@ -41,11 +41,9 @@
 // - `undo` and `redo` restore part revisions that the caches still hold: no index build and no
 //   row measure. No row delta reaches the restored revision of a structural edit
 //   (`touchedDeltaMisses`), so they still read every row in the touched part check.
-// - `undo`, `redo`, `formulaUndo` and `formulaRedo` charge the entry that they move by its undo
-//   walk only (`inverseCharge` with `undoOnly`): the moved entry holds its undo charge. For
-//   `commands.formulas.500`, `undo` and `redo` read 1682 nodes and 11598 slots each, half of the
-//   23196 slots of `insertRows`, which charges both directions; `formulaUndo` reads 4 nodes and
-//   16 slots, and `formulaRedo` 1 node and 9 slots.
+// - `undo`, `redo`, `formulaUndo` and `formulaRedo` each follow the commit of the entry that they
+//   move, so they reuse the history charge of that commit (`historyChargeReuses`) and read no
+//   node and no slot for it. `insertRows` and `formulaInsert` charge both directions.
 // - The history charge skips key reads for one old child and one new child.
 //   It also skips them for up to eight pending old children with no new child.
 // - The three refused commands on the protected sheet do no store or cache work. The window
@@ -128,7 +126,6 @@ const GRID_500: CommandPins = {
     sortedKeysEntries: 0,
     formulaScanElements: 16,
     columnSetCells: 7,
-    historyChargeSlots: 13,
   },
   formulaRedo: {
     ...FORMULAS_500.formulaRedo,
@@ -145,7 +142,6 @@ const GRID_500: CommandPins = {
     sortedKeysEntries: 0,
     columnSetCells: 7,
     formulaScanElements: 16,
-    historyChargeSlots: 7,
   },
   textInsert: {
     ...FORMULAS_500.textInsert,
@@ -288,8 +284,6 @@ const GRID_500: CommandPins = {
     layoutSearchSteps: 155,
     layoutKeySteps: 116,
     layoutRuleChecks: 123,
-    historyChargeNodes: 962,
-    historyChargeSlots: 7998,
   },
   redo: {
     ...FORMULAS_500.redo,
@@ -298,8 +292,6 @@ const GRID_500: CommandPins = {
     layoutSearchSteps: 151,
     layoutKeySteps: 113,
     layoutRuleChecks: 113,
-    historyChargeNodes: 962,
-    historyChargeSlots: 7998,
   },
   deleteRows: {
     ...FORMULAS_500.deleteRows,
@@ -484,16 +476,12 @@ const FORMULAS_2000: CommandPins = {
     layoutSearchSteps: 194,
     touchedRowVisits: 6000,
     touchedChangedRows: 990,
-    historyChargeNodes: 6932,
-    historyChargeSlots: 47598,
   },
   redo: {
     ...FORMULAS_500.redo,
     layoutSearchSteps: 189,
     touchedRowVisits: 6000,
     touchedChangedRows: 990,
-    historyChargeNodes: 6932,
-    historyChargeSlots: 47598,
   },
   deleteRows: {
     ...FORMULAS_500.deleteRows,
@@ -592,7 +580,6 @@ const WRAP_500: CommandPins = {
     sortedKeysEntries: 0,
     rowsMeasured: 1,
     columnSetCells: 11,
-    historyChargeSlots: 19,
   },
   formulaRedo: {
     ...FORMULAS_500.formulaRedo,
@@ -611,7 +598,6 @@ const WRAP_500: CommandPins = {
     sortedKeysEntries: 0,
     rowsMeasured: 1,
     columnSetCells: 11,
-    historyChargeSlots: 11,
   },
   textInsert: {
     ...FORMULAS_500.textInsert,
@@ -742,8 +728,6 @@ const WRAP_500: CommandPins = {
     layoutSearchSteps: 179,
     layoutKeySteps: 144,
     layoutRuleChecks: 151,
-    historyChargeNodes: 1686,
-    historyChargeSlots: 11642,
   },
   redo: {
     ...FORMULAS_500.redo,
@@ -753,8 +737,6 @@ const WRAP_500: CommandPins = {
     layoutSearchSteps: 174,
     layoutKeySteps: 140,
     layoutRuleChecks: 140,
-    historyChargeNodes: 1686,
-    historyChargeSlots: 11642,
   },
   deleteRows: {
     ...FORMULAS_500.deleteRows,

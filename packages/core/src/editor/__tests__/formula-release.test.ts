@@ -19,6 +19,23 @@ import {
 afterEach(destroyEditors);
 
 for (const where of ['cell', 'bar'] as const)
+  test(`${where} Escape hides argument help and keeps the formula for a range pick`, async () => {
+    const m = await open(where, '=AVERAGE(');
+    const hint = () => m.doc.querySelector('.xlsx-formula-menu-signature');
+    expect(hint()?.textContent).toContain('AVERAGE');
+    const before = revision(m);
+    expect(key(m.field, 'Escape').defaultPrevented).toBe(true);
+    expect(hint()).toBeNull();
+    key(m.field, 'Escape', { repeat: true });
+    expect(draft(m)).toBe('=AVERAGE(');
+    expect(m.doc.activeElement).toBe(m.field);
+    click(m, 'B3');
+    expect(draft(m)).toBe('=AVERAGE(B3');
+    expect(hint()).not.toBeNull();
+    expect(revision(m)).toBe(before);
+  });
+
+for (const where of ['cell', 'bar'] as const)
   for (const typing of [true, false])
     describe('a released range in the ' + where + ', insert command ' + typing, () => {
       test('Escape removes one range from an open call, preserves the previous argument and allows redo', async () => {
@@ -71,6 +88,13 @@ for (const [label, body, after] of [
     release(m, 'C6');
     expect(draft(m)).toBe(body + 'C2:C6');
     type(m.field, after);
+    if (after === ',B1') {
+      // A later argument has its own hint. Dismissing it never takes back the range.
+      const hint = () => m.doc.querySelector('.xlsx-formula-menu[data-hint]');
+      expect(hint()).not.toBeNull();
+      key(m.field, 'Escape');
+      expect([hint(), draft(m), revision(m)]).toEqual([null, '=SUM(C2:C6,B1', before]);
+    }
     key(m.field, 'Escape');
     expect([m.editor.snapshot().editing, content(m, 'D1'), revision(m)]).toEqual([
       false,

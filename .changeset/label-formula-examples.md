@@ -3,4 +3,4 @@
 '@xlsx-editor.dev/i18n': patch
 ---
 
-The Example label in formula help distinguishes sample addresses from a suggested range on your sheet.
+Formula help labels examples and keeps the selected function in view when the window changes size.

@@ -19,8 +19,8 @@
 // - in a formula bar field, in a formula that the user started there or in the cell. The first key
 //   picks only at the place of the last change, so a caret that moves through the text goes on.
 // F2 gives the arrow keys back to the caret, and F2 again picks. F2 with a reference selected always
-// picks first. When it picks the cell that the reference already names, no text changes: no edit opens
-// and no undo step starts, but the next key moves the pick.
+// picks first. The first arrow moves from the selected cell, or the selected end of a range.
+// A whole range starts at its first cell as written.
 //
 // An edit of a stored formula starts with the caret. There, and after F2, the keys pick only at a
 // place that the user just typed up to, such as after a new operator, and at a pick. A place that a
@@ -50,7 +50,12 @@ import {
   type LiveReference,
   type PickedDrag,
 } from './formula-draft-history.ts';
-import { formulaReferences, pointFormula, waitsForReference } from './formula-point.ts';
+import {
+  formulaReferences,
+  pointFormula,
+  selectedCellAt,
+  waitsForReference,
+} from './formula-point.ts';
 import { pointDraft, toggleDraft } from './formula-repeats.ts';
 import { coverMerges, rangeOf, sameCell, selectCell, step, type Merges } from './selection.ts';
 import { dataEdge, hiddenLinesOf, sheetFacts } from './sheet-facts.ts';
@@ -483,7 +488,11 @@ export class FormulaArrows {
       const place: ReturnType<typeof waitsForReference> =
         this.#waits(draft) ?? (this.#replaces(draft) ? {} : null);
       if (!place) return null;
-      from = place.from ?? target.selection.active;
+      // A correction follows the selected reference. A new operand starts at the edited cell.
+      from =
+        place.from ??
+        selectedCellAt(draft.text, draft.start, draft.end, sheet, home) ??
+        target.selection.active;
     }
     const hidden = hiddenLinesOf(target.pkg, target.entry.partName);
     const part = jumps ? xmlPartOf(target.pkg, target.entry.partName) : undefined;

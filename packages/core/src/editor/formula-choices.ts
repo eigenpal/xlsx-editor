@@ -87,13 +87,13 @@ export const isWhole = (choice: FormulaChoice | undefined): boolean =>
 
 /**
  * Which rows the list offers while the user types. The user must have typed the text: a pick, a paste
- * and an undo offer none. Neither does a drag, or the text whose list Escape closed.
+ * and an undo offer none. A drag or a dismissed list also gives no suggestions.
  */
 export class OfferedChoices {
   readonly #names = new FormulaNames();
   /** The caret after text that the user typed, whose last name can be completed. -1: it moved. */
   #typed: number | null = null;
-  /** The text whose list Escape closed. */
+  /** The text for which the user closed the list or hint. */
   #dismissed: string | null = null;
   #rows: readonly FormulaChoice[] = [];
 
@@ -107,7 +107,12 @@ export class OfferedChoices {
     this.#typed = caret;
   }
 
-  /** Escape closed the list of `text`. */
+  /** The user closed the list or hint for the current text. */
+  get dismissed(): boolean {
+    return this.#dismissed !== null;
+  }
+
+  /** The user closed the list or hint for `text`. */
   dismiss(text: string): void {
     this.#dismissed = text;
   }

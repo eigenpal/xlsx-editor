@@ -217,8 +217,8 @@ describe('the committed register', () => {
   test('no entry is verified; the first set is partial; inert entries are prohibited', () => {
     const r = coverageReport(FUNCTION_REGISTER);
     expect(r.byStatus).toEqual({
-      planned: 256,
-      partial: 253,
+      planned: 32,
+      partial: 477,
       verified: 0,
       'input-required': 21,
       prohibited: 5,

@@ -7,6 +7,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // uses its own per-pass caps. A request cannot obtain more work by dividing
 // its inputs into scopes, replacing bindings or retrying a failed pass.
 import {
+  CalculationStopped,
   MAX_BUILD_CODE_UNITS,
   MAX_FORMULA_CELLS,
   MAX_GRAPH_REFERENCES,
@@ -17,19 +18,19 @@ import {
 // validation §Scale. Eight ordinary passes hold its 100,000 formula points.
 // Reference visits include insertion, overlap checks and point index walks.
 // The live worker has independent memory and process time ceilings.
-const PASSES = 8;
+export const GRAPH_PASSES = 8;
 export const GRAPH_LIMITS = Object.freeze({
-  formulas: PASSES * MAX_FORMULA_CELLS,
-  codeUnits: PASSES * MAX_BUILD_CODE_UNITS,
-  references: PASSES * MAX_GRAPH_REFERENCES,
-  visits: 8 * PASSES * MAX_RUN_STEPS,
+  formulas: GRAPH_PASSES * MAX_FORMULA_CELLS,
+  codeUnits: GRAPH_PASSES * MAX_BUILD_CODE_UNITS,
+  references: GRAPH_PASSES * MAX_GRAPH_REFERENCES,
+  visits: 8 * GRAPH_PASSES * MAX_RUN_STEPS,
 });
 export type GraphLimits = typeof GRAPH_LIMITS;
 export type GraphResource = keyof GraphLimits;
 export type GraphFailure =
   GraphResource | 'cancelled' | 'invalid-source' | 'precision-unverified' | 'unstable-reads';
 
-export class GraphStopped extends Error {
+export class GraphStopped extends CalculationStopped {
   constructor(readonly reason: GraphFailure) {
     super(reason);
   }

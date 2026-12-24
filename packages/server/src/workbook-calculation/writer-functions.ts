@@ -5,7 +5,9 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 */
 // Only the connected writer installs these handlers. The graph follows actual reads,
 // including resized targets for AVERAGEIF and SUMIF (ECMA-376 Part 1, 18.17.7.20 and
-// 18.17.7.307). Keep optional extensions out of this set until each has writer evidence.
+// 18.17.7.307). Each optional extension here has a test through the writer.
+import { entries as conditions } from '../formula-engine/families/extra-logic';
+import { entries as lookups } from '../formula-engine/families/extended-lookups';
 import { criteriaFunctions } from '../formula-engine/criteria/conditional';
 import { entries as additional } from '../formula-engine/families/additional-math';
 import { entries as engineering } from '../formula-engine/families/engineering';
@@ -14,9 +16,33 @@ import { entries as calendarFunctions } from '../formula-engine/families/calenda
 import { entries as dateExtensions, profileOf } from '../formula-engine/families/extra-dates';
 import { entries as text, type TextLocale } from '../formula-engine/families/text';
 import { entries as strings, type ArrayTextProfile } from '../formula-engine/families/extra-text';
+import { entries as bonds } from '../formula-engine/families/bonds';
+import { entries as assets } from '../formula-engine/families/asset-depreciation';
+import { entries as cashflows } from '../formula-engine/families/cashflows';
+import { entries as statistics } from '../formula-engine/families/regression';
+import { entries as discrete } from '../formula-engine/families/discrete';
+import { entries as normal } from '../formula-engine/families/normal';
+import { entries as distributions } from '../formula-engine/families/distributions';
+import { entries as orderStatistics } from '../formula-engine/families/order-statistics';
+import {
+  entries as counts,
+  profileOf as countProfile,
+} from '../formula-engine/families/extra-discrete';
+import { entries as fisher, profileOf as fisherProfile } from '../formula-engine/families/extra-f';
+import { entries as beta } from '../formula-engine/families/extra-beta';
+import { entries as gaussian } from '../formula-engine/families/extra-normal';
+import { entries as ranks } from '../formula-engine/families/extra-ranks';
+import { entries as tests } from '../formula-engine/families/extra-tests';
+import { entries as sampleStatistics } from '../formula-engine/families/extra-moments';
+import { entries as ordered } from '../formula-engine/families/array-order';
+import { entries as rearranged } from '../formula-engine/families/rearrange';
+import { entries as matrices } from '../formula-engine/families/matrix';
+import { entries as transposition } from '../formula-engine/families/transpose';
 import { entries as money } from '../formula-engine/families/thai-currency';
 import { entries as database } from '../formula-engine/families/database';
 import { listEntries } from '../formula-engine/families/reductions/lists';
+import { subtotalEntry } from '../formula-engine/families/reductions/subtotal';
+import { aggregateEntry } from '../formula-engine/families/aggregate/aggregate';
 import { positionEntries } from '../formula-engine/families/reductions/positions';
 import { entries as horizontal } from '../formula-engine/families/horizontal';
 import { entries as information } from '../formula-engine/families/information';
@@ -25,10 +51,8 @@ import type { FunctionEntry } from '../formula-engine/functions/table';
 import * as expensive from './expensive-calls';
 import { withAllowances } from './work-allowance';
 
-// Volatile functions need a sample tied to the calculation revision.
-const deterministic = new Map(arithmetic());
-deterministic.delete('RAND');
-deterministic.delete('RANDBETWEEN');
+import { RANDARRAY } from '../formula-engine/families/rearrange/randarray';
+
 const criteria = criteriaFunctions({ readsBeyondReference: true });
 // Decimal text inside a complex number needs an explicit convention.
 // ECMA-376 Part 1, 18.17.5.3 defines numeric tokens, not regional settings.
@@ -47,29 +71,67 @@ function writerFunctions(
 ): ReadonlyMap<string, FunctionEntry> {
   const dateSystem = date1904 ? '1904' : '1900';
   const calendar = { dateSystem, conformance: 'transitional' } as const;
-  const extra = dateExtensions({ calendar, profile: profileOf(['DAYS', 'ISOWEEKNUM']) });
+  const extra = dateExtensions({
+    calendar,
+    profile: profileOf(['DAYS', 'ISOWEEKNUM', 'PDURATION', 'RRI']),
+  });
   const locale = region.locale ? { locale: region.locale } : {};
   if (region.locale && region.decimal && region.decimal !== region.locale.decimal)
     throw new TypeError('Inconsistent decimal separator');
   const entries: ReadonlyMap<string, FunctionEntry> = new Map([
     ...calendarFunctions({ calendar }),
-    ['DAYS', extra.get('DAYS')!],
-    ['ISOWEEKNUM', extra.get('ISOWEEKNUM')!],
+    ...extra,
+    ...cashflows({ calendar }),
+    ...bonds({ calendar }),
+    ...assets({ calendar }),
     ...text({ dateSystem, ...locale }),
     ...strings({ ...locale, ...(region.arrayText ? { arrayText: region.arrayText } : {}) }),
     ...money(),
+    ...statistics(),
+    ...sampleStatistics(),
+    ...discrete(),
+    ...normal(),
+    ...distributions(),
+    ...orderStatistics(),
+    ...counts({
+      profile: countProfile([
+        'BINOM.DIST',
+        'BINOM.DIST.RANGE',
+        'BINOM.INV',
+        'HYPGEOM.DIST',
+        'NEGBINOM.DIST',
+        'POISSON.DIST',
+        'PERMUTATIONA',
+      ]),
+    }),
+    ...fisher({ profile: fisherProfile(['F.DIST', 'F.DIST.RT', 'F.INV', 'F.INV.RT', 'F.TEST']) }),
+    ...beta(),
+    ...gaussian(),
+    ...ranks(),
+    ...tests(),
+    ...matrices(),
+    ...ordered(),
+    ...rearranged(),
+    ...transposition(),
     ...additional(),
     ...engineering({
       extensions: true,
       decimalCoefficients: (region.locale?.decimal ?? region.decimal) === '.',
     }),
-    ...deterministic,
+    ...arithmetic(),
+    ['RANDARRAY', RANDARRAY],
     ...database(),
     ...listEntries(),
+    ['SUBTOTAL', subtotalEntry()],
+    ['AGGREGATE', aggregateEntry()],
     ...positionEntries(),
     ...horizontal(),
     ...information(),
     ...references(),
+    ...conditions(),
+    ...lookups(),
+    ['MAXIFS', criteria.get('MAXIFS')!],
+    ['MINIFS', criteria.get('MINIFS')!],
     ['AVERAGEIF', criteria.get('AVERAGEIF')!],
     ['AVERAGEIFS', criteria.get('AVERAGEIFS')!],
     ['COUNTIF', criteria.get('COUNTIF')!],

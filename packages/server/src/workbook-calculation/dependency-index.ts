@@ -110,6 +110,11 @@ export class DependencyIndex {
     this.#positions.visit(sheet, area, budget.step, accept);
   }
 
+  hasFormula(sheet: SheetId, area: CellArea, budget: GraphBudget): boolean {
+    this.#check();
+    return this.#positions.has(sheet, area, budget.step);
+  }
+
   /**
    * Only actual formula points in a reference are ordering dependencies. A possible read of a
    * refused call is none. It could close a cycle that no evaluation of the formulas has.

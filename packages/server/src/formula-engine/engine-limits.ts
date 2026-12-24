@@ -75,6 +75,9 @@ export function resolveEngineLimits(limits?: Partial<EngineLimits>): EngineLimit
   return Object.freeze(out);
 }
 
+/** A cancelled or exhausted workbook job must pass through input readers unchanged. */
+export class CalculationStopped extends Error {}
+
 /** Thrown inside the engine when a count would pass its cap; the build or the run returns `Limit`. */
 export class CapReached {
   constructor(readonly cap: EngineCap) {}

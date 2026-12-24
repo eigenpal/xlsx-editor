@@ -213,7 +213,7 @@ const LOGICAL_UNITS = 'TRUEFALSE';
  * before a literal `?`, `*`, or `~`. Null when the text has no wildcard and no tilde, so plain
  * equality applies. `tilde` for a `~` before any other unit, or at the end.
  */
-function compilePattern(text: string): Pattern | null | 'tilde' {
+export function compilePattern(text: string): Pattern | null | 'tilde' {
   const units: number[] = [];
   let special = false;
   let number = true;
@@ -245,7 +245,11 @@ function compilePattern(text: string): Pattern | null | 'tilde' {
  * Whether ASCII `text` matches `pattern`, without case. One pass with one remembered run: each
  * iteration counts one step, so the work is at most the product of the two lengths.
  */
-function matchesPattern(pattern: readonly number[], text: string, counter: RunCounter): boolean {
+export function matchesPattern(
+  pattern: readonly number[],
+  text: string,
+  counter: RunCounter
+): boolean {
   let p = 0;
   let t = 0;
   let run = -1;

@@ -70,7 +70,7 @@ The server calculates small formulas first. That includes totals over a range fr
 - Totals and lists: `AND`, `AVERAGE`, `COUNT`, `COUNTA`, `GCD`, `LCM`, `MAX`, `MIN`, `MULTINOMIAL`, `OR`, `SERIESSUM` and `SUM`.
 - All the functions in the **Conditions** group.
 
-A formula that needs more steps than the calculation has left gets no result. A formula that refers to it also gets no result. The other formulas keep theirs. The status strip shows that some formulas need too much work when the view contains a formula with no result. This notice is about the whole workbook. A result in the view can also be missing for another reason, such as [an unsupported function](#supported-functions). The saved copy keeps the stored value of each formula with no result and reports an incomplete calculation.
+Functions such as `SUMIFS` and `MEDIAN` can compare or sort many values. A formula that needs more steps than the calculation has left gets no result. A formula that refers to it also gets no result. The other formulas keep theirs. The status strip shows that some formulas need too much work when the view contains a formula with no result. This notice is about the whole workbook. A result in the view can also be missing for another reason, such as [an unsupported function](#supported-functions). The saved copy keeps the stored value of each formula with no result and reports an incomplete calculation.
 
 The following examples show the limit for a workbook with few other formulas.
 
@@ -146,8 +146,32 @@ A session calculates only the functions in this table. Some arguments leave a fo
 | Text parts and joins | `CONCAT`, `LEFTB`, `LENB`, `MIDB`, `REPT`, `RIGHTB`, `TEXTAFTER`, `TEXTBEFORE`, `TEXTJOIN`, `TEXTSPLIT` |
 | Characters and letter case | `ASC`, `CHAR`, `CLEAN`, `CODE`, `JIS`, `PROPER`, `UNICHAR`, `UNICODE` |
 | Numbers and text | `BAHTTEXT`, `FIXED`, `NUMBERVALUE`, `T`, `TEXT`, `USDOLLAR`, `VALUE`, `VALUETOTEXT` |
+| Spread and shape of samples | `AVEDEV`, `DEVSQ`, `KURT`, `SKEW`, `SKEW.P`, `STDEV`, `STDEV.P`, `STDEV.S`, `STDEVA`, `STDEVP`, `STDEVPA`, `VAR`, `VAR.P`, `VAR.S`, `VARA`, `VARP`, `VARPA` |
+| Means and standardized values | `FISHER`, `FISHERINV`, `GEOMEAN`, `HARMEAN`, `STANDARDIZE`, `TRIMMEAN` |
+| Paired samples and trends | `CORREL`, `COVAR`, `COVARIANCE.P`, `COVARIANCE.S`, `FORECAST`, `FORECAST.LINEAR`, `GROWTH`, `INTERCEPT`, `LINEST`, `LOGEST`, `PEARSON`, `RSQ`, `SLOPE`, `STEYX`, `TREND` |
+| Frequency and probability | `FREQUENCY`, `PERMUT`, `PROB` |
+| Matrices | `MDETERM`, `MINVERSE`, `MMULT`, `TRANSPOSE` |
+| Loans and savings | `CUMIPMT`, `CUMPRINC`, `EFFECT`, `FV`, `FVSCHEDULE`, `IPMT`, `ISPMT`, `NOMINAL`, `NPER`, `PDURATION`, `PMT`, `PPMT`, `PV`, `RATE`, `RRI` |
+| Cash flows | `IRR`, `MIRR`, `NPV`, `XIRR`, `XNPV` |
+| Depreciation | `AMORDEGRC`, `AMORLINC`, `DB`, `DDB`, `SLN`, `SYD`, `VDB` |
+| Securities | `ACCRINT`, `ACCRINTM`, `DISC`, `DURATION`, `INTRATE`, `MDURATION`, `ODDFPRICE`, `ODDFYIELD`, `ODDLPRICE`, `ODDLYIELD`, `PRICE`, `PRICEDISC`, `PRICEMAT`, `RECEIVED`, `TBILLEQ`, `TBILLPRICE`, `TBILLYIELD`, `YIELD`, `YIELDDISC`, `YIELDMAT` |
+| Coupon dates | `COUPDAYBS`, `COUPDAYS`, `COUPDAYSNC`, `COUPNCD`, `COUPNUM`, `COUPPCD` |
+| Fractional prices | `DOLLARDE`, `DOLLARFR` |
+| Order and rank | `LARGE`, `MEDIAN`, `MODE`, `MODE.MULT`, `MODE.SNGL`, `PERCENTILE`, `PERCENTILE.EXC`, `PERCENTILE.INC`, `PERCENTRANK`, `PERCENTRANK.EXC`, `PERCENTRANK.INC`, `QUARTILE`, `QUARTILE.EXC`, `QUARTILE.INC`, `RANK`, `RANK.AVG`, `RANK.EQ`, `SMALL` |
+| Values that include text and logical cells | `AVERAGEA`, `COUNTBLANK`, `MAXA`, `MINA` |
+| Normal and lognormal distributions | `CONFIDENCE`, `CONFIDENCE.NORM`, `GAUSS`, `LOGINV`, `LOGNORM.DIST`, `LOGNORM.INV`, `LOGNORMDIST`, `NORM.DIST`, `NORM.INV`, `NORM.S.DIST`, `NORM.S.INV`, `NORMDIST`, `NORMINV`, `NORMSDIST`, `NORMSINV`, `PHI` |
+| Student, F and chi-squared distributions | `CHIDIST`, `CHIINV`, `CHISQ.DIST`, `CHISQ.DIST.RT`, `CHISQ.INV`, `CHISQ.INV.RT`, `CONFIDENCE.T`, `F.DIST`, `F.DIST.RT`, `F.INV`, `F.INV.RT`, `FDIST`, `FINV`, `T.DIST`, `T.DIST.2T`, `T.DIST.RT`, `T.INV`, `T.INV.2T`, `TDIST`, `TINV` |
+| Other continuous distributions | `BETA.DIST`, `BETA.INV`, `BETADIST`, `BETAINV`, `EXPON.DIST`, `EXPONDIST`, `GAMMA`, `GAMMA.DIST`, `GAMMA.INV`, `GAMMADIST`, `GAMMAINV`, `GAMMALN`, `GAMMALN.PRECISE`, `WEIBULL`, `WEIBULL.DIST` |
+| Discrete distributions | `BINOM.DIST`, `BINOM.DIST.RANGE`, `BINOM.INV`, `BINOMDIST`, `CRITBINOM`, `HYPGEOM.DIST`, `HYPGEOMDIST`, `NEGBINOM.DIST`, `NEGBINOMDIST`, `PERMUTATIONA`, `POISSON`, `POISSON.DIST` |
+| Statistical tests | `CHISQ.TEST`, `CHITEST`, `F.TEST`, `FTEST`, `T.TEST`, `TTEST`, `Z.TEST`, `ZTEST` |
+| Lookup in any order | `XLOOKUP`, `XMATCH` |
+| Conditions and choices | `IFNA`, `IFS`, `MAXIFS`, `MINIFS`, `SWITCH`, `XOR` |
+| Totals of visible rows | `AGGREGATE`, `SUBTOTAL` |
+| Random values | `RAND`, `RANDARRAY`, `RANDBETWEEN` |
+| Array values | `FILTER`, `MUNIT`, `SEQUENCE`, `SORT`, `SORTBY`, `UNIQUE` |
+| Array shape | `CHOOSECOLS`, `CHOOSEROWS`, `DROP`, `EXPAND`, `HSTACK`, `TAKE`, `TOCOL`, `TOROW`, `TRIMRANGE`, `VSTACK`, `WRAPCOLS`, `WRAPROWS` |
 
-Other functions, such as `MAXIFS`, `MINIFS`, `RAND`, `RANDBETWEEN` and `XLOOKUP`, stay unresolved.
+Other functions, such as `CALL`, `HYPERLINK`, `RTD` and `WEBSERVICE`, stay unresolved.
 
 ### Write a condition
 
@@ -310,6 +334,145 @@ A session has no setting for regional conventions. These limits follow from that
 - `CONCAT` and `TEXTJOIN` stay unresolved for decimal numbers and logical values. Convert a decimal number with `FIXED` first.
 
 `SEARCH`, `PROPER`, `LENB` and `FINDB` stay unresolved for text outside ASCII. `FIND` accepts that text and distinguishes letter case. `TEXTSPLIT` can return several values, so pass its result to a function such as `INDEX`.
+
+### Fit a line to paired values
+
+Put the known results in one range and the known inputs in another. Give both ranges the same size.
+
+| | A | B |
+| --- | --- | --- |
+| 1 | Month | Sales |
+| 2 | 1 | 10 |
+| 3 | 2 | 20 |
+| 4 | 3 | 30 |
+| 5 | 4 | 45 |
+
+| Formula | Result |
+| --- | --- |
+| `=SLOPE(B2:B5,A2:A5)` | `11.5` |
+| `=INTERCEPT(B2:B5,A2:A5)` | `-2.5` |
+| `=FORECAST(5,B2:B5,A2:A5)` | `55` |
+| `=INDEX(LINEST(B2:B5,A2:A5),1,2)` | `-2.5` |
+
+`LINEST`, `LOGEST`, `TREND` and `GROWTH` accept one input variable. In a single cell, these functions and `FREQUENCY` give their first value. Use `INDEX` to read another value.
+
+A pair with only one number stays unresolved in functions such as `CORREL`. A pair with two empty cells is ignored.
+
+### Calculate with matrices
+
+`MMULT`, `MINVERSE` and `TRANSPOSE` stay unresolved when they are the whole formula in one cell. Pass the matrix to `INDEX` or `SUM`. For example, `=INDEX(MMULT(A2:B3,A4:B5),1,1)` returns the first value of the product.
+
+`SUM(MMULT(A2:A513,B1:SS1))` totals 512 quantities at 512 prices.
+For large products of two ranges, the server can calculate just the total or one item.
+Use positive row and column numbers in `INDEX`, such as `INDEX(MMULT(A2:A513,B1:SS1),512,512)`.
+This calculation checks both ranges and needs whole numbers that give exact sums and products.
+For example, use prices in cents and divide the result by 100.
+The usual calculation limits still apply.
+
+Every cell of a matrix must hold a number. `MINVERSE` stays unresolved for a matrix that has no inverse. `MDETERM` returns `#VALUE!` when the rows and columns differ in number.
+
+A blank cell in the input to `TRANSPOSE` leaves the result unresolved. Check the source data before you calculate sample statistics.
+
+- `STDEV`, `STDEVP`, `VAR` and `VARP` ignore errors in ranges. Their `.S` and `.P` forms leave the result unresolved for these errors.
+- `STDEVA`, `STDEVPA`, `VARA` and `VARPA` leave a range with text unresolved.
+- For `LOGEST`, use positive results. For correlation, use two sets of equal size with variation in each set.
+- For `TRIMMEAN` or `PERMUT`, use `ROUND` to give a calculated percentage or count a clear precision.
+
+A matrix close to singular can have a very large inverse. A line close to an exact fit can give a very large F statistic. For an exact fit, the statistics from `LINEST` stay unresolved.
+
+### Calculate payments and returns
+
+Use the same period for the rate and the number of payments. Money that you pay and money that you receive have opposite signs.
+
+| Formula | Result |
+| --- | --- |
+| `=ROUND(PMT(0.05/12,60,-20000),2)` | `377.42`, the monthly payment on a loan of 20,000 over 60 months |
+| `=ROUND(FV(0.05,10,-100),2)` | `1257.79`, the value of 10 yearly deposits of 100 |
+| `=SLN(10000,1000,5)` | `1800`, the yearly depreciation |
+
+These functions return numbers without a currency format. Apply a number format to the cell.
+
+Show enough decimal places when you compare two rates. For example, a nominal annual rate of `7.5%` gives a monthly rate of `0.625%`. A return calculated from the payments can fall just below that value. With two decimal places, the rates can appear as `0.63%` and `0.62%`. Use `0.000%` to see both rates to three decimal places.
+
+- For the payment type use `0` for the end of a period or `1` for the start. Other values stay unresolved.
+- `IRR` and `XIRR` need cash flows that change sign exactly once. Other cash flows stay unresolved.
+- For two periods, `IRR` can calculate the return directly. For example, `=IRR({-100,10,110})` gives 10%.
+- `VDB` can stay unresolved when it must switch to straight-line depreciation. Use `TRUE` as the last argument to prevent the switch. Partial periods stay unresolved.
+
+For `NPV`, a blank or text cell in a reference does not count as a period. Enter zero to keep the period. For `XIRR` and `XNPV`, give one numeric date for each amount. The first date must be the earliest. A blank, a whole column or unequal counts leave the formula unresolved. Use a positive rate for `XNPV`.
+
+`IRR` and `XIRR` share a limit of 90,000 search steps per calculation. A formula that needs more steps stays unresolved. For `DOLLARDE` and `DOLLARFR`, a denominator such as 10 or 100 stays unresolved.
+
+### Calculate bond prices and yields
+
+Use `DATE` for each security date. A date in text stays unresolved. For example, enter `=ROUND(PRICE(DATE(2024,1,15),DATE(2034,1,15),0.05,0.06,100,2),4)`. The result is `92.5613` for each 100 of face value.
+
+The coupon frequency must be `1`, `2` or `4`. `TBILLEQ` stays unresolved for a term longer than 182 days. A yield or rate that needs an iterative search can stay unresolved when the search finds no definite result.
+
+When one coupon remains, `YIELD` uses simple interest and `PRICE` compounds interest. Passing a price back to `YIELD` can give a different rate. A price above the sum of future payments can give a negative yield. `ODDFPRICE` and `ODDFYIELD` support a short first period.
+
+### Rank and summarize values
+
+In this example, `A1:A4` holds `10`, `20`, `20` and `30`.
+
+| Formula | Result |
+| --- | --- |
+| `=RANK(A2,A1:A4)` | `2` |
+| `=RANK.AVG(A2,A1:A4)` | `2.5` |
+| `=PERCENTILE.INC(A1:A4,0.25)` | `17.5` |
+| `=PERCENTILE.EXC(A1:A4,0.25)` | `12.5` |
+
+`RANK`, `RANK.AVG` and `RANK.EQ` need a cell range for the list. `COUNTBLANK` needs one range. `MODE.MULT` can return several values, so pass its result to a function such as `INDEX`. An array in the second argument of `LARGE` or `SMALL` stays unresolved. Use one formula for each position.
+
+### Choose a distribution function
+
+Read the cumulative argument before you compare results. For example, `=ROUND(NORM.DIST(42,40,1.5,TRUE),4)` returns the cumulative probability `0.9088`. Use `FALSE` for the density.
+
+Older names, such as `NORMDIST` and `TINV`, remain available. Older and newer names can treat an invalid argument differently. For example, `=NORMSINV(0)` returns `#NUM!`, and `=NORM.S.INV(0)` stays unresolved.
+
+Read the number of tails in the function name. `T.INV` uses the left tail, and `TINV` uses two tails. `T.TEST` with paired samples needs two samples of the same size.
+
+### Find a value in any order
+
+In the next examples, the cells hold these values.
+
+| | A | B | C |
+| --- | --- | --- | --- |
+| 1 | Tea | 3 | TRUE |
+| 2 | Milk | 1 | FALSE |
+| 3 | Tea | 2 | TRUE |
+| 4 | Jam | 5 | FALSE |
+
+| Formula | Result |
+| --- | --- |
+| `=XLOOKUP("Milk",A1:A4,B1:B4)` | `1` |
+| `=XLOOKUP("Cake",A1:A4,B1:B4,0)` | `0`, the fallback for a missing key |
+| `=XLOOKUP("Tea",A1:A4,B1:B4,0,0,-1)` | `2`, the last match |
+| `=MAXIFS(B1:B4,A1:A4,"Tea")` | `3` |
+
+Without a fallback, a missing key gives `#N/A`. Keys that contain text outside ASCII can stay unresolved. `MAXIFS` and `MINIFS` return `0` when no cell matches. They follow the limits in [Write a condition](#write-a-condition).
+
+### Use an array inside a formula
+
+A session writes one result to each formula cell. It does not fill the adjacent cells. An array function that is the whole formula stays unresolved, even for one item. Pass its result to a function that reads several values.
+
+| Formula | Result |
+| --- | --- |
+| `=SUM(FILTER(B1:B4,C1:C4))` | `5` |
+| `=INDEX(SORT(B1:B4),1)` | `1` |
+| `=COUNTA(UNIQUE(A1:A4))` | `3` |
+
+For `FILTER`, put the comparison in a helper column. In the example, `C1` can hold `=A1="Tea"`. A comparison written inside `FILTER` stays unresolved. Give `FILTER` a third argument for the case with no match. Empty cells in the keys of `UNIQUE` or `SORT` leave the formula unresolved.
+
+### Total the visible rows
+
+`=SUBTOTAL(9,B1:B4)` includes rows that a user hid. `=SUBTOTAL(109,B1:B4)` omits them. Both omit rows that a filter hides. Both also omit cells that hold another `SUBTOTAL`. If the writer can't verify the result of a filter, the total stays unresolved.
+
+The first argument of `AGGREGATE` selects the calculation, from 1 to 19. The second argument selects which cells to ignore, from 0 to 7. For example, `=AGGREGATE(9,6,B1:B4)` adds the values and ignores errors.
+
+### Use random values
+
+`RAND`, `RANDBETWEEN` and `RANDARRAY` get new values in each calculation. The values stay the same between calculations. `RANDBETWEEN` needs whole numbers for both limits. It returns `#NUM!` when the lower limit is greater than the upper limit.
 
 ## Try a local session
 

@@ -15,9 +15,10 @@ import { memorySource, type MemoryCell } from '../../../__tests__/memory-source'
 import { listEntries } from '../lists';
 import { positionEntries } from '../positions';
 
-const entries = new Map([...listEntries(), ...positionEntries()]);
+import { subtotalEntry, type SubtotalCells } from '../subtotal';
 
 export interface EvalOptions {
+  readonly subtotalCells?: SubtotalCells;
   readonly limits?: Partial<EngineLimits>;
   /** The formula cell, 0-based. S!H2 by default. */
   readonly at?: { readonly row: number; readonly col: number };
@@ -41,7 +42,11 @@ export function run(
     ...at,
     counter,
     references,
-    functions: entries,
+    functions: new Map([
+      ...listEntries(),
+      ...positionEntries(),
+      ['SUBTOTAL', subtotalEntry(options.subtotalCells)],
+    ]),
   });
   return { value: show(result), steps: counter.steps, text: counter.textUnits };
 }

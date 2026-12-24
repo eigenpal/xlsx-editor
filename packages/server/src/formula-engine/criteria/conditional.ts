@@ -44,8 +44,8 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // - AVERAGEIF and AVERAGEIFS of no numbers are #DIV/0!. 18.17.7.20 and 18.17.7.21 leave the value
 //   unspecified, so the engine gives the mean of no numbers that AVERAGE gives: a division by the
 //   count 0 (18.17.3; `AverageIferrorValue` in `fixtures/calculated.json`).
-// - MAXIFS and MINIFS have no subclause and no committed case. Each match uses every reading,
-//   and no selected number is open.
+// - MAXIFS and MINIFS use the extension rules. With no selected number they return zero.
+//   The connected writer tests cover both empty selections and numeric extremes.
 // - An open case gives `function-not-calculated` with the function name, as the closed list of
 //   design D7 holds no reason for a partial mode.
 import {
@@ -93,8 +93,7 @@ export type CallGap =
   | 'range-shape'
   | 'target-shape'
   | 'resized-target'
-  | 'target-value'
-  | 'no-match';
+  | 'target-value';
 
 /** How the arguments of one function are laid out. */
 type Layout = 'pair' | 'pairs' | 'tail' | 'head';
@@ -615,9 +614,9 @@ class Call {
       case 'average':
         return { value: mean.count === 0 ? errorValue('#DIV/0!') : numberResult(mean.value()) };
       case 'max':
-        return { value: mean.count === 0 ? openCall('no-match') : numberResult(most) };
+        return { value: numberResult(mean.count === 0 ? 0 : most) };
       case 'min':
-        return { value: mean.count === 0 ? openCall('no-match') : numberResult(least) };
+        return { value: numberResult(mean.count === 0 ? 0 : least) };
       case 'count':
         return { value: numberResult(mean.count) };
     }

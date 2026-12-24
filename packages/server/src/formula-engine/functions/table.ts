@@ -41,6 +41,14 @@ export type FunctionArg = StackValue | null;
 
 /** What a function reads besides its arguments. */
 export interface FunctionContext {
+  /** Only a direct consumer can request part of an array. Positions start at one. */
+  readonly arrayUse?:
+    | { readonly kind: 'sum' }
+    | { readonly kind: 'item'; readonly row: number; readonly col: number }
+    | undefined;
+  /** One draw at this call site. Only a seeded host run supplies it. */
+  readonly sample?: ((offset: number) => number) | undefined;
+  readonly rowFacts?: import('../families/aggregate/profile').AggregateProfile | undefined;
   readonly references?: ReferenceReader;
   readonly position?: import('../source').CellRef;
   /** The step count and the text count of the run. */
@@ -72,6 +80,10 @@ export interface FunctionCall {
 
 /** One entry of the function table (design D5). */
 export interface FunctionEntry {
+  /** How this entry can read a single array argument. Replacements must opt in. */
+  readonly arrayInput?: 'sum' | 'item';
+  /** This entry can reduce a result for a direct, known consumer. */
+  readonly canProject?: true;
   /** The fewest and the most arguments. A call outside them is not calculated. */
   readonly min: number;
   readonly max: number;

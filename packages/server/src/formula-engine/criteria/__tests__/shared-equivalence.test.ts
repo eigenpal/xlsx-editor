@@ -120,8 +120,7 @@ function direct(
   }
   const sum = selected.reduce((a, b) => a + b, 0);
   if (spec.reduce === 'sum') return String(sum);
-  if (selected.length === 0)
-    return spec.reduce === 'average' ? '#DIV/0!' : `function-not-calculated ${name}`;
+  if (selected.length === 0) return spec.reduce === 'average' ? '#DIV/0!' : '0';
   if (spec.reduce === 'average') return String(sum / selected.length);
   return String(spec.reduce === 'max' ? Math.max(...selected) : Math.min(...selected));
 }

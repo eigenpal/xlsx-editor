@@ -79,12 +79,156 @@ export const CONNECTION_FEATURES: readonly SupportFeature[] = [
     },
   },
   {
+    id: 'editing.connected-samples',
+    name: 'Sample statistics and linear trends in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates spread, shape, correlation, frequency and linear or exponential trends on the server. Trend functions accept one input variable. A single cell receives the first value of a longer result. A pair with only one number stays unresolved.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [
+        `${CALCULATION}/writer-moments.test.ts`,
+        `${CALCULATION}/writer-regression.test.ts`,
+        `${CALCULATION}/writer-statistics.test.ts`,
+        `${CALCULATION}/writer-sample-limits.test.ts`,
+      ],
+    },
+  },
+  {
+    id: 'editing.connected-matrices',
+    name: 'Matrix calculations in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates `MDETERM`, `MINVERSE`, `MMULT` and `TRANSPOSE` on the server. A matrix result needs a function that reads it, such as `INDEX` or `SUM`. For large products of two whole-number ranges, `MMULT` can give an exact total or one item at fixed coordinates. The session does not write a matrix to several cells. An empty cell or text in a numeric matrix, or a matrix with no inverse, stays unresolved.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [
+        `${CALCULATION}/writer-matrix.test.ts`,
+        `${ENGINE}/families/matrix/__tests__/one-result.test.ts`,
+        `${ENGINE}/families/transpose/__tests__/connected.test.ts`,
+      ],
+    },
+  },
+  {
+    id: 'editing.connected-finance',
+    name: 'Loans, cash flows and depreciation in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates payments, interest, returns, net present values and depreciation on the server. `IRR` and `XIRR` need cash flows that change sign exactly once. `VDB` with partial periods stays unresolved. A result has no currency format.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [
+        `${CALCULATION}/writer-cash.test.ts`,
+        `${CALCULATION}/writer-cash-limits.test.ts`,
+        `${CALCULATION}/writer-payments.test.ts`,
+        `${CALCULATION}/writer-loan-schedule.test.ts`,
+        `${CALCULATION}/writer-assets.test.ts`,
+      ],
+    },
+  },
+  {
+    id: 'editing.connected-securities',
+    name: 'Security prices, yields and coupon dates in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates prices, yields, accrued interest, durations and coupon dates on the server. Security dates must be numbers, such as a `DATE` result. A date in text stays unresolved. A yield stays unresolved when the search finds no definite result.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [
+        `${CALCULATION}/writer-securities.test.ts`,
+        `${CALCULATION}/writer-bonds.test.ts`,
+        `${CALCULATION}/writer-bond-dates.test.ts`,
+        `${CALCULATION}/writer-bond-yield.test.ts`,
+      ],
+    },
+  },
+  {
+    id: 'editing.connected-ranks',
+    name: 'Ranks, percentiles and modes in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates ranks, percentiles, quartiles, medians and modes on the server. Rank functions need a cell range for the list. An array of positions in `LARGE` or `SMALL` stays unresolved. `MODE.MULT` needs a function that reads several values.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [
+        `${CALCULATION}/writer-order.test.ts`,
+        `${CALCULATION}/writer-sample-boundaries.test.ts`,
+        `${CALCULATION}/writer-sample-legacy.test.ts`,
+      ],
+    },
+  },
+  {
+    id: 'editing.connected-distributions',
+    name: 'Probability distributions and tests in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates continuous and discrete distributions, their inverses and statistical tests on the server. Older and newer function names are both available. Some invalid arguments give an error value with an older name and stay unresolved with the newer name.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [
+        `${CALCULATION}/writer-discrete.test.ts`,
+        `${CALCULATION}/writer-inverses.test.ts`,
+        `${CALCULATION}/writer-normal.test.ts`,
+        `${CALCULATION}/writer-sample-extensions.test.ts`,
+        `${CALCULATION}/writer-sample-legacy.test.ts`,
+      ],
+    },
+  },
+  {
+    id: 'editing.connected-arrays',
+    name: 'Array lookups, filters and sorts in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates `XLOOKUP`, `XMATCH` and functions that filter, sort or reshape arrays on the server. An array result needs a function that reads it, such as `SUM` or `INDEX`. The session does not fill adjacent cells. `MAXIFS`, `MINIFS`, `IFS` and `SWITCH` return one value.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [
+        `${CALCULATION}/writer-array-history.test.ts`,
+        `${CALCULATION}/writer-array-modes.test.ts`,
+        `${CALCULATION}/writer-array-positions.test.ts`,
+        `${CALCULATION}/writer-selection-history.test.ts`,
+        `${CALCULATION}/writer-selection-modes.test.ts`,
+      ],
+    },
+  },
+  {
+    id: 'editing.connected-visible-totals',
+    name: 'Totals of visible rows in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates `SUBTOTAL` and `AGGREGATE` on the server. The first argument of `SUBTOTAL` selects whether manually hidden rows count. Rows that a filter hides never count in `SUBTOTAL`. If the writer cannot verify a filter result, the total stays unresolved.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [`${CALCULATION}/writer-totals.test.ts`, `${CALCULATION}/writer-visibility.test.ts`],
+    },
+  },
+  {
+    id: 'editing.connected-random',
+    name: 'Random values in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates `RAND`, `RANDBETWEEN` and `RANDARRAY` on the server. The values change only in a new calculation. A block of several values needs a function that reads it. A fractional limit in `RANDBETWEEN` stays unresolved.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [`${CALCULATION}/writer-random.test.ts`],
+    },
+  },
+  {
     id: 'editing.connected-conditions',
     name: 'Conditional counts, sums and averages',
     category: 'editing',
     status: 'partial',
     notes:
-      'An explicit calculation evaluates `AVERAGEIF`, `AVERAGEIFS`, `COUNTIF`, `COUNTIFS`, `SUMIF` and `SUMIFS` on the server. Conditions can use whole numbers, text, wildcards and logical values. A comparison with a decimal in text, or a text with a digit and no wildcard, stays unresolved. A condition also stays unresolved when the precision of a calculated decimal can change the result. A text condition over text outside ASCII stays unresolved. So does a number condition over text with a digit. A selected text in the range to add also leaves the result unresolved. `COUNTIF`, `SUMIF` and `SUMIFS` stay unresolved when an empty cell can change the result. `COUNTIFS` and `AVERAGEIFS` treat an empty cell as 0. A formula over the calculation limit of 200,000 steps gets no result and has a separate notice. Another explicit calculation tries it again with the same limit. A formula that changes without an edit can then have no result in that calculation. Conditional functions share the reads of ranges with the same columns and first row. `MAXIFS` and `MINIFS` are not calculated.',
+      'An explicit calculation evaluates `AVERAGEIF`, `AVERAGEIFS`, `COUNTIF`, `COUNTIFS`, `SUMIF` and `SUMIFS` on the server. Conditions can use whole numbers, text, wildcards and logical values. A comparison with a decimal in text, or a text with a digit and no wildcard, stays unresolved. A condition also stays unresolved when the precision of a calculated decimal can change the result. A text condition over text outside ASCII stays unresolved. So does a number condition over text with a digit. A selected text in the range to add also leaves the result unresolved. `COUNTIF`, `SUMIF` and `SUMIFS` stay unresolved when an empty cell can change the result. `COUNTIFS` and `AVERAGEIFS` treat an empty cell as 0. A formula over the calculation limit of 200,000 steps gets no result and has a separate notice. Another explicit calculation tries it again with the same limit. A formula that changes without an edit can then have no result in that calculation. Conditional functions share the reads of ranges with the same columns and first row. See `editing.connected-arrays` for `MAXIFS` and `MINIFS`.',
     docsLink: '/docs/connected-editing',
     evidence: {
       tests: [
@@ -106,7 +250,7 @@ export const CONNECTION_FEATURES: readonly SupportFeature[] = [
     category: 'editing',
     status: 'partial',
     notes:
-      'An explicit calculation evaluates `ADDRESS`, `AREAS`, `CHOOSE`, `COLUMN`, `COLUMNS`, `HLOOKUP`, `LOOKUP`, `ROW` and `ROWS` on the server. An approximate match needs sorted keys of one type. Other keys stay unresolved. `HLOOKUP` and `LOOKUP` stay unresolved when the precision of a calculated decimal can change the key that they select. `ADDRESS`, `CHOOSE` and `HLOOKUP` stay unresolved when the precision of a position does not decide its integer part. `INDEX`, `MATCH`, `OFFSET` and `VLOOKUP` use the stored number without these checks. `ADDRESS` needs a sheet name that is not empty, or no sheet name. `LOOKUP` formulas with the same range of sorted keys read it once. A lookup over the calculation limit of 200,000 steps gets no result, and another explicit calculation tries it again. `XLOOKUP` and `XMATCH` are not calculated.',
+      'An explicit calculation evaluates `ADDRESS`, `AREAS`, `CHOOSE`, `COLUMN`, `COLUMNS`, `HLOOKUP`, `LOOKUP`, `ROW` and `ROWS` on the server. An approximate match needs sorted keys of one type. Other keys stay unresolved. `HLOOKUP` and `LOOKUP` stay unresolved when the precision of a calculated decimal can change the key that they select. `ADDRESS`, `CHOOSE` and `HLOOKUP` stay unresolved when the precision of a position does not decide its integer part. `INDEX`, `MATCH`, `OFFSET` and `VLOOKUP` use the stored number without these checks. `ADDRESS` needs a sheet name that is not empty, or no sheet name. `LOOKUP` formulas with the same range of sorted keys read it once. A lookup over the calculation limit of 200,000 steps gets no result, and another explicit calculation tries it again. See `editing.connected-arrays` for `XLOOKUP` and `XMATCH`.',
     docsLink: '/docs/connected-editing',
     evidence: {
       tests: [
@@ -140,7 +284,7 @@ export const CONNECTION_FEATURES: readonly SupportFeature[] = [
     category: 'editing',
     status: 'partial',
     notes:
-      'An explicit calculation evaluates 45 functions for rounding, division, powers, logarithms and trigonometry on the server. A number outside the domain of a function gives an error value. A rounding, a division or a truncation stays unresolved when the precision of the number does not decide one result. `GCD`, `LCM` and `MULTINOMIAL` need at least one number. `ROMAN` leaves some numbers unresolved in forms 1, 2 and 3. `RAND` and `RANDBETWEEN` are not calculated.',
+      'An explicit calculation evaluates 45 functions for rounding, division, powers, logarithms and trigonometry on the server. A number outside the domain of a function gives an error value. A rounding, a division or a truncation stays unresolved when the precision of the number does not decide one result. `GCD`, `LCM` and `MULTINOMIAL` need at least one number. `ROMAN` leaves some numbers unresolved in forms 1, 2 and 3. See `editing.connected-random` for `RAND` and `RANDBETWEEN`.',
     docsLink: '/docs/connected-editing',
     evidence: {
       tests: [

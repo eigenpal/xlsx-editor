@@ -69,7 +69,11 @@ export function callEntry(
   if (INERT.has(node.name)) return unsupported('function-not-calculated', subjectText(node.name));
   if (DYNAMIC_RANGE.has(node.name) && !connected?.has(node.name))
     return unsupported('outside-subset', 'dynamic-range');
-  const entry = connected?.get(node.name) ?? FUNCTIONS.get(node.name);
+  // The stored SORT and FILTER spellings share their connected handler and evidence.
+  // Retain the prefix in the parsed and saved formula. No other call loses a prefix here.
+  const name =
+    node.name === '_XLWS.SORT' ? 'SORT' : node.name === '_XLWS.FILTER' ? 'FILTER' : node.name;
+  const entry = connected?.get(name) ?? FUNCTIONS.get(node.name);
   const count = node.args.length;
   const empty = node.omitted >= 0 && !(entry?.empty !== undefined && node.omitted >= entry.empty);
   if (!entry || count < entry.min || count > entry.max || empty)

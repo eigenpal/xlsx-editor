@@ -44,12 +44,17 @@ function geometry({ name, col, row }: { name: string; col: number; row: number }
   const header = document.querySelector('.answer')?.getBoundingClientRect();
   const status = document.querySelector('#status')?.getBoundingClientRect();
   const end = document.querySelector('#end')?.getBoundingClientRect();
+  const notice = document.querySelector('.xlsx-status-strip')?.getBoundingClientRect();
+  const footer = document.querySelector('.xlsx-footer')?.getBoundingClientRect();
+  if (!notice?.height || !footer?.height) return null;
   if (!scroller || !origin || !status?.width || !box?.width || !header?.width || !end?.width)
     return null;
   const dx = box.x - origin.x + scroller.scrollLeft - col * box.width;
   const dy = box.y - origin.y + scroller.scrollTop - row * box.height;
   if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) return null;
   return {
+    belowGrid:
+      scroller.getBoundingClientRect().bottom <= notice.top + 1 && notice.bottom <= footer.top + 1,
     status: status.toJSON() as Rect,
     box: box.toJSON() as Rect,
     header: header.toJSON() as Rect,
@@ -57,8 +62,8 @@ function geometry({ name, col, row }: { name: string; col: number; row: number }
   };
 }
 
-// The grid moves when the notice appears, and D4 moves by another row when the view returns
-// from the distant cell.
+// D4 moves by one row when the view returns from the distant cell. The status strip keeps
+// its space between the grid and the footer in every frame that we check.
 async function regions(session: Session, active: Active, step: Step) {
   const [col, row] = places[active];
   const handle = await session.page
@@ -69,6 +74,7 @@ async function regions(session: Session, active: Active, step: Step) {
   const bounds = await handle.jsonValue();
   await handle.dispose();
   assert(bounds, 'missing frame geometry');
+  assert(bounds.belowGrid, 'expected the status strip between the grid and footer at ' + step);
   const { box, header, end } = bounds;
   const { x, y, width, height } = box;
   const rect = round({

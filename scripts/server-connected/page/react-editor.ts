@@ -21,8 +21,8 @@ export function mount(root: HTMLElement, onReady: (editor: XlsxEditorInstance) =
             'div',
             { className: 'demo-canvas' },
             h(XlsxEditor.FormulaBar),
-            h(XlsxEditor.StatusMessage),
             h(XlsxEditor.Content),
+            h(XlsxEditor.StatusMessage),
             h(
               'div',
               { className: 'xlsx-footer' },

@@ -94,6 +94,9 @@ const constant = (value: OperandValue): FunctionEntry => eager(0, 0, ONE, () => 
 function errorType(args: readonly FunctionArg[]): StackValue {
   const value = args[0] as One;
   if (value.kind === 'unsupported') return value;
+  // ERROR.TYPE (18.17.7.110) has no standard ordinal for the field extension.
+  if (value.kind === 'error' && value.code === '#FIELD!')
+    return unsupported('function-not-calculated', 'ERROR.TYPE');
   const code = value.kind === 'error' ? ERROR_CODES.get(value.code) : undefined;
   return code === undefined ? errorValue('#N/A') : numberResult(code);
 }

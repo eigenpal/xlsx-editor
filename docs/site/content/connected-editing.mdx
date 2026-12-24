@@ -52,6 +52,85 @@ One calculation reads up to 100,000 formulas and 2,000,000 characters of formula
 
 Always write the table name. The server doesn't calculate `[@Qty]` or `=SUM(Orders)`. A current-row reference needs a formula beside or inside the records, on the sheet of the table. The server also leaves a formula unresolved if the table or column is unknown, if a name has two meanings, or if the table comes from an external source. The saved copy is then marked as incomplete.
 
+### Enter a function with local names
+
+For example, enter `=LET(net,A1,LAMBDA(tax,net+tax)(2))`. The local name `net` refers to the value of `A1`.
+The parameter `tax` receives 2. If `A1` contains 5, an authorized server calculation returns 7.
+The editor stores the function prefix `_xlfn.` and the local name prefix `_xlpm.` once.
+The formula bar and cell editor hide these prefixes when entry can reproduce the exact stored formula.
+They keep prefixes in quoted text, sheet names and unrecognized formulas.
+Copy the formula down one row to use `A2` with the same local names.
+
+To look up an amount, enter `=XLOOKUP(A2,B2:B5,C2:C5,0)`. A missing key returns zero.
+To add only positive amounts, enter `=SUM(FILTER(C2:C5,C2:C5>0,0))`.
+The sum receives the selected values. The server writes one result to the formula cell.
+A formula that needs more cells for its result can remain incomplete.
+When you copy a formula, relative references move and absolute references keep their original coordinates.
+
+To store a path segment, enter `=ENCODEURL("A B")`. The calculated value is `A%20B`.
+To read one XML value, enter `=FILTERXML("<row><item>Tea</item></row>","/row/item")`.
+The path selects `Tea` from the supplied text. Neither expression opens a connection to the address in a cell.
+For a list of leaf values, pass the selection to a function that accepts several values.
+
+To use a fixed conversion rate, enter `=EUROCONVERT(1.2,"DEM","EUR")`. The calculated value is `0.61`.
+This function uses historical rates. It does not request market data or apply a cell format.
+Use `TRUE` as the fourth argument to keep the full result.
+For a conversion through euros, the fifth argument sets the intermediate precision in significant digits.
+For example, `=EUROCONVERT(1,"FRF","DEM",TRUE,3)` uses `0.152` euros and returns `0.29728616`.
+
+To group amounts in column B by the codes in column A, enter
+`=INDEX(GROUPBY(A2:A9,B2:B9,SUM,0,0),1,2)`.
+This returns the amount for the first code in ascending order. The two zeros omit field headers and totals.
+With `SUM`, an empty amount adds nothing. A group with no recorded amounts has a sum of zero.
+Other functions can leave a result unavailable when an amount is empty.
+To split those amounts by a second field in column C, enter
+`=INDEX(PIVOTBY(A2:A9,C2:C9,B2:B9,SUM,0,0,,0),2,2)`.
+Row 1 holds column labels. The first amount is in row 2, column 2 of the result.
+The server calculates these groups in memory. A single cell needs a consumer such as `INDEX`.
+
+For a forecast, put the dates in one column and the corresponding amounts in another.
+Enter `=FORECAST.ETS(A10,B2:B9,A2:A9,0)` with the next date in A10.
+Use `0` for a trend without a seasonal cycle.
+Use a period greater than one to specify the cycle length.
+To estimate the interval radius, enter `=FORECAST.ETS.CONFINT(A10,B2:B9,A2:A9,0.95,0)`.
+Subtract and add the radius to get the two boundaries.
+
+The server sorts timestamps, combines duplicates and fills up to 30% missing observations.
+It uses an additive model with a fixed initial trend and a bounded search for smoothing coefficients.
+Results for noisy data depend on the choice of model.
+An exact trend can use up to 20,000 observations.
+Fitting a noisy series requires at most 640 observations.
+Use a target on the same timeline.
+An unsupported fit leaves the result pending.
+
+For a local field calculation, enter `=FIELDVALUE(ENTITY("Order","Qty",B2),"Qty")`.
+The result follows the number in B2.
+If a local record has no such field, the result is `#FIELD!`.
+An imported cell can refer to separate value metadata.
+Without a verified record, the server keeps the stored result and marks the calculation incomplete.
+To check a name first, use `.HasField("Qty")`.
+
+A field operation creates a copy of its input.
+For example, `=(12).SetFields("Unit","kg").GetFieldValues("Unit")` returns `kg`.
+Use parentheses around a numeric receiver.
+For multiple fields, give the names and values the same shape.
+Use a consumer such as `INDEX` to select one item from an array.
+Field names in this profile use printable ASCII.
+An expression can keep up to 256 fields.
+
+A preferred number format keeps the underlying value.
+For example, `=FORMATNUMBER(12.5,"0.00")+1` returns `13.5`.
+The server stores only the final scalar result.
+If that result still needs an icon, a preferred format or a field card, the calculation stays incomplete.
+The server does not fetch linked data.
+
+To extract an order number, enter `=REGEXEXTRACT("Code 0042","[0-9]+")`.
+The result is text, so it keeps the two leading zeros.
+For multiple matches, use a consumer such as `=COUNTA(REGEXEXTRACT(A1,"[0-9]+",1))`.
+To join those matches, enter `=TEXTJOIN("/",TRUE,REGEXEXTRACT(A1,"[0-9]+",1))`.
+Lookaround and backreferences in the pattern can leave the result unavailable.
+Use the calculation notice to check the state before you save.
+
 ### Read calculation notices
 
 A pending notice means the editor has sent an edit or queued it for confirmation. After confirmation, calculate to update the results. The status strip distinguishes calculation from receipt of the results for the selected view.
@@ -85,6 +164,7 @@ The server calculates small formulas first. That includes totals over a range fr
 - Lookups: `HLOOKUP`, `LOOKUP`, `MATCH` and `VLOOKUP`.
 - Totals and lists: `AND`, `AVERAGE`, `COUNT`, `COUNTA`, `GCD`, `LCM`, `MAX`, `MIN`, `MULTINOMIAL`, `OR`, `SERIESSUM` and `SUM`.
 - All the functions in the **Conditions** group.
+- Groups and arrays with callbacks include `GROUPBY`, `PIVOTBY`, `MAP`, `BYROW`, `BYCOL`, `MAKEARRAY`, `REDUCE` and `SCAN`.
 
 Functions such as `SUMIFS` and `MEDIAN` can compare or sort many values. A formula that needs more steps than the calculation has left gets no result. A formula that refers to it also gets no result. The other formulas keep theirs. The status strip shows that some formulas need too much work when the view contains a formula with no result. This notice is about the whole workbook. A result in the view can also be missing for another reason, such as [an unsupported function](#supported-functions). The saved copy keeps the stored value of each formula with no result and reports an incomplete calculation.
 
@@ -188,6 +268,12 @@ A session calculates only the functions in this table. Some arguments leave a fo
 | Random values | `RAND`, `RANDARRAY`, `RANDBETWEEN` |
 | Array values | `FILTER`, `MUNIT`, `SEQUENCE`, `SORT`, `SORTBY`, `UNIQUE` |
 | Array shape | `CHOOSECOLS`, `CHOOSEROWS`, `DROP`, `EXPAND`, `HSTACK`, `TAKE`, `TOCOL`, `TOROW`, `TRIMRANGE`, `VSTACK`, `WRAPCOLS`, `WRAPROWS` |
+| Local names and callbacks | `BYCOL`, `BYROW`, `ISOMITTED`, `LAMBDA`, `LET`, `MAKEARRAY`, `MAP`, `REDUCE`, `SCAN` |
+| Groups | `GROUPBY`, `PIVOTBY` |
+| Forecasts from a timeline | `FORECAST.ETS`, `FORECAST.ETS.CONFINT`, `FORECAST.ETS.SEASONALITY`, `FORECAST.ETS.STAT` |
+| Text patterns | `REGEXEXTRACT`, `REGEXREPLACE`, `REGEXTEST` |
+| Local records and fields | `.GetFieldNames`, `.GetFields`, `.GetFieldValues`, `.HasField`, `.RemoveFields`, `.SetEntityText`, `.SetFields`, `.SetIcon`, `.SetNumberFormat`, `ENTITY`, `FIELDVALUE`, `FORMATNUMBER` |
+| Text encoding and fixed currency rates | `DBCS`, `ENCODEURL`, `EUROCONVERT`, `FILTERXML` |
 
 Other functions, such as `CALL`, `HYPERLINK`, `RTD` and `WEBSERVICE`, stay unresolved.
 
@@ -275,7 +361,7 @@ A subtraction can leave a small number instead of `0`. For example, `0.1+0.2-0.3
 
 ### Check which functions you can enter
 
-A session can calculate more functions than the editor accepts in a new formula. The grid and formula bar accept only the predefined functions of ECMA-376 Part 1, 18.17.7. They refuse other functions, such as `BITAND`, `CEILING.MATH` and `PERCENTOF`. If the opened workbook already holds such a formula, a session can calculate it.
+The grid and formula bar accept the predefined functions of ECMA-376 Part 1, 18.17.7. They also accept the other functions in the table when the formula has the required arguments. The editor refuses other calls. Entry checks the form of a formula. It does not confirm that a session can calculate the result.
 
 ### Convert units and numbers
 
@@ -313,8 +399,6 @@ Put field names in the first row of the records. Put the same field names above 
 
 ### Calculate with dates
 
-In this table, `DAYS` works only in an existing formula. For a new formula, subtract the start date from the end date.
-
 A date result is a serial number. Apply a date format to the cell to display it as a date.
 
 | Formula | Result |
@@ -333,8 +417,6 @@ Use numeric dates for holidays. A holiday in a text cell stays unresolved. Other
 - A week number when the week belongs to a different year in the ISO calendar
 
 ### Convert and join text
-
-A session can calculate `NUMBERVALUE`, `CONCAT`, `TEXTJOIN` and `TEXTSPLIT` in existing formulas. The editor refuses new formulas with these functions. To join text in a new formula, use `CONCATENATE`.
 
 | Formula | Result |
 | --- | --- |
@@ -472,7 +554,7 @@ A session writes one result to each formula cell. It does not fill the adjacent 
 | `=INDEX(SORT(B1:B4),1)` | `1` |
 | `=COUNTA(UNIQUE(A1:A4))` | `3` |
 
-For `FILTER`, put the comparison in a helper column. In the example, `C1` can hold `=A1="Tea"`. A comparison written inside `FILTER` stays unresolved. Give `FILTER` a third argument for the case with no match. Empty cells in the keys of `UNIQUE` or `SORT` leave the formula unresolved.
+The second argument of `FILTER` can be a range of logical values or a comparison. For example, `=SUM(FILTER(B1:B4,A1:A4="Tea"))` returns `5`. Give `FILTER` a third argument for the case with no match. Empty cells in the keys of `UNIQUE` or `SORT` leave the formula unresolved.
 
 ### Total the visible rows
 
@@ -483,6 +565,23 @@ The first argument of `AGGREGATE` selects the calculation, from 1 to 19. The sec
 ### Use random values
 
 `RAND`, `RANDBETWEEN` and `RANDARRAY` get new values in each calculation. The values stay the same between calculations. `RANDBETWEEN` needs whole numbers for both limits. It returns `#NUM!` when the lower limit is greater than the upper limit.
+
+### Apply one calculation to several values
+
+A callback is a `LAMBDA` expression that another function calls for each value. In these examples, `A1:A3` holds `1`, `2` and `3`.
+
+| Formula | Result |
+| --- | --- |
+| `=SUM(MAP(A1:A3,LAMBDA(item,item*2)))` | `12` |
+| `=REDUCE(0,A1:A3,LAMBDA(total,item,total+item))` | `6` |
+
+`REDUCE` returns one value here. The other callback functions return arrays, so pass their results to a function such as `SUM` or `INDEX`. A `LAMBDA` that nothing calls stays unresolved. Choose local names other than `r` and `c`, because these letters can also mean a row or a column.
+
+### Check a pattern or a field result
+
+`REGEXTEST`, `REGEXEXTRACT` and `REGEXREPLACE` accept a limited pattern syntax. A pattern with lookaround or a backreference stays unresolved.
+
+A field operation can return a record or a preferred format. A cell stores only a number, text, a logical value or an error. End the expression with an operation that returns one of these values, such as `.HasField`.
 
 ## Try a local session
 

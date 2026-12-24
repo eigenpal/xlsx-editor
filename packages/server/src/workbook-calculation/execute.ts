@@ -360,6 +360,8 @@ export function* execute(
         },
         {
           functions: table,
+          lexical: binding.lexical,
+          localWork: binding.lexical ? (name, run) => counter.localWork(name, run) : undefined,
           samples: binding.volatile
             ? cellSamples(scope.randomSeed, binding.ref, budget.step)
             : undefined,

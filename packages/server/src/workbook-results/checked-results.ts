@@ -11,7 +11,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // The four value kinds are the cell types that a cache can hold (`ST_CellType`, ECMA-376 Part 1,
 // 18.18.11): a number (`n`), a string (`str`), a logical (`b`) and an error value (`e`, one of the
 // error values of 18.17.3). A number is finite: no cell type holds an infinity or a NaN.
-import { isFormulaError, type CalculatedValue, type Unsupported } from '../formula/formula-values';
+import { isResultError, type CalculatedValue, type Unsupported } from '../formula/formula-values';
 import {
   MAX_SUBJECT_LENGTH,
   UNSUPPORTED_REASONS,
@@ -44,7 +44,7 @@ export function checkedValue(
   }
   if (kind === 'error') {
     const code = v.code;
-    return typeof code === 'string' && isFormulaError(code)
+    return typeof code === 'string' && isResultError(code)
       ? Object.freeze({ kind, code })
       : undefined;
   }

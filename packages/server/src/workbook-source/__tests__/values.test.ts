@@ -103,6 +103,32 @@ describe('values with no single meaning are unknown', () => {
       expect(page(s).cells[0]).toMatchObject({ row: 0, col: 0, value: { kind: 'unknown' } });
     });
 
+  test('keep a stored scalar visible while withholding unknown value metadata from calculation', () => {
+    for (const source of ['<v>9</v>', '<f>2+1</f><v>9</v>']) {
+      const s = cellBook('<c r="A1" vm="1">' + source + '</c>', 'A1+1');
+      expect(page(s).cells[0]).toMatchObject({ value: { kind: 'number', value: 9 } });
+      const run = fullRun(s);
+      expect(run.source.cell('S', 0, 0)).toEqual({ kind: 'unknown' });
+      expect(run.results.get('B1')).toEqual(unknownA1);
+    }
+  });
+
+  test('a known scalar does not supply an unverified value record', () => {
+    const s = cellBook('<c r="A1" vm="1"><f>2+1</f><v>9</v></c>', 'A1+1');
+    const proof = proofLayer(s, 1, [
+      { sheet: 'S', row: 0, col: 0, value: { kind: 'number', value: 3 } },
+    ]);
+    if (!proof.ok) throw Error(proof.refusal);
+    expect(proof.layer.get('S', 0, 0)).toEqual({ kind: 'number', value: 3 });
+    const made = provenCellSource(s, proof.layer);
+    if (!made.ok) throw Error(made.refusal);
+    expect(made.source.cell('S', 0, 0)).toEqual({ kind: 'unknown' });
+  });
+  test('cell metadata does not change a formula reference (CT_Cell, 18.3.1.4)', () => {
+    const s = cellBook('<c r="A1" cm="1"><v>9</v></c>', 'A1+1');
+    expect(fullRun(s).results.get('B1')).toEqual({ kind: 'number', value: 10 });
+    expect(page(s).cells[0]!.value).toEqual({ kind: 'number', value: 9 });
+  });
   test('a plain value and a proven shared string order still read (control)', () => {
     const s = cellBook('<c r="A1" t="s"><v>1</v></c>', 'LEN(A1)', {
       sheets: [],

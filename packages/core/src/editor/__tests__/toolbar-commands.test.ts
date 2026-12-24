@@ -550,10 +550,10 @@ describe('toolbarCommandState', () => {
   test('an unsupported function call names the refused function', async () => {
     const viewer = await open(buildXlsx({ sheets: [{ name: 'S', rows: row(1, [c('A1', 1)]) }] }));
     viewer.select({ row: 1, col: 0 });
-    const r = viewer.enterValue('=SUM(A1)+IFNA(A1,0)');
-    expect(r.ok ? null : r.refusal.subject).toBe('IFNA');
+    const r = viewer.enterValue('=SUM(A1)+FUTURE(A1,0)');
+    expect(r.ok ? null : r.refusal.subject).toBe('FUTURE');
     expect(r.ok ? '' : refusalText(r.refusal, english)).toBe(
-      'The formula was not applied: the editor cannot write a call to IFNA. Use a predefined function.'
+      'The formula was not applied: the editor cannot write a call to FUTURE. Use a predefined function.'
     );
   });
 

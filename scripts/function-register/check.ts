@@ -140,10 +140,19 @@ export function engineProblems(
   const installed = new Set(names);
   for (const name of connected) {
     const e = register.entries.get(name);
-    if (!e || e.treatment !== 'Local' || installed.has(name))
+    // Only these two input-dependent calls can operate on locally
+    // constructed records. Both keep their input-required status.
+    const localRecord =
+      (e?.treatment === 'Context' && name === 'ENTITY') ||
+      (e?.treatment === 'Snapshot' && name === 'FIELDVALUE');
+    if (
+      !e ||
+      (e.treatment !== 'Local' && e.treatment !== 'Field' && !localRecord) ||
+      installed.has(name)
+    )
       problems.push(`unexpected connected handler ${name}`);
     installed.add(name);
-    if (!evidence.some((r) => r.name === name && r.kind === 'ordinary' && r.result === 'pass'))
+    if (!evidence.some((r) => r.name === e?.name && r.kind === 'ordinary' && r.result === 'pass'))
       problems.push(`connected handler ${name}: no passing ordinary case`);
   }
   for (const name of INERT) {

@@ -389,6 +389,17 @@ export class WorkMeter extends RunCounter {
     this.held = 0;
   }
 
+  /** A local array call evaluates its own arguments, outside LimitedCall. */
+  localWork(name: string, run: () => StackValue | undefined): StackValue | undefined {
+    if (this.stage === 'direct') return run();
+    const result = this.within({ left: this.expensive() }, run);
+    if (!(result instanceof AllowanceReached)) return result;
+    const refusal = overBudget(name);
+    this.refusal ??= refusal;
+    this.refused ??= [];
+    return refusal;
+  }
+
   /** Run one part of a call. The allowance counts the work even when it throws. */
   within<T>(call: { left: number }, work: () => T): T | typeof EXHAUSTED {
     const outer = this.ceiling;

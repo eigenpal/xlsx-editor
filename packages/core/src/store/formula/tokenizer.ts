@@ -14,6 +14,7 @@
 // pass with no regular expression and no backtracking. The input length, the token count, and
 // the nesting depth are capped, so the cost is linear in a capped length.
 
+import { fieldSuffix } from './field-syntax.ts';
 import { MAX_COLS, MAX_ROWS } from '../cell-ref.ts';
 import { xmlInvalidAt } from '../workbook/xstring.ts';
 
@@ -311,6 +312,23 @@ class Reader {
 
 type Step = FormulaProblem | null;
 
+// Check only an immediate, known call. Quoted strings and sheet prefixes
+// are separate tokens and can contain arbitrary dots.
+function receiverEnd(s: string, begin: number) {
+  const end = wordEnd(s, begin);
+  if (s.charCodeAt(end) !== 40) return end;
+  const dot = fieldSuffix(s.slice(begin, end));
+  if (dot <= 0 || s.charCodeAt(begin + dot - 1) === 46) return end;
+  // A reserved function prefix belongs to a stored call. Never split it
+  // into an apparent receiver and turn the following name into a method.
+  if (
+    /^_(?:xlfn|xlws|xlpm)(?:\.|$)/i.test(s.slice(begin, begin + dot)) &&
+    !/^_xlpm\.[A-Za-z_][A-Za-z_0-9]*$/i.test(s.slice(begin, begin + dot))
+  )
+    return end;
+  return begin + dot;
+}
+
 /**
  * Read an operand that starts with a word: a reference, a range, a name, a function name, a
  * boolean, or a structured reference. `sheet` is a prefix already read from `start`.
@@ -318,7 +336,7 @@ type Step = FormulaProblem | null;
 function readWord(r: Reader, sheet: SheetPrefix | undefined, start: number): Step {
   const s = r.s;
   const begin = r.i;
-  const end = wordEnd(s, begin);
+  const end = receiverEnd(s, begin);
   const w = s.slice(begin, end);
   const next = s.charCodeAt(end);
   if (!sheet && next === 33 /* ! */) {
@@ -367,7 +385,7 @@ function readWord(r: Reader, sheet: SheetPrefix | undefined, start: number): Ste
   const row = cell || column ? undefined : rowEnd(w);
   const first = cell ?? column ?? row;
   if (first && next === 58 /* : a range `A1:B2`, `A:C`, or `1:3` */) {
-    const end2 = wordEnd(s, end + 1);
+    const end2 = receiverEnd(s, end + 1);
     const w2 = s.slice(end + 1, end2);
     const after = s.charCodeAt(end2);
     const second = cell ? cellEnd(w2) : column ? columnEnd(w2) : rowEnd(w2);
@@ -627,6 +645,11 @@ function step(r: Reader): Step {
       return one('operator');
   }
   if (isDigit(c) || (c === 46 && isDigit(s.charCodeAt(start + 1)))) return readNumber(r);
+  if (c === 46 && r.tokens.length) {
+    const end = wordEnd(s, start);
+    if (s.charCodeAt(end) === 40 && fieldSuffix(s.slice(start, end)) === 0)
+      return one('function', end - start);
+  }
   if (c === 36 || (isWordChar(c) && c !== 46 && c !== 63)) return readWord(r, undefined, start);
   return 'unexpected-character';
 }

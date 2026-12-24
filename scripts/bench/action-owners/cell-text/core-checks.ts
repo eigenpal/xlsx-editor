@@ -7,7 +7,13 @@
 
 import { readXlsx, xmlPartOf } from '../../../../packages/core/src/store/package/package.ts';
 import { sharedStringListTestRecorder } from '../../../../packages/core/src/store/workbook/shared-string-list.ts';
-import { cellKey, sheetIndex } from '../../../../packages/core/src/store/workbook/sheet-index.ts';
+import { EN_US } from '../../../../packages/core/src/cascade/index.ts';
+import { cellContent } from '../../../../packages/core/src/editor/cell-content.ts';
+import {
+  cellKey,
+  sheetIndex,
+  sheetIndexTestRecorder,
+} from '../../../../packages/core/src/store/workbook/sheet-index.ts';
 import {
   sharedStringItems,
   sheetByName,
@@ -23,16 +29,41 @@ import {
   ROW,
   TARGET,
   coreChecks,
+  formulaBook,
   FAULT_BODIES,
   textBook,
   type Observation,
   type ProbeFault,
 } from './cases.ts';
 
+// Compare the actual formula text and the full index work of two reads.
+// The walk fault forces a second build by supplying an independent package.
+function readContent(row: number, fault: ProbeFault | null): Observation | undefined {
+  const bytes = formulaBook();
+  const read = readXlsx(bytes);
+  const other = fault === 'walk' ? readXlsx(bytes) : read;
+  if (!read.ok || !other.ok) return undefined;
+  const index = workbookIndex(read.pkg);
+  const next = workbookIndex(other.pkg);
+  if (!index || !next) return undefined;
+  const at = { row: row + Number(fault === 'elsewhere'), col: TARGET.col };
+  const recorder = sheetIndexTestRecorder();
+  const { builds, cells } = recorder;
+  const text = cellContent(read.pkg, index, index.sheets[0]?.partName, at, EN_US);
+  const again = cellContent(other.pkg, next, next.sheets[0]?.partName, at, EN_US);
+  return {
+    text,
+    same: text === again,
+    builds: recorder.builds - builds,
+    cells: recorder.cells - cells,
+  };
+}
+
 /** Run `body` once. A missing body or a failed open observes nothing. */
 export function runCoreBody(body: string, fault: ProbeFault | null): Observation | undefined {
   const [area, , name] = body.split('.');
   const row = ROW[name ?? ''];
+  if (area === 'content' && row !== undefined) return readContent(row, fault);
   if (row === undefined || (area !== 'value' && area !== 'item')) return undefined;
   const read = readXlsx(textBook(fault === 'absent'));
   if (!read.ok) return undefined;

@@ -125,7 +125,7 @@ describe('formula input', () => {
     expect(r2.ok ? null : r2.rejection.code).toBe('unreadable-formula');
   });
 
-  test('a typed call outside the predefined functions is refused; a file formula keeps its text', () => {
+  test('unverified calls are refused and stored formulas keep their text', () => {
     const store = new WorkbookDocumentStore(
       open({
         sheets: [
@@ -138,14 +138,15 @@ describe('formula input', () => {
       })
     );
     for (const text of [
-      'LET(x,1,x)',
-      'XLOOKUP(1,A1:A2,B1:B2)',
-      'IFS(A1>0,1)',
-      'CONCAT(A1,B1)',
-      'TEXTJOIN(",",TRUE,A1:B1)',
-      'FILTER(A1:B1,A1:B1>0)',
-      'UNIQUE(A1:B1)',
-      '_xlfn.XLOOKUP(1,A1:A2,B1:B2)',
+      'LET(x,1,x,2,x)',
+      'LET(x,1,UNKNOWN(x))',
+      'XLOOKUP(1,A1:A2)',
+      'IFS(A1>0,1,TRUE)',
+      'CONCAT(A1,,B1)',
+      'TEXTJOIN(",",TRUE,)',
+      'FILTER(A1:B1,)',
+      'UNIQUE(A1:B1,,,)',
+      '_xlfn.XLOOKUP(1,,B1:B2)',
       'SUM(_xlws.SORT(A1:B1))',
     ]) {
       const r = store.transact([set('D1', formula(text))]);
@@ -160,6 +161,15 @@ describe('formula input', () => {
       'CONCATENATE(A1,B1)',
       'sum(a1:b1)',
       'ERROR.TYPE(A1)',
+      'LET(x,1,x)',
+      'TEXTJOIN(",",TRUE,A1:B1)',
+      'LAMBDA(x,x*Rate)(4)',
+      'XLOOKUP(1,A1:A2,B1:B2)',
+      'IFS(A1>0,1)',
+      'CONCAT(A1,B1)',
+      'FILTER(A1:B1,A1:B1>0)',
+      'UNIQUE(A1:B1)',
+      '_xlfn.XLOOKUP(1,A1:A2,B1:B2)',
       'Rate*2',
     ])
       expect(store.transact([set('D1', formula(text))]).ok).toBe(true);

@@ -43,6 +43,9 @@ import {
   type OperandValue,
   type Unsupported,
 } from '../formula/formula-values';
+import { mapOperator, operatorGrid } from './array-operators';
+import { cellResult, entity, plain } from './families/fields/metadata';
+import { isLocalArray, resolveLocal, type LocalScope } from './lexical';
 import { CapReached, type Limit, type RunCounter } from './engine-limits';
 import {
   callEntry,
@@ -131,6 +134,10 @@ export interface AreaReader {
 
 /** What one evaluation reads: the formula cell, the counter of the run, and the reference side. */
 export interface EvalContext {
+  readonly local?: LocalScope | undefined;
+  /** Charge the arguments and all calls of a local array function together. */
+  readonly localWork?:
+    ((name: string, run: () => StackValue | undefined) => StackValue | undefined) | undefined;
   readonly samples?: ((site: number, offset: number) => number) | undefined;
   readonly rowFacts?: FunctionContext['rowFacts'];
   readonly functions?: ReadonlyMap<string, FunctionEntry>;
@@ -184,6 +191,7 @@ function scalarOf(value: StackValue, context: EvalContext): OperandValue | Unsup
  * of several values makes the operation element by element: `array-operation` (design D4).
  */
 function operandOf(value: StackValue, kind: ParameterKind, context: EvalContext) {
+  if (entity(value)) return errorValue('#VALUE!');
   if (kind === 'many' && isMultiValue(value)) return ARRAY_OPERATION;
   return scalarOf(value, context);
 }
@@ -296,7 +304,8 @@ function apply(
       // A prefix `+`, which the grammar check of core reads (design D2) and 18.17.2.2 does not
       // define, keeps its operand: its value and its kind, and an empty operand stays empty, so
       // an empty result is 0. A measurement of each kind of operand holds this reading.
-      if (node.kind === 'prefix' && node.op === '+') return value;
+      if (node.kind === 'prefix' && node.op === '+')
+        return value.kind === 'empty' ? value : plain(value);
       const n = numberOf(value, context);
       if (typeof n !== 'number') return n;
       // `-` negates, and `%` divides by 100 (18.17.2.2).
@@ -338,6 +347,8 @@ interface Frame {
   readonly node: FormulaNode;
   readonly kind: ParameterKind;
   readonly children: readonly number[];
+  readonly elementwise?: boolean;
+  left?: ReturnType<typeof operatorGrid>;
   next: number;
   /** The state of a call that the function table calculates. */
   readonly call?: CallState;
@@ -365,7 +376,7 @@ export function evaluateValue(
 ): StackValue {
   const frames: Frame[] = [];
   const values: StackValue[] = [];
-  const open = (at: number, argument: ParameterKind) => {
+  const open = (at: number, argument: ParameterKind, elementwise = false) => {
     // The step of a node counts before the walk reads the node, so a run at its cap reads no
     // node more (design D6).
     context.counter.step();
@@ -375,6 +386,21 @@ export function evaluateValue(
     if (node.kind === 'range' && context.dynamicRanges?.[at] === 1) {
       values.push(unsupported('outside-subset', 'dynamic-range'));
       return;
+    }
+    if (context.local && (node.kind === 'call' || node.kind === 'name')) {
+      const local = context.local;
+      const result =
+        node.kind === 'call' && context.localWork && isLocalArray(node.name)
+          ? context.localWork(node.name, () =>
+              resolveLocal(tree, at, node, argument, context, local, evaluateValue)
+            )
+          : resolveLocal(tree, at, node, argument, context, local, evaluateValue);
+      if (result !== undefined) {
+        // A local array must reach a consumer intact. A single cache
+        // cannot describe its remaining values (18.17.2.7).
+        values.push(argument === 'one' && isMultiValue(result) ? ARRAY_OPERATION : result);
+        return;
+      }
     }
     if (node.kind === 'call') {
       const entry = callEntry(node, context.functions);
@@ -405,7 +431,9 @@ export function evaluateValue(
       });
       return;
     }
-    frames.push({ node, kind: argument, children: childrenOf(node), next: 0 });
+    // An array mask evaluates its operator tree position by position.
+    // A nested call determines how to read each of its own arguments.
+    frames.push({ node, kind: argument, children: childrenOf(node), next: 0, elementwise });
   };
   open(index, kind);
   while (frames.length > 0) {
@@ -418,7 +446,23 @@ export function evaluateValue(
       // walk opens the next one, so it reads the cells of a reference argument in that order
       // too, and the walk evaluates no argument after the value that stops it (design D6).
       if (call.pending >= 0) {
-        const raw = values.pop()!;
+        let raw = values.pop()!;
+        // A constructed entity can only enter a field operation as its
+        // receiver or give its label to VALUETOTEXT. Refuse other uses
+        // before a function can forward its marker as an ordinary result.
+        if (raw.kind === 'unsupported' && entity(raw)) {
+          const name = frame.node.kind === 'call' ? frame.node.name : '';
+          if (
+            call.pending !== 0 ||
+            !(
+              name.startsWith('.') ||
+              name === 'FIELDVALUE' ||
+              name === 'VALUETOTEXT' ||
+              name === 'FORMATNUMBER'
+            )
+          )
+            raw = unsupported('function-not-calculated', 'ENTITY');
+        }
         call.call.take(
           call.pending,
           argumentOf(raw, call.entry.kind(call.pending), frame.kind, context)
@@ -434,7 +478,11 @@ export function evaluateValue(
           continue;
         }
         call.pending = next;
-        open(arg, call.entry.kind(next) === 'many' ? 'many' : frame.kind);
+        open(
+          arg,
+          call.entry.kind(next) === 'many' ? 'many' : frame.kind,
+          call.entry.elementwise?.includes(next)
+        );
         continue;
       }
       frames.pop();
@@ -444,15 +492,25 @@ export function evaluateValue(
     if (frame.next < frame.children.length) {
       // A value operator reads its left operand before it walks its right one, so the inputs
       // are read in the order of the formula text (design D6, "Inputs").
-      if (frame.next === 1 && readsLeftFirst(frame.node))
-        values.push(operandOf(values.pop()!, frame.kind, context));
-      open(frame.children[frame.next]!, frame.kind);
+      if (frame.next === 1 && readsLeftFirst(frame.node)) {
+        if (frame.elementwise) frame.left = operatorGrid(values[values.length - 1]!, context);
+        else values.push(operandOf(values.pop()!, frame.kind, context));
+      }
+      open(frame.children[frame.next]!, frame.kind, frame.elementwise);
       frame.next += 1;
       continue;
     }
     frames.pop();
     const operands = values.splice(values.length - frame.children.length);
-    values.push(apply(frame.node, operands, frame.kind, context));
+    const op = frame.node;
+    if (
+      frame.elementwise &&
+      (op.kind === 'binary' || op.kind === 'prefix' || op.kind === 'percent')
+    ) {
+      const first = frame.left ?? operatorGrid(operands[0]!, context);
+      const second = op.kind === 'binary' ? operatorGrid(operands[1]!, context) : undefined;
+      values.push(mapOperator(first, second, context, (args) => apply(op, args, 'one', context)));
+    } else values.push(apply(op, operands, frame.kind, context));
   }
   return values[0]!;
 }
@@ -467,7 +525,7 @@ export function evaluateTree(tree: FormulaTree, context: EvalContext): FormulaRe
     const result = scalarOf(evaluateValue(tree, tree.root, 'one', context), context);
     // A text result counts against the text cap of the run (design D6).
     if (result.kind === 'string') context.counter.text(result.text.length);
-    return result.kind === 'empty' ? numberResult(0) : result;
+    return result.kind === 'empty' ? numberResult(0) : cellResult(result);
   } catch (error) {
     if (error instanceof CapReached) return { status: 'limit', cap: error.cap };
     throw error;

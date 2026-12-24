@@ -71,6 +71,86 @@ async function mount(bytes: Uint8Array = workbook) {
 
 const active = (v: XlsxEditorInstance) => v.snapshot().selection?.active;
 
+describe('stored formula prefixes and editable names', () => {
+  // x:f, CT_CellFormula, ECMA-376 Part 1, 18.3.1.40. Only the edit
+  // view changes. The store owns spelling and scope for new input.
+  const bookWith = (f: string) =>
+    buildXlsx({ sheets: [{ name: 'Data', rows: row(1, [c('A1', 6, { f }), c('B1', 4)]) }] });
+
+  test('the formula bar and F2 share an editable nested call across history and save', async () => {
+    const raw = '_xlfn.LET(_xlpm.net,B1,_xlfn.LAMBDA(_xlpm.tax,_xlpm.net+_xlpm.tax)(2))';
+    const shown = '=LET(net,B1,LAMBDA(tax,net+tax)(2))';
+    const { viewer, input } = await mount(bookWith(raw));
+    expect(viewer.snapshot().activeCell?.content).toBe(shown);
+    expect(viewer.beginEdit().ok).toBe(true);
+    expect(input.value).toBe(shown);
+    expect(viewer.snapshot().editText).toBe(shown);
+    expect(viewer.commitEdit().ok).toBe(true);
+    expect(viewer.snapshot().canUndo).toBe(false);
+    const changed = shown.replace('(2)', '(3)');
+    expect(viewer.setEditText(changed).ok).toBe(true);
+    expect(viewer.commitEdit().ok).toBe(true);
+    expect(viewer.snapshot().activeCell?.content).toBe(changed);
+    expect(viewer.undo().ok).toBe(true);
+    expect(viewer.snapshot().activeCell?.content).toBe(shown);
+    expect(viewer.redo().ok).toBe(true);
+    await viewer.load(viewer.save()!);
+    flushEditor(viewer);
+    expect(viewer.snapshot().activeCell?.content).toBe(changed);
+  });
+
+  test('quoted text, sheet names and qualified names keep their own prefixes', async () => {
+    const raw = `_xlfn.LET( _xlpm.x ,1, _xlpm.x & "_xlpm.x _xlfn.LET" & Data!_xlpm.x )`;
+    const { viewer, input } = await mount(bookWith(raw));
+    const shown = `=LET( x ,1, x & "_xlpm.x _xlfn.LET" & Data!_xlpm.x )`;
+    expect(viewer.snapshot().activeCell?.content).toBe(shown);
+    viewer.beginEdit();
+    expect(input.value).toBe(shown);
+    viewer.cancelEdit();
+    expect(viewer.snapshot().canUndo).toBe(false);
+  });
+
+  test('a checked call keeps a quoted prefix and its escaped quotes', async () => {
+    const raw = 'IF(_xlfn.REGEXTEST("_xlfn.""call""","^_xlpm."),11,0)';
+    const { viewer } = await mount(bookWith(raw));
+    expect(viewer.snapshot().activeCell?.content).toBe(
+      '=' + raw.replace('_xlfn.REGEXTEST', 'REGEXTEST')
+    );
+  });
+
+  test('keep the entire original when a projected edit would change stored spelling', async () => {
+    const originals = [
+      '_xlfn.LET(_xlpm.x,1,_xlpm.x)+_xlfn.FUTURE(1)',
+      '_xlfn.LET(_xlpm.x,1,_xlpm.x)+_xlpm.orphan',
+      '_xlfn.LET(_xlpm.x,1,_xlpm.x)+b1',
+      '_xlfn.LET(_xlpm.x,1,_xlpm.x',
+      '_xlfn.SUM(1,2)',
+      '_xlfn._xlfn.REGEXTEST("a","a")',
+      'Data!_xlpm.name',
+      '"_xlfn.TEXTJOIN" & "_xlpm.x"',
+      '_xlfn.REGEXTEST("a","a")+' + '1+'.repeat(4096) + '1',
+    ];
+    const { viewer, input } = await mount(
+      buildXlsx({
+        sheets: [
+          {
+            name: 'Data',
+            rows: originals.map((f, i) => row(i + 1, [c('A' + (i + 1), 1, { f })])).join(''),
+          },
+        ],
+      })
+    );
+    for (const [i, formula] of originals.entries()) {
+      viewer.select({ row: i, col: 0 });
+      expect(viewer.snapshot().activeCell?.content).toBe('=' + formula);
+      viewer.beginEdit();
+      expect(input.value).toBe('=' + formula);
+      viewer.cancelEdit();
+    }
+    expect(viewer.snapshot().canUndo).toBe(false);
+  });
+});
+
 describe('setEditText', () => {
   test('opens the edit without the keyboard, and the cell editor shows the same text', async () => {
     const { viewer, doc, bar, input } = await mount();

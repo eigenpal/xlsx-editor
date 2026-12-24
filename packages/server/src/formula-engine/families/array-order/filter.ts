@@ -66,6 +66,7 @@ function ifEmpty(arg: FunctionArg, context: FunctionContext): StackValue {
 
 /** FILTER: two or three arguments, none of which may be empty. */
 export const FILTER: FunctionEntry = {
+  elementwise: [1],
   min: 2,
   max: 3,
   kind: () => 'many',

@@ -29,8 +29,8 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // - A proof layer belongs to one snapshot and so to one store revision. A layer of another
 //   snapshot or another revision is refused, never read. A proof names a normal or shared formula
 //   cell (`ST_CellFormulaType`, 18.18.6) that a run can calculate, with a value of the engine.
-import { MAX_COLS, MAX_ROWS, cellKey } from '@xlsx-editor.dev/core/store';
-import { isFormulaError, type CalculatedValue } from '../formula/formula-values';
+import { MAX_COLS, MAX_ROWS, attr, cellKey } from '@xlsx-editor.dev/core/store';
+import { isResultError, type CalculatedValue } from '../formula/formula-values';
 import type {
   CellArea,
   CellSource,
@@ -221,7 +221,7 @@ function checkedValue(value: unknown): CalculatedValue | undefined {
   }
   if (kind === 'error') {
     const code = v.code;
-    return typeof code === 'string' && isFormulaError(code)
+    return typeof code === 'string' && isResultError(code)
       ? Object.freeze({ kind, code })
       : undefined;
   }
@@ -229,7 +229,12 @@ function checkedValue(value: unknown): CalculatedValue | undefined {
 }
 
 /** The cells of a snapshot that a run must not read or calculate. */
-function cellRules(snapshot: WorkbookSnapshot, state: SnapshotState, base: CellSource) {
+function cellRules(
+  snapshot: WorkbookSnapshot,
+  state: SnapshotState,
+  base: CellSource,
+  purpose: 'proof' | 'calculation'
+) {
   const ordinals = new Map(snapshot.sheets.map((s) => [s.id, s]));
   const owned = (sheet: SheetId, row: number, col: number) => {
     const info = ordinals.get(sheet);
@@ -239,13 +244,21 @@ function cellRules(snapshot: WorkbookSnapshot, state: SnapshotState, base: CellS
     const info = ordinals.get(sheet);
     const index = info ? sheetIndexOf(state, info.ordinal) : undefined;
     const entry = index?.cells.get(cellKey(row, col));
-    return entry !== undefined && wrappedDisagree(state, entry.el);
+    // The expression alone cannot prove an attached value metadata
+    // record (x:c@vm, CT_Cell, 18.3.1.4, and x:valueMetadata,
+    // CT_MetadataBlocks, 18.9.17). A checked scalar can still identify
+    // a result for display and save. It cannot supply these fields.
+    return (
+      entry !== undefined &&
+      ((purpose === 'calculation' && attr(entry.el, 'vm') !== undefined) ||
+        wrappedDisagree(state, entry.el))
+    );
   };
   return {
     name: (sheet: SheetId) => ordinals.get(sheet)?.name ?? '',
     owned,
-    // A cell whose branches disagree, or a shared child whose master is report output or has
-    // branches that disagree: its formula has no single meaning.
+    // Exclude a formula with ambiguous branches or unproven metadata.
+    // Also check a shared child's master and the report that owns it.
     ambiguous: (sheet: SheetId, row: number, col: number) => {
       if (disagree(sheet, row, col)) return true;
       const master = sharedMasterOf(base, sheet, row, col);
@@ -254,6 +267,30 @@ function cellRules(snapshot: WorkbookSnapshot, state: SnapshotState, base: CellS
         (owned(sheet, master.row, master.col) || disagree(sheet, master.row, master.col))
       );
     },
+  };
+}
+
+/**
+ * Identify the formula for a supplied result without treating its cache
+ * or metadata as input. The save transaction separately checks whether
+ * the cell can take that result (x:c@vm, CT_Cell, 18.3.1.4).
+ */
+export function resultFormulaReader(snapshot: WorkbookSnapshot) {
+  const state = snapshotState(snapshot);
+  const source = state ? snapshotCellSource(snapshot) : undefined;
+  if (!source || !state) return null;
+  const rules = cellRules(snapshot, state, source, 'proof');
+  return (sheet: SheetId, row: number, col: number) => {
+    if (!inGrid(row, MAX_ROWS) || !inGrid(col, MAX_COLS) || rules.owned(sheet, row, col))
+      return null;
+    const cell = source.cell(sheet, row, col);
+    if (
+      cell.kind !== 'formula' ||
+      (cell.type !== 'normal' && cell.type !== 'shared') ||
+      rules.ambiguous(sheet, row, col)
+    )
+      return null;
+    return cell.text;
   };
 }
 
@@ -277,7 +314,7 @@ export function* proofLayerSteps(
   if (!state || !base) return { ok: false, refusal: 'unknown-snapshot' };
   if (!Number.isSafeInteger(generation) || generation < 1)
     return { ok: false, refusal: 'bad-generation' };
-  const rules = cellRules(snapshot, state, base);
+  const rules = cellRules(snapshot, state, base, 'proof');
   const sheets = new Set(state.ids);
   const values = new Map<SheetId, Map<number, number>>();
   const pages: Pages = [];
@@ -327,7 +364,7 @@ export interface ProvenWork {
   readonly importedCacheDrops: number;
   /** Reads of a report output position, or of an ambiguous owner, given as `unknown`. */
   readonly ownerRefusals: number;
-  /** Reads of a formula cell with branches that disagree, given as `unknown`. */
+  /** Reads of formulas with ambiguous branches or unproven value metadata. */
   readonly ambiguousRefusals: number;
   /** Formula cells that `formulas` did not list, for each pass: report output or branches that disagree. */
   readonly blockedFormulas: number;
@@ -361,7 +398,7 @@ export function provenCellSource(
   if (!state || !base) return { ok: false, refusal: 'unknown-snapshot' };
   const mismatch = proof ? proofMismatch(snapshot, proof) : undefined;
   if (mismatch) return { ok: false, refusal: mismatch };
-  const rules = cellRules(snapshot, state, base);
+  const rules = cellRules(snapshot, state, base, 'calculation');
   const work = {
     provenReads: 0,
     importedCacheDrops: 0,

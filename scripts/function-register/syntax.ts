@@ -1,6 +1,7 @@
 // The input reader, the writer and the paste translator share the static
 // spelling rules in core. Check them against the inventory here so the
 // browser does not need the register or any executable handler.
+import { extensionExamples } from './extension-examples';
 import { moveCopiedFormula, readFormulaInput } from '../../packages/core/src/store/formula/format';
 import {
   INVESTIGATIONS,
@@ -8,6 +9,30 @@ import {
   PRESERVED_PREFIXES,
   type Register,
 } from '../../packages/server/src/function-register';
+
+// Checked extension arguments for entry and translation. A recognized
+// prefix alone cannot give another function the same input contract.
+const textInput = new Map<string, string>([
+  ...extensionExamples,
+  ['GROUPBY', '(a1,2,SUM,0,0)'],
+  ['PIVOTBY', '(a1,1,2,COUNT,0,0,,0)'],
+  ['FORMATNUMBER', '(a1,"0.00")'],
+  ['ENTITY', '("v","n",a1)'],
+  ['FIELDVALUE', '(a1,"n")'],
+  ['VALUETOTEXT', '(a1)'],
+  ['DBCS', '(a1)'],
+  ['FORECAST.ETS', '(a1,2,1,,1)'],
+  ['FORECAST.ETS.CONFINT', '(a1,2,1,0.9)'],
+  ['FORECAST.ETS.SEASONALITY', '(a1,1)'],
+  ['FORECAST.ETS.STAT', '(a1,1,8)'],
+  ['EUROCONVERT', '(a1,"EUR","DEM")'],
+  ['ENCODEURL', '(a1)'],
+  ['FILTERXML', '(a1,"/r")'],
+  ['TEXTJOIN', '("/",TRUE,a1)'],
+  ['REGEXTEST', '(a1,"^abc")'],
+  ['REGEXEXTRACT', '(a1,"[0-9]+",1)'],
+  ['REGEXREPLACE', '(a1,"abc","def",,1)'],
+]);
 
 /**
  * Check the spelling of a call (ECMA-376 Part 1, 18.17.2.4) in x:f
@@ -30,7 +55,33 @@ export function syntaxProblems(
   for (const row of register.list) {
     const { name, key } = row;
     const standard = row.definition !== 'extension';
-    if (!standard) {
+    const example = textInput.get(key);
+    if (example !== undefined) {
+      const worksheet = key === 'FILTER' || key === 'SORT';
+      const prefix = worksheet ? '_xlfn._xlws.' : '_xlfn.';
+      const stored = key === 'DBCS' || key === 'EUROCONVERT' ? key : prefix + key;
+      if (worksheet) refused('_xlfn.' + name);
+      for (const spelling of [name, name.toLowerCase(), prefix + name]) {
+        const input = read(spelling + example);
+        if (!input.ok || input.text !== stored + example.replace('a1', 'A1')) {
+          problems.push(`${spelling}: wrong entry spelling`);
+          continue;
+        }
+        const translated = move(input.text, { rows: 1, cols: 1 });
+        const pasted = translated.ok ? read(translated.text) : translated;
+        if (!pasted.ok || pasted.text !== stored + example.replace('a1', 'B2'))
+          problems.push(`${spelling}: wrong copied spelling`);
+      }
+      if (key === 'RANDARRAY') {
+        const zero = read(name + '()');
+        if (!zero.ok || zero.text !== stored + '()') problems.push(name + ': empty list refused');
+        if (read(name + '(1,1,1,1,1,1)').ok) problems.push(name + ': too many arguments accepted');
+      } else {
+        const missing = read(name + '()');
+        if (missing.ok || missing.problem !== 'unsupported-function')
+          problems.push(`${name}: missing arguments accepted`);
+      }
+    } else if (!standard) {
       refused(name);
       refused(name.toLowerCase());
       if (row.status === 'verified') problems.push(`${name}: verified without input syntax`);
@@ -48,7 +99,10 @@ export function syntaxProblems(
       }
     }
     // A saved prefix or a reviewed implementation cannot enable new input.
-    for (const prefix of PRESERVED_PREFIXES) refused(prefix + name);
+    for (const prefix of PRESERVED_PREFIXES) {
+      if (example !== undefined && prefix === '_xlfn.') refused(prefix + prefix + name);
+      else refused(prefix + name);
+    }
     for (const { id, review } of row.signatures) {
       if (!review) continue;
       // A spelling for a saved extension must still identify this row. In

@@ -71,7 +71,7 @@ export interface CachedCell {
 }
 
 // @public
-export type CachedError = '#DIV/0!' | '#GETTING_DATA' | '#N/A' | '#NAME?' | '#NULL!' | '#NUM!' | '#REF!' | '#VALUE!';
+export type CachedError = '#DIV/0!' | '#GETTING_DATA' | '#N/A' | '#NAME?' | '#NULL!' | '#NUM!' | '#REF!' | '#VALUE!' | '#FIELD!';
 
 // @public
 export type CachedFormulaType = 'normal' | 'shared' | 'array';

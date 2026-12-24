@@ -24,13 +24,16 @@
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import type { SubjectState } from '../../action-inventory/index.ts';
-import { buildXlsx } from '../../../fixtures/builder.ts';
+import { buildXlsx, c, row } from '../../../fixtures/builder.ts';
 import type { Host, SubjectKey } from './subjects.ts';
 
 export const ROW: Readonly<Record<string, number>> = {
   stored: 0,
   'processed-formula': 1,
   'out-of-range': 2,
+  bound: 0,
+  quoted: 1,
+  unrecognized: 2,
 };
 export const TARGET = { row: 0, col: 0 } as const;
 export const MOVE = { row: 1, col: 0 } as const;
@@ -75,6 +78,22 @@ export function textBook(absent = false): Uint8Array {
           '<row r="1"><c r="A1" t="s"><v>0</v></c></row>' +
           `<row r="2"><c r="A2" t="s">${processed('<f>A1</f><v>1</v>')}</c></row>` +
           '<row r="3"><c r="A3" t="s"><v>7</v></c></row>',
+      },
+    ],
+  });
+}
+
+// Independently encoded formulas and distinct cached values. The displayed
+// formula comes from x:f (CT_CellFormula, 18.3.1.40), including the quoted text.
+export function formulaBook(): Uint8Array {
+  return buildXlsx({
+    sheets: [
+      {
+        name: 'S',
+        rows:
+          row(1, [c('A1', 6, { f: '_xlfn.LET(_xlpm.net,B1,_xlpm.net+2)' })]) +
+          row(2, [c('A2', 7, { f: 'IF(_xlfn.REGEXTEST("_xlfn.F","F"),7,0)' })]) +
+          row(3, [c('A3', 9, { f: '_xlfn.FUTURE(B3)' })]),
       },
     ],
   });
@@ -172,6 +191,28 @@ const CORE: readonly Omit<TextCheck, 'args' | 'controls' | 'check' | 'runtime'>[
     body: 'item.active.out-of-range',
     role: 'control',
     expected: { item: null, builds: 1, visits: 3 },
+  },
+  // The cold and warm reads must share one sheet index.
+  {
+    subject: 'content',
+    state: 'active',
+    body: 'content.active.bound',
+    role: 'positive',
+    expected: { text: '=LET(net,B1,net+2)', same: true, builds: 1, cells: 3 },
+  },
+  {
+    subject: 'content',
+    state: 'active',
+    body: 'content.active.quoted',
+    role: 'positive',
+    expected: { text: '=IF(REGEXTEST("_xlfn.F","F"),7,0)', same: true, builds: 1, cells: 3 },
+  },
+  {
+    subject: 'content',
+    state: 'active',
+    body: 'content.active.unrecognized',
+    role: 'control',
+    expected: { text: '=_xlfn.FUTURE(B3)', same: true, builds: 1, cells: 3 },
   },
 ];
 
@@ -282,6 +323,8 @@ export const FAULT_BODIES: Readonly<Record<ProbeFault, readonly string[]>> = {
     'dialog.inactive.replaced-reads-new',
   ],
   elsewhere: [
+    'content.active.bound',
+    'content.active.quoted',
     'value.active.stored',
     'value.active.processed-formula',
     'item.active.stored',
@@ -305,6 +348,14 @@ export const FAULT_BODIES: Readonly<Record<ProbeFault, readonly string[]>> = {
 function setup(k: Pick<TextCheck, 'body' | 'expected'>) {
   const { body, expected } = k;
   const controls: TextCheck['controls'] = {};
+  if (body.startsWith('content.')) {
+    controls.walk = { ...expected, builds: 2, cells: 6 };
+    if (FAULT_BODIES.elsewhere.includes(body)) {
+      const next = body.endsWith('.bound') ? 'quoted' : 'unrecognized';
+      controls.elsewhere = CORE.find((other) => other.body === 'content.active.' + next)!.expected;
+    }
+    return { args: argumentsFor(body), controls };
+  }
   if (FAULT_BODIES.walk.includes(body))
     controls.walk = { ...expected, visits: Number(expected.visits) + 2 };
   if (FAULT_BODIES.elsewhere.includes(body)) {

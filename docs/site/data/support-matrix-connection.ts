@@ -222,6 +222,56 @@ export const CONNECTION_FEATURES: readonly SupportFeature[] = [
     },
   },
   {
+    id: 'editing.connected-callbacks',
+    name: 'Local names, callbacks and groups in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates `LET`, direct `LAMBDA` calls, callback functions, `GROUPBY` and `PIVOTBY` on the server. Group totals with `SUM` ignore empty amounts. An array result needs a function that reads it. The session does not fill adjacent cells. An uncalled `LAMBDA` stays unresolved.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [
+        `${CALCULATION}/writer-bindings.test.ts`,
+        `${CALCULATION}/writer-scopes.test.ts`,
+        `${CALCULATION}/writer-groups.test.ts`,
+        `${CALCULATION}/entered-groups.test.ts`,
+      ],
+    },
+  },
+  {
+    id: 'editing.connected-forecasts',
+    name: 'Timeline forecasts in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation fits an additive forecast to values on a timeline. A series can miss at most 30% of its observations. An exact trend accepts 20,000 observations, and a noisy series accepts 640. An unsupported fit stays unresolved.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [`${CALCULATION}/writer-forecast.test.ts`, `${CALCULATION}/entered-forecast.test.ts`],
+    },
+  },
+  {
+    id: 'editing.connected-fields',
+    name: 'Patterns, encoded text and local fields in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates text patterns, bounded XML selection, fixed historical currency rates and fields of local records on the server. It requests no external data. Lookaround and backreferences stay unresolved. A cell cannot store a record, an icon or a preferred format.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [
+        `${CALCULATION}/writer-patterns.test.ts`,
+        `${CALCULATION}/writer-fields.test.ts`,
+        `${CALCULATION}/writer-encoding.test.ts`,
+        `${CALCULATION}/writer-currency.test.ts`,
+        `${CALCULATION}/entered-patterns.test.ts`,
+        `${CALCULATION}/entered-fields.test.ts`,
+        `${CALCULATION}/entered-encoding.test.ts`,
+        `${CALCULATION}/entered-currency.test.ts`,
+      ],
+    },
+  },
+  {
     id: 'editing.connected-conditions',
     name: 'Conditional counts, sums and averages',
     category: 'editing',

@@ -116,6 +116,8 @@ export type FormulaNode =
       readonly name: string;
       readonly written: string;
       readonly args: readonly (number | null)[];
+      /** Number of definition arguments before an immediate invocation. */
+      readonly definition?: number;
       /**
        * The index of the first empty argument, or -1: the parser records it as it reads the
        * arguments, so a check of a call reads no argument list.
@@ -284,6 +286,7 @@ interface CallFrame {
   readonly name: string;
   readonly written: string;
   readonly args: (number | null)[];
+  definition?: number;
   /** The index of the first empty argument, or -1. */
   omitted: number;
   readonly start: number;
@@ -688,6 +691,25 @@ function parseTokens(tokens: readonly FormulaToken[], text: TextWork): ParseResu
       at = token.start;
       const alias = aliasProblem(token);
       if (alias) return fail(alias, at);
+      // A field call binds its receiver before any pending arithmetic.
+      // Record the receiver as argument zero. Its reference and source
+      // position survive template binding (ECMA-376 Part 1, 18.17.2.3).
+      if (!expectOperand && token.kind === 'function' && token.text.startsWith('.')) {
+        const receiver = p.operands.pop();
+        if (receiver === undefined) return fail('missing-operand', at);
+        call = {
+          kind: 'call',
+          name: asciiUpper(token.text),
+          written: token.text,
+          args: [],
+          omitted: -1,
+          start: at,
+        };
+        p.arg(call, receiver);
+        expectOperand = true;
+        prev = token;
+        continue;
+      }
       if (!expectOperand && startsOperand(token)) {
         // Two operands with a space between them: the grammar check accepted them as the
         // intersection operator between two references.
@@ -731,6 +753,7 @@ function parseTokens(tokens: readonly FormulaToken[], text: TextWork): ParseResu
           expectOperand = false;
         } else if (token.kind === 'function') {
           const name = functionName(token.text)!;
+          if (name.startsWith('.')) return fail('bad-name', at);
           call = { kind: 'call', name, written: token.text, args: [], omitted: -1, start: at };
         } else if (token.kind === 'open') {
           p.open(call ?? { kind: 'group', start: at });
@@ -744,8 +767,16 @@ function parseTokens(tokens: readonly FormulaToken[], text: TextWork): ParseResu
           // `F()` has no argument; `F(1,)` ends with an empty one.
           const frame = p.popFrame() as CallFrame;
           if (prev?.kind === 'separator') p.arg(frame, null);
-          const { name, written, args, omitted, start } = frame;
-          p.push({ kind: 'call', name, written, args, omitted, start });
+          const { name, written, args, omitted, start, definition } = frame;
+          p.push({
+            kind: 'call',
+            name,
+            written,
+            args,
+            omitted,
+            start,
+            ...(definition === undefined ? {} : { definition }),
+          });
           expectOperand = false;
         } else return fail('missing-operand', at);
         prev = token;
@@ -779,8 +810,29 @@ function parseTokens(tokens: readonly FormulaToken[], text: TextWork): ParseResu
         const frame = p.popFrame();
         if (frame?.kind === 'call') {
           p.arg(frame, p.operands.pop()!);
-          const { name, written, args, omitted, start } = frame;
-          p.push({ kind: 'call', name, written, args, omitted, start });
+          // Core checks adjacency. Keep both lists on one node with the
+          // original offsets. The second list can be empty or omit inputs.
+          if (
+            frame.name === 'LAMBDA' &&
+            frame.definition === undefined &&
+            tokens[i + 1]?.kind === 'open'
+          ) {
+            frame.definition = frame.args.length;
+            call = frame;
+            expectOperand = true;
+            prev = token;
+            continue;
+          }
+          const { name, written, args, omitted, start, definition } = frame;
+          p.push({
+            kind: 'call',
+            name,
+            written,
+            args,
+            omitted,
+            start,
+            ...(definition === undefined ? {} : { definition }),
+          });
         } else if (frame?.kind !== 'group') return fail('unbalanced', at);
       } else return fail('missing-operator', at);
       prev = token;

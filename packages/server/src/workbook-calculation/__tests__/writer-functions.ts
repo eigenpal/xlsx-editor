@@ -112,8 +112,8 @@ export function session(
       const { row, col } = parseCellRef(ref)!;
       return snapshotCellSource(live())!.cell(sheet, row, col);
     },
-    save() {
-      const saved = saveWorkbookCopy(writer, ledger, { kind: 'plain', unattended: false });
+    save(kind: 'plain' | 'stale-save' = 'plain') {
+      const saved = saveWorkbookCopy(writer, ledger, { kind, unattended: false });
       if (!saved.ok) throw Error(JSON.stringify(saved));
       return saved;
     },

@@ -344,6 +344,25 @@ describe('readFormulaInput: the grammar of user input', () => {
     return r.ok ? null : r.problem;
   };
 
+  test('allows one immediate argument list on a complete anonymous function', () => {
+    for (const input of [
+      'LAMBDA(42)()',
+      '_xlfn.lambda(_xlpm.num,_xlpm.num+1)(5)',
+      '1+LAMBDA(x,y,x+y)(,4)',
+      'LAMBDA(x,LAMBDA(y,x+y)(2))(3)',
+    ])
+      expect([input, problemOf(input)]).toEqual([input, null]);
+    for (const input of [
+      'SUM(1)(2)',
+      'LAMBDA()(2)',
+      'LAMBDA(x,)(2)',
+      'LAMBDA(x,x)()(1)',
+      '(LAMBDA(x,x))(1)',
+    ])
+      expect([input, problemOf(input)]).toEqual([input, 'missing-operator']);
+    expect(problemOf('LAMBDA(x,x)(1+)')).toBe('missing-operand');
+  });
+
   test('refuses an operator or a group with no operand', () => {
     for (const text of ['A1+', '+', '()', '1+*2', '*1', 'SUM(1+)', 'A1 +', '{}', '{1,}', '%'])
       expect([text, problemOf(text)]).toEqual([text, 'missing-operand']);

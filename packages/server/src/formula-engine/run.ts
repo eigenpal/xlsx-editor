@@ -45,7 +45,7 @@ import {
   type EngineWork,
   type Limit,
 } from './engine-limits';
-import { evaluateTree } from './evaluate';
+import { evaluateTree, type EvalContext } from './evaluate';
 import {
   buildFormulaGraph,
   formulaAt,
@@ -193,6 +193,8 @@ export function evaluateCell(
   read: InputRead,
   connected?: {
     readonly functions: ReadonlyMap<string, FunctionEntry>;
+    readonly lexical?: true | undefined;
+    readonly localWork?: EvalContext['localWork'];
     readonly samples?: ((site: number, offset: number) => number) | undefined;
     readonly rowFacts?: import('./functions/table').FunctionContext['rowFacts'];
     readonly observe?: ((input: FormulaInput) => void) | undefined;
@@ -235,6 +237,8 @@ export function evaluateCell(
     references: reader,
     rowFacts: connected?.rowFacts,
     samples: connected?.samples,
+    local: connected?.lexical ? { depth: 0 } : undefined,
+    localWork: connected?.localWork,
     ...(connected ? { functions: connected.functions } : { dynamicRanges: formula.dynamicRanges }),
     ...(now === undefined ? {} : { now }),
     ...(connected?.shared ? { shared: connected.shared } : {}),

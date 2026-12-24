@@ -453,7 +453,8 @@ export function referenceBinder(
    */
   const inputsOf = (
     tree: FormulaTree,
-    cell: CellRef
+    cell: CellRef,
+    locals?: ReadonlySet<number>
   ): {
     inputs: FormulaInput[];
     dynamicRanges: Uint8Array | undefined;
@@ -495,7 +496,7 @@ export function referenceBinder(
           break;
         }
         case 'name':
-          values.push(nameTarget(node, sheet));
+          values.push(locals?.has(i) ? DYNAMIC : nameTarget(node, sheet));
           break;
         case 'range':
         case 'intersect':

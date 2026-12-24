@@ -10,7 +10,7 @@
 //   (`x:sheetView/@showRowColHeaders`), and Save writes the bytes that the editor saves.
 // - A save is refused while an open runs.
 // - One save runs at a time over the top bar's Save, the toolbar's Save, and the keys, and a
-//   second download of the same revision soon after the first is dropped, as in the React demo.
+//   double click starts one download. A download can be cancelled, so edits stay unsaved.
 // - A name that the user gives the workbook in the top bar (`rename`) is the name of its
 //   download, as in the React demo. Each open starts with no such name.
 // The state is one object that `App.vue` makes reactive. The demo's text is English and stays
@@ -24,7 +24,14 @@ import type {
 import { FILE_KINDS, fileKindOf } from '../../vite/src/file-kinds.ts';
 import { readForOpen, whyNotOpen } from '../../vite/src/open-check.ts';
 import { SAMPLE } from '../../vite/src/sample.ts';
-import { saveFileName, saveRepeatGuard } from '../../vite/src/save.ts';
+import {
+  downloadNotice,
+  SAVE_FAILED,
+  savedNoticeStays,
+  saveFileName,
+  saveRefused,
+  saveRepeatGuard,
+} from '../../vite/src/save.ts';
 import { renamedTo, shownName, titleOf } from '../../vite/src/workbook-names.ts';
 
 /** The largest file that the demo reads into memory: 64 MiB, as in the React demo. */
@@ -62,6 +69,7 @@ export interface SessionState {
   /** The name that the user gave the open workbook in the top bar, with no extension, or null. */
   chosen: string | null;
   error: string | undefined;
+  notice: string | undefined;
   /** Whether an open runs, from its read or download to the end of its load. */
   opening: boolean;
 }
@@ -71,6 +79,7 @@ export const initialSessionState = (): SessionState => ({
   label: null,
   chosen: null,
   error: undefined,
+  notice: undefined,
   opening: false,
 });
 
@@ -94,10 +103,10 @@ export class DemoSession {
   private openRuns = 0;
   // The opens that the user accepted: the workbook on screen is about to go.
   private replacing = 0;
-  // The revision of the last open or save.
+  private messageAt: number | null = null;
+  // A download cannot confirm that the user kept the file. Only an open sets this revision.
   private cleanAt: number | null = null;
   private saving = false;
-  // Drops a second download of the same revision soon after the first.
   private readonly downloadOnce = saveRepeatGuard();
 
   constructor(
@@ -109,15 +118,25 @@ export class DemoSession {
     return this.host.editor();
   }
 
-  private say(error: string): void {
-    this.state.error = error;
+  private say(text: string, kind: 'error' | 'notice' = 'error'): void {
+    this.messageAt = this.editor?.snapshot().revision ?? null;
+    this.state.error = kind === 'error' ? text : undefined;
+    this.state.notice = kind === 'notice' ? text : undefined;
+  }
+
+  /** Keep the message on selection changes. A new edit or refused save clears it. */
+  onChange(snapshot: EditorSnapshot): void {
+    if (this.messageAt === null) return;
+    if (saveRefused(snapshot) || !savedNoticeStays(this.messageAt, snapshot.revision)) {
+      this.clearMessage();
+    }
   }
 
   private showOpening(): void {
     this.state.opening = this.openRuns > 0;
   }
 
-  /** True when the open workbook has an edit after the last open or save. */
+  /** True when the open workbook has an edit since it opened. */
   hasUnsavedEdits(): boolean {
     const s = this.editor?.snapshot();
     if (!s || s.status !== 'ready' || this.cleanAt === null) return false;
@@ -138,7 +157,9 @@ export class DemoSession {
 
   /** Clears the message. */
   clearMessage(): void {
+    this.messageAt = null;
     this.state.error = undefined;
+    this.state.notice = undefined;
   }
 
   /**
@@ -308,14 +329,16 @@ export class DemoSession {
     const snap = this.editor?.snapshot();
     const kind = (snap ? fileKindOf(snap) : null) ?? 'workbook';
     const file = FILE_KINDS[kind];
-    const blob = new Blob([bytes], { type: file.type });
-    // Each save starts a download at once, so a repeat of the same revision, as a double click
-    // gives, is dropped (`saveRepeatGuard`, as the React demo's `downloadOnce`). A reload starts
-    // the revisions again, so the key holds the number of the load too.
-    await this.downloadOnce(at * 1_000_000_000 + result.revision, async () => {
-      this.host.download(blob, saveFileName(label, chosen, file.ext));
+    const name = saveFileName(label, chosen, file.ext);
+    await this.downloadOnce({ load: at, revision: result.revision, name }, async () => {
+      try {
+        this.host.download(new Blob([bytes], { type: file.type }), name);
+      } catch {
+        this.say(SAVE_FAILED);
+        return false;
+      }
+      this.say(downloadNotice(name, this.hasUnsavedEdits()), 'notice');
       return true;
     });
-    if (at === this.loads) this.cleanAt = result.revision;
   }
 }

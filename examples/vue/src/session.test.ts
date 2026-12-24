@@ -69,7 +69,7 @@ function session() {
   const editor = new FakeEditor();
   const asked: string[] = [];
   const downloads: { name: string; bytes: Promise<Uint8Array> }[] = [];
-  const answers = { accept: true, onAsk: () => {} };
+  const answers = { accept: true, onAsk: () => {}, refuseDownload: false };
   // The page's `ready`, which a test can hold: `waiting` turns true when an open reads it.
   const gate = { ready: Promise.resolve(), waiting: false };
   const demo = new DemoSession({
@@ -83,8 +83,10 @@ function session() {
       answers.onAsk();
       return answers.accept;
     },
-    download: (blob, name) =>
-      void downloads.push({ name, bytes: blob.arrayBuffer().then((b) => new Uint8Array(b)) }),
+    download: (blob, name) => {
+      if (answers.refuseDownload) throw new Error('No file');
+      downloads.push({ name, bytes: blob.arrayBuffer().then((b) => new Uint8Array(b)) });
+    },
     focusGrid: () => {},
   });
   return { demo, editor, asked, downloads, answers, gate };
@@ -130,6 +132,55 @@ describe('the Vue demo session', () => {
     await demo.saveNow();
     expect(downloads.map((d) => d.name)).toEqual(['sample-edited.xlsx']);
     expect(await downloads[0]!.bytes).toEqual(sample);
+  });
+
+  test('a download cannot confirm that the user kept the file', async () => {
+    const { demo, editor, asked, answers } = session();
+    await demo.openSample(async () => sampleBytes().slice().buffer);
+    editor.revision += 1;
+    await demo.saveNow();
+    expect(demo.hasUnsavedEdits()).toBe(true);
+    expect(demo.state.notice).toContain('This page still asks before you leave.');
+    demo.clearMessage();
+    expect(demo.state.notice).toBeUndefined();
+    answers.accept = false;
+    await demo.openFile(picked('basic-values.xlsx', fixtureBytes('basic-values')));
+    expect(asked).toHaveLength(1);
+    expect(demo.state.label).toBe('sample');
+    expect(demo.hasUnsavedEdits()).toBe(true);
+  });
+
+  test('a failed download allows a retry and the next edit clears the notice', async () => {
+    const { demo, editor, downloads, answers } = session();
+    await demo.openSample(async () => sampleBytes().slice().buffer);
+    answers.refuseDownload = true;
+    await demo.saveNow();
+    expect(demo.state.error).toContain('Try again');
+    expect(demo.state.notice).toBeUndefined();
+    expect(downloads).toHaveLength(0);
+    answers.refuseDownload = false;
+    await demo.saveNow();
+    demo.onChange(editor.snapshot());
+    expect(downloads).toHaveLength(1);
+    expect(demo.state.error).toBeUndefined();
+    expect(demo.state.notice).toBe('Started the download of sample-edited.xlsx.');
+    expect(demo.hasUnsavedEdits()).toBe(false);
+    editor.revision += 1;
+    demo.onChange(editor.snapshot());
+    expect(demo.state.notice).toBeUndefined();
+    expect(demo.hasUnsavedEdits()).toBe(true);
+    await demo.saveNow();
+    demo.onChange({ ...editor.snapshot(), refusal: { command: 'save' } } as EditorSnapshot);
+    expect(demo.state.notice).toBeUndefined();
+  });
+
+  test('a new file name starts a download without a workbook edit', async () => {
+    const { demo, downloads } = session();
+    await demo.openSample(async () => sampleBytes().slice().buffer);
+    await demo.saveNow();
+    demo.rename('Rate card');
+    await demo.saveNow();
+    expect(downloads.map((d) => d.name)).toEqual(['sample-edited.xlsx', 'Rate card.xlsx']);
   });
 
   test('a name that the user gives names the download, and the next open drops it', async () => {

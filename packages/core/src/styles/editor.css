@@ -579,7 +579,8 @@
 .xlsx-cell-editor[hidden] {
   display: none;
 }
-/* The edited cell is out of the window: the editor keeps the focus and the text, unseen. */
+/* The edited cell is out of the window, or another sheet shows for the cells of its formula: the
+   editor keeps the focus and the text, unseen. The formula bar stands in for it on that sheet. */
 .xlsx-cell-editor[data-offscreen] {
   opacity: 0;
   pointer-events: none;
@@ -712,6 +713,31 @@
   width: 104px;
   font-variant-numeric: tabular-nums;
 }
+/* The cell and the sheet of an open formula, while another sheet shows. It stands in the bar, so it
+ * covers no cell, and it keeps the start of its text, which names the cell, in a narrow bar. The
+ * border shows only in forced colors, which drop the background. */
+.xlsx-formula-origin {
+  box-sizing: border-box;
+  flex: 0 1 auto;
+  min-width: 48px;
+  max-width: 34%;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--doc-radius-control, 7px);
+  overflow: hidden;
+  background: var(--doc-primary-light);
+  color: var(--doc-primary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xlsx-formula-origin + .xlsx-cell-content-box {
+  flex-shrink: 2;
+  min-width: 96px;
+}
 /* The box draws the border of the content field, so the line count sits beside the text
  * area and never over its text. A press anywhere in the box puts the caret in the field, so
  * the box shows the text cursor. */
@@ -737,7 +763,8 @@
   white-space: pre;
 }
 .xlsx-name-box:focus-visible,
-.xlsx-cell-content-box:has(.xlsx-cell-content:focus-visible) {
+.xlsx-cell-content-box:has(.xlsx-cell-content:focus-visible),
+.xlsx-cell-content-box:has(.xlsx-cell-content[data-stands-in]) {
   outline: 2px solid var(--doc-focus-ring);
   outline-offset: -1px;
   border-color: var(--doc-primary);
@@ -871,6 +898,12 @@
   background: var(--doc-primary-light);
   color: var(--doc-primary);
   font-weight: 600;
+}
+/* The open formula is on this sheet, and another one shows. A line that forced colors keep. */
+.xlsx-sheet-tab[data-open-formula] {
+  color: var(--doc-text);
+  text-decoration: underline 2px var(--doc-primary);
+  text-underline-offset: 4px;
 }
 .xlsx-sheet-add {
   display: inline-flex;
@@ -2600,7 +2633,8 @@
   .xlsx-toolbar-separator {
     background: CanvasText;
   }
-  .xlsx-cell-content-box:has(.xlsx-cell-content:focus-visible) {
+  .xlsx-cell-content-box:has(.xlsx-cell-content:focus-visible),
+  .xlsx-cell-content-box:has(.xlsx-cell-content[data-stands-in]) {
     outline-color: Highlight;
   }
 
@@ -3362,5 +3396,47 @@
   .xlsx-formula-ink-pair {
     --xlsx-formula-ink: CanvasText;
     background: none;
+  }
+}
+
+/* The caret or the selected text of the cell editor, while the formula bar stands in for it
+   (`formula-stand-in.ts`). The browser draws them only in the field with the keyboard. A second
+   transparent copy of the text lies over the first one with the same text style, so the browser
+   puts them in their place. The caret takes no width from the line. */
+.xlsx-formula-ink-over {
+  all: unset;
+  position: absolute;
+  inset: 0;
+  display: block;
+  box-sizing: border-box;
+  padding: inherit;
+  unicode-bidi: inherit;
+}
+.xlsx-formula-ink-caret {
+  all: unset;
+  border-inline-start: 1px solid var(--doc-text);
+  margin-inline-end: -1px;
+  animation: xlsx-formula-ink-blink 1.1s step-end infinite;
+}
+.xlsx-formula-ink-selection {
+  all: unset;
+  background: color-mix(in srgb, var(--doc-primary) 28%, transparent);
+}
+@keyframes xlsx-formula-ink-blink {
+  50% {
+    border-color: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xlsx-formula-ink-caret {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .xlsx-formula-ink-caret {
+    border-color: CanvasText;
+  }
+  .xlsx-formula-ink-selection {
+    background: color-mix(in srgb, Highlight 40%, transparent);
   }
 }

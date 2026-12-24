@@ -8,26 +8,32 @@
 // defined name, then the function, then the worksheet. The test `__tests__/formula-choices.test.ts`
 // holds it.
 
-import type { EditingHost, EditTarget } from './editing-host.ts';
+import type { CellEditing } from './cell-editing.ts';
+import type { EditingHost } from './editing-host.ts';
 import type { Draft } from './formula-draft-history.ts';
 import { formulaHintLabels, formulaChoiceLabel } from './formula-labels.ts';
 import { FORMULA_MENU_ROWS, type FormulaMenu } from './formula-menu.ts';
-import { isWholeName, type FormulaNameChoice, type FormulaNames } from './formula-names.ts';
+import { FormulaNames, isWholeName, type FormulaNameChoice } from './formula-names.ts';
 import type { VisibleArea } from './host-frame.ts';
 import { formulaHint, formulaSuggestions, type FormulaSuggestion } from './formula-suggest.ts';
 
 /** One row: a function, or a worksheet or a defined name. */
 export type FormulaChoice = FormulaSuggestion | FormulaNameChoice;
 
-/** The rows for the name at the caret of `draft`, at most `FORMULA_MENU_ROWS`. */
+/**
+ * The rows of the list for the caret of a draft: functions, and the names of `names` that the
+ * workbook of the edit has, or only functions with no workbook. The names in scope are those of the
+ * sheet `home` of the edited cell, also while another one shows. None for a complete name that the
+ * list does not offer, so Enter and Tab keep it as typed. @internal
+ */
 export function formulaChoices(
   names: FormulaNames,
   { text, start, end }: Draft,
-  target: EditTarget | null
+  { target, home }: Pick<CellEditing, 'target' | 'home'>
 ): readonly FormulaChoice[] {
+  const source = target && { ...target, sheet: home?.index ?? target.sheet };
   const functions = formulaSuggestions(text, start, end);
-  if (!target) return functions;
-  const matches = names.suggest(text, start, end, target);
+  const matches = source ? names.suggest(text, start, end, source) : [];
   if (matches === null) return [];
   if (matches.length === 0) return functions;
   // Keep room for each kind. Tab on a complete defined name must never choose a longer name.
@@ -51,8 +57,63 @@ export function formulaChoices(
 export const isWhole = (choice: FormulaChoice | undefined): boolean =>
   !!choice && ('kind' in choice ? choice.kind === 'name' && choice.exact : !!choice.complete);
 
+/**
+ * Which rows the list offers while the user types. The user must have typed the text: a pick, a paste
+ * and an undo offer none. Neither does a drag, or the text whose list Escape closed.
+ */
+export class OfferedChoices {
+  readonly #names = new FormulaNames();
+  /** The caret after text that the user typed, whose last name can be completed. -1: it moved. */
+  #typed: number | null = null;
+  /** The text whose list Escape closed. */
+  #dismissed: string | null = null;
+  #rows: readonly FormulaChoice[] = [];
+
+  /** The rows for the caret, also when the list does not show them (`follow`). */
+  get rows(): readonly FormulaChoice[] {
+    return this.#rows;
+  }
+
+  /** A field took text. `caret`: the caret after it when the user typed it, else null. */
+  typed(caret: number | null): void {
+    this.#typed = caret;
+  }
+
+  /** Escape closed the list of `text`. */
+  dismiss(text: string): void {
+    this.#dismissed = text;
+  }
+
+  /**
+   * Follow the draft of the field with the keyboard. Returns the rows to show: none for a caret that
+   * only moved to a name of a complete call, whose argument help then shows.
+   */
+  follow(
+    draft: Draft | null,
+    dragging: boolean,
+    edits: Pick<CellEditing, 'target' | 'home'>
+  ): readonly FormulaChoice[] {
+    if (this.#dismissed !== draft?.text) this.#dismissed = null;
+    if (draft && this.#typed !== null && draft.start !== this.#typed) this.#typed = -1;
+    const idle = this.#typed !== null && !dragging && this.#dismissed === null;
+    this.#rows =
+      draft && idle && draft.start === draft.end ? formulaChoices(this.#names, draft, edits) : [];
+    return this.#typed === -1 && this.#rows.some((row) => 'complete' in row) ? [] : this.#rows;
+  }
+
+  /** No formula is open. `editing`: the edit of a value stays, and it can become a formula. */
+  clear(editing: boolean): void {
+    this.#names.clear();
+    this.#rows = [];
+    this.#dismissed = null;
+    if (!editing) this.#typed = null;
+  }
+}
+
 /** What the list calls and reads. */
 interface ChoiceActions {
+  /** The field that shows the draft while the editor visits another sheet. */
+  readonly at: HTMLTextAreaElement;
   accept(index: number): void;
   readonly scroller: HTMLElement | undefined;
   /** The picked cells that must stay in view, or undefined with no such pick. */
@@ -69,17 +130,18 @@ export function showChoices(
   draft: Draft,
   choices: readonly FormulaChoice[],
   t: EditingHost['t'],
-  { accept, scroller, clear }: ChoiceActions
+  { accept, scroller, clear, at }: ChoiceActions
 ): void {
   const plain = choices.length === 0 && field.getAttribute('aria-invalid') !== 'true';
   const hint = plain ? formulaHint(draft.text, draft.end) : null;
   menu.show(
-    field,
+    at,
     choices.map((choice) => formulaChoiceLabel(choice, t)),
     hint && formulaHintLabels(hint, t),
     t('formulaBar.suggestions'),
     accept,
     scroller,
-    clear
+    clear,
+    field
   );
 }

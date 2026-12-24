@@ -9,11 +9,18 @@
 // (`=SUM(`). Any other text that the tokenizer cannot read refuses an edit.
 //
 // `pointFormula` writes in three places only:
-// - over one reference to the edited sheet: the selected one, or the one that the caret touches;
-// - over the selected end of a cell range of that sheet (`E14` in `E5:E14`), which takes one cell;
+// - over one reference to the shown sheet, or to any sheet for a pick on a sheet that the user went
+//   to in the edit: the selected one, or the one that the caret touches;
+// - over the selected end of a cell range of the shown sheet (`E14` in `E5:E14`), which takes one
+//   cell;
 // - where the syntax (Part 1, 18.17.2 and 18.17.2.2) needs an operand and the draft has none:
 //   after the `=`, a `(`, a `,` or an operator other than the postfix `%`.
 // `extendFormula` keeps the first cell of a reference, and moves or adds its second cell.
+//
+// A reference with no sheet name designates cells of the worksheet of the formula (Part 1,
+// 18.17.2.3). So while the user picks cells on another worksheet, each written reference gets the
+// `work-sheet-prefix` of that worksheet, with an apostrophe in its name doubled. The prefix is
+// before both ends of a range, so the second end has none.
 // At the end of a complete formula the caret points at nothing, so a press on a cell can commit
 // the formula. The result is read again, and is refused unless the written text reads as the
 // range that was pointed at.
@@ -31,6 +38,7 @@ import {
   checkRangeEnds,
   columnLetters,
   sheetNameKey,
+  sheetPrefixText,
   tokenizeFormula,
   type FormulaToken,
   type RefEnd,
@@ -42,7 +50,7 @@ const MAX_REFERENCES = 64;
 /** The number of colors that the references of a draft take in turn. */
 const REFERENCE_COLORS = 6;
 
-/** One reference of a formula draft to cells of the edited sheet. */
+/** One reference of a formula draft to cells of the shown sheet. */
 export interface FormulaReference {
   /** The offset of its first character, the sheet prefix included. */
   readonly start: number;
@@ -64,6 +72,17 @@ interface Draft {
 }
 
 const NO_NAMES: ReadonlySet<string> = new Set();
+
+/** The shown sheet, by the key of its name, and whether the formula is in a cell of another one. */
+interface Shown {
+  readonly key: string;
+  readonly elsewhere: boolean;
+}
+
+function shownSheet(sheetName: string, homeName: string): Shown {
+  const key = sheetNameKey(sheetName);
+  return { key, elsewhere: sheetNameKey(homeName) !== key };
+}
 
 /**
  * Read a draft that can end with open parentheses, or null. The tokenizer gives no tokens for
@@ -88,14 +107,15 @@ function readDraft(body: string): Draft | null {
 }
 
 /**
- * Whether a token has no sheet prefix, or the prefix of the sheet with the key `sheet` alone. A
- * prefix can also name another workbook or a range of sheets (ECMA-376 Part 1, 18.17.2.3).
+ * Whether a token is on the shown sheet: by the prefix of that sheet alone, or by no prefix in a
+ * formula of that sheet. A prefix can also name another workbook or a range of sheets (ECMA-376
+ * Part 1, 18.17.2.3).
  */
-function onSheet(token: FormulaToken, sheet: string): boolean {
+function onSheet(token: FormulaToken, { key, elsewhere }: Shown): boolean {
   const prefix = 'sheet' in token ? token.sheet : undefined;
-  if (!prefix) return true;
+  if (!prefix) return !elsewhere;
   if (prefix.book !== undefined || prefix.sheets.length !== 1) return false;
-  return sheetNameKey(prefix.sheets[0]!) === sheet;
+  return sheetNameKey(prefix.sheets[0]!) === key;
 }
 
 /** The cells of a reference. Its ends can be in any order (`B2:A1`). */
@@ -110,10 +130,15 @@ function rangeOf({ from, to = from }: ReferenceToken): GridRange {
 
 /**
  * The first 64 references of the draft `text` to cells of the sheet `sheetName`, in text order,
- * or none when `text` is not a formula. When the tokenizer stops inside the text, such as at a
- * string with no closing quote, the references before that place are given.
+ * or none when `text` is not a formula. `homeName` is the sheet of the formula, when it is another
+ * one: a reference with no sheet name is on that sheet. When the tokenizer stops inside the text,
+ * such as at a string with no closing quote, the references before that place are given.
  */
-export function formulaReferences(text: string, sheetName: string): readonly FormulaReference[] {
+export function formulaReferences(
+  text: string,
+  sheetName: string,
+  homeName = sheetName
+): readonly FormulaReference[] {
   if (!text.startsWith('=')) return [];
   const body = text.slice(1);
   let draft = readDraft(body);
@@ -121,7 +146,7 @@ export function formulaReferences(text: string, sheetName: string): readonly For
     const read = tokenizeFormula(body);
     if (!read.ok && read.problem !== 'invalid-character') draft = readDraft(body.slice(0, read.at));
   }
-  const sheet = sheetNameKey(sheetName);
+  const sheet = shownSheet(sheetName, homeName);
   const colors = new Map<string, number>();
   const out: FormulaReference[] = [];
   for (const token of draft?.tokens ?? []) {
@@ -179,6 +204,19 @@ function cellOfRange(tokens: readonly FormulaToken[], token: ReferenceToken): bo
   let next = k + 1;
   while (tokens[next]?.kind === 'space') next += 1;
   return isColon(tokens[before(tokens, k)]) || isColon(tokens[next]);
+}
+
+/** Whether the caret `from` is at the end of a complete formula that ends in the reference `old`. */
+function endsFormula(
+  { tokens, closed }: Draft,
+  old: ReferenceToken,
+  from: number,
+  to: number
+): boolean {
+  const last = old.start + old.text.length;
+  const trailing =
+    from === to && from === last && tokens.every((t) => t.start < last || t.kind === 'space');
+  return trailing && closed && isComplete(tokens);
 }
 
 /** One end of a cell range, with the offsets of its text without the sheet prefix. */
@@ -287,7 +325,7 @@ function readsAs(
   body: string,
   start: number,
   end: number,
-  sheet: string,
+  sheet: Shown,
   rangeEnd: boolean
 ): boolean {
   const tokens = readDraft(body)?.tokens;
@@ -323,7 +361,7 @@ function pointEnd(
   body: string,
   { range, old, start, end }: SelectedEnd,
   cell: GridRange['start'],
-  sheet: string
+  sheet: Shown
 ): { text: string; start: number; end: number } | null {
   if (!onSheet(range, sheet)) return null;
   const written = endText({
@@ -338,19 +376,22 @@ function pointEnd(
 }
 
 /**
- * The draft `text` with a reference to `range` of the sheet `sheetName`, which is the sheet of the
- * edited cell, at the caret or the selection from `start` to `end`. The offsets of the result span
- * the written reference. A replaced reference keeps its `$` markers and its prefix of that sheet.
- * When the selection is exactly one end of a cell range, only that end changes. All other text
- * stays as it is.
+ * The draft `text` with a reference to `range` of the shown sheet `sheetName`, at the caret or the
+ * selection from `start` to `end`. The offsets of the result span the written reference. A replaced
+ * reference keeps its `$` markers and its prefix of that sheet. `homeName` is the sheet of the
+ * edited cell, when it is another one: the written reference then names the shown sheet, and it can
+ * replace a reference to any sheet, but not one operand of a range operator. `anySheet` lets a pick
+ * on the sheet of the edited cell do so too (`Draft.anySheet`). When the selection is exactly one
+ * end of a cell range, only that end changes. All other text stays as it is.
  *
  * Null when the draft takes no reference there: at the end of a complete formula, in a string, a
- * number or a name, over a reference to another sheet or workbook, over a selection that is not
- * exactly one reference or one end, or in text that the tokenizer cannot read. The range operator
- * takes two references (ECMA-376 Part 1, 18.17.2.2), so an end of a range takes only one cell: a
- * range there would make a chain (`E5:E8:E10`). For a drag, pass the draft of its start with each
- * new range. The normalized range loses the direction of a drag. Pass `movingCell` to move
- * one end to the pointer in either direction (18.17.2.3.1, A1-style cell references).
+ * number or a name, over a reference to another sheet or workbook with neither of the two above, over
+ * a selection that is not exactly one reference or one end, or in text that the tokenizer cannot
+ * read. The range operator takes two references (ECMA-376 Part 1, 18.17.2.2), so an end of a range
+ * takes only one cell: a range there would make a chain (`E5:E8:E10`). For a drag, pass the draft of
+ * its start with each new range. The normalized range loses the direction of a drag. Pass
+ * `movingCell` to move one end to the pointer in either direction (18.17.2.3.1, A1-style cell
+ * references).
  */
 export function pointFormula(
   text: string,
@@ -358,14 +399,16 @@ export function pointFormula(
   end: number,
   range: GridRange,
   sheetName: string,
-  movingCell?: GridRange['start']
+  movingCell?: GridRange['start'],
+  homeName = sheetName,
+  anySheet = false
 ): { text: string; start: number; end: number } | null {
   if (!editable(text, start, end) || !inGrid(range)) return null;
   const body = text.slice(1);
   const draft = readDraft(body);
   if (!draft) return null;
   const { tokens } = draft;
-  const sheet = sheetNameKey(sheetName);
+  const sheet = shownSheet(sheetName, homeName);
   let [from, to] = [start - 1, end - 1];
   let prefix = '';
   let rangeEnd = false;
@@ -380,21 +423,21 @@ export function pointFormula(
   if (one) return cell ? pointEnd(body, one, cell, sheet) : null;
   let singleEnd = false;
   if (old) {
-    if (!onSheet(old, sheet)) return null;
+    const here = onSheet(old, sheet);
     singleEnd = cellOfRange(tokens, old);
-    const last = old.start + old.text.length;
-    const atEnd = from === to && from === last;
-    const trailing = atEnd && tokens.every((t) => t.start < last || t.kind === 'space');
-    const complete =
-      draft.closed && !checkFormulaGrammar(tokens) && !checkRangeEnds(tokens, NO_NAMES);
-    if (trailing && complete) return null;
-    [from, to] = [old.start, last];
-    prefix = old.sheet?.raw ?? '';
+    // Both operands of the range operator are on one sheet.
+    if (!here && (singleEnd || !(sheet.elsewhere || anySheet))) return null;
+    if (endsFormula(draft, old, from, to)) return null;
+    [from, to] = [old.start, old.start + old.text.length];
+    if (here) prefix = old.sheet?.raw ?? '';
+    else if (sheet.elsewhere) prefix = sheetPrefixText([sheetName]);
   } else {
     const gap = from === to ? gapAt(tokens, from) : null;
     if (!gap) return null;
     rangeEnd = gap === 'range-end';
     singleEnd = rangeEnd;
+    // The prefix of the first end of a range is the prefix of the whole range.
+    if (sheet.elsewhere && !rangeEnd) prefix = sheetPrefixText([sheetName]);
   }
   if (singleEnd && !cell) return null;
   const picked = singleEnd && cell ? { start: cell, end: cell } : range;
@@ -435,7 +478,8 @@ export function extendFormula(
   start: number,
   end: number,
   cell: GridPoint,
-  sheetName: string
+  sheetName: string,
+  homeName = sheetName
 ): { text: string; start: number; end: number } | null {
   const from = firstCellAt(text, start, end);
   if (!from || from === 'lines' || !inGrid({ start: cell, end: cell })) return null;
@@ -452,7 +496,7 @@ export function extendFormula(
   const written = one ? first : `${first}:${second}`;
   const next = body.slice(0, old.start) + written + body.slice(old.start + old.text.length);
   const last = old.start + written.length;
-  if (!readsAs(next, old.start, last, sheetNameKey(sheetName), false)) return null;
+  if (!readsAs(next, old.start, last, shownSheet(sheetName, homeName), false)) return null;
   return { text: `=${next}`, start: old.start + 1, end: last + 1 };
 }
 
@@ -466,15 +510,18 @@ export function pointDraft(
     readonly start: number;
     readonly end: number;
     readonly from?: GridPoint;
+    readonly anySheet?: boolean;
   },
   range: GridRange,
   sheetName: string,
-  to?: GridPoint
+  to?: GridPoint,
+  homeName = sheetName
 ): { text: string; start: number; end: number } | null {
   const { text, start, end } = base;
-  if (!base.from) return pointFormula(text, start, end, range, sheetName, to);
+  if (!base.from)
+    return pointFormula(text, start, end, range, sheetName, to, homeName, base.anySheet);
   const cell = isCell(range) ? range.start : to;
-  return cell ? extendFormula(text, start, end, cell, sheetName) : null;
+  return cell ? extendFormula(text, start, end, cell, sheetName, homeName) : null;
 }
 
 /** The kinds of an operand other than a reference: a constant, a name, or a table reference. */
@@ -515,6 +562,37 @@ export function selectedOperand(
   return { base: { text: text.slice(0, from) + text.slice(to), start: from, end: from } };
 }
 
+/** Whether the syntax of a formula with these tokens is complete. */
+const isComplete = (tokens: readonly FormulaToken[]): boolean =>
+  !checkFormulaGrammar(tokens) && !checkRangeEnds(tokens, NO_NAMES);
+
+/** Whether `text` is a formula that ends as it is, so that a commit can take it. */
+export function completeFormula(text: string): boolean {
+  const read = text.startsWith('=') ? tokenizeFormula(text.slice(1)) : undefined;
+  return !!read?.ok && isComplete(read.tokens);
+}
+
+/**
+ * Whether the draft has a reference, or one end of a cell range, that a pick can replace: exactly the
+ * selected text, or the reference that the caret touches. The end of a complete formula is no such
+ * place, as for `pointFormula`. The reference can be to any sheet or workbook.
+ */
+export function coversReference({
+  text,
+  start,
+  end,
+}: {
+  readonly text: string;
+  readonly start: number;
+  readonly end: number;
+}): boolean {
+  const draft = editable(text, start, end) ? readDraft(text.slice(1)) : null;
+  if (!draft) return false;
+  const [from, to] = [start - 1, end - 1];
+  const old = referenceAt(draft.tokens, from, to);
+  return old ? !endsFormula(draft, old, from, to) : !!selectedEnd(draft.tokens, from, to);
+}
+
 /**
  * Whether the draft `text` waits for a reference at the caret `at`: the syntax needs an operand there
  * and the draft has none, so `pointFormula` only adds text. After a `:` (ECMA-376 Part 1, 18.17.2.2)
@@ -523,7 +601,8 @@ export function selectedOperand(
 export function waitsForReference(
   text: string,
   at: number,
-  sheetName: string
+  sheetName: string,
+  homeName = sheetName
 ): { readonly from?: GridRange['start'] } | null {
   if (!editable(text, at, at)) return null;
   const tokens = readDraft(text.slice(1))?.tokens;
@@ -534,7 +613,7 @@ export function waitsForReference(
   colon = before(tokens, colon < 0 ? tokens.length : colon);
   const left = tokens[before(tokens, colon)];
   if (left?.kind !== 'reference' || left.shape !== 'cell') return {};
-  return onSheet(left, sheetNameKey(sheetName)) ? { from: rangeOf(left).start } : {};
+  return onSheet(left, shownSheet(sheetName, homeName)) ? { from: rangeOf(left).start } : {};
 }
 
 /**

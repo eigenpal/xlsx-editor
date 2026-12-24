@@ -106,6 +106,7 @@ export const DRAFT_SUBJECTS: readonly DraftSubject[] = [
   press('tab-accept', 'Tab', 'this.#accept(_)'),
   press('escape-list-take', 'Escape', 'take(_)'),
   press('escape-list-close', 'Escape', 'this.#refresh()'),
+  press('escape-list-dismiss', 'Escape', 'this.#choices.dismiss(_)'),
   press('escape-held', 'Escape?expr&repeat', 'take(_)'),
   press('escape-drag-take', 'Escape?expr', 'take(_)'),
   press('escape-drag-back', 'Escape?expr', 'this.#cancel()'),
@@ -148,7 +149,7 @@ export const DRAFT_SUBJECTS: readonly DraftSubject[] = [
   keyGuard(
     'draft-guards',
     `${DRAFT}.#key:unresolved-key-binding:3`,
-    '97439c8820dc2d2555bf34297236bdf222de41cdac69a783496cec9e27485ede'
+    '9d930d850b4ab0b0ba8cfbbfd0aafdc886a8b0840c4f627bd87bfc4738ad9420'
   ),
   // The stored cells that Control with an arrow key reads: `dataEdge(sheetFacts(sheetIndex(part)))`.
   reader('edge-facts', `${PICK}:editor.sheetFacts`),

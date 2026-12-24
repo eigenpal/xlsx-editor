@@ -4,7 +4,9 @@
 // `packages/core/src/editor/editor-instance.ts`): Undo takes a picked reference out of the open
 // formula and Redo puts it back, with no change of the workbook; `focus` leaves the keyboard in
 // the field of the open edit; a formula that waits for a reference refuses the rename of a sheet
-// by a double-click; and in view mode, Undo, Redo and a rename are disabled.
+// by a double-click; and in view mode, Undo, Redo and a rename are disabled. A right press on a tab
+// shows its sheet and opens the menu of the tab, but no menu opens over a formula that takes cells of
+// that sheet: the next pick is a cell there (`work-sheet-prefix`, Part 1, 18.17.2.3).
 //
 // The workbook has two worksheets (ECMA-376 Part 1, 18.2.19, `CT_Sheet`), built by the
 // repository's fixture builder: the same bytes on every run. In the first one, column B and C
@@ -15,7 +17,8 @@
 // code.
 //
 // A draft is the text of the open edit, its caret, and the focus: `bar` for the formula bar,
-// `cell` for the cell editor, `grid`, `name` for the field of a rename, or `other`.
+// `cell` for the cell editor, `grid`, `name` for the field of a rename, `menu` for the menu of a tab,
+// or `other`.
 
 import { buildXlsx, c, row } from '../../../fixtures/builder.ts';
 import type { SubmenuCheck } from '../submenu/cases.ts';
@@ -36,6 +39,11 @@ export const TWO_CELLS = '=SUM(B2,C2)';
 /** A formula with no picked reference, and a value. */
 export const TYPED = '=1';
 export const VALUE = '7';
+/**
+ * A formula with one parenthesis too many, which takes no reference at its end. The expected text of
+ * its check holds it, so it is not in `runInput`: the input of the other checks stays the same.
+ */
+export const BROKEN = `${TOTAL})`;
 export const SHEETS = ['Costs', 'Other'] as const;
 
 export function formulaBook(): Uint8Array {
@@ -191,6 +199,23 @@ const redone = (where: string) => ({
 /** A disabled row: it says why, and a press on it changes nothing and leaves the menu open. */
 const refused = { reason: true, open: true, refusal: null };
 
+/** The draft of a formula whose one reference is a pick. */
+const PICKED_ONE = '=B2';
+/** Rename, Delete, Move left and Move right: the last sheet has no place on its right. */
+const ROWS_OF = [
+  ['on', 'on', 'off', 'on'],
+  ['on', 'on', 'on', 'off'],
+];
+const OFF_ROWS = ['off', 'off', 'off', 'off'];
+/** The open menu of the tab of `sheet`, in place of the menu of the page. */
+const opened = (sheet: 0 | 1, rows: readonly string[] = ROWS_OF[sheet]!) => ({
+  sheet,
+  name: null,
+  page: false,
+  rows,
+  focus: 'menu',
+});
+
 const HOST: Readonly<Record<string, readonly Row[]>> = {
   undo: [
     {
@@ -292,18 +317,19 @@ const HOST: Readonly<Record<string, readonly Row[]>> = {
       faults: ['noDouble'],
     },
     {
-      // The picked reference can still change, so the other sheet does not show.
+      // The first click shows the other sheet for the next pick. The double-click renames nothing, and
+      // commits nothing.
       state: 'editable',
       body: 'tab.waits',
       arg: 'bar',
-      expected: { sheet: 0, name: null, ...at('=B2', 'bar'), refusal: 'edit-pending', edits: 0 },
+      expected: { sheet: 1, name: null, ...at('=B2', 'bar'), refusal: 'edit-pending', edits: 0 },
       faults: ['noWait', 'noBar'],
     },
     {
       state: 'editable',
       body: 'tab.waits',
       arg: 'cell',
-      expected: { sheet: 0, name: null, ...at('=B2', 'cell'), refusal: 'edit-pending', edits: 0 },
+      expected: { sheet: 1, name: null, ...at('=B2', 'cell'), refusal: 'edit-pending', edits: 0 },
       faults: ['noWait', 'toGrid'],
     },
     {
@@ -331,6 +357,89 @@ const HOST: Readonly<Record<string, readonly Row[]>> = {
       body: 'tab.view-formula',
       expected: { sheet: 0, name: null, reason: true, content: COMPLETE, edits: 1 },
       faults: ['anyRename', 'modeKept'],
+    },
+  ],
+  'tab-menu': [
+    {
+      // The menu takes the keyboard, and Escape gives it back to the grid.
+      state: 'editable',
+      body: 'menu.opens',
+      expected: { ...opened(1), back: 'grid', edits: 0 },
+      faults: ['noMenu', 'pageMenu'],
+    },
+    {
+      state: 'editable',
+      body: 'menu.commits',
+      expected: { ...opened(1), back: 'bar', edits: 1, content: COMPLETE },
+      faults: ['noMenu'],
+    },
+    // The sheet shows for the next pick, with no menu over it. The field keeps the keyboard.
+    ...(['bar', 'cell'] as const).map((arg): Row => ({
+      state: 'editable',
+      body: 'menu.picks',
+      arg,
+      expected: {
+        sheet: 1,
+        name: null,
+        page: false,
+        rows: [],
+        ...at(PICKED_ONE, arg),
+        next: `=${SHEETS[1]}!A1`,
+        edits: 0,
+      },
+      faults: ['overDraft', 'pageMenu'],
+    })),
+    // The tab of the formula shows its sheet again. The menu there leaves the formula open.
+    ...(['bar', 'cell'] as const).map((arg): Row => ({
+      state: 'editable',
+      body: 'menu.home',
+      arg,
+      expected: { ...opened(0), draft: PICKED_ONE, back: at(PICKED_ONE, arg), edits: 0 },
+      faults: ['noMenu'],
+    })),
+    {
+      // The refused formula keeps its sheet and its reason.
+      state: 'editable',
+      body: 'menu.refused',
+      expected: {
+        sheet: 0,
+        name: null,
+        page: false,
+        rows: [],
+        ...at(BROKEN, 'bar'),
+        refusal: 'unreadable-formula',
+        edits: 0,
+      },
+      faults: ['anySheet'],
+    },
+    {
+      // The press ends a rename whose name another sheet has. The reason stays in view.
+      state: 'editable',
+      body: 'menu.name-taken',
+      expected: {
+        sheet: 1,
+        name: null,
+        page: false,
+        rows: [],
+        focus: 'grid',
+        refusal: 'sheet-name-taken',
+        edits: 0,
+      },
+      faults: ['anyPress'],
+    },
+    {
+      // The menu opens in view mode too, and each row says why it is disabled.
+      state: 'read-only',
+      body: 'menu.view',
+      expected: { ...opened(1, OFF_ROWS), reasons: true, back: 'grid', edits: 0 },
+      faults: ['noMenu', 'pageMenu', 'modeKept'],
+    },
+    {
+      // View mode committed the formula, so the other sheet shows with its menu.
+      state: 'read-only',
+      body: 'menu.view-formula',
+      expected: { ...opened(1, OFF_ROWS), reasons: true, content: COMPLETE, edits: 1 },
+      faults: ['noMenu', 'modeKept'],
     },
   ],
 };

@@ -228,6 +228,8 @@ function SheetTabsPart() {
     const back = clientX === undefined || inList ? tab : had;
     // A refused cell edit keeps its sheet shown: no menu opens for another sheet.
     if (!choose(sheet)) return;
+    // A formula that takes cells of this sheet refuses every command of the menu.
+    if (editor && tabsSlice(editor.snapshot()).formulaSheet !== null) return;
     setMenu({
       sheet,
       left: sheetMenuLeft(bar.current, tab, clientX),
@@ -444,6 +446,8 @@ function SheetTabsPart() {
             type="button"
             role="tab"
             className={`xlsx-sheet-tab${renaming?.name === s.name ? ' xlsx-sheet-tab-renaming' : ''}`}
+            // While an open formula takes cells of the shown sheet, the tab of its sheet says so.
+            data-open-formula={s.index === snap.formulaSheet ? '' : undefined}
             data-sheet-index={s.index}
             aria-selected={s.index === snap.activeSheet}
             {...(s.worksheet
@@ -455,9 +459,11 @@ function SheetTabsPart() {
             aria-describedby={reasonOfTab[i]?.id}
             // A mouse user sees the reason in the tooltip, as a disabled toolbar control shows it.
             title={
-              reasonOfTab[i]
-                ? t('toolbar.disabledTitle', { label: s.name, reason: reasonOfTab[i].text })
-                : s.name
+              s.index === snap.formulaSheet
+                ? t('sheetTabs.openFormula', { name: s.name })
+                : reasonOfTab[i]
+                  ? t('toolbar.disabledTitle', { label: s.name, reason: reasonOfTab[i].text })
+                  : s.name
             }
             onMouseDown={(e) => {
               keepGridFocus(e);

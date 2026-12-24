@@ -26,7 +26,7 @@ import type { CellEditing } from './cell-editing.ts';
 import type { EditRefusal, EditResult } from './cell-input.ts';
 import type { EditorSheet } from './editor-model.ts';
 import { editorSheets } from './editor-sheets.ts';
-import { commitForSheet } from './formula-binding.ts';
+import { commitForSheetEdit } from './formula-binding.ts';
 
 /** What the sheet commands read from the editor. */
 export interface SheetCommandHost {
@@ -77,12 +77,12 @@ export class SheetCommands {
   /**
    * Add a sheet after the shown sheet, and show it. The live region announces the added sheet
    * (`grid.sheetAdded`), as a delete announces its sheet. An open formula that waits for a
-   * reference refuses the add, as it refuses another sheet (`commitForSheet`).
+   * reference refuses the add, as does one that shows another sheet (`commitForSheetEdit`).
    */
   add(name?: string): EditResult {
     const index = this.#host.index();
     if (!index) return this.#host.edits.refuse({ code: 'not-editable' });
-    const open = commitForSheet(this.#host.edits);
+    const open = commitForSheetEdit(this.#host.edits);
     if (!open.ok) return open;
     const at = this.#host.active() + 1;
     const added = name ?? this.newSheetName(index);

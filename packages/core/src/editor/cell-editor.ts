@@ -20,7 +20,9 @@
 // the cell scrolls out of the window, the editor stays focused with its text but is not seen
 // (`data-offscreen`). The next key in it scrolls the cell back into view first; a key that
 // would commit does only that, so an edit never commits to a cell that the user cannot see.
-// A window too small to show any part of the cell lets the key act.
+// A window too small to show any part of the cell lets the key act. So does another sheet, which
+// shows while the user picks its cells for a formula: a formula bar then shows the text and the
+// caret (`formula-stand-in.ts`), and the commit shows the sheet of the cell first.
 //
 // The field never passes the end of the window: the caret would leave it, and the browser would
 // scroll the stage to it, away from the headings. Text that needs more room asks for it
@@ -255,7 +257,7 @@ export class CellEditor implements EditField {
     };
     on('keydown', (e) => this.#onKey(e));
     on('input', () => {
-      this.#clearReason();
+      this.clearReason();
       this.#changes += 1;
       this.#textTyped();
     });
@@ -291,7 +293,8 @@ export class CellEditor implements EditField {
     this.input.setAttribute('aria-describedby', this.#reason.id);
   }
 
-  #clearReason(): void {
+  /** The refusal does not show any more, or the text changed: the field has no reason. */
+  clearReason(): void {
     if (!this.#reason) return;
     this.input.removeAttribute('aria-invalid');
     this.input.removeAttribute('aria-describedby');
@@ -369,7 +372,7 @@ export class CellEditor implements EditField {
     if (!this.#open) return;
     if (composed || this.input.value !== text) this.#changes += 1;
     if (this.input.value !== text) {
-      this.#clearReason();
+      this.clearReason();
       this.#caretIn = null;
       this.input.value = text;
     }
@@ -410,6 +413,13 @@ export class CellEditor implements EditField {
     showCaretLine(this.input, true);
     // A scroll that takes room from the open field is the user's: only the opening asks for more.
     if (!was) this.#askRoom();
+  }
+
+  /** Another sheet shows: the editor keeps the keyboard and its text, and its next place is new. */
+  unseen(): void {
+    this.#offscreen = true;
+    this.#grown = { x: false, y: false };
+    this.input.toggleAttribute('data-offscreen', true);
   }
 
   /** The pixels of the text that a field at the limit of its box hides on one axis. */
@@ -461,7 +471,7 @@ export class CellEditor implements EditField {
    * that command returns (`afterCommand`), and only when no later edit opened it again.
    */
   close(): void {
-    this.#clearReason();
+    this.clearReason();
     const { owner } = this.#hooks;
     this.#changes += 1;
     this.#open = false;
@@ -483,7 +493,7 @@ export class CellEditor implements EditField {
 
   dispose(): void {
     for (const off of this.#off.splice(0)) off();
-    this.#clearReason();
+    this.clearReason();
     this.input.remove();
   }
 

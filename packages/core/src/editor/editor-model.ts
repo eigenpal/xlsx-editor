@@ -158,9 +158,8 @@ export interface EditorFailure {
     | 'xml.maxDepth'
     | 'workbook.maxSheetNameLength';
   /**
-   * With the code `fonts`, the packaged substitute faces that did not load while other faces
-   * did. Only `onFontError` passes such a failure: the workbook opens, and `snapshot().failure`
-   * stays `null`.
+   * With the code `fonts`, the packaged substitute faces that did not load while others did. Only
+   * `onFontError` passes such a failure: the workbook opens, and `snapshot().failure` is `null`.
    */
   readonly substituteFailures?: readonly SubstituteFontFailure[];
 }
@@ -191,9 +190,8 @@ export interface EditorSnapshot {
   /** 1 is 100%. */
   readonly zoom: number;
   /**
-   * The shown sheet shows its row and column headings: `x:sheetView/@showRowColHeaders` of its
-   * first sheet view (`CT_SheetView`, ECMA-376 Part 1, 18.3.1.87), true by default. True with no
-   * shown sheet.
+   * The shown sheet shows its headings: `x:sheetView/@showRowColHeaders` of its first sheet view
+   * (`CT_SheetView`, ECMA-376 Part 1, 18.3.1.87). True by default, and with no shown sheet.
    */
   readonly headings: boolean;
   /**
@@ -211,8 +209,12 @@ export interface EditorSnapshot {
   readonly textEntry?: import('./text-entries.ts').TextEntryNotice | null;
   /** The totals of the shown numbers of a selection of more than one cell. @internal */
   readonly selectionTotals?: SelectionTotals | null;
-  /** The cell editor is open over the active cell. */
+  /** A cell edit is open, on the active cell of the sheet `editSheet`. */
   readonly editing: boolean;
+  /** The sheet of the open edit. A formula that takes cells of another sheet shows that one. */
+  readonly editSheet: number | null;
+  /** The cell of the open edit on that sheet, such as `D4`. */
+  readonly editRef: string | null;
   /**
    * The text of the open cell edit, as typed, or null when no edit is open. A formula bar shows
    * it in place of `activeCell.content`, so it follows the edit.
@@ -578,6 +580,8 @@ export const EMPTY_SNAPSHOT: EditorSnapshot = Object.freeze({
   connectionNotice: undefined,
   selectionTotals: null,
   editing: false,
+  editSheet: null,
+  editRef: null,
   editText: null,
   editChanged: false,
   composing: false,

@@ -54,6 +54,8 @@ export function createRig(m: Mounted, page: Page, check: DraftCheck, fault: Faul
     cell,
     all,
     rows,
+    /** The name in a row of the list, or null. */
+    nameOf: name,
     stage,
     scroller,
     focus(): string {
@@ -237,6 +239,42 @@ async function openRow(r: Rig, index: number): Promise<HTMLElement> {
   return row;
 }
 const panels = (r: Rig) => r.all('.xlsx-formula-menu').length > 0;
+
+/** Type `text` in the cell editor of D2, and show the other sheet for the next reference. */
+async function goAway(r: Rig, text: string): Promise<void> {
+  r.e.select(cellOf('D2'));
+  await settle();
+  r.e.beginEdit('', 'enter');
+  await r.type(r.cell(), text);
+  if (!r.e.setActiveSheet(1)) throw new Error('the other sheet did not show');
+  await settle();
+}
+/** What the user meets while the other sheet shows, and after it. */
+const awaySeen = (r: Rig) => ({
+  ...r.seen(),
+  ...r.list(),
+  sheet: r.e.snapshot().activeSheet,
+  standsIn: r.bar().hasAttribute('data-stands-in'),
+});
+
+/** Close the open list of `field` with Escape, report the caret again, and type one more letter. */
+async function dismiss(r: Rig, field: HTMLTextAreaElement) {
+  const text = () => (field.readOnly ? field.value : (r.e.snapshot().editText ?? ''));
+  const shown = () => (r.rows().length > 0 ? r.list().chosen : 'closed');
+  const cost = r.meter();
+  const lists = [shown()];
+  const texts = [text()];
+  await r.key('Escape', { shiftKey: r.fault === 'swap' });
+  lists.push(shown());
+  texts.push(text());
+  document.dispatchEvent(new Event('selectionchange'));
+  await settle();
+  lists.push(shown());
+  await r.type(field, 'm');
+  lists.push(shown());
+  texts.push(text());
+  return { ...awaySeen(r), lists, texts, writes: cost().writes };
+}
 
 /** Give the watched list or marks up, and count what still listens. */
 async function closeEdit(r: Rig): Promise<number> {
@@ -458,23 +496,29 @@ export const BODIES: Readonly<Record<string, Body>> = {
   async 'row.hover'(r) {
     const row = await openRow(r, 2);
     const cost = r.meter();
-    const marked = () => r.rows().findIndex((item) => item.hasAttribute('data-hover'));
-    const chosen = [r.list().chosen];
-    const hovered = [marked()];
+    // The row that the keys take, and the row that the pointer marks.
+    const chosen: (string | null)[] = [];
+    const hovered: number[] = [];
+    const marked: (string | null)[] = [];
+    const note = () => {
+      chosen.push(r.list().chosen);
+      const at = r.rows().findIndex((item) => item.hasAttribute('data-hover'));
+      hovered.push(at);
+      marked.push(r.nameOf(r.rows()[at]));
+    };
+    note();
     const move = (to: HTMLElement, x: number, pointerType = 'mouse') => {
       const init = { bubbles: true, composed: true, pointerType, clientX: x, clientY: x };
       r.send(to, new PointerEvent('pointermove', init));
-      chosen.push(r.list().chosen);
-      hovered.push(marked());
+      note();
     };
     const first = r.rows()[0] ?? row;
     move(row, 5);
     await r.key('ArrowUp');
-    chosen.push(r.list().chosen);
-    hovered.push(marked());
+    note();
     move(row, 5);
     move(first, 6);
-    return { ...r.seen(), chosen, hovered, open: panels(r), cost: cost() };
+    return { ...r.seen(), chosen, hovered, marked, open: panels(r), cost: cost() };
   },
   async 'row.leave'(r) {
     const row = await openRow(r, 2);
@@ -510,6 +554,15 @@ export const BODIES: Readonly<Record<string, Body>> = {
     for (const key of r.check.arg.split(','))
       sent = await r.key(key.replace('*', ''), { repeat: key.endsWith('*') });
     return { ...r.seen(), ...r.list(), ...sent, cost: cost() };
+  },
+  async 'dismiss.bar'(r) {
+    await r.typed('D2', '=su');
+    return dismiss(r, r.bar());
+  },
+  async 'dismiss.away'(r) {
+    await goAway(r, '=');
+    await r.type(r.cell(), 'su');
+    return dismiss(r, r.cell());
   },
   async 'key.name'(r) {
     const whole = r.check.arg === 'Enter' && r.fault !== 'swap';
@@ -676,6 +729,49 @@ export const BODIES: Readonly<Record<string, Body>> = {
     away.push(r.away());
     sent.push(...(await r.keys(['F4'])));
     return { away, sent, writes: cost().writes };
+  },
+  async 'away.pick'(r) {
+    await goAway(r, '=');
+    await r.click('A1');
+    // The draft and the shown sheet, after the pick and after each key.
+    const at = () => [r.e.snapshot().editText, r.e.snapshot().activeSheet];
+    const seen = [at()];
+    const cost = r.meter();
+    for (const key of r.check.arg.split(',')) {
+      const swapped = r.fault === 'swap' && key === 'F4';
+      await r.key(swapped ? 'Shift' : key, { shiftKey: swapped });
+      seen.push(at());
+    }
+    const met = { ...awaySeen(r), seen, writes: cost().writes };
+    if (r.e.snapshot().editing) return met;
+    r.e.select(cellOf('D2'));
+    await settle();
+    return { ...met, stored: r.bar().value };
+  },
+  async 'away.list'(r) {
+    await goAway(r, '=');
+    await r.type(r.cell(), 'su');
+    for (const key of r.check.arg.split(',')) await r.key(key);
+    return awaySeen(r);
+  },
+  async 'away.row'(r) {
+    await goAway(r, '=');
+    await r.type(r.cell(), 'su');
+    const row = r.rows()[1];
+    if (!row) throw new Error('no function list');
+    r.mouse('mousedown', row);
+    r.mouse('click', row);
+    await settle();
+    return awaySeen(r);
+  },
+  async 'away.hover'(r) {
+    await goAway(r, '=');
+    await r.click('A1');
+    await r.type(r.cell(), '+');
+    const over = [r.strong()];
+    await r.over(2);
+    await settle();
+    return { ...awaySeen(r), over: [...over, r.strong()] };
   },
   async 'list.follow'(r) {
     await r.typed('D2', '=su');

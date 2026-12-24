@@ -1,6 +1,7 @@
 // The inventory subjects of the commands that act while a formula edit is open, written out by
 // hand: the reads that a toolbar slot reaches through `runSlot`, `focus` of the editor instance,
-// Undo and Redo of the Edit menu, and the double-click on a sheet tab in each adapter.
+// Undo and Redo of the Edit menu, and the double-click and the right press on a sheet tab in each
+// adapter.
 //
 // A subject that the inventory drops, or holds as another kind or with other adapters or states,
 // is drift: it gets an error and no record until this list and its checks change.
@@ -56,6 +57,13 @@ export const FORMULA_SUBJECTS: readonly SubmenuSubject[] = [
       key: 'tab',
       kind: 'route',
       id: `pointer:${host}/${TABS[host]}:dblclick@button>inline`,
+      runtime: host,
+      states: ['editable', 'read-only'],
+    },
+    {
+      key: 'tab-menu',
+      kind: 'route',
+      id: `pointer:${host}/${TABS[host]}:contextmenu@button>inline`,
       runtime: host,
       states: ['editable', 'read-only'],
     },

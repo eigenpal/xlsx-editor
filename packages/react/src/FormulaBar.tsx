@@ -96,7 +96,8 @@ function FormulaBarPart() {
   const hintId = useId();
   const reasonId = useId();
   const shortenedId = useId();
-  const { editing, refusal, text } = snap;
+  const editedId = useId();
+  const { editing, refusal, text, editedSheet } = snap;
   // The refusal at the last run: a refusal that came before the edit opened, such as a
   // refused sheet rename, does not refuse the text of the edit.
   // It starts empty, so a field that mounts during a refused edit is marked invalid.
@@ -171,9 +172,20 @@ function FormulaBarPart() {
   };
   const lines = shortened ? 1 : text.split('\n').length;
   const reason = invalid && refusal ? refusalText(refusal, t, snap.numberLocale) : '';
+  // The open formula shows another sheet than its own: the bar says which cell it edits.
+  const edited =
+    editedSheet === null
+      ? null
+      : t('formulaBar.editedCell', { ref: snap.ref ?? '', sheet: editedSheet });
+  const hints = `${edited === null ? '' : `${editedId} `}${hintId}`;
   return (
     <div className="xlsx-formula-bar" dir={dir} onMouseDown={keepGridFocus}>
       <NameBox reference={snap.ref ?? ''} contentField={field} />
+      {edited === null ? null : (
+        <span id={editedId} className="xlsx-formula-origin" title={edited}>
+          {edited}
+        </span>
+      )}
       <div
         className="xlsx-cell-content-box"
         data-lines={lines > 1 ? '' : undefined}
@@ -198,8 +210,8 @@ function FormulaBarPart() {
               : snap.view
                 ? undefined
                 : invalid
-                  ? `${reasonId} ${hintId}`
-                  : hintId
+                  ? `${reasonId} ${hints}`
+                  : hints
           }
           readOnly={readOnly}
           aria-invalid={invalid || undefined}

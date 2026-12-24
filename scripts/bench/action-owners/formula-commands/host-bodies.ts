@@ -1,19 +1,20 @@
 // The bodies of the adapter checks (`cases.ts`). Each one acts as a user does on the mounted
 // adapter: it types in the formula bar or the cell editor, picks a cell of the grid, and presses
-// a row of the Edit menu or a sheet tab. A press moves the focus as a browser does: only when no
-// listener canceled the `mousedown`.
+// a row of the Edit menu or a sheet tab, with the left or the right button. A press moves the focus
+// as a browser does: only when no listener canceled the `mousedown`.
 
 import { editingOf } from '../../../../packages/core/src/editor/editing-registry.ts';
 import type { XlsxEditorInstance } from '../../../../packages/core/src/editor/editor-instance.ts';
 import { cellPoint } from '../clipboard/rig.ts';
 import { createInput } from '../submenu/input.ts';
-import { COMPLETE, EMPTY_ARGUMENT, START, TYPED, VALUE } from './cases.ts';
+import { BROKEN, COMPLETE, EMPTY_ARGUMENT, SHEETS, START, TYPED, VALUE } from './cases.ts';
 import type { Fault } from './faults.ts';
 import { insertText } from './mount.ts';
 
 const BAR = 'textarea.xlsx-cell-content';
 const CELL = '.xlsx-cell-editor';
 const NAME = 'input.xlsx-sheet-rename';
+const TAB_MENU = '.xlsx-sheet-menu';
 type Kind = 'undo' | 'redo';
 
 export const settle = async () => {
@@ -53,7 +54,9 @@ function createRig(e: XlsxEditorInstance, kind: Kind, fault: Fault | null) {
           ? 'cell'
           : el?.matches(NAME)
             ? 'name'
-            : 'other';
+            : el?.closest(TAB_MENU)
+              ? 'menu'
+              : 'other';
     },
     seen(where: string) {
       const field = fieldOf(where);
@@ -116,8 +119,12 @@ function createRig(e: XlsxEditorInstance, kind: Kind, fault: Fault | null) {
       if (fault !== 'modeKept') e.setMode('view');
       await settle();
     },
-    /** A double-click: two presses, with the click count that a browser gives each one. */
-    async double(sheet: number) {
+    /**
+     * A double-click: two presses, with the click count that a browser gives each one. Gives the
+     * focus after each click, before the double-click event.
+     */
+    async double(sheet: number): Promise<string[]> {
+      const clicks: string[] = [];
       const el = tab(sheet);
       const init = { bubbles: true, cancelable: true, composed: true };
       for (const detail of [1, 2]) {
@@ -127,9 +134,46 @@ function createRig(e: XlsxEditorInstance, kind: Kind, fault: Fault | null) {
         el.dispatchEvent(new MouseEvent('mouseup', { ...init, detail }));
         el.dispatchEvent(new MouseEvent('click', { ...init, detail }));
         await settle();
+        clicks.push(rig.focus());
       }
       el.dispatchEvent(new MouseEvent('dblclick', { ...init, detail: 2 }));
       await settle();
+      return clicks;
+    },
+    /**
+     * A right press on a tab. Gives the outcome: whether the menu of the page opens too, and the
+     * rows of the menu of the tab, or none.
+     */
+    async rightPress(sheet: number) {
+      const el = tab(sheet);
+      const init = { bubbles: true, cancelable: true, composed: true, button: 2, clientX: 40 };
+      el.dispatchEvent(
+        new PointerEvent('pointerdown', { ...init, buttons: 2, pointerType: 'mouse' })
+      );
+      if (el.dispatchEvent(new MouseEvent('mousedown', { ...init, buttons: 2, detail: 1 })))
+        el.focus();
+      const page = el.dispatchEvent(new MouseEvent('contextmenu', { ...init, buttons: 2 }));
+      el.dispatchEvent(new PointerEvent('pointerup', { ...init, pointerType: 'mouse' }));
+      el.dispatchEvent(new MouseEvent('mouseup', { ...init, detail: 1 }));
+      await settle();
+      const rows = rig.menuRows();
+      const states = rows.map((r) => (r.getAttribute('aria-disabled') === 'true' ? 'off' : 'on'));
+      return { ...rig.tabs(), page, rows: states, focus: rig.focus() };
+    },
+    /** Put `name` in the open rename field, past the value that an adapter tracks on it. */
+    rename(name: string): boolean {
+      const field = document.querySelector<HTMLInputElement>(NAME);
+      if (!field) return false;
+      const { set } = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
+      set!.call(field, name);
+      field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+      return true;
+    },
+    menuRows: () => [...document.querySelectorAll<HTMLElement>(`${TAB_MENU} [role="menuitem"]`)],
+    /** Close the menu of a tab with Escape, when it is open. */
+    async closeMenu() {
+      if (rig.focus() === 'menu') await rig.key('Escape');
+      return document.querySelector(TAB_MENU) === null;
     },
     /** The shown sheet, and the name in the field of an open rename. */
     tabs: () => ({
@@ -149,6 +193,9 @@ async function refused(r: Rig) {
   return { rows, reason, open: r.row(r.kind) !== null, refusal: r.refusal(), edits: r.edits() };
 }
 
+/** The focus of a field that kept the keyboard at each step, else each place that had it. */
+const kept = (steps: readonly string[]) => [...new Set(steps)].join('>');
+
 /** An open formula with a picked reference, or with the reference that the undo key took out. */
 async function picked(r: Rig, where: string, out = r.kind === 'redo') {
   await r.type(where, START);
@@ -161,6 +208,17 @@ async function picked(r: Rig, where: string, out = r.kind === 'redo') {
 async function stepped(r: Rig, where: string) {
   const seen = { closed: r.row(r.kind) === null, ...r.seen(where), edits: r.edits() };
   return { ...seen, next: await r.open() };
+}
+
+/** Close the menu of a tab, and read the focus after it. An open menu is no answer. */
+const backFrom = async (r: Rig) => ((await r.closeMenu()) ? r.focus() : 'open');
+
+/** The menu of the other tab in view mode, with a reason on each row. */
+async function viewed(r: Rig) {
+  await r.toView();
+  const seen = await r.rightPress(1);
+  const rows = r.menuRows();
+  return { ...seen, reasons: rows.length > 0 && rows.every((row) => r.reason(row)) };
 }
 
 const BODIES: Readonly<Record<string, (r: Rig, arg: string) => Promise<unknown>>> = {
@@ -215,8 +273,12 @@ const BODIES: Readonly<Record<string, (r: Rig, arg: string) => Promise<unknown>>
   async 'tab.waits'(r, where) {
     await r.type(where, '=');
     await r.pick(1, 1);
-    await r.double(1);
-    return { ...r.tabs(), ...r.seen(where), refusal: r.refusal(), edits: r.edits() };
+    const clicks = await r.double(1);
+    const seen = r.seen(where);
+    // The refused rename gives the keyboard back to the field when the grid has it. So the end
+    // alone does not show a click that gave the keyboard to the grid.
+    const focus = kept([...clicks, seen.focus]);
+    return { ...r.tabs(), ...seen, focus, refusal: r.refusal(), edits: r.edits() };
   },
   async 'tab.waits-shown'(r) {
     await r.type('bar', EMPTY_ARGUMENT);
@@ -237,6 +299,54 @@ const BODIES: Readonly<Record<string, (r: Rig, arg: string) => Promise<unknown>>
     const reason = r.reason(r.tab(0));
     await r.double(0);
     const seen = { ...r.tabs(), reason, edits: r.edits() };
+    return { ...seen, content: r.stored() };
+  },
+  async 'menu.opens'(r) {
+    const seen = await r.rightPress(1);
+    return { ...seen, back: await backFrom(r), edits: r.edits() };
+  },
+  async 'menu.commits'(r) {
+    await r.type('bar', COMPLETE);
+    const seen = await r.rightPress(1);
+    const after = { ...seen, back: await backFrom(r), edits: r.edits() };
+    return { ...after, content: r.stored() };
+  },
+  async 'menu.picks'(r, where) {
+    await r.type(where, '=');
+    await r.pick(1, 1);
+    const seen = { ...(await r.rightPress(1)), ...r.seen(where) };
+    await r.pick(0, 0);
+    return { ...seen, next: r.e.snapshot().editText, edits: r.edits() };
+  },
+  async 'menu.home'(r, where) {
+    await r.type(where, '=');
+    await r.pick(1, 1);
+    // The editor, not the tab: a fault of the right press must not change the setup.
+    if (!r.e.setActiveSheet(1)) return undefined;
+    await settle();
+    const seen = { ...(await r.rightPress(0)), draft: r.e.snapshot().editText };
+    const closed = await r.closeMenu();
+    return { ...seen, back: closed && r.seen(where), edits: r.edits() };
+  },
+  async 'menu.refused'(r) {
+    await r.type('bar', BROKEN);
+    const seen = await r.rightPress(1);
+    return { ...seen, ...r.seen('bar'), refusal: r.refusal(), edits: r.edits() };
+  },
+  async 'menu.name-taken'(r) {
+    await r.double(1);
+    if (!r.rename(SHEETS[0])) return undefined;
+    await settle();
+    const seen = await r.rightPress(0);
+    return { ...seen, refusal: r.refusal(), edits: r.edits() };
+  },
+  async 'menu.view'(r) {
+    const seen = await viewed(r);
+    return { ...seen, back: await backFrom(r), edits: r.edits() };
+  },
+  async 'menu.view-formula'(r) {
+    await r.type('bar', COMPLETE);
+    const seen = { ...(await viewed(r)), edits: r.edits() };
     return { ...seen, content: r.stored() };
   },
 };

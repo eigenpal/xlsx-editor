@@ -56,6 +56,7 @@ export function clipboardOf(store: WorkbookDocumentStore) {
     publishDraft: noop,
     schedule: noop,
     render: noop,
+    showSheet: noop,
     reveal: noop,
     moveFrom: noop,
     restore: noop,

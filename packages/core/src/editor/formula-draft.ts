@@ -1,45 +1,26 @@
-// Show function suggestions, mark each reference and outline its cells in the same color.
-// A grid press can insert a reference or replace a selected operand. A drag picks a range.
-// F4 changes the reference at the caret. Focusing a stored formula shows its references
-// without starting an edit.
+// The cell editor and formula bar share a draft. Only a commit writes `x:f` in one transaction
+// (`CT_CellFormula`, ECMA-376 Part 1, 18.3.1.40). A pick on another sheet names that sheet
+// (18.17.2.3). The formula bar keeps the original cell and its draft (`formula-stand-in.ts`).
+// See `x:selection/@activeCell` (`CT_Selection`, 18.3.1.78). For pointer gestures, see
+// `formula-draft.test.ts` and `formula-other-sheet.test.ts`.
 //
-// The draft is the text of the one open cell edit (`cell-editing.ts`). It becomes `x:f`
-// (`CT_CellFormula`, ECMA-376 Part 1, 18.3.1.40) only when that edit commits, as one transaction
-// and one undo step. Nothing here writes to the store or evaluates a formula. A cell reference
-// designates cells of the same worksheet (Part 1, 18.17.2.3), so a press points at cells of the
-// shown sheet only. The active cell (`x:selection/@activeCell`, `CT_Selection`, Part 1, 18.3.1.78)
-// does not move. The standard does not say how an editor takes a reference from the pointer: the
-// test `__tests__/formula-draft.test.ts` holds these rules.
-//
-// A press that the draft takes never reaches the grid pointer (`grid-pointer.ts`), so it does not
-// commit, select, or take the keyboard. At the end of a complete formula a press with no key gives
-// the draft no reference, and commits as before. The reference of the last press is live until the
-// text or the caret changes: the next press replaces it, and Shift extends it. The platform modifier
-// keeps it and adds an argument, or is refused, as on a heading (`formula-press.ts`). Each step of
-// a drag starts from the draft of its press. Escape, a lost pointer, a new revision, another sheet, and
-// an unmounted surface end the drag and put that draft back. The view does not scroll to give the
-// growing text more room while the drag runs. `pick-press.ts`: the grid moves under a press.
-//
-// A pointer that rests outside the cells goes on (`formula-drag.ts`). The arrow keys pick too, and a
-// run of them is one undo step (`formula-arrows.ts`). `formula-cue.ts` shows and says what they do.
-// After a syntax error, a press can fill a missing operand, and the arrow keys still move the last
-// pick (`formula-press.ts`). An edit clears the message.
-//
-// The text goes in as typed text (`typeOver`), so the field's own undo removes it, and the `input`
-// event tells the framework of the formula bar. One press or drag, F4, or completed name is one undo
-// step, which puts back the text and the selection (`formula-draft-history.ts`). These listeners run
-// outside the command boundary: inside it, the framework hears of the new text too late, puts the
-// old text back, and moves the caret. A change from inside a command sets the text directly.
-//
-// The state belongs to one editor. A framework registers its formula bar field with
-// `bindFormulaField`; the field that has the keyboard is the one that takes the text.
+// Reference colors link the text to the grid. F4 changes the `$` markers. A stored formula
+// also shows its references. A press then selects a cell unless it adds a new argument.
+// A pick intercepts a press before the grid can move focus. Shift extends the previous pick.
+// The platform modifier adds an argument or explains the refusal (`formula-press.ts`).
+// A drag always starts from the original text. Cancel, lost capture, a revision, a sheet
+// change or removal of the surface restores that text. See `formula-drag.ts` for scrolling.
+// Each pick, F4, completion or run of arrow keys takes one undo step. See `formula-cue.ts`
+// for the current key action. A press after a syntax error can fill a missing operand.
+// Only the focused field takes text. Outside a command, `typeOver` sends an input event.
+// Inside a command, set the text directly so a late render cannot reset it.
 
 import type { GridPoint, GridRange } from '../contracts/index.ts';
 import type { CellEditing } from './cell-editing.ts';
 import { composesKey } from './field-keys.ts';
 import { FormulaArrows, markedPick, pickKeyOf } from './formula-arrows.ts';
 import { FormulaCue } from './formula-cue.ts';
-import { formulaChoices, isWhole, showChoices, type FormulaChoice } from './formula-choices.ts';
+import { isWhole, OfferedChoices, showChoices } from './formula-choices.ts';
 import {
   FormulaDraftHistory,
   liveAt,
@@ -50,8 +31,14 @@ import {
   type HistoryKind,
   type LiveReference,
 } from './formula-draft-history.ts';
-import type { FormulaDrag as Drag } from './formula-drag.ts';
-import { dragTarget, noteScroll, REPEAT_MS, scrollShowing, startDrag } from './formula-drag.ts';
+import {
+  dragTarget,
+  noteScroll,
+  REPEAT_MS,
+  scrollShowing,
+  startDrag,
+  type FormulaDrag as Drag,
+} from './formula-drag.ts';
 import {
   followFormulaField,
   focused,
@@ -61,21 +48,17 @@ import {
 } from './formula-field.ts';
 import { FormulaInk } from './formula-ink.ts';
 import { FormulaMenu } from './formula-menu.ts';
-import { FormulaNames } from './formula-names.ts';
 import { FormulaOutlines } from './formula-outlines.ts';
-import {
-  blankArgumentAt,
-  formulaReferences,
-  pointDraft,
-  toggleFormulaReference,
-} from './formula-point.ts';
+import { formulaReferences, pointDraft, toggleFormulaReference } from './formula-point.ts';
 import {
   FormulaRefusal,
   pressBase,
   pressKind,
   refusePress,
   type PressBase,
+  type PressedDraft,
 } from './formula-press.ts';
+import { FormulaStandIn } from './formula-stand-in.ts';
 import { noteTyping } from './formula-unfinished.ts';
 import { MODIFIERS } from './grid-exit.ts';
 import { appleContextPress, DRAG_SLOP, TAP_SLOP, type GridPointer } from './grid-pointer.ts';
@@ -95,6 +78,7 @@ export class FormulaDraft {
   readonly #edits: CellEditing;
   readonly #menu = new FormulaMenu();
   readonly #outlines = new FormulaOutlines();
+  readonly #standIn = new FormulaStandIn();
   readonly #ink = new FormulaInk((index) => {
     this.#inkReference = index;
     this.#draw();
@@ -129,18 +113,14 @@ export class FormulaDraft {
   #writing = false;
   /** The last write went through the field's own undo list. */
   #entered = false;
-  /** The caret after text that the user typed, whose last name can be completed. -1: it moved. */
-  #typed: number | null = null;
-  /** The text whose list Escape closed. */
-  #dismissed: string | null = null;
   /** Escape did something here: its repeats never cancel the edit. */
   #escaped = false;
-  readonly #names = new FormulaNames();
-  #choices: readonly FormulaChoice[] = [];
+  readonly #choices = new OfferedChoices();
   #references: ReturnType<typeof formulaReferences> = [];
-  #referencesOf: readonly [text: string, sheet: string] | null = null;
+  /** What `#references` was read from: the text, the shown sheet, and the sheet of the edit. */
+  #referencesOf: string | null = null;
   #caretReference: number | null = null;
-  /** The field did not show the stored formula yet: the next paint looks once more. */
+  /** The field did not show the text of now yet: the next paint looks once more. */
   #late = false;
   /** The reference whose text is under the pointer: its outline is the strong one. */
   #inkReference: number | null = null;
@@ -151,7 +131,7 @@ export class FormulaDraft {
     this.#arrows = new FormulaArrows(edits, this.#history, {
       open: (field) => {
         const draft = field === this.#field() ? this.#draftIn(field) : null;
-        if (!draft || this.#choices.length > 0) return null;
+        if (!draft || this.#choices.rows.length > 0) return null;
         const [held, stops] = [this.#refusal.held()?.code ?? null, this.#refusal.stops(draft.text)];
         const stored = this.#surface?.snapshot().activeCell?.content ?? '';
         return { draft, live: this.#liveIn(draft), held, stops, stored };
@@ -203,7 +183,8 @@ export class FormulaDraft {
       stage,
       'mousedown',
       (e) => {
-        // The press keeps the keyboard and the caret in the field.
+        // A secondary press on another sheet, and one that the draft took, keep the keyboard there.
+        if (e.button === 2 && this.#edits.visiting && this.#onGrid(e)) return e.preventDefault();
         if (!this.#took || !this.#onGrid(e)) return;
         e.preventDefault();
         this.#counted(this.#took, e.detail);
@@ -225,6 +206,7 @@ export class FormulaDraft {
       for (const off of offs) off();
       this.reset();
       this.#clear();
+      this.#standIn.clear();
       if (pointer.formula === this) pointer.formula = null;
       this.#surface = null;
     };
@@ -274,7 +256,7 @@ export class FormulaDraft {
       if (crossed.to) field.setSelectionRange(crossed.to.start, crossed.to.end);
       this.#live = crossed.live;
     }
-    this.#typed = noteTyping(this.#edits, field, kind) ? field.selectionEnd : null;
+    this.#choices.typed(noteTyping(this.#edits, field, kind) ? field.selectionEnd : null);
     this.#arrows.changed(field.value, field.selectionStart, field.selectionEnd, kind);
   }
 
@@ -328,18 +310,32 @@ export class FormulaDraft {
     return null;
   }
 
-  /** The formula bar field that has the keyboard in an open edit, or null. */
+  /** The formula bar field with the keyboard in an open edit (on another sheet, the last), or null. */
   get openBar(): HTMLTextAreaElement | null {
-    const field = this.#edits.editing ? this.#focused() : null;
-    return field === this.#edits.input ? null : field;
+    const { editing, visiting } = this.#edits;
+    const field = this.#focused() ?? (visiting ? this.#history.field : null);
+    return editing && field && this.#bars.has(field) ? field : null;
   }
 
-  /** Whether the draft waits for a reference: the last pick is live, or an argument is empty. */
-  get waiting(): boolean {
-    const draft = this.#edits.changed ? this.#draftIn(this.#field()) : null;
-    // After a refused commit, the next one gives its reason again.
-    const picked = !!draft && !this.#refusal.held(draft) && !!this.#liveIn(draft);
-    return picked || (!!draft && blankArgumentAt(draft));
+  /** The draft of the field with the keyboard, as a press finds it (`#draftIn`), or null. */
+  get open(): Omit<PressedDraft, 'sheet'> | null {
+    const draft = this.#draftIn(this.#field());
+    return draft && this.#pressed(draft);
+  }
+
+  /** The sheet of the edit shows again for its tab: the next pick there can replace any reference. */
+  keep(): void {
+    this.#owner.keep(this.#edit, this.open?.draft);
+  }
+
+  #pressed(draft: Draft): Omit<PressedDraft, 'sheet'> {
+    const held = this.#refusal.held(draft);
+    return { draft, live: this.#liveIn(draft), held, edits: this.#edits };
+  }
+
+  /** Whether a formula bar field shows the draft while the edited cell is out of view. */
+  get hasBar(): boolean {
+    return [...this.#bars.keys()].some((field) => field.isConnected && !field.readOnly);
   }
 
   /** The field with the keyboard that can change the draft, or null. */
@@ -358,7 +354,7 @@ export class FormulaDraft {
     if (!field || this.#edits.composing || !isFormula(field.value)) return null;
     const { value: text, selectionStart: start, selectionEnd: end } = field;
     const open = this.#edits.draft;
-    const draft = { text, start, end };
+    const draft = this.#owner.marked(this.#edit, { text, start, end });
     const at = pressed || this.#liveIn(draft) !== null;
     const shown = at && this.#bars.has(field) && this.#surface?.snapshot().activeCell?.content;
     return (open ?? (start < end ? text : shown)) === text ? draft : null;
@@ -372,7 +368,9 @@ export class FormulaDraft {
   /** `base` with a reference to `range` of the shown sheet, or null when it takes none. */
   #point(base: Draft, range: GridRange, movingCell?: GridPoint): Draft | null {
     const sheet = this.#edits.target?.entry.name;
-    return sheet === undefined ? null : pointDraft(base, range, sheet, movingCell);
+    return sheet === undefined
+      ? null
+      : pointDraft(base, range, sheet, movingCell, this.#edits.home?.name);
   }
 
   /**
@@ -401,7 +399,7 @@ export class FormulaDraft {
     } finally {
       this.#writing = false;
     }
-    this.#typed = noteTyping(this.#edits, field, 'history') ? field.selectionEnd : null;
+    this.#choices.typed(noteTyping(this.#edits, field, 'history') ? field.selectionEnd : null);
     this.#arrows.changed(next.text, next.start, next.end);
     return true;
   }
@@ -440,9 +438,9 @@ export class FormulaDraft {
   /** What a press at `cell` does (`PressBase`): the press `e` on `on`, or a plain one on a cell. */
   #baseAt(draft: Draft, cell: GridPoint, e?: PointerEvent, on: Hit['kind'] = 'cells'): PressBase {
     const kind = e ? pressKind(e, this.#surface?.els.stage, on) : 'point';
-    const held = this.#refusal.held(draft);
-    const pressed = { draft, live: this.#liveIn(draft), held, edits: this.#edits };
-    return kind && pressBase(pressed, cell, kind, e?.shiftKey);
+    const sheet = this.#edits.target?.entry.name;
+    if (!kind || sheet === undefined) return null;
+    return pressBase({ ...this.#pressed(draft), sheet }, cell, kind, e?.shiftKey);
   }
 
   /** Both points already name the first cell of any merge that contains them. */
@@ -522,8 +520,10 @@ export class FormulaDraft {
       return !!(this.#took = e);
     }
     const live = this.#liveIn(before);
+    // Shift extends on the sheet of the anchor only.
+    const same = live?.sheet === this.#edits.target?.entry.partName;
     if (base.from) anchor = base.from;
-    else if (e.shiftKey && live && this.#point(base, this.#cells(live.anchor, anchor)))
+    else if (e.shiftKey && live && same && this.#point(base, this.#cells(live.anchor, anchor)))
       anchor = live.anchor;
     // Before the write, which can clear a message. A tap has no drag to hold the grid for.
     if (e.pointerType !== 'touch') pointer.picks.hold(e, first?.seen);
@@ -551,7 +551,8 @@ export class FormulaDraft {
     drag.text = text;
     drag.words = text.slice(next.start, next.end).replaceAll('$', '');
     this.#arrows.allow({ text, start: caret, end: caret });
-    this.#live = drag.last = { text, caret, base: drag.base, anchor: drag.anchor };
+    const sheet = this.#edits.target?.entry.partName;
+    this.#live = drag.last = { text, caret, base: drag.base, anchor: drag.anchor, sheet };
     return true;
   }
 
@@ -753,11 +754,12 @@ export class FormulaDraft {
     if (e.key === 'Escape' && e.repeat && this.#escaped) return take(e);
     this.#escaped = false;
     // A key first brings back an editor out of the window (`cell-editor.ts`), not on another sheet.
-    const unseen = field.hasAttribute('data-offscreen');
+    const unseen = field.hasAttribute('data-offscreen') && !this.#edits.visiting;
     const at = unseen || field !== this.#field() ? null : this.#menu.active();
     // With choices, shown or not, and in a refused formula, an arrow moves the caret: none commits.
     const walks = at === null ? /^Arrow/ : /^Arrow(Left|Right)$/;
-    const keeps = this.#choices.length > 0 || this.#refusal.stops(field.value);
+    const { rows } = this.#choices;
+    const keeps = rows.length > 0 || this.#refusal.stops(field.value);
     if (keeps && walks.test(e.key) && !unseen && field === this.#edits.input)
       this.#edits.field?.keepCaret();
     if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -777,13 +779,13 @@ export class FormulaDraft {
       this.#menu.step(e.key === 'ArrowDown' ? 1 : -1);
     } else if (e.key === 'Tab' || e.key === 'Enter') {
       // They take the active row even before the first arrow key, or commit a whole name.
-      if (isWhole(this.#choices[at])) return;
+      if (isWhole(rows[at])) return;
       take(e);
       this.#accept(at);
     } else if (e.key === 'Escape') {
       take(e);
       this.#escaped = true;
-      this.#dismissed = field.value;
+      this.#choices.dismiss(field.value);
       this.#refresh();
     }
   }
@@ -841,6 +843,7 @@ export class FormulaDraft {
    */
   #showPicked(field: HTMLTextAreaElement): void {
     if (field !== this.#edits.input || !field.hasAttribute('data-offscreen')) return;
+    if (this.#edits.visiting) return;
     const draft = this.#draftIn(field);
     const cell = this.#edits.target?.selection.active;
     if (!cell || !draft || !this.#liveIn(draft)) return;
@@ -863,7 +866,8 @@ export class FormulaDraft {
     const live = this.#liveIn({ text, start, end });
     // The caret goes after the reference, so the next character does not replace it.
     const sheet = this.#edits.target?.entry.name;
-    const now = live && sheet !== undefined ? markedPick(live, next, sheet) : null;
+    const now =
+      live && sheet !== undefined ? markedPick(live, next, sheet, this.#edits.home?.name) : null;
     this.#enter(field, { ...next, start: next.end }, now);
     // With the markers, which are the change.
     if (this.#edits.draft === next.text)
@@ -873,7 +877,7 @@ export class FormulaDraft {
 
   /** Complete the name with a row of the list, and keep the edit open. */
   #accept(index: number): void {
-    const choice = this.#choices[index];
+    const choice = this.#choices.rows[index];
     const field = this.#field();
     if (!choice || !this.#draftIn(field)) return;
     const { text, caret } = choice;
@@ -913,16 +917,21 @@ export class FormulaDraft {
     // With no open edit, the text of a formula bar field is the stored content.
     this.#history.follow(this.#edit, shown, text);
     this.#arrows.follow(this.#edit, text);
-    if (sheet === undefined || !isFormula(text)) return this.#clear();
-    if (this.#referencesOf?.[0] !== text || this.#referencesOf[1] !== sheet) {
-      this.#referencesOf = [text, sheet];
-      this.#references = formulaReferences(text, sheet);
-    }
-    // A framework can render the text of a new active cell after this call.
-    if (open === null && shown?.value !== text && !this.#late) {
+    const at = this.#standIn.follow(shown, this.#edits, this.#bars.keys());
+    const formula = sheet !== undefined && isFormula(text);
+    // A framework can render the text of a new active cell, or of the cell editor, after this call.
+    if ((at !== shown || (formula && open === null)) && at?.value !== text && !this.#late) {
       this.#late = true;
       this.#edits.host.schedule();
     }
+    if (!formula) {
+      this.#clear();
+      return this.#standIn.show(this.#ink, null, [], null);
+    }
+    const home = this.#edits.home?.name;
+    const from = JSON.stringify([text, sheet, home]);
+    if (this.#referencesOf !== from) this.#references = formulaReferences(text, sheet, home);
+    this.#referencesOf = from;
     const marked = shown?.value === text && !this.#edits.composing ? shown : null;
     const caret = marked
       ? this.#references.findIndex(
@@ -933,11 +942,10 @@ export class FormulaDraft {
     this.#hover = this.#hoverRange();
     this.#draw();
     // The marks of an unchanged text stay as they are, so a caret move repaints none of them.
-    if (marked) this.#ink.show(marked, this.#references, this.#caretReference);
-    else this.#ink.clear();
+    this.#standIn.show(this.#ink, marked, this.#references, this.#caretReference);
     // Selecting an argument in a stored formula can show its meaning before the first change.
     // An unselected field still leaves the keyboard with the user and opens no list.
-    this.#suggest(field, marked ? this.#draftIn(field) : null);
+    this.#suggest(field, marked ? this.#draftIn(field) : null, at);
     this.#showKeys();
   }
 
@@ -949,23 +957,17 @@ export class FormulaDraft {
     this.#cue.show(this.#bars.keys(), input, stored ?? draft, uses);
   }
 
-  /** Show the list or the argument hint. A caret that only moves to a complete call shows no list. */
-  #suggest(field: HTMLTextAreaElement | null, draft: Draft | null): void {
-    if (this.#dismissed !== draft?.text) this.#dismissed = null;
-    if (draft && this.#typed !== null && draft.start !== this.#typed) this.#typed = -1;
-    const idle = this.#typed !== null && !this.#drag && this.#dismissed === null;
-    this.#choices =
-      draft && idle && draft.start === draft.end
-        ? formulaChoices(this.#names, draft, this.#edits.target)
-        : [];
-    if (!field || !draft) return this.#menu.clear();
+  /** Show the list or the argument help. `at`: the field that they stand at (`#standIn`). */
+  #suggest(field: HTMLTextAreaElement | null, draft: Draft | null, at = field): void {
+    const rows = this.#choices.follow(draft, this.#drag !== null, this.#edits);
+    if (!field || !at || !draft) return this.#menu.clear();
     // The hint never covers the cell that an arrow key picked (`LiveReference.focus`).
     const clear = this.#liveIn(draft)?.focus && (() => this.#outlines.active);
-    const moved = this.#typed === -1 && this.#choices.some((row) => 'complete' in row);
-    showChoices(this.#menu, field, draft, moved ? [] : this.#choices, this.#edits.host.t, {
+    showChoices(this.#menu, field, draft, rows, this.#edits.host.t, {
       accept: (index) => this.#accept(index),
       scroller: this.#surface?.els.scroller,
       clear,
+      at,
     });
   }
 
@@ -984,17 +986,14 @@ export class FormulaDraft {
     this.#ink.clear();
     this.#outlines.clear();
     this.#menu.clear();
-    this.#names.clear();
     this.#references = [];
     this.#referencesOf = null;
     this.#caretReference = null;
-    this.#choices = [];
+    this.#choices.clear(this.#edits.editing);
     this.#hover = null;
     this.#hovered = null;
     this.#live = null;
     this.#arrows.clear();
     this.#showKeys(null);
-    this.#dismissed = null;
-    if (!this.#edits.editing) this.#typed = null;
   }
 }

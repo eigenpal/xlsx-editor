@@ -1250,6 +1250,8 @@ export interface EditorSnapshot {
     readonly editChanged: boolean;
     readonly editDropped: boolean;
     readonly editing: boolean;
+    readonly editRef: string | null;
+    readonly editSheet: number | null;
     readonly editText: string | null;
     // (undocumented)
     readonly failure: EditorFailure | null;
@@ -1516,6 +1518,7 @@ export interface FormulaReplacement {
 export const formulaSlice: (s: EditorSnapshot) => {
     status: "empty" | "failed" | "loading" | "ready";
     ref: string | null;
+    editedSheet: string | null;
     text: string;
     editing: boolean;
     view: boolean;
@@ -2582,7 +2585,7 @@ export function sameNumberLocale(a: NumberLocale | undefined, b: NumberLocale | 
 export function sameSlice<T extends object>(a: T, b: T): boolean;
 
 // @public
-export const SAVE_REFUSAL_CODES: readonly ["loading", "not-editable", "composing", "view-mode", "unknown-sheet", "bad-reference", "bad-value", "text-too-long", "invalid-sheet", "shared-formula", "unreadable-formula", "formula-syntax", "r1c1-formula", "unsupported-function", "unknown-formula-reference", "unfinished-name", "invalid-character", "unsupported-package", "cell-alternate-content", "style-limit", "invalid-part", "locked", "stale-revision", "history-limit", "save-failed", "table-header", "table-unverified"];
+export const SAVE_REFUSAL_CODES: readonly ["loading", "not-editable", "composing", "edit-pending", "view-mode", "unknown-sheet", "bad-reference", "bad-value", "text-too-long", "invalid-sheet", "shared-formula", "unreadable-formula", "formula-syntax", "r1c1-formula", "unsupported-function", "unknown-formula-reference", "unfinished-name", "invalid-character", "unsupported-package", "cell-alternate-content", "style-limit", "invalid-part", "locked", "stale-revision", "history-limit", "save-failed", "table-header", "table-unverified"];
 
 // @public
 export interface SavedWorkbook {
@@ -2719,7 +2722,7 @@ export interface SheetRenameBox {
 export function sheetRenameBox(parts: SheetBarParts, sheets: readonly EditorSheet[], name: string): SheetRenameBox | null;
 
 // @internal
-export function showCaretLine(el: HTMLTextAreaElement | null, reveal?: boolean): void;
+export function showCaretLine(el: HTMLTextAreaElement | null, reveal?: boolean, typed?: HTMLTextAreaElement | null): void;
 
 // @public
 export type SlotOf<G> = G extends {
@@ -2962,6 +2965,7 @@ export const tabsSlice: (s: EditorSnapshot) => {
     status: "empty" | "failed" | "loading" | "ready";
     sheets: readonly EditorSheet[];
     activeSheet: number;
+    formulaSheet: number | null;
     refusal: EditRefusal | null;
     numberLocale: NumberLocale;
     mode: EditorMode;

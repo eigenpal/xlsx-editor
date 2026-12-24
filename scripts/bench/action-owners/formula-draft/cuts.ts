@@ -1,7 +1,8 @@
-// The cuts of the key guards (`cases.ts`). A key binding that names no key has only its position in
-// the handler as an ID, and one listener runs all of them. So a dead listener cannot tell which
-// binding a check observes. A cut takes out one call, or one part of a guard, and leaves the rest
-// of the handler: a check that still gives its answer is not about that call.
+// The cuts of the key guards, and of the call that keeps a closed list closed (`cases.ts`). A key
+// binding that names no key has only its position in the handler as an ID, and one listener runs all
+// of them. So a dead listener cannot tell which binding a check observes. A cut takes out one call,
+// or one part of a guard, and leaves the rest of the handler: a check that still gives its answer is
+// not about that call.
 //
 // The module text changes in memory, in the cut process alone (`probe.ts`). No file changes, and
 // the checked run loads the sources as they are. Each patch must find its text exactly once: a
@@ -51,6 +52,11 @@ export const CUTS = {
     // The draft does not see that a commit refused the text.
     'stops',
   ],
+  // The key has a name here, but one handler also takes it and reads the draft again.
+  'escape-list-dismiss': [
+    // The draft does not note the text whose list Escape closed.
+    'dismiss',
+  ],
 } as const;
 export type Cut = (typeof CUTS)[keyof typeof CUTS][number];
 
@@ -90,11 +96,15 @@ const SOURCES: Readonly<Record<string, readonly Patch[]>> = {
       `if (!cut('showPicked') && !MODIFIERS.has(e.key)) this.#showPicked(field);`,
     ],
     [
-      `const unseen = field.hasAttribute('data-offscreen');`,
-      `const unseen = !cut('unseen') && field.hasAttribute('data-offscreen');`,
+      `const unseen = field.hasAttribute('data-offscreen') && !this.#edits.visiting;`,
+      `const unseen = !cut('unseen') && field.hasAttribute('data-offscreen') && !this.#edits.visiting;`,
     ],
     ['this.#refusal.stops(field.value);', `(!cut('stops') && this.#refusal.stops(field.value));`],
     ['this.#edits.field?.keepCaret();', `if (!cut('keepCaret')) this.#edits.field?.keepCaret();`],
+    [
+      'this.#choices.dismiss(field.value);',
+      `if (!cut('dismiss')) this.#choices.dismiss(field.value);`,
+    ],
     ['if (this.#toggle(field)) take(e);', `if (!cut('markers') && this.#toggle(field)) take(e);`],
   ],
 };

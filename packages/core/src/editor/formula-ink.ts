@@ -16,6 +16,10 @@
 // and hidden from assistive technology, takes no pointer and no focus, and does not print. A find
 // in the page and a page translation skip it. The colors and the lines are in `editor.css`.
 //
+// The formula bar can show the text of a cell editor that is not seen (`formula-stand-in.ts`). The
+// browser draws no caret in a field with no keyboard, so a second transparent copy of the text over
+// the first one holds the caret, or the selected text, of the field that has it.
+//
 // The layer takes no pointer, so the text area reports a pointer over the text of a mark: the boxes
 // that the browser gave the marked text tell which reference is there. They are read at most once
 // in a frame, only while a pointer with no button down is over the text area, and never for a touch.
@@ -98,6 +102,12 @@ interface Mark {
   readonly className: string;
 }
 
+/** The caret of another field that the layer draws, or its selected range. */
+interface ShownCaret {
+  readonly start: number;
+  readonly end: number;
+}
+
 /** What the class holds while marks show on one text area. */
 interface OpenInk {
   readonly input: HTMLTextAreaElement;
@@ -112,6 +122,8 @@ interface OpenInk {
   readonly spans: HTMLElement[];
   /** The marked parentheses, each with the rest of the text node that it is cut from. */
   readonly cuts: ChildNode[];
+  /** The second copy, which holds the caret of another field, or null. */
+  caret: HTMLElement | null;
   /** The style values that the class set last, by element and property. */
   readonly styles: Map<HTMLElement, Map<string, string>>;
   readonly stops: (() => void)[];
@@ -188,6 +200,7 @@ export class FormulaInk {
   #text = '';
   #marks: readonly Mark[] = [];
   #parentheses: readonly FormulaParenthesis[] = [];
+  #caret: ShownCaret | null = null;
   /** The last text that was read for its parentheses: a caret that moves in it reads it once. */
   #read: { readonly text: string; readonly pairs: ParenthesisPairs } | null = null;
   /** Whether the marks are unseen because the text area holds another text. */
@@ -216,18 +229,28 @@ export class FormulaInk {
    * The reference at index `active` gets a stronger mark. Call it after each change of the text,
    * the references, or the caret. A call with the same content does no work: the marks follow a
    * scroll, a new size, a new place, and a new text style by themselves. With nothing to mark, it
-   * is `clear()`.
+   * is `clear()`. `typed` is the field with the keyboard, when `input` only shows the same text: its
+   * caret, or its selected text, then shows here. Until `input` holds that text, nothing shows.
    */
   show(
     input: HTMLTextAreaElement,
     references: readonly InkReference[],
-    active: number | null
+    active: number | null,
+    typed: HTMLTextAreaElement = input
   ): void {
     const text = input.value;
+    if (typed.value !== text) {
+      // The framework of the text area renders the new text later in the frame. The layer stays.
+      if (this.#open?.input === input) this.#hideStale();
+      else this.clear();
+      return;
+    }
     const usable = input.isConnected && input.parentNode && text.length <= MAX_TEXT;
     const marks = usable ? marksOf(references, active, text.length) : [];
-    const parentheses = usable ? this.#parenthesesIn(input, text, marks) : [];
-    if (marks.length === 0 && parentheses.length === 0) {
+    const parentheses = usable ? this.#parenthesesIn(typed, text, marks) : [];
+    const { selectionStart: start, selectionEnd: end } = typed;
+    const caret = usable && typed !== input ? { start, end } : null;
+    if (marks.length === 0 && parentheses.length === 0 && !caret) {
       this.clear();
       return;
     }
@@ -236,14 +259,19 @@ export class FormulaInk {
       this.#open &&
       text === this.#text &&
       sameMarks(marks, this.#marks) &&
-      sameParentheses(parentheses, this.#parentheses);
+      sameParentheses(parentheses, this.#parentheses) &&
+      caret?.start === this.#caret?.start &&
+      caret?.end === this.#caret?.end;
     if (same && !this.#stale) return;
-    const typed = text !== this.#text;
+    const changed = text !== this.#text;
     const open = this.#open ?? this.#mount(input);
-    if (!same) this.#draw(open, text, marks, parentheses);
+    if (!same) {
+      this.#draw(open, text, marks, parentheses);
+      this.#drawCaret(open, text, caret);
+    }
     this.#align();
     // Another text moved under a pointer at rest: only the next move of the pointer points again.
-    if (typed) this.#leave();
+    if (changed) this.#leave();
     else this.#keepOver();
   }
 
@@ -256,6 +284,7 @@ export class FormulaInk {
     this.#text = '';
     this.#marks = [];
     this.#parentheses = [];
+    this.#caret = null;
     this.#stale = false;
     for (const stop of open.stops) stop();
     open.anchor.remove();
@@ -312,6 +341,7 @@ export class FormulaInk {
       gaps: [],
       spans: [],
       cuts: [],
+      caret: null,
       styles: new Map(),
       stops: [],
       extra: { x: 0, y: 0 },
@@ -417,6 +447,22 @@ export class FormulaInk {
     this.#text = text;
     this.#marks = marks;
     this.#parentheses = parentheses;
+  }
+
+  /** Draw the caret of another field, or its selected text. A new caret starts to blink again. */
+  #drawCaret(open: OpenInk, text: string, caret: ShownCaret | null): void {
+    open.caret?.remove();
+    [open.caret, this.#caret] = [null, caret];
+    if (!caret) return;
+    const doc = open.input.ownerDocument;
+    const { start, end } = caret;
+    const at = doc.createElement('span');
+    at.className = `xlsx-formula-ink-${start === end ? 'caret' : 'selection'}`;
+    at.textContent = text.slice(start, end);
+    open.caret = doc.createElement('div');
+    open.caret.className = 'xlsx-formula-ink-over';
+    open.caret.append(text.slice(0, start), at, `${text.slice(end)}\n`);
+    open.copy.append(open.caret);
   }
 
   #hideStale(): void {

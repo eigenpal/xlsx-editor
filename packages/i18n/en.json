@@ -46,6 +46,7 @@
     "staleNoResult": "No result, not recalculated",
     "textContinues": "{text}, and the text continues",
     "sheetActive": "Sheet {sheet}, {selection}",
+    "formulaSheet": "Sheet {sheet}. Select cells for the formula in {ref} on the sheet {home}.",
     "undone": "Undone",
     "redone": "Redone",
     "undoneAt": "Undone. {selection}",
@@ -79,9 +80,10 @@
     "nameBox": "Cell reference",
     "nameBoxHint": "Type a cell, a range, or a defined name, such as B2 or Sheet2!B2:C5, then press Enter.",
     "content": "Cell content",
+    "editedCell": "Editing {ref} on {sheet}",
     "suggestions": "Formula suggestions",
     "sheetChoice": "Worksheet",
-    "localChoice": "Name on this worksheet",
+    "localChoice": "Name on the formula's sheet",
     "workbookChoice": "Workbook name",
     "argument": {
       "numberOrRange": "number or range",
@@ -214,7 +216,8 @@
     "delete": "Delete",
     "moveLeft": "Move left",
     "moveRight": "Move right",
-    "renameInput": "Sheet name"
+    "renameInput": "Sheet name",
+    "openFormula": "{name}. The open formula is on this sheet."
   },
   "selectionTotals": {
     "label": "Selection totals",
@@ -480,7 +483,7 @@
       "resize-anchor": "The size was not applied: {subject} keeps its size or position, and the resize would change it.",
       "view-mode": "The edit was not applied: the workbook is open for viewing.",
       "composing": "The command was not applied: finish the text that the input method composes first.",
-      "edit-pending": "The command was not applied: commit or cancel the cell edit first.",
+      "edit-pending": "The command was not applied: a cell edit is still open. Press Enter to finish it or Escape to cancel it, then try again.",
       "edit-dropped": "The open cell edit was dropped: its text was not stored.",
       "formula-reference": "The formula was not changed: this press cannot add a reference here. Put the caret where a value is missing, such as after a comma or an operator. Then press a cell with no modifier key.",
       "unfinished-name": "The formula was not applied: {subject} is not a complete function or a defined name. Finish the function name and type an opening parenthesis, or use a defined name.",
@@ -679,6 +682,7 @@
       "not-editable": "The workbook was not saved: no workbook is open.",
       "save-failed": "The workbook was not saved: the editor could not build the saved workbook. Your edits stay on this page.",
       "composing": "The workbook was not saved: finish the text that the input method composes first.",
+      "edit-pending": "The workbook was not saved: a cell edit is still open. Press Enter to finish it or Escape to cancel it, then save again.",
       "view-mode": "The workbook was not saved: the workbook is open for viewing, so the cell edit cannot be stored.",
       "unknown-sheet": "The workbook was not saved: the sheet of the cell edit does not exist.",
       "bad-reference": "The workbook was not saved: the cell of the cell edit is outside the sheet.",

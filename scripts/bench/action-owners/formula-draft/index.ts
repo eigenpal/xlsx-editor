@@ -85,7 +85,8 @@ export async function runChecks(
   browser: boolean
 ): Promise<{ records: OutcomeEvidence[]; errors: string[] }> {
   // The case modules load only here: an import of this file starts nothing.
-  const { draftBook, hostChecks, runInput, runProbe } = await import('./cases.ts');
+  const { draftBook, hostChecks, runInput } = await import('./cases.ts');
+  const { runProbe } = await import('./host-run.ts');
   const { runCoreChecks } = await import('./core-checks.ts');
   const rows: DraftRow[] = [...(await runCoreChecks())];
   const errors: string[] = [];

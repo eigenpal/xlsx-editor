@@ -293,6 +293,20 @@ const BODIES: Readonly<Record<string, Body>> = {
     const { layers, ...rest } = closed(r, r.doc, 'selectionchange');
     return { ...rest, marks: layers };
   },
+  'other-sheet'(r) {
+    const cell = r.typeInCell('=B1+');
+    if (!r.editor.setActiveSheet(1)) throw new Error('the other sheet did not show');
+    flushEditor(r.editor);
+    r.meter.start();
+    const carets = [2, 4].map((caret) => {
+      cell.setSelectionRange(caret, caret);
+      r.send(r.doc, 'selectionchange');
+      // The text of the layer before the caret.
+      return r.find('.xlsx-formula-ink-caret')?.previousSibling?.textContent?.length ?? null;
+    });
+    const standsIn = r.bar.hasAttribute('data-stands-in');
+    return { carets, standsIn, live: r.listeners.live(), cost: r.meter.read() };
+  },
   'notice.active'(r) {
     const outlines = outlinesOf(r, '=B1+', FORMULA);
     return { outlines, live: r.subscriptions(), cost: r.meter.read() };
@@ -353,7 +367,9 @@ const BODIES: Readonly<Record<string, Body>> = {
     return closed(r, r.window, 'resize');
   },
   'sheet.change'(r) {
-    const started = (r.arg === 'started-reference') !== (r.fault === 'swap');
+    const other = r.arg === 'other-sheet';
+    if (other && r.fault === 'swap') bindFormulaField(r.editor, r.bar, null);
+    const started = other || (r.arg === 'started-reference') !== (r.fault === 'swap');
     const text = started ? '=' : '=B1';
     if (r.arg === 'started-reference') {
       bindFormulaField(r.editor, r.bar, null);

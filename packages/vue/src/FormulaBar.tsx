@@ -84,6 +84,7 @@ export const FormulaBar = defineComponent({
     const hintId = useId();
     const reasonId = useId();
     const shortenedId = useId();
+    const editedId = useId();
     // The refusal at the last run: a refusal that came before the edit opened, such as a
     // refused sheet rename, does not refuse the text of the edit. It starts empty, so a field
     // that mounts during a refused edit is marked invalid.
@@ -155,7 +156,7 @@ export const FormulaBar = defineComponent({
     return () => {
       const s = snap.value;
       if (s.status !== 'ready') return null;
-      const { editing, refusal, text } = s;
+      const { editing, refusal, text, editedSheet } = s;
       const shown = contentFieldText(text);
       const shortened = shown.length < text.length;
       const readOnly = s.view || shortened;
@@ -196,10 +197,21 @@ export const FormulaBar = defineComponent({
       };
       const lines = shortened ? 1 : text.split('\n').length;
       const reason = invalid && refusal ? refusalText(refusal, t, s.numberLocale) : '';
+      // The open formula shows another sheet than its own: the bar says which cell it edits.
+      const edited =
+        editedSheet === null
+          ? null
+          : t('formulaBar.editedCell', { ref: s.ref ?? '', sheet: editedSheet });
+      const hints = `${edited === null ? '' : `${editedId} `}${hintId}`;
       const showLine = (e: Event): void => showCaretLine(e.currentTarget as HTMLTextAreaElement);
       return (
         <div class="xlsx-formula-bar" dir={dir.value} onMousedown={keepGridFocus}>
           <NameBox reference={s.ref ?? ''} focusContent={nameBoxFocus} />
+          {edited === null ? null : (
+            <span id={editedId} class="xlsx-formula-origin" title={edited}>
+              {edited}
+            </span>
+          )}
           <div
             class="xlsx-cell-content-box"
             data-lines={lines > 1 ? '' : undefined}
@@ -224,8 +236,8 @@ export const FormulaBar = defineComponent({
                   : s.view
                     ? undefined
                     : invalid
-                      ? `${reasonId} ${hintId}`
-                      : hintId
+                      ? `${reasonId} ${hints}`
+                      : hints
               }
               readonly={readOnly}
               aria-invalid={invalid || undefined}

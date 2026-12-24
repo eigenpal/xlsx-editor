@@ -107,7 +107,7 @@ const workbook = buildXlsx({
       headings: true,
       rows: row(1, [c('B1', 1), c('C1', 2), `<c r="D1"><f>${FORMULA.slice(1)}</f><v>2</v></c>`]),
     },
-    { name: 'Second', rows: row(1, [c('A1', 1)]) },
+    { name: 'Second', headings: true, rows: row(1, [c('A1', 1)]) },
   ],
 });
 
@@ -400,16 +400,42 @@ async function pressTab(tab: HTMLElement, detail = 1) {
   });
 }
 
-test('a refused sheet tab keeps the caret of the field, and the next pick goes there', async () => {
+test('a sheet tab keeps the caret of the field, and the first tab brings the edit back', async () => {
   const { ed, field, send, view } = await open();
   await typeText(field, '=SUM(,C2', 5);
-  await pressTab(view.getAllByRole('tab')[1]!);
-  expect(document.activeElement).toBe(field);
-  expect([field.value, field.selectionStart, field.selectionEnd]).toEqual(['=SUM(,C2', 5, 5]);
-  expect([ed.snapshot().activeSheet, ed.snapshot().editing]).toEqual([0, true]);
+  for (const sheet of [1, 0]) {
+    await pressTab(view.getAllByRole('tab')[sheet]!);
+    expect(document.activeElement).toBe(field);
+    expect([field.value, field.selectionStart, field.selectionEnd]).toEqual(['=SUM(,C2', 5, 5]);
+    expect([ed.snapshot().activeSheet, ed.snapshot().editing]).toEqual([sheet, true]);
+  }
   await send('pointerdown', 1, 3, 1);
   await send('pointerup', 1, 3, 0);
   expect([field.value, ed.snapshot().editText]).toEqual(['=SUM(B4,C2', '=SUM(B4,C2']);
+});
+
+test('a sheet tab over a selected reference opens its edit, and a cell there replaces it', async () => {
+  const { ed, field, send, view } = await open();
+  const { revision, activeCell } = ed.snapshot();
+  expect(activeCell?.content).toBe(FORMULA);
+  // The stored formula of D1, with its one argument selected.
+  field.focus();
+  field.setSelectionRange(5, 10);
+  await pressTab(view.getAllByRole('tab')[1]!);
+  expect(document.activeElement).toBe(field);
+  expect([field.value, field.selectionStart, field.selectionEnd]).toEqual([FORMULA, 5, 10]);
+  expect([ed.snapshot().activeSheet, ed.snapshot().editSheet]).toEqual([1, 0]);
+  await waitFor(() => expect(view.queryByLabelText('Worksheet Second')).not.toBeNull());
+  await send('pointerdown', 0, 0, 1);
+  await send('pointerup', 0, 0, 0);
+  const next = '=SUM(Second!A1)*2';
+  expect([field.value, ed.snapshot().editText, field.selectionStart]).toEqual([next, next, 14]);
+  expect(document.activeElement).toBe(field);
+  await act(async () => void fireEvent.keyDown(field, { key: 'Enter' }));
+  const s = ed.snapshot();
+  expect([s.activeSheet, s.editing, s.revision]).toEqual([0, false, revision + 1]);
+  ed.select({ row: 0, col: 3 });
+  expect(ed.snapshot().activeCell?.content).toBe(next);
 });
 
 test('a double-click on another tab keeps a picked reference and starts no rename', async () => {
@@ -425,8 +451,9 @@ test('a double-click on another tab keeps a picked reference and starts no renam
   expect([field.value, field.selectionStart, field.selectionEnd]).toEqual(['=B2', 3, 3]);
   expect(document.activeElement).toBe(field);
   const s = ed.snapshot();
-  expect([s.activeSheet, s.editing, s.revision]).toEqual([0, true, revision]);
+  expect([s.activeSheet, s.editing, s.revision]).toEqual([1, true, revision]);
   // A complete formula still commits, the sheet shows, and its rename starts.
+  await pressTab(view.getAllByRole('tab')[0]!);
   await typeText(field, '=B2*2', 5);
   await pressTab(tab);
   await pressTab(tab, 2);
@@ -521,6 +548,232 @@ test('Shift and a press extend a stored range from its first cell, and the file 
   const xml = strFromU8(unzipSync(saved[0]!)['xl/worksheets/sheet1.xml']!);
   expect(xml).toContain('<f>SUM(B1:B6)*2</f>');
 });
+
+test('a drag on another sheet writes its name, and Enter goes back and writes the cell', async () => {
+  const { ed, field, send, view } = await open();
+  const tabs = () => [...view.getAllByRole('tab')] as HTMLElement[];
+  const marks = () => tabs().map((tab) => tab.hasAttribute('data-open-formula'));
+  const { revision } = ed.snapshot();
+  await typeText(field, '=SUM(', 5);
+  expect(marks()).toEqual([false, false]);
+  await pressTab(tabs()[1]!);
+  expect(marks()).toEqual([true, false]);
+  expect(tabs()[0]!.title).toBe('First. The open formula is on this sheet.');
+  expect(tabs()[1]!.getAttribute('aria-selected')).toBe('true');
+  await waitFor(() =>
+    expect(view.container.querySelector('[aria-label="Worksheet Second"]')).not.toBeNull()
+  );
+  await send('pointerdown', 0, 0, 1);
+  await send('pointermove', 0, 2, 1);
+  await send('pointerup', 0, 2, 0);
+  expect([field.value, field.selectionStart]).toEqual(['=SUM(Second!A1:A3', 17]);
+  await typeText(field, '=SUM(Second!A1:A3)', 18);
+  expect([document.activeElement === field, ed.snapshot().revision]).toEqual([true, revision]);
+  await act(async () => void fireEvent.keyDown(field, { key: 'Enter' }));
+  const s = ed.snapshot();
+  expect([s.activeSheet, s.editSheet, s.revision]).toEqual([0, null, revision + 1]);
+  expect(marks()).toEqual([false, false]);
+  act(() => void ed.select({ row: 0, col: 3 }));
+  expect(ed.snapshot().activeCell?.content).toBe('=SUM(Second!A1:A3)');
+});
+
+test('a modifier press on another sheet adds an argument, and Undo removes only that one', async () => {
+  const { ed, field, send, view } = await open();
+  const { revision } = ed.snapshot();
+  const add = { ctrlKey: true };
+  await typeText(field, '=SUM(', 5);
+  await send('pointerdown', 1, 0, 1);
+  await send('pointerup', 1, 0, 0);
+  await pressTab(view.getAllByRole('tab')[1]!);
+  await waitFor(() =>
+    expect(view.container.querySelector('[aria-label="Worksheet Second"]')).not.toBeNull()
+  );
+  await send('pointerdown', 0, 0, 1, add);
+  await send('pointermove', 0, 2, 1, add);
+  await send('pointerup', 0, 2, 0, add);
+  expect([field.value, field.selectionStart]).toEqual(['=SUM(B1,Second!A1:A3', 20]);
+  await act(async () => void fireEvent.keyDown(field, { key: 'z', ctrlKey: true }));
+  expect([field.value, ed.snapshot().activeSheet]).toEqual(['=SUM(B1', 1]);
+  await act(async () => void fireEvent.keyDown(field, { key: 'y', ctrlKey: true }));
+  await typeText(field, '=SUM(B1,Second!A1:A3)', 21);
+  await act(async () => void fireEvent.keyDown(field, { key: 'Enter' }));
+  const s = ed.snapshot();
+  expect([s.activeSheet, s.editSheet, s.revision]).toEqual([0, null, revision + 1]);
+  act(() => void ed.select({ row: 0, col: 3 }));
+  expect(ed.snapshot().activeCell?.content).toBe('=SUM(B1,Second!A1:A3)');
+});
+
+test('a save and a press on another sheet keep the formula and name Enter and Escape', async () => {
+  const saved: Uint8Array[] = [];
+  const { ed, field, send, view } = await open((bytes) => saved.push(bytes));
+  const { revision } = ed.snapshot();
+  const down = (init: KeyboardEventInit) => act(async () => void fireEvent.keyDown(field, init));
+  const status = () => view.container.querySelector('.xlsx-status-strip')?.textContent ?? '';
+  const keys = 'Press Enter to finish it or Escape to cancel it, then';
+  const text = '=SUM(Second!A1)';
+  for (const finish of ['Escape', 'Enter']) {
+    await typeText(field, '=SUM(', 5);
+    await pressTab(view.getAllByRole('tab')[1]!);
+    await waitFor(() =>
+      expect(view.container.querySelector('[aria-label="Worksheet Second"]')).not.toBeNull()
+    );
+    await send('pointerdown', 0, 0, 1);
+    await send('pointerup', 0, 0, 0);
+    await typeText(field, text, text.length);
+    const exits: readonly (readonly [() => Promise<unknown>, string])[] = [
+      [
+        () => down({ key: 's', ctrlKey: true }),
+        `The workbook was not saved: a cell edit is still open. ${keys} save again.`,
+      ],
+      [
+        () => send('pointerdown', 1, 4, 1),
+        `The command was not applied: a cell edit is still open. ${keys} try again.`,
+      ],
+    ];
+    for (const [exit, message] of exits) {
+      await exit();
+      const s = ed.snapshot();
+      expect([field.value, s.editText, s.revision]).toEqual([text, text, revision]);
+      expect([s.activeSheet, s.editSheet, saved.length]).toEqual([1, 0, 0]);
+      expect([document.activeElement === field, field.getAttribute('aria-invalid')]).toEqual([
+        true,
+        null,
+      ]);
+      await waitFor(() => expect(status()).toContain(message));
+    }
+    await down({ key: finish });
+    const s = ed.snapshot();
+    expect([s.activeSheet, s.editing, s.refusal]).toEqual([0, false, null]);
+    act(() => void ed.select({ row: 0, col: 3 }));
+    expect(ed.snapshot().activeCell?.content).toBe(finish === 'Enter' ? text : FORMULA);
+    act(() => field.focus());
+  }
+  await down({ key: 's', ctrlKey: true });
+  await waitFor(() => expect(saved.length).toBe(1));
+});
+
+test('a rename and the add button keep a formula that shows another sheet, also a complete one', async () => {
+  const { ed, field, send, view } = await open();
+  const { revision } = ed.snapshot();
+  await typeText(field, '=SUM(', 5);
+  const tab = view.getAllByRole('tab')[1]!;
+  await pressTab(tab);
+  await waitFor(() =>
+    expect(view.container.querySelector('[aria-label="Worksheet Second"]')).not.toBeNull()
+  );
+  await send('pointerdown', 0, 0, 1);
+  await send('pointerup', 0, 0, 0);
+  for (const text of ['=SUM(Second!A1', '=SUM(Second!A1)']) {
+    if (field.value !== text) await typeText(field, text, text.length);
+    await pressTab(tab);
+    if (text.endsWith(')')) expect(ed.snapshot().editSheet).toBe(0);
+    await pressTab(tab, 2);
+    expect(view.queryByLabelText('Sheet name')).toBeNull();
+    expect(ed.snapshot().refusal?.code).toBe('edit-pending');
+    act(() => ed.dismissRefusal());
+    const add = view.getByRole('button', { name: 'Add a sheet' });
+    expect(fireEvent.mouseDown(add)).toBe(false);
+    await act(async () => void fireEvent.click(add));
+    const s = ed.snapshot();
+    expect([s.refusal?.code, s.sheets.length, s.revision]).toEqual(['edit-pending', 2, revision]);
+    expect([s.activeSheet, s.editSheet, field.value]).toEqual([1, 0, text]);
+    expect([document.activeElement === field, field.selectionStart]).toEqual([true, text.length]);
+  }
+});
+
+test('Escape in the field goes back to the first sheet, with its cell and its text', async () => {
+  const { ed, field, send, view } = await open();
+  const { revision, selection } = ed.snapshot();
+  await typeText(field, '=', 1);
+  await pressTab(view.getAllByRole('tab')[1]!);
+  await waitFor(() =>
+    expect(view.container.querySelector('[aria-label="Worksheet Second"]')).not.toBeNull()
+  );
+  await send('pointerdown', 0, 0, 1);
+  await send('pointerup', 0, 0, 0);
+  expect(field.value).toBe('=Second!A1');
+  await act(async () => void fireEvent.keyDown(field, { key: 'Escape' }));
+  const s = ed.snapshot();
+  expect([s.activeSheet, s.editing, s.revision]).toEqual([0, false, revision]);
+  expect([s.selection, field.value]).toEqual([selection, FORMULA]);
+});
+
+/** The bar while the open formula shows another sheet: its cell, the caret, and the list. */
+function remote(root: HTMLElement) {
+  const text = (name: string) => root.querySelector(name)?.textContent ?? null;
+  const over = root.querySelector('.xlsx-cell-content-box .xlsx-formula-ink-over');
+  const bar = root.querySelector('.xlsx-cell-content')!;
+  const ids = bar.getAttribute('aria-describedby')?.split(' ') ?? [];
+  return {
+    cell: (root.querySelector('.xlsx-name-box') as HTMLInputElement).value,
+    edited: text('.xlsx-formula-origin'),
+    described: ids.some((id) => document.getElementById(id)?.className === 'xlsx-formula-origin'),
+    /** The text before the caret that the bar shows for the cell editor. */
+    before: over?.querySelector('.xlsx-formula-ink-caret') ? over.firstChild!.textContent : null,
+    listed: root.querySelector('.xlsx-formula-menu:not([data-away]) [role="listbox"]') !== null,
+  };
+}
+
+for (const where of ['grid', 'bar'] as const)
+  test(`a formula from the ${where} shows its cell and takes a nested function on another sheet`, async () => {
+    page.execCommand = insertText;
+    const { ed, field, send, view } = await open();
+    const { revision } = ed.snapshot();
+    const root = view.container;
+    const typed =
+      where === 'bar' ? field : (root.querySelector('.xlsx-cell-editor') as HTMLTextAreaElement);
+    const down = (key: string) =>
+      act(async () => {
+        fireEvent.keyDown(typed, { key });
+        await Bun.sleep(40);
+      });
+    const put = (text: string) =>
+      act(async () => {
+        insertText('insertText', false, text);
+        await Bun.sleep(40);
+      });
+    if (where === 'grid') await act(async () => void ed.beginEdit('', 'enter'));
+    else act(() => field.select());
+    await put('=su');
+    await down('Tab');
+    expect(field.value).toBe('=SUM(');
+    expect(remote(root)).toMatchObject({ cell: 'D1', edited: null, before: null });
+    await pressTab(view.getAllByRole('tab')[1]!);
+    await waitFor(() =>
+      expect(root.querySelector('[aria-label="Worksheet Second"]')).not.toBeNull()
+    );
+    await send('pointerdown', 0, 0, 1);
+    await send('pointerup', 0, 0, 0);
+    await put(',rou');
+    const shown = { cell: 'D1', edited: 'Editing D1 on First', described: true };
+    expect(remote(root)).toEqual({
+      ...shown,
+      before: where === 'grid' ? '=SUM(Second!A1,rou' : null,
+      listed: true,
+    });
+    expect(root.querySelectorAll('.xlsx-cell-content-box .xlsx-formula-ink-mark').length).toBe(1);
+    await down('ArrowDown');
+    await down('ArrowUp');
+    await down('Tab');
+    const after = '=SUM(Second!A1,ROUND(';
+    expect([field.value, ed.snapshot().editText]).toEqual([after, after]);
+    expect(remote(root)).toEqual({
+      ...shown,
+      before: where === 'grid' ? after : null,
+      listed: false,
+    });
+    expect([document.activeElement === typed, ed.snapshot().refusal]).toEqual([true, null]);
+    expect([ed.snapshot().activeSheet, ed.snapshot().revision]).toEqual([1, revision]);
+    await send('pointerdown', 0, 1, 1);
+    await send('pointerup', 0, 1, 0);
+    await put(',2))');
+    await down('Enter');
+    const s = ed.snapshot();
+    expect([s.activeSheet, s.editing, s.revision]).toEqual([0, false, revision + 1]);
+    expect(remote(root)).toMatchObject({ edited: null, described: false, before: null });
+    await act(async () => void ed.select({ row: 0, col: 3 }));
+    expect(ed.snapshot().activeCell?.content).toBe('=SUM(Second!A1,ROUND(Second!A2,2))');
+  });
 
 for (const typing of [true, false])
   describe(`a formula bar ${typing ? 'with' : 'without'} the insert command`, () => {

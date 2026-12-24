@@ -2,6 +2,7 @@
 // This reads one mirror and its pinned calculation results. It never writes
 // a calculated value to the workbook.
 import type { NumberLocale } from '../cascade/index.ts';
+import { formatCellRef } from '../store/index.ts';
 import type { CellEditing } from './cell-editing.ts';
 import type { ConditionalCut } from './conditional-cut.ts';
 import { connectedValues } from './connected-values.ts';
@@ -92,6 +93,8 @@ export function editorSnapshot(
     zoom: view?.zoom ?? 1,
     headings: view?.headings ?? true,
     editing: edits.editing,
+    editSheet: edits.home?.index ?? null,
+    editRef: edits.home && edits.cell ? formatCellRef(edits.cell) : null,
     ...draftSnapshot(edits),
     // A connected route admits a step on the history that its waiting commands leave, so the
     // toolbar shows Undo and Redo by the same projection (`connected-history.ts`).

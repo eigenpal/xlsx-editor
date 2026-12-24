@@ -2,7 +2,7 @@
 // press beside the one-row text area puts the caret, how the field scrolls to the line of its
 // caret, the insert of a typed line break, and the history keys of a field with no typing of its
 // own. Moved from the React adapter's `FormulaBar.tsx`, so the React and Vue formula bars act
-// the same. Adapter support, not a stable API.
+// the same. Adapter support, not a stable API. The formula help shares `describeField`.
 
 import { onFormulaCue } from './formula-cue.ts';
 import { listener } from './grid-surface.ts';
@@ -76,15 +76,20 @@ export function insertFieldText(el: HTMLTextAreaElement, text: string): boolean 
  * caret. The browser scrolls only the caret into view, which can leave the field between two
  * lines, or on a line without the caret after a line break. With `reveal`, the field also
  * scrolls a caret at a line end, set from code as by a press on the line count, to the right
- * edge: the browser does not scroll such a caret into view. @internal
+ * edge: the browser does not scroll such a caret into view. `typed` is the field with the keyboard
+ * and the caret when `el` only shows the same text (`formula-stand-in.ts`). @internal
  */
-export function showCaretLine(el: HTMLTextAreaElement | null, reveal = false): void {
-  if (!el || !focused(el)) return;
+export function showCaretLine(
+  el: HTMLTextAreaElement | null,
+  reveal = false,
+  typed: HTMLTextAreaElement | null = el
+): void {
+  if (!el || !typed || !focused(typed)) return;
   const style = el.ownerDocument.defaultView?.getComputedStyle(el);
   const line = parseFloat(style?.lineHeight ?? '');
   if (!style || !(line > 0)) return;
   // The caret is the end that moves: the start of a backward selection, else its end.
-  const caret = el.selectionDirection === 'backward' ? el.selectionStart : el.selectionEnd;
+  const caret = typed.selectionDirection === 'backward' ? typed.selectionStart : typed.selectionEnd;
   const index = el.value.slice(0, caret).split('\n').length - 1;
   el.scrollTop = index * line;
   // The field keeps the horizontal scroll of a longer line: it scrolls back to the start
@@ -184,6 +189,19 @@ function textWidth(el: HTMLElement, style: CSSStyleDeclaration, text: string): n
   if (!context) return Number.POSITIVE_INFINITY;
   context.font = style.font || `${style.fontSize} ${style.fontFamily}`;
   return context.measureText(text).width;
+}
+
+/**
+ * Add the element `id` to the descriptions of `el`, or take it out. The other descriptions stay:
+ * their owners can change them at any time.
+ */
+export function describeField(el: HTMLElement, id: string, on: boolean): void {
+  const was = el.getAttribute('aria-describedby') ?? '';
+  const ids = was.split(/\s+/).filter((token) => token !== '');
+  if (ids.includes(id) === on) return;
+  const next = on ? [...ids, id] : ids.filter((token) => token !== id);
+  if (next.length === 0) el.removeAttribute('aria-describedby');
+  else el.setAttribute('aria-describedby', next.join(' '));
 }
 
 /** The part of a key event that `stepFieldHistory` reads. @internal */

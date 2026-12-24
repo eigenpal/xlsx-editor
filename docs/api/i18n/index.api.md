@@ -87,6 +87,7 @@ const enJson: {
         staleNoResult: string;
         textContinues: string;
         sheetActive: string;
+        formulaSheet: string;
         undone: string;
         redone: string;
         undoneAt: string;
@@ -120,6 +121,7 @@ const enJson: {
         nameBox: string;
         nameBoxHint: string;
         content: string;
+        editedCell: string;
         suggestions: string;
         sheetChoice: string;
         localChoice: string;
@@ -256,6 +258,7 @@ const enJson: {
         moveLeft: string;
         moveRight: string;
         renameInput: string;
+        openFormula: string;
     };
     selectionTotals: {
         label: string;
@@ -720,6 +723,7 @@ const enJson: {
             "not-editable": string;
             "save-failed": string;
             composing: string;
+            "edit-pending": string;
             "view-mode": string;
             "unknown-sheet": string;
             "bad-reference": string;

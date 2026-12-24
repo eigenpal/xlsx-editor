@@ -70,7 +70,7 @@ The server calculates small formulas first. That includes totals over a range fr
 - Totals and lists: `AND`, `AVERAGE`, `COUNT`, `COUNTA`, `GCD`, `LCM`, `MAX`, `MIN`, `MULTINOMIAL`, `OR`, `SERIESSUM` and `SUM`.
 - All the functions in the **Conditions** group.
 
-A formula that needs more steps than the calculation has left gets no result. A formula that refers to it also gets no result. The other formulas keep theirs. The status strip shows that some formulas need too much work when the view contains a formula with no result. This notice is about the whole workbook. A result in the view can also be missing for another reason, such as [an unsupported function](#supported-functions). The saved copy keeps the stored value of each formula with no result and reports an incomplete calculation.
+Functions such as `SUMIFS` and `MEDIAN` can compare or sort many values. A formula that needs more steps than the calculation has left gets no result. A formula that refers to it also gets no result. The other formulas keep theirs. The status strip shows that some formulas need too much work when the view contains a formula with no result. This notice is about the whole workbook. A result in the view can also be missing for another reason, such as [an unsupported function](#supported-functions). The saved copy keeps the stored value of each formula with no result and reports an incomplete calculation.
 
 The following examples show the limit for a workbook with few other formulas.
 
@@ -157,6 +157,13 @@ A session calculates only the functions in this table. Some arguments leave a fo
 | Securities | `ACCRINT`, `ACCRINTM`, `DISC`, `DURATION`, `INTRATE`, `MDURATION`, `ODDFPRICE`, `ODDFYIELD`, `ODDLPRICE`, `ODDLYIELD`, `PRICE`, `PRICEDISC`, `PRICEMAT`, `RECEIVED`, `TBILLEQ`, `TBILLPRICE`, `TBILLYIELD`, `YIELD`, `YIELDDISC`, `YIELDMAT` |
 | Coupon dates | `COUPDAYBS`, `COUPDAYS`, `COUPDAYSNC`, `COUPNCD`, `COUPNUM`, `COUPPCD` |
 | Fractional prices | `DOLLARDE`, `DOLLARFR` |
+| Order and rank | `LARGE`, `MEDIAN`, `MODE`, `MODE.MULT`, `MODE.SNGL`, `PERCENTILE`, `PERCENTILE.EXC`, `PERCENTILE.INC`, `PERCENTRANK`, `PERCENTRANK.EXC`, `PERCENTRANK.INC`, `QUARTILE`, `QUARTILE.EXC`, `QUARTILE.INC`, `RANK`, `RANK.AVG`, `RANK.EQ`, `SMALL` |
+| Values that include text and logical cells | `AVERAGEA`, `COUNTBLANK`, `MAXA`, `MINA` |
+| Normal and lognormal distributions | `CONFIDENCE`, `CONFIDENCE.NORM`, `GAUSS`, `LOGINV`, `LOGNORM.DIST`, `LOGNORM.INV`, `LOGNORMDIST`, `NORM.DIST`, `NORM.INV`, `NORM.S.DIST`, `NORM.S.INV`, `NORMDIST`, `NORMINV`, `NORMSDIST`, `NORMSINV`, `PHI` |
+| Student, F and chi-squared distributions | `CHIDIST`, `CHIINV`, `CHISQ.DIST`, `CHISQ.DIST.RT`, `CHISQ.INV`, `CHISQ.INV.RT`, `CONFIDENCE.T`, `F.DIST`, `F.DIST.RT`, `F.INV`, `F.INV.RT`, `FDIST`, `FINV`, `T.DIST`, `T.DIST.2T`, `T.DIST.RT`, `T.INV`, `T.INV.2T`, `TDIST`, `TINV` |
+| Other continuous distributions | `BETA.DIST`, `BETA.INV`, `BETADIST`, `BETAINV`, `EXPON.DIST`, `EXPONDIST`, `GAMMA`, `GAMMA.DIST`, `GAMMA.INV`, `GAMMADIST`, `GAMMAINV`, `GAMMALN`, `GAMMALN.PRECISE`, `WEIBULL`, `WEIBULL.DIST` |
+| Discrete distributions | `BINOM.DIST`, `BINOM.DIST.RANGE`, `BINOM.INV`, `BINOMDIST`, `CRITBINOM`, `HYPGEOM.DIST`, `HYPGEOMDIST`, `NEGBINOM.DIST`, `NEGBINOMDIST`, `PERMUTATIONA`, `POISSON`, `POISSON.DIST` |
+| Statistical tests | `CHISQ.TEST`, `CHITEST`, `F.TEST`, `FTEST`, `T.TEST`, `TTEST`, `Z.TEST`, `ZTEST` |
 
 Other functions, such as `MAXIFS`, `MINIFS`, `RAND`, `RANDBETWEEN` and `XLOOKUP`, stay unresolved.
 
@@ -389,6 +396,27 @@ Use `DATE` for each security date. A date in text stays unresolved. For example,
 The coupon frequency must be `1`, `2` or `4`. `TBILLEQ` stays unresolved for a term longer than 182 days. A yield or rate that needs an iterative search can stay unresolved when the search finds no definite result.
 
 When one coupon remains, `YIELD` uses simple interest and `PRICE` compounds interest. Passing a price back to `YIELD` can give a different rate. A price above the sum of future payments can give a negative yield. `ODDFPRICE` and `ODDFYIELD` support a short first period.
+
+### Rank and summarize values
+
+In this example, `A1:A4` holds `10`, `20`, `20` and `30`.
+
+| Formula | Result |
+| --- | --- |
+| `=RANK(A2,A1:A4)` | `2` |
+| `=RANK.AVG(A2,A1:A4)` | `2.5` |
+| `=PERCENTILE.INC(A1:A4,0.25)` | `17.5` |
+| `=PERCENTILE.EXC(A1:A4,0.25)` | `12.5` |
+
+`RANK`, `RANK.AVG` and `RANK.EQ` need a cell range for the list. `COUNTBLANK` needs one range. `MODE.MULT` can return several values, so pass its result to a function such as `INDEX`. An array in the second argument of `LARGE` or `SMALL` stays unresolved. Use one formula for each position.
+
+### Choose a distribution function
+
+Read the cumulative argument before you compare results. For example, `=ROUND(NORM.DIST(42,40,1.5,TRUE),4)` returns the cumulative probability `0.9088`. Use `FALSE` for the density.
+
+Older names, such as `NORMDIST` and `TINV`, remain available. Older and newer names can treat an invalid argument differently. For example, `=NORMSINV(0)` returns `#NUM!`, and `=NORM.S.INV(0)` stays unresolved.
+
+Read the number of tails in the function name. `T.INV` uses the left tail, and `TINV` uses two tails. `T.TEST` with paired samples needs two samples of the same size.
 
 ## Try a local session
 

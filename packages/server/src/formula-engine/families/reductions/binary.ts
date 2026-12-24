@@ -66,6 +66,11 @@ export function deviation(n: bigint, divisor: bigint): number {
   return Number(q) * 2 ** (bits - UNIT);
 }
 
+/** Root of a dimensionless ratio of squared deviations. */
+export function rootRatio(numerator: bigint, denominator: bigint): number {
+  return deviation(numerator << 2148n, denominator);
+}
+
 /** The caller checks the sample size and counts one additional step for each square. */
 export class Moments {
   private total = 0n;
@@ -73,7 +78,12 @@ export class Moments {
   count = 0;
 
   add(x: number, square: boolean) {
-    const n = coefficient(x);
+    this.addUnits(coefficient(x), square);
+  }
+
+  // A paired difference can exceed the range of a single number.
+  // ECMA-376 Part 1, 18.17.7.333. Keep the inputs in the same units.
+  addUnits(n: bigint, square: boolean) {
     this.count++;
     this.total += n;
     if (square) this.squares += n * n;
@@ -87,9 +97,19 @@ export class Moments {
     return rounded(this.total, BigInt(this.count));
   }
 
+  // ECMA-376 Part 1, 18.17.7.128, 18.17.7.333 and 18.17.7.356.
+  // These totals let a test divide before rounding a mean or a variance.
+  get units() {
+    return this.total;
+  }
+
+  get centered() {
+    return BigInt(this.count) * this.squares - this.total * this.total;
+  }
+
   spread(sample: boolean, root: boolean) {
     const n = BigInt(this.count);
-    const numerator = n * this.squares - this.total * this.total;
+    const numerator = this.centered;
     const divisor = n * (sample ? n - 1n : n);
     return root ? deviation(numerator, divisor) : rounded(numerator, divisor, UNIT * 2);
   }

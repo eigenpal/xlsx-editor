@@ -61,9 +61,14 @@ export function check(
   wanted: Answer,
   tolerance = 0,
   revision?: Revision,
-  date1904 = false
+  date1904 = false,
+  rows?: string
 ) {
-  const book = session(input(formula, date1904));
+  const book = session(
+    rows === undefined
+      ? input(formula, date1904)
+      : workbook(formula, [{ name: 'Inputs', rows }], date1904)
+  );
   function verify(value: Answer) {
     const completed = book.run();
     expect(completed.counts.evaluations).toBeGreaterThan(0);

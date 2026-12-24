@@ -101,3 +101,33 @@ export const PAYMENT_CALLS: readonly string[] = [
   'XNPV',
   'YIELD',
 ];
+
+/** Ordered samples and sample tests. Each keeps, sorts or compares the whole sample. */
+export const ORDERED_CALLS: readonly string[] = [
+  'CHISQ.TEST',
+  'CHITEST',
+  'F.TEST',
+  'FTEST',
+  'LARGE',
+  'MEDIAN',
+  'MODE',
+  'MODE.MULT',
+  'MODE.SNGL',
+  'PERCENTILE',
+  'PERCENTILE.EXC',
+  'PERCENTILE.INC',
+  'PERCENTRANK',
+  'PERCENTRANK.EXC',
+  'PERCENTRANK.INC',
+  'QUARTILE',
+  'QUARTILE.EXC',
+  'QUARTILE.INC',
+  'RANK',
+  'RANK.AVG',
+  'RANK.EQ',
+  'SMALL',
+  'T.TEST',
+  'TTEST',
+  'Z.TEST',
+  'ZTEST',
+];

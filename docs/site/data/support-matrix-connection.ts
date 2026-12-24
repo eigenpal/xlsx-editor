@@ -146,6 +146,40 @@ export const CONNECTION_FEATURES: readonly SupportFeature[] = [
     },
   },
   {
+    id: 'editing.connected-ranks',
+    name: 'Ranks, percentiles and modes in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates ranks, percentiles, quartiles, medians and modes on the server. Rank functions need a cell range for the list. An array of positions in `LARGE` or `SMALL` stays unresolved. `MODE.MULT` needs a function that reads several values.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [
+        `${CALCULATION}/writer-order.test.ts`,
+        `${CALCULATION}/writer-sample-boundaries.test.ts`,
+        `${CALCULATION}/writer-sample-legacy.test.ts`,
+      ],
+    },
+  },
+  {
+    id: 'editing.connected-distributions',
+    name: 'Probability distributions and tests in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates continuous and discrete distributions, their inverses and statistical tests on the server. Older and newer function names are both available. Some invalid arguments give an error value with an older name and stay unresolved with the newer name.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [
+        `${CALCULATION}/writer-discrete.test.ts`,
+        `${CALCULATION}/writer-inverses.test.ts`,
+        `${CALCULATION}/writer-normal.test.ts`,
+        `${CALCULATION}/writer-sample-extensions.test.ts`,
+        `${CALCULATION}/writer-sample-legacy.test.ts`,
+      ],
+    },
+  },
+  {
     id: 'editing.connected-conditions',
     name: 'Conditional counts, sums and averages',
     category: 'editing',

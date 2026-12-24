@@ -18,6 +18,19 @@ import { entries as bonds } from '../formula-engine/families/bonds';
 import { entries as assets } from '../formula-engine/families/asset-depreciation';
 import { entries as cashflows } from '../formula-engine/families/cashflows';
 import { entries as statistics } from '../formula-engine/families/regression';
+import { entries as discrete } from '../formula-engine/families/discrete';
+import { entries as normal } from '../formula-engine/families/normal';
+import { entries as distributions } from '../formula-engine/families/distributions';
+import { entries as orderStatistics } from '../formula-engine/families/order-statistics';
+import {
+  entries as counts,
+  profileOf as countProfile,
+} from '../formula-engine/families/extra-discrete';
+import { entries as fisher, profileOf as fisherProfile } from '../formula-engine/families/extra-f';
+import { entries as beta } from '../formula-engine/families/extra-beta';
+import { entries as gaussian } from '../formula-engine/families/extra-normal';
+import { entries as ranks } from '../formula-engine/families/extra-ranks';
+import { entries as tests } from '../formula-engine/families/extra-tests';
 import { entries as sampleStatistics } from '../formula-engine/families/extra-moments';
 import { entries as matrices } from '../formula-engine/families/matrix';
 import { entries as transposition } from '../formula-engine/families/transpose';
@@ -72,6 +85,26 @@ function writerFunctions(
     ...money(),
     ...statistics(),
     ...sampleStatistics(),
+    ...discrete(),
+    ...normal(),
+    ...distributions(),
+    ...orderStatistics(),
+    ...counts({
+      profile: countProfile([
+        'BINOM.DIST',
+        'BINOM.DIST.RANGE',
+        'BINOM.INV',
+        'HYPGEOM.DIST',
+        'NEGBINOM.DIST',
+        'POISSON.DIST',
+        'PERMUTATIONA',
+      ]),
+    }),
+    ...fisher({ profile: fisherProfile(['F.DIST', 'F.DIST.RT', 'F.INV', 'F.INV.RT', 'F.TEST']) }),
+    ...beta(),
+    ...gaussian(),
+    ...ranks(),
+    ...tests(),
     ...matrices(),
     ...transposition(),
     ...additional(),

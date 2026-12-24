@@ -18,6 +18,8 @@ import { WRITER_MATRIX } from './writer-matrix';
 import { WRITER_STATISTICS } from './writer-statistics';
 import { WRITER_CASHFLOWS } from './writer-cashflows';
 import { WRITER_SECURITIES } from './writer-securities';
+import { WRITER_PROBABILITY } from './writer-probability';
+import { WRITER_SAMPLES } from './writer-samples';
 import { WRITER_FUNCTIONS } from './writer-functions';
 
 export const EVIDENCE: readonly EvidenceRecord[] = Object.freeze([
@@ -32,6 +34,8 @@ export const EVIDENCE: readonly EvidenceRecord[] = Object.freeze([
   ...WRITER_STATISTICS,
   ...WRITER_CASHFLOWS,
   ...WRITER_SECURITIES,
+  ...WRITER_PROBABILITY,
+  ...WRITER_SAMPLES,
   ...RESTRICTION_EVIDENCE,
 ]);
 

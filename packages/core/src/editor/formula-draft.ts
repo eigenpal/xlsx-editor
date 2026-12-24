@@ -95,10 +95,7 @@ export class FormulaDraft {
   readonly #edits: CellEditing;
   readonly #menu = new FormulaMenu();
   readonly #outlines = new FormulaOutlines();
-  readonly #ink = new FormulaInk((index) => {
-    this.#inkReference = index;
-    this.#draw();
-  });
+  readonly #ink = new FormulaInk(() => this.#draw());
   /** The mounted formula bar fields, each with the removal of its listeners. */
   readonly #bars = new Map<HTMLTextAreaElement, () => void>();
   #surface: {
@@ -131,10 +128,8 @@ export class FormulaDraft {
   #entered = false;
   /** The caret after text that the user typed, whose last name can be completed. -1: it moved. */
   #typed: number | null = null;
-  /** The text whose list Escape closed. */
-  #dismissed: string | null = null;
-  /** Escape did something here: its repeats never cancel the edit. */
-  #escaped = false;
+  #dismissed: string | null = null; // Escape closed the list or hint for this text.
+  #escaped = false; // Holding Escape must not also cancel the edit.
   readonly #names = new FormulaNames();
   #choices: readonly FormulaChoice[] = [];
   #references: ReturnType<typeof formulaReferences> = [];
@@ -142,8 +137,6 @@ export class FormulaDraft {
   #caretReference: number | null = null;
   /** The field did not show the stored formula yet: the next paint looks once more. */
   #late = false;
-  /** The reference whose text is under the pointer: its outline is the strong one. */
-  #inkReference: number | null = null;
 
   constructor(edits: CellEditing) {
     this.#edits = edits;
@@ -764,12 +757,23 @@ export class FormulaDraft {
     if (e.key === 'Escape' && this.#drag) {
       take(e);
       this.#escaped = true;
+      this.#dismissed = this.#drag.before.text;
       return this.#cancel();
     }
     if (e.shiftKey || unseen) return;
     if (e.key === 'F4') {
       if (this.#toggle(field)) take(e);
       return;
+    }
+    if (e.key === 'Escape') {
+      if (at === null) {
+        const draft = this.#menu.showsHint && this.#draftIn(field);
+        if (!draft || this.#liveIn(draft)) return;
+      }
+      take(e);
+      this.#escaped = true;
+      this.#dismissed = field.value;
+      return this.#refresh();
     }
     if (at === null) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -780,11 +784,6 @@ export class FormulaDraft {
       if (isWhole(this.#choices[at])) return;
       take(e);
       this.#accept(at);
-    } else if (e.key === 'Escape') {
-      take(e);
-      this.#escaped = true;
-      this.#dismissed = field.value;
-      this.#refresh();
     }
   }
 
@@ -840,6 +839,7 @@ export class FormulaDraft {
    * the next digits would go into the reference.
    */
   #showPicked(field: HTMLTextAreaElement): void {
+    this.#ink.useCaret();
     if (field !== this.#edits.input || !field.hasAttribute('data-offscreen')) return;
     const draft = this.#draftIn(field);
     const cell = this.#edits.target?.selection.active;
@@ -953,12 +953,10 @@ export class FormulaDraft {
   #suggest(field: HTMLTextAreaElement | null, draft: Draft | null): void {
     if (this.#dismissed !== draft?.text) this.#dismissed = null;
     if (draft && this.#typed !== null && draft.start !== this.#typed) this.#typed = -1;
-    const idle = this.#typed !== null && !this.#drag && this.#dismissed === null;
-    this.#choices =
-      draft && idle && draft.start === draft.end
-        ? formulaChoices(this.#names, draft, this.#edits.target)
-        : [];
-    if (!field || !draft) return this.#menu.clear();
+    this.#choices = [];
+    if (!field || !draft || this.#dismissed !== null) return this.#menu.clear();
+    if (this.#typed !== null && !this.#drag && draft.start === draft.end)
+      this.#choices = formulaChoices(this.#names, draft, this.#edits.target);
     // The hint never covers the cell that an arrow key picked (`LiveReference.focus`).
     const clear = this.#liveIn(draft)?.focus && (() => this.#outlines.active);
     const moved = this.#typed === -1 && this.#choices.some((row) => 'complete' in row);
@@ -973,7 +971,7 @@ export class FormulaDraft {
   #draw(): void {
     const grid = this.#surface?.pointer.seen;
     if (!grid) return;
-    const strong = this.#inkReference ?? this.#caretReference;
+    const strong = this.#ink.hovered ?? this.#caretReference;
     this.#outlines.show(grid, this.#references, this.#hover, strong);
   }
 

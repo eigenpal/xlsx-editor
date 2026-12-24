@@ -351,6 +351,7 @@ const listKey = (
   body = 'key.list'
 ): Row[] => both(subject, body, inField('keydown'), editable, readOnly, arg);
 
+const KEPT = { shown: true, open: false, text: '=SUM(', editing: true, taken: true, cost: FREE };
 const NO_LIST = { options: 0, chosen: null, text: '' };
 const KEYS: readonly Row[] = [
   ...(
@@ -430,6 +431,7 @@ const KEYS: readonly Row[] = [
     { options: 0, chosen: null, text: '=su', editing: true, cell: 'D2', cost: FREE },
     { ...NO_LIST, editing: false, cell: 'D2', cost: FREE }
   ),
+  edits('escape-list-close', 'key.hint', inField('keydown'), KEPT),
   {
     ...edits(
       'tab-accept',

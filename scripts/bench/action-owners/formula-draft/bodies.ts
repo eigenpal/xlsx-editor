@@ -511,6 +511,13 @@ export const BODIES: Readonly<Record<string, Body>> = {
       sent = await r.key(key.replace('*', ''), { repeat: key.endsWith('*') });
     return { ...r.seen(), ...r.list(), ...sent, cost: cost() };
   },
+  async 'key.hint'(r) {
+    await r.typed('D2', '=SUM(');
+    const shown = panels(r);
+    const cost = r.meter();
+    const sent = await r.key('Escape');
+    return { ...r.seen(), ...sent, shown, open: panels(r), cost: cost() };
+  },
   async 'key.name'(r) {
     const whole = r.check.arg === 'Enter' && r.fault !== 'swap';
     await r.typed('D2', whole ? '=Unit' : '=Uni');

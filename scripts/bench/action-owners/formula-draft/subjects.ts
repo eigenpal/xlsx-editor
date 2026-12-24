@@ -144,11 +144,11 @@ export const DRAFT_SUBJECTS: readonly DraftSubject[] = [
   ),
   // The calls in the guards of the draft: `#stepHistory`, `#arrows.act`, the editor out of the
   // window, the suggestions and the refused text (`#refusal.stops`) that keep the caret keys, the
-  // complete name, and `#toggle`.
+  // complete name, the hint after a pick, and `#toggle`.
   keyGuard(
     'draft-guards',
     `${DRAFT}.#key:unresolved-key-binding:3`,
-    '97439c8820dc2d2555bf34297236bdf222de41cdac69a783496cec9e27485ede'
+    '93973c3129e7a918e24c6d976df106ca3edbeb02d6fe6184cb12d7969d8f52b8'
   ),
   // The stored cells that Control with an arrow key reads: `dataEdge(sheetFacts(sheetIndex(part)))`.
   reader('edge-facts', `${PICK}:editor.sheetFacts`),

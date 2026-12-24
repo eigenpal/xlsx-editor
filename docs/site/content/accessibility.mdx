@@ -45,13 +45,13 @@ Press Tab or Enter to insert the highlighted function and keep editing. Use Up a
 While the list is open, Left and Right move the caret in the formula. They keep that use after the list closes, until you change the text or press F2.
 If you type a complete defined name, Enter or Tab commits the formula.
 The list omits hidden names and names for constants. You can still type those names in full.
-Press Escape to dismiss the list. With the list closed, Escape cancels the cell edit.
+Press Escape to dismiss the list. If you type `=AVERAGE(`, Escape hides the argument hint and keeps the formula. Press Escape again to cancel the edit. After you pick a cell, Escape cancels the edit.
 An incomplete function name, such as `=su`, stays in the field when you leave the cell or save. With the list closed by Escape, the arrow keys keep the keyboard there too. So do Shift+Tab and Shift+Enter. The field is marked invalid. Its description and an announcement give the reason.
 
 For example, choose `SUM`, type `C2:C6)` and press Enter. Select the cell again to see `=SUM(C2:C6)` in the formula bar.
 You can also type the start of a worksheet or defined name. The list shows the scope of each name.
 If the list offers both a function and a sheet named `Index`, it shows the function first. Press Down to choose the sheet.
-Select a worksheet and type the cell address after the exclamation mark. The argument hint emphasizes the argument at the caret.
+Select a worksheet and type the cell address after the exclamation mark. The argument hint emphasizes the argument at the caret. A click on the hint does not select a cell behind it.
 
 ## Pick cells for a formula with the arrow keys
 
@@ -59,7 +59,7 @@ Type `=SUM(` in a cell or the formula bar, then press an arrow key. The editor w
 
 Each pick gets an outline in the grid, and a polite announcement of its reference, for example "L16:L18". Undo and Redo announce the step and the reference that the formula then has. F4 announces the reference with its `$` markers. If the picked cell is out of view, the grid scrolls to it.
 
-Press F2 to move the caret with the arrow keys, and press F2 again to pick cells. When you edit a stored formula, the arrow keys move the caret first. After you type an operator, a comma, or `(`, the next arrow key picks a cell. To replace a reference, select it, press F2, and press an arrow key. If the key picks the cell that the reference already names, press the key again to go on from that cell.
+Press F2 to move the caret with the arrow keys, and press F2 again to pick cells. When you edit a stored formula, the arrow keys move the caret first. After you type an operator, a comma, or `(`, the next arrow key picks a cell. To replace a reference, select it, press F2, and press an arrow key. The first arrow key moves from the selected reference. When you move the caret, the grid highlights its reference until you move the pointer again. For example, select `E15` in a formula in `G15`. Press F2 and then Down to change it to `E16`. If you select one end of a range, only that end moves.
 
 While you edit a formula, the end of the formula bar shows what the arrow keys do at the caret, and what they do after F2. For example, it shows "Arrow keys pick cells. F2: move in text". In a cell, "Arrow keys finish the edit" means that an arrow key applies the formula and moves to the next cell. An editor less than 1100 pixels wide shows a shorter text in two lines. Below 640 pixels, it shows none. Each F2 has a polite announcement of the new use. A change that comes from typing has none.
 

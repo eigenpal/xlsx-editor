@@ -459,6 +459,16 @@ export class FormulaInk {
     return this.#marks[i] ?? null;
   }
 
+  /** The reference whose text is under the pointer. */
+  get hovered(): number | null {
+    return this.#over?.index ?? null;
+  }
+
+  /** A key puts the caret in control until the pointer moves over the text again. */
+  useCaret(): void {
+    if (this.#at) this.#leave();
+  }
+
   /** No pointer is over the text area. `win`: the window of a layer that is closed already. */
   #leave(win = this.#open?.win): void {
     this.#at = null;

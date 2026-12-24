@@ -13,6 +13,10 @@
       "types": "./dist/en.d.ts",
       "import": "./dist/en.js"
     },
+    "./zh-CN": {
+      "types": "./dist/zh-CN.d.ts",
+      "import": "./dist/zh-CN.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

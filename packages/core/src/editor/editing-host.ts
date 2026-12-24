@@ -77,6 +77,8 @@ export interface EditingHost {
   publishDraft(): void;
   schedule(): void;
   render(): void;
+  /** Show the sheet at `index` with its selection and its scroll, and say them. No commit runs. */
+  showSheet(index: number): void;
   /**
    * Scroll so that `cell` shows. `opens`: an edit opens in the cell. When a press on the grid opens
    * it, by writing a reference from the formula bar, the scroll stays: the pressed cell and the

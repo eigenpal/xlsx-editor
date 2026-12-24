@@ -67,13 +67,14 @@ function write(
   anchor: GridPoint,
   to: GridPoint,
   sheet: string,
-  merges: Merges
+  merges: Merges,
+  home: string | undefined
 ): Draft | null {
   const last = firstCell(to, merges);
   const range: GridRange = sameCell(last, anchor)
     ? { start: anchor, end: anchor }
     : coverMerges(rangeOf(anchor, to), merges);
-  return pointDraft(base, range, sheet, last);
+  return pointDraft(base, range, sheet, last, home);
 }
 
 /** Which end of a range `written` is, or null when it is a whole reference. */
@@ -87,12 +88,20 @@ function endOf({ text, start, end }: Draft): 'first' | 'second' | null {
  * corner is the one that gives the text of the pick again. Null when none does: another change came
  * between, such as a merge, and the reference is not a pick any more.
  */
-function focusOf(live: LiveReference, sheet: string, merges: Merges): GridPoint | null {
+function focusOf(
+  live: LiveReference,
+  sheet: string,
+  merges: Merges,
+  home: string | undefined
+): GridPoint | null {
   const { anchor, base, caret, text } = live;
-  const writes = (to: GridPoint): boolean => write(base, anchor, to, sheet, merges)?.text === text;
+  const writes = (to: GridPoint): boolean =>
+    write(base, anchor, to, sheet, merges, home)?.text === text;
   if (live.focus) return writes(live.focus) ? live.focus : null;
   if (writes(anchor)) return anchor;
-  const range = formulaReferences(text, sheet).find((r) => r.end === caret)?.range;
+  const range = formulaReferences(text, sheet, home).find(
+    (r) => r.end + (base.after ?? 0) === caret
+  )?.range;
   if (!range) return null;
   const { start, end } = range;
   const rows = anchor.row === start.row ? [end.row, start.row] : [start.row, end.row];
@@ -105,10 +114,24 @@ function focusOf(live: LiveReference, sheet: string, merges: Merges): GridPoint 
  * The pick `live` after F4 changed the markers of its whole reference, which `next` spans. A pick of
  * one end of a range stays a pick of that end, so the next one does not drop the other end.
  */
-export function markedPick(live: LiveReference, next: Draft, sheet: string): LiveReference {
+export function markedPick(
+  live: LiveReference,
+  next: Draft,
+  sheet: string,
+  home?: string
+): LiveReference {
   const { base, anchor } = live;
   const { text, start, end } = next;
-  const written = pointFormula(base.text, base.start, base.end, rangeOf(anchor, anchor), sheet);
+  const written = pointFormula(
+    base.text,
+    base.start,
+    base.end,
+    rangeOf(anchor, anchor),
+    sheet,
+    undefined,
+    home,
+    base.anySheet
+  );
   const which = written && endOf(written);
   const colon = start + text.slice(start, end).lastIndexOf(':');
   const now = { ...live, text, caret: end };
@@ -270,7 +293,9 @@ export class FormulaArrows {
 
   #waits({ text, start, end }: Draft): ReturnType<typeof waitsForReference> {
     const sheet = this.#edits.target?.entry.name;
-    return sheet === undefined || start !== end ? null : waitsForReference(text, end, sheet);
+    return sheet === undefined || start !== end
+      ? null
+      : waitsForReference(text, end, sheet, this.#edits.home?.name);
   }
 
   /** Whether the selected text is one reference, or one end of a range, that a pick can replace. */
@@ -278,7 +303,7 @@ export class FormulaArrows {
     const { target, merges } = this.#edits;
     if (!target || draft.start === draft.end) return false;
     const { active } = target.selection;
-    return write(draft, active, active, target.entry.name, merges) !== null;
+    return write(draft, active, active, target.entry.name, merges, this.#edits.home?.name) !== null;
   }
 
   /** Whether a stored formula with no open edit has a reference that a pick can replace. */
@@ -318,7 +343,8 @@ export class FormulaArrows {
     const { editing } = this.#edits;
     if (!editing && !(this.#takes(open) && this.#edits.opens)) return null;
     const now = this.#useIn(field, open, mode);
-    if (now !== 'pick' && field.hasAttribute('data-offscreen')) return null;
+    if (now !== 'pick' && !this.#edits.visiting && field.hasAttribute('data-offscreen'))
+      return null;
     return { now, afterF2: this.#useIn(field, open, this.#switched(field, open.draft, mode)) };
   }
 
@@ -381,7 +407,7 @@ export class FormulaArrows {
     this.#run = run;
     // A corner that moves inside a merged range changes no text, so it is no new step.
     const same = next.text === draft.text;
-    const caret = { ...next, start: next.end };
+    const caret = { ...next, start: pick.live.caret, end: pick.live.caret };
     const enter: EnterText = (_field, text) => history.retype(run, text);
     if (same && !sameDraft(draft, caret)) this.#host.place(field, caret);
     const native = same ? run.native : this.#host.write(field, caret, enter);
@@ -410,19 +436,22 @@ export class FormulaArrows {
     if (!target || (held && !live && !INCOMPLETE.has(held))) return null;
     if (!picks && !places.some((place) => sameDraft(place, draft))) return null;
     const sheet = target.entry.name;
-    const focus = live && focusOf(live, sheet, merges);
+    const home = this.#edits.home?.name;
+    const focus =
+      (live && live.sheet === target.entry.partName && focusOf(live, sheet, merges, home)) || null;
     let from = focus;
     let base = draft;
     let end = false;
     if (live && focus) {
       base = live.base;
-      const written = write(base, live.anchor, focus, sheet, merges);
+      const written = write(base, live.anchor, focus, sheet, merges, home);
       end = !!written && endOf(written) !== null;
       if (!far && !end) from = live.anchor;
     } else {
       // Shift selects text, and Control or Command moves the caret by a word or a line. A cell
       // editor out of the window first comes back (`cell-editor.ts`).
-      if (far || jumps || field.hasAttribute('data-offscreen')) return null;
+      if (far || jumps || (!this.#edits.visiting && field.hasAttribute('data-offscreen')))
+        return null;
       // In a bar field, only where the last change left the caret.
       if (field !== this.#edits.input && !(last && sameDraft(last, draft))) return null;
       const place: ReturnType<typeof waitsForReference> =
@@ -430,7 +459,9 @@ export class FormulaArrows {
       if (!place) return null;
       // A correction follows the selected reference. A new operand starts at the edited cell.
       from =
-        place.from ?? selectedCellAt(draft.text, draft.start, draft.end) ?? target.selection.active;
+        place.from ??
+        selectedCellAt(draft.text, draft.start, draft.end, sheet, home) ??
+        target.selection.active;
     }
     const hidden = hiddenLinesOf(target.pkg, target.entry.partName);
     const part = jumps ? xmlPartOf(target.pkg, target.entry.partName) : undefined;
@@ -442,12 +473,17 @@ export class FormulaArrows {
     const grows = !!live && !!focus && far && !end;
     if (!grows) base = replacing(base);
     const anchor = grows ? live.anchor : firstCell(to, merges);
-    const next = write(base, anchor, to, sheet, merges);
+    const next = write(base, anchor, to, sheet, merges, home);
     // The first key of a place that takes no reference, such as an array constant, keeps its use.
     if (!next) return focus ? 'stay' : null;
     if (none) return 'stay';
-    const { text, end: caret } = next;
+    const { text } = next;
+    const caret = next.end + (base.after ?? 0);
     const at = grows ? to : anchor;
-    return { next, live: { text, caret, base, anchor, focus: at }, cell: at };
+    return {
+      next,
+      live: { text, caret, base, anchor, focus: at, sheet: target.entry.partName },
+      cell: at,
+    };
   }
 }

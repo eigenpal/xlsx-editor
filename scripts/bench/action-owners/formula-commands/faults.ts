@@ -23,6 +23,10 @@ import type { Runtime } from '../submenu/subjects.ts';
  * - `noPress`: the row of the menu does nothing. `anyRow`: a disabled row runs.
  * - `noDouble`: the double-click does nothing. `anyRename`: it renames where the rename is disabled.
  * - `noWait`: it commits a formula that waits for a reference.
+ * - `noMenu`: the right press on a tab opens no menu. `pageMenu`: the menu of the browser opens too.
+ * - `overDraft`: the menu opens over a formula that takes cells of the shown sheet.
+ * - `anySheet`: it opens for a tab whose sheet a refused edit did not show.
+ * - `anyPress`: it opens for the press that ended a rename with a refused name.
  *
  * An error of the check itself:
  * - `modeKept`: the switch to view mode does not run.
@@ -38,7 +42,19 @@ const CORE_FAULTS = [
   'toGrid',
   'noBar',
 ] as const;
-const HOST_FAULTS = ['noPress', 'anyRow', 'noDouble', 'anyRename', 'noWait', 'modeKept'] as const;
+const HOST_FAULTS = [
+  'noPress',
+  'anyRow',
+  'noDouble',
+  'anyRename',
+  'noWait',
+  'noMenu',
+  'pageMenu',
+  'overDraft',
+  'anySheet',
+  'anyPress',
+  'modeKept',
+] as const;
 export const FAULTS = [...CORE_FAULTS, ...HOST_FAULTS] as const;
 export type Fault = (typeof FAULTS)[number];
 
@@ -112,12 +128,36 @@ const rename = (snapshot: string, editor: string): readonly Patch[] => [
   ],
 ];
 
+/** The guards of the tab menu, the same text in both adapters but for the editor and its names. */
+const tabMenu = (editor: string, refused: string, sheet: string): readonly Patch[] => [
+  [`if (!choose(sheet)) return;`, `if (!choose(sheet) && !fault('anySheet')) return;`],
+  [
+    `if (${editor} && tabsSlice(${editor}.snapshot()).formulaSheet !== null) return;`,
+    `if (${editor} && tabsSlice(${editor}.snapshot()).formulaSheet !== null && !fault('overDraft'))
+      return;`,
+  ],
+  [
+    `e.preventDefault();
+%// A disabled chartsheet tab takes no menu: none of its actions applies.
+%if (${refused} || !${sheet}.worksheet) return;`,
+    `if (!fault('pageMenu')) e.preventDefault();
+%if (fault('noMenu') || (${refused} && !fault('anyPress')) || !${sheet}.worksheet) return;`,
+  ],
+];
+/** The patches with the indent of the JSX of an adapter in place of each `%`. */
+const indented = (spaces: number, patches: readonly Patch[]): readonly Patch[] =>
+  patches.map(([from, to]) => {
+    const put = (text: string) => text.replaceAll('%', ' '.repeat(spaces));
+    return [put(from), put(to)];
+  });
+
 const HOST: Readonly<Record<Runtime, Files>> = {
   core: {},
   react: {
     'packages/react/src/menu/parts.tsx': MENU,
     'packages/react/src/SheetTabs.tsx': [
       ...rename('editor?', 'editor'),
+      ...indented(14, tabMenu('editor', 'refusedPress.current', 's')),
       [
         'if (!refusedPress.current && s.worksheet) startRename(s.index);',
         `if (!refusedPress.current && s.worksheet && !fault('noDouble')) startRename(s.index);`,
@@ -128,6 +168,7 @@ const HOST: Readonly<Record<Runtime, Files>> = {
     'packages/vue/src/menu/parts.tsx': MENU,
     'packages/vue/src/SheetTabs.tsx': [
       ...rename('ed?', 'ed'),
+      ...indented(18, tabMenu('editor.value', 'refusedPress', 'tab')),
       [
         'if (!refusedPress && tab.worksheet) startRename(tab.index);',
         `if (!refusedPress && tab.worksheet && !fault('noDouble')) startRename(tab.index);`,

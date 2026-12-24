@@ -206,6 +206,8 @@ describe('refusalText', () => {
       refusalText({ code: 'composing', command: 'save' }, english),
       refusalText({ code: 'unsupported-function', subject: 'IFNA', command: 'save' }, english),
       refusalText({ code: 'nothing-to-undo', command: 'save' }, english),
+      refusalText({ code: 'edit-pending', command: 'save' }, english),
+      refusalText({ code: 'edit-pending' }, english),
       refusalText({ code: 'loading' }, english),
       // `detail` is for logs: it never changes the text.
       refusalText({ code: 'not-editable', detail: 'loading' }, english),
@@ -223,6 +225,8 @@ describe('refusalText', () => {
       'The workbook was not saved: finish the text that the input method composes first.',
       'The workbook was not saved: the formula of the cell edit calls IFNA, which the editor cannot write. Use a predefined function.',
       'The workbook was not saved: the open cell edit cannot be stored.',
+      'The workbook was not saved: a cell edit is still open. Press Enter to finish it or Escape to cancel it, then save again.',
+      'The command was not applied: a cell edit is still open. Press Enter to finish it or Escape to cancel it, then try again.',
       'The command was not applied: a workbook is loading.',
       'The edit was not applied: no workbook is open for editing.',
       'The edit was not applied: the sheet is protected, and the cell is locked.',

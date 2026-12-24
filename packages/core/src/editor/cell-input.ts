@@ -445,8 +445,9 @@ export function subjectText(about: RefusalSubject, t: EditorTranslate): string {
 }
 
 /**
- * The codes that a save can return: a load, no open workbook, a composition, and the codes
- * that refuse the commit of the open cell edit. Each has a whole-sentence message at
+ * The codes that a save can return: a load, no open workbook, a composition, an open formula
+ * that shows another sheet than its own (`edit-pending`), and the codes that refuse the commit
+ * of the open cell edit. Each has a whole-sentence message at
  * `editing.saveRefused.<code>`; a save with another code shows `editing.saveRefused.other`.
  *
  * @public
@@ -455,6 +456,7 @@ export const SAVE_REFUSAL_CODES = [
   'loading',
   'not-editable',
   'composing',
+  'edit-pending',
   'view-mode',
   'unknown-sheet',
   'bad-reference',

@@ -103,8 +103,13 @@ export interface PressedDraft {
   readonly live: LiveReference | null;
   /** The last refusal while this very draft was open, or null. */
   readonly held: EditRefusal | null;
-  /** The shown sheet, and whether an edit is or can be open: the draft can be a stored formula. */
-  readonly edits: Pick<CellEditing, 'target' | 'editing' | 'opens'>;
+  /** The name of the sheet of the press: the shown one, or the one that a tab asks for. */
+  readonly sheet: string;
+  /**
+   * The workbook, the sheet of the open edit, which can be another one, and whether an edit is or
+   * can be open: the draft can be a stored formula.
+   */
+  readonly edits: Pick<CellEditing, 'target' | 'home' | 'editing' | 'opens'>;
 }
 
 const COMMIT_CODES: ReadonlySet<EditRefusal['code']> = new Set(SAVE_REFUSAL_CODES);
@@ -152,23 +157,32 @@ export function pressBase(
   const { text, start, end } = base;
   const from = firstCellAt(text, start, end);
   if (!from) return base;
-  const { target, opens } = pressed.edits;
-  if (from !== 'lines' && extendFormula(text, start, end, cell, target!.entry.name))
+  const { home, opens } = pressed.edits;
+  if (from !== 'lines' && extendFormula(text, start, end, cell, pressed.sheet, home?.name))
     return { text, start, end, from };
   return opens ? 'refused' : null;
 }
 
 /** The place that a press at `cell` writes in, before Shift counts. */
 function placeOf(
-  { draft, live, held, edits }: PressedDraft,
+  { draft, live, held, sheet, edits }: PressedDraft,
   cell: GridPoint,
   kind: PressKind
 ): PressBase {
   const { target } = edits;
   if (!target || (kind.endsWith('heading') && !edits.editing)) return null;
-  const sheet = target.entry.name;
+  const home = edits.home?.name;
   const point = (base: Draft): Draft | null =>
-    pointFormula(base.text, base.start, base.end, { start: cell, end: cell }, sheet);
+    pointFormula(
+      base.text,
+      base.start,
+      base.end,
+      { start: cell, end: cell },
+      sheet,
+      undefined,
+      home,
+      base.anySheet
+    );
   const added = (add = nextArgument): Draft | null => {
     const { names, tables } = formulaScope(target.pkg);
     const known = (name: string): boolean =>

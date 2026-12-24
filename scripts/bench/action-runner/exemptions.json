@@ -16,6 +16,22 @@
       "owner": "Store maintainers",
       "reviewBy": "2027-01-13",
       "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498"
+    },
+    {
+      "scope": "pointer:react/SheetTabsPart:dblclick@button>inline",
+      "allows": "changed-expectation",
+      "reason": "A double-click shows the second sheet. The formula stays open and the editor refuses the rename.",
+      "owner": "Editor maintainers",
+      "reviewBy": "2027-01-13",
+      "fingerprint": "4a449e28f6473bbc2ee926febe719dd7a64dafe54121e65ca9dda899109b1de0"
+    },
+    {
+      "scope": "pointer:vue/SheetTabs:dblclick@button>inline",
+      "allows": "changed-expectation",
+      "reason": "A double-click shows the second sheet. The formula stays open and the editor refuses the rename.",
+      "owner": "Editor maintainers",
+      "reviewBy": "2027-01-13",
+      "fingerprint": "94f409f58875c0e6be8a74ff59f13dda7b5e7b759e542d69c2d5dc22629f6b61"
     }
   ]
 }

@@ -71,6 +71,7 @@ Before an edit starts, a press with no key moves the active cell. Where the pres
 
 To change only one end, select just its address. Drag to the cell that should replace that address.
 For example, select `C6` in `C2:C6` and drag to C9. The range becomes `C2:C9`.
+To replace a name or a number, select it and press the cell. For example, select `Revenue` in `=SUM(Revenue)` and press B5. The draft reads `=SUM(B5)`.
 To replace a function, select its name and type a new one. The list keeps the existing arguments.
 Use the Up and Down arrows to highlight a name. Press Tab to insert it.
 Press Escape to dismiss the list. A second Escape cancels the edit.
@@ -83,15 +84,39 @@ For `=SUMM(L11:L12)`, it suggests `SUM`. For `=SUM(L11;L12)`, it tells you to pu
 Your text stays in the editor. Correct the formula and press Enter to try again.
 
 The outlines and argument hints describe the draft. They do not calculate the formula.
-To use another worksheet, type the start of its name. Select the worksheet and press Tab.
-The editor adds the worksheet name, quotation marks when necessary, and `!`. Type the address, for example `B3`.
-The result is a reference such as `'Unit costs'!B3`.
-A sheet tab commits a complete formula, then shows the other sheet.
-After a pick, or with the caret in an empty argument, the formula still waits for a reference.
-The tab then keeps your sheet, text, and selection. The rename of a sheet with a double-click and **Add a sheet** wait for the formula too. Press Enter to commit a valid formula, or Escape to cancel it.
 
 You can also choose a defined name for a cell or range. The list shows where each name applies.
 Move the pointer over a reference in the formula to find its outline in the grid.
+
+### Use cells from another sheet
+
+To total the amounts in B2 through B9 of the sheet `Unit costs`, start in the cell for the total.
+
+1. Type `=SUM(`.
+2. Click the tab **Unit costs**. The formula stays open in the formula bar. A line marks the tab of its sheet. The formula bar names the cell of the formula, for example **Editing D4 on Invoices**.
+3. Drag from B2 to B9. Check that the formula bar reads `=SUM('Unit costs'!B2:B9`.
+4. Type `)` and press Enter. The editor shows the first sheet again and stores the formula in its cell.
+
+The editor adds the sheet name, and quotation marks when necessary. Only references to the shown sheet have an outline.
+You can keep typing when you started the formula in the grid. The formula bar shows the text, the insertion point, the colors of the references, and the function list. Use the Up and Down arrows and Tab in the list, then pick more cells.
+To add a cell of the first sheet, click its tab. The formula stays open there.
+To keep the last range and add one more, hold Control or Command and press the cell, on any of these sheets.
+To cancel the formula, press Escape. The first sheet shows again, with its cell and selection as before.
+
+A tab keeps the formula open while the formula waits for a reference, such as after a pick or in an empty argument.
+To replace a part of the formula, select a reference, a name, or a number, then click the tab and press the cell. The caret in a reference is enough during an edit.
+At any other place, a tab commits a complete formula, then shows the other sheet.
+
+These limits apply:
+
+- The formula bar must be on the page. Without it, the tab keeps the sheet and shows the reason.
+- While another sheet shows, a save, the other edits, and a press that adds no reference are refused. The formula stays open, and the message gives the keys. Press Enter to finish the formula or Escape to cancel it, then try again. If the formula is not complete, Enter shows the first sheet with the formula and the reason.
+- While the formula waits for a reference or shows another sheet, the rename of a sheet with a double-click and **Add a sheet** wait too.
+- A pick on another sheet replaces a whole range, not only one end of it. With one end selected, the tab keeps the sheet.
+- A pick does not write a reference to a range of sheets or to another workbook.
+
+You can also type the start of a sheet name. Select the sheet in the list and press Tab. Then type the address, for example `B3`.
+The result is a reference such as `'Unit costs'!B3`.
 
 ## Typed values
 

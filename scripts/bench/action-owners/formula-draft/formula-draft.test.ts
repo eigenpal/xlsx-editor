@@ -12,8 +12,9 @@ import {
   type Inventory,
 } from '../../action-inventory/index.ts';
 import { diskInventory } from '../table-ops/disk-inventory.ts';
-import { allChecks, coreChecks, FAULTS, hostChecks, readProbe } from './cases.ts';
+import { allChecks, coreChecks, FAULTS, hostChecks } from './cases.ts';
 import { CUTS, patchedFiles, patchSource } from './cuts.ts';
+import { readProbe } from './host-run.ts';
 import { bindRows, runChecks, type DraftRow } from './index.ts';
 import { DRAFT_SUBJECTS, subjectDrift, subjectOf } from './subjects.ts';
 
@@ -75,14 +76,30 @@ describe('the checks', () => {
 
   test('each key guard has the listener, the input and a cut of its own call as faults', () => {
     const pinned = DRAFT_SUBJECTS.filter((s) => s.source !== undefined).map((s) => s.key);
-    expect(Object.keys(CUTS).sort()).toEqual([...pinned].sort());
-    for (const [key, cuts] of Object.entries(CUTS)) {
+    // The dismissal names its key, so it has a cut and no pinned source (the next test).
+    const { 'escape-list-dismiss': _, ...guards } = CUTS;
+    expect(Object.keys(guards).sort()).toEqual([...pinned].sort());
+    for (const [key, cuts] of Object.entries(guards)) {
       const own = allChecks().filter((k) => k.subject === key);
       for (const k of own) expect([k.check, k.faults]).toEqual([k.check, ['deaf', 'swap', 'cut']]);
       expect([key, new Set(own.map((k) => k.cut))]).toEqual([key, new Set(cuts)]);
     }
     for (const k of allChecks())
       expect([k.check, k.faults.includes('cut')]).toEqual([k.check, k.cut !== undefined]);
+  });
+
+  // The same handler takes the key and reads the draft again, so a dead listener shows too little.
+  test('each dismissal of an open list has a cut of its own call', () => {
+    for (const host of ['react', 'vue'] as const) {
+      const own = hostChecks(host).filter((k) => k.subject === 'escape-list-dismiss');
+      const id = `formula-draft.${host}.escape-list-dismiss`;
+      expect(own.map((k) => [k.check, k.faults, k.cut])).toEqual([
+        [`${id}.editable.bar`, ['deaf', 'swap', 'cut'], 'dismiss'],
+        // A read-only field has no list, so there is no call to cut.
+        [`${id}.read-only.bar`, ['swap'], undefined],
+        [`${id}.editable.other-sheet`, ['deaf', 'swap', 'cut'], 'dismiss'],
+      ]);
+    }
   });
 
   test('each of the bindings of the two handlers has its own checks', () => {
@@ -101,7 +118,15 @@ describe('the checks', () => {
     ]);
     expect([site('draft-guards'), names('draft-guards')]).toEqual([
       'FormulaDraft.#key:unresolved-key-binding:3',
-      ['undo-stop', 'undo-pick', 'cell-pick', 'refused-up', 'f4-reference', 'f4-unseen'],
+      [
+        'undo-stop',
+        'undo-pick',
+        'cell-pick',
+        'refused-up',
+        'f4-reference',
+        'other-sheet',
+        'f4-unseen',
+      ],
     ]);
     expect([site('cell-arrow'), names('cell-arrow')]).toEqual([
       'CellEditor.#onKey:unresolved-key-binding:2',

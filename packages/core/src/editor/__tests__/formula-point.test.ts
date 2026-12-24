@@ -5,8 +5,10 @@ import { describe, expect, test } from 'bun:test';
 import type { GridRange } from '../../contracts/index.ts';
 import { MAX_COLS, MAX_FORMULA_DEPTH, MAX_FORMULA_LENGTH, MAX_ROWS } from '../../store/index.ts';
 import {
+  completeFormula,
   formulaReferences,
   pointFormula,
+  selectedCellAt,
   toggleFormulaReference,
   waitsForReference,
 } from '../formula-point.ts';
@@ -33,6 +35,16 @@ function marked(draft: string): [string, number, number] {
 const show = (edit: ReturnType<typeof toggleFormulaReference>): string | null =>
   edit &&
   `${edit.text.slice(0, edit.start)}|${edit.text.slice(edit.start, edit.end)}|${edit.text.slice(edit.end)}`;
+
+test('a correction starts from the selected end only on the sheet of that reference', () => {
+  const on = (draft: string, sheet: string) => selectedCellAt(...marked(draft), sheet, 'Payroll');
+  expect(on('=|C3|', 'Payroll')).toEqual(C3.start);
+  expect(on('=|C3|', 'Pay Rates')).toBeUndefined();
+  const rates = "=SUM('Pay Rates'!C3:|$D$5|)";
+  expect(on(rates, 'PAY RATES')).toEqual(C3D5.end);
+  expect(on(rates, 'Payroll')).toBeUndefined();
+  expect(on("=|'Pay Rates'!C3|", 'Pay Rates')).toEqual(C3.start);
+});
 
 const point = (draft: string, range = C3, sheet = 'Data'): string | null =>
   show(pointFormula(...marked(draft), range, sheet));
@@ -462,4 +474,58 @@ describe('waitsForReference', () => {
     for (const text of ['=Other!B3:|', '=Rate:|', '=B3:C4:|'])
       expect([text, at(text)]).toEqual([text, {}]);
   });
+});
+// A reference with no sheet name is on the sheet of the formula (ECMA-376 Part 1, 18.17.2.3).
+describe('a shown sheet that is not the sheet of the formula', () => {
+  const away = (draft: string, range = C3, shown = 'Costs'): string | null =>
+    show(pointFormula(...marked(draft), range, shown, undefined, 'Data'));
+
+  test.each([
+    ['=SUM(|', C3D5, 'Costs', '=SUM(|Costs!C3:D5|'],
+    ['=SUM(|)', C3, 'Unit costs', "=SUM(|'Unit costs'!C3|)"],
+    ['=SUM(|)', C3, "Bob's", "=SUM(|'Bob''s'!C3|)"],
+    ['=SUM(A1,|)', COLUMNS, 'Costs', '=SUM(A1,|Costs!C:D|)'],
+    ['=IF(SUM(|),1)', ROWS, 'Costs', '=IF(SUM(|Costs!3:5|),1)'],
+    // A selected reference goes, with the name of its sheet.
+    ['=SUM(|A1:B2|)', C3, 'Costs', '=SUM(|Costs!C3|)'],
+    ['=SUM(|Costs!A1|)', C3D5, 'Costs', '=SUM(|Costs!C3:D5|)'],
+    // A reference to a third sheet, to another workbook, or to several sheets goes too.
+    ['=SUM(|Other!$A1|,B2)', C3, "Bob's", "=SUM(|'Bob''s'!$C3|,B2)"],
+    ['=SUM([1]Data!A$1|)', C3, 'Costs', '=SUM(|Costs!C$3|)'],
+    ['=SUM(|Costs:Other!A1|)', C3, 'Costs', '=SUM(|Costs!C3|)'],
+  ])('%s with %o on %s', (draft, range, shown, result) => {
+    expect(away(draft, range, shown)).toBe(result);
+  });
+
+  test('one operand of a range operator keeps its sheet', () => {
+    for (const draft of ['=SUM(|A1| : B2)', '=SUM(A1:|B2|)', '=SUM(Other!A1:|B2|)'])
+      expect(away(draft)).toBeNull();
+  });
+
+  test('back on the sheet of the formula, `anySheet` takes a reference to another sheet', () => {
+    const back = (draft: string): string | null =>
+      show(pointFormula(...marked(draft), C3, 'Data', undefined, 'Data', true));
+    expect(back('=SUM(|Other!$A$1|,B2)')).toBe('=SUM(|$C$3|,B2)');
+    expect(back('=SUM(Data!A1|,B2)')).toBe('=SUM(|Data!C3|,B2)');
+    expect(back('=Other!A1|')).toBeNull();
+  });
+
+  test('the sheet of the formula needs no name', () => {
+    expect(away('=SUM(|', C3, 'Data')).toBe('=SUM(|C3|');
+    expect(away('=SUM(|', C3, 'DATA')).toBe('=SUM(|C3|');
+  });
+
+  test('only the references to the shown sheet are found', () => {
+    const text = "=A1+Costs!B2+'costs'!B3+Data!C4+[1]Costs!D5+Costs:Data!E6";
+    const found = (shown: string): string[] =>
+      formulaReferences(text, shown, 'Data').map((r) => text.slice(r.start, r.end));
+    expect(found('Costs')).toEqual(['Costs!B2', "'costs'!B3"]);
+    expect(found('Data')).toEqual(['A1', 'Data!C4']);
+  });
+});
+
+test('completeFormula takes a formula that can be read to its end', () => {
+  const complete = (text: string): boolean => completeFormula(text);
+  expect(['=1', '=A1', '=SUM(A1)', '=PI()', '=A1+Costs!B2'].filter(complete)).toHaveLength(5);
+  expect(['', 'A1', '=', '=SUM(', '=SUM(A1', '=A1+', '="a'].filter(complete)).toEqual([]);
 });

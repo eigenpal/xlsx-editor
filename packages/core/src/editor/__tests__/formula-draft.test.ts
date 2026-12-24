@@ -608,7 +608,7 @@ describe('a sheet or a defined name in the formula list', () => {
 
     test(`${where} gives the scope of the name without its definition`, async () => {
       const m = await open(where, '=CostR', { definedNames });
-      expect(options(m)[0]?.textContent).toBe('CostRate Name on this worksheet');
+      expect(options(m)[0]?.textContent).toBe("CostRate Name on the formula's sheet");
       key(m.field, 'Tab');
       expect(draft(m)).toBe('=CostRate');
       expect(options(m)).toHaveLength(0);

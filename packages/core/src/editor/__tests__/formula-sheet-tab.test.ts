@@ -1,12 +1,15 @@
-// A press on a sheet tab, a rename, or a new sheet while a formula still waits for a reference. The press keeps the edit, the
-// field with the keyboard, and its text selection, and says `edit-pending`. A formula that waits for
-// nothing commits, and the other sheet shows. An argument is an expression (`argument`, ECMA-376
-// Part 1, 18.17.2.4), so an empty one is a place that still waits. The standard does not say what a
-// sheet tab does: these tests hold the rules.
+// A press on a sheet tab, a rename, or a new sheet while a formula still waits for a reference. A
+// tab keeps the edit, the field with the keyboard, and its text selection. The other sheet shows when
+// the next reference can name it (`formula-other-sheet.test.ts`). Else the sheet stays, and the
+// editor says `edit-pending`, as for a rename and a new sheet: here no formula bar shows the draft. A
+// formula that waits for nothing commits, and the other sheet shows. An argument is an expression
+// (`argument`, ECMA-376 Part 1, 18.17.2.4), so an empty one is a place that still waits. The standard
+// does not say what a sheet tab does: these tests hold the rules.
 
 import { afterEach, describe, expect, test } from 'bun:test';
 import { commitForRename } from '../formula-binding.ts';
 import { blankArgumentAt } from '../formula-point.ts';
+import { bindFormulaField } from '../index.ts';
 import { flushEditor } from './flush-editor.ts';
 import {
   active,
@@ -34,12 +37,63 @@ function pressTab(m: Mounted, sheet: number): boolean {
   return shown;
 }
 
+/** A formula in the cell editor, with no formula bar field in the editor. */
+async function openWithoutBar(text: string) {
+  const m = await open('cell', text);
+  bindFormulaField(m.editor, m.bar, null);
+  return m;
+}
+
+describe('a sheet tab during a formula with no formula bar', () => {
+  test('a refused press keeps the caret, and the next pick fills that argument', async () => {
+    const m = await openWithoutBar('=SUM(,C2)');
+    m.field.setSelectionRange(5, 5);
+    expect(pressTab(m, 1)).toBe(false);
+    expect(m.doc.activeElement).toBe(m.field);
+    expect([draft(m), caret(m.field)]).toEqual(['=SUM(,C2)', [5, 5]]);
+    expect(m.editor.snapshot().activeSheet).toBe(0);
+    click(m, 'B4');
+    expect(draft(m)).toBe('=SUM(B4,C2)');
+    expect(active(m)).toEqual(D1);
+  });
+
+  test('a picked reference stays open, and the next pick replaces it', async () => {
+    const m = await openWithoutBar('=');
+    click(m, 'B2');
+    const before = revision(m);
+    expect(pressTab(m, 1)).toBe(false);
+    expect(pressTab(m, 1)).toBe(false);
+    const s = m.editor.snapshot();
+    expect([s.activeSheet, s.editText, s.refusal?.code]).toEqual([0, '=B2', 'edit-pending']);
+    expect([m.doc.activeElement === m.field, caret(m.field)]).toEqual([true, [3, 3]]);
+    expect(revision(m)).toBe(before);
+    click(m, 'C3');
+    expect(draft(m)).toBe('=C3');
+    // The reason leaves with the text that it was about.
+    expect(m.editor.snapshot().refusal).toBeNull();
+  });
+
+  for (const [text, code] of [
+    ['=', 'formula-syntax'],
+    ['=B2+', 'formula-syntax'],
+    ['=SUM(', 'unreadable-formula'],
+  ] as const)
+    test(`an incomplete formula keeps its own reason: ${text}`, async () => {
+      const m = await openWithoutBar(text);
+      expect(pressTab(m, 1)).toBe(false);
+      expect(m.editor.snapshot().refusal?.code).toBe(code);
+      expect(m.doc.activeElement).toBe(m.field);
+    });
+});
+
 for (const where of ['bar', 'cell'] as const)
   describe(`a sheet tab during a formula in the ${where}`, () => {
-    test('a refused press keeps the caret, and the next pick fills that argument', async () => {
+    test('the caret stays, and a pick on the first sheet again fills that argument', async () => {
       const m = await open(where, '=SUM(,C2');
       m.field.setSelectionRange(5, 5);
-      expect(pressTab(m, 1)).toBe(false);
+      expect(pressTab(m, 1)).toBe(true);
+      expect(m.editor.snapshot().activeSheet).toBe(1);
+      expect(pressTab(m, 0)).toBe(true);
       expect(m.doc.activeElement).toBe(m.field);
       expect([draft(m), caret(m.field)]).toEqual(['=SUM(,C2', [5, 5]]);
       expect(m.editor.snapshot().activeSheet).toBe(0);
@@ -48,12 +102,12 @@ for (const where of ['bar', 'cell'] as const)
       expect(active(m)).toEqual(D1);
     });
 
-    test('a refused press keeps selected text', async () => {
+    test('a press keeps selected text', async () => {
       const m = await open(where, '=SUM(B2,C2');
       m.field.setSelectionRange(5, 7);
-      expect(pressTab(m, 1)).toBe(false);
+      expect(pressTab(m, 1)).toBe(true);
       expect([m.doc.activeElement === m.field, caret(m.field)]).toEqual([true, [5, 7]]);
-      expect([draft(m), m.editor.snapshot().activeSheet]).toEqual(['=SUM(B2,C2', 0]);
+      expect([draft(m), m.editor.snapshot().activeSheet]).toEqual(['=SUM(B2,C2', 1]);
     });
 
     test('a press on the tab of the shown sheet keeps the field and its caret', async () => {
@@ -68,19 +122,16 @@ for (const where of ['bar', 'cell'] as const)
       const m = await open(where, '=');
       click(m, 'B2');
       const before = revision(m);
-      expect(pressTab(m, 1)).toBe(false);
-      expect(pressTab(m, 1)).toBe(false);
-      const s = m.editor.snapshot();
-      expect([s.activeSheet, s.editText, s.refusal?.code]).toEqual([0, '=B2', 'edit-pending']);
+      expect(pressTab(m, 1)).toBe(true);
+      expect(pressTab(m, 0)).toBe(true);
       expect([m.doc.activeElement === m.field, caret(m.field)]).toEqual([true, [3, 3]]);
-      expect(revision(m)).toBe(before);
+      expect([draft(m), revision(m)]).toEqual(['=B2', before]);
       click(m, 'C3');
       expect(draft(m)).toBe('=C3');
-      // The reason leaves with the text that it was about.
-      expect(m.editor.snapshot().refusal).toBeNull();
       // Typed text ends the pick: the formula is then complete, and the tab commits it.
       type(m.field, '*2');
       expect(pressTab(m, 1)).toBe(true);
+      expect(m.editor.snapshot().editing).toBe(false);
       expect(revision(m)).toBe(before + 1);
       m.editor.setActiveSheet(0);
       expect(content(m, 'D1')).toBe('=C3*2');
@@ -89,12 +140,12 @@ for (const where of ['bar', 'cell'] as const)
     test('Enter still commits a picked reference, and Escape cancels it', async () => {
       const m = await open(where, '=');
       click(m, 'B2');
-      expect(pressTab(m, 1)).toBe(false);
+      expect(pressTab(m, 1)).toBe(true);
       expect(m.editor.commitEdit('down').ok).toBe(true);
       expect(content(m, 'D1')).toBe('=B2');
       const n = await open(where, '=');
       click(n, 'B2');
-      expect(pressTab(n, 1)).toBe(false);
+      expect(pressTab(n, 1)).toBe(true);
       if (where === 'cell') key(n.field, 'Escape');
       else n.editor.cancelEdit();
       expect([n.editor.snapshot().editing, content(n, 'D1')]).toEqual([false, '']);
@@ -110,9 +161,9 @@ for (const where of ['bar', 'cell'] as const)
         const m = await open(where, text);
         m.field.setSelectionRange(at, at);
         const before = revision(m);
-        expect(pressTab(m, 1)).toBe(false);
+        expect(pressTab(m, 1)).toBe(true);
         expect([draft(m), caret(m.field), revision(m)]).toEqual([text, [at, at], before]);
-        expect(m.editor.snapshot().refusal?.code).toBe('edit-pending');
+        expect(pressTab(m, 0)).toBe(true);
         click(m, 'C3');
         expect(draft(m)).toBe(`${text.slice(0, at)}C3${text.slice(at)}`);
       });
@@ -154,10 +205,10 @@ for (const where of ['bar', 'cell'] as const)
       expect(content(m, 'D1')).toBe('=SUM(B2,B5)');
     });
 
-    test('an incomplete formula keeps its own reason', async () => {
-      const m = await open(where, '=B2+');
+    test('an incomplete formula that takes no reference keeps its own reason', async () => {
+      const m = await open(where, '=SUM("a"');
       expect(pressTab(m, 1)).toBe(false);
-      expect(m.editor.snapshot().refusal?.code).toBe('formula-syntax');
+      expect(m.editor.snapshot().refusal?.code).toBe('unreadable-formula');
       expect(m.doc.activeElement).toBe(m.field);
     });
   });

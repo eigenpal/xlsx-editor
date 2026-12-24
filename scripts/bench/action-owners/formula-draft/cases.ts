@@ -24,17 +24,30 @@
 // in B and C, two stored formulas (`x:f`, `CT_CellFormula`, 18.3.1.40) in D1 and D5 and a text of
 // two lines in A1, a worksheet `T`, and two defined names (`CT_DefinedName`, 18.2.5). The fixture builder gives the same bytes on every run.
 //
-// The adapter checks run in two bounded child processes for each host: the checks with the faults of
-// the harness, on the sources as they are, and the cuts of the key guards (`cuts.ts`). Their output is
-// untrusted data: only the fixed check keys are read, and any other shape is an error with a
-// constant code. Each child runs with no shell, a time limit, and an output limit.
+// The `other-sheet` checks start an edit in the cell editor of D2, and show `T` for the next
+// reference (`work-sheet-prefix`, Part 1, 18.17.2.3). The cell editor keeps the keyboard, and the
+// formula bar shows its text, its caret, its marks and its function list (`formula-stand-in.ts`).
+//
+// `host-run.ts` runs the adapter checks, in child processes.
 
-import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
 import type { SubjectState } from '../../action-inventory/index.ts';
 import { buildXlsx, c, row } from '../../../fixtures/builder.ts';
 import type { Cut } from './cuts.ts';
 import type { Watched } from './listeners.ts';
+import {
+  both,
+  edits,
+  FREE,
+  inCell,
+  inDraft,
+  inField,
+  inInk,
+  inMenu,
+  other,
+  painted,
+  type Expected,
+  type Row,
+} from './rows.ts';
 import { HOSTS, type Host, type Runtime } from './subjects.ts';
 
 /** The formulas of D1 and D5, and the text of A1: the second line starts at offset 3. */
@@ -101,50 +114,6 @@ export interface DraftCheck {
 
 /** The cells with content in the window: A1, D1, D5, and B and C of its 19 rows. */
 export const WINDOW_CELLS = 41;
-const painted = (windows: number) => ({ writes: 0, indexBuilds: 0, windows });
-const FREE = painted(0);
-
-interface Row {
-  readonly subject: string;
-  readonly state: SubjectState;
-  readonly name: string;
-  readonly body: string;
-  readonly arg?: string;
-  readonly watched: Watched;
-  readonly cut?: Cut;
-  readonly expected: Readonly<Record<string, unknown>>;
-  readonly faults: readonly Fault[];
-}
-type Expected = Row['expected'];
-
-const inDraft = (type: string): Watched => ({ type, from: 'formula-draft.ts' });
-const inCell = (type: string): Watched => ({ type, from: 'cell-editor.ts' });
-const inField = (type: string): Watched => ({ type, from: 'formula-field.ts' });
-const inInk = (type: string): Watched => ({ type, from: 'formula-ink.ts' });
-const inMenu = (type: string): Watched => ({ type, from: 'formula-menu.ts' });
-
-/** An editable check, which the listener decides, and a read-only one, which the mode decides. */
-const both = (
-  subject: string,
-  body: string,
-  watched: Watched,
-  editable: Expected,
-  readOnly: Expected,
-  arg = ''
-): Row[] => {
-  const row = { subject, name: body.split('.')[1]!, body, arg, watched };
-  return [
-    { ...row, state: 'editable', expected: editable, faults: ['deaf'] },
-    { ...row, state: 'read-only', expected: readOnly, faults: ['swap'] },
-  ];
-};
-const edits = (
-  subject: string,
-  body: string,
-  watched: Watched,
-  expected: Expected,
-  arg = ''
-): Row => both(subject, body, watched, expected, {}, arg)[0]!;
 
 /** The two references of D5 in the text, by the color of the strong outline, and no reference. */
 const OVER = { over: ['0', '1', null], asks: 1 };
@@ -253,6 +222,8 @@ const GESTURES: readonly Row[] = [
 
 /** The pointer over the marked text and over the function list. */
 const OVERLAYS: readonly Row[] = [
+  other('text-hover', 'away.hover', inInk('pointermove'), { over: [null, '0'] }),
+  other('row-click', 'away.row', inMenu('click'), { text: '=SUMIF(', options: 0 }),
   // Ten moves of one frame read the boxes of the marks once. A stored formula has marks in view
   // mode too, so the listener decides both states.
   ...(['editable', 'read-only'] as const).flatMap((state): Row[] => [
@@ -298,7 +269,8 @@ const OVERLAYS: readonly Row[] = [
     { reached: false, text: '=su', cell: 'D2', open: true, live: 1 },
     { reached: false, text: '', cell: 'D2', open: false, live: 0 }
   ),
-  // Moving the pointer marks a row. Only the arrow changes the choice for Enter.
+  // The pointer marks a row, and the keys keep the row that they chose. One check reads the place of
+  // the marked row, and the other its name.
   ...both(
     'row-hover',
     'row.hover',
@@ -309,13 +281,15 @@ const OVERLAYS: readonly Row[] = [
       open: true,
       cost: FREE,
     },
-    {
-      chosen: [null, null, null, null, null],
-      hovered: [-1, -1, -1, -1, -1],
-      open: false,
-      cost: FREE,
-    }
+    { chosen: Array(5).fill(null), hovered: Array(5).fill(-1), open: false, cost: FREE }
   ),
+  ...both(
+    'row-hover',
+    'row.hover',
+    inMenu('pointermove'),
+    { marked: [null, 'SUMIFS', 'SUMIFS', 'SUMIFS', 'SUM'], open: true },
+    { marked: Array(5).fill(null), open: false }
+  ).map((r) => ({ ...r, name: 'names' })),
   // The mark stays while the pointer goes from a row to another part of the list, and clears when it
   // leaves the list. The choice of the keyboard stays: the arrow moves it, and Enter takes it.
   ...both(
@@ -351,6 +325,14 @@ const listKey = (
   body = 'key.list'
 ): Row[] => both(subject, body, inField('keydown'), editable, readOnly, arg);
 
+/** The choice of the open list: before and after Escape, at the caret again, and after a letter. */
+const DISMISSED = {
+  lists: ['SUM', 'closed', 'closed', 'SUM'],
+  texts: ['=su', '=su', '=sum'],
+  editing: true,
+  writes: 0,
+};
+const CUT_DISMISS = { cut: 'dismiss', faults: ['deaf', 'swap', 'cut'] } as const;
 const KEPT = { shown: true, open: false, text: '=SUM(', editing: true, taken: true, cost: FREE };
 const NO_LIST = { options: 0, chosen: null, text: '' };
 const KEYS: readonly Row[] = [
@@ -396,6 +378,27 @@ const KEYS: readonly Row[] = [
     ),
     name: 'after-arrow',
   },
+  other(
+    'enter-accept',
+    'away.list',
+    inField('keydown'),
+    { text: '=SUMIF(', options: 0 },
+    'ArrowDown,Enter'
+  ),
+  // F4 changes the reference to the other sheet, and that sheet stays.
+  other(
+    'f4',
+    'away.pick',
+    inField('keydown'),
+    {
+      seen: [
+        ['=T!A1', 1],
+        ['=T!$A$1', 1],
+      ],
+      writes: 0,
+    },
+    'F4'
+  ),
   // A complete defined name is a value, so Enter commits it. `swap` types a part of the name.
   {
     ...edits(
@@ -431,6 +434,20 @@ const KEYS: readonly Row[] = [
     { options: 0, chosen: null, text: '=su', editing: true, cell: 'D2', cost: FREE },
     { ...NO_LIST, editing: false, cell: 'D2', cost: FREE }
   ),
+  // Escape keeps the list closed for its text while the caret reports its place again, and the next
+  // letter opens the list. `swap` holds Shift, which is another key.
+  ...both(
+    'escape-list-dismiss',
+    'dismiss.bar',
+    inField('keydown'),
+    { ...DISMISSED, sheet: 0, focus: 'bar' },
+    { lists: Array(4).fill('closed'), texts: ['', '', ''], editing: false, writes: 0 }
+  ).map((r) => (r.state === 'editable' ? { ...r, ...CUT_DISMISS } : r)),
+  // The cell editor does the same while the other sheet shows, and that sheet stays.
+  {
+    ...other('escape-list-dismiss', 'dismiss.away', inField('keydown'), DISMISSED),
+    ...CUT_DISMISS,
+  },
   edits('escape-list-close', 'key.hint', inField('keydown'), KEPT),
   {
     ...edits(
@@ -455,6 +472,13 @@ const KEYS: readonly Row[] = [
     { taken: true, reached: false, focus: 'bar' },
     { taken: true, reached: false, focus: 'grid' },
     'key.drag'
+  ),
+  ...listKey(
+    'escape-drag-hint',
+    'Escape',
+    { during: '=SUM(B2:C4', text: '=SUM(', open: false, editing: true },
+    { cell: 'B2:C4', editing: false },
+    'key.resume'
   ),
   ...listKey(
     'escape-drag-back',
@@ -754,6 +778,27 @@ const GUARDS: readonly Row[] = (
         writes: 0,
       },
     },
+    // A key after a pick on the other sheet keeps that sheet. Enter then writes the changed formula
+    // in D2 of the first sheet, and shows that sheet. `swap` sends a modifier key in place of F4.
+    {
+      subject: 'draft-guards',
+      name: 'other-sheet',
+      body: 'away.pick',
+      arg: 'F4,Enter',
+      watched: inField('keydown'),
+      cut: 'markers',
+      expected: {
+        seen: [
+          ['=T!A1', 1],
+          ['=T!$A$1', 1],
+          [null, 0],
+        ],
+        stored: '=T!$A$1',
+        writes: 1,
+        focus: 'grid',
+        standsIn: false,
+      },
+    },
     // F4 with the edited cell out of the window only shows it. `swap` leaves it in the window.
     {
       subject: 'draft-guards',
@@ -834,6 +879,15 @@ const CORE: readonly Row[] = (
     ['caret', 'inactive', 'no-keyboard', CARET, { marks: [], live: 2, cost: FREE }, ['swap']],
     ['caret', 'reopened', 'field', CARET, { marks: ['B1', 'C3'], live: 2 }, ['deaf', 'keep']],
     ['caret', 'disposed', 'editor', CARET, { live: [2, 0], heard: 0, marks: 0 }, ['keep']],
+    // The bar shows the caret of the cell editor while the other sheet shows.
+    [
+      'caret',
+      'active',
+      'other-sheet',
+      CARET,
+      { carets: [2, 4], standsIn: true, live: 2, cost: FREE },
+      ['deaf'],
+    ],
     [
       'notice',
       'active',
@@ -899,6 +953,16 @@ const CORE: readonly Row[] = (
       { shown: false, sheet: 0, draft: '=', refusal: 'formula-syntax', writes: 0 },
       ['swap'],
     ],
+    // A formula bar shows the draft of a started reference, so the other sheet shows for it. `swap`
+    // takes the bar away.
+    [
+      'sheet',
+      'editable',
+      'other-sheet',
+      SHEET,
+      { shown: true, sheet: 1, draft: '=', refusal: null, writes: 0 },
+      ['swap'],
+    ],
     [
       'sheet',
       'editable',
@@ -912,7 +976,12 @@ const CORE: readonly Row[] = (
   subject,
   state,
   name,
-  body: subject === 'sheet' ? 'sheet.change' : name === 'any-size' ? name : `${subject}.${state}`,
+  body:
+    subject === 'sheet'
+      ? 'sheet.change'
+      : name === 'any-size' || name === 'other-sheet'
+        ? name
+        : `${subject}.${state}`,
   arg: name,
   watched,
   expected,
@@ -923,78 +992,3 @@ export const coreChecks = (): DraftCheck[] => CORE.map((r) => checkOf('core', r)
 
 /** Every check, for the tests. */
 export const allChecks = (): DraftCheck[] => [...coreChecks(), ...HOSTS.flatMap(hostChecks)];
-
-const PROBE = join(import.meta.dir, 'probe.ts');
-const ROOT = join(import.meta.dir, '../../../..');
-const TIMEOUT_MS = 240_000;
-const MAX_OUTPUT = 256 * 1024;
-
-type Observed = Readonly<Record<string, unknown>>;
-export interface HostRun {
-  readonly observed: Observed;
-  /** The observations with each fault, by check and fault name. */
-  readonly faults: Readonly<Record<string, Observed>>;
-  readonly errors: readonly string[];
-}
-
-const isRecord = (v: unknown): v is Observed =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
-
-/** Read only the fixed check keys and fault names of one probe line. */
-export function readProbe(host: Host, text: string): HostRun {
-  const fail = (code: string): HostRun => ({
-    observed: {},
-    faults: {},
-    errors: [`formula-draft: ${host} ${code}`],
-  });
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text.trim().split('\n').pop() ?? '');
-  } catch {
-    return fail('probe output is not JSON');
-  }
-  if (!isRecord(parsed) || parsed.schema !== 1) return fail('probe output has another shape');
-  if ('error' in parsed) return fail('probe failed');
-  const { observed, faults } = parsed;
-  if (parsed.host !== host || !isRecord(observed) || !isRecord(faults))
-    return fail('probe output has another shape');
-  const known = new Map<string, readonly string[]>(
-    hostChecks(host).map((k) => [k.check, k.faults])
-  );
-  const extra =
-    Object.keys(observed).some((key) => !known.has(key)) ||
-    Object.entries(faults).some(
-      ([key, own]) =>
-        !isRecord(own) || Object.keys(own).some((name) => !known.get(key)?.includes(name))
-    );
-  if (extra) return fail('probe output has an unknown check');
-  return { observed, faults: faults as Record<string, Observed>, errors: [] };
-}
-
-/** Run one child of the probe of `host`: the checks, or the cuts of the key guards. */
-function runChild(host: Host, ...part: readonly 'cut'[]): HostRun {
-  const child = spawnSync(process.execPath, [PROBE, host, ...part], {
-    cwd: ROOT,
-    encoding: 'utf8',
-    timeout: TIMEOUT_MS,
-    maxBuffer: MAX_OUTPUT,
-    stdio: ['ignore', 'pipe', 'ignore'],
-    killSignal: 'SIGKILL',
-  });
-  const ended = !child.error && child.status === 0;
-  return readProbe(host, ended ? child.stdout : '{"schema":1,"error":"exit"}');
-}
-
-/** Run the checks of `host`, then its cuts. A cut run gives no observation, only its fault. */
-export function runProbe(host: Host): HostRun {
-  const run = runChild(host);
-  const cuts = runChild(host, 'cut');
-  const faults = Object.fromEntries(
-    hostChecks(host).map(({ check }) => {
-      const { cut: _, ...own } = run.faults[check] ?? {};
-      const { cut } = cuts.faults[check] ?? {};
-      return [check, cut === undefined ? own : { ...own, cut }];
-    })
-  );
-  return { observed: run.observed, faults, errors: [...run.errors, ...cuts.errors] };
-}

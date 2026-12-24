@@ -16,6 +16,7 @@ import {
   active,
   caret,
   chosen,
+  click,
   content,
   D1,
   destroyEditors,
@@ -23,6 +24,7 @@ import {
   key,
   open,
   options,
+  OTHER,
   revision,
   SHEET,
   type,
@@ -290,6 +292,20 @@ describe('the arrow keys of the cell editor outside the list', () => {
     caretTo(m, 4);
     expect([walk(m, 'ArrowRight'), walk(m, 'ArrowRight')]).toEqual([true, true]);
     expect([draft(m), active(m)]).toEqual(['=SUM(L11)', D1]);
+  });
+
+  test('while another sheet shows, Left and Right keep the draft and the sheet', async () => {
+    const m = await open('cell', '=SUM(', { sheets: [SHEET, OTHER] });
+    expect(m.editor.setActiveSheet(1)).toBe(true);
+    m.editor.focus();
+    flushEditor(m.editor);
+    click(m, 'A1');
+    type(m.field, ',su');
+    flushEditor(m.editor);
+    expect(options(m).length).toBeGreaterThan(1);
+    for (let i = 0; i < 4; i += 1) expect(walk(m, 'ArrowLeft')).toBe(true);
+    expect([draft(m), m.editor.snapshot().activeSheet]).toEqual(['=SUM(Other!A1,su', 1]);
+    expect(m.doc.activeElement).toBe(m.input);
   });
 });
 

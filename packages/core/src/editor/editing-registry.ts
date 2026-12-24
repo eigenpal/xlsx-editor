@@ -61,3 +61,12 @@ export function commitHeld(edits: CellEditing, commit: () => boolean): EditResul
     JSON.stringify(after?.selection ?? null) === selection;
   return held ? { ok: true } : edits.refuse({ code: 'stale-revision' });
 }
+
+/** Return the keyboard to the cell editor after a refusal. A field outside the grid keeps it. */
+export function focusCellAfterRefusal(input: HTMLTextAreaElement, grid?: HTMLElement): void {
+  const doc = input.ownerDocument;
+  const active = doc.activeElement;
+  if (!active || active === doc.body || active === input || grid?.contains(active)) {
+    input.focus({ preventScroll: true });
+  }
+}

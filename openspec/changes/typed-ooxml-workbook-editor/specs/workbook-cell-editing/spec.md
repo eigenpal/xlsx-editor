@@ -263,9 +263,19 @@ The editor SHALL turn every cell edit into typed store ops, with one undo step f
 - **THEN** the edit of the active cell opens with `,B5` added there, the formula bar keeps the keyboard, and the active cell and the selection do not change
 - **AND** a drag, Undo, Redo and Escape in the drag act as in an edit that the user typed, no cell changes before the commit, and the commit is one undo step of the workbook
 - **AND** a press with no key, with Shift, with Alt or with another combination of keys, and each press on a heading or the corner of the sheet, opens no edit and acts on the grid
-- **AND** a press with the platform modifier opens no edit and acts on the grid where it cannot add an argument: after the last `)`, outside a call, in a call that takes no list of arguments, inside a number, a name or a string, in an empty argument, and after a name that the workbook does not define
-- **AND** the same applies when the formula bar does not have the keyboard or is read-only, and when the active cell is locked
+- **AND** a press with the platform modifier opens no edit and acts on the grid where it cannot add an argument: outside a call, in a call that takes no list of arguments, inside a number, a name or a string, in an empty argument, and after a name that the workbook does not define
+- **AND** with the caret after the last `)`, a press with the platform modifier adds the argument before that `)` as in an open edit, or opens no edit and reports `formula-reference` where the open edit does
+- **AND** each press acts on the grid when the formula bar does not have the keyboard or is read-only, and when the active cell is locked
 - **AND** a Control-click that opens the context menu opens no edit
+
+#### Scenario: Replace a selected name or number with a reference
+
+- **GIVEN** a cell editor or the formula bar holds `=SUM(Revenue,100)`, in an open edit or as the stored formula of the active cell, with exactly `Revenue` or `100` selected
+- **WHEN** the user presses B5, or drags from B4 to B6
+- **THEN** the reference replaces only the selected text (ECMA-376 Part 1, 18.17.2.1 and 18.17.2.5), the edit is open in its original cell, and one Undo restores the text and the selection
+- **AND** where a reference cannot stand, such as in an array constant, the editor keeps the draft and the selection and reports `formula-reference`
+- **AND** in an open edit the same applies with a part of a name or a number selected, or with text selected inside another constant
+- **AND** when the active cell is locked, a press with no open edit acts on the grid
 
 #### Scenario: A press that cannot add a reference to a formula
 
@@ -295,9 +305,66 @@ The editor SHALL turn every cell edit into typed store ops, with one undo step f
 
 #### Scenario: A sheet tab while a formula waits for a reference
 
-- **WHEN** the user presses another sheet tab with a live pick or the caret in an empty formula argument
-- **THEN** the editor keeps the original sheet, field, text and selection and reports `edit-pending`
-- **AND** a double-click on the tab of the shown sheet starts no rename, and the add button adds no sheet, with the same report
+- **WHEN** a formula bar is mounted and the user presses the tab of another worksheet with a live pick, with the caret in an empty formula argument, or in an incomplete formula that takes a reference at the caret
+- **THEN** the other worksheet shows, the edit stays open in its original cell, and the field keeps its text, caret and history
+- **AND** the store does not change, and the snapshot names the sheet of the edit
+- **AND** the tab of the sheet of the edit shows a mark, and the live region announces the shown sheet and the cell of the formula
+- **AND** a complete formula commits before the other worksheet shows, unless it has a live pick, an empty argument at the caret, or a place that the next scenario names
+
+#### Scenario: A sheet tab over a part of a formula that a pick can replace
+
+- **WHEN** a formula bar is mounted and the user presses the tab of another worksheet with the caret on a reference, or with exactly one reference, name or number selected
+- **THEN** the other worksheet shows, the edit stays open in its original cell, and the next press or drag there replaces that part only, with the sheet name before it and the `$` markers of a replaced reference
+- **AND** for a selection in a stored formula in the formula bar, the edit opens first, unless the cell is locked or the editor is in view mode
+- **AND** after a return to the sheet of the edit with its tab, a press replaces a reference to any sheet, and writes no sheet name
+- **AND** with one end of a range selected, or with selected text of a constant or a name that takes no reference, a complete formula stays open on its sheet with `edit-pending`
+
+#### Scenario: Type in a formula that shows another sheet
+
+- **WHEN** a formula of `D4` on `Invoices` that started in the grid shows the sheet `Bob's costs`, and the user picks B2 and types `,rou`
+- **THEN** the keyboard, the history and the composition stay in the cell editor, and the formula bar shows the draft, its caret or selected text, the reference colors and the function list
+- **AND** the arrow keys and Tab take a function from the list, the shown sheet stays, and the user can pick more cells
+- **AND** the formula bar shows `D4` in the name box and names the cell and the sheet of the edit, and so does the description of the field with the keyboard
+- **AND** the same applies to a formula that started in the formula bar, which keeps its own caret
+- **AND** no part of this covers a cell, and the marks and the names go when the sheet of the edit shows again
+- **AND** a scroll on the sheet of the edit does not move the text or the list to the formula bar
+
+#### Scenario: A range of another sheet in a formula
+
+- **WHEN** the user types `=SUM(` in `A1` of `Data`, presses the tab `Bob's costs`, drags from B2 to B9, types `)` and presses Enter
+- **THEN** the draft reads `=SUM('Bob''s costs'!B2:B9)`, with the sheet name before the first cell only (ECMA-376 Part 1, 18.17.2.3)
+- **AND** `Data` shows again, and one transaction writes the formula to its `A1`
+- **AND** a pick after a return to `Data` with its tab writes a reference with no sheet name
+- **AND** the grid outlines only the references to the shown worksheet
+
+#### Scenario: Cancel a formula that shows another sheet
+
+- **WHEN** the user presses Escape while a formula of `Data` shows another worksheet
+- **THEN** `Data` shows again with its selection and scroll position, the cell keeps its content, and the store does not change
+
+#### Scenario: Other commands while a formula shows another sheet
+
+- **WHEN** a formula shows another worksheet and a save, a paste, a sheet edit, or another command that commits the open edit runs
+- **THEN** the command is refused with `edit-pending`, and the draft and both sheets do not change
+- **AND** a press on a cell that adds no reference is refused in the same way
+- **AND** the message says that a cell edit is still open, and tells the user to press Enter to finish it or Escape to cancel it, then to try again; the message of a save says that the workbook was not saved
+- **AND** after a refused press on a cell or a heading, also a secondary press, the field that had the keyboard last has it again, with its caret, also when the user left it for a field of the page
+- **AND** after any other refused command, that field takes the keyboard from the grid or from no element, and never from a field or a button of the page
+- **AND** when a tab shows a sheet after a refused save, the message goes, and so do the invalid mark and the reason of the cell editor
+- **AND** Enter on an incomplete formula shows the sheet of the edit, with the draft open and the reason of the formula
+- **AND** a commit that the store refuses keeps the draft open on the sheet of the edit, with the reason
+
+#### Scenario: The workbook changes while a formula shows another sheet
+
+- **WHEN** another writer adds, moves or renames a sheet
+- **THEN** the edit stays with its own worksheet part, and a formula with a lost sheet name is refused at the commit
+- **AND** when the worksheet of the edit goes, the editor drops the edit with `edit-dropped` and writes nothing
+
+#### Scenario: A sheet that a pick cannot name
+
+- **WHEN** the user presses a tab during a formula that waits for a reference, and no formula bar is mounted, the sheet name is not unique (ECMA-376 Part 1, 18.2.19), or the live pick is the second end of a typed range such as `B2:`
+- **THEN** the editor keeps the original sheet, field, text and selection
+- **AND** it reports `edit-pending` for a live pick or an empty argument at the caret, and the refusal of the commit for any other incomplete formula, such as `unreadable-formula` for `=SUM(`
 - **AND** the user can press Enter to commit a valid formula or Escape to cancel the edit
 
 #### Scenario: A function and a worksheet with the same name
@@ -338,6 +405,31 @@ The editor SHALL turn every cell edit into typed store ops, with one undo step f
 - **AND** the draft can have as many such calls of each function as the stored formula has, in any order and with other operands: `=ROUND(F20)` can change to `=ROUND(F21)*2`, but not to `=ROUND(F20)+ROUND(F21)`
 - **AND** when the user deletes the last `)` of a stored `=ROUND(F20)`, the message asks only for the closing parenthesis
 - **AND** `enterValue`, a paste in the grid, and the store have no such check
+
+#### Scenario: A new sheet or a rename while a formula waits for a reference
+
+- **WHEN** a formula has a live pick, has the caret in an empty argument, or shows another worksheet, and the user double-clicks the tab of the shown sheet or presses the add button
+- **THEN** no rename starts, no sheet is added, and the editor reports `edit-pending`
+- **AND** the draft, its caret, the shown sheet and the store do not change
+
+#### Scenario: An added argument from another sheet
+
+- **WHEN** the user picks `B2` in `=SUM(` on `Data`, presses the tab `Bob's costs`, and presses `B4` with the platform modifier
+- **THEN** the draft reads `=SUM(B2,'Bob''s costs'!B4`, and one Undo removes only the added argument
+- **AND** the same press adds the argument after a whole argument of another kind, such as a name that the workbook defines or `B2*2`
+- **AND** where the call takes no list of arguments, or on a heading or the corner of the shown sheet, the press reports `formula-reference` and keeps the draft and the shown sheet
+
+#### Scenario: Names in a formula that shows another sheet
+
+- **WHEN** a formula of `Data` shows another worksheet and the user types a defined name
+- **THEN** the list offers the names in scope for `Data` (`x:definedName/@localSheetId`, ECMA-376 Part 1, 18.2.5), not those of the shown sheet, and says that a name with that scope is on the sheet of the formula
+- **AND** Enter on a complete name that the list omits, such as a hidden name, commits it as typed
+
+#### Scenario: A sheet tab after a refused formula
+
+- **WHEN** a commit refused the formula, its text and caret did not change, and the user presses the tab of another worksheet
+- **THEN** the other worksheet shows only when the caret is at an empty place for a reference
+- **AND** otherwise the sheet, the draft and the reason stay, so no press replaces a reference of the refused formula
 
 #### Scenario: Toolbar undo with an open cell edit without a formula history step
 

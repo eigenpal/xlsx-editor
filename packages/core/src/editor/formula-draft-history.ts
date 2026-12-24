@@ -43,11 +43,19 @@ export interface Draft {
   readonly after?: number;
   /** The first cell of the reference there, when a pick keeps it and moves the other end only. */
   readonly from?: GridPoint;
+  /**
+   * The tab of the sheet of the edit showed that sheet again for this draft, so the next pick there
+   * can replace a reference to another sheet (`PickOwner.keep`).
+   */
+  readonly anySheet?: boolean;
 }
 
 /** `base` for a pick that writes over its whole reference. */
-export const replacing = (base: Draft): Draft =>
-  base.from ? { text: base.text, start: base.start, end: base.end } : base;
+export function replacing(base: Draft): Draft {
+  if (!base.from) return base;
+  const { from: _, ...rest } = base;
+  return rest;
+}
 
 /** Whether two drafts have the same text and the same selected range. */
 export const sameDraft = (a: Draft, b: Draft): boolean =>
@@ -59,10 +67,11 @@ export interface LiveReference {
   readonly caret: number;
   /** The draft that the next press writes in. */
   readonly base: Draft;
-  /** The cell that Shift extends from. */
+  /** The cell that Shift extends from, and the part name of its sheet. */
   readonly anchor: GridPoint;
   /** The cell that an arrow key reached last (`formula-arrows.ts`). A press gives none. */
   readonly focus?: GridPoint;
+  readonly sheet: string | undefined;
 }
 
 /** The live reference `live` while `draft` is as the last pick left it, or null. */
@@ -73,6 +82,21 @@ export const liveAt = (live: LiveReference | null, draft: Draft): LiveReference 
 export class PickOwner {
   #edit: object | null = null;
   #cell = '';
+  /** The draft that a tab brought back to the sheet of its edit, with that edit. */
+  #kept: { readonly edit: object | null; readonly draft: Draft } | null = null;
+
+  /** The tab of the sheet of `edit` showed that sheet again, with `draft` open. */
+  keep(edit: object | null, draft: Draft | undefined): void {
+    this.#kept = draft ? { edit, draft } : null;
+  }
+
+  /** `draft` of `edit`, with `anySheet` while it is as the tab found it. */
+  marked(edit: object | null, draft: Draft): Draft {
+    const kept = this.#kept;
+    return kept?.edit === edit && sameDraft(kept.draft, draft)
+      ? { ...draft, anySheet: true }
+      : draft;
+  }
 
   /** Follow the open edit and the active cell. True when a reference from before is not live here. */
   changed({ textMark, target }: Pick<CellEditing, 'textMark' | 'target'>): boolean {
@@ -197,6 +221,11 @@ export class FormulaDraftHistory {
   /** An `input` event of a drag that writes its next text at once: nobody else hears of it. */
   get quiet(): boolean {
     return this.#quiet;
+  }
+
+  /** The field that had the keyboard last in the open edit, or null. */
+  get field(): HTMLTextAreaElement | null {
+    return this.#floor?.field ?? null;
   }
 
   /** Follow the open edit, and the field `shown` that has the keyboard and shows `text`. */

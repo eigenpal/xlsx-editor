@@ -90,6 +90,7 @@ function mount(target: EditTarget | null, { viewing = false, attached = true } =
     schedule: note('schedule'),
     render: note('render'),
     reveal: note('reveal'),
+    showSheet: note('showSheet'),
     moveFrom: note('moveFrom'),
     restore: note('restore'),
   };

@@ -4,7 +4,9 @@
 //
 // FOCUS: the keyboard and the caret stay in the text area. The list is a `listbox` that the text
 // area controls, and `aria-activedescendant` names the active row. A press on the popup prevents
-// the default of `mousedown`, so it moves neither the focus nor the caret.
+// the default of `mousedown`, so it moves neither the focus nor the caret. The popup can stand at
+// another text area than the one with the keyboard, which then shows the same text
+// (`formula-stand-in.ts`): the attributes go on the one with the keyboard.
 //
 // CHOICE: only `step` and a press choose a row. The pointer over a row only marks that row: the
 // active row, which the keys of the caller take, stays the same.
@@ -23,6 +25,7 @@
 //
 // Names and signatures reach the page as text only, never as HTML.
 
+import { describeField } from './formula-field.ts';
 import { isWholeName } from './formula-names.ts';
 import { visibleArea, windowScale, type VisibleArea } from './host-frame.ts';
 import { hostWindowOf, isElementNode } from './host-realm.ts';
@@ -188,15 +191,14 @@ const sameChoices = (
   key: keyof FormulaChoice
 ): boolean => a.length === b.length && a.every((choice, i) => choice[key] === b[i]![key]);
 
-/** The ids in an attribute that holds a list of them, without `id`. */
-const idsWithout = (value: string | null, id: string): string[] =>
-  (value ?? '').split(/\s+/).filter((token) => token !== '' && token !== id);
-
 let menuId = 0;
 
 /** What the menu holds while it is open. */
 interface OpenMenu {
+  /** The text area that the popup stands at. */
   readonly input: HTMLTextAreaElement;
+  /** The text area with the keyboard, which takes the attributes. */
+  readonly typed: HTMLTextAreaElement;
   readonly grid: HTMLElement | undefined;
   readonly host: Node;
   readonly panel: HTMLElement;
@@ -235,8 +237,9 @@ export class FormulaMenu {
    * Show `choices` under `input`, or the signature `hint` when there are no choices. With neither,
    * the menu closes. A call with the same content keeps the elements and the active row, but new
    * text that is the whole name of the first row makes that row active. `label` is the accessible
-   * name of the popup, `clear` gives the picked cells that the popup leaves free, and `choose` gets the index of a row that the user presses. The list has at
-   * most `FORMULA_MENU_ROWS` rows.
+   * name of the popup, and `choose` gets the index of a row that the user presses. The list has at
+   * most `FORMULA_MENU_ROWS` rows. `typed` is the text area with the keyboard, when `input` only
+   * shows its text. The popup leaves the picked cells from `clear` in view.
    */
   show(
     input: HTMLTextAreaElement,
@@ -245,13 +248,14 @@ export class FormulaMenu {
     label: string,
     choose: (index: number) => void,
     grid?: HTMLElement,
-    clear?: () => VisibleArea | null
+    clear?: () => VisibleArea | null,
+    typed: HTMLTextAreaElement = input
   ): void {
     if ((choices.length === 0 && !hint) || !input.isConnected) {
       this.clear();
       return;
     }
-    const open = this.#mount(input, grid);
+    const open = this.#mount(input, typed, grid);
     this.#choose = choose;
     this.#clear = clear;
     open.panel.toggleAttribute('data-hint', choices.length === 0);
@@ -305,12 +309,17 @@ export class FormulaMenu {
   }
 
   /** The open popup of `input`: the one that shows, or a new one. */
-  #mount(input: HTMLTextAreaElement, grid: HTMLElement | undefined): OpenMenu {
+  #mount(
+    input: HTMLTextAreaElement,
+    typed: HTMLTextAreaElement,
+    grid: HTMLElement | undefined
+  ): OpenMenu {
     // The scope class gives the popup its tokens, also the ones of the dark theme.
     const host = input.closest('.xlsx-editor') ?? (input.parentNode as Node);
     const was = this.#open;
     if (
       was?.input === input &&
+      was.typed === typed &&
       was.grid === grid &&
       was.host === host &&
       was.panel.parentNode === host
@@ -341,6 +350,7 @@ export class FormulaMenu {
     }
     const open: OpenMenu = {
       input,
+      typed,
       grid,
       host,
       panel,
@@ -462,10 +472,10 @@ export class FormulaMenu {
       this.#choices = choices.map(({ name, signature }) => ({ name, signature }));
     }
     // A whole name that the user typed after a move to another row takes the place of that move.
-    const { value, selectionEnd } = open.input;
-    const typed = value !== this.#text && isWholeName(value, selectionEnd, choices[0]!.name);
+    const { value, selectionEnd } = open.typed;
+    const whole = value !== this.#text && isWholeName(value, selectionEnd, choices[0]!.name);
     this.#text = value;
-    if (!sameNames || typed) {
+    if (!sameNames || whole) {
       this.#active = 0;
       list.scrollTop = 0;
     }
@@ -558,15 +568,7 @@ export class FormulaMenu {
 
   /** Add the signature to the descriptions of the text area, or take it out. Others can change. */
   #describe(open: OpenMenu, on: boolean): void {
-    const { input } = open;
-    const id = `${this.#id}-signature`;
-    const was = input.getAttribute('aria-describedby');
-    const ids = idsWithout(was, id);
-    if (!on && !(was ?? '').split(/\s+/).includes(id)) return;
-    if (on) ids.push(id);
-    const next = ids.join(' ');
-    if (next === '') input.removeAttribute('aria-describedby');
-    else if (next !== was) input.setAttribute('aria-describedby', next);
+    describeField(open.typed, `${this.#id}-signature`, on);
   }
 
   /** Place the popup and tell the active argument in the next frame, once for many events. */
@@ -684,20 +686,20 @@ export class FormulaMenu {
 
 /** Set an attribute of the text area, and keep the value that it had before the menu. */
 function claim(open: OpenMenu, name: string, set: string): void {
-  const { claims, input } = open;
-  const now = input.getAttribute(name);
+  const { claims, typed } = open;
+  const now = typed.getAttribute(name);
   const held = claims.get(name);
   // The owner of the text area can set the attribute while the menu is open: that value counts.
   claims.set(name, { before: held && now === held.set ? held.before : now, set });
-  if (now !== set) input.setAttribute(name, set);
+  if (now !== set) typed.setAttribute(name, set);
 }
 
 /** Give an attribute its value back, unless its owner changed it while the menu was open. */
 function release(open: OpenMenu, name: string): void {
-  const { claims, input } = open;
+  const { claims, typed } = open;
   const held = claims.get(name);
   claims.delete(name);
-  if (!held || input.getAttribute(name) !== held.set) return;
-  if (held.before === null) input.removeAttribute(name);
-  else input.setAttribute(name, held.before);
+  if (!held || typed.getAttribute(name) !== held.set) return;
+  if (held.before === null) typed.removeAttribute(name);
+  else typed.setAttribute(name, held.before);
 }

@@ -1,7 +1,7 @@
 // Executed evidence for the commands that act while a formula edit is open (`subjects.ts`): the
 // reads of a toolbar slot, `focus` of the editor instance, Undo and Redo of the Edit menu, and the
-// double-click on a sheet tab. A group of its own: its check IDs, workbook and records are its own,
-// so no input of another owner changes.
+// double-click and the right press on a sheet tab. A group of its own: its check IDs, workbook and
+// records are its own, so no input of another owner changes.
 //
 // Every check runs in a bounded child process with its own global DOM (`probe.ts`), and none opens
 // a port. The core checks run on every call. The adapter checks run only with `browser`, one host

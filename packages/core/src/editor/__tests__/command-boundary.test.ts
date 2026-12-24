@@ -507,6 +507,7 @@ describe('an open edit commits only to its own sheet', () => {
       publishDraft: () => {},
       schedule: () => {},
       render: () => {},
+      showSheet: () => {},
       reveal: () => {},
       moveFrom: () => {},
       restore: () => {},
@@ -515,7 +516,9 @@ describe('an open edit commits only to its own sheet', () => {
     editing.attach(stage);
     expect(editing.begin('41').ok).toBe(true);
     shown = 1;
-    expect(editing.commit()).toMatchObject({ ok: false, refusal: { code: 'stale-revision' } });
+    // This host does not show the sheet of the edit again, so even the edit's own commit refuses.
+    for (const commit of [() => editing.commitOpenEdit(), () => editing.commit()])
+      expect(commit()).toMatchObject({ ok: false, refusal: { code: 'edit-pending' } });
     expect(editing.editing).toBe(true);
     expect(store.revision).toBe(0);
     shown = 0;

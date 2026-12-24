@@ -57,7 +57,10 @@ import {
 } from './painted-hit.ts';
 import { DoublePress, sameTarget } from './double-press.ts';
 import { HeldLines, type AxisPair } from './grid-motion.ts';
+import { PickPress } from './pick-press.ts';
+import { capturePointer } from './grid-surface.ts';
 import { StripHold } from './strip-hold.ts';
+import type { FormulaDraft } from './formula-draft.ts';
 
 export type { Hit, OpsChange } from './painted-hit.ts';
 
@@ -133,7 +136,7 @@ function keepActive(band: GridSelection, from: GridSelection): GridSelection {
  * Whether a press adds a range to the selection: the platform modifier is down, Command on an
  * Apple platform, else Control. On an Apple platform, Control and a press opens a context menu.
  */
-function addsRange(e: PointerEvent, target: Element | undefined): boolean {
+export function addsRange(e: PointerEvent, target: Element | undefined): boolean {
   if (e.shiftKey || e.altKey) return false;
   const apple = isApplePlatform(target ? hostWindowOf(target).navigator : undefined);
   return apple ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
@@ -143,20 +146,20 @@ function addsRange(e: PointerEvent, target: Element | undefined): boolean {
  * Whether a press is the context-menu gesture of an Apple platform: Control and a primary press.
  * It selects nothing; the `contextmenu` event that follows keeps a selection that holds the cell.
  */
-function appleContextPress(e: PointerEvent, target: Element | undefined): boolean {
+export function appleContextPress(e: PointerEvent, target: Element | undefined): boolean {
   if (!e.ctrlKey || e.metaKey || e.button !== 0 || e.pointerType === 'touch') return false;
   return isApplePlatform(target ? hostWindowOf(target).navigator : undefined);
 }
 
 /** How far a touch can move, in CSS pixels, and still be a tap. */
-const TAP_SLOP = 10;
+export const TAP_SLOP = 10;
 /**
  * How far a press can move, in CSS pixels, before it is a drag. The commit of the press can move
  * the grid under the pointer: the next small move must not extend the selection to the cell that
  * came under it. A drag also stays on its row this far past the place where the row was
  * (`HeldLines`).
  */
-const DRAG_SLOP = 4;
+export const DRAG_SLOP = 4;
 /** How far the container can round a scroll of the editor, in CSS pixels: no scroll of the user. */
 const SCROLL_SLOP = 2;
 
@@ -182,6 +185,17 @@ export class GridPointer {
   readonly #paint = new PaintedHit();
   /** The last two presses, for a double-click (`double-press.ts`). */
   readonly #double = new DoublePress();
+  /** Where the press started, before the grid or a new message can move under the pointer. */
+  messagePress = false;
+  /** The presses that the open formula takes: the same grid moves under them (`pick-press.ts`). */
+  readonly picks = new PickPress({
+    seen: () => this.#painted(),
+    scene: () => this.#host.scene(),
+    strip: this.#strip,
+    slop: DRAG_SLOP,
+  });
+  /** The open formula of the surface, which follows the same paints and changes. */
+  formula: FormulaDraft | null = null;
 
   constructor(host: GridPointerHost) {
     this.#host = host;
@@ -203,7 +217,20 @@ export class GridPointer {
     return this.#paint.grid(this.#host.scene());
   }
 
-  /** Keep the geometry of the paint that just ran. The guide of a resize drag follows it. */
+  /** The painted grid that the user sees (`#painted`). */
+  get seen(): PaintedGrid | null {
+    return this.#painted();
+  }
+
+  /** The key of the open, the sheet, the revision, the zoom, and the mode (`GridPointerHost`). */
+  get state(): string {
+    return this.#host.state();
+  }
+
+  /**
+   * Keep the geometry of the paint that just ran. The guide of a resize drag and the outlines of
+   * an open formula follow it.
+   */
   keepPaint(): void {
     const [painted, scene] = [this.#host.painted(), this.#host.scene()];
     // A scroll of the user came before the frame, in `scrolled`: the paint made any other one.
@@ -211,6 +238,7 @@ export class GridPointer {
     this.#drag?.held.painted(painted, scene);
     this.#paint.keep(painted, scene);
     this.#resize.sync();
+    this.formula?.painted();
   }
 
   /** The scroll of the view changed by this many points since the last call. */
@@ -242,6 +270,7 @@ export class GridPointer {
       this.#drag?.held.forget();
     }
     this.#resize.sync();
+    this.formula?.sync();
   }
 
   /**
@@ -249,10 +278,10 @@ export class GridPointer {
    * paint, and a resize drag follows the change (`syncResize`).
    */
   followStore(change: OpsChange): void {
-    if (!this.#paint.follow(change)) this.#double.forgetSeen();
+    if (!this.#paint.follow(change)) this.#forgetSeen();
     // With no paint to read, the held row can be another one.
     if (!this.#painted()) this.#drag?.held.forget();
-    this.#resize.sync();
+    this.syncResize();
   }
 
   /**
@@ -303,12 +332,23 @@ export class GridPointer {
   }
 
   /**
-   * A press on a message (`strip-press.ts`). `first` says that a new series of clicks starts there,
-   * which ends the series of the grid. Returns whether the press goes on with a series of the grid.
+   * A new series of clicks on a message ends the series on the grid (`strip-press.ts`).
+   * Return whether the press continues a series on the grid or in the open formula.
    */
-  aside(first: boolean): boolean {
-    if (first) this.#double.reset();
-    return this.#double.pending;
+  aside(e: MouseEvent): boolean {
+    if (this.picks.covered(e)) return true;
+    if (this.messagePress && e.detail < 2) {
+      this.#double.reset();
+      this.picks.reset();
+    }
+    return this.#double.pending || this.picks.pending;
+  }
+
+  /** The open formula takes a press, so no press on the grid waits for a double-click. */
+  leave(): void {
+    // A press that the formula takes on the grid does not reach the listener on the root.
+    this.messagePress = false;
+    this.#double.reset();
   }
 
   /**
@@ -329,7 +369,17 @@ export class GridPointer {
 
   /** The user turned a wheel over the grid: it moves the cells, or zooms them. */
   wheel(): void {
+    this.#forgetSeen();
+  }
+
+  #forgetSeen(): void {
     this.#double.forgetSeen();
+    this.picks.forgetSeen();
+  }
+
+  /** Whether a drag of the grid, of a heading edge, or of the open formula runs. */
+  get #dragging(): boolean {
+    return !!this.#drag || this.#resize.active || !!this.formula?.dragging;
   }
 
   /** Where a pointer event is: a heading, the corner, or a cell. */
@@ -391,6 +441,7 @@ export class GridPointer {
     this.#ownScroll();
     this.#small = { x: 0, y: 0 };
     if (e.button !== 0) return;
+    this.picks.reset();
     // A touch pans the sheet (`touch-action: pan-x pan-y`): it selects only on a tap, at release.
     if (e.pointerType === 'touch') {
       this.#tap = { pointerId: e.pointerId, x: e.clientX, y: e.clientY };
@@ -493,16 +544,13 @@ export class GridPointer {
     if (e.pointerType === 'touch') return;
     this.#drag = { pointerId: e.pointerId, kind: at.kind, held };
     this.#ownScroll();
-    try {
-      this.#painted()?.stage.setPointerCapture(e.pointerId);
-    } catch {
-      // A synthetic pointer has no capture.
-    }
+    const stage = this.#painted()?.stage;
+    if (stage) capturePointer(stage, e.pointerId);
   }
 
   move(e: PointerEvent): void {
-    // No button is down: the release did not reach the grid.
-    if (e.buttons === 0) this.#releaseStrip();
+    // No button is down: the release did not reach the grid. Another pointer ends no formula drag.
+    if (e.buttons === 0 && !this.formula?.dragging) this.#releaseStrip();
     const from = this.#from;
     if (from && Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) >= DRAG_SLOP)
       this.#from = null;
@@ -553,13 +601,14 @@ export class GridPointer {
 
   /**
    * The status strip takes the room of its messages. That can make the grid area smaller, so the
-   * moving corner of the selection scrolls back into view when it was in view before.
+   * moving corner of the selection scrolls back into view when it was in view before. A drag of the
+   * open formula keeps its own cell in view.
    */
   #releaseStrip(): void {
     if (!this.#strip.active) return;
     const map = this.#painted()?.map;
     const focus = this.#host.current()?.focus;
-    if (!this.#strip.end() || !map || !focus) return;
+    if (!this.#strip.end() || !map || !focus || this.formula?.dragging) return;
     const scroll = scrollToShow(map, focus);
     if (scroll.x === map.scrollX && scroll.y === map.scrollY) this.#host.revealNext(focus);
   }
@@ -567,7 +616,7 @@ export class GridPointer {
   up(e: PointerEvent): void {
     if (this.#resize.active) this.#resize.up(e);
     this.#endDrag(e);
-    if (!this.#drag && !this.#resize.active) this.#releaseStrip();
+    if (!this.#dragging) this.#releaseStrip();
     if (this.#tap?.pointerId !== e.pointerId) return;
     this.#tap = null;
     this.#press(e);
@@ -576,9 +625,11 @@ export class GridPointer {
   /**
    * Follow a sheet change, a zoom, or a mode change during a resize drag: each cancels the drag
    * (`ResizeDrag.sync`).
+   * The formula draft checks the sheet and revision for a drag that writes a reference.
    */
   syncResize(): void {
     this.#resize.sync();
+    this.formula?.sync();
   }
 
   /**
@@ -590,7 +641,9 @@ export class GridPointer {
     this.#from = null;
     this.#strip.end();
     this.#resize.cancel();
+    this.formula?.reset();
     this.#double.reset();
+    this.picks.reset();
     this.#paint.forget();
   }
 
@@ -602,7 +655,7 @@ export class GridPointer {
     if (this.#resize.active) this.#resize.cancel();
     this.#endDrag(e);
     if (this.#tap?.pointerId === e.pointerId) this.#tap = null;
-    if (!this.#drag && !this.#resize.active) this.#releaseStrip();
+    if (!this.#dragging) this.#releaseStrip();
   }
 
   /**
@@ -615,7 +668,7 @@ export class GridPointer {
     if (e.target !== e.currentTarget) return;
     this.#resize.cancel(e.pointerId);
     this.#endDrag(e);
-    if (!this.#drag && !this.#resize.active) this.#releaseStrip();
+    if (!this.#dragging) this.#releaseStrip();
   }
 
   /**

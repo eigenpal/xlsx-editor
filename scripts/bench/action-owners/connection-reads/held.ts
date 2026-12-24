@@ -44,6 +44,7 @@ function measure(refusing: EditTarget, now: EditTarget, stage: HTMLElement, faul
     schedule: () => {},
     render: () => {},
     reveal: () => {},
+    showSheet: unexpected,
     moveFrom: () => {
       moves++;
     },

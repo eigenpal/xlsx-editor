@@ -256,4 +256,4 @@ All chrome CSS and color tokens live in `@xlsx-editor.dev/core/styles/editor.css
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE). The package bundles five ECMA-376 tables. The Ecma copyright notice covers them, not Apache-2.0. The tables are the preset shape geometry, the preset color names, and the predefined function names. They also include the built-in number formats and the default indexed color palette. Other third-party material keeps its own terms. See `THIRD_PARTY_NOTICES.md` in the package.
+Apache-2.0. See [LICENSE](LICENSE). The package bundles six ECMA-376 tables. The Ecma copyright notice covers them, not Apache-2.0. The tables are the preset shape geometry, the preset color names, the predefined function names and function signatures. They also include the built-in number formats and the default indexed color palette. Other third-party material keeps its own terms. See `THIRD_PARTY_NOTICES.md` in the package.

@@ -416,6 +416,7 @@ describe('a double press, a closed surface, and a sheet without a part', () => {
       publishDraft: () => {},
       schedule: () => {},
       render: () => {},
+      showSheet: () => {},
       reveal: () => {},
       moveFrom: () => {},
       restore: () => {},

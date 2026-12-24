@@ -222,6 +222,38 @@ describe('commitEdit with a move', () => {
     expect(viewer.snapshot().selectionRef).toBe('A1:B2');
   });
 
+  test('a sheet tab keeps a started reference in the bar until it is complete', async () => {
+    const { viewer, doc, bar } = await mount();
+    bar.focus();
+    viewer.setEditText('=');
+    expect(viewer.setActiveSheet(2)).toBe(false);
+    const open = viewer.snapshot();
+    expect([open.activeSheet, open.editText, open.activeCell?.content]).toEqual([0, '=', '1']);
+    expect(open.refusal?.code).toBe('formula-syntax');
+    expect(doc.activeElement).toBe(bar);
+    viewer.setEditText("='My sheet'!A1");
+    expect(viewer.setActiveSheet(2)).toBe(true);
+    expect(viewer.setActiveSheet(0)).toBe(true);
+    expect(viewer.snapshot().activeCell?.content).toBe("='My sheet'!A1");
+    viewer.undo();
+    expect(viewer.snapshot().activeCell?.content).toBe('1');
+  });
+
+  test('a sheet tab does not turn a pending formula into text in the grid', async () => {
+    const { viewer } = await mount();
+    viewer.beginEdit('=');
+    expect(viewer.setActiveSheet(2)).toBe(false);
+    expect(viewer.snapshot().editText).toBe('=');
+    viewer.cancelEdit();
+    expect(viewer.snapshot().activeCell?.content).toBe('1');
+    // An explicit commit still accepts a literal equals sign.
+    viewer.beginEdit('=');
+    expect(viewer.commitEdit().ok).toBe(true);
+    expect(viewer.snapshot().activeCell?.content).toBe('=');
+    viewer.beginEdit();
+    expect(viewer.setActiveSheet(2)).toBe(true);
+  });
+
   test('a refused commit keeps the edit, its text, and the keyboard in the bar', async () => {
     const { viewer, doc, bar, live } = await mount();
     bar.focus();

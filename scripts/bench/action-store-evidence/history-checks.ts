@@ -229,15 +229,39 @@ export const HISTORY_CASES: readonly StoreCase[] = [
     run: historyRun(LARGE, [[{ op: 'mergeCells', sheet: 'S', ref: 'G1:H2' }]]),
   },
   {
-    // A paste into an empty row, then its undo: the redo entry holds the pasted row.
+    // A paste into an empty row, then its undo: the redo entry holds the pasted row. The undo
+    // reuses the charge of the paste, which read both directions.
     check: 'store.history.undo-grows',
     ids: HISTORY_IDS,
     books: [historyBook],
     expected: {
       result: ['ok', 1, 5275],
-      work: { historyChargeNodes: 32, historyChargeSlots: 42, historyEvictions: 0 },
+      work: {
+        historyChargeNodes: 16,
+        historyChargeSlots: 21,
+        historyChargeReuses: 1,
+        historyEvictions: 0,
+      },
     },
     run: historyRun(LARGE, [ROW_5, 'undo']),
+  },
+  {
+    // The same paste, then one cell, and the undo of both. The first undo reuses the charge of
+    // the cell. The second one starts from a package that no charge of the paste read, so it
+    // reads the undo walk of the moved entry (`inverseCharge`, `undoOnly`).
+    check: 'store.history.undo-older',
+    ids: HISTORY_IDS,
+    books: [historyBook],
+    expected: {
+      result: ['ok', 2, 6513],
+      work: {
+        historyChargeNodes: 40,
+        historyChargeSlots: 86,
+        historyChargeReuses: 1,
+        historyEvictions: 0,
+      },
+    },
+    run: historyRun(LARGE, [ROW_5, [value('B3', 7)], 'undo', 'undo']),
   },
   {
     // A limit below the charge of one cell: the edit is refused and the history stays empty.
@@ -265,8 +289,8 @@ export const HISTORY_CASES: readonly StoreCase[] = [
   {
     // A clear on row 1 and a merge: one transaction restores the sheet part by rows and whole.
     // The charge reads the entry after an undo and a redo too, and copies the row list once.
-    // After the undo and the redo, the entry holds the copies that they made. The redo reads
-    // the undo walk of the moved entry only (`inverseCharge`, `undoOnly`).
+    // After the undo and the redo, the entry holds the copies that they made, so no move reuses
+    // a charge. Each reads the undo walk of the moved entry only (`inverseCharge`, `undoOnly`).
     check: 'store.history.mixed',
     ids: HISTORY_IDS,
     books: [historyBook],

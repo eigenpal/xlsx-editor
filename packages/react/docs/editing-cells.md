@@ -8,6 +8,116 @@ To edit a cell, select it and type, press F2, or double-click it. Press Enter to
 
 A typed formula can call only the predefined functions of ECMA-376 Part 1, 18.17.7, in any letter case. A call to another function, such as a future function or a name with a stored-name prefix, is refused with the reason `unsupported-function`. A defined name, a table reference, or a sheet name is not a call. A formula that the workbook holds keeps its stored text, and the formula bar, the cell editor, and the announcement show it as stored, prefixes included. A save writes it unchanged. A commit of an edit to such a formula is refused with `unsupported-function`, because the text calls a prefixed name; cancel the edit to keep the stored formula.
 
+### Add a range to a formula
+
+To total the amounts in C2 through C6, select C7. Start in the cell or in the formula bar.
+
+1. Type `=SU`. When the list highlights `SUM`, press Tab or Enter to insert `SUM(`.
+2. Move the pointer over C2. Check the outline, then drag from C2 to C6.
+3. Check that the draft reads `=SUM(C2:C6`. The active cell must still be C7.
+4. Type `)` and press Enter. Undo restores the previous content of C7.
+
+To change the range, select `C2:C6` in the formula bar and drag over the new range.
+Check that the closing parenthesis stays in place. Press F4 to cycle through absolute and relative references.
+During the edit, Undo restores the text and selection from before a pick or drag.
+Use Redo to put the reference back. A full drag takes one step.
+If you type a comma after a pick, toolbar Undo first removes the comma.
+The next Undo removes the reference. Neither step changes the saved cell.
+
+#### Pick cells with the arrow keys
+
+You can build the same formula without a mouse. For example, to total L16 through L18 in M18:
+
+1. Select M18 and type `=SUM(`. Start in the cell or in the formula bar.
+2. Press Left arrow. The draft reads `=SUM(L18`, and the grid outlines L18.
+3. Hold Shift and press Up arrow twice. The draft reads `=SUM(L16:L18`.
+4. Type `)` and press Enter.
+
+An arrow key picks a cell where the formula needs a value: after `=`, `(`, a comma, or an operator. It never replaces a reference that you typed, unless you select that reference.
+The next arrow key moves the picked reference. With Shift, it moves the far corner of the range. The keys pass over hidden rows and columns, and treat a merged range as one cell.
+To go to the edge of the data, hold Control or Command with the arrow key after a pick. Add Shift to extend the range to that edge.
+Press F4 to pin the reference. The next arrow keys keep the `$` markers.
+Type to continue the formula. After that, an arrow key can pick the next argument.
+One Undo removes a whole run of arrow keys. F4 is a step of its own.
+If Enter refuses the formula, the pick stays active. Press an arrow key to change the reference, or type the missing part.
+
+To move the caret with the arrow keys, press F2. Press F2 again to pick cells.
+When you edit a stored formula, the arrow keys start with the caret. After you type an operator, a comma, or `(`, the next arrow key picks a cell.
+For example, select a cell that holds `=D14*E14`, press F2, type `+`, and press Up arrow. The draft adds the cell above.
+To move the caret from there, press F2 twice, or press Home or End.
+In the formula bar, the first arrow key picks a cell only where you typed last, or where you press F2.
+
+The end of the formula bar shows what the arrow keys do at the caret, and what they do after F2. For example, it shows "Arrow keys pick cells. F2: move in text". In a cell, "Arrow keys finish the edit" means that an arrow key commits the edit and moves to the next cell.
+In an editor less than 1100 pixels wide, the text is shorter and has two lines, such as "Arrows: pick" and "F2: move in text". Below 640 pixels, it does not show.
+
+To replace a reference without a mouse, select it in the formula and press F2. The first arrow key writes the cell beside the edited cell over it, and the edit stays open.
+Select one end of a range to replace only that end.
+You can also select the reference in the formula bar before you change the formula. The end of the bar then shows "F2: pick cells". Neither the selection nor F2 starts an edit. The first arrow key that picks another cell does.
+If the first arrow key picks the cell that the reference already names, the formula stays the same. Press the arrow key again to go on from that cell, or hold Shift to select a range from it.
+
+#### Add and change references
+
+To add a separate cell or range, hold Control and click or drag. Use Command if your keyboard has that key.
+For example, type `=SUM(`, press B2, then hold the key and press B5 and C6. The draft reads `=SUM(B2,B5,C6`.
+Each press adds one argument, and Undo removes it. This works in functions that take a list of arguments, such as `SUM`, `AVERAGE`, `COUNT`, `MIN`, and `MAX`.
+If you already typed the closing parenthesis, keep the caret after it and use the same key.
+For example, `=SUM(B2)` becomes `=SUM(B2,B5)`. This works when the whole formula is one such function.
+In a longer formula, such as `=SUM(B2)*2`, first put the caret after the argument inside the parentheses.
+During an edit, in another place, or with another modifier key, the editor keeps the draft and says why. Type a comma or an operator, then press the cell.
+
+To add an argument to a stored formula, select its cell. In the formula bar, put the caret after a complete argument, for example before the `)` of `=SUM(Revenue)`.
+Hold the same key and press B5. The edit starts, and the draft reads `=SUM(Revenue,B5)`. Press Enter to commit it, or Escape to cancel it.
+Before an edit starts, a press with no key moves the active cell. Where the press cannot add an argument, the key adds the cell to the selection. The formula does not change.
+
+To change only one end, select just its address. Drag to the cell that should replace that address.
+For example, select `C6` in `C2:C6` and drag to C9. The range becomes `C2:C9`.
+To replace a name or a number, select it and press the cell. For example, select `Revenue` in `=SUM(Revenue)` and press B5. The draft reads `=SUM(B5)`.
+To replace a function, select its name and type a new one. The list keeps the existing arguments.
+Use the Up and Down arrows to highlight a name. Press Tab to insert it.
+Press Escape to dismiss the list. A second Escape cancels the edit.
+If you leave the cell with an incomplete function name, such as `=su`, the editor keeps your draft and says why. This applies to the arrow keys, a press on another cell, a sheet tab, and a save.
+Choose a function from the list, or finish its name and type `(`. A defined name commits as you typed it, also when the list omits it.
+The editor marks the matching parentheses beside the caret. Check any mark that has no partner.
+When the editor can identify a missing or extra closing parenthesis, it gives a correction.
+It can also identify a missing double quote around text.
+For `=SUMM(L11:L12)`, it suggests `SUM`. For `=SUM(L11;L12)`, it tells you to put a comma between arguments.
+Your text stays in the editor. Correct the formula and press Enter to try again.
+
+The outlines and argument hints describe the draft. They do not calculate the formula.
+
+You can also choose a defined name for a cell or range. The list shows where each name applies.
+Move the pointer over a reference in the formula to find its outline in the grid.
+
+### Use cells from another sheet
+
+To total the amounts in B2 through B9 of the sheet `Unit costs`, start in the cell for the total.
+
+1. Type `=SUM(`.
+2. Click the tab **Unit costs**. The formula stays open in the formula bar. A line marks the tab of its sheet. The formula bar names the cell of the formula, for example **Editing D4 on Invoices**.
+3. Drag from B2 to B9. Check that the formula bar reads `=SUM('Unit costs'!B2:B9`.
+4. Type `)` and press Enter. The editor shows the first sheet again and stores the formula in its cell.
+
+The editor adds the sheet name, and quotation marks when necessary. Only references to the shown sheet have an outline.
+You can keep typing when you started the formula in the grid. The formula bar shows the text, the insertion point, the colors of the references, and the function list. Use the Up and Down arrows and Tab in the list, then pick more cells.
+To add a cell of the first sheet, click its tab. The formula stays open there.
+To keep the last range and add one more, hold Control or Command and press the cell, on any of these sheets.
+To cancel the formula, press Escape. The first sheet shows again, with its cell and selection as before.
+
+A tab keeps the formula open while the formula waits for a reference, such as after a pick or in an empty argument.
+To replace a part of the formula, select a reference, a name, or a number, then click the tab and press the cell. The caret in a reference is enough during an edit.
+At any other place, a tab commits a complete formula, then shows the other sheet.
+
+These limits apply:
+
+- The formula bar must be on the page. Without it, the tab keeps the sheet and shows the reason.
+- While another sheet shows, a save, the other edits, and a press that adds no reference are refused. The formula stays open, and the message gives the keys. Press Enter to finish the formula or Escape to cancel it, then try again. If the formula is not complete, Enter shows the first sheet with the formula and the reason.
+- While the formula waits for a reference or shows another sheet, the rename of a sheet with a double-click and **Add a sheet** wait too.
+- A pick on another sheet replaces a whole range, not only one end of it. With one end selected, the tab keeps the sheet.
+- A pick does not write a reference to a range of sheets or to another workbook.
+
+You can also type the start of a sheet name. Select the sheet in the list and press Tab. Then type the address, for example `B3`.
+The result is a reference such as `'Unit costs'!B3`.
+
 ## Typed values
 
 Typed text in a number form stores a number: a percent (`12%`), a currency amount (`$5.50`), a grouped number (`1,234.5`), a negative in parentheses (`(100)`), a fraction with a whole part (`1 1/2`), a date (`2026-11-12`), a time (`13:45`), an elapsed time (`36:00`), or a date and a time (`2026-11-12 13:45`). A date or a time stores its serial number in the date system of the workbook (`x:workbookPr/@date1904`, ECMA-376 Part 1, 18.17.4.1). The `numberLocale` prop sets the separators. A date with no year, such as `3/15`, takes the current year of the host clock. A cell with the General format also takes the number format of the form, in the same undo step. A cell with another number format keeps it. A cell with the Text format keeps your text, but a formula stays a formula.
@@ -78,7 +188,7 @@ If the text names no cell or range, the name box keeps your text and the status 
 Your own chrome can do the same through the editor instance:
 
 - `setEditText(text, { composing })` makes `text` the text of the open cell edit. With no open edit, it opens one over the active cell without taking the keyboard, and it returns the refusals of `beginEdit()`, such as `locked`, `view-mode`, `cell-alternate-content`, and `hidden-entry`. Pass `composing: true` while an input method composes in your field, and call it again with `false` when the composition ends, also when the field loses the keyboard or unmounts. Until then, every commit is refused with `composing`. A cancel of the edit, or a key in the cell editor, also ends it. A `text` that is not a string throws a `TypeError`.
-- `commitEdit(move)` commits the open edit and moves the active cell `down`, `up`, `right`, or `left`, as Enter and Tab do. With no open edit, it only moves the active cell, unless the editor refused text typed there. When an open edit commits, or the active cell moves with no open edit, the grid takes the keyboard. A `move` that is not one of these values throws a `TypeError`.
+- `commitEdit(move)` commits the open edit and moves the active cell `down`, `up`, `right`, or `left`, as Enter and Tab do. It returns the refusal `unfinished-name` for text such as `=su`, whose last name starts a function name and is not in the workbook. To store such a formula from code, use `enterValue(text)`. With no open edit, it only moves the active cell, unless the editor refused text typed there. When an open edit commits, or the active cell moves with no open edit, the grid takes the keyboard. A `move` that is not one of these values throws a `TypeError`.
 - `selectReference(reference)` selects the range that a reference names, or returns the refusal `go-to-reference`, `go-to-name`, or `go-to-sheet`. It reads at most `MAX_GO_TO_LENGTH` (255) characters: a longer text is refused with `go-to-reference`.
 
 The functions `editMoveOf(keys)`, `composesKey(event, composing)`, and `fieldHistoryKey(keys, typing)` give the key rules of the formula bar, so your field acts as the bar does. Their `keys` argument is a `FieldKeys`, which a DOM or React key event satisfies. `refusesEditText(code)` tells whether a refusal refuses the text of the open edit, so the field that shows it can be marked invalid. `refusesReference(code)` tells whether a refusal of `selectReference` refuses the typed reference, not the open edit. Import them, and the types `EditMove` and `EditTextOptions`, from `@xlsx-editor.dev/react`. `contentFieldText(text)` gives the start of a cell text that a content field holds: at most `MAX_CONTENT_FIELD_CHARS` (65,536) UTF-16 code units, with no half of a surrogate pair at its end. If the result is shorter than the text, make the field read-only, as the formula bar does. The edit keeps the complete text.

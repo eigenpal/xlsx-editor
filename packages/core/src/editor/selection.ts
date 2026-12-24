@@ -27,6 +27,9 @@ export const MAX_SELECTION_RANGES = 64;
 export const samePoint = (a: GridPoint, b: GridPoint): boolean =>
   a.row === b.row && a.col === b.col;
 
+/** Whether two points are the same cell. */
+export const sameCell = (a: GridPoint, b: GridPoint): boolean => a.row === b.row && a.col === b.col;
+
 /** Whether two ranges have the same corners. */
 export const sameRange = (a: GridRange, b: GridRange): boolean =>
   a.start.row === b.start.row &&

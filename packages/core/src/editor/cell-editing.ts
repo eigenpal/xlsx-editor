@@ -1,41 +1,26 @@
-// Editing, formatting and history commands (tasks 7.2, 7.4 and 7.5).
-// Each change goes through `transact` with its D3 and D5 side effects in one revision and one undo
-// step. A refused command returns its typed reason, keeps it for the snapshot and announces it.
-//
-// Redo and save while the cell editor is open commit the open edit first. If that commit is
-// refused, the command is refused too, with the commit's reason. Undo commits nothing: it
-// cancels an open edit with changed text (`undo`). Closing the surface commits
-// the open edit, or keeps its refusal visible: an edit is never dropped without a word.
-//
-// The refusal has one announcement: the live region of the grid surface. Chrome may show the
-// refusal from the snapshot, but must not announce it again. The same refusal twice is
-// announced twice. A new selection or another sheet clears the refusal.
-//
-// In `view` mode every command here is refused with `view-mode` before it reads the workbook.
-//
-// A clear or a format applies to every range of a selection (`selection-ranges.ts`) in one undo
-// step. A command that acts on one range refuses several ranges with `multiple-ranges`.
+// Each edit gives one revision and undo step. Redo and save commit the open edit first.
+// A refusal stops the command. The grid announces it. A new selection or sheet clears it.
+// Undo cancels changed text. Closing the surface commits the edit or keeps the refusal visible.
+// View mode refuses commands before reading the workbook. Only clear and format act on all ranges.
 
 import type { GridPoint } from '../contracts/index.ts';
 import {
-  formatCellRef,
-  type TransactOptions,
-  type TransactResult,
-  type WorkbookDocumentStore,
-  type StructuralOpName,
-  type WorkbookOp,
-} from '../store/index.ts';
-import type { NumberLocale } from '../cascade/index.ts';
-import { protectionChecks } from '../store/store/sheet-protection.ts';
-import {
   cellKey,
+  formatCellRef,
   protectionRefusal,
   sheetIndex,
   xmlPartOf,
   type CellOverride,
   type FormatPatch,
   type HistorySelection,
+  type SheetEntry,
+  type TransactOptions,
+  type TransactResult,
+  type WorkbookDocumentStore,
+  type StructuralOpName,
+  type WorkbookOp,
 } from '../store/index.ts';
+import { protectionChecks } from '../store/store/sheet-protection.ts';
 import {
   mergeOps,
   structureOp,
@@ -64,39 +49,32 @@ import {
   type EditResult,
   type EditorTranslate,
 } from './cell-input.ts';
-import { cellContent, resolvedFormatAt, typedInput } from './editor-model.ts';
+import { cellContent, resolvedFormatAt } from './editor-model.ts';
 import { selectionClearOps, selectionFormatOps } from './selection-ranges.ts';
+import { cellEntryOps } from './cell-entry.ts';
 import { hiddenMergeRefusal, structureSelectionRefusal } from './hidden-refusals.ts';
+import { accessRefusal, contentRefusal } from './open-refusal.ts';
 import { editorDecimalStep } from './decimal-selection.ts';
-import { entryOps, formatsFit, lineBreakWrapOp } from './entry-ops.ts';
 import { noteEntries, transactEntries } from './text-entries.ts';
+import { shortCall } from './formula-arguments.ts';
+import { withFormulaCorrection } from './formula-correction.ts';
+import { refuseVisiting } from './formula-binding.ts';
+import { unfinishedName } from './formula-unfinished.ts';
 
 export type { CellFont, EditingHost, EditRoute, EditTarget, RunHistory } from './editing-host.ts';
-import type { EditingHost, EditRoute, EditTarget, RunHistory } from './editing-host.ts';
+import type { EditingHost, EditRoute, EditTarget, OpenEdit, RunHistory } from './editing-host.ts';
 
 export { inGrid, REANNOUNCE, type RefusedBy } from './editing-checks.ts';
 import { stepPaste } from './paste-below-table.ts';
 import { inGrid, namedRefusal, ONCE, type RefusedBy } from './editing-checks.ts';
 
 export { editingOf, registerEditing, relabelEditor } from './editing-registry.ts';
-import { commitHeld, focusGridAfter } from './editing-registry.ts';
-import { cellRefusal, contentRefusal, heldEntry } from './held-entry.ts';
-
-/** An open edit: its sheet, its cell, and the number locale that it opened with. */
-type OpenEdit = {
-  readonly sheet: number;
-  readonly cell: GridPoint;
-  readonly locale: NumberLocale;
-  readonly revision: number;
-};
+import { commitHeld, focusCellAfterRefusal, focusGridAfter } from './editing-registry.ts';
+import { heldEntry } from './held-entry.ts';
 
 export class CellEditing {
   #editor: CellEditor | null = null;
-  /**
-   * The cell that the open cell editor edits, and the number locale that the edit opened with:
-   * the edit reads and compares its text in that locale, and a new locale (`setNumberLocale`)
-   * applies to the next edit.
-   */
+  /** Keep the number locale for this edit. `setNumberLocale` applies to the next edit. */
   #editing: OpenEdit | null = null;
   /** The edit has typed input: a first character, or an input event in the editor. */
   #typed = false;
@@ -141,19 +119,23 @@ export class CellEditing {
     return this.#editing !== null && this.#editor ? this.#editor.value : null;
   }
 
+  /** The content of the cell when the open edit opened, or empty when no edit is open. */
+  get opened(): string {
+    return this.#openedWith;
+  }
+
   /**
    * The open edit as a cell that a commit changes: whether the cell then holds content. Null when
    * no edit is open, and when the text equals the content at the open, which a commit does not
-   * write (`#write`). An empty text and a lone apostrophe commit an empty cell.
+   * write (`#write`), or while another sheet shows. An empty text or a lone `'` empties the cell.
    */
   get pending(): CellOverride | null {
     const draft = this.draft;
-    if (draft === null || draft === this.#openedWith) return null;
+    if (draft === null || draft === this.#openedWith || this.visiting) return null;
     const holds = draft !== '' && draft !== "'";
     return { row: this.#editing!.cell.row, col: this.#editing!.cell.col, holds };
   }
 
-  /** Whether the draft held content at the last publish of a key. */
   #draftHolds: boolean | null = null;
 
   /**
@@ -178,6 +160,11 @@ export class CellEditing {
     return this.#held;
   }
 
+  /** What `refusal` stopped (`RefusedBy`): `commit` for the commit of the open edit. */
+  get refusedBy(): RefusedBy | undefined {
+    return this.#refusedBy;
+  }
+
   /** The stored `edit-dropped` refusal while the drop shows (`dropped`), else null. */
   get dropRefusal(): EditRefusal | null {
     return this.#dropped ? this.#dropRefusal : null;
@@ -186,6 +173,43 @@ export class CellEditing {
   /** The workbook and the shown sheet that an edit applies to, or null when none is ready. */
   get target(): EditTarget | null {
     return this.#host.target();
+  }
+
+  /** The cell of the open edit, or null. */
+  get cell(): GridPoint | null {
+    return this.#editing?.cell ?? null;
+  }
+
+  /** The sheet of the open edit: the shown one, unless `visiting`. Null with no edit or target. */
+  get home(): SheetEntry | null {
+    const [part, target] = [this.#editing?.part, this.target];
+    if (part === undefined || !target) return null;
+    if (target.entry.partName === part) return target.entry;
+    return target.index.sheets.find((s) => s.partName === part) ?? null;
+  }
+
+  /** A pick on another sheet blocks saves and other edits until the formula ends. */
+  get visiting(): boolean {
+    const part = this.#editing?.part;
+    const target = part !== undefined && this.target;
+    return !!target && target.entry.partName !== part;
+  }
+
+  /** Show the sheet of the open edit again, before the edit commits or ends. */
+  #goHome(): void {
+    const home = this.visiting ? this.home : null;
+    if (home) this.#host.showSheet(home.index);
+  }
+
+  /** The sheets changed, or `replaced` the shown one. An edit whose sheet is gone is dropped. */
+  followSheets(replaced: boolean): void {
+    if (this.#editing && this.target && !this.home) this.drop();
+    else if (replaced) this.#goHome();
+  }
+
+  /** What the commands read of the editor, for the formula draft (`formula-draft.ts`). */
+  get host(): EditingHost {
+    return this.#host;
   }
 
   /** The merged ranges of the shown sheet. */
@@ -208,7 +232,7 @@ export class CellEditing {
   }
 
   /** The field of the open edit, for the room that the window gives it, or null. */
-  get field(): EditField | null {
+  get field(): (EditField & Pick<CellEditor, 'mode' | 'keepCaret'>) | null {
     return this.#editor?.isOpen ? this.#editor : null;
   }
 
@@ -245,7 +269,7 @@ export class CellEditing {
       },
       grow: () => this.#host.schedule(),
       reveal: () => {
-        if (!this.#editing) return;
+        if (!this.#editing || this.visiting) return;
         this.#host.reveal(this.#editing.cell);
         this.#host.render();
       },
@@ -267,6 +291,7 @@ export class CellEditing {
    * snapshot and announce it. The text is not kept. Called before the surface unmounts.
    */
   endEdit(): void {
+    this.#goHome();
     const editing = this.#editing;
     // Text that an input method still composes is not converted: it is dropped, not stored,
     // and the live region says so.
@@ -353,6 +378,7 @@ export class CellEditing {
 
   /** Forget the refusal: the selection or the sheet changed. The caller publishes. */
   clearRefusal(): void {
+    this.#editor?.clearReason();
     this.#refusal = this.#held = null;
     this.#dropped = false;
   }
@@ -374,6 +400,7 @@ export class CellEditing {
    * its text is not lost; a refused commit refuses the write.
    */
   enterValue(text: string, at?: GridPoint): EditResult {
+    if (this.visiting) return this.commitOpenEdit();
     const editing = this.#editing;
     if (editing && (!at || (at.row === editing.cell.row && at.col === editing.cell.col))) {
       const open = this.commitOpenEdit();
@@ -401,28 +428,7 @@ export class CellEditing {
     // enters the confirmed value again may be restoring it after that step.
     if (text === current && !this.route?.changes?.(target)?.(cell.row, cell.col))
       return this.#settle(undefined, { ok: true, revision: target.store.revision });
-    // A date cell (`t="d"`) shows its ISO 8601 text; ISO text typed in it stays a date.
-    // A form such as `12%` also sets its number format on a General cell, in one undo step.
-    const entry = typedInput(pkg, index, part, cell, text, locale);
-    const ref = formatCellRef(cell);
-    const { value, format } = entryOps(pkg, target.entry.name, ref, entry);
-    // Text that the cell editor commits with a line break turns on wrap text, so each line
-    // shows; a value written by a command keeps the cell format.
-    const wrap =
-      command === 'commit'
-        ? lineBreakWrapOp(
-            pkg,
-            target.entry.name,
-            ref,
-            entry,
-            resolvedFormatAt(pkg, index, part, cell).alignment.wrapText
-          )
-        : undefined;
-    const formats = [format, wrap].filter((o): o is WorkbookOp => o !== undefined);
-    // A full styles part takes the value only (`formatsFit`), as a protected sheet does.
-    const fits =
-      formats.length > 0 && formatsFit(pkg, formats, formats.length, (o) => target.store.dryRun(o));
-    const ops = fits ? [value, ...formats] : [value];
+    const { entry, ops } = cellEntryOps(target, cell, text, locale, command === 'commit');
     // A value written to another cell than the active one keeps no selection in the history.
     const own =
       !at || (at.row === target.selection.active.row && at.col === target.selection.active.col);
@@ -696,47 +702,59 @@ export class CellEditing {
     return r;
   }
 
-  /** Commit the open edit, if any, and keep the active cell; refused when code moved the view. */
+  /** Apply an open edit before a command unless a pick has taken us to another sheet. */
   commitOpenEdit(): EditResult {
+    if (this.visiting) return refuseVisiting(this);
     return commitHeld(this, () => this.commitAndMove(null));
   }
 
+  /** Whether an edit of the active cell is open, or can open. It changes nothing. */
+  get opens(): boolean {
+    return this.#editing !== null || this.begin(undefined, 'edit', false, 'check').ok;
+  }
+
   /**
-   * Open the cell editor over the active cell, with `text` or the cell's content. Without
-   * `focus`, the keyboard stays where it is: the formula bar opens the edit so.
+   * Open the editor with `text` or the active cell's content. The formula bar passes `false`
+   * for `focus` to keep the keyboard. The `check` option only tests whether the editor can
+   * open. It leaves the current draft and any earlier refusal in place.
    */
   begin(
     text?: string,
     mode: CellEditMode = text === undefined ? 'edit' : 'enter',
-    focus = true
+    focus = true,
+    action: 'open' | 'check' = 'open'
   ): EditResult {
-    if (this.#host.viewing()) return this.#refuse({ code: 'view-mode' }, 'open');
+    const refuse = (refusal: EditRefusal, by?: RefusedBy): EditResult =>
+      action === 'check' ? { ok: false, refusal } : this.#refuse(refusal, by);
+    if (this.#host.viewing()) return refuse({ code: 'view-mode' }, 'open');
     const target = this.#host.target();
     // A sheet without a part can never commit: refuse before the editor opens.
-    if (!this.#editor || !target?.entry.partName) return this.#refuse({ code: 'not-editable' });
+    if (!this.#editor || !target?.entry.partName) return refuse({ code: 'not-editable' });
     if (this.#editing) return { ok: true };
+    // A check of the formula cue must not change the refusal or hold a key.
+    const refuseEntry = (reason: EditRefusal): EditResult => {
+      if (action === 'check') return { ok: false, refusal: reason };
+      // Only typed text holds Enter and Tab. F2 also holds them on a hidden cell.
+      const typed = text !== undefined || reason.code === 'hidden-entry';
+      return this.#refuse(reason, 'open', typed || this.#held !== null);
+    };
+    const denied = accessRefusal(target);
+    if (denied) return refuseEntry(denied);
     const cell = target.selection.active;
     const part = xmlPartOf(target.pkg, target.entry.partName);
-    const refused =
-      cellRefusal(target) ??
-      (part &&
-        contentRefusal(target, part, sheetIndex(part).cells.get(cellKey(cell.row, cell.col))));
-    if (refused) {
-      // Only typed text holds Enter and Tab, not F2, which also ends no earlier hold. A hidden cell
-      // holds them for F2 too: the user does not see the value that an entry would replace.
-      const typed = text !== undefined || refused.code === 'hidden-entry';
-      return this.#refuse(refused, 'open', typed || this.#held !== null);
-    }
+    const stored = part && sheetIndex(part).cells.get(cellKey(cell.row, cell.col))?.el;
+    const kept = part && contentRefusal(target, part, stored);
+    if (kept) return refuseEntry(kept);
+    if (action === 'check') return { ok: true };
     const locale = this.#host.locale();
-    this.#editing = { sheet: target.sheet, cell, locale, revision: target.revision };
+    this.#editing = { part: target.entry.partName, cell, locale, revision: target.revision };
     // The open publishes the whole snapshot: the first key compares with no draft.
     this.#draftHolds = null;
     const current = cellContent(target.pkg, target.index, target.entry.partName, cell, locale);
-    const content = text ?? current;
     this.#openedWith = current;
     this.#typed = text !== undefined && mode === 'enter';
-    this.#host.reveal(cell);
-    this.#editor.open(content, mode, focus);
+    this.#host.reveal(cell, true);
+    this.#editor.open(text ?? current, mode, focus);
     // An earlier refusal is not a refusal of this edit, so it clears, as a new selection clears
     // it. A dropped edit stays announced until the next command.
     if (!this.#dropped) this.clearRefusal();
@@ -746,7 +764,11 @@ export class CellEditing {
   }
 
   /** Commit the open editor. A refused commit keeps the editor open with its text. */
-  commit(): EditResult {
+  commit(before?: 'sheet'): EditResult {
+    if (!this.composing) this.#goHome();
+    // Keep a started reference (18.17.2.3) in the draft. A sheet tab must not store "=" as text.
+    if (before === 'sheet' && this.draft === '=' && this.changed && !this.composing)
+      return this.#refuse({ code: 'formula-syntax' }, 'commit');
     return this.commitOpenEdit();
   }
 
@@ -796,6 +818,7 @@ export class CellEditing {
 
   cancel(): void {
     if (!this.#editing) return;
+    this.#goHome();
     this.#close();
     // The refusal clears, and so does its announcement, so the live region holds no stale text.
     if (this.#refusal) this.#host.silence();
@@ -814,11 +837,10 @@ export class CellEditing {
       this.#refuse({ code: 'composing' });
       return false;
     }
+    this.#goHome();
     const r = this.#writeOpenEdit(editing, this.#editor.value, 'commit');
     if (!r.ok) {
-      // The keyboard stays where the user typed: the cell editor takes it back from the grid,
-      // and a field outside the grid, such as the formula bar, keeps it.
-      if (this.#keyboardInGrid()) this.#editor.input.focus({ preventScroll: true });
+      focusCellAfterRefusal(this.#editor.input, this.#host.surface()?.grid);
       return false;
     }
     this.#close();
@@ -832,38 +854,28 @@ export class CellEditing {
     return true;
   }
 
-  /**
-   * Place the cell editor over the whole of its cell in the painted window of sheet `sheet`,
-   * in the cell's font at the zoom. When no part of the cell is in the window, the editor stays
-   * focused but is not seen.
-   */
-  place(sheet: number, mapView: ViewState, box: StageBox): void {
+  /** Use the visible cell's font and zoom. Hide an offscreen editor without moving focus. */
+  place(part: string | undefined, mapView: ViewState, box: StageBox): void {
     const editing = this.#editing;
-    if (!this.#editor || !editing || editing.sheet !== sheet) return;
-    const range = selectCell(sheet, editing.cell, this.#host.merges()).range;
+    if (!this.#editor || !editing) return;
+    if (editing.part !== part) return this.#editor.unseen();
+    const range = selectCell(0, editing.cell, this.#host.merges()).range;
     const visible = rangeRects(mapView, range).length > 0;
     const font = this.#host.cellFont(editing.cell);
     this.#editor.place(editorBox(mapView, range, box, font), visible);
   }
 
-  /** Whether the keyboard is in the grid surface, its cell editor, or nowhere in particular. */
-  #keyboardInGrid(): boolean {
-    const doc = this.#editor?.input.ownerDocument;
-    const active = doc?.activeElement;
-    const grid = this.#host.surface()?.grid;
-    return (
-      !active || active === doc.body || active === this.#editor?.input || !!grid?.contains(active)
-    );
-  }
-
   /** Write the open edit `editing`, only to its own sheet. A refused write keeps it open. */
   #writeOpenEdit(editing: OpenEdit, text: string, command?: 'commit'): EditResult {
     const target = this.#host.target();
-    if (target?.sheet !== editing.sheet) return this.#refuse({ code: 'stale-revision' });
+    if (target?.entry.partName !== editing.part) return this.#refuse({ code: 'stale-revision' });
     // A receipt can change x:c (CT_Cell, ECMA-376 Part 1, 18.3.1.4) and
     // x:v (ST_Xstring, 18.3.1.96) before disconnect. Never write the old
     // value from an untouched editor, even after its route has gone.
     if (!this.changed && (this.route || target.revision !== editing.revision)) return { ok: true };
+    const opened = this.#openedWith;
+    const unfinished = unfinishedName(this, text, opened) ?? shortCall(this, text, opened);
+    if (unfinished) return this.#refuse(unfinished, 'commit');
     return this.#write(text, editing.cell, editing.locale, command);
   }
 
@@ -954,22 +966,15 @@ export class CellEditing {
       given.code === 'resize-anchor' && given.subject === undefined
         ? { ...given, subject: this.#host.t('editing.anchoredObject') }
         : given;
-    // While a workbook loads, every command is refused with `loading`, whatever stopped it; a
-    // save keeps `command`. The edit that the load dropped keeps `edit-dropped`.
-    // A refused command after the load settled is the next command: the drop is no longer
-    // shown. While a load runs, the drop stays shown with the `loading` refusal.
+    // Keep a dropped edit until the first command after loading. Preserve the command on save.
     if (!this.#host.loading() && refused.code !== 'edit-dropped') this.#dropped = false;
-    // A new object for each refused command, also for a shared constant refusal, so the
-    // `rejection` event (one for each refusal object) reports each one.
+    // Each refusal needs a new object for its own `rejection` event.
     const refusal: EditRefusal =
       this.#host.loading() && refused.code !== 'edit-dropped'
         ? { code: 'loading', ...(refused.command ? { command: refused.command } : {}) }
-        : { ...refused };
-    // A refusal that each key repeats alike (`ONCE`) is announced once, not again for each
-    // key, until a selection or another refusal replaces it. Another message is another
-    // refusal: a `locked` refusal by another rule, or with another subject, is announced. So
-    // is a refusal of another command, or of a key after a command (`by`), and one whose words
-    // left the live region, as when Escape says how to leave the grid.
+        : { ...(by === 'commit' ? withFormulaCorrection(refused, this) : refused) };
+    // Suppress only an identical repeat from the same command while its message is still live.
+    // A different cell, another command or a changed live region needs a new announcement.
     const text = refusalText(refusal, this.#host.t, this.#host.locale());
     const repeat =
       ONCE.has(refusal.code) &&

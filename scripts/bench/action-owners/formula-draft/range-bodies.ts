@@ -41,7 +41,8 @@ async function range(r: Rig) {
 /** The next row has numbers in B and C. Only the last press can insert the formula. */
 async function column(r: Rig) {
   for (const n of [2, 3]) {
-    if (!r.e.enterValue('=B' + n + '*C' + n, cellOf('E' + n)).ok) throw new Error('no formula');
+    const input = ['column.sum', 'column.press'].includes(r.check.body) ? '4' : '=B' + n + '*C' + n;
+    if (!r.e.enterValue(input, cellOf('E' + n)).ok) throw new Error('no input');
   }
   await settle();
   await r.typed('E4', r.check.cut && r.fault === 'swap' ? '=B4' : '=');
@@ -61,8 +62,8 @@ async function column(r: Rig) {
   const before = !!button?.isConnected;
   const cost = r.meter();
   const steps: boolean[] = [];
-  if (r.check.body === 'column.click' || r.check.body === 'column.hide') {
-    const target = r.check.body === 'column.click' ? button : hide;
+  if (['column.click', 'column.press', 'column.hide'].includes(r.check.body)) {
+    const target = r.check.body === 'column.hide' ? hide : button;
     if (target) {
       r.mouse('mousedown', target);
       r.mouse('click', target);
@@ -87,6 +88,8 @@ async function column(r: Rig) {
 }
 
 export const RANGE_BODIES = {
+  'column.sum': column,
+  'column.press': column,
   'column.tab': column,
   'column.click': column,
   'column.hide': column,

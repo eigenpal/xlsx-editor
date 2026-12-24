@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { FORMULA_MENU_ARGS, FORMULA_MENU_ROWS, FormulaMenu } from '../formula-menu.ts';
-import { formulaMenuPlacement } from '../formula-menu-placement.ts';
+import { formulaMenuPlacement, totalWidth } from '../formula-menu-placement.ts';
 
 const menus: FormulaMenu[] = [];
 const windows: Window[] = [];
@@ -465,6 +465,30 @@ describe('the place', () => {
     expect(at(680).left).toBe(456);
     expect(at(10, true).left).toBe(94);
     expect(at(300, false, 620)).toEqual({ left: 172, top: 296, maxHeight: 488 });
+  });
+
+  test('a total leaves the last numbers visible beside a narrow cell', () => {
+    const area = { left: 0, right: 390, top: 0, bottom: 660 };
+    const cell = { left: 308, right: 376, top: 638, bottom: 660 };
+    const width = totalWidth(cell, area, 1);
+    expect(width).toBe(296);
+    expect(totalWidth(cell, area, 1.5)).toBe(197);
+    const menu = (anchor: typeof cell, room: number) =>
+      formulaMenuPlacement({
+        anchor,
+        area,
+        width: room,
+        height: 58,
+        position: 'cell',
+        rtl: false,
+        clear: { ...anchor, top: 143 },
+      });
+    const at = menu(cell, width);
+    expect(at.side).toBe('left');
+    expect(at.left + width).toBeLessThan(cell.left);
+    const middle = { ...cell, left: 156, right: 234 };
+    expect(totalWidth(middle, area, 1)).toBe(Infinity);
+    expect(menu(middle, 318).side).toBe('over');
   });
 
   test('the hint leaves the cells of an arrow key pick free, and keeps its side while it can', () => {

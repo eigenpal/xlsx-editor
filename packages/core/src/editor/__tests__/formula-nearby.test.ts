@@ -128,6 +128,30 @@ function show(m: Mounted) {
 
 for (const where of ['cell', 'bar'] as const)
   describe('insert the suggested range in the ' + where, () => {
+    test('a bare equals sign never offers a partial sum or replaces an existing amount', async () => {
+      const many = Array.from({ length: 65 }, (_, i) => paid(i + 1)).join('');
+      for (const [rows, ref] of [
+        [row(1, [c('B1', 1)], 'hidden="1"') + paid(2) + paid(3), 'B4'],
+        [row(1, [c('B1', '37.50')]) + paid(2) + paid(3), 'B4'],
+        [paid(2) + paid(3) + paid(4), 'B4'],
+        [many, 'B66'],
+      ] as const) {
+        const m = await mount({ sheets: [{ name: 'Log', rows }] });
+        m.editor.selectReference(ref);
+        flushEditor(m.editor);
+        const field = where === 'bar' ? m.bar : m.input;
+        if (where === 'cell') m.editor.beginEdit('', 'enter');
+        else {
+          m.bar.focus();
+          m.bar.select();
+        }
+        type(field, '=');
+        flushEditor(m.editor);
+        expect(draft(m)).toBe('=');
+        expect(m.doc.querySelector('.xlsx-formula-menu-take')).toBeNull();
+        expect(preview(m)).toBeNull();
+      }
+    });
     async function begin(word = '=SUM(') {
       const m = await mount({ sheets: [{ name: 'Log', headings: true, rows: input }] });
       m.editor.selectReference('B4');
@@ -139,6 +163,42 @@ for (const where of ['cell', 'bar'] as const)
       flushEditor(m.editor);
       return { ...m, field };
     }
+    test('offers a total on = and leaves it in the field for review', async () => {
+      const m = await begin('=');
+      const rev = revision(m);
+      const offer = m.doc.querySelector<HTMLButtonElement>('.xlsx-formula-menu-take')!;
+      const { DOMRect } = win(offer);
+      const menu = offer.closest<HTMLElement>('.xlsx-formula-menu')!;
+      menu.getBoundingClientRect = () => new DOMRect(10, 10, 260, 100);
+      offer.getBoundingClientRect = () => new DOMRect(15, 15, 200, 32);
+      expect(offer.textContent).toContain('=SUM(B2:B3)');
+      expect(offer.textContent).toContain('2 numbers above');
+      expect(preview(m)).not.toBeNull();
+      expect([draft(m), revision(m)]).toEqual(['=', rev]);
+      key(m.field, 'Tab');
+      expect(draft(m)).toBe('=SUM(B2:B3)');
+      expect(preview(m)).toBeNull();
+      key(m.field, 'z', { ctrlKey: true });
+      expect(draft(m)).toBe('=');
+      key(m.field, 'y', { ctrlKey: true });
+      expect(draft(m)).toBe('=SUM(B2:B3)');
+      expect(revision(m)).toBe(rev);
+      if (where === 'cell') key(m.field, 'Enter');
+      else m.editor.commitEdit('down');
+      expect([content(m, 'B4'), revision(m)]).toEqual(['=SUM(B2:B3)', rev + 1]);
+    });
+    test('dismissal stops the preview and a range pick still works', async () => {
+      const m = await begin('=');
+      const offer = m.doc.querySelector<HTMLButtonElement>('.xlsx-formula-menu-take')!;
+      key(m.field, 'Escape');
+      flushEditor(m.editor);
+      expect(offer.isConnected).toBe(false);
+      expect(preview(m)).toBeNull();
+      expect(draft(m)).toBe('=');
+      click(m, 'B3');
+      offer.click();
+      expect(draft(m)).toBe('=B3');
+    });
     test('announces the cell count with the proposed range', async () => {
       const m = await begin('=COUNT(');
       const take = show(m);

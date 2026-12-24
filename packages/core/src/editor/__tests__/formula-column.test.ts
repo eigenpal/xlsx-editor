@@ -28,7 +28,10 @@ const before = rate + amount(2) + amount(3);
 const rows = before + blank;
 const suggestion = '=A4*B4*$A$1';
 function below(data = rows, extras: Partial<FixtureSheet> = {}) {
-  const book = readXlsx(buildXlsx({ sheets: [{ name: 'Pay', rows: data, ...extras }] }));
+  const cellXfs = ['<xf numFmtId="14" applyNumberFormat="1" xfId="0"/>'];
+  const book = readXlsx(
+    buildXlsx({ sheets: [{ name: 'Pay', rows: data, ...extras }], styles: { cellXfs } })
+  );
   if (!book.ok) throw new Error('fixture');
   const index = workbookIndex(book.pkg)!;
   return formulaBelow({ pkg: book.pkg, index, entry: index.sheets[0]! }, { row: 3, col: 2 }, EN_US);
@@ -40,6 +43,15 @@ describe('matching arithmetic above a blank cell', () => {
     expect(below(rate + amount(2, '($A2+B2)*A$1') + amount(3, '($A3+B3)*A$1') + blank)).toBe(
       '=($A4+B4)*A$1'
     );
+  });
+  test('an empty date cell can take its format from a row or column', () => {
+    const cols = '<cols><col min="3" max="3" style="1"/></cols>';
+    const last = [c('A4', 0), c('B4', 9)];
+    expect(below(rows, { cols })).toBeNull();
+    expect(below(before + row(4, last, 's="1" customFormat="1"'))).toBeNull();
+    const amounts = before + row(4, last, 's="0" customFormat="1"');
+    expect(below(amounts, { cols })).toBe(suggestion);
+    expect(below(before + row(4, [...last, c('C4')]), { cols })).toBe(suggestion);
   });
   test('requires both formulas and all three rows of numeric inputs', () => {
     for (const data of [

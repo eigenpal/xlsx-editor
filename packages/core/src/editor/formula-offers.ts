@@ -60,7 +60,11 @@ export class FormulaOffers extends OfferedChoices {
     const column = !rows.length && !dragging && this.#column.forDraft(this.#edits, draft);
     if (column) {
       const { t } = this.#edits.host;
-      const action = t('formulaBar.help.column');
+      const total = typeof column !== 'string';
+      const formula = total ? `=SUM(${column.ref})` : column;
+      const action = total
+        ? t('formulaBar.help.numbersAbove', { count: column.count })
+        : t('formulaBar.help.column');
       this.#menu.offer(
         at,
         {
@@ -68,15 +72,16 @@ export class FormulaOffers extends OfferedChoices {
           label: action,
           action,
           end: '=',
-          added: column.slice(1),
+          added: formula.slice(1),
+          range: total ? column : undefined,
           keys: t('formulaBar.help.insert'),
           hide: t('formulaBar.help.dismissColumn'),
-          announced: t('formulaBar.help.columnOffer', { formula: column }),
+          announced: t('formulaBar.help.columnOffer', { formula }),
           take: () => {
             if (actions.field() !== field || actions.dragging()) return;
             const now = actions.read(field);
             if (!now || this.#column.forDraft(this.#edits, now) !== column) return;
-            this.accept({ text: column, caret: column.length });
+            this.accept({ text: formula, caret: formula.length });
           },
           dismiss: () => {
             this.#column.dismiss();

@@ -65,7 +65,12 @@ Press Tab or select the suggestion to insert it. Check the references before you
 Undo removes the inserted text in one step. Escape hides an open suggestion.
 You can also ignore the suggestion and type or point to a cell.
 
-In an empty cell below a column of amounts, type `=SUM(`, `=AVERAGE(`, `=MIN(`, `=MAX(` or `=COUNT(`.
+In an empty cell below a column of amounts, type `=`.
+Check the proposed sum, the number of inputs and the outline around the cells.
+Press Tab or select the suggestion to insert the formula. Press Enter to apply it.
+You can also type a different function or pick your own cells.
+
+To see a range for a function you choose, type `=SUM(`, `=AVERAGE(`, `=MIN(`, `=MAX(` or `=COUNT(`.
 Use a cell with a number format or the General format.
 If the help shows a range, check the dashed outline and the number of cells.
 The editor announces the count and the address. In a short window, the count takes priority over the function description.
@@ -78,6 +83,8 @@ To use different cells, drag over them or type their addresses instead.
 The suggestion looks for 2 to 64 consecutive numbers of the same style immediately above the cell.
 A gap can end the range. Check that it includes all the records you want.
 The editor skips dates, percentages, formulas, hidden rows and protected worksheets.
+It also checks the format of the empty cell. For example, a date cell below two amounts gets no suggested sum.
+You can still type a formula or select a range yourself.
 It never adds a range without your choice.
 
 You can also type the start of a worksheet or defined name. The list shows the scope of each name.

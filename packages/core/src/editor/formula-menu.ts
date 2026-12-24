@@ -62,6 +62,8 @@ interface FormulaChoice {
 interface FormulaOffer {
   /** Take the formula with Tab. Corrections use the modified Enter key. */
   readonly tab?: true;
+  /** Outline the inputs of a proposed total while its card shows. */
+  readonly range?: GridRange | undefined;
   /** The accessible name of the card. */
   readonly label: string;
   readonly action: string;
@@ -794,9 +796,9 @@ export class FormulaMenu {
       input.hasAttribute('data-offscreen') ||
       (laidOut && (seen.right <= seen.left || seen.bottom <= seen.top));
     panel.toggleAttribute('data-away', this.#away);
-    this.#mark(
-      !this.#away && this.#help.range() ? (this.#help.given?.nearby?.range ?? null) : null
-    );
+    const range =
+      this.#column?.offer.range ?? (this.#help.range() && this.#help.given?.nearby?.range);
+    this.#mark(this.#away ? null : (range ?? null));
     if (this.#away) return;
     let area = visibleArea(panel);
     const zoomed = view.visualViewport;
@@ -862,6 +864,7 @@ export class FormulaMenu {
       // The wrapped text of a tall field can fill its last row, so the help goes below it.
       if (!isTall(input)) used = this.#textWidth(open, field) - cut;
     }
+    // Keep the full column above the edit free, even before the outline paints.
     const clear = total
       ? { ...anchor, top: Math.min(grid.top, anchor.top) }
       : position === 'cell'

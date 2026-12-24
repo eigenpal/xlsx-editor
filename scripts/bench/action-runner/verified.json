@@ -8807,7 +8807,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/document-store.ts#WorkbookDocumentStore.transact:store.workbookIndex:1"
       },
-      "fingerprint": "86d65b170910bb4bbbe3e1fe6374bc9dc035c35861ca46f5d1512debcf44022a",
+      "fingerprint": "01d17bffdb792207ddd0a903bfe43dd441d00ba02f3c502267ef8e392f61740d",
       "check": "store.history.unknown-sheet",
       "adapter": "core",
       "state": "active",
@@ -8820,7 +8820,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.cell",
       "adapter": "core",
       "state": "active",
@@ -8833,7 +8833,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.cell",
       "adapter": "core",
       "state": "active",
@@ -8846,7 +8846,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/document-store.ts#WorkbookDocumentStore.transact:store.workbookIndex:1"
       },
-      "fingerprint": "86d65b170910bb4bbbe3e1fe6374bc9dc035c35861ca46f5d1512debcf44022a",
+      "fingerprint": "01d17bffdb792207ddd0a903bfe43dd441d00ba02f3c502267ef8e392f61740d",
       "check": "store.history.cell",
       "adapter": "core",
       "state": "active",
@@ -8859,7 +8859,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.same-row",
       "adapter": "core",
       "state": "active",
@@ -8872,7 +8872,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.same-row",
       "adapter": "core",
       "state": "active",
@@ -8885,7 +8885,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.merge",
       "adapter": "core",
       "state": "active",
@@ -8898,7 +8898,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.merge",
       "adapter": "core",
       "state": "active",
@@ -8911,33 +8911,33 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.undo-grows",
       "adapter": "core",
       "state": "active",
       "inputDigest": "b4acda9294504981bc7ef399684fa9daaf85aeb225d84daadb7ea001257b8a8c",
-      "expected": "v-9177960e7b22a892f382251a6c8b380079eb716d",
-      "actual": "v-9177960e7b22a892f382251a6c8b380079eb716d"
+      "expected": "v-b961b771e93529979018dbc5e96ef8608593aaf6",
+      "actual": "v-b961b771e93529979018dbc5e96ef8608593aaf6"
     },
     {
       "subject": {
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.undo-grows",
       "adapter": "core",
       "state": "active",
       "inputDigest": "b4acda9294504981bc7ef399684fa9daaf85aeb225d84daadb7ea001257b8a8c",
-      "expected": "v-9177960e7b22a892f382251a6c8b380079eb716d",
-      "actual": "v-9177960e7b22a892f382251a6c8b380079eb716d"
+      "expected": "v-b961b771e93529979018dbc5e96ef8608593aaf6",
+      "actual": "v-b961b771e93529979018dbc5e96ef8608593aaf6"
     },
     {
       "subject": {
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.refused",
       "adapter": "core",
       "state": "active",
@@ -8950,7 +8950,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.refused",
       "adapter": "core",
       "state": "active",
@@ -8963,7 +8963,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.repeat-row",
       "adapter": "core",
       "state": "active",
@@ -8976,7 +8976,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.repeat-row",
       "adapter": "core",
       "state": "active",
@@ -8989,7 +8989,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.mixed",
       "adapter": "core",
       "state": "active",
@@ -9002,7 +9002,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.mixed",
       "adapter": "core",
       "state": "active",
@@ -9015,7 +9015,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.mixed-refused",
       "adapter": "core",
       "state": "active",
@@ -9028,7 +9028,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.mixed-refused",
       "adapter": "core",
       "state": "active",
@@ -9041,7 +9041,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.renamed",
       "adapter": "core",
       "state": "active",
@@ -9054,7 +9054,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.renamed",
       "adapter": "core",
       "state": "active",
@@ -9067,7 +9067,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:2"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.renamed",
       "adapter": "core",
       "state": "active",
@@ -9080,7 +9080,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.renamed-refused",
       "adapter": "core",
       "state": "active",
@@ -9093,7 +9093,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.renamed-refused",
       "adapter": "core",
       "state": "active",
@@ -9106,7 +9106,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:2"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.renamed-refused",
       "adapter": "core",
       "state": "active",
@@ -9171,7 +9171,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.row-8",
       "adapter": "core",
       "state": "active",
@@ -9184,7 +9184,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.row-8",
       "adapter": "core",
       "state": "active",
@@ -9197,7 +9197,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.row-32",
       "adapter": "core",
       "state": "active",
@@ -9210,7 +9210,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.row-32",
       "adapter": "core",
       "state": "active",
@@ -9223,7 +9223,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.row-128",
       "adapter": "core",
       "state": "active",
@@ -9236,7 +9236,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.row-128",
       "adapter": "core",
       "state": "active",
@@ -9249,7 +9249,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.row-512",
       "adapter": "core",
       "state": "active",
@@ -9262,7 +9262,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.row-512",
       "adapter": "core",
       "state": "active",
@@ -43095,6 +43095,32 @@
       "inputDigest": "a04e1521ebc706c17eedd80a8550a615cb24e3f205bd82336cb1c2d347b40a42",
       "expected": "total-precision-unverified",
       "actual": "total-precision-unverified"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
+      },
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
+      "check": "store.history.undo-older",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "57d1751491f988519d981c2cf07e32d43b2108ea4e14285d29b309ee9d593c9e",
+      "expected": "v-ef94466669ce4aa5619b84a2c822b2d3d03ad579",
+      "actual": "v-ef94466669ce4aa5619b84a2c822b2d3d03ad579"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
+      },
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
+      "check": "store.history.undo-older",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "57d1751491f988519d981c2cf07e32d43b2108ea4e14285d29b309ee9d593c9e",
+      "expected": "v-ef94466669ce4aa5619b84a2c822b2d3d03ad579",
+      "actual": "v-ef94466669ce4aa5619b84a2c822b2d3d03ad579"
     }
   ]
 }

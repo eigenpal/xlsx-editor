@@ -315,6 +315,11 @@ const historyCharge = probeRead(
   'store',
   'packages/core/src/store/store/history-charge.ts#inverseCharge'
 );
+const historyReuse = probeRead(
+  'store.history-reuse',
+  'store',
+  'packages/core/src/store/store/history-record.ts#noteReuse'
+);
 const historyFit = probeRead(
   'store.history-fit',
   'store',
@@ -394,6 +399,7 @@ export const WORK_PROBE_COUNTERS: Readonly<Record<WorkCounter, WorkProbeRead>> =
   rowAxisReferencesCopied: rowAxisCopy('entry'),
   historyChargeNodes: historyCharge('node'),
   historyChargeSlots: historyCharge('item'),
+  historyChargeReuses: historyReuse('entry'),
   historyEvictions: historyFit('entry'),
 };
 

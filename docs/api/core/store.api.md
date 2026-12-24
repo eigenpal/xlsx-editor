@@ -576,8 +576,8 @@ export type InverseOp = {
     readonly node: Element_2 | null;
 }
 /**
-* Put back the styles part of an earlier revision, or remove the styles part that a later edit
-* created (`null`): the inverse of a format edit that appended style records.
+* Put back the styles part of an earlier revision: the inverse of a format edit that appended
+* style records to it. `null` removes the styles part, and no history entry records it.
 */
 | {
     readonly op: 'restoreStyles';

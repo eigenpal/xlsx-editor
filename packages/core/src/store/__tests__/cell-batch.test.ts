@@ -116,7 +116,9 @@ describe('a run of cell writes in one transaction', () => {
     expect(s.transact(ops).ok).toBe(true);
     expect(s.undo().ok).toBe(true);
     expect(s.redo().ok).toBe(true);
-    // About 0.1 s on a laptop; one op at a time took more than a minute.
+    // One op at a time copies the rows for each write, so its time grows with the square of the
+    // writes. The undo and the redo reuse the history charge of the commit
+    // (`history-reuse.test.ts`).
     expect(performance.now() - t).toBeLessThan(3_000);
   });
 });

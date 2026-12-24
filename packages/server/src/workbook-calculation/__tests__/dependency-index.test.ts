@@ -58,6 +58,55 @@ function fixture(data: MemorySheet[], names: MemoryName[] = []) {
 }
 
 describe('connected formula inputs', () => {
+  test('identical formulas on different sheets share syntax but bind local cells and names separately', () => {
+    const { index, readers, names } = fixture(
+      [
+        { name: 'Jan', cells: { A1: 5, B1: { f: 'A1*Rate' }, C1: { f: 'A1*Rate+1' } } },
+        { name: 'Feb', cells: { A1: 7, B1: { f: 'A1*Rate' }, C1: { f: 'A1*Rate+2' } } },
+      ],
+      [
+        { scope: 'Jan', name: 'Rate', text: 'Jan!$D$1' },
+        { scope: 'Feb', name: 'Rate', text: 'Feb!$E$1' },
+      ]
+    );
+    const bound = (at: string) => index.formula(index.at(ref(at))!);
+    expect(bound('Jan!B1').tree).not.toBeNull();
+    expect(bound('Jan!B1').tree).toBe(bound('Feb!B1').tree);
+    expect(bound('Jan!B1').inputs[0]!.areas).toBe(bound('Feb!B1').inputs[0]!.areas);
+    expect(bound('Jan!B1').inputs[1]!.areas).not.toEqual(bound('Feb!B1').inputs[1]!.areas);
+    expect(bound('Jan!C1').tree).not.toBe(bound('Feb!C1').tree);
+    expect(readers('Jan!A1')).toEqual(['Jan!B1', 'Jan!C1']);
+    expect(readers('Feb!A1')).toEqual(['Feb!B1', 'Feb!C1']);
+    expect(names('Jan', 'Rate')).toEqual(['Jan!B1', 'Jan!C1']);
+    expect(names('Feb', 'Rate')).toEqual(['Feb!B1', 'Feb!C1']);
+    expect(readers('Jan!D1')).toEqual(['Jan!B1', 'Jan!C1']);
+    expect(readers('Feb!E1')).toEqual(['Feb!B1', 'Feb!C1']);
+    expect(index.retained.templates.codeUnits).toBe(32);
+  });
+
+  test('a repeated reference keeps its spelling, prefix and original coordinates in one build only', () => {
+    const f = "SUM($A1:B$4)+'Pay Day'!$C$3";
+    const data: MemorySheet[] = [
+      { name: 'Ledger', cells: { D1: { f }, F6: { f } } },
+      { name: 'Pay Day', cells: { C3: 10 } },
+    ];
+    const { index, readers } = fixture(data);
+    const first = index.formula(index.at(ref('Ledger!D1'))!);
+    const second = index.formula(index.at(ref('Ledger!F6'))!);
+    expect(first.tree).not.toBeNull();
+    expect(first.tree).toBe(second.tree);
+    expect(second.inputs[0]!.areas).toEqual([{ top: 0, left: 0, bottom: 3, right: 1 }]);
+    expect(second.inputs[1]!.areas).toBe(first.inputs[1]!.areas);
+    expect(second.inputs[1]!.areas[0]!.prefix).toBe("'Pay Day'!");
+    expect(readers('Ledger!B4')).toEqual(['Ledger!D1', 'Ledger!F6']);
+    expect(readers('Pay Day!C3')).toEqual(['Ledger!D1', 'Ledger!F6']);
+    expect(readers('Ledger!D9')).toEqual([]);
+    const other = fixture(data).index;
+    const separate = other.formula(other.at(ref('Ledger!D1'))!);
+    expect(separate.tree).not.toBe(first.tree);
+    expect(separate.inputs[1]!.areas).not.toBe(first.inputs[1]!.areas);
+  });
+
   test('empty cross-sheet and full column references, unions and repeated inputs', () => {
     const { index, readers, before, source } = fixture([
       { name: 'Price List', cells: { A1: 2, A4: { f: '7*3' }, C2: { f: '1' } } },

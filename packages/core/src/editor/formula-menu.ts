@@ -46,7 +46,7 @@ import {
   type MenuSide,
 } from './formula-menu-placement.ts';
 import { isWholeName, MAX_NAME_CHOICES } from './formula-names.ts';
-import { MAX_SUGGESTIONS } from './formula-suggest.ts';
+import { MAX_SUGGESTIONS, type FormulaHint as FormulaSignature } from './formula-suggest.ts';
 import { visibleArea, windowScale, type VisibleArea } from './host-frame.ts';
 import { hostWindowOf, isElementNode } from './host-realm.ts';
 
@@ -56,13 +56,6 @@ interface FormulaChoice {
   readonly signature: string;
   /** What the rows with this text are, when they do not complete the typed text. */
   readonly advice?: string;
-}
-
-/** The function around the caret, and the 0-based argument that the caret is in. */
-interface FormulaSignature {
-  readonly name: string;
-  readonly args: readonly string[];
-  readonly active: number;
 }
 
 /** A correction or a formula from the rows above, in shown words. */
@@ -293,11 +286,19 @@ export class FormulaMenu {
     return true;
   }
 
+  /** Whether a press on Escape can close the argument hint. */
+  get showsHint(): boolean {
+    return this.#open !== null && !this.#away && this.#signature !== null;
+  }
+
   readonly #previewChanged?: (() => void) | undefined;
   #preview: GridRange | null = null;
 
-  constructor(previewChanged?: () => void) {
+  readonly #outline?: { readonly offered: VisibleArea | null } | undefined;
+
+  constructor(previewChanged?: () => void, outline?: { readonly offered: VisibleArea | null }) {
     this.#previewChanged = previewChanged;
+    this.#outline = outline;
   }
 
   /** The dashed outline, before the proposal becomes part of the draft. */
@@ -838,9 +839,13 @@ export class FormulaMenu {
     style.left = '0px';
     style.top = '0px';
     const scale = windowScale(panel);
-    const total = position === 'cell' && this.#column?.offer.range && grid;
+    // A nearby range (A1-reference, ECMA-376 Part 1, 18.17.2.3.1) lies above
+    // the edit. Wrap the hint beside that column if the width permits it.
+    const offered = this.#preview ? this.#outline?.offered : null;
+    const total = position === 'cell' && this.#preview && grid;
+    const column = total ? seen : offered;
     const available = Math.max(0, (area.right - area.left - MARGIN * 2) / scale.x);
-    const room = total ? Math.min(available, totalWidth(seen, area, scale.x)) : available;
+    const room = column ? Math.min(available, totalWidth(column, area, scale.x)) : available;
     style.maxWidth = `${low ? room : Math.min(MAX_WIDTH, room)}px`;
     let own = panel.getBoundingClientRect();
     const anchor = laidOut ? seen : box;
@@ -859,7 +864,7 @@ export class FormulaMenu {
       ? { ...anchor, top: Math.min(grid.top, anchor.top) }
       : position === 'cell'
         ? this.#clear?.()
-        : null;
+        : offered;
     const placed = (): MenuPlace =>
       formulaMenuPlacement({
         anchor,
@@ -873,7 +878,7 @@ export class FormulaMenu {
         side: this.#side,
       });
     let at = placed();
-    // With too little space, the example goes first, and then the description.
+    // Hide fixed examples first. Keep the count when the help offers actual cells.
     for (const short of ['example', 'all']) {
       if (!this.#help.tall || own.height <= at.maxHeight) break;
       if (short === 'all' && this.#list && at.maxHeight >= MIN_STACK_HEIGHT * scale.y) break;

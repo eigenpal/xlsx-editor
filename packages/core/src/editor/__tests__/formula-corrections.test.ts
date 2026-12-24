@@ -38,6 +38,9 @@ describe('functionCorrections', () => {
       ['AVREAGE', 'AVERAGE'],
       ['VLOKUP', 'VLOOKUP'],
       ['SUMM', 'SUM'],
+      ['smu', 'SUM'],
+      ['usm', 'SUM'],
+      ['mxa', 'MAX'],
       ['conut', 'COUNT'],
       ['COUNTTIF', 'COUNTIF'],
       ['ROUMD', 'ROUND'],
@@ -73,7 +76,11 @@ describe('functionCorrections', () => {
       // Two slips, a short name, a digit or a full stop, and characters of no function name.
       ...[
         'AVRGE',
-        'SMU',
+        'SUM',
+        'MUS',
+        'SU',
+        'SIM',
+        'S7U',
         'IG',
         'S',
         '',
@@ -95,6 +102,9 @@ describe('functionCorrections', () => {
     expect(functionCorrections('TREN')).toEqual(['TREND']);
     // `ADDRESS` starts with this word.
     expect(functionCorrections('ADD', true)).toEqual(['SUM']);
+    // IMD starts IMDIV. Keep that match while the user types.
+    expect(functionCorrections('IMD', true)).toEqual([]);
+    expect(functionCorrections('IMD')).toEqual(['MID']);
   });
 
   test('the names stay few for each name of the catalog with one slip', () => {
@@ -125,6 +135,7 @@ describe('formulaCorrections', () => {
       ['=ROUND(total|,2)', '=ROUND(SUM(|,2)'],
       ['=-add|*2', '=-SUM(|*2'],
       ['=SUMM|(B1:B3)+Rate', '=SUM(|B1:B3)+Rate'],
+      ['=smu|(E5:E14)', '=SUM(|E5:E14)'],
       ["='My, sheet'!A1+conut|", "='My, sheet'!A1+COUNT(|"],
     ] as const)
       expect([text, after(text)]).toEqual([text, [result]]);
@@ -181,6 +192,7 @@ for (const where of ['cell', 'bar'] as const) {
       for (const [typed, name] of [
         ['=AVERGE', 'AVERAGE'],
         ['=B2+total', 'SUM'],
+        ['=smu', 'SUM'],
       ] as const) {
         test(`${accept} commits ${typed} as typed, with no choice`, async () => {
           const m = await open(where, typed);
@@ -206,6 +218,15 @@ for (const where of ['cell', 'bar'] as const) {
           expect(content(m, 'D1')).toBe(`${call}B1:B3)`);
         });
       }
+
+    test('a defined name with letters in another order gets no correction', async () => {
+      const m = await open(where, '=smu', {
+        definedNames: '<definedName name="SmU" hidden="1">Costs!$B$2</definedName>',
+      });
+      expect([names(m), draft(m)]).toEqual([[], '=smu']);
+      commits(m, 'Enter');
+      expect(content(m, 'D1')).toBe('=smu');
+    });
 
     test('a nested name keeps the call around it', async () => {
       const m = await open(where, '=IF(B2>0,VLOKUP');
@@ -282,6 +303,7 @@ test('a press takes a correction, and a refused call names it', async () => {
   expect(draft(bar)).toBe('=B1*SUM(');
   for (const [text, name] of [
     ['=AVERGE(B1:B2)', 'AVERAGE'],
+    ['=SMU(B1:B2)', 'SUM'],
     ['=IF(B1>0,VLOKUP(B1,B1:C6,2),0)', 'VLOOKUP'],
     ['=total(B1:B3)', 'SUM'],
     ['=ADD(B1,B2)', 'SUM'],

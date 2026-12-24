@@ -1,8 +1,10 @@
-// A short column of inputs for an empty SUM or AVERAGE call. The button names the
+// A short column of inputs for an empty function call. The button names the
 // exact A1 range. Only a press or Tab writes it, and only into the open draft. See
 // __tests__/formula-nearby.test.ts for the stopping rules.
 //
-// ECMA-376 Part 1, 18.17.7.306 and 18.17.7.18 take numbers from a reference (18.17.2.3).
+// SUM, AVERAGE, MIN, MAX and COUNT accept a reference to numbers (ECMA-376 Part 1,
+// 18.17.7.306, 18.17.7.18, 18.17.7.212, 18.17.7.205, 18.17.7.52 and 18.17.2.3).
+// The range becomes part of x:f (CT_CellFormula, 18.3.1.40) only after a commit.
 // Read x:c (CT_Cell, 18.3.1.4), its type (ST_CellType, 18.18.11), and its stored x:v
 // (18.3.1.96). Exclude x:f (CT_CellFormula, 18.3.1.40), including array outputs.
 // Never infer a range across a hidden x:row or x:col (CT_Row, 18.3.1.73, CT_Col,
@@ -133,7 +135,7 @@ export class NearbyInputs {
   forDraft(edits: CellEditing, draft: Draft): NearbyRange | null {
     if (
       draft.end !== draft.start ||
-      !/^=(?:SUM|AVERAGE)\(\)?$/i.test(draft.text) ||
+      !/^=(?:SUM|AVERAGE|MIN|MAX|COUNT)\(\)?$/i.test(draft.text) ||
       draft.end !== draft.text.indexOf('(') + 1
     ) {
       this.clear();

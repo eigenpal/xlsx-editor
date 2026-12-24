@@ -371,7 +371,7 @@ export function bindSurface(cleanups: (() => void)[], els: SurfaceElements, s: S
   // A message can cover the cell of the first press (`strip-press.ts`).
   bindStripPress(on, els.scroller, s);
   // A message that does not fit in the strip has a button for its full text (`strip-details.ts`).
-  bindStripDetails(on, cleanups, els.scroller, s.input);
+  bindStripDetails(on, cleanups, els.scroller, s.input, () => formula?.dismissHelp());
   // A secondary press, Shift+F10, or the Menu key asks for the grid context menu.
   bindGridContextMenu(on, els, {
     pointer: s.pointer,

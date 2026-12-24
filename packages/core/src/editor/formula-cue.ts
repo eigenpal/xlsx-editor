@@ -132,9 +132,12 @@ export class FormulaCue {
         formula && (!stored || (bar === stored && (roomy || (!!uses && !bar.matches(':active')))));
       if (roomy !== room) cue.toggleAttribute('data-open', room);
       this.#fill(cue, room ? this.#words(uses, repeats) : null);
-      // Another width shows these words too: the user asked for them.
-      cue.toggleAttribute('data-repeats', room && repeats !== null);
-      if (stored && room && !roomy) this.#narrowed(bar);
+      // At a narrow width the count can take space from an open field. Check the
+      // selection once, after the count appears. See formula-repeats-edit.test.ts.
+      const count = room && repeats !== null;
+      const added = count && !cue.hasAttribute('data-repeats');
+      cue.toggleAttribute('data-repeats', count);
+      if (added || (stored && room && !roomy)) this.#narrowed(bar);
     }
     const next = formula && !stored ? input : null;
     if (this.#described !== next) this.#described?.removeAttribute('aria-description');

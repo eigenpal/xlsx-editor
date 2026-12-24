@@ -48,7 +48,7 @@ interface PlaceInput {
   readonly position?: 'cell' | 'bar' | 'bar-hint';
   /** For `bar-hint`: the length that the formula takes from the start edge of the field. */
   readonly used?: number;
-  /** For `cell`: the picked cells, and the side of the last place that kept such cells free. */
+  /** Cells to keep free for a pick, or the amount column offered in the formula bar. */
   readonly clear?: VisibleArea | null;
   readonly side?: MenuSide | undefined;
 }
@@ -137,11 +137,28 @@ export function formulaMenuPlacement(input: PlaceInput): MenuPlace {
   const up = height > below && above > below;
   const maxHeight = Math.max(0, up ? above : below);
   const start = input.rtl !== hint ? anchor.right - width : anchor.left;
-  return {
+  const at = {
     left: Math.max(area.left + MARGIN, Math.min(start, area.right - MARGIN - width)),
     top: up ? anchor.top - GAP - Math.min(height, maxHeight) : anchor.bottom + GAP,
     maxHeight,
   };
+  if (!input.clear || input.position === 'cell' || up) return at;
+  // A range offered from the bar can start far from the bar. Leave its first
+  // and last cells free for a drag. See the amount cases in formula-menu.test.ts.
+  const column = input.clear;
+  const overlap = shared(column, {
+    ...at,
+    right: at.left + width,
+    bottom: at.top + Math.min(height, maxHeight),
+  });
+  if (overlap.right <= overlap.left || overlap.bottom <= overlap.top) return at;
+  const left = column.left - GAP - width;
+  const right = column.right + GAP;
+  if (left >= area.left + MARGIN) return { ...at, left };
+  if (right + width <= area.right - MARGIN) return { ...at, left: right };
+  const top = column.bottom + GAP;
+  const room = area.bottom - MARGIN - top;
+  return room >= height ? { ...at, top, maxHeight: room } : at;
 }
 
 // Only the standard layout reserves space for messages when there is no message.

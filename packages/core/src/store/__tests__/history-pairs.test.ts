@@ -3,7 +3,8 @@
 // short list of members is scanned in a copy, not in a set (`history-pairs.ts`): the pairs and
 // the counted reads equal those of the map rule, on both sides of the short limit. The charge
 // reads each item of a tree list once for each slot that it counts, the keys of every child are
-// always mapped, and a name queue is found with map reads only. A moved entry reads the undo
+// always mapped, and a name queue is found with map reads only. An immediate undo or redo reuses
+// the charge of the commit (`history-reuse.test.ts`), and each other moved entry reads the undo
 // walk only (`inverseCharge` with `undoOnly`), with the undo charge of the full charge. The 3000
 // shared masters case keeps its charges, exactly.
 //
@@ -403,19 +404,31 @@ describe('the undo, redo and undo of many row copies', () => {
       return [history.of(store).bytes, work.historyChargeNodes, work.historyChargeSlots];
     };
     // A new entry is charged in both directions. Its inverse restores each row once, so it holds
-    // what the entry holds after a redo, and the charge reads it once. A moved entry reads the
-    // undo walk only: for each row, 4 nodes and 26 slots after an undo, and 8 nodes and 33 slots
-    // after a redo.
+    // what the entry holds after a redo, and the charge reads it once. Each immediate move reuses
+    // that charge and reads nothing.
     expect(
       move(() => store.transact([{ op: 'clearValues', sheet: 'S', ref: `B1:B${n}` }]))
     ).toEqual([8_807_780, 36_000, 177_000]);
     const cleared = sheet();
-    expect(move(() => store.undo())).toEqual([2_794_773, 12_000, 78_000]);
+    expect(move(() => store.undo())).toEqual([2_794_773, 0, 0]);
     expect(sheet()).toBe(before);
-    expect(move(() => store.redo())).toEqual([8_807_780, 24_000, 99_000]);
+    expect(move(() => store.redo())).toEqual([8_807_780, 0, 0]);
     expect(sheet()).toBe(cleared);
-    expect(move(() => store.undo())).toEqual([2_794_773, 12_000, 78_000]);
+    expect(move(() => store.undo())).toEqual([2_794_773, 0, 0]);
     expect(sheet()).toBe(before);
+    // After another edit and its undo, a moved entry reads the undo walk only: for each row, 4
+    // nodes and 26 slots after an undo, and 8 nodes and 33 slots after a redo.
+    expect(store.redo().ok).toBe(true);
+    expect(
+      store.transact([
+        { op: 'setCellValue', sheet: 'S', ref: 'Z9999', value: { type: 'number', value: 1 } },
+      ]).ok && store.undo().ok
+    ).toBe(true);
+    const other = history.of(store).bytes - 8_807_780;
+    expect(move(() => store.undo())).toEqual([2_794_773 + other, 12_000, 78_000]);
+    expect(sheet()).toBe(before);
+    expect(move(() => store.redo())).toEqual([8_807_780 + other, 24_000, 99_000]);
+    expect(sheet()).toBe(cleared);
   });
 });
 

@@ -2,6 +2,22 @@
   "schema": 1,
   "exemptions": [
     {
+      "scope": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1",
+      "allows": "changed-expectation",
+      "reason": "Undo reuses the paste size. It keeps 5275 bytes and visits 16 nodes and 21 slots once.",
+      "owner": "Store maintainers",
+      "reviewBy": "2027-01-13",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9"
+    },
+    {
+      "scope": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1",
+      "allows": "changed-expectation",
+      "reason": "Undo reuses the paste size. It keeps 5275 bytes and visits 16 nodes and 21 slots once.",
+      "owner": "Store maintainers",
+      "reviewBy": "2027-01-13",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498"
+    },
+    {
       "scope": "pointer:react/SheetTabsPart:dblclick@button>inline",
       "allows": "changed-expectation",
       "reason": "A double-click shows the second sheet. The formula stays open and the editor refuses the rename.",

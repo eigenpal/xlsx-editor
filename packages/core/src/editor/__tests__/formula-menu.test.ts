@@ -4,12 +4,8 @@
 
 import { afterEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import {
-  FORMULA_MENU_ARGS,
-  FORMULA_MENU_ROWS,
-  FormulaMenu,
-  formulaMenuPlacement,
-} from '../formula-menu.ts';
+import { FORMULA_MENU_ARGS, FORMULA_MENU_ROWS, FormulaMenu } from '../formula-menu.ts';
+import { formulaMenuPlacement } from '../formula-menu-placement.ts';
 
 const menus: FormulaMenu[] = [];
 const windows: Window[] = [];

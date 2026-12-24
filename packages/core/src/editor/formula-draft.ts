@@ -162,8 +162,6 @@ export class FormulaDraft {
     });
   }
 
-  // ------------------------------------------------------------------ lifecycle
-
   /** Listen on a mounted surface, before the grid pointer does. Returns the removal. */
   attach(
     els: SurfaceElements,
@@ -424,8 +422,6 @@ export class FormulaDraft {
     this.#edits.host.publishDraft();
     this.#refresh();
   }
-
-  // ------------------------------------------------------------------ the pointer
 
   #onGrid(e: Event): boolean {
     return isOnGrid(this.#surface?.els, e);
@@ -698,8 +694,6 @@ export class FormulaDraft {
     this.#refresh();
   }
 
-  // ------------------------------------------------------------------ the keys
-
   #key(field: HTMLTextAreaElement, e: KeyboardEvent): void {
     if (composesKey(e, this.#edits.composing)) return;
     const history = historyShortcutOf(e);
@@ -770,6 +764,8 @@ export class FormulaDraft {
       if (!this.#history.canRetract(field, this.#live)) return false;
       if (!completeParentheses(field.value.slice(1)) || !this.#stepHistory(field, 'undo'))
         return false;
+      // Undo can show the argument hint again. The next Escape must cancel the restored draft.
+      this.dismissHelp();
     }
     this.#escaped = true;
     take(e);
@@ -887,8 +883,6 @@ export class FormulaDraft {
     this.#edits.host.silence();
     this.#edits.succeeded();
   }
-
-  // ------------------------------------------------------------------ what shows
 
   // The focused field marks the stored formula without opening an edit.
   // With no focused field, FormulaInspection marks it.

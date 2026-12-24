@@ -3615,6 +3615,12 @@
 }
 /* Too little space above and below the field: the example goes first. Then only the note, the
    signature, and the rows stay. */
+/* Keep the button at its full touch size beside the argument on a short grid. */
+.xlsx-formula-menu[data-short='signature'] {
+  flex-direction: row;
+  align-items: center;
+}
+.xlsx-formula-menu[data-short='signature'] > .xlsx-formula-help,
 .xlsx-formula-menu[data-short] .xlsx-formula-help-example,
 .xlsx-formula-menu[data-short='all'] :is(.xlsx-formula-help-about, .xlsx-formula-menu-list + *),
 .xlsx-formula-menu[data-short='all'] .xlsx-formula-menu-list ~ * .xlsx-formula-help-toggle {

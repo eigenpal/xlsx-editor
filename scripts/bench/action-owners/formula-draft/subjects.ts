@@ -128,6 +128,7 @@ export const DRAFT_SUBJECTS: readonly DraftSubject[] = [
   press('f4', 'F4?this.#toggle()', 'take(_)'),
   press('pick-keys', 'F2?this.#arrows.act()', 'take(_)'),
   route('repeats-stop', 'key:core/FormulaDraft.#escapePick:Escape>take(_)'),
+  route('release-help', 'key:core/FormulaDraft.#escapePick:Escape>this.dismissHelp()'),
   formulaKey('repeats-f2', 'Shift+F2'),
   formulaKey('repeats-e', 'Ctrl+Shift+E'),
   formulaKey('switch-e', 'Ctrl+E'),

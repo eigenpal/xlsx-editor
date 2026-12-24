@@ -11,10 +11,9 @@
 // does not move. The standard does not say how an editor takes a reference from the pointer: the
 // test `__tests__/formula-draft.test.ts` holds these rules.
 //
-// A press that the draft takes never reaches the grid pointer (`grid-pointer.ts`), so it does not
-// commit, select, or take the keyboard. At the end of a complete formula a press with no key gives
-// the draft no reference, and commits as before. The reference of the last press is live until the
-// text or the caret changes: the next press replaces it, and Shift extends it. The platform modifier
+// A pick keeps the edit open and the field focused. An ordinary press after a complete
+// formula commits it. A pick stays live until the text or the caret changes. The next press
+// replaces the pick, and Shift extends it. The platform modifier
 // keeps it and adds an argument, or is refused, as on a heading (`formula-press.ts`). Each step of
 // a drag starts from the draft of its press. Escape, a lost pointer, a new revision, another sheet, and
 // an unmounted surface end the drag and put that draft back. The view does not scroll to give the
@@ -31,8 +30,7 @@
 // outside the command boundary: inside it, the framework hears of the new text too late, puts the
 // old text back, and moves the caret. A change from inside a command sets the text directly.
 //
-// The state belongs to one editor. A framework registers its formula bar field with
-// `bindFormulaField`; the field that has the keyboard is the one that takes the text.
+// Each editor takes text from the focused field registered by `bindFormulaField`.
 
 import type { GridPoint, GridRange } from '../contracts/index.ts';
 import type { CellEditing } from './cell-editing.ts';
@@ -128,7 +126,7 @@ export class FormulaDraft {
   #entered = false;
   /** The caret after text that the user typed, whose last name can be completed. -1: it moved. */
   #typed: number | null = null;
-  #dismissed: string | null = null; // Escape closed the list or hint for this text.
+  #dismissed: string | null = null; // The user closed the list or hint for this text.
   #escaped = false; // Holding Escape must not also cancel the edit.
   readonly #names = new FormulaNames();
   #choices: readonly FormulaChoice[] = [];
@@ -312,7 +310,13 @@ export class FormulaDraft {
     return this.dragging || this.#picked;
   }
 
-  // ------------------------------------------------------------------ the draft
+  /** Opening a full message also closes the list or hint (`__tests__/strip-details.test.ts`). */
+  dismissHelp(): void {
+    if (!this.#menu.showsHint && this.#menu.active() === null) return;
+    this.#dismissed = this.#field()?.value ?? null;
+    this.#choices = [];
+    this.#menu.clear();
+  }
 
   /** The field with the keyboard, also a read-only one, or null. */
   #focused(): HTMLTextAreaElement | null {
@@ -732,8 +736,6 @@ export class FormulaDraft {
     this.#hovered = { text, start, end, cell: hit.cell, range };
     return range;
   }
-
-  // ------------------------------------------------------------------ the keys
 
   #key(field: HTMLTextAreaElement, e: KeyboardEvent): void {
     if (composesKey(e, this.#edits.composing)) return;

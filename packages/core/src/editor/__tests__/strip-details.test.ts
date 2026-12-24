@@ -346,11 +346,30 @@ describe('the full texts', () => {
     const m = await long();
     m.edit('=SUM(');
     const input = m.q<HTMLTextAreaElement>('.xlsx-cell-editor');
+    const help = () => m.doc.querySelector('.xlsx-formula-menu-signature');
+    expect(help()?.textContent).toContain('SUM');
     m.send(m.more, 'click');
+    expect(help()).toBeNull();
     expect(m.send(input, 'keydown', { key: 'Escape' })).toBe(false);
+    expect(help()).toBeNull();
     expect([m.open(), m.editor.snapshot().editing, input.value]).toEqual([false, true, '=SUM(']);
     m.send(input, 'keydown', { key: 'Escape' });
     expect(m.editor.snapshot().editing).toBe(false);
+  });
+
+  test('typing after closing a full message shows help again in the same edit', async () => {
+    const m = await long();
+    m.edit('=SUM(');
+    const input = m.q<HTMLTextAreaElement>('.xlsx-cell-editor');
+    const help = () => m.doc.querySelector('.xlsx-formula-menu-signature');
+    m.send(m.more, 'click');
+    m.send(input, 'keydown', { key: 'Escape' });
+    flushEditor(m.editor);
+    expect(help()).toBeNull();
+    input.value = '=SUM(B1,';
+    input.dispatchEvent(new m.doc.defaultView!.Event('input', { bubbles: true }));
+    expect(help()?.textContent).toContain('SUM');
+    expect([m.editor.snapshot().editing, input.value]).toEqual([true, '=SUM(B1,']);
   });
 
   test('a press on the empty strip leaves the keyboard on the grid, and one on a text does not', async () => {

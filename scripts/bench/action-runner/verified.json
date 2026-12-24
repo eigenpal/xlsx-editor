@@ -42542,7 +42542,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/strip-details.ts#StripDetails.#open:adapter.addEventListener:1"
       },
-      "fingerprint": "aca1d0eab3c62fe3d5d8b9a736cfd1d63b825da81e2c0a341773d749db5e008d",
+      "fingerprint": "bd7c5c79b82af1cb5a2ce4ef71a0b45593174ee082ecc0ad61d5f003b8897151",
       "check": "grid-double-click.details.keydown.closes",
       "adapter": "core",
       "state": "active",
@@ -42555,7 +42555,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/strip-details.ts#StripDetails.#open:adapter.addEventListener:1"
       },
-      "fingerprint": "aca1d0eab3c62fe3d5d8b9a736cfd1d63b825da81e2c0a341773d749db5e008d",
+      "fingerprint": "bd7c5c79b82af1cb5a2ce4ef71a0b45593174ee082ecc0ad61d5f003b8897151",
       "check": "grid-double-click.details.keydown.not-open",
       "adapter": "core",
       "state": "inactive",
@@ -42568,7 +42568,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/strip-details.ts#StripDetails.#open:adapter.addEventListener:1"
       },
-      "fingerprint": "aca1d0eab3c62fe3d5d8b9a736cfd1d63b825da81e2c0a341773d749db5e008d",
+      "fingerprint": "bd7c5c79b82af1cb5a2ce4ef71a0b45593174ee082ecc0ad61d5f003b8897151",
       "check": "grid-double-click.details.keydown.next-open",
       "adapter": "core",
       "state": "reopened",
@@ -42581,7 +42581,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/strip-details.ts#StripDetails.#open:adapter.addEventListener:1"
       },
-      "fingerprint": "aca1d0eab3c62fe3d5d8b9a736cfd1d63b825da81e2c0a341773d749db5e008d",
+      "fingerprint": "bd7c5c79b82af1cb5a2ce4ef71a0b45593174ee082ecc0ad61d5f003b8897151",
       "check": "grid-double-click.details.keydown.gone",
       "adapter": "core",
       "state": "disposed",
@@ -42594,7 +42594,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/strip-details.ts#StripDetails.#open:adapter.addEventListener:2"
       },
-      "fingerprint": "aca1d0eab3c62fe3d5d8b9a736cfd1d63b825da81e2c0a341773d749db5e008d",
+      "fingerprint": "bd7c5c79b82af1cb5a2ce4ef71a0b45593174ee082ecc0ad61d5f003b8897151",
       "check": "grid-double-click.details.scroll.closes",
       "adapter": "core",
       "state": "active",
@@ -42607,7 +42607,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/strip-details.ts#StripDetails.#open:adapter.addEventListener:2"
       },
-      "fingerprint": "aca1d0eab3c62fe3d5d8b9a736cfd1d63b825da81e2c0a341773d749db5e008d",
+      "fingerprint": "bd7c5c79b82af1cb5a2ce4ef71a0b45593174ee082ecc0ad61d5f003b8897151",
       "check": "grid-double-click.details.scroll.not-open",
       "adapter": "core",
       "state": "inactive",
@@ -42620,7 +42620,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/strip-details.ts#StripDetails.#open:adapter.addEventListener:2"
       },
-      "fingerprint": "aca1d0eab3c62fe3d5d8b9a736cfd1d63b825da81e2c0a341773d749db5e008d",
+      "fingerprint": "bd7c5c79b82af1cb5a2ce4ef71a0b45593174ee082ecc0ad61d5f003b8897151",
       "check": "grid-double-click.details.scroll.next-open",
       "adapter": "core",
       "state": "reopened",
@@ -42633,7 +42633,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/strip-details.ts#StripDetails.#open:adapter.addEventListener:2"
       },
-      "fingerprint": "aca1d0eab3c62fe3d5d8b9a736cfd1d63b825da81e2c0a341773d749db5e008d",
+      "fingerprint": "bd7c5c79b82af1cb5a2ce4ef71a0b45593174ee082ecc0ad61d5f003b8897151",
       "check": "grid-double-click.details.scroll.gone",
       "adapter": "core",
       "state": "disposed",

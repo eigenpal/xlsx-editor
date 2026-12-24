@@ -183,6 +183,16 @@ The editor SHALL turn every cell edit into typed store ops, with one undo step f
 - **AND** new text ends the redo sequence
 - **AND** these steps do not write a cell or step the store history
 
+#### Scenario: Resize a formula reference from its outline
+
+- **GIVEN** an open edit of a formula with a reference to cells of the shown sheet
+- **WHEN** the user drags an edge or a corner of the outline of that reference with a mouse or a pen and no modifier key
+- **THEN** only the row, the column or both that the edge moves change, and the opposite corner stays
+- **AND** the `$` markers, the sheet name, the other terms and the caret stay
+- **AND** the workbook does not change before the commit
+- **AND** one Undo restores the reference, and Escape during the drag restores it and keeps the edit open
+- **AND** the middle of each cell still takes a pick, and a press on an edge that does not move resizes nothing
+
 #### Scenario: Pick a formula reference with the arrow keys
 
 - **WHEN** the user types `=SUM(` in M18, in the cell or the formula bar, and presses the left arrow
@@ -209,6 +219,23 @@ The editor SHALL turn every cell edit into typed store ops, with one undo step f
 - **AND** the live region says the new use after F2, the reference of each pick once, and the reference that the draft has after an Undo, a Redo, or F4
 - **AND** it drops a reference that the draft does not have any more
 - **AND** with no open edit, neither the selection nor F2 opens one, and a cell that cannot be edited shows no such text
+
+#### Scenario: Change matching references together
+
+- **WHEN** the user selects `B2` in the open formula `=B2+B2*C2&"B2"`, presses Shift+F2 or Control+Shift+E, and picks C5
+- **THEN** the draft reads `=C5+C5*C2&"B2"`, and one Undo restores the text and the selected reference
+- **AND** a drag, an arrow key, and F4 change the same references, and no other cell or formula changes before or at the commit
+- **AND** only references with the same form, corners, `$` markers, and sheet prefix match, and one that is a part of a longer reference, a name, or a text constant never does
+- **AND** the formula bar and the live region say how many references change together, or why none do
+- **AND** the first Escape restores the formula and the selection from before the first pick and keeps the edit open, and the next Escape cancels the edit
+- **AND** typing or another caret position ends the change, and a pick without these keys changes only the selected reference
+- **AND** more than 64 matches, or a result that is too long, change nothing
+
+#### Scenario: Use the arrow keys in a formula with no function key
+
+- **WHEN** a formula is open in the cell or the formula bar, and the user presses Control+E
+- **THEN** the key does what F2 does there
+- **AND** in the grid, in a value, and with Alt or Command, the browser and the page keep the key
 
 #### Scenario: Correct a formula with the arrow keys
 
@@ -337,6 +364,14 @@ The editor SHALL turn every cell edit into typed store ops, with one undo step f
 - **AND** a pick after a return to `Data` with its tab writes a reference with no sheet name
 - **AND** the grid outlines only the references to the shown worksheet
 
+#### Scenario: Inspect a stored formula
+
+- **WHEN** no edit is open, the keyboard is not in the formula bar, and the user selects the one cell `F4` with `=SUM(D2:D3)`
+- **THEN** the formula bar marks `D2:D3` and the grid outlines those cells in the same color, under the selection and the dashes of a pending copy
+- **AND** a pointer over the reference in the formula bar emphasizes its outline, and the selection, the text, the history and the store do not change
+- **AND** the same applies in view mode, on a protected sheet and in a connected workbook, and sends no message
+- **AND** a selection of more than one cell, a reference to another worksheet, and a cell whose format hides its content on a protected sheet (`@hidden`, ECMA-376 Part 1, 18.8.33) show no mark
+
 #### Scenario: Cancel a formula that shows another sheet
 
 - **WHEN** the user presses Escape while a formula of `Data` shows another worksheet
@@ -376,6 +411,21 @@ The editor SHALL turn every cell edit into typed store ops, with one undo step f
 - **AND** after an apostrophe or before a `!`, only the worksheet is offered (ECMA-376 Part 1, 18.17.2.3), and a name with its `(` stays a call (18.17.2.4)
 - **AND** a complete defined name comes before both, and Tab or Enter commits it as typed
 
+#### Scenario: Reach later functions from a short prefix
+
+- **WHEN** the user types `=s` and moves down past the first eight choices
+- **THEN** the list scrolls to the active choice without scrolling the grid
+- **AND** the first choices keep their order, including worksheet names
+- **AND** Tab on `SEARCH` writes `=SEARCH(` in the field, and Undo restores `=s` without a workbook edit
+#### Scenario: A typed name that looks like an error for a function
+
+- **WHEN** the user types `=AVERGE`, `=VLOKUP`, `=SUMM` or `=conut` in a cell or the formula bar, also inside another call, and no offered function starts with that name
+- **THEN** the list shows the predefined functions that differ by one doubled, extra, missing, wrong or swapped letter (ECMA-376 Part 1, 18.17.2.4 and 18.17.7), in a group whose visible name says that they are suggestions and how to choose one
+- **AND** `=total` and `=add` suggest `SUM`, which adds its arguments (Part 1, 18.17.7.306)
+- **AND** no suggested row is active, so Tab and Enter keep the name as typed, until Down or Up makes a row active or the user presses a row
+- **AND** the live region announces the suggestions, one Undo restores the typed name after a choice, and Escape closes the list and keeps the draft
+- **AND** a worksheet or defined name that starts with the typed text comes first, and a name that the workbook holds in any scope (Part 1, 18.17.2.5), a string, a reference and a known function outside the catalog get no suggestion
+
 #### Scenario: Leave a cell with an incomplete function name
 
 - **WHEN** the user types `=su` in a cell or the formula bar, the workbook has no name `su`, and the user then presses Shift+Tab or Shift+Enter, presses another cell or a sheet tab, or saves
@@ -405,6 +455,18 @@ The editor SHALL turn every cell edit into typed store ops, with one undo step f
 - **AND** the draft can have as many such calls of each function as the stored formula has, in any order and with other operands: `=ROUND(F20)` can change to `=ROUND(F21)*2`, but not to `=ROUND(F20)+ROUND(F21)`
 - **AND** when the user deletes the last `)` of a stored `=ROUND(F20)`, the message asks only for the closing parenthesis
 - **AND** `enterValue`, a paste in the grid, and the store have no such check
+
+#### Scenario: Add the missing closing parentheses after a refused commit
+
+- **WHEN** a commit or a save refuses a formula such as `=AVERAGEIF(C5:C12,"Kitchen",G5:G12` only because the `)` characters at its end are missing (ECMA-376 Part 1, 18.17.2 and 18.17.2.4)
+- **THEN** the editor offers to add them, beside the cell or below the formula bar field, and changes nothing before the user takes the offer
+- **AND** Ctrl+Enter, Cmd+Enter, or a press on the offer writes them in both fields as one undo step, with the caret at the end, and the edit stays open with nothing stored or evaluated
+- **AND** Escape or a press on the cross hides the offer and keeps the draft, a change of the text removes it, and the next refused commit shows it again
+- **AND** a held key takes no offer, and the repeats of the key that took or hid one do not commit or cancel the edit
+- **AND** nested calls get all their `)` characters, as in `=IF(B2>0,ROUND(SUM(B1:B3),1`
+- **AND** there is no offer when another place for them gives a formula that the editor accepts, as in `=SUM(B1+C1` or `=IF(B1>0,SUM(B1,C1`
+- **AND** there is no offer for a missing or empty argument, a wrong number of arguments, a function with no argument help, a parenthesis inside a string-constant after the open one, or a formula that stays unreadable
+- **AND** the search for another place has a fixed limit, and past it there is no offer
 
 #### Scenario: A new sheet or a rename while a formula waits for a reference
 
@@ -517,7 +579,7 @@ The editor SHALL refuse formula text that the reference tokenizer cannot read wh
 
 - **WHEN** the commit of an open edit refuses `=SUMM(L11:L12)` or `=SUM(L11;L12)`, in the cell or the formula bar
 - **THEN** the message suggests `SUM` for the first and a comma between arguments for the second (ECMA-376 Part 1, 18.17.2.4 and 18.17.7), and the draft, the cell and the history do not change
-- **AND** the suggestion shows only when that one change makes the formula acceptable, for a predefined name with one letter typed twice, or for semicolons directly inside calls with no comma in the formula
+- **AND** the suggestion shows only when that one change makes the formula acceptable, for the one predefined function that the list of an open formula also suggests, such as `AVERAGE` for `AVERGE` and `SUM` for `TOTAL`, or for semicolons directly inside calls with no comma in the formula
 - **AND** a name that the workbook holds, another function such as `IFS`, an array constant and a reference to another workbook keep the general message
 
 #### Scenario: A character that can only be in quoted text
@@ -590,6 +652,18 @@ When `x:sheetProtection/@sheet` of a worksheet is true, the store SHALL refuse w
 
 - **WHEN** a sheet is protected and a user enters a value into a cell whose cell format sets `x:protection/@locked` to false
 - **THEN** the store applies the edit as on a sheet that is not protected
+
+#### Scenario: Hidden content
+
+- **WHEN** a sheet is protected and a user selects a cell with content whose cell format, or the cell style that it takes its protection from, sets `x:protection/@hidden` to true (ECMA-376 Part 1, 18.8.33)
+- **THEN** the grid shows the value, and the snapshot, the formula bar, the cell editor, and the live region give no content of the cell, whether it is a formula, a text, or a number
+- **AND** the snapshot states that the content is hidden, and the formula bar shows a note, so the cell does not look empty
+
+#### Scenario: An entry over hidden content
+
+- **WHEN** a user opens an edit of an unlocked cell with hidden content
+- **THEN** the edit opens blank, a commit of a blank edit keeps the cell and adds no undo step, and a commit of typed text replaces the content, which is then hidden
+- **AND** a clear of values empties the cell
 
 #### Scenario: A cell with only a row or column format
 

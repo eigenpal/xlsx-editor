@@ -31,6 +31,8 @@ export const CUTS = {
     'hold',
     // An arrow key commits after F2 too.
     'arrowMode',
+    // Control+E acts in a text that is no formula.
+    'formulaOnly',
   ],
   'shown-pick': [
     // The draft does not show the cell of a picked reference.
@@ -45,12 +47,42 @@ export const CUTS = {
     'stepHistory',
     // The arrow keys pick no cell.
     'pickArrow',
+    // F1 hides no help.
+    'help',
     // F4 changes no marker.
     'markers',
     // The draft does not see that the editor is out of the window.
     'unseen',
     // The draft does not see that a commit refused the text.
     'stops',
+    // The field leaves Escape to the editor.
+    'escapePick',
+  ],
+  'escape-guards': [
+    // Escape keeps the range from the last drag.
+    'keepRange',
+    // Escape does not put back the repeated references.
+    'stopRepeats',
+  ],
+  'formula-keys': [
+    // A worksheet key leaves the current sheet in place.
+    'visitSheet',
+    // The draft does not choose the repeated references.
+    'chooseRepeats',
+    // Control+E does not change what the arrow keys do.
+    'switchArrows',
+  ],
+  'offer-fix': [
+    // The key finds no offer to take.
+    'offerFix',
+  ],
+  'offer-stop': [
+    // A key that the offer used goes on to the field.
+    'offerStop',
+  ],
+  'offer-key': [
+    // The offer gets no key.
+    'offerKey',
   ],
   // The key has a name here, but one handler also takes it and reads the draft again.
   'escape-list-dismiss': [
@@ -81,6 +113,10 @@ const SOURCES: Readonly<Record<string, readonly Patch[]>> = {
       `return arrow && this.mode === 'enter' &&`,
       `return arrow && (cut('arrowMode') || this.mode === 'enter') &&`,
     ],
+    [
+      `if (asks === 'switch' && this.input.value.startsWith('='))`,
+      `if (asks === 'switch' && (cut('formulaOnly') || this.input.value.startsWith('=')))`,
+    ],
   ],
   'packages/core/src/editor/formula-draft.ts': [
     [
@@ -96,8 +132,8 @@ const SOURCES: Readonly<Record<string, readonly Patch[]>> = {
       `if (!cut('showPicked') && !MODIFIERS.has(e.key)) this.#showPicked(field);`,
     ],
     [
-      `const unseen = field.hasAttribute('data-offscreen') && !this.#edits.visiting;`,
-      `const unseen = !cut('unseen') && field.hasAttribute('data-offscreen') && !this.#edits.visiting;`,
+      `const unseen = field.hasAttribute('data-offscreen') && !this.#standIn.shows(field);`,
+      `const unseen = !cut('unseen') && field.hasAttribute('data-offscreen') && !this.#standIn.shows(field);`,
     ],
     ['this.#refusal.stops(field.value);', `(!cut('stops') && this.#refusal.stops(field.value));`],
     ['this.#edits.field?.keepCaret();', `if (!cut('keepCaret')) this.#edits.field?.keepCaret();`],
@@ -105,7 +141,45 @@ const SOURCES: Readonly<Record<string, readonly Patch[]>> = {
       'this.#choices.dismiss(field.value);',
       `if (!cut('dismiss')) this.#choices.dismiss(field.value);`,
     ],
+    [
+      `if (e.key === 'F1' && this.#menu.toggleHelp(e.repeat)) return take(e);`,
+      `if (!cut('help') && e.key === 'F1' && this.#menu.toggleHelp(e.repeat)) return take(e);`,
+    ],
+    [
+      'if (this.#escapePick(field, e, at))',
+      "if (!cut('escapePick') && this.#escapePick(field, e, at))",
+    ],
+    [
+      'if (!this.#repeats.stop(field)) {',
+      "if (cut('stopRepeats') || !this.#repeats.stop(field)) {",
+    ],
+    [
+      '!this.#history.canRetract(field, this.#live)',
+      "(cut('keepRange') || !this.#history.canRetract(field, this.#live))",
+    ],
+    ['!this.#surface?.cycle(asks)', "(cut('visitSheet') || !this.#surface?.cycle(asks))"],
+    [
+      '!this.#repeats.choose(field, opened)',
+      `(cut('chooseRepeats') || !this.#repeats.choose(field, opened))`,
+    ],
+    [
+      `asks === 'repeats' || this.#arrows.act(field, asks)`,
+      `asks === 'repeats' || (!cut('switchArrows') && this.#arrows.act(field, asks))`,
+    ],
     ['if (this.#toggle(field)) take(e);', `if (!cut('markers') && this.#toggle(field)) take(e);`],
+  ],
+  'packages/core/src/editor/formula-closing-offer.ts': [
+    [
+      'if (!composesKey(e, this.#edits.composing) && this.#key(e)) take(e);',
+      `if (!composesKey(e, this.#edits.composing) && !cut('offerKey') && this.#key(e))
+        if (!cut('offerStop')) take(e);`,
+    ],
+    [
+      `const fix = this.#fix();
+    if (!e.repeat && fix) {`,
+      `const fix = cut('offerFix') ? null : this.#fix();
+    if (!e.repeat && fix) {`,
+    ],
   ],
 };
 

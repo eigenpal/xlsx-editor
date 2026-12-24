@@ -106,14 +106,21 @@ const bodyRoom = (axis: AxisIndex, band: FrozenSpan, size: number): number =>
  * in the body, past its first edge. A frozen cell never scrolls.
  */
 export function fieldRoom(map: ViewState, range: GridRange, at: { x: number; y: number }) {
-  const past = (axis: AxisIndex, band: FrozenSpan, first: number, from: number) =>
-    first >= band.end && from > axis.offsetOf(band.end) - axis.offsetOf(band.first) + 0.5;
+  // An edit in the body can return after a scroll only if the frozen pane leaves it room.
+  // x:pane (CT_Pane, ECMA-376 Part 1, 18.3.1.66). See formula-stand-in.test.ts.
   const { columns, rows } = map.geometry;
+  const cols = frozenSpan(map.frozen, 'cols');
+  const lines = frozenSpan(map.frozen, 'rows');
+  const bodyX = range.start.col >= cols.end;
+  const bodyY = range.start.row >= lines.end;
+  const left = bodyX ? columns.offsetOf(cols.end) - columns.offsetOf(cols.first) : 0;
+  const top = bodyY ? rows.offsetOf(lines.end) - rows.offsetOf(lines.first) : 0;
   return {
     width: map.width - at.x,
     height: map.height - at.y,
-    moreX: past(columns, frozenSpan(map.frozen, 'cols'), range.start.col, at.x),
-    moreY: past(rows, frozenSpan(map.frozen, 'rows'), range.start.row, at.y),
+    moreX: bodyX && at.x > left + 0.5,
+    moreY: bodyY && at.y > top + 0.5,
+    covered: (left > 0 && left >= map.width) || (top > 0 && top >= map.height),
   };
 }
 

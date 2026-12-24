@@ -43,6 +43,7 @@ import {
   type FormulaToken,
   type RefEnd,
 } from '../store/index.ts';
+import { inRange } from './selection.ts';
 import { formulaHint, listArgumentAt, MAX_ARGUMENTS } from './formula-suggest.ts';
 
 /** The most references that `formulaReferences` gives. */
@@ -62,10 +63,11 @@ export interface FormulaReference {
   readonly color: number;
 }
 
-type ReferenceToken = Extract<FormulaToken, { kind: 'reference' }>;
+/** A token of a draft that is one reference, with its sheet prefix. */
+export type ReferenceToken = Extract<FormulaToken, { kind: 'reference' }>;
 
 /** The tokens of a draft without its `=`. */
-interface Draft {
+export interface Draft {
   readonly tokens: readonly FormulaToken[];
   /** Whether each parenthesis and brace of the draft is closed. */
   readonly closed: boolean;
@@ -91,7 +93,7 @@ function shownSheet(sheetName: string, homeName: string): Shown {
  * open bracket can be the brace of an array constant, because `array-constant` holds constants
  * and no parentheses (ECMA-376 Part 1, 18.17.2.1).
  */
-function readDraft(body: string): Draft | null {
+export function readDraft(body: string): Draft | null {
   const read = tokenizeFormula(body);
   if (read.ok) return { tokens: read.tokens, closed: true };
   if (read.problem === 'empty') return { tokens: [], closed: false };
@@ -126,6 +128,25 @@ function rangeOf({ from, to = from }: ReferenceToken): GridRange {
     start: { row: Math.min(r1, r2), col: Math.min(c1, c2) },
     end: { row: Math.max(r1, r2), col: Math.max(c1, c2) },
   };
+}
+
+/**
+ * Does a reference name this cell, or a range that contains it? Compare the bounds of each A1
+ * reference once, even for a whole column (ECMA-376 Part 1, 18.17.2.3.1). A reference alone cannot
+ * tell whether the result depends on the cell. For example, a function may need only its address.
+ */
+export function refersToCell(
+  tokens: readonly FormulaToken[],
+  cell: GridPoint,
+  sheetName: string
+): boolean {
+  const sheet = shownSheet(sheetName, sheetName);
+  return tokens.some((t, i) => {
+    if (t.kind !== 'reference' || !onSheet(t, sheet)) return false;
+    // A separate range operator can give its second cell the sheet of the first cell.
+    if (!t.sheet && isColon(tokens[before(tokens, i)])) return false;
+    return inRange(rangeOf(t), cell);
+  });
 }
 
 /**
@@ -197,14 +218,16 @@ function before(tokens: readonly FormulaToken[], k: number): number {
   return i;
 }
 
-/** Whether `token` is a cell that is an operand of a range operator (`E14` in `E5 : E14`). */
-function cellOfRange(tokens: readonly FormulaToken[], token: ReferenceToken): boolean {
-  if (token.shape !== 'cell') return false;
-  const k = tokens.indexOf(token);
+/** Whether the token at `k` is an operand of a range operator (`E14` in `E5 : E14`). */
+export function besideColon(tokens: readonly FormulaToken[], k: number): boolean {
   let next = k + 1;
   while (tokens[next]?.kind === 'space') next += 1;
   return isColon(tokens[before(tokens, k)]) || isColon(tokens[next]);
 }
+
+/** Whether `token` is a cell that is an operand of a range operator. */
+const cellOfRange = (tokens: readonly FormulaToken[], token: ReferenceToken): boolean =>
+  token.shape === 'cell' && besideColon(tokens, tokens.indexOf(token));
 
 /** Whether the caret `from` is at the end of a complete formula that ends in the reference `old`. */
 function endsFormula(
@@ -558,7 +581,7 @@ const OTHER_OPERANDS: ReadonlySet<FormulaToken['kind']> = new Set<FormulaToken['
 ]);
 
 /**
- * The operand, other than a reference, that holds the whole selection from `start` to `end`, or null.
+ * The operand that holds a selection that a reference could replace or damage, from `start` to `end`, or null.
  * When the selection is exactly one name (ECMA-376 Part 1, 18.17.2.5) or one number (18.17.2.1),
  * `base` is the draft without it, with the caret in its place: `pointFormula` then writes there, or
  * refuses, such as in an array constant. `base` is null for any other selection inside an operand:
@@ -579,8 +602,15 @@ export function selectedOperand(
   const token = readDraft(text.slice(1))?.tokens.find(
     (t) => t.start < from && to <= t.start + 1 + t.text.length
   );
-  if (!token || !OTHER_OPERANDS.has(token.kind)) return null;
+  if (!token) return null;
   const whole = token.start + 1 === from && token.text.length === to - from;
+  if (token.kind === 'reference') {
+    // An A1 address or either end of a range can change as a unit (ECMA-376 Part 1,
+    // 18.17.2.3.1). A press over a fragment such as B1:B in B1:B3 must not commit the edit.
+    if (whole && from === start && to === end) return null;
+    return selectedEnd([token], start - 1, end - 1) ? null : { base: null };
+  }
+  if (!OTHER_OPERANDS.has(token.kind)) return null;
   if (!whole || (token.kind !== 'name' && token.kind !== 'number')) return { base: null };
   return { base: { text: text.slice(0, from) + text.slice(to), start: from, end: from } };
 }

@@ -618,6 +618,19 @@
 .xlsx-stage[data-resize='rows'] {
   cursor: row-resize;
 }
+/* An edge or a corner of a reference of the open formula under the pointer (formula-edge.ts). */
+.xlsx-stage[data-formula-edge='row'] {
+  cursor: ns-resize;
+}
+.xlsx-stage[data-formula-edge='column'] {
+  cursor: ew-resize;
+}
+.xlsx-stage[data-formula-edge='falling'] {
+  cursor: nwse-resize;
+}
+.xlsx-stage[data-formula-edge='rising'] {
+  cursor: nesw-resize;
+}
 .xlsx-resize-guide {
   position: absolute;
   z-index: 4;
@@ -745,7 +758,10 @@
   display: flex;
   align-items: center;
   flex: 1 1 auto;
+  position: relative;
   min-width: 0;
+  /* The mark of the control of the height (`formula-height.ts`). */
+  padding-inline-end: 24px;
   cursor: text;
 }
 /* A one-row text area: it keeps the line breaks of a cell's text, and shows one row of it. */
@@ -761,6 +777,11 @@
   resize: none;
   overflow: hidden;
   white-space: pre;
+}
+/* The note that a protected sheet hides the content of the cell. */
+.xlsx-cell-content::placeholder {
+  color: var(--doc-text-muted);
+  opacity: 1;
 }
 .xlsx-name-box:focus-visible,
 .xlsx-cell-content-box:has(.xlsx-cell-content:focus-visible),
@@ -782,7 +803,142 @@
 .xlsx-cell-content[readonly] {
   cursor: default;
 }
-/* The line count of a text with more than one line: the field shows one line at a time. */
+/* The height of the field (`formula-height.ts`): one row, or the rows that the user chose, with the
+   text wrapped. The first row keeps its place, and a field with more rows scrolls inside. */
+.xlsx-cell-content-box[data-tall] {
+  align-items: flex-start;
+  height: calc(26px + (var(--xlsx-formula-rows) - 1) * 20px);
+}
+.xlsx-cell-content-box[data-tall] > .xlsx-cell-content {
+  height: 100%;
+  padding-block: 2px;
+  overflow: hidden auto;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  scrollbar-width: thin;
+}
+.xlsx-cell-content-box[data-tall] > .xlsx-cell-content-lines {
+  line-height: 24px;
+}
+.xlsx-formula-bar:has(> .xlsx-cell-content-box[data-tall]) {
+  align-items: flex-start;
+}
+/* Each row of the text ends before the cue of the arrow keys, so the cue takes its narrow form. */
+.xlsx-cell-content-box[data-tall] > .xlsx-cell-content-keys[data-open] {
+  flex-basis: 96px;
+  min-height: 24px;
+  align-content: center;
+}
+.xlsx-cell-content-box[data-tall] .xlsx-cell-content-keys-full {
+  display: none;
+}
+.xlsx-cell-content-box[data-tall] .xlsx-cell-content-keys-brief {
+  display: inline;
+}
+.xlsx-formula-bar > .xlsx-formula-origin:has(+ .xlsx-cell-content-box[data-tall]) {
+  margin-block-start: 2px;
+}
+/* A drag shows the new height over the grid, which keeps its place and its size until the release:
+   the margin takes back what the field gained, and the padding fills what it lost. */
+.xlsx-formula-bar[data-sizing] {
+  position: relative;
+  z-index: 6;
+  margin-block-end: min(0px, var(--xlsx-formula-hold, 0px));
+  padding-block-end: calc(4px + max(0px, var(--xlsx-formula-hold, 0px)));
+  cursor: row-resize;
+}
+/* The control of the height. It covers the box, but only its mark and the strip on the lower border
+   take the pointer. */
+.xlsx-formula-height {
+  position: absolute;
+  inset: 0;
+  outline: none;
+  color: var(--doc-text-muted);
+  pointer-events: none;
+  user-select: none;
+}
+.xlsx-formula-height::before {
+  content: '';
+  position: absolute;
+  inset: auto 6px -1px;
+  border-block-end: 2px solid var(--doc-primary);
+  opacity: 0;
+}
+.xlsx-formula-height::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -6px;
+  height: 8px;
+  cursor: row-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+.xlsx-formula-height-mark {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--doc-radius-control, 7px);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+}
+.xlsx-formula-height-mark > svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+.xlsx-cell-content-box[data-tall] .xlsx-formula-height-mark > svg {
+  transform: rotate(180deg);
+}
+.xlsx-formula-height:hover::before,
+.xlsx-formula-height:focus-visible::before,
+.xlsx-formula-bar[data-sizing] .xlsx-formula-height::before {
+  opacity: 1;
+}
+.xlsx-formula-height-mark:hover,
+.xlsx-formula-height:focus-visible > .xlsx-formula-height-mark {
+  background: var(--doc-bg-hover);
+  color: var(--doc-text);
+}
+.xlsx-formula-height:focus-visible > .xlsx-formula-height-mark {
+  outline: 2px solid var(--doc-focus-ring);
+  outline-offset: -2px;
+}
+.xlsx-formula-bar[data-sizing] .xlsx-formula-height-mark {
+  cursor: row-resize;
+}
+/* No room for a second row. */
+.xlsx-formula-height[aria-disabled='true']::before,
+.xlsx-formula-height[aria-disabled='true']::after {
+  display: none;
+}
+.xlsx-formula-height[aria-disabled='true'] > .xlsx-formula-height-mark {
+  background: none;
+  cursor: default;
+}
+.xlsx-formula-height[aria-disabled='true'] > .xlsx-formula-height-mark > svg {
+  opacity: 0.4;
+}
+@media (pointer: coarse) {
+  .xlsx-cell-content-box {
+    padding-inline-end: 36px;
+  }
+  .xlsx-formula-height-mark {
+    width: 36px;
+  }
+}
+@media print {
+  .xlsx-formula-height {
+    display: none;
+  }
+}
+/* The line count of a text with more than one line: a field with one row shows one line at a time. */
 .xlsx-cell-content-lines {
   flex: 0 0 auto;
   padding: 0 8px 0 4px;
@@ -805,7 +961,8 @@
 /* What the arrow keys do in an open formula (`formula-cue.ts`). It keeps its width while a formula is
    open, so the field does not change its size with the keys. In a panel it has a line for the keys
    and a line for F2, in the height of the field. A narrow editor has none: the field keeps its room
-   there, and its description tells about F2. */
+   there, and its description tells about F2. When the user asks for the repeated references, the
+   answer shows at each width, in the color of the text. */
 .xlsx-cell-content-keys {
   display: none;
   overflow: hidden;
@@ -816,6 +973,13 @@
   white-space: nowrap;
   cursor: default;
 }
+.xlsx-cell-content-keys[data-repeats] {
+  display: block;
+  flex: 0 0 96px;
+  padding-inline-end: 8px;
+  color: var(--doc-text);
+  font-weight: 500;
+}
 .xlsx-cell-content-keys-full {
   display: none;
 }
@@ -825,6 +989,31 @@
   font-size: 11px;
   line-height: 12px;
   text-overflow: ellipsis;
+}
+/* A visit to another worksheet needs both sheet names and the reference being written.
+   Use a second row on a narrow screen. The address and the origin share the first row. */
+@container xlsx-editor (max-width: 639px) {
+  .xlsx-formula-bar:has(> .xlsx-formula-origin) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 8px;
+  }
+  .xlsx-formula-bar:has(> .xlsx-formula-origin) .xlsx-name-box {
+    width: 76px;
+  }
+  .xlsx-formula-bar > .xlsx-formula-origin {
+    max-width: 100%;
+    justify-self: start;
+  }
+  .xlsx-formula-origin + .xlsx-cell-content-box {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  .xlsx-formula-origin + .xlsx-cell-content-box .xlsx-cell-content-keys[data-open] {
+    display: block;
+    flex: 0 0 96px;
+    padding-inline-end: 8px;
+  }
 }
 @container xlsx-editor (min-width: 640px) {
   .xlsx-cell-content-keys[data-open] {
@@ -3137,6 +3326,11 @@
 .xlsx-formula-outline--active {
   background: color-mix(in srgb, var(--xlsx-formula-color) 18%, transparent);
 }
+/* A selected stored formula (`formula-inspection.ts`): lighter than an open one, and under the
+   selection. The reference under the pointer in the formula bar keeps the strong tint. */
+.xlsx-formula-outlines--stored > .xlsx-formula-outline:not(.xlsx-formula-outline--active) {
+  background: color-mix(in srgb, var(--xlsx-formula-color) 5%, transparent);
+}
 /* The range under the pointer: dark dashes over a solid light line, so it also shows over the
    outline of a reference to the same cells, and its meaning needs no color. */
 .xlsx-formula-outline--hover {
@@ -3151,6 +3345,12 @@
     calc(-1 * var(--xlsx-outline-bottom)) calc(-1 * min(1px, var(--xlsx-outline-left)));
   border: 0 dashed var(--xlsx-formula-color);
   border-width: inherit;
+}
+/* The bar on an edge that a drag moves. Its width shows it, so its meaning needs no color. */
+.xlsx-formula-edge {
+  position: absolute;
+  background: var(--xlsx-formula-color);
+  box-shadow: 0 0 0 1px var(--doc-selection-halo);
 }
 @media print {
   .xlsx-formula-outlines {
@@ -3190,6 +3390,8 @@
 }
 .xlsx-formula-menu-list {
   position: relative;
+  /* Eight full rows at the standard size. Long signatures can wrap. */
+  max-height: 224px;
   min-height: 0;
   min-width: min(200px, calc(100vw - 26px));
   overflow-x: hidden;
@@ -3222,14 +3424,25 @@
 .xlsx-formula-menu-row[aria-selected='true']::before {
   background: var(--doc-primary);
 }
+/* The rows below this text only guess what the user means. The text aligns with their names. */
+.xlsx-formula-menu-advice {
+  padding-block: 4px 2px;
+  padding-inline: 13px 10px;
+  color: var(--doc-text-muted);
+  font-size: 12px;
+}
+.xlsx-formula-menu-row + .xlsx-formula-menu-group {
+  margin-top: 4px;
+  border-top: 1px solid var(--doc-border);
+}
+/* A long signature goes on to the next line, so each argument can be read. */
 .xlsx-formula-menu-text {
   flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
   color: var(--doc-text-muted);
   font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 18px;
+  overflow-wrap: anywhere;
 }
 .xlsx-formula-menu-name {
   color: var(--doc-popover-fg);
@@ -3237,6 +3450,7 @@
 }
 .xlsx-formula-menu-text > .xlsx-formula-menu-name {
   font-size: 13px;
+  font-weight: 600;
 }
 .xlsx-formula-menu-signature {
   min-height: 0;
@@ -3261,6 +3475,216 @@
   padding: 0 6px;
   line-height: 18px;
 }
+/* The help below the list or the signature (`FormulaHelpPane`). The help of each row is in the same
+   grid cell, and only the active one shows: the popup keeps its size from row to row. */
+.xlsx-formula-help {
+  flex: none;
+  display: grid;
+  padding: 4px 6px 2px;
+  font-size: 12px;
+  line-height: 18px;
+}
+.xlsx-formula-help[hidden],
+.xlsx-formula-help-keys[hidden] {
+  display: none;
+}
+.xlsx-formula-menu-list + .xlsx-formula-help {
+  margin-top: 4px;
+  padding: 6px 10px 2px;
+  border-top: 1px solid var(--doc-border-light);
+}
+.xlsx-formula-help-detail {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  visibility: hidden;
+}
+.xlsx-formula-help-detail[data-active] {
+  visibility: inherit;
+}
+.xlsx-formula-help-about {
+  color: var(--doc-text-muted);
+}
+.xlsx-formula-menu-list + .xlsx-formula-help .xlsx-formula-help-about {
+  color: var(--doc-popover-fg);
+}
+.xlsx-formula-help-example {
+  color: var(--doc-text-muted);
+}
+.xlsx-formula-help-formula {
+  padding: 1px 4px;
+  border-radius: var(--doc-radius-control, 6px);
+  background: var(--doc-bg-hover);
+  color: var(--doc-popover-fg);
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.xlsx-formula-help-use {
+  display: inline-block;
+}
+.xlsx-formula-help-argument {
+  color: var(--doc-primary);
+  font-weight: 600;
+}
+.xlsx-formula-help-keys {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  padding: 2px 6px;
+  color: var(--doc-text-muted);
+  font-size: 11px;
+  line-height: 18px;
+}
+.xlsx-formula-menu-list ~ .xlsx-formula-help-keys {
+  padding-inline: 10px;
+}
+.xlsx-formula-help-position {
+  flex: none;
+  color: var(--doc-popover-fg);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.xlsx-formula-help-key[data-off] {
+  visibility: hidden;
+}
+/* It takes a press also over a range pick, which goes through the rest of the argument help. */
+.xlsx-formula-help-toggle {
+  margin: 0;
+  margin-inline-start: auto;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--doc-radius-control, 6px);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.xlsx-formula-help-toggle:hover {
+  background: var(--doc-bg-hover);
+  color: var(--doc-popover-fg);
+}
+/* The signature with no words below it: the button is at its end, or on the next line. */
+.xlsx-formula-menu[data-low] {
+  flex-flow: row wrap;
+}
+.xlsx-formula-menu[data-low] > .xlsx-formula-help {
+  flex: 1 0 100%;
+}
+.xlsx-formula-menu[data-bar] > .xlsx-formula-help {
+  display: none;
+}
+.xlsx-formula-menu[data-bar] > .xlsx-formula-help-keys {
+  padding: 0 2px;
+}
+.xlsx-formula-menu[data-short='example'] .xlsx-formula-menu-list + .xlsx-formula-help {
+  max-height: 84px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* When the formula bar leaves little height, keep the two short columns above the sheet tabs. */
+.xlsx-formula-menu[data-columns] {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  width: 100%;
+}
+.xlsx-formula-menu[data-columns] .xlsx-formula-menu-list {
+  min-width: 0;
+}
+.xlsx-formula-menu[data-columns] .xlsx-formula-help {
+  min-height: 0;
+  margin: 0;
+  padding: 4px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 0;
+  border-inline-start: 1px solid var(--doc-border-light);
+}
+.xlsx-formula-menu[data-columns] .xlsx-formula-help-keys {
+  grid-column: 1 / -1;
+}
+/* Too little space above and below the field: the example goes first. Then only the note, the
+   signature, and the rows stay. */
+/* Keep the button at its full touch size beside the argument on a short grid. */
+.xlsx-formula-menu[data-short='signature'] {
+  flex-direction: row;
+  align-items: center;
+}
+.xlsx-formula-menu[data-short='signature'] > .xlsx-formula-help,
+.xlsx-formula-menu[data-short] .xlsx-formula-help-example,
+.xlsx-formula-menu[data-short='all'] :is(.xlsx-formula-help-about, .xlsx-formula-menu-list + *),
+.xlsx-formula-menu[data-short='all'] .xlsx-formula-menu-list ~ * .xlsx-formula-help-toggle {
+  display: none;
+}
+/* The card that offers a correction: one button for it, and one that hides the card. */
+.xlsx-formula-menu-offer {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  min-height: 0;
+}
+.xlsx-formula-menu-take,
+.xlsx-formula-menu-hide {
+  min-height: 28px;
+  margin: 0;
+  padding: 4px 8px;
+  background: none;
+  color: var(--doc-popover-fg);
+  border: 0;
+  border-radius: var(--doc-radius-control, 6px);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.xlsx-formula-menu-take {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  min-width: 0;
+}
+.xlsx-formula-menu-hide {
+  display: flex;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--doc-text-muted);
+}
+.xlsx-formula-menu-hide > svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+.xlsx-formula-menu-take:hover,
+.xlsx-formula-menu-hide:hover {
+  background: var(--doc-bg-hover);
+}
+.xlsx-formula-menu-offer-action {
+  font-weight: 500;
+}
+.xlsx-formula-menu-offer-formula {
+  min-width: 0;
+  color: var(--doc-text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.xlsx-formula-menu-keys {
+  color: var(--doc-text-muted);
+  font: inherit;
+  font-size: 12px;
+}
 /* An unseen copy of the formula, which gives the length of the text in the field. */
 .xlsx-formula-menu-ruler {
   position: absolute;
@@ -3272,15 +3696,32 @@
 }
 /* A touch needs a taller row. */
 @media (pointer: coarse) {
-  .xlsx-formula-menu-row {
+  .xlsx-formula-menu-row,
+  .xlsx-formula-menu-take,
+  .xlsx-formula-menu-hide {
     min-height: 40px;
+  }
+  .xlsx-formula-menu-hide {
+    flex-basis: 40px;
+  }
+  .xlsx-formula-menu:not([data-bar]) .xlsx-formula-help-toggle {
+    min-height: 32px;
+    padding-inline: 8px;
+  }
+}
+/* With no keyboard keys to press, only the button stays. */
+@media (hover: none) and (pointer: coarse) {
+  .xlsx-formula-help-key {
+    display: none;
   }
 }
 @media (forced-colors: active) {
   .xlsx-formula-menu {
     border-color: CanvasText;
   }
-  .xlsx-formula-menu-row[data-hover] {
+  .xlsx-formula-menu-row[data-hover],
+  .xlsx-formula-menu-take:hover,
+  .xlsx-formula-menu-hide:hover {
     outline: 1px solid Highlight;
     outline-offset: -2px;
   }
@@ -3295,7 +3736,8 @@
   .xlsx-formula-menu-row[aria-selected='true']::before {
     background: HighlightText;
   }
-  .xlsx-formula-menu-argument {
+  .xlsx-formula-menu-argument,
+  .xlsx-formula-help-argument {
     text-decoration: underline;
   }
 }

@@ -13,6 +13,7 @@
     "exitHint": "Press Tab or Shift+Tab to leave the grid.",
     "activeCell": "{ref}, {content}",
     "activeCellEmpty": "{ref}, empty",
+    "contentHidden": "{ref}, content hidden by sheet protection",
     "selectedRange": "{range} selected",
     "selectedRow": "Row {first} selected",
     "selectedRows": "Rows {first} to {last} selected",
@@ -80,8 +81,10 @@
     "nameBox": "Cell reference",
     "nameBoxHint": "Type a cell, a range, or a defined name, such as B2 or Sheet2!B2:C5, then press Enter.",
     "content": "Cell content",
+    "contentHidden": "Content hidden by sheet protection",
     "editedCell": "Editing {ref} on {sheet}",
     "suggestions": "Formula suggestions",
+    "correction": "Did you mean? To choose, press Down Arrow, then Enter.",
     "sheetChoice": "Worksheet",
     "localChoice": "Name on the formula's sheet",
     "workbookChoice": "Workbook name",
@@ -186,8 +189,938 @@
       "effectiveRate": "effective rate",
       "periodsPerYear": "periods per year"
     },
+    "help": {
+      "choose": "↑↓: choose",
+      "insert": "Tab: insert",
+      "close": "Esc: close",
+      "hide": "F1: hide help",
+      "show": "F1: show help",
+      "hidden": "Formula help is hidden. Press F1 to show it.",
+      "shown": "Formula help is shown.",
+      "noDescription": "There is no description for this function yet.",
+      "sheet": "A worksheet of this workbook. Next, type a cell, such as B2.",
+      "name": "A defined name of this workbook. It stands for a cell, a range, or a value.",
+      "argument": {
+        "numberOrRange": "A number, a cell, or a range. You can add more, with commas.",
+        "valueOrRange": "A value, a cell, or a range. You can add more, with commas.",
+        "range": "The cells to use, such as D2:D20.",
+        "condition": "What to match: \"Travel\", \">500\", or a cell. In text, * is any text.",
+        "sumRange": "The cells to add.",
+        "averageRange": "The cells to average.",
+        "functionNumber": "9 adds, 1 averages, and 2 counts. 109, 101, and 102 also leave out hidden rows.",
+        "number": "A number, or a cell with one.",
+        "digits": "2 rounds to two decimals, 0 to a whole number, and -3 to thousands.",
+        "noCommas": "TRUE leaves out the commas between thousands.",
+        "multiple": "The step to round to, such as 0.25. It has the same sign as the number.",
+        "divisor": "The number to divide by. It cannot be 0.",
+        "power": "How many times to multiply, such as 2 for a square.",
+        "test": "A comparison that is true or false, such as D2>100.",
+        "ifTrue": "The result when the test is true. Put text in quotation marks.",
+        "ifFalse": "The result when the test is false. Without it, FALSE.",
+        "ifError": "The result to show in place of an error, such as 0 or \"\".",
+        "valueToFind": "The value to look for, or a cell with it.",
+        "rangeToSearch": "One row or one column to look in.",
+        "matchType": "0 finds the exact value. 1, or nothing, takes the nearest lower value in ascending order, and -1 the nearest higher value in descending order.",
+        "columnNumber": "Which column of the range. The first one is 1.",
+        "rowNumber": "Which row of the range. The first one is 1.",
+        "areaNumber": "Which area, when the reference has more than one.",
+        "approximateMatch": "FALSE finds only the exact value. TRUE, or nothing, takes the nearest lower value and needs a sorted first column.",
+        "rowsToMove": "How many rows down. A negative number goes up.",
+        "columnsToMove": "How many columns to the right. A negative number goes left.",
+        "height": "How many rows the result has. Without it, the same as the start.",
+        "width": "How many columns the result has. Without it, the same as the start.",
+        "cellOrRange": "The cell to start from.",
+        "referenceAsText": "A reference in text, such as \"D2\" or \"Rates!B4\".",
+        "a1Style": "TRUE, or nothing, reads A1 references. FALSE reads R1C1 references.",
+        "year": "The year with four digits, such as 2025.",
+        "month": "A number from 1 to 12. A larger one goes into the next year.",
+        "hour": "The hour, such as 8 or 17.",
+        "minute": "The minutes, such as 30.",
+        "second": "The seconds, usually 0.",
+        "date": "A date, or a cell with one.",
+        "time": "A time, or a cell with one.",
+        "dateAsText": "A date in quotation marks, or a cell with a date in text.",
+        "startDate": "The first date, or a cell with it.",
+        "endDate": "The last date, or a cell with it.",
+        "numberOfMonths": "How many months to move. A negative number goes back.",
+        "numberOfWorkingDays": "How many working days to move. A negative number goes back.",
+        "holidays": "A range with dates that are not working days.",
+        "unit": "\"Y\" counts full years, \"M\" full months, and \"D\" days.",
+        "dayCountBasis": "0, or nothing, uses months of 30 days. 1 uses the actual days.",
+        "europeanMethod": "TRUE uses the European rule for day 31. FALSE, or nothing, uses the US rule.",
+        "text": "Text in quotation marks, or a cell with text.",
+        "format": "A number format in quotation marks, such as \"0.00\" or \"yyyy-mm-dd\".",
+        "numberOfCharacters": "How many characters to use.",
+        "startPosition": "The character to start at. The first one is 1.",
+        "oldText": "The text to replace.",
+        "newText": "The new text. \"\" removes the old one.",
+        "occurrence": "Which match to replace. Without it, all of them.",
+        "textToFind": "The text to look for, in quotation marks.",
+        "textToSearch": "The text or the cell to look in.",
+        "firstText": "The first text to compare.",
+        "secondText": "The second text to compare.",
+        "ratePerPeriod": "The interest rate for one period. For monthly payments, divide the yearly rate by 12.",
+        "annualRate": "The yearly discount rate, such as 8%.",
+        "numberOfPeriods": "How many payments in total, such as 36 for 3 years of months.",
+        "period": "Which period to calculate. The first one is 1.",
+        "paymentPerPeriod": "The payment in each period. Money that you pay is negative.",
+        "presentValue": "The amount today. A loan that you receive is positive.",
+        "futureValue": "The amount after the last payment. Without it, 0.",
+        "paymentTiming": "0, or nothing, pays at the end of each period. 1 pays at the start.",
+        "estimatedRate": "A first guess of the result. Without it, 10%.",
+        "cashFlows": "The amounts in time order. Money that you pay is negative.",
+        "dates": "The date of each amount, in the same order. The first date is the earliest.",
+        "financeRate": "The rate that you pay for borrowed money.",
+        "reinvestmentRate": "The rate that you earn on the money received.",
+        "cost": "The price of the asset at the start.",
+        "salvageValue": "The value of the asset at the end of its life.",
+        "usefulLife": "How many periods the asset lasts, such as 5 years.",
+        "monthsInFirstYear": "How many months the first year has. Without it, 12.",
+        "declineFactor": "How fast the value goes down. Without it, 2.",
+        "nominalRate": "The stated yearly rate, such as 6%.",
+        "effectiveRate": "The yearly rate with compound interest.",
+        "value": "A value, or a cell with one.",
+        "characterCode": "A number from 1 to 255, such as 10 for a line break.",
+        "fromUnit": "The unit of the number, in quotation marks, such as \"lbm\". Capital letters matter.",
+        "toUnit": "A unit of the same kind, in quotation marks, such as \"kg\". Capital letters matter.",
+        "base": "The base of the logarithm. Without it, 10.",
+        "percentile": "A number from 0 to 1, such as 0.9.",
+        "quartile": "0 is the lowest number, 1 the first quarter, 2 the middle, 3 the third quarter, and 4 the highest.",
+        "lowestNumber": "The smallest whole number to give.",
+        "highestNumber": "The largest whole number to give.",
+        "numberOfTimes": "How many times to repeat the text. 0 gives an empty text.",
+        "timeAsText": "A time in quotation marks, or a cell with a time in text.",
+        "periodsPerYear": "How many times a year the interest compounds, such as 12."
+      },
+      "functions": {
+        "SUM": {
+          "about": "Adds numbers. In a range, text and empty cells do not count.",
+          "example": "=SUM(D2:D20)",
+          "use": "Total cost"
+        },
+        "SUMIF": {
+          "about": "Adds the cells that match one condition.",
+          "example": "=SUMIF(B2:B20,\"Travel\",D2:D20)",
+          "use": "Total travel cost",
+          "argument": {
+            "range": "The cells to check against the condition.",
+            "sumRange": "The cells to add. Without it, the checked range is added."
+          }
+        },
+        "SUMIFS": {
+          "about": "Adds the cells that match every condition.",
+          "example": "=SUMIFS(D2:D20,B2:B20,\"Travel\",G2:G20,\"Paid\")",
+          "use": "Paid travel cost",
+          "argument": {
+            "sumRange": "The cells to add. It has the same size as each checked range.",
+            "range": "The cells to check against the next condition."
+          }
+        },
+        "SUBTOTAL": {
+          "about": "Calculates a total of the rows that a filter leaves in view.",
+          "example": "=SUBTOTAL(109,D2:D20)",
+          "use": "Total of the visible rows"
+        },
+        "AVERAGE": {
+          "about": "Gives the average of numbers. In a range, text and empty cells do not count.",
+          "example": "=AVERAGE(D2:D20)",
+          "use": "Average cost"
+        },
+        "AVERAGEIF": {
+          "about": "Gives the average of the cells that match one condition.",
+          "example": "=AVERAGEIF(B2:B20,\"Travel\",D2:D20)",
+          "use": "Average travel cost",
+          "argument": {
+            "range": "The cells to check against the condition."
+          }
+        },
+        "AVERAGEIFS": {
+          "about": "Gives the average of the cells that match every condition.",
+          "example": "=AVERAGEIFS(D2:D20,B2:B20,\"Travel\",G2:G20,\"Paid\")",
+          "use": "Average paid travel cost",
+          "argument": {
+            "range": "The cells to check against the next condition."
+          }
+        },
+        "ROUND": {
+          "about": "Rounds a number to a number of digits.",
+          "example": "=ROUND(D2*8.5%,2)",
+          "use": "Tax to the cent"
+        },
+        "ROUNDUP": {
+          "about": "Rounds a number away from zero.",
+          "example": "=ROUNDUP(D2/12,2)",
+          "use": "Monthly cost, rounded up"
+        },
+        "ROUNDDOWN": {
+          "about": "Rounds a number toward zero.",
+          "example": "=ROUNDDOWN(D2/12,2)",
+          "use": "Monthly cost, rounded down"
+        },
+        "IF": {
+          "about": "Gives one value when a test is true, and another when it is false.",
+          "example": "=IF(F2>1000,\"Review\",\"OK\")",
+          "use": "Flag a large cost"
+        },
+        "IFERROR": {
+          "about": "Gives a value, or your replacement when the value is an error.",
+          "example": "=IFERROR(D2/E2,0)",
+          "use": "Zero when E2 is empty",
+          "argument": {
+            "value": "The formula to try."
+          }
+        },
+        "COUNT": {
+          "about": "Counts the numbers. Dates count, and text does not.",
+          "example": "=COUNT(D2:D20)",
+          "use": "Costs entered"
+        },
+        "COUNTA": {
+          "about": "Counts the cells that are not empty.",
+          "example": "=COUNTA(C2:C20)",
+          "use": "Rows with a vendor"
+        },
+        "COUNTIF": {
+          "about": "Counts the cells that match one condition.",
+          "example": "=COUNTIF(G2:G20,\"Open\")",
+          "use": "Open invoices"
+        },
+        "COUNTIFS": {
+          "about": "Counts the rows that match every condition.",
+          "example": "=COUNTIFS(G2:G20,\"Open\",D2:D20,\">500\")",
+          "use": "Open invoices over 500"
+        },
+        "COUNTBLANK": {
+          "about": "Counts the empty cells in a range.",
+          "example": "=COUNTBLANK(G2:G20)",
+          "use": "Rows with no status"
+        },
+        "MIN": {
+          "about": "Gives the smallest number.",
+          "example": "=MIN(D2:D20)",
+          "use": "Lowest cost"
+        },
+        "MAX": {
+          "about": "Gives the largest number.",
+          "example": "=MAX(D2:D20)",
+          "use": "Highest cost"
+        },
+        "MEDIAN": {
+          "about": "Gives the middle number of a set.",
+          "example": "=MEDIAN(D2:D20)",
+          "use": "Middle cost"
+        },
+        "MODE": {
+          "about": "Gives the number that appears most often. With no repeated number, it gives #N/A.",
+          "example": "=MODE(B2:B20)",
+          "use": "Most common order quantity"
+        },
+        "QUARTILE": {
+          "about": "Gives the number at a quarter point of a sorted set.",
+          "example": "=QUARTILE(D2:D20,3)",
+          "use": "Start of the highest 25% of costs"
+        },
+        "PERCENTILE": {
+          "about": "Gives the number at a position in a sorted set, from 0 (lowest) to 1 (highest).",
+          "example": "=PERCENTILE(D2:D20,0.9)",
+          "use": "Start of the highest 10% of costs"
+        },
+        "STDEV": {
+          "about": "Estimates how far numbers spread from their average, from a sample. For a complete set, use STDEVP.",
+          "example": "=STDEV(D2:D20)",
+          "use": "Spread in a sample of invoices"
+        },
+        "STDEVP": {
+          "about": "Gives how far numbers spread from their average, for a complete set. For a sample, use STDEV.",
+          "example": "=STDEVP(C2:C13)",
+          "use": "Spread of 12 monthly totals"
+        },
+        "VAR": {
+          "about": "Estimates the variance (standard deviation squared) from a sample. For a complete set, use VARP.",
+          "example": "=VAR(D2:D20)",
+          "use": "Variance in a sample of invoices"
+        },
+        "VARP": {
+          "about": "Gives the variance (standard deviation squared) of a complete set. For a sample, use VAR.",
+          "example": "=VARP(C2:C13)",
+          "use": "Variance of 12 monthly totals"
+        },
+        "AND": {
+          "about": "Gives TRUE when every test is true.",
+          "example": "=AND(D2>0,G2=\"Paid\")",
+          "use": "Paid, with a cost"
+        },
+        "OR": {
+          "about": "Gives TRUE when at least one test is true.",
+          "example": "=OR(G2=\"Open\",G2=\"Late\")",
+          "use": "Not yet paid"
+        },
+        "NOT": {
+          "about": "Changes TRUE to FALSE, and FALSE to TRUE.",
+          "example": "=NOT(G2=\"Paid\")",
+          "use": "Every status but Paid"
+        },
+        "VLOOKUP": {
+          "about": "Finds a value in the first column of a table, and gives a value from the same row.",
+          "example": "=VLOOKUP(A2,Rates!A2:C50,3,FALSE)",
+          "use": "Pay rate of an employee",
+          "argument": {
+            "table": "The cells to search. The first column holds the values to find.",
+            "columnNumber": "Which column of the table to return. The first one is 1."
+          }
+        },
+        "HLOOKUP": {
+          "about": "Finds a value in the first row of a table, and gives a value from the same column.",
+          "example": "=HLOOKUP(\"Mar\",B1:M5,3,FALSE)",
+          "use": "March value from row 3",
+          "argument": {
+            "table": "The cells to search. The first row holds the values to find.",
+            "rowNumber": "Which row of the table to return. The first one is 1.",
+            "approximateMatch": "FALSE finds only the exact value. TRUE, or nothing, takes the nearest lower value and needs a sorted first row."
+          }
+        },
+        "INDEX": {
+          "about": "Gives the cell at a row and a column of a range.",
+          "example": "=INDEX(D2:D20,MATCH(\"Rent\",B2:B20,0))",
+          "use": "Cost of the first Rent row",
+          "argument": {
+            "range": "The cells to take the value from."
+          }
+        },
+        "MATCH": {
+          "about": "Gives the position of a value in a range.",
+          "example": "=MATCH(\"Rent\",B2:B20,0)",
+          "use": "Position of the first Rent row"
+        },
+        "CHOOSE": {
+          "about": "Gives one value from a list, by its position.",
+          "example": "=CHOOSE(MOD(A2,2)+1,\"Even\",\"Odd\")",
+          "use": "Even or odd invoice number",
+          "argument": {
+            "position": "Which value to return. The first one is 1.",
+            "value": "A value to choose from."
+          }
+        },
+        "DATE": {
+          "about": "Makes a date from a year, a month, and a day.",
+          "example": "=DATE(2025,3,31)",
+          "use": "March 31, 2025",
+          "argument": {
+            "day": "A number, usually from 1 to 31. A larger one goes into the next month."
+          }
+        },
+        "TODAY": {
+          "about": "Gives the current date. It changes when the workbook recalculates.",
+          "example": "=TODAY()",
+          "use": "Current date"
+        },
+        "NOW": {
+          "about": "Gives the current date and time. It changes when the workbook recalculates.",
+          "example": "=NOW()",
+          "use": "Current date and time"
+        },
+        "EDATE": {
+          "about": "Gives the date a number of months before or after a date.",
+          "example": "=EDATE(A2,3)",
+          "use": "Three months later"
+        },
+        "EOMONTH": {
+          "about": "Gives the last day of a month, before or after a date.",
+          "example": "=EOMONTH(A2,0)",
+          "use": "Month end of a date",
+          "argument": {
+            "numberOfMonths": "0 is the same month, 1 is the next one, and -1 is the one before."
+          }
+        },
+        "NETWORKDAYS": {
+          "about": "Counts the working days between two dates, with both dates. Saturday and Sunday do not count.",
+          "example": "=NETWORKDAYS(A2,B2,H2:H12)",
+          "use": "Working days in a pay period"
+        },
+        "WORKDAY": {
+          "about": "Gives the date a number of working days before or after a date.",
+          "example": "=WORKDAY(A2,10,H2:H12)",
+          "use": "Due in 10 working days"
+        },
+        "DATEDIF": {
+          "about": "Counts the days, months, or years between two dates.",
+          "example": "=DATEDIF(B2,TODAY(),\"Y\")",
+          "use": "Full years of service",
+          "argument": {
+            "endDate": "The last date. It comes after the start date."
+          }
+        },
+        "YEARFRAC": {
+          "about": "Gives the part of a year between two dates.",
+          "example": "=YEARFRAC(A2,B2,1)",
+          "use": "Share of a year worked"
+        },
+        "DAYS360": {
+          "about": "Counts the days between two dates in a year of 12 months with 30 days.",
+          "example": "=DAYS360(A2,B2)",
+          "use": "Days of loan interest"
+        },
+        "WEEKDAY": {
+          "about": "Gives the day of the week as a number.",
+          "example": "=WEEKDAY(A2,2)",
+          "use": "1 for Monday, 7 for Sunday",
+          "argument": {
+            "weekStartCode": "1, or nothing, counts from Sunday as 1. 2 counts from Monday as 1."
+          }
+        },
+        "WEEKNUM": {
+          "about": "Gives the number of the week in the year.",
+          "example": "=WEEKNUM(A2,2)",
+          "use": "Week of a timesheet",
+          "argument": {
+            "weekStartCode": "1, or nothing, starts the week on Sunday. 2 starts it on Monday."
+          }
+        },
+        "DATEVALUE": {
+          "about": "Changes a date in text to a date number.",
+          "example": "=DATEVALUE(\"2025-03-31\")",
+          "use": "Text date as a number"
+        },
+        "YEAR": {
+          "about": "Gives the year of a date.",
+          "example": "=YEAR(A2)",
+          "use": "Year of an invoice"
+        },
+        "MONTH": {
+          "about": "Gives the month of a date, from 1 to 12.",
+          "example": "=MONTH(A2)",
+          "use": "Month of an invoice"
+        },
+        "DAY": {
+          "about": "Gives the day of the month, from 1 to 31.",
+          "example": "=DAY(A2)",
+          "use": "Day of an invoice"
+        },
+        "TIME": {
+          "about": "Makes a time from hours, minutes, and seconds.",
+          "example": "=TIME(8,30,0)",
+          "use": "Shift start at 8:30"
+        },
+        "TIMEVALUE": {
+          "about": "Changes a time in text to a time number, which is a part of a day.",
+          "example": "=TIMEVALUE(\"18:00\")",
+          "use": "Gives 0.75, three quarters of a day"
+        },
+        "HOUR": {
+          "about": "Gives the hour of a time, from 0 to 23.",
+          "example": "=HOUR(B2)",
+          "use": "Hour of a clock-in"
+        },
+        "MINUTE": {
+          "about": "Gives the minute of a time, from 0 to 59.",
+          "example": "=MINUTE(B2)",
+          "use": "Minute of a clock-in"
+        },
+        "SECOND": {
+          "about": "Gives the second of a time, from 0 to 59.",
+          "example": "=SECOND(B2)",
+          "use": "Second of a clock-in"
+        },
+        "TEXT": {
+          "about": "Shows a number or a date as text in a format.",
+          "example": "=TEXT(A2,\"yyyy-mm\")",
+          "use": "Month label such as 2025-03",
+          "argument": {
+            "value": "The number or the date to show."
+          }
+        },
+        "SUMPRODUCT": {
+          "about": "Multiplies ranges cell by cell, and adds the results.",
+          "example": "=SUMPRODUCT(B2:B20,C2:C20)",
+          "use": "Hours times rate, added up",
+          "argument": {
+            "range": "A range to multiply. Every range has the same size."
+          }
+        },
+        "PRODUCT": {
+          "about": "Multiplies numbers.",
+          "example": "=PRODUCT(B2,C2,1.5)",
+          "use": "Hours × rate × overtime"
+        },
+        "QUOTIENT": {
+          "about": "Divides, and keeps only the whole part.",
+          "example": "=QUOTIENT(B2,12)",
+          "use": "Full dozens in stock",
+          "argument": {
+            "number": "The number to divide."
+          }
+        },
+        "MOD": {
+          "about": "Gives the remainder of a division.",
+          "example": "=MOD(B2,12)",
+          "use": "Units left after full dozens",
+          "argument": {
+            "number": "The number to divide."
+          }
+        },
+        "POWER": {
+          "about": "Raises a number to a power.",
+          "example": "=POWER(1+5%,3)",
+          "use": "Growth of 5% over 3 years"
+        },
+        "SQRT": {
+          "about": "Gives the positive square root of a number.",
+          "example": "=SQRT(2*B2*C2/D2)",
+          "use": "Order size with the lowest total cost",
+          "argument": {
+            "number": "A number that is 0 or more, or a cell with one."
+          }
+        },
+        "SUMSQ": {
+          "about": "Squares each number, and adds the results.",
+          "example": "=SUMSQ(E2:E20)",
+          "use": "Squared stock count errors, added up"
+        },
+        "EXP": {
+          "about": "Raises e, about 2.718, to a power.",
+          "example": "=D2*EXP(5%*3)",
+          "use": "Value after 3 years of continuous 5% growth",
+          "argument": {
+            "power": "The power to raise e to. 0 gives 1, and 1 gives e."
+          }
+        },
+        "LN": {
+          "about": "Gives the natural logarithm of a number: the power of e that gives the number.",
+          "example": "=LN(D3/D2)",
+          "use": "Continuous growth rate from D2 to D3",
+          "argument": {
+            "number": "A number greater than 0, or a cell with one."
+          }
+        },
+        "LOG": {
+          "about": "Gives the logarithm of a number: the power of the base that gives the number.",
+          "example": "=LOG(2,1+5%)",
+          "use": "Years to double at 5% a year",
+          "argument": {
+            "number": "A number greater than 0, or a cell with one.",
+            "base": "The base of the logarithm, greater than 0 and not 1. Without it, 10."
+          }
+        },
+        "LOG10": {
+          "about": "Gives the base-10 logarithm of a number: the power of 10 that gives the number.",
+          "example": "=LOG10(D2)",
+          "use": "Gives 3 when D2 is 1000",
+          "argument": {
+            "number": "A number greater than 0, or a cell with one."
+          }
+        },
+        "PI": {
+          "about": "Gives the number π, about 3.14159.",
+          "example": "=PI()*(B2/2)^2*C2",
+          "use": "Volume of a round tank"
+        },
+        "ABS": {
+          "about": "Gives a number without its sign.",
+          "example": "=ABS(D2-E2)",
+          "use": "Size of a difference"
+        },
+        "SIGN": {
+          "about": "Gives 1 for a positive number, 0 for zero, and -1 for a negative number.",
+          "example": "=SIGN(B2-C2)",
+          "use": "Gives -1 when stock is below the minimum"
+        },
+        "INT": {
+          "about": "Rounds down to a whole number.",
+          "example": "=INT(B2/8)",
+          "use": "Full shifts in the hours"
+        },
+        "TRUNC": {
+          "about": "Cuts off the decimals of a number.",
+          "example": "=TRUNC(D2,2)",
+          "use": "Amount cut at the cent",
+          "argument": {
+            "digits": "How many decimals to keep. Without it, none."
+          }
+        },
+        "CEILING": {
+          "about": "Rounds away from zero to a multiple.",
+          "example": "=CEILING(B2,0.25)",
+          "use": "Hours up to a quarter"
+        },
+        "FLOOR": {
+          "about": "Rounds toward zero to a multiple.",
+          "example": "=FLOOR(B2,0.25)",
+          "use": "Hours down to a quarter"
+        },
+        "MROUND": {
+          "about": "Rounds to the nearest multiple.",
+          "example": "=MROUND(D2,0.05)",
+          "use": "Price to the nearest 0.05"
+        },
+        "EVEN": {
+          "about": "Rounds away from zero to an even whole number.",
+          "example": "=EVEN(B2)",
+          "use": "Quantity to order in pairs"
+        },
+        "ODD": {
+          "about": "Rounds away from zero to an odd whole number.",
+          "example": "=ODD(B2)",
+          "use": "Sample size with one middle item"
+        },
+        "CONVERT": {
+          "about": "Changes a number from one unit of measure to another.",
+          "example": "=CONVERT(B2,\"lbm\",\"kg\")",
+          "use": "Stock weight from pounds to kilograms"
+        },
+        "RAND": {
+          "about": "Gives a random number from 0 to less than 1. It changes when the workbook recalculates.",
+          "example": "=RAND()",
+          "use": "Sort key for a random stock check"
+        },
+        "RANDBETWEEN": {
+          "about": "Gives a random whole number between two limits. It changes when the workbook recalculates.",
+          "example": "=INDEX(C2:C20,RANDBETWEEN(1,19))",
+          "use": "Random item to count"
+        },
+        "LARGE": {
+          "about": "Gives the largest number at a position, such as the second largest.",
+          "example": "=LARGE(D2:D20,2)",
+          "use": "Second highest cost",
+          "argument": {
+            "position": "1 is the largest number, 2 is the second largest."
+          }
+        },
+        "SMALL": {
+          "about": "Gives the smallest number at a position, such as the second smallest.",
+          "example": "=SMALL(D2:D20,2)",
+          "use": "Second lowest cost",
+          "argument": {
+            "position": "1 is the smallest number, 2 is the second smallest."
+          }
+        },
+        "RANK": {
+          "about": "Gives the place of a number in a list.",
+          "example": "=RANK(D2,D2:D20)",
+          "use": "1 for the highest cost",
+          "argument": {
+            "number": "The number to find the place of.",
+            "range": "The list of numbers.",
+            "order": "0, or nothing, ranks the largest first. Another number ranks the smallest first."
+          }
+        },
+        "PMT": {
+          "about": "Gives the payment for each period of a loan with a fixed rate.",
+          "example": "=PMT(6%/12,36,20000)",
+          "use": "Monthly payment, as a negative number"
+        },
+        "PV": {
+          "about": "Gives the value today of equal future payments.",
+          "example": "=PV(5%/12,60,-300)",
+          "use": "Loan that 300 a month repays"
+        },
+        "FV": {
+          "about": "Gives the future value of equal payments at a fixed rate.",
+          "example": "=FV(4%/12,120,-200)",
+          "use": "Savings after 10 years"
+        },
+        "NPV": {
+          "about": "Gives the value today of cash flows at the end of each period.",
+          "example": "=NPV(8%,C3:C7)+C2",
+          "use": "Project value, with cost in C2",
+          "argument": {
+            "ratePerPeriod": "The discount rate for one period, such as 8%."
+          }
+        },
+        "IRR": {
+          "about": "Gives the rate of return of regular cash flows.",
+          "example": "=IRR(C2:C7)",
+          "use": "Return of a project",
+          "argument": {
+            "cashFlows": "The amounts in time order, with at least one paid (negative) and one received (positive)."
+          }
+        },
+        "IPMT": {
+          "about": "Gives the interest part of one loan payment.",
+          "example": "=IPMT(6%/12,1,36,20000)",
+          "use": "Interest in the first month"
+        },
+        "PPMT": {
+          "about": "Gives the part of one loan payment that repays the loan.",
+          "example": "=PPMT(6%/12,1,36,20000)",
+          "use": "Principal in the first month"
+        },
+        "NPER": {
+          "about": "Gives the number of payments that a loan or a savings goal needs.",
+          "example": "=NPER(6%/12,-500,20000)",
+          "use": "Months to repay at 500"
+        },
+        "RATE": {
+          "about": "Gives the interest rate for each period.",
+          "example": "=RATE(36,-600,20000)*12",
+          "use": "Yearly rate of a loan"
+        },
+        "XNPV": {
+          "about": "Gives the value today of cash flows on given dates.",
+          "example": "=XNPV(8%,C2:C7,A2:A7)",
+          "use": "Value of dated payments"
+        },
+        "XIRR": {
+          "about": "Gives the yearly rate of return of cash flows on given dates.",
+          "example": "=XIRR(C2:C7,A2:A7)",
+          "use": "Yearly return, by date",
+          "argument": {
+            "cashFlows": "The amounts, with at least one paid (negative) and one received (positive)."
+          }
+        },
+        "MIRR": {
+          "about": "Gives a rate of return with separate rates to borrow and to reinvest.",
+          "example": "=MIRR(C2:C7,8%,5%)",
+          "use": "Return with two rates",
+          "argument": {
+            "cashFlows": "The amounts in time order, with at least one paid (negative) and one received (positive)."
+          }
+        },
+        "SLN": {
+          "about": "Gives equal depreciation for each period.",
+          "example": "=SLN(12000,2000,5)",
+          "use": "Yearly depreciation"
+        },
+        "SYD": {
+          "about": "Gives depreciation that is higher in the first years, from the sum of the years.",
+          "example": "=SYD(12000,2000,5,1)",
+          "use": "Depreciation in year 1"
+        },
+        "DB": {
+          "about": "Gives depreciation at a fixed rate of the remaining value.",
+          "example": "=DB(12000,2000,5,1)",
+          "use": "Depreciation in year 1"
+        },
+        "DDB": {
+          "about": "Gives depreciation at double the equal rate, or at another factor.",
+          "example": "=DDB(12000,2000,5,1)",
+          "use": "Depreciation in year 1"
+        },
+        "EFFECT": {
+          "about": "Gives the yearly rate that includes compound interest.",
+          "example": "=EFFECT(6%,12)",
+          "use": "Yearly rate of 6%, paid monthly"
+        },
+        "NOMINAL": {
+          "about": "Gives the stated yearly rate of an effective rate.",
+          "example": "=NOMINAL(6.17%,12)",
+          "use": "Stated rate, paid monthly"
+        },
+        "LEFT": {
+          "about": "Gives the first characters of a text.",
+          "example": "=LEFT(C2,3)",
+          "use": "First 3 letters of a code"
+        },
+        "RIGHT": {
+          "about": "Gives the last characters of a text.",
+          "example": "=RIGHT(C2,4)",
+          "use": "Last 4 digits of an account"
+        },
+        "MID": {
+          "about": "Gives characters from the middle of a text.",
+          "example": "=MID(C2,5,3)",
+          "use": "3 characters from the fifth"
+        },
+        "LEN": {
+          "about": "Counts the characters of a text, with spaces.",
+          "example": "=LEN(C2)",
+          "use": "Length of a code"
+        },
+        "TRIM": {
+          "about": "Removes extra spaces from a text.",
+          "example": "=TRIM(C2)",
+          "use": "Clean vendor name"
+        },
+        "CONCATENATE": {
+          "about": "Joins texts into one.",
+          "example": "=CONCATENATE(A2,\" \",B2)",
+          "use": "First and last name"
+        },
+        "SUBSTITUTE": {
+          "about": "Replaces a text with another, wherever it appears.",
+          "example": "=SUBSTITUTE(C2,\"-\",\"\")",
+          "use": "Account without dashes"
+        },
+        "REPLACE": {
+          "about": "Replaces characters at a position of a text.",
+          "example": "=REPLACE(C2,1,4,\"****\")",
+          "use": "Hide the first 4 digits"
+        },
+        "FIND": {
+          "about": "Gives the position of a text in another. Capital letters matter.",
+          "example": "=FIND(\"-\",C2)",
+          "use": "Position of the dash"
+        },
+        "SEARCH": {
+          "about": "Gives the position of a text in another. Capital letters do not matter.",
+          "example": "=SEARCH(\"ltd\",C2)",
+          "use": "Position of ltd in a name",
+          "argument": {
+            "textToFind": "The text to look for. ? is one character, and * is any text."
+          }
+        },
+        "UPPER": {
+          "about": "Changes a text to capital letters.",
+          "example": "=UPPER(C2)",
+          "use": "Code in capitals"
+        },
+        "LOWER": {
+          "about": "Changes a text to small letters.",
+          "example": "=LOWER(C2)",
+          "use": "Address in small letters"
+        },
+        "PROPER": {
+          "about": "Gives each word a capital first letter.",
+          "example": "=PROPER(C2)",
+          "use": "Name with capitals"
+        },
+        "VALUE": {
+          "about": "Changes a number in text to a number.",
+          "example": "=VALUE(\"1250.50\")",
+          "use": "Text amount as a number",
+          "argument": {
+            "text": "The text to change, in quotation marks, or a cell."
+          }
+        },
+        "FIXED": {
+          "about": "Rounds a number, and shows it as text.",
+          "example": "=FIXED(D2,2)",
+          "use": "Amount as text",
+          "argument": {
+            "decimalPlaces": "How many decimals to show. Without it, 2."
+          }
+        },
+        "EXACT": {
+          "about": "Gives TRUE when two texts are the same, with the same capital letters.",
+          "example": "=EXACT(C2,H2)",
+          "use": "Compare two codes"
+        },
+        "REPT": {
+          "about": "Repeats a text a number of times.",
+          "example": "=REPT(\"0\",8-LEN(C2))&C2",
+          "use": "Item code with zeros, 8 characters long",
+          "argument": {
+            "text": "The text to repeat, in quotation marks, or a cell."
+          }
+        },
+        "CLEAN": {
+          "about": "Removes characters that do not print, such as line breaks.",
+          "example": "=CLEAN(C2)",
+          "use": "Imported item name on one line"
+        },
+        "CHAR": {
+          "about": "Gives the character that has a number code.",
+          "example": "=A2&CHAR(10)&B2",
+          "use": "Two texts with a line break between them"
+        },
+        "CODE": {
+          "about": "Gives the number code of the first character of a text.",
+          "example": "=CODE(RIGHT(C2,1))",
+          "use": "Gives 10 when C2 ends with a line break",
+          "argument": {
+            "text": "Text in quotation marks, or a cell with text. It cannot be empty."
+          }
+        },
+        "ISBLANK": {
+          "about": "Gives TRUE when a cell is empty.",
+          "example": "=IF(ISBLANK(G2),\"Missing\",G2)",
+          "use": "Mark a missing status",
+          "argument": {
+            "value": "The cell to test."
+          }
+        },
+        "ISNUMBER": {
+          "about": "Gives TRUE when a value is a number.",
+          "example": "=ISNUMBER(D2)",
+          "use": "Check an amount",
+          "argument": {
+            "value": "The cell or the value to test."
+          }
+        },
+        "ISTEXT": {
+          "about": "Gives TRUE when a value is text.",
+          "example": "=ISTEXT(D2)",
+          "use": "Find an amount kept as text",
+          "argument": {
+            "value": "The cell or the value to test."
+          }
+        },
+        "ISERROR": {
+          "about": "Gives TRUE when a value is an error.",
+          "example": "=ISERROR(F2)",
+          "use": "Check a result",
+          "argument": {
+            "value": "The cell or the formula to test."
+          }
+        },
+        "ISNA": {
+          "about": "Gives TRUE when a value is the #N/A error.",
+          "example": "=ISNA(MATCH(C2,H2:H20,0))",
+          "use": "Vendor that is not listed",
+          "argument": {
+            "value": "The cell or the formula to test."
+          }
+        },
+        "ISERR": {
+          "about": "Gives TRUE when a value is an error other than #N/A.",
+          "example": "=ISERR(D2/B2)",
+          "use": "Find a unit cost with no quantity",
+          "argument": {
+            "value": "The cell or the formula to test."
+          }
+        },
+        "NA": {
+          "about": "Gives the #N/A error, which marks a value that is not available.",
+          "example": "=IF(D2=\"\",NA(),D2)",
+          "use": "Mark a missing amount"
+        },
+        "OFFSET": {
+          "about": "Gives a range that is a number of rows and columns from a cell.",
+          "example": "=SUM(OFFSET(D1,1,0,12,1))",
+          "use": "First 12 rows under D1"
+        },
+        "INDIRECT": {
+          "about": "Uses a text as a cell reference.",
+          "example": "=INDIRECT(\"D\"&H1)",
+          "use": "Column D, row from H1"
+        },
+        "ROW": {
+          "about": "Gives the row number of a cell.",
+          "example": "=ROW(A5)",
+          "use": "Gives 5",
+          "argument": {
+            "cellOrRange": "The cell. Without it, the cell of the formula."
+          }
+        },
+        "ROWS": {
+          "about": "Counts the rows of a range.",
+          "example": "=ROWS(D2:D20)",
+          "use": "Gives 19"
+        },
+        "COLUMN": {
+          "about": "Gives the column number of a cell.",
+          "example": "=COLUMN(D1)",
+          "use": "Gives 4",
+          "argument": {
+            "cellOrRange": "The cell. Without it, the cell of the formula."
+          }
+        },
+        "COLUMNS": {
+          "about": "Counts the columns of a range.",
+          "example": "=COLUMNS(B1:M1)",
+          "use": "Gives 12"
+        },
+        "TRANSPOSE": {
+          "about": "Changes rows to columns, and columns to rows. It needs an array formula.",
+          "example": "=TRANSPOSE(B1:M1)",
+          "use": "Month names from a row to a column",
+          "argument": {
+            "range": "The cells to turn. The array formula has one row for each column of this range."
+          }
+        }
+      }
+    },
     "contentHint": "Type a value, or a formula that starts with =. Press Enter to apply, Alt+Enter for a new line, or Escape to cancel.",
-    "arrowsHint": "In a formula, F2 changes whether the arrow keys pick cells or move in the text. Select a reference and press F2 to replace it with an arrow key.",
+    "arrowsHint": "In a formula, F2 changes whether the arrow keys pick cells or move in the text. Select a reference and press F2 to replace it with an arrow key. Use Alt+Page Down or Alt+Page Up to pick cells on another worksheet.",
     "arrows": {
       "pick": "Arrow keys pick cells.",
       "caret": "Arrow keys move in the text.",
@@ -203,7 +1136,33 @@
       "caret": "Arrows: in text",
       "commit": "Arrows: finish"
     },
+    "closing": {
+      "label": "Formula correction",
+      "add": "{count, plural, one {Add the closing parenthesis} other {Add # closing parentheses}}",
+      "quote": "Put the condition in double quotes",
+      "hide": "Hide this suggestion",
+      "offered": "{action}: press {keys}. To hide this suggestion, press Escape.",
+      "added": "Added. Press Enter to apply the formula."
+    },
+    "repeatsHint": "Control+E does the same as F2. With a reference selected, Shift+F2 or Control+Shift+E changes all matching references in the formula together.",
+    "repeats": {
+      "active": "{count} matches change together.",
+      "activeShort": "{count} matches",
+      "stop": "Esc: stop",
+      "started": "{count} matching references change together. Escape stops this.",
+      "stopped": "Matching references do not change together now",
+      "written": "{reference} in {count} places",
+      "choose": "Select one whole reference first",
+      "chooseShort": "Select reference",
+      "none": "No other matching reference",
+      "noneShort": "No other match",
+      "many": "More than {max} matches: none selected",
+      "manyShort": "Too many matches"
+    },
     "lines": "{count, plural, other {# lines}}",
+    "height": "Formula bar height",
+    "heightHint": "Drag to show more or fewer lines. In the formula bar, Ctrl+Down shows more lines and Ctrl+Up shows one.",
+    "heightLines": "{count, plural, one {# line} other {# lines}}",
     "shortened": "This field shows only the start of the text.",
     "shortenedEdit": "Press F2 in the grid to edit the cell. The edit applies only when the text is not too long for one cell."
   },
@@ -319,6 +1278,16 @@
       "many": "{count, plural, one {# value} other {# values}} replaced formulas in calculated columns, starting at {cell} in the column {column}. These cells no longer update when other cells change.",
       "undo": "{count, plural, one {Undo restores the formula.} other {Undo restores the formulas.}}",
       "short": "{count, plural, one {A value replaced a formula.} other {# values replaced formulas.}}"
+    },
+    "formulaCaution": {
+      "self": "The formula in {cell} refers to its own cell. Check the reference if you did not intend this.",
+      "selfBrief": "The formula in {cell} refers to itself.",
+      "text": "The formula in {cell} uses {name}, which is not a name in this workbook. Put text in double quotes, like \"{name}\".",
+      "multiply": "The formula in {cell} uses {name}, which is not a name in this workbook. To multiply, use an asterisk, like {product}.",
+      "join": "The formula in {cell} uses {name}, which is not a name in this workbook. To add text after a value, use & and double quotes, like &\" {name}\".",
+      "name": "The formula in {cell} uses {name}, which is not a name in this workbook. Check the spelling, or use a cell reference. Put text in double quotes, like \"{name}\".",
+      "more": "{count, plural, one {# other word in the formula is not a name} other {# other words in the formula are not names}} in this workbook.",
+      "short": "{cell}: {name} is not a name in this workbook."
     },
     "textEntry": {
       "number": "{ref} holds text, not a number, so totals can leave it out. Enter a number like {example}, or start with an apostrophe to keep text.",
@@ -466,6 +1435,8 @@
       "too-many-ranges": "The selection did not change: a selection holds at most {limit} ranges. Select fewer ranges, then try again.",
       "merged-range": "The cells were not copied or pasted: the range meets a merged range. Select a range with no merged cells, then try again.",
       "paste-html": "The paste was not applied: the clipboard holds only formatted content. Copy the content as plain text, then paste again.",
+      "paste-formula-fill": "The paste was not applied: formula text from outside the workbook cannot adjust its references for each selected cell. Paste it in one cell, then copy that cell and paste it over the range.",
+      "paste-fill-too-long": "The paste was not applied: the copied formula is too long for this many cells. Select fewer cells, then paste again.",
       "clipboard-read": "The paste was not applied: the browser did not let the page read the clipboard. Press Control or Command and V in the grid.",
       "clipboard-write": "Nothing was copied: the browser did not let the page write the clipboard. Press Control or Command and C.",
       "copy-too-large": "The range was not copied: it has too many cells. Copy at most {limit} cells, such as one whole row.",
@@ -485,7 +1456,7 @@
       "composing": "The command was not applied: finish the text that the input method composes first.",
       "edit-pending": "The command was not applied: a cell edit is still open. Press Enter to finish it or Escape to cancel it, then try again.",
       "edit-dropped": "The open cell edit was dropped: its text was not stored.",
-      "formula-reference": "The formula was not changed: this press cannot add a reference here. Put the caret where a value is missing, such as after a comma or an operator. Then press a cell with no modifier key.",
+      "formula-reference": "The formula did not change. Select a complete reference or one end of a range. You can also put the caret after a comma or an operator. Then click a cell without a modifier key.",
       "unfinished-name": "The formula was not applied: {subject} is not a complete function or a defined name. Finish the function name and type an opening parenthesis, or use a defined name.",
       "loading": "The command was not applied: a workbook is loading.",
       "go-to-reference": "Nothing was selected: type a cell, a range, whole columns or rows, or a defined name, such as B2, B2:C5, C:E, or Sheet2!A1.",
@@ -610,6 +1581,7 @@
       "character": "The formula was not applied: it has {character} outside quoted text. Remove it, or put the text in double quotes.",
       "replaceCharacter": "The formula was not applied: it has {character} outside quoted text. Use {replacement} instead.",
       "hiddenCharacter": "The formula was not applied: character {position} is a special space or a hidden character. Delete it, then try again.",
+      "criterion": "The formula was not applied. Put the condition in double quotes, such as \">0\" or \">\"&B2.",
       "functionName": "The formula was not applied: the editor cannot write a call to {subject}. Did you mean {suggestion}?",
       "argument": "{function} needs “{argument}”. Use {signature}.",
       "argumentAndParenthesis": "{function} needs “{argument}”. Use {signature}. Then add each missing closing parenthesis.",
@@ -621,6 +1593,7 @@
       "saveCharacter": "The workbook was not saved: the formula has {character} outside quoted text. Remove it, or put the text in double quotes.",
       "saveReplaceCharacter": "The workbook was not saved: the formula has {character} outside quoted text. Use {replacement} instead.",
       "saveHiddenCharacter": "The workbook was not saved: character {position} of the formula is a special space or a hidden character. Delete it, then save again.",
+      "saveCriterion": "The workbook was not saved. Put the condition in the formula in double quotes, such as \">0\" or \">\"&B2.",
       "saveFunctionName": "The workbook was not saved: the editor cannot write a call to {subject}. Did you mean {suggestion}?",
       "saveArgument": "The workbook was not saved. {function} needs “{argument}”. Use {signature}.",
       "saveArgumentAndParenthesis": "The workbook was not saved. {function} needs “{argument}”. Use {signature}. Then add each missing closing parenthesis."

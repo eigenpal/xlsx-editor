@@ -26,6 +26,9 @@
 // place that the user just typed up to, such as after a new operator, and at a pick. A place that a
 // deletion or a paste left keeps the caret. A key with Alt never picks.
 //
+// Control+E does what F2 does in an open formula, for a keyboard whose function keys have another use
+// (`formulaKeyOf`). A pick of repeated references writes each of them (`formula-repeats.ts`).
+//
 // The standard does not say how an editor takes a reference from the keyboard: the test
 // `__tests__/formula-arrows.test.ts` holds these rules. The state belongs to one editor. Nothing
 // here has a listener, writes a draft, or evaluates a formula.
@@ -49,11 +52,11 @@ import {
 } from './formula-draft-history.ts';
 import {
   formulaReferences,
-  pointDraft,
   pointFormula,
   selectedCellAt,
   waitsForReference,
 } from './formula-point.ts';
+import { pointDraft } from './formula-repeats.ts';
 import { coverMerges, rangeOf, sameCell, selectCell, step, type Merges } from './selection.ts';
 import { dataEdge, hiddenLinesOf, sheetFacts } from './sheet-facts.ts';
 
@@ -134,7 +137,7 @@ export function markedPick(
   );
   const which = written && endOf(written);
   const colon = start + text.slice(start, end).lastIndexOf(':');
-  const now = { ...live, text, caret: end };
+  const now = { ...live, text, caret: end, also: next.also };
   // With a space beside the `:`, F4 changes one end, and `next` spans that end alone.
   if (base.from) return { ...now, base: { ...next, from: base.from } };
   if (!which || colon < start) return { ...now, base: next };
@@ -263,6 +266,12 @@ export class FormulaArrows {
     if (this.#places.length > MAX_PICK_STEPS) this.#places.shift();
   }
 
+  /** The user chose `draft` for the next pick: the first key picks there in each field. */
+  choose(draft: Draft): void {
+    this.#at = draft;
+    this.allow(draft);
+  }
+
   /** Follow the open edit and its text: a choice of the user ends with its edit. */
   follow(edit: object | null, text: string): void {
     // The first character in a formula bar field comes before its edit opens.
@@ -331,6 +340,7 @@ export class FormulaArrows {
     const facts = [
       ...[field, draft.text, draft.start, draft.end, live, held, stops, stored, this.#edit],
       ...[mode.picks, mode.at, mode.places, mode.places.length, mode.places.at(-1)],
+      draft.also,
       ...[target?.revision, target?.sheet, target?.selection, field.hasAttribute('data-offscreen')],
     ];
     // One key asks more than once: at its input, at the change of the caret, and at the paint.
@@ -482,7 +492,10 @@ export class FormulaArrows {
     const at = grows ? to : anchor;
     return {
       next,
-      live: { text, caret, base, anchor, focus: at, sheet: target.entry.partName },
+      live: {
+        ...{ text, caret, base, anchor, focus: at, sheet: target.entry.partName },
+        also: next.also,
+      },
       cell: at,
     };
   }

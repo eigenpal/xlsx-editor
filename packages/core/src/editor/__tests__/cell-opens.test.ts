@@ -19,6 +19,7 @@ import {
 } from '../../store/index.ts';
 import { CellEditing, type EditingHost, type EditTarget } from '../cell-editing.ts';
 import type { EditRefusal } from '../cell-input.ts';
+import { FormulaCautions } from '../formula-caution.ts';
 import { selectCell } from '../selection.ts';
 
 const OTHER =
@@ -58,6 +59,7 @@ function targetOf(sheet: FixtureSheet, ref: string): EditTarget {
   const store = new WorkbookDocumentStore(pkg);
   const selection = selectCell(0, cell, []);
   return {
+    cautions: new FormulaCautions(),
     store,
     pkg,
     index,

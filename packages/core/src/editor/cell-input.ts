@@ -182,6 +182,8 @@ export const EDIT_REFUSAL_CODES = [
   'too-many-ranges',
   'merged-range',
   'paste-html',
+  'paste-formula-fill',
+  'paste-fill-too-long',
   'clipboard-read',
   'clipboard-write',
   'copy-too-large',
@@ -240,15 +242,17 @@ export type EditRefusalCode = (typeof EDIT_REFUSAL_CODES)[number];
 export interface EditRefusal {
   readonly code: EditRefusalCode;
   /**
-   * A delimiter to check in a refused formula, or `comma-separator` when a semicolon stands where a
-   * comma separates arguments. The editor leaves the text for the user to correct.
+   * A delimiter to check in a refused formula. `comma-separator`: a semicolon is in the place of a
+   * comma between arguments. `quote-criterion`, with the code `formula-syntax`: a criterion such as
+   * `>0` has no double quotes. The editor leaves the text for the user to correct.
    */
   readonly formulaCorrection?:
     | 'close-parenthesis'
     | 'close-parentheses'
     | 'extra-parenthesis'
     | 'close-string'
-    | 'comma-separator';
+    | 'comma-separator'
+    | 'quote-criterion';
   /**
    * The first character of an `unreadable-formula` refusal that can only be in quoted text, such as
    * `×` in `=D5×E5`. `position` counts the characters of the draft from 1, with its `=`. `character`
@@ -262,7 +266,7 @@ export interface EditRefusal {
   };
   /**
    * The predefined function that an `unsupported-function` refusal of a cell edit suggests, such as
-   * `SUM` for `SUMM`. Absent when no single name fits. The editor never writes it to the draft.
+   * `SUM` for `SUMM` or `TOTAL`. Absent when no single name fits. The editor never writes it to the draft.
    */
   readonly suggestedFunction?: string;
   /**
@@ -728,13 +732,9 @@ export function refusalText(
   const { missingArgument: missing } = refusal;
   if (missing && ofEntry && (code === 'formula-syntax' || code === 'unreadable-formula')) {
     const names = missingArgumentLabels(missing, t);
-    if (code === 'formula-syntax')
-      return command === 'save'
-        ? t('editing.formulaCorrection.saveArgument', names)
-        : t('editing.formulaCorrection.argument', names);
-    return command === 'save'
-      ? t('editing.formulaCorrection.saveArgumentAndParenthesis', names)
-      : t('editing.formulaCorrection.argumentAndParenthesis', names);
+    const key = command === 'save' ? 'saveArgument' : 'argument';
+    if (code === 'formula-syntax') return t(`editing.formulaCorrection.${key}`, names);
+    return t(`editing.formulaCorrection.${key}AndParenthesis`, names);
   }
   const { formulaCharacter: wrong } = refusal;
   if (wrong && ofEntry && code === 'unreadable-formula') {
@@ -751,6 +751,8 @@ export function refusalText(
       ? t('editing.formulaCorrection.saveReplaceCharacter', { character, replacement })
       : t('editing.formulaCorrection.replaceCharacter', { character, replacement });
   }
+  if (code === 'formula-syntax' && ofEntry && refusal.formulaCorrection === 'quote-criterion')
+    return t(`editing.formulaCorrection.${command === 'save' ? 'saveCriterion' : 'criterion'}`);
   if (code === 'unreadable-formula' && ofEntry) {
     if (refusal.formulaCorrection === 'close-parenthesis')
       return command === 'save'

@@ -59,14 +59,14 @@ const notices = (container: HTMLElement) =>
 /** The text of the pivot table notice after the next render. */
 async function pivotText(container: HTMLElement): Promise<string> {
   await nextTick();
-  return notices(container)[4]!.full;
+  return notices(container)[5]!.full;
 }
 
 describe('the pivot table notice of the Vue adapter', () => {
   test('the report sheet shows stored output; a source edit shows stale output; undo restores it', async () => {
     const { view, viewer } = await open(buildPivotWorkbook());
     // The source sheet shows the notice mounted with no text, so a later text is announced.
-    expect(notices(view.container)[4]).toEqual({ role: 'status', full: '' });
+    expect(notices(view.container)[5]).toEqual({ role: 'status', full: '' });
     viewer.setActiveSheet(1);
     expect(await pivotText(view.container)).toBe(STORED);
     viewer.setActiveSheet(0);

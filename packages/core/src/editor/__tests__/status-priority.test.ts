@@ -34,6 +34,7 @@ describe('every set of messages', () => {
   const NOTICES: readonly (readonly [Id, Partial<Slice>])[] = [
     ['pasteBelowTable', { pasteBelowTable: { table: 'Items', range: 'A1:D5', count: 1 } }],
     ['formulaReplaced', { replacedCount: 1, replacedRef: 'D3', replacedColumn: 'Total' }],
+    ['formulaCaution', { formulaCaution: { ref: 'D8', name: 'Kitchen', kind: 'text', others: 0 } }],
     [
       'textEntry',
       { textEntry: { ref: 'C3', kind: 'number', others: 0, atLeast: false, again: false } },
@@ -50,7 +51,13 @@ describe('every set of messages', () => {
   ];
   const base: Slice = { ...statusSlice(EMPTY_SNAPSHOT), status: 'ready' };
   /** The place of the connection notice in the order that decides which message is full. */
-  const FIRST: readonly Id[] = ['pasteBelowTable', 'formulaReplaced', 'textEntry', 'connection'];
+  const FIRST: readonly Id[] = [
+    'pasteBelowTable',
+    'formulaReplaced',
+    'formulaCaution',
+    'textEntry',
+    'connection',
+  ];
   const RECOVERY: readonly ConnectionNotice[] = ['failed', 'offline', 'retry', 'unauthorized'];
 
   test('one message is full: the refusal, or else the first one of the order', () => {

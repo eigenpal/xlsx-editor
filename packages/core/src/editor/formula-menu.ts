@@ -1,6 +1,6 @@
 // The popup of a formula that the user types: the list of function names that complete the text,
-// or the signature of the function around the caret. This module only shows them. The caller
-// finds the choices, handles the keys, and writes the completion.
+// or the signature of the function around the caret, or the card that offers a correction. This
+// module only shows them. The caller finds the choices, handles the keys, and writes the text.
 //
 // FOCUS: the keyboard and the caret stay in the text area. The list is a `listbox` that the text
 // area controls, and `aria-activedescendant` names the active row. A press on the popup prevents
@@ -9,7 +9,8 @@
 // (`formula-stand-in.ts`): the attributes go on the one with the keyboard.
 //
 // CHOICE: only `step` and a press choose a row. The pointer over a row only marks that row: the
-// active row, which the keys of the caller take, stays the same.
+// active row, which the keys of the caller take, stays the same. The rows with `advice` only guess
+// what the user means: they stand together under it, and none is active before the user steps to it.
 //
 // PLACE: the popup is a manual popover in the top layer where the browser has one, so no scroll
 // box of the grid or of the host clips it (`placeContextMenu` does the same). It stands below the
@@ -21,12 +22,29 @@
 //
 // The argument help of the formula bar stands in the free end of the field, after the formula. So
 // it covers no command, no column heading, and no cell, and nothing moves. A formula that leaves
-// no room there puts the help directly below the end of the field, never over the commands above.
+// no room there puts the one-line help in the empty strip under the grid if it fits there.
+// A message always takes that strip back. The fallback is below the field, clear of the commands.
+//
+// With the words of `formula-menu-help.ts`, the popup also tells what the function does. Then the
+// help of the bar has more than one line, and it stands below the end of the field. It becomes the
+// one line in the field again when the user picks cells or hides the words. A popup that is too
+// tall for the space leaves out the description and the example first.
 //
 // Names and signatures reach the page as text only, never as HTML.
 
-import { describeField } from './formula-field.ts';
-import { isWholeName } from './formula-names.ts';
+import { describeField, isTall } from './formula-field.ts';
+import { FormulaHelpPane, type FormulaMenuHelp } from './formula-menu-help.ts';
+import {
+  formulaMenuPlacement,
+  hintStrip,
+  MARGIN,
+  shared,
+  stripPlace,
+  type MenuPlace,
+  type MenuSide,
+} from './formula-menu-placement.ts';
+import { isWholeName, MAX_NAME_CHOICES } from './formula-names.ts';
+import { MAX_SUGGESTIONS, type FormulaHint as FormulaSignature } from './formula-suggest.ts';
 import { visibleArea, windowScale, type VisibleArea } from './host-frame.ts';
 import { hostWindowOf, isElementNode } from './host-realm.ts';
 
@@ -34,143 +52,41 @@ import { hostWindowOf, isElementNode } from './host-realm.ts';
 interface FormulaChoice {
   readonly name: string;
   readonly signature: string;
+  /** What the rows with this text are, when they do not complete the typed text. */
+  readonly advice?: string;
 }
 
-/** The function around the caret, and the 0-based argument that the caret is in. */
-interface FormulaSignature {
-  readonly name: string;
-  readonly args: readonly string[];
-  readonly active: number;
+/** A correction that the user can take or hide (`formula-closing-offer.ts`), in shown words. */
+interface FormulaOffer {
+  /** The accessible name of the card. */
+  readonly label: string;
+  readonly action: string;
+  /** The end of the formula, and the characters that the action adds after it. */
+  readonly end: string;
+  readonly added: string;
+  readonly keys: string;
+  readonly hide: string;
+  /** What the status tells when the card opens. */
+  readonly announced: string;
+  take(): void;
+  dismiss(): void;
 }
 
 /** The most rows that the list shows. The caller puts the best choices first. @internal */
-export const FORMULA_MENU_ROWS = 8;
+export const FORMULA_MENU_ROWS = MAX_SUGGESTIONS + MAX_NAME_CHOICES;
 
 /** The most arguments that a signature shows: a call can have 255 of them. @internal */
 export const FORMULA_MENU_ARGS = 12;
 
-/** The margin to each edge of the visible area, the gap to the text area, and the width limit. */
-const MARGIN = 8;
-const GAP = 4;
 const MAX_WIDTH = 420;
-/** The room for the next characters, between a formula and the help in the same field. */
-const TYPING_ROOM = 24;
-
+// A short window can fit two columns of text and two rows of choices plus the keys.
+const COLUMNS_WIDTH = 600;
+const MIN_COLUMNS_WIDTH = 520;
+const MIN_COLUMNS_HEIGHT = 92;
+// With room for at least three choices, let the list scroll before removing its description.
+const MIN_STACK_HEIGHT = 206;
 /** The attributes of the text area that change its place without a scroll or a new size. */
 const PLACE_ATTRIBUTES = ['style', 'class', 'hidden', 'data-offscreen'];
-
-/** The part that two areas share. Its size is negative or zero when they share none. */
-const shared = (a: VisibleArea, b: VisibleArea): VisibleArea => ({
-  left: Math.max(a.left, b.left),
-  top: Math.max(a.top, b.top),
-  right: Math.min(a.right, b.right),
-  bottom: Math.min(a.bottom, b.bottom),
-});
-
-/** Where the popup of a cell stands, from the cell. */
-type MenuSide = 'right' | 'left' | 'below' | 'above';
-
-/** A place of the popup, in window px. */
-interface MenuPlace {
-  readonly left: number;
-  readonly top: number;
-  readonly maxHeight: number;
-  /** The side that keeps the picked cells clear. */
-  readonly side?: MenuSide;
-}
-
-/** What a place of the popup depends on, in window px. */
-interface PlaceInput {
-  readonly anchor: VisibleArea;
-  readonly area: VisibleArea;
-  readonly width: number;
-  readonly height: number;
-  readonly rtl: boolean;
-  readonly position?: 'cell' | 'bar' | 'bar-hint';
-  /** For `bar-hint`: the length that the formula takes from the start edge of the field. */
-  readonly used?: number;
-  /** For `cell`: the picked cells, and the side of the last place that kept such cells free. */
-  readonly clear?: VisibleArea | null;
-  readonly side?: MenuSide | undefined;
-}
-
-/**
- * The first place around the cell `anchor` that leaves the picked cells `clear` free, or undefined.
- * The side of the last place comes first, so the popup does not move with each key.
- */
-function clearPlace(
-  { anchor, area, width, height, rtl, side }: PlaceInput,
-  clear: VisibleArea
-): MenuPlace | undefined {
-  const start = rtl ? anchor.right - width : anchor.left;
-  const across = Math.max(area.left + MARGIN, Math.min(start, area.right - MARGIN - width));
-  const down = Math.max(area.top + MARGIN, Math.min(anchor.top, area.bottom - MARGIN - height));
-  const maxHeight = Math.max(0, area.bottom - area.top - 2 * MARGIN);
-  const right: MenuPlace = { side: 'right', left: anchor.right + GAP, top: down, maxHeight };
-  const left: MenuPlace = { side: 'left', left: anchor.left - GAP - width, top: down, maxHeight };
-  const places: MenuPlace[] = [
-    ...(rtl ? [left, right] : [right, left]),
-    { side: 'below', left: across, top: anchor.bottom + GAP, maxHeight },
-    { side: 'above', left: across, top: anchor.top - GAP - height, maxHeight },
-  ];
-  const free = ({ left: x, top: y }: MenuPlace): boolean => {
-    const over = shared(clear, { left: x, top: y, right: x + width, bottom: y + height });
-    return (
-      x >= area.left + MARGIN &&
-      x + width <= area.right - MARGIN &&
-      y >= area.top + MARGIN &&
-      y + height <= area.bottom - MARGIN &&
-      (over.right <= over.left || over.bottom <= over.top)
-    );
-  };
-  return places.find((place) => place.side === side && free(place)) ?? places.find(free);
-}
-
-/**
- * Keep the input column clear for range selection when the menu fits beside the cell.
- * Put argument help of the formula bar in the free end of the field, or below that end.
- * Otherwise use the space below or above the field. With `clear`, take a place that leaves those
- * cells free, when there is one. All distances are in window px. @internal
- */
-export function formulaMenuPlacement(input: PlaceInput): MenuPlace {
-  const { anchor, area, width, height } = input;
-  if (input.position === 'cell') {
-    const free = input.clear && clearPlace(input, input.clear);
-    if (free) return free;
-    const right = anchor.right + GAP;
-    const left = anchor.left - GAP - width;
-    const fitsRight = right + width <= area.right - MARGIN;
-    const fitsLeft = left >= area.left + MARGIN;
-    if (fitsRight || fitsLeft) {
-      return {
-        left: fitsRight && (!input.rtl || !fitsLeft) ? right : left,
-        top: Math.max(area.top + MARGIN, Math.min(anchor.top, area.bottom - MARGIN - height)),
-        maxHeight: Math.max(0, area.bottom - area.top - 2 * MARGIN),
-      };
-    }
-  }
-  const hint = input.position === 'bar-hint';
-  const tall = anchor.bottom - anchor.top;
-  const free = anchor.right - anchor.left - (input.used ?? Infinity) - TYPING_ROOM - GAP;
-  // The help is at the end of the field, away from the start of the formula.
-  if (hint && width <= free && height <= tall) {
-    return {
-      left: input.rtl ? anchor.left + GAP : anchor.right - GAP - width,
-      top: anchor.top + (tall - height) / 2,
-      maxHeight: tall,
-    };
-  }
-  const below = area.bottom - MARGIN - anchor.bottom - GAP;
-  const above = anchor.top - GAP - area.top - MARGIN;
-  const up = height > below && above > below;
-  const maxHeight = Math.max(0, up ? above : below);
-  const start = input.rtl !== hint ? anchor.right - width : anchor.left;
-  return {
-    left: Math.max(area.left + MARGIN, Math.min(start, area.right - MARGIN - width)),
-    top: up ? anchor.top - GAP - Math.min(height, maxHeight) : anchor.bottom + GAP,
-    maxHeight,
-  };
-}
 
 /** The arguments to show: all of them, or the ones around the active one with a mark at a cut. */
 function shownArguments(hint: FormulaSignature): { text: string; active: boolean }[] {
@@ -190,6 +106,10 @@ const sameChoices = (
   b: readonly FormulaChoice[],
   key: keyof FormulaChoice
 ): boolean => a.length === b.length && a.every((choice, i) => choice[key] === b[i]![key]);
+
+const SVG = 'http://www.w3.org/2000/svg';
+const CLOSE_PATH =
+  'm256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z';
 
 let menuId = 0;
 
@@ -221,7 +141,15 @@ export class FormulaMenu {
   #list: HTMLElement | null = null;
   #signature: HTMLElement | null = null;
   #signatureKey = '';
+  /** The user asked for the words of this hint even on a short grid. */
+  #expandedHint = false;
+  /** The card of an offer, and what it shows. */
+  #card: { readonly element: HTMLElement; readonly key: string; offer: FormulaOffer } | null = null;
+  /** What the status tells: `#argument`, or a change of the help. */
   #announced = '';
+  /** The active argument with its note, or no text with a list. */
+  #argument = '';
+  /** The index of the active row, or -1 for none. */
   #active = 0;
   /** The text of the field at the last call that showed the list. */
   #text = '';
@@ -232,14 +160,19 @@ export class FormulaMenu {
   /** The row under the pointer. It is a mark only, and never the choice of the user. */
   #hovered: HTMLElement | null = null;
   #choose: (index: number) => void = () => {};
+  readonly #help = new FormulaHelpPane(this.#id);
+  /** Show the same content again, for a change of the help. */
+  #again: () => void = () => {};
 
   /**
    * Show `choices` under `input`, or the signature `hint` when there are no choices. With neither,
    * the menu closes. A call with the same content keeps the elements and the active row, but new
-   * text that is the whole name of the first row makes that row active. `label` is the accessible
+   * text that is the whole name of the first row makes that row active. New text also ends a move to
+   * a row with `advice`. Rows with `advice` come last, and all have the same. `label` is the accessible
    * name of the popup, and `choose` gets the index of a row that the user presses. The list has at
    * most `FORMULA_MENU_ROWS` rows. `typed` is the text area with the keyboard, when `input` only
-   * shows its text. The popup leaves the picked cells from `clear` in view.
+   * shows its text. The popup leaves the picked cells from `clear` in view. `help` has the words
+   * below the list or the signature.
    */
   show(
     input: HTMLTextAreaElement,
@@ -249,29 +182,77 @@ export class FormulaMenu {
     choose: (index: number) => void,
     grid?: HTMLElement,
     clear?: () => VisibleArea | null,
-    typed: HTMLTextAreaElement = input
+    typed: HTMLTextAreaElement = input,
+    help?: FormulaMenuHelp
   ): void {
     if ((choices.length === 0 && !hint) || !input.isConnected) {
       this.clear();
       return;
     }
     const open = this.#mount(input, typed, grid);
+    this.#dropCard(open);
     this.#choose = choose;
     this.#clear = clear;
-    open.panel.toggleAttribute('data-hint', choices.length === 0);
-    if (choices.length > 0) this.#showList(open, choices, label);
-    else if (hint) this.#showSignature(open, hint, label);
+    this.#again = () => this.show(input, choices, hint, label, choose, grid, clear, typed, help);
+    const rows = choices.length > 0 ? Math.min(choices.length, FORMULA_MENU_ROWS) : null;
+    const note = this.#help.show(open.status, help, rows);
+    open.panel.toggleAttribute('data-hint', rows === null);
+    if (rows !== null) this.#showList(open, choices, label);
+    else if (hint) this.#showSignature(open, hint, label, note);
     this.#place();
   }
 
-  /** Move the active row, past the last one to the first. False when no list shows. */
-  step(by: 1 | -1): boolean {
+  /** Show the card of `offer` at `input`, in place of a list or a signature. See `show`. */
+  offer(
+    input: HTMLTextAreaElement,
+    offer: FormulaOffer,
+    grid?: HTMLElement,
+    typed: HTMLTextAreaElement = input
+  ): void {
+    if (!input.isConnected) return this.clear();
+    const open = this.#mount(input, typed, grid);
+    this.#dropList(open);
+    this.#dropSignature(open);
+    this.#clear = undefined;
+    this.#help.clear();
+    this.#choose = this.#again = () => {};
+    open.panel.removeAttribute('data-hint');
+    this.#showCard(open, offer);
+    this.#place();
+  }
+
+  /** Whether the card of an offer shows, and its field is in view. */
+  get offering(): boolean {
+    return this.#open !== null && this.#card !== null && !this.#away;
+  }
+
+  /** Arrows wrap. Page keys stop at each end and keep one row of context. */
+  step(by: 1 | -1 | 'PageUp' | 'PageDown'): boolean {
     const count = this.#rows.length;
-    if (this.active() === null) return false;
-    this.#activate((this.#active + by + count) % count);
     const list = this.#list;
+    if (!list || this.active() === null) return false;
+    if (typeof by === 'number') {
+      const from = this.#active < 0 && by < 0 ? 0 : this.#active;
+      this.#activate((from + by + count) % count);
+    } else {
+      const direction = by === 'PageUp' ? -1 : 1;
+      let index = this.#active;
+      if (index < 0) index = direction < 0 ? count - 1 : 0;
+      else {
+        // Long signatures wrap. Stop before the next row would span more than the list.
+        const origin = this.#rows[index]!;
+        const edge = direction > 0 ? origin.offsetTop : origin.offsetTop + origin.offsetHeight;
+        for (let i = index + direction; i >= 0 && i < count; i += direction) {
+          const next = this.#rows[i]!;
+          const end = direction > 0 ? next.offsetTop + next.offsetHeight : next.offsetTop;
+          if (index !== this.#active && Math.abs(end - edge) > list.clientHeight) break;
+          index = i;
+        }
+      }
+      this.#activate(index);
+    }
     const row = this.#rows[this.#active];
-    if (list && row) {
+    if (row) {
       // Not `scrollIntoView`, which can also scroll the page of the host.
       const bottom = row.offsetTop + row.offsetHeight;
       if (row.offsetTop < list.scrollTop) list.scrollTop = row.offsetTop;
@@ -286,9 +267,27 @@ export class FormulaMenu {
     return this.#open !== null && !this.#away && this.#signature !== null;
   }
 
-  /** The index of the active choice, or null when no list shows. */
+  /** The index of the active choice, -1 when the user must choose one first, or null with no list. */
   active(): number | null {
     return this.#open && !this.#away && this.#rows.length > 0 ? this.#active : null;
+  }
+
+  /**
+   * Hide the words of the help, or show them again (F1). False when the popup has none, so the
+   * browser keeps the key. A held key (`repeat`) changes nothing more.
+   */
+  toggleHelp(repeat = false): boolean {
+    const open = this.#open;
+    const words = this.#help.given?.words;
+    if (!open || !words || this.#away) return false;
+    if (repeat) return true;
+    const brief = open.panel.getAttribute('data-short') === 'signature';
+    this.#help.hidden = !brief && !this.#help.hidden;
+    this.#expandedHint = !!this.#signature && !this.#help.hidden;
+    this.#again();
+    this.#announced = this.#help.hidden ? words.hidden : `${words.shown} ${this.#argument}`.trim();
+    this.#soon(open);
+    return true;
   }
 
   /** Close the popup, and give the text area its attributes back. */
@@ -303,9 +302,11 @@ export class FormulaMenu {
     open.panel.remove();
     this.#dropList(open);
     this.#dropSignature(open);
+    this.#help.clear();
+    this.#dropCard(open);
     this.#announced = '';
     this.#away = false;
-    this.#choose = () => {};
+    this.#choose = this.#again = () => {};
   }
 
   /** The open popup of `input`: the one that shows, or a new one. */
@@ -385,8 +386,10 @@ export class FormulaMenu {
     });
     on(panel, 'click', (event) => {
       event.stopPropagation();
+      if ((event as MouseEvent).button !== 0) return;
+      if (this.#help.toggles(event)) return void this.toggleHelp();
       const index = this.#rowAt(event);
-      if (index < 0 || (event as MouseEvent).button !== 0) return;
+      if (index < 0) return;
       this.#activate(index);
       this.#choose(index);
     });
@@ -409,15 +412,25 @@ export class FormulaMenu {
       on(view.visualViewport, 'scroll', soon);
     }
     // The cell editor grows with its text, and the grid moves it after a scroll.
+    const strip = hintStrip(open.grid);
     if (typeof view.ResizeObserver === 'function') {
       const sizes = new view.ResizeObserver(() => this.#place());
       sizes.observe(input);
       if (open.grid) sizes.observe(open.grid);
+      if (strip) sizes.observe(strip);
       stops.push(() => sizes.disconnect());
     }
     if (typeof view.MutationObserver === 'function') {
       const places = new view.MutationObserver(() => this.#place());
       places.observe(input, { attributes: true, attributeFilter: PLACE_ATTRIBUTES });
+      if (strip)
+        places.observe(strip, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+          attributes: true,
+          attributeFilter: ['data-open', 'data-cut', 'hidden'],
+        });
       stops.push(() => places.disconnect());
     }
   }
@@ -431,8 +444,13 @@ export class FormulaMenu {
   #showList(open: OpenMenu, given: readonly FormulaChoice[], label: string): void {
     const choices = given.slice(0, FORMULA_MENU_ROWS);
     this.#dropSignature(open);
-    this.#announced = '';
-    open.status.textContent = '';
+    this.#argument = '';
+    const [first] = choices;
+    // The keys take no row yet, so the text area names none: the status tells that there are some.
+    const names = choices.map(({ name }) => name).join(', ');
+    const announced = first?.advice === undefined ? '' : `${first.advice} ${names}`;
+    if (announced === '' || announced !== this.#announced) open.status.textContent = '';
+    this.#announced = announced;
     const doc = open.panel.ownerDocument;
     let list = this.#list;
     if (!list) {
@@ -445,13 +463,16 @@ export class FormulaMenu {
     }
     list.setAttribute('aria-label', label);
     const sameNames = sameChoices(this.#choices, choices, 'name');
-    if (!sameNames || !sameChoices(this.#choices, choices, 'signature')) {
+    const same = sameNames && sameChoices(this.#choices, choices, 'signature');
+    if (!same || !sameChoices(this.#choices, choices, 'advice')) {
       this.#rows = choices.map((choice, i) => {
         const row = doc.createElement('div');
         row.id = `${this.#id}-${i}`;
         row.className = 'xlsx-formula-menu-row';
         row.setAttribute('role', 'option');
         row.setAttribute('aria-selected', 'false');
+        row.setAttribute('aria-posinset', String(i + 1));
+        row.setAttribute('aria-setsize', String(choices.length));
         const text = doc.createElement('span');
         text.className = 'xlsx-formula-menu-text';
         // Formula text reads from left to right in every chrome.
@@ -467,22 +488,41 @@ export class FormulaMenu {
         row.append(text);
         return row;
       });
-      list.replaceChildren(...this.#rows);
+      const sure = choices.filter(({ advice }) => advice === undefined).length;
+      list.replaceChildren(...this.#rows.slice(0, sure));
+      if (sure < choices.length) list.append(this.#group(doc, choices[sure]!.advice!, sure));
       this.#hovered = null;
-      this.#choices = choices.map(({ name, signature }) => ({ name, signature }));
+      this.#choices = [...choices];
     }
     // A whole name that the user typed after a move to another row takes the place of that move.
     const { value, selectionEnd } = open.typed;
     const whole = value !== this.#text && isWholeName(value, selectionEnd, choices[0]!.name);
+    const guessed = value !== this.#text && choices[this.#active]?.advice !== undefined;
     this.#text = value;
-    if (!sameNames || whole) {
-      this.#active = 0;
+    if (!sameNames || whole || guessed) {
+      this.#active = first?.advice === undefined ? 0 : -1;
       list.scrollTop = 0;
     }
     claim(open, 'aria-autocomplete', 'list');
     claim(open, 'aria-haspopup', 'listbox');
     claim(open, 'aria-controls', list.id);
     this.#activate(this.#active);
+    if (announced !== open.status.textContent) this.#soon(open);
+  }
+
+  /** The rows from the index `from` in a group with the visible name `advice`. */
+  #group(doc: Document, advice: string, from: number): HTMLElement {
+    const group = doc.createElement('div');
+    group.className = 'xlsx-formula-menu-group';
+    group.setAttribute('role', 'group');
+    const title = doc.createElement('div');
+    title.id = `${this.#id}-advice`;
+    title.className = 'xlsx-formula-menu-advice';
+    title.setAttribute('role', 'presentation');
+    title.textContent = advice;
+    group.setAttribute('aria-labelledby', title.id);
+    group.append(title, ...this.#rows.slice(from));
+    return group;
   }
 
   #activate(index: number): void {
@@ -494,8 +534,11 @@ export class FormulaMenu {
       // The active row keeps its own background, also under the pointer.
       row.toggleAttribute('data-hover', row === this.#hovered && i !== index);
     });
+    this.#help.activate(this.#rows, index);
     const row = this.#rows[index];
-    if (this.#open && row) claim(this.#open, 'aria-activedescendant', row.id);
+    if (!this.#open) return;
+    if (row) claim(this.#open, 'aria-activedescendant', row.id);
+    else release(this.#open, 'aria-activedescendant');
   }
 
   /** Mark the row under the pointer, or none. */
@@ -505,7 +548,7 @@ export class FormulaMenu {
     this.#activate(this.#active);
   }
 
-  #showSignature(open: OpenMenu, hint: FormulaSignature, label: string): void {
+  #showSignature(open: OpenMenu, hint: FormulaSignature, label: string, note: string): void {
     this.#dropList(open);
     const doc = open.panel.ownerDocument;
     let line = this.#signature;
@@ -522,7 +565,7 @@ export class FormulaMenu {
     open.status.setAttribute('aria-label', label);
     this.#describe(open, true);
     const shown = shownArguments(hint);
-    const key = JSON.stringify([hint.name, shown]);
+    const key = JSON.stringify([hint.name, shown, note]);
     if (key === this.#signatureKey) return;
     this.#signatureKey = key;
     const name = doc.createElement('span');
@@ -542,9 +585,66 @@ export class FormulaMenu {
     });
     line.replaceChildren(...parts, ')');
     const argument = shown.find((arg) => arg.active);
-    this.#announced = argument ? `${hint.name}: ${argument.text}` : (line.textContent ?? '');
+    const spoken = argument ? `${hint.name}: ${argument.text}` : (line.textContent ?? '');
+    this.#announced = this.#argument = note ? `${spoken}. ${note}` : spoken;
     // A status speaks a change of its text, so the text comes after the empty status shows.
     this.#soon(open);
+  }
+
+  #showCard(open: OpenMenu, offer: FormulaOffer): void {
+    const { action, end, added, keys, hide, label } = offer;
+    const key = JSON.stringify([action, end, added, keys, hide, label]);
+    if (this.#card?.key === key) this.#card.offer = offer;
+    else {
+      this.#dropCard(open);
+      const doc = open.panel.ownerDocument;
+      const part = (tag: string, name: string, ...content: (Node | string)[]): HTMLElement => {
+        const el = doc.createElement(tag);
+        el.className = `xlsx-formula-menu-${name}`;
+        el.append(...content);
+        return el;
+      };
+      const button = (name: string, ...content: (Node | string)[]): HTMLElement => {
+        const el = part('button', name, ...content);
+        el.setAttribute('type', 'button');
+        // The keyboard stays in the text area, which has a key for each button.
+        el.tabIndex = -1;
+        return el;
+      };
+      const formula = part('span', 'offer-formula', end, part('strong', 'argument', added));
+      // Formula text reads from left to right in every chrome. The action says it in words.
+      formula.dir = 'ltr';
+      formula.setAttribute('aria-hidden', 'true');
+      const words = part('span', 'offer-action', action);
+      const take = button('take', words, ' ', formula, ' ', part('kbd', 'keys', keys));
+      take.id = `${this.#id}-take`;
+      take.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter');
+      const close = button('hide', closeIcon(doc));
+      close.setAttribute('aria-label', hide);
+      close.setAttribute('aria-keyshortcuts', 'Escape');
+      close.title = hide;
+      const element = part('div', 'offer', take, close);
+      element.setAttribute('role', 'group');
+      element.setAttribute('aria-label', label);
+      open.panel.prepend(element);
+      this.#card = { element, key, offer };
+      // The buttons go with their card, and so do these listeners.
+      take.addEventListener('click', () => this.#card?.offer.take());
+      close.addEventListener('click', () => this.#card?.offer.dismiss());
+      this.#announced = offer.announced;
+    }
+    // A framework can write the descriptions of an invalid field after this call: see `#soon`.
+    describeField(open.typed, `${this.#id}-take`, true);
+    this.#soon(open);
+  }
+
+  #dropCard(open: OpenMenu): void {
+    if (!this.#card) return;
+    this.#card.element.remove();
+    this.#card = null;
+    this.#announced = '';
+    open.status.textContent = '';
+    describeField(open.typed, `${this.#id}-take`, false);
   }
 
   #dropList(open: OpenMenu): void {
@@ -562,6 +662,7 @@ export class FormulaMenu {
     this.#signature?.remove();
     this.#signature = null;
     this.#signatureKey = '';
+    this.#expandedHint = false;
     open.status.removeAttribute('aria-label');
     this.#describe(open, false);
   }
@@ -578,6 +679,7 @@ export class FormulaMenu {
       open.frame = 0;
       if (this.#open !== open) return;
       this.#place();
+      if (this.#card) describeField(open.typed, `${this.#id}-take`, true);
       if (open.status.textContent !== this.#announced) open.status.textContent = this.#announced;
     });
   }
@@ -608,6 +710,7 @@ export class FormulaMenu {
       const { offsetLeft: left, offsetTop: top, width, height } = zoomed;
       area = shared(area, { left, top, right: left + width, bottom: top + height });
     }
+    const windowArea = area;
     // Keep the sheet tabs clear when the list can fit beside the cell or below the bar.
     // A bar can also stand alone, or below a grid in a custom layout.
     const grid = open.grid?.getBoundingClientRect();
@@ -626,11 +729,16 @@ export class FormulaMenu {
     panel.dir = rtl ? 'rtl' : 'ltr';
     const position = input.classList.contains('xlsx-cell-editor')
       ? 'cell'
-      : this.#list
+      : this.#list || this.#card
         ? 'bar'
         : 'bar-hint';
-    // The help of the bar is one low line, so it fits in the field.
-    panel.toggleAttribute('data-bar', position === 'bar-hint');
+    // The help of the bar is one low line, so it fits in the field, except with its words.
+    const low = position === 'bar-hint' && !this.#help.tall;
+    panel.toggleAttribute('data-bar', low);
+    panel.toggleAttribute('data-low', !this.#list && !this.#help.tall);
+    panel.removeAttribute('data-short');
+    this.#help.showToggle(false);
+    panel.removeAttribute('data-columns');
     const scrollTop = this.#list?.scrollTop ?? 0;
     const { style } = panel;
     // Measure at the origin with no height limit. A host zoom scales the lengths of the popup,
@@ -639,9 +747,9 @@ export class FormulaMenu {
     style.left = '0px';
     style.top = '0px';
     const scale = windowScale(panel);
-    const widest = position === 'bar-hint' ? Infinity : MAX_WIDTH;
-    style.maxWidth = `${Math.max(0, Math.min(widest, (area.right - area.left - MARGIN * 2) / scale.x))}px`;
-    const own = panel.getBoundingClientRect();
+    const room = Math.max(0, (area.right - area.left - MARGIN * 2) / scale.x);
+    style.maxWidth = `${low ? room : Math.min(MAX_WIDTH, room)}px`;
+    let own = panel.getBoundingClientRect();
     const anchor = laidOut ? seen : box;
     let fromRight = rtl;
     let used: number | undefined;
@@ -650,19 +758,67 @@ export class FormulaMenu {
       const field = view.getComputedStyle(input);
       fromRight = field.direction === 'rtl';
       const cut = fromRight ? box.right - anchor.right : anchor.left - box.left;
-      used = this.#textWidth(open, field) - cut;
+      // The wrapped text of a tall field can fill its last row, so the help goes below it.
+      if (!isTall(input)) used = this.#textWidth(open, field) - cut;
     }
-    const at = formulaMenuPlacement({
-      anchor,
-      area,
-      width: own.width,
-      height: own.height,
-      rtl: fromRight,
-      position,
-      used,
-      clear: position === 'cell' ? this.#clear?.() : null,
-      side: this.#side,
-    });
+    const clear = position === 'cell' ? this.#clear?.() : null;
+    const placed = (): MenuPlace =>
+      formulaMenuPlacement({
+        anchor,
+        area,
+        width: own.width,
+        height: own.height,
+        rtl: fromRight,
+        position,
+        used,
+        clear,
+        side: this.#side,
+      });
+    let at = placed();
+    // Keep a wide argument hint in the bottom quarter of the visible grid when possible.
+    // Leave space below the input for cell picks. An explicit request for help takes priority.
+    const wideHint =
+      grid &&
+      this.#signature &&
+      this.#help.tall &&
+      !clear &&
+      own.width * 2 > area.right - area.left &&
+      at.top >= anchor.bottom &&
+      area.bottom <= grid.bottom &&
+      grid.top < area.bottom;
+    const limit =
+      wideHint && !this.#expandedHint
+        ? Math.min((area.bottom - Math.max(grid.top, area.top)) / 4, at.maxHeight / 2)
+        : undefined;
+    // Omit the example, then the description. Only a wide hint can lose the argument note.
+    for (const short of ['example', 'all', 'signature']) {
+      if (short === 'signature' && limit === undefined) break;
+      const roomForHelp = limit ?? at.maxHeight;
+      if (!this.#help.tall || own.height <= roomForHelp) break;
+      if (short === 'all' && this.#list && at.maxHeight >= MIN_STACK_HEIGHT * scale.y) break;
+      // A list below the bar can use the width of the window without covering the field.
+      // Keep the description and scroll the choices separately. The sheet tabs stay clear.
+      if (
+        short === 'all' &&
+        position === 'bar' &&
+        room >= MIN_COLUMNS_WIDTH &&
+        at.maxHeight >= MIN_COLUMNS_HEIGHT * scale.y
+      ) {
+        panel.setAttribute('data-columns', '');
+        style.maxWidth = `${Math.min(room, COLUMNS_WIDTH)}px`;
+      } else {
+        panel.setAttribute('data-short', short);
+        if (short === 'signature') this.#help.showToggle(true);
+      }
+      own = panel.getBoundingClientRect();
+      at = placed();
+    }
+    // Place the hint just above the sheet tabs. A picked range keeps its own placement.
+    if (wideHint && at.top >= anchor.bottom && own.height <= at.maxHeight)
+      at = { ...at, top: area.bottom - MARGIN - own.height };
+    if (low && grid && (at.top < anchor.top || at.top + own.height > anchor.bottom)) {
+      at = stripPlace(open.grid, grid, windowArea, own) ?? at;
+    }
     this.#side = at.side;
     style.left = `${(at.left - own.left) / scale.x}px`;
     style.top = `${(at.top - own.top) / scale.y}px`;
@@ -682,6 +838,17 @@ export class FormulaMenu {
     style.paddingInlineStart = field.paddingInlineStart;
     return ruler.getBoundingClientRect().width;
   }
+}
+
+/** A cross (Material Symbol path), in the color of its button. */
+function closeIcon(doc: Document): SVGElement {
+  const svg = doc.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', '0 -960 960 960');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = doc.createElementNS(SVG, 'path');
+  path.setAttribute('d', CLOSE_PATH);
+  svg.append(path);
+  return svg;
 }
 
 /** Set an attribute of the text area, and keep the value that it had before the menu. */

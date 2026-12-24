@@ -16,6 +16,7 @@ import {
 import { EN_US } from '../../packages/core/src/cascade/index.ts';
 import { WorkbookClipboard, type PasteData } from '../../packages/core/src/editor/clipboard.ts';
 import type { CellEditing } from '../../packages/core/src/editor/cell-editing.ts';
+import { FormulaCautions } from '../../packages/core/src/editor/formula-caution.ts';
 import { ConditionalCut } from '../../packages/core/src/editor/conditional-cut.ts';
 import type { EditRefusal } from '../../packages/core/src/editor/cell-input.ts';
 import type { GridPoint } from '../../packages/core/src/contracts/index.ts';
@@ -176,6 +177,7 @@ export function clipboardOps(
     return p;
   };
   const store = new WorkbookDocumentStore(pkg);
+  const cautions = new FormulaCautions();
   let range = { start: point('A1'), end: point('A1') };
   let ran: readonly WorkbookOp[] | null = null;
   let refusal: EditRefusal | null = null;
@@ -201,6 +203,7 @@ export function clipboardOps(
     t: (key) => key,
     conditionalCut: new ConditionalCut(() => undefined),
     target: () => ({
+      cautions,
       store,
       pkg,
       index,

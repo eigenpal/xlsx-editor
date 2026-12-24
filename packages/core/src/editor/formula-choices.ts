@@ -11,11 +11,23 @@
 import type { CellEditing } from './cell-editing.ts';
 import type { EditingHost } from './editing-host.ts';
 import type { Draft } from './formula-draft-history.ts';
+import { choiceHelp, hintHelp } from './formula-help.ts';
 import { formulaHintLabels, formulaChoiceLabel } from './formula-labels.ts';
 import { FORMULA_MENU_ROWS, type FormulaMenu } from './formula-menu.ts';
-import { FormulaNames, isWholeName, type FormulaNameChoice } from './formula-names.ts';
+import {
+  FormulaNames,
+  isWholeName,
+  isWorkbookName,
+  wordAround,
+  type FormulaNameChoice,
+} from './formula-names.ts';
 import type { VisibleArea } from './host-frame.ts';
-import { formulaHint, formulaSuggestions, type FormulaSuggestion } from './formula-suggest.ts';
+import {
+  formulaCorrections,
+  formulaHint,
+  formulaSuggestions,
+  type FormulaSuggestion,
+} from './formula-suggest.ts';
 
 /** One row: a function, or a worksheet or a defined name. */
 export type FormulaChoice = FormulaSuggestion | FormulaNameChoice;
@@ -24,7 +36,10 @@ export type FormulaChoice = FormulaSuggestion | FormulaNameChoice;
  * The rows of the list for the caret of a draft: functions, and the names of `names` that the
  * workbook of the edit has, or only functions with no workbook. The names in scope are those of the
  * sheet `home` of the edited cell, also while another one shows. None for a complete name that the
- * list does not offer, so Enter and Tab keep it as typed. @internal
+ * list does not offer, so Enter and Tab keep it as typed.
+ *
+ * With no function that completes the name, the functions that the name can stand for come last. A
+ * name that the workbook holds in any scope, or that is a whole sheet name, gets none. @internal
  */
 export function formulaChoices(
   names: FormulaNames,
@@ -35,20 +50,32 @@ export function formulaChoices(
   const functions = formulaSuggestions(text, start, end);
   const matches = source ? names.suggest(text, start, end, source) : [];
   if (matches === null) return [];
+  if (functions.length === 0 && !matches.some((item) => item.exact)) {
+    const corrections = formulaCorrections(text, start, end);
+    const word = corrections.length > 0 ? wordAround(text, start) : '';
+    if (word === '' || (target && isWorkbookName(target, word))) return matches;
+    return [...matches.slice(0, FORMULA_MENU_ROWS - corrections.length), ...corrections];
+  }
   if (matches.length === 0) return functions;
   // Keep room for each kind. Tab on a complete defined name must never choose a longer name.
   const exact = matches.filter((item) => item.exact);
   const other = matches.filter((item) => !item.exact);
-  const limit = FORMULA_MENU_ROWS - exact.length - Math.min(other.length, 2);
+  // Keep the first eight positions stable, including places for workbook names. Scrolling
+  // reveals the remaining functions and names, without reading any more workbook entries.
+  const first = 8 - exact.length;
+  const limit = first - Math.min(other.length, 2);
   // `formulaSuggestions` puts the whole name first. The last letter of `=INDEX` must not move Tab
   // from the function to a worksheet `Index`.
   const whole = functions.length > 0 && isWholeName(text, start, functions[0]!.name) ? 1 : 0;
+  const split = first - Math.min(functions.length, limit);
   const rows = [
     ...exact.filter((item) => item.kind === 'name'),
     ...functions.slice(0, whole),
     ...exact.filter((item) => item.kind === 'sheet'),
     ...functions.slice(whole, limit),
-    ...other,
+    ...other.slice(0, split),
+    ...functions.slice(limit),
+    ...other.slice(split),
   ].slice(0, FORMULA_MENU_ROWS);
   return rows.length === 1 && rows[0]!.text === text ? [] : rows;
 }
@@ -121,13 +148,13 @@ interface ChoiceActions {
   readonly at: HTMLTextAreaElement;
   accept(index: number): void;
   readonly scroller: HTMLElement | undefined;
-  /** The picked cells that must stay in view, or undefined with no such pick. */
+  /** The picked cells that must stay in view, or undefined when the last key or press picked none. */
   readonly clear: (() => VisibleArea | null) | undefined;
 }
 
 /**
- * Show the rows `choices` at `field`, or with none, the hint of the argument at the caret. The
- * reason of a refused commit describes the field alone until the user types again.
+ * Show the rows `choices` at `field`, or with none, the hint of the argument at the caret, with the
+ * help of the active one. The reason of a refused commit describes the field alone until the user types again.
  */
 export function showChoices(
   menu: FormulaMenu,
@@ -147,6 +174,23 @@ export function showChoices(
     accept,
     scroller,
     clear,
-    field
+    field,
+    {
+      of: (index) => {
+        const choice = choices[index];
+        return choice ? choiceHelp(choice, t) : hintHelp(hint!, t);
+      },
+      whole: (index) => isWhole(choices[index]),
+      picking: clear !== undefined,
+      words: {
+        choose: t('formulaBar.help.choose'),
+        insert: t('formulaBar.help.insert'),
+        close: t('formulaBar.help.close'),
+        hide: t('formulaBar.help.hide'),
+        show: t('formulaBar.help.show'),
+        hidden: t('formulaBar.help.hidden'),
+        shown: t('formulaBar.help.shown'),
+      },
+    }
   );
 }

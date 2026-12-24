@@ -99,6 +99,11 @@ export function rangeRef(range: GridRange): string {
   return a === b ? a : `${a}:${b}`;
 }
 
+/** The A1 reference of the range that holds the active cell: one cell, or `start:end`. */
+export function selectionRef(sel: GridSelection): string {
+  return rangeRef(sel.range);
+}
+
 /**
  * The A1 references of every range of a selection, space delimited, as `ST_Sqref` writes them
  * (Part 1, 18.18.76): `B2:C4 E5`. One range gives one reference.

@@ -59,6 +59,7 @@ import type { GridPoint } from '../contracts/index.ts';
 import { formulaScope } from '../store/formula/references.ts';
 import type { CellEditing } from './cell-editing.ts';
 import { SAVE_REFUSAL_CODES, type EditRefusal } from './cell-input.ts';
+import { unquotedCriterionAt } from './formula-arguments.ts';
 import { replacing, sameDraft, type Draft, type LiveReference } from './formula-draft-history.ts';
 import {
   closedFormula,
@@ -66,9 +67,9 @@ import {
   firstCellAt,
   nextArgument,
   nextArgumentOfClosed,
-  pointFormula,
   selectedOperand,
 } from './formula-point.ts';
+import { pointDraft } from './formula-repeats.ts';
 import { inParentheses } from './formula-suggest.ts';
 import { addsRange } from './grid-pointer.ts';
 import type { Hit } from './painted-hit.ts';
@@ -159,7 +160,7 @@ export function pressBase(
   if (!from) return base;
   const { home, opens } = pressed.edits;
   if (from !== 'lines' && extendFormula(text, start, end, cell, pressed.sheet, home?.name))
-    return { text, start, end, from };
+    return { ...base, from };
   return opens ? 'refused' : null;
 }
 
@@ -173,16 +174,7 @@ function placeOf(
   if (!target || (kind.endsWith('heading') && !edits.editing)) return null;
   const home = edits.home?.name;
   const point = (base: Draft): Draft | null =>
-    pointFormula(
-      base.text,
-      base.start,
-      base.end,
-      { start: cell, end: cell },
-      sheet,
-      undefined,
-      home,
-      base.anySheet
-    );
+    pointDraft(base, { start: cell, end: cell }, sheet, undefined, home);
   const added = (add = nextArgument): Draft | null => {
     const { names, tables } = formulaScope(target.pkg);
     const known = (name: string): boolean =>
@@ -204,7 +196,7 @@ function placeOf(
     return held && refusesCommit(held) ? 'held' : refused();
   }
   // Whether the reference only goes in at an empty operand position (Part 1, 18.17.2.2). The span
-  // that `pointFormula` returns covers the new reference, including any absolute markers.
+  // that `pointDraft` returns covers the new reference, including any absolute markers.
   const fills = (): boolean => {
     const next = draft.start === draft.end ? point(draft) : null;
     return (
@@ -273,6 +265,20 @@ export class FormulaRefusal {
       this.#refused = null;
       const at = field ?? input;
       if (refusal && text !== null && at && !NOT_THE_TEXT.has(refusal.code)) {
+        // A comparison criterion is a string (ECMA-376 Part 1, 18.17.7.55). Put the caret
+        // before the operator once, so typing a quote starts the correction in the same field.
+        if (
+          commit &&
+          refusal.formulaCorrection === 'quote-criterion' &&
+          at === field &&
+          at.value === text
+        ) {
+          const problem = unquotedCriterionAt(text);
+          if (problem) {
+            if (at === input) edits.field?.correctText();
+            at.setSelectionRange(problem.offset, problem.offset);
+          }
+        }
         const { selectionStart: start, selectionEnd: end } = at;
         // A pending edit or a refused press says nothing about the text. A pick can continue.
         const held = refusal.code !== 'edit-pending' && refusal.code !== 'formula-reference';

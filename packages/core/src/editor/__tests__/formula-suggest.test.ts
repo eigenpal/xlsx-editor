@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { PREDEFINED_FUNCTIONS } from '../../store/formula/predefined-functions.generated.ts';
 import { MAX_FORMULA_DEPTH, MAX_FORMULA_LENGTH } from '../../store/formula/tokenizer.ts';
 import { readFormulaInput } from '../../store/index.ts';
-import { formulaHint, formulaSuggestions } from '../formula-suggest.ts';
+import { formulaHint, formulaSuggestions, MAX_SUGGESTIONS } from '../formula-suggest.ts';
 
 /** A draft with `|` at the caret, as its text and offset. */
 function at(draft: string): [text: string, caret: number] {
@@ -34,7 +34,7 @@ function hint(draft: string): string | null {
 const OFFERED = [...PREDEFINED_FUNCTIONS].filter((name) => hint(`=${name}(|`) !== null);
 
 describe('formulaSuggestions', () => {
-  test('offers the common functions first, at most eight', () => {
+  test('offers common functions first and reaches all listed functions from their first letter', () => {
     expect(names('=su|')).toEqual([
       'SUM',
       'SUMIF',
@@ -46,9 +46,12 @@ describe('formulaSuggestions', () => {
     ]);
     expect(names('=A|')[0]).toBe('AVERAGE');
     expect(names('=i|').slice(0, 2)).toEqual(['IF', 'IFERROR']);
-    for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ')
-      expect(names(`=${letter}|`).length).toBeLessThanOrEqual(8);
-    expect(names('=s|')).toHaveLength(8);
+    for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') {
+      const matches = names(`=${letter}|`);
+      expect(matches.length).toBeLessThanOrEqual(MAX_SUGGESTIONS);
+      expect(new Set(matches)).toEqual(new Set(OFFERED.filter((name) => name.startsWith(letter))));
+    }
+    expect(names('=s|').indexOf('SEARCH')).toBeGreaterThan(7);
   });
 
   test('leaves a complete logical constant alone', () => {
@@ -229,6 +232,19 @@ describe('formulaSuggestions', () => {
       expect(formulaSuggestions('=su', caret, caret)).toEqual([]);
   });
 
+  test.each(['TODAY', 'PI', 'RAND', 'NOW', 'NA'])('completes %s without arguments', (name) => {
+    const typed = name.toLowerCase();
+    expect(accept(`=${typed}|`, name)).toBe(`=${name}()|`);
+    expect(accept(`=IF(A1,${typed}|,B1)`, name)).toBe(`=IF(A1,${name}()|,B1)`);
+    expect(accept(`=SUM(${typed}|)`, name)).toBe(`=SUM(${name}()|)`);
+  });
+
+  test('uses the parentheses already in the draft and preserves any arguments', () => {
+    expect(accept('=TO|()+1', 'TODAY')).toBe('=TODAY()|+1');
+    expect(accept('=TO|(B4)', 'TODAY')).toBe('=TODAY(|B4)');
+    expect(accept('=IF(A1,RO|,2)', 'ROUND')).toBe('=IF(A1,ROUND(|,2)');
+  });
+
   test('writes signatures in formula notation', () => {
     const signature = (name: string) => suggest(`=${name}|`)[0]?.signature;
     expect(signature('SUM')).toBe('SUM(argument-1, [argument-2], …)');
@@ -248,7 +264,8 @@ describe('formulaSuggestions', () => {
       // LOG10 alone is a cell (18.17.5.1), so it is offered for `LOG`.
       const typed = name === 'LOG10' ? 'LOG' : name;
       const choice = suggest(`=${typed.toLowerCase()}|`).find((s) => s.name === name);
-      expect(choice?.text).toBe(`=${name}(`);
+      const tail = ['TODAY', 'PI', 'RAND', 'NOW', 'NA'].includes(name) ? '()' : '(';
+      expect(choice?.text).toBe(`=${name}${tail}`);
       expect(readFormulaInput(`${name}(1)`)).toEqual({ ok: true, text: `${name}(1)` });
     }
     for (let c = 65; c <= 90; c += 1)

@@ -25,7 +25,8 @@ import type { EditorTranslate } from './cell-input.ts';
 import type { ShownGeneralText } from './decimal-selection.ts';
 import { sameRange, selectCell, type Merges } from './selection.ts';
 import { contentFieldText } from './cell-editor.ts';
-import { cellContent, selectionRef } from './editor-model.ts';
+import { shownContent } from './cell-content.ts';
+import { selectionRef } from './editor-model.ts';
 import { rangeRef } from './selection-ranges.ts';
 import { staleArrayOutput } from './stale-cells.ts';
 import { isWholeSheet, selectionBand } from '../automation/index.ts';
@@ -76,16 +77,19 @@ export function cellAnnouncement(
   const fit = value.kind === 'number' ? shown?.(at.row, at.col) : undefined;
   const content =
     fit && /\d/.test(fit) ? fit : shownText(value, format, { locale, date1904: index.date1904 });
+  // A protected sheet can hide the content of a cell (18.8.33): it then says only the shown text.
   // A shared formula whose text cannot be read gives the value back: it announces no formula.
-  const source = resolved.formula ? cellContent(pkg, index, partName, at, locale) : '';
-  const formula = source.startsWith('=') ? source : '';
+  const source =
+    resolved.formula || !content ? shownContent(pkg, index, partName, at, locale) : null;
+  const formula = resolved.formula && source?.text.startsWith('=') ? source.text : '';
+  const blank = source?.hidden ? 'grid.contentHidden' : 'grid.activeCellEmpty';
   const said = formula
     ? t(content ? 'grid.activeFormula' : 'grid.activeFormulaNoResult', {
         ref,
         content,
         formula,
       })
-    : t(content ? 'grid.activeCell' : 'grid.activeCellEmpty', { ref, content });
+    : t(content ? 'grid.activeCell' : blank, { ref, content });
   // Cut the words first, so the stale mark always stays.
   const heard = heardStart(said, t);
   // An output cell of an array formula has no `x:f`, and its stored result can be old too.

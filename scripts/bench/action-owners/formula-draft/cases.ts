@@ -7,6 +7,7 @@
 // - F4 changes the markers of the reference at the caret. Where the formula waits for a reference,
 //   the arrows pick a cell. In the open list, they choose a function or a
 //   name, Tab and Enter take the active one, and Escape closes the list or the drag.
+// - F1 hides the help of the active function, and shows it again.
 // - Control with an arrow key moves a picked reference to the edge of the stored data.
 // - A key in a cell editor out of the window first shows its cell. A key that commits does no more.
 //   F6 commits and gives the keyboard to the next region, or keeps a refused edit.
@@ -34,10 +35,13 @@ import type { SubjectState } from '../../action-inventory/index.ts';
 import { buildXlsx, c, row } from '../../../fixtures/builder.ts';
 import type { Cut } from './cuts.ts';
 import type { Watched } from './listeners.ts';
+import { OFFER, OFFER_CORE } from './offer-cases.ts';
 import {
   both,
   edits,
   FREE,
+  HELP_GUARD,
+  HELP_KEY,
   inCell,
   inDraft,
   inField,
@@ -45,9 +49,11 @@ import {
   inMenu,
   other,
   painted,
+  textMovement,
   type Expected,
   type Row,
 } from './rows.ts';
+import { REPEAT_GUARDS, REPEAT_KEYS } from './repeat-cases.ts';
 import { HOSTS, type Host, type Runtime } from './subjects.ts';
 
 /** The formulas of D1 and D5, and the text of A1: the second line starts at offset 3. */
@@ -333,15 +339,19 @@ const DISMISSED = {
   writes: 0,
 };
 const CUT_DISMISS = { cut: 'dismiss', faults: ['deaf', 'swap', 'cut'] } as const;
+const TO_BAR = { taken: true, reached: false, focus: 'bar' };
+const TO_GRID = { taken: true, reached: false, focus: 'grid' };
 const KEPT = { shown: true, open: false, text: '=SUM(', editing: true, taken: true, cost: FREE };
 const NO_LIST = { options: 0, chosen: null, text: '' };
 const KEYS: readonly Row[] = [
   ...(
     [
-      ['arrow-down', 'ArrowDown', 'SUMIF'],
-      ['arrow-up', 'ArrowUp', 'SUBSTITUTE'],
+      ['arrow-down', 'ArrowDown', { chosen: 'SUMIF' }],
+      ['arrow-up', 'ArrowUp', { chosen: 'SUBSTITUTE' }],
+      ['page-down', 'PageDown', { chosen: 'SUBSTITUTE' }],
+      ['page-up', 'ArrowDown,PageUp', { chosen: 'SUM', previous: 'SUMIF' }],
     ] as const
-  ).flatMap(([subject, key, chosen]) => [
+  ).flatMap(([subject, key, choice]) => [
     ...listKey(
       `${subject}-take`,
       key,
@@ -351,7 +361,7 @@ const KEYS: readonly Row[] = [
     ...listKey(
       `${subject}-step`,
       key,
-      { chosen, text: '=su', editing: true, cost: FREE },
+      { ...choice, text: '=su', editing: true, cost: FREE },
       { chosen: null, text: '', editing: false, cost: FREE }
     ),
   ]),
@@ -422,12 +432,7 @@ const KEYS: readonly Row[] = [
     { text: '=SUM(', caret: [5, 5], options: 0, editing: true, cell: 'D2', cost: painted(1) },
     { ...NO_LIST, editing: false, cell: 'E2', cost: FREE }
   ),
-  ...listKey(
-    'escape-list-take',
-    'Escape',
-    { taken: true, reached: false, focus: 'bar' },
-    { taken: true, reached: false, focus: 'grid' }
-  ),
+  ...listKey('escape-list-take', 'Escape', TO_BAR, TO_GRID),
   ...listKey(
     'escape-list-close',
     'Escape',
@@ -466,13 +471,7 @@ const KEYS: readonly Row[] = [
     { taken: true, reached: false, text: '=su', editing: true, focus: 'bar' },
     { taken: false, reached: true, text: '', editing: false, focus: 'grid' }
   ),
-  ...listKey(
-    'escape-drag-take',
-    'Escape',
-    { taken: true, reached: false, focus: 'bar' },
-    { taken: true, reached: false, focus: 'grid' },
-    'key.drag'
-  ),
+  ...listKey('escape-drag-take', 'Escape', TO_BAR, TO_GRID, 'key.drag'),
   ...listKey(
     'escape-drag-hint',
     'Escape',
@@ -499,6 +498,7 @@ const KEYS: readonly Row[] = [
     { taken: false, reached: true, texts: [STORED, STORED, STORED, STORED], cost: FREE },
     'key.markers'
   ),
+  ...HELP_KEY,
   // The arrow keys pick a cell and move it. After F2 they leave the next key to the caret.
   ...listKey(
     'pick-keys',
@@ -532,16 +532,8 @@ const DYNAMIC: readonly Row[] = (
       expected: { over: ['1', null] },
       faults: ['deaf'] as const,
     })),
-    // The marks follow the text at a scroll, and find it again when the window gets another size.
-    ...['scroll', 'resize'].map((arg) => ({
-      subject: 'text-follow',
-      name: arg,
-      body: 'text.scroll',
-      arg,
-      watched: inInk(arg),
-      expected: { moved: ['translate(0px, 0px)', 'translate(-30px, 0px)'], live: [1, 0] },
-      faults: ['deaf', 'keep'] as const,
-    })),
+    ...textMovement('scroll'),
+    ...textMovement('resize'),
     // Many events of one frame place the list as often as one event does.
     ...['resize', 'scroll'].map((arg) => ({
       subject: 'list-follow',
@@ -762,6 +754,7 @@ const GUARDS: readonly Row[] = (
         writes: 0,
       },
     },
+    HELP_GUARD,
     // F4 with no reference at the caret stays with the browser. `swap` starts with one.
     {
       subject: 'draft-guards',
@@ -856,8 +849,11 @@ export const hostChecks = (host: Host): DraftCheck[] =>
     ...GESTURES,
     ...OVERLAYS,
     ...KEYS,
+    ...REPEAT_KEYS,
     ...DYNAMIC,
     ...GUARDS,
+    ...OFFER,
+    ...REPEAT_GUARDS,
     ...(host === 'vue' ? BAR_CARET : []),
   ].map((r) => checkOf(host, r));
 
@@ -988,7 +984,8 @@ const CORE: readonly Row[] = (
   faults,
 }));
 
-export const coreChecks = (): DraftCheck[] => CORE.map((r) => checkOf('core', r));
+export const coreChecks = (): DraftCheck[] =>
+  [...CORE, ...OFFER_CORE].map((r) => checkOf('core', r));
 
 /** Every check, for the tests. */
 export const allChecks = (): DraftCheck[] => [...coreChecks(), ...HOSTS.flatMap(hostChecks)];

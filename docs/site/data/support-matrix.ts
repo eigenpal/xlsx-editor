@@ -676,7 +676,7 @@ export const supportFeatures: readonly SupportFeature[] = [
     category: 'editing',
     status: 'partial',
     notes:
-      'On a protected sheet (`x:sheetProtection/@sheet`), the editor refuses a value edit on a locked cell with `locked`. It refuses a format edit unless `formatCells` allows it. A paste that gives a cell another cell format is a format edit. A plain-text paste of a typed form is not refused for its format: it stores the number and keeps the cell format. It refuses a cut whose paste could not clear the source, so no later paste fails for it. It refuses a column width unless `formatColumns` allows it, and a row height unless `formatRows` allows it. A heading edge whose size is locked shows no resize edge. It refuses a row or column insertion or deletion unless its attribute allows it. When `x:workbookProtection/@lockStructure` is true, it refuses a sheet add, rename, delete, or move. The password hash is never read or checked, and it is kept. It refuses a merge or an unmerge of cells with the rule `merge`, whatever the protection attributes state. Protected ranges, `lockWindows`, and `lockRevision` are not enforced.',
+      'On a protected sheet (`x:sheetProtection/@sheet`), the editor refuses a value edit on a locked cell with `locked`. It refuses a format edit unless `formatCells` allows it. A paste that gives a cell another cell format is a format edit. A plain-text paste of a typed form is not refused for its format: it stores the number and keeps the cell format. It refuses a cut whose paste could not clear the source, so no later paste fails for it. It refuses a column width unless `formatColumns` allows it, and a row height unless `formatRows` allows it. A heading edge whose size is locked shows no resize edge. It refuses a row or column insertion or deletion unless its attribute allows it. When `x:workbookProtection/@lockStructure` is true, it refuses a sheet add, rename, delete, or move. The password hash is never read or checked, and it is kept. It refuses a merge or an unmerge of cells with the rule `merge`, whatever the protection attributes state. The cell format can hide content (`x:protection/@hidden`). The grid shows the value. The formula bar, cell editor and live region omit the hidden content. An unlocked cell with hidden content takes a new entry, and a blank edit keeps the content. A copy to a sheet that is not protected, the saved file, and the automation API still give it. Protected ranges, `lockWindows`, and `lockRevision` are not enforced.',
     evidence: {
       tests: [
         `${CORE}/store/__tests__/sheet-protection.test.ts`,
@@ -685,6 +685,9 @@ export const supportFeatures: readonly SupportFeature[] = [
         `${CORE}/editor/__tests__/clipboard.test.ts`,
         `${CORE}/editor/__tests__/resize.test.ts`,
         `${CORE}/editor/__tests__/merge-editing.test.ts`,
+        `${CORE}/editor/__tests__/hidden-content.test.ts`,
+        `packages/react/src/__tests__/hidden-content.test.tsx`,
+        `packages/vue/test/hidden-content.test.ts`,
       ],
     },
   },

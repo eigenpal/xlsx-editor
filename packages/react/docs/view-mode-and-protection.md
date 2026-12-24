@@ -30,6 +30,16 @@ It refuses a merge or an unmerge of cells with the rule `merge`, whatever the pr
 
 Typing on a locked cell opens no cell editor, and the status strip shows that the sheet is protected. The snapshot holds what the protection allows in `protection`, a `SheetProtection`. Its fields are true when an action is allowed: `allowFormatCells`, `allowFormatColumns`, `allowFormatRows`, `allowInsertRows`, `allowDeleteRows`, `allowInsertColumns`, and `allowDeleteColumns`. `activeCellLocked` is true when the active cell is locked. `selectionContentLocked` is true when clearing the selection would change a locked cell that holds content, so Clear contents and Clear all are disabled. The editor does not enforce `protectedRanges`.
 
+### Hidden content
+
+A cell format can hide the content of a cell with `x:protection/@hidden` (ECMA-376 Part 1, 18.8.33). On a protected sheet, the grid still shows the value of that cell. The formula bar, the cell editor, and the live region do not give its content. This applies to a formula, a text, and a number. The formula bar shows "Content hidden by sheet protection". On a sheet that is not protected, the attribute has no effect.
+
+You can still type a new entry in an unlocked cell. The editor opens blank, and the new content is hidden after you commit it. If you commit a blank edit, the cell keeps its content, because you did not see what the edit would remove. This also applies when you press Backspace and then Enter. To empty the cell, press Delete or use Clear contents.
+
+In the snapshot, `activeCell.content` is empty for such a cell, and `activeCellContentHidden` is true. If you build your own formula bar, read `activeCellContentHidden` to tell a hidden cell from an empty one. On the editor instance, `clearValues()` and `enterValue('')` empty the cell.
+
+Hidden content is not a security control. The workbook file keeps the content, a saved copy has it, and the automation API reads it. A copy and paste to a sheet that is not protected also shows it. Do not send a workbook to a person who must not read its formulas.
+
 ## Workbook protection
 
 When the workbook protection (`x:workbookProtection`, ECMA-376 Part 1, 18.2.29) sets `lockStructure` to true, the editor refuses a sheet add, rename, delete, or move with `locked` and the rule `workbook`. The sheet tabs then disable those actions with the reason `workbookLocked`. The snapshot holds the workbook protection in `workbookProtection`, a `WorkbookProtection` whose `allowStructure` is false then. The `lockStructure` attribute is false by default. The editor never reads or checks the password, and it keeps the protection as the file holds it.

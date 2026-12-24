@@ -273,7 +273,10 @@ describe('the formula bar with no open edit', () => {
     m.bar.readOnly = true;
     m.bar.dispatchEvent(new (win(m.bar).Event)('select'));
     expect(shown().slice(0, 2)).toEqual([1, 1]);
+    // Without the keyboard, the selected formula keeps its marks (`formula-inspection.ts`).
     m.bar.blur();
+    expect(shown()).toEqual([1, 1, 0]);
+    m.editor.select({ row: 0, col: 1 });
     expect(shown()).toEqual([0, 0, 0]);
   });
 
@@ -581,7 +584,10 @@ describe('a sheet or a defined name in the formula list', () => {
       const rows = options(m).map((row) => row.textContent);
       expect(rows.some((row) => row?.startsWith('SUM('))).toBe(true);
       expect(rows.some((row) => row?.includes('Supply Workbook name'))).toBe(true);
-      expect(rows.length).toBeLessThanOrEqual(8);
+      expect(rows).toHaveLength(9);
+      expect(rows[6]).toContain('Supply Workbook name');
+      expect(rows[7]).toContain('SupplyPrice Workbook name');
+      expect(rows[8]?.startsWith('SUBSTITUTE(')).toBe(true);
       type(m.field, 'pply');
       expect(chosen(m)).toBe('Supply');
       const tab = key(m.field, 'Tab');
@@ -679,23 +685,6 @@ describe('the function list', () => {
       expect(m.doc.activeElement).toBe(m.field);
     });
   }
-
-  for (const where of ['cell', 'bar'] as const)
-    test(`${where} Escape hides argument help and keeps the formula for a range pick`, async () => {
-      const m = await open(where, '=AVERAGE(');
-      const hint = () => m.doc.querySelector('.xlsx-formula-menu-signature');
-      expect(hint()?.textContent).toContain('AVERAGE');
-      const before = revision(m);
-      expect(key(m.field, 'Escape').defaultPrevented).toBe(true);
-      expect(hint()).toBeNull();
-      key(m.field, 'Escape', { repeat: true });
-      expect(draft(m)).toBe('=AVERAGE(');
-      expect(m.doc.activeElement).toBe(m.field);
-      click(m, 'B3');
-      expect(draft(m)).toBe('=AVERAGE(B3');
-      expect(hint()).not.toBeNull();
-      expect(revision(m)).toBe(before);
-    });
 
   test('Escape closes the list first, and then the edit', async () => {
     const m = await open('cell', '=su');

@@ -20,6 +20,7 @@ import {
   drag,
   draft,
   key,
+  mount,
   open,
   options,
   press,
@@ -289,6 +290,71 @@ describe('the edited cell', () => {
     expect(m.input.getAttribute('aria-invalid')).toBe('true');
     expect(description(m)).toContain('Editing D1 on Costs');
     expect(description(m).length).toBeGreaterThan('Editing D1 on Costs'.length);
+  });
+
+  test('frozen rows cover the cell, so the bar keeps its caret and the function list', async () => {
+    const viewChildren =
+      '<pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/>';
+    const m = await mount({ sheets: [{ ...SHEET, viewChildren }] });
+    m.editor.select({ row: 4, col: 3 });
+    flushEditor(m.editor);
+    const before = revision(m);
+    const resize = (height: number) => {
+      Object.defineProperty(m.scroller, 'clientHeight', { value: height, configurable: true });
+      flushEditor(m.editor);
+    };
+    resize(32);
+    m.editor.beginEdit('', 'enter');
+    typeText(m, '=su');
+    expect(m.input.hasAttribute('data-offscreen')).toBe(true);
+    expect(m.doc.activeElement).toBe(m.input);
+    expect(standsIn(m)).toBe(true);
+    expect(shownCaret(m)).toBe('=su|');
+    expect(menu(m)?.hasAttribute('data-away')).toBe(false);
+    expect(chosen(m)).toBe('SUM');
+    pressKey(m, 'ArrowDown');
+    expect(chosen(m)).toBe('SUMIF');
+    pressKey(m, 'Tab');
+    expect(draft(m)).toBe('=SUMIF(');
+    expect(revision(m)).toBe(before);
+    resize(400);
+    expect(standsIn(m)).toBe(false);
+    expect(m.input.hasAttribute('data-offscreen')).toBe(false);
+    expect(caret(m.input)).toEqual([7, 7]);
+    resize(32);
+    expect(shownCaret(m)).toBe('=SUMIF(|');
+    expect(menu(m)?.hasAttribute('data-hint')).toBe(true);
+    pressKey(m, 'Escape');
+    expect([standsIn(m), shownCaret(m), menu(m), revision(m)]).toEqual([
+      true,
+      '=SUMIF(|',
+      null,
+      before,
+    ]);
+    pressKey(m, 'Escape');
+    expect([standsIn(m), draft(m), revision(m)]).toEqual([false, null, before]);
+  });
+
+  test('frozen columns cover the edit only while they take all the width', async () => {
+    const viewChildren = '<pane xSplit="2" topLeftCell="C1" activePane="topRight" state="frozen"/>';
+    const m = await open('cell', '=su', { sheets: [{ ...SHEET, viewChildren }] });
+    const before = revision(m);
+    expect(standsIn(m)).toBe(false);
+    // A resize that leaves no body must show the same open list at the bar.
+    Object.defineProperty(m.scroller, 'clientWidth', { value: 95, configurable: true });
+    flushEditor(m.editor);
+    expect(standsIn(m)).toBe(true);
+    expect(menu(m)?.hasAttribute('data-away')).toBe(false);
+    expect(m.input.getAttribute('aria-activedescendant')).toBe(options(m)[0]!.id);
+    pressKey(m, 'Tab');
+    expect(draft(m)).toBe('=SUM(');
+    pressKey(m, 'z', { ctrlKey: true });
+    expect(draft(m)).toBe('=su');
+    Object.defineProperty(m.scroller, 'clientWidth', { value: 900, configurable: true });
+    flushEditor(m.editor);
+    expect(standsIn(m)).toBe(false);
+    expect(m.doc.activeElement).toBe(m.input);
+    expect([draft(m), revision(m)]).toEqual(['=su', before]);
   });
 
   test('a scroll that hides the edited cell is no other sheet: the bar does not stand in', async () => {

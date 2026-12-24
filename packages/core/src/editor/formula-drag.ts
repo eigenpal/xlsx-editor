@@ -22,14 +22,20 @@
 // The page can move the grid under the pointer too. `held` is the line that the drag then stays on
 // (`grid-motion.ts`). It counts only inside the cells: outside, the drag goes on as before.
 //
+// A drag of the edge of a reference (`formula-edge.ts`) moves a row, a column, or both. The other axis
+// stays: the pointer can leave the cells there, and no scroll follows it.
+//
 // Nothing here writes or scrolls. The cost does not depend on the size of the sheet.
 
-import type { GridPoint } from '../contracts/index.ts';
+import type { GridPoint, GridRange } from '../contracts/index.ts';
 import type { AxisIndex } from '../layout/index.ts';
 import { frozenSpan, type FrozenSpan } from '../layout/panes.ts';
 import type { Draft, PickedDrag } from './formula-draft-history.ts';
+import { cornerAt, type EdgeGrip, type FormulaEdge } from './formula-edge.ts';
 import type { PaintedGrid } from './grid-resize.ts';
+import { hostTimers } from './host-realm.ts';
 import { seenGrid, type ClientPoint } from './painted-hit.ts';
+import { coverMerges, rangeOf, sameCell, type Merges } from './selection.ts';
 import { scrollToShow } from './view-map.ts';
 
 /** The pointer of a drag, and what it needs to go on with no pointer event. */
@@ -49,6 +55,7 @@ export interface FormulaDrag extends PickedDrag, DragPointer {
   readonly pointerId: number;
   readonly base: Draft;
   readonly anchor: GridPoint;
+  readonly edge?: EdgeGrip;
   /** `GridPointer.state` at the press: the sheet, the revision, the zoom, and the mode. */
   readonly state: string;
   /** Where the press was, until the pointer moves past `DRAG_SLOP`. */
@@ -63,7 +70,10 @@ export interface FormulaDrag extends PickedDrag, DragPointer {
 export function startDrag(
   e: PointerEvent,
   scroll: { readonly scrollX: number; readonly scrollY: number },
-  start: Pick<FormulaDrag, 'field' | 'before' | 'live' | 'base' | 'anchor' | 'state' | 'cell'>
+  start: Pick<
+    FormulaDrag,
+    'field' | 'before' | 'live' | 'base' | 'anchor' | 'edge' | 'state' | 'cell'
+  >
 ): FormulaDrag {
   return {
     ...start,
@@ -84,8 +94,11 @@ export function startDrag(
 /** The part of a point that puts an offset in the line before it. */
 const JUST_BEFORE = 1 / 1024;
 
-/** The time between a paint and the next step of a drag that rests outside the cells, in ms. */
-export const REPEAT_MS = 50;
+// Give the user time to release at the last visible cell. Farther out, a step already takes more
+// lines. A wheel scroll can show the new cell sooner. See __tests__/formula-drag-scroll.test.ts.
+const EDGE_PAUSE_MS = 240;
+const EDGE_STEP_MS = 125;
+const SCROLL_STEP_MS = 50;
 
 /** How far the body moves, in CSS pixels, before the user scrolled it: a container rounds. */
 const SCROLL_SLOP = 2;
@@ -140,12 +153,12 @@ function lineAt(
 /**
  * The cell that a drag takes at the window point `at`, and whether the point is outside the cells
  * that it can point at (`lineAt`). `anchor` and `cell` are the ends of the drag now. `held` is the
- * cell that the drag reads inside the cells (`HeldLines`).
+ * cell that the drag reads inside the cells (`HeldLines`). With an `edge`, only its axis moves.
  */
 export function dragTarget(
   grid: PaintedGrid,
   at: ClientPoint,
-  { anchor, cell }: { readonly anchor: GridPoint; readonly cell: GridPoint },
+  { anchor, cell, edge }: Pick<FormulaDrag, 'anchor' | 'cell' | 'edge'>,
   rests: boolean,
   held: GridPoint | null = null
 ): { readonly cell: GridPoint; readonly outside: boolean } {
@@ -165,14 +178,51 @@ export function dragTarget(
     scroll: Math.max(0, map.scrollY),
     size: map.height,
   };
-  const col = lineAt(across, x, anchor.col, cell.col, rests);
-  const row = lineAt(down, y, anchor.row, cell.row, rests);
+  const still = (line: number): DragLine => ({ line, outside: false });
+  const moves = (axis: 'row' | 'col'): boolean => !edge || edge[axis] !== null;
+  const col = moves('col') ? lineAt(across, x, anchor.col, cell.col, rests) : still(cell.col);
+  const row = moves('row') ? lineAt(down, y, anchor.row, cell.row, rests) : still(cell.row);
   const inside = {
-    row: row.outside || !held ? row.line : held.row,
-    col: col.outside || !held ? col.line : held.col,
+    row: row.outside || !held || !moves('row') ? row.line : held.row,
+    col: col.outside || !held || !moves('col') ? col.line : held.col,
   };
-  return { cell: inside, outside: row.outside || col.outside };
+  return { cell: edge ? cornerAt(edge, inside) : inside, outside: row.outside || col.outside };
 }
+
+/** The edge that a drag of an edge holds now, or null. Past the opposite one, they change places. */
+export function heldEdge({ edge, anchor, cell }: FormulaDrag): FormulaEdge | null {
+  const side = (axis: 'row' | 'col') => {
+    const [held, from, to] = [edge?.[axis] ?? null, anchor[axis], cell[axis]];
+    return held && (from === to ? held : from < to ? 'end' : 'start');
+  };
+  return edge ? { index: edge.index, row: side('row'), col: side('col') } : null;
+}
+
+/**
+ * The cell that the grid shows for a drag to `cell`. An edge can move one axis of a range that is
+ * larger than the window: on the other axis, this is a line that shows now, so nothing scrolls.
+ */
+export function cellToShow(
+  { map }: PaintedGrid,
+  cell: GridPoint,
+  edge: FormulaEdge | undefined
+): GridPoint {
+  if (!edge) return cell;
+  const shown = (axis: AxisIndex, band: FrozenSpan, scroll: number): number => {
+    const at = axis.offsetOf(band.end) + Math.max(0, scroll);
+    const line = axis.indexAt(at);
+    return axis.offsetOf(line) < at ? Math.min(line + 1, axis.count - 1) : line;
+  };
+  const { rows, columns } = map.geometry;
+  return {
+    row: edge.row ? cell.row : shown(rows, frozenSpan(map.frozen, 'rows'), map.scrollY),
+    col: edge.col ? cell.col : shown(columns, frozenSpan(map.frozen, 'cols'), map.scrollX),
+  };
+}
+
+/** The cells from `anchor` to `to`, which are both the first cell of any merge that holds them. */
+export const dragRange = (anchor: GridPoint, to: GridPoint, merges: Merges): GridRange =>
+  sameCell(to, anchor) ? { start: anchor, end: anchor } : coverMerges(rangeOf(anchor, to), merges);
 
 /** The scroll of the grid after the editor shows `cell`. */
 export const scrollShowing = ({ map }: PaintedGrid, cell: GridPoint): DragPointer['scroll'] =>
@@ -192,4 +242,60 @@ export function noteScroll(drag: DragPointer, { map, box }: PaintedGrid): boolea
   if (at && scrolled) drag.scrolled = true;
   drag.scroll = now;
   return scrolled;
+}
+
+/** The timer of the next step of a drag. The window comes from `node` at use time. */
+export class DragSteps {
+  readonly #timers: ReturnType<typeof hostTimers>;
+  readonly #step: () => void;
+  #timer: number | null = null;
+  #delay = EDGE_PAUSE_MS;
+
+  constructor(node: () => Node | null | undefined, step: () => void) {
+    this.#timers = hostTimers(node);
+    this.#step = step;
+  }
+
+  /** Take a new cell, or wait at the same cell until the pointer has rested. */
+  advance(
+    grid: PaintedGrid,
+    drag: FormulaDrag,
+    at: ClientPoint,
+    rests: boolean,
+    held: GridPoint | null
+  ): boolean {
+    const { cell, outside } = dragTarget(grid, at, drag, rests, held);
+    if (!outside) this.stop();
+    if (!drag.out) this.#delay = EDGE_PAUSE_MS;
+    else if (rests) this.#delay = EDGE_STEP_MS;
+    drag.out = outside;
+    if (sameCell(cell, drag.cell)) {
+      if (!rests) this.wait(drag);
+      return false;
+    }
+    drag.cell = cell;
+    return true;
+  }
+
+  /** A scroll to show this cell must not extend the range by another cell. */
+  reveal(grid: PaintedGrid, drag: FormulaDrag): GridPoint {
+    const shown = cellToShow(grid, drag.cell, drag.edge);
+    drag.scroll = scrollShowing(grid, shown);
+    return shown;
+  }
+
+  /** Wait for the next step while the pointer rests outside the cells, or the user scrolled. */
+  wait(drag: DragPointer | null): void {
+    if (drag?.at && (drag.out || drag.scrolled))
+      this.#timer ??= this.#timers.setTimeout(
+        this.#step,
+        drag.scrolled ? SCROLL_STEP_MS : this.#delay
+      );
+  }
+
+  /** No step waits. */
+  stop(): void {
+    this.#timers.clearTimeout(this.#timer);
+    this.#timer = null;
+  }
 }

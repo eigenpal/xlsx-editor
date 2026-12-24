@@ -49,9 +49,16 @@ function holdClock(win: Window) {
   const marks = new Map<number, () => void>();
   const frames = new Map<number, (time: number) => void>();
   let next = 0;
+  let delay = 0;
   const hold = <T>(into: Map<number, T>, run: T) => (into.set((next += 1), run), next);
   Object.assign(win, {
-    setTimeout: (run: () => void, ms = 0) => hold(ms > 0 ? timers : marks, run),
+    setTimeout: (run: () => void, ms = 0) => {
+      if (ms <= 0) return hold(marks, run);
+      return hold(timers, () => {
+        delay = ms;
+        run();
+      });
+    },
     clearTimeout: (id: number) => void (timers.delete(id) || marks.delete(id)),
     requestAnimationFrame: (run: (time: number) => void) => hold(frames, run),
     cancelAnimationFrame: (id: number) => void frames.delete(id),
@@ -70,6 +77,7 @@ function holdClock(win: Window) {
     paint: () => run(frames),
     fire: () => run(timers),
     waiting: () => [timers.size, frames.size],
+    lastDelay: () => delay,
   };
 }
 
@@ -162,7 +170,16 @@ const lastRow = (m: Mounted) => Number(/(\d+)$/.exec(draft(m)!)![1]);
 /** Paint, then run the timer of the drag. Exactly one of each waits. */
 function step(m: Mounted): void {
   expect(m.clock.waiting()).toEqual([0, 1]);
-  m.clock.paint();
+  // Host timers subtract the time between the request and the start of the timer.
+  // Hold the clock for this synchronous paint so the test measures the full delay.
+  const now = Date.now;
+  const start = now();
+  try {
+    Date.now = () => start;
+    m.clock.paint();
+  } finally {
+    Date.now = now;
+  }
   expect(m.clock.waiting()).toEqual([1, 0]);
   m.clock.fire();
 }
@@ -198,6 +215,7 @@ for (const where of ['cell', 'bar'] as const)
     const first = lastRow(m);
     for (let i = 1; i <= 20; i += 1) {
       step(m);
+      expect(m.clock.lastDelay()).toBe(i === 1 ? 240 : 125);
       expect(draft(m)).toBe(`=SUM(B2:B${first + i}`);
     }
     m.clock.paint();
@@ -695,4 +713,59 @@ test('a selection drag outside the cells starts no timer', async () => {
   const was = end();
   settle(m);
   expect(end()).toBe(was);
+});
+
+describe('the edge of a reference', () => {
+  /** Take the lower edge of the row `line` of the range in `text`, at the column `col`. */
+  async function grip(text: string, line: number, col: number, left = 0) {
+    const m = await open();
+    m.editor.setEditText(text);
+    m.field.setSelectionRange(text.length, text.length);
+    settle(m);
+    if (left > 0) scrollTo(m, left, 0);
+    const from = at(m, line, col);
+    const height = at(m, line + 1, col).clientY - from.clientY;
+    const place = { ...from, clientY: from.clientY + height / 2 };
+    pointer(m, 'pointerdown', place);
+    settle(m);
+    expect(draft(m)).toBe(text);
+    return { ...m, from };
+  }
+
+  test('below the cells it adds a row after each paint, and moves no column', async () => {
+    const m = await grip('=SUM(B2:C4', 3, 1);
+    // The pointer is also outside the right side, where this edge does not go.
+    pointer(m, 'pointermove', { clientX: WIDTH + 50, clientY: HEIGHT + 3 });
+    const first = lastRow(m);
+    for (let i = 1; i <= 20; i += 1) {
+      step(m);
+      expect(draft(m)).toBe(`=SUM(B2:C${first + i}`);
+    }
+    pointer(m, 'pointerup', { clientX: WIDTH + 50, clientY: HEIGHT + 3 });
+    settle(m);
+    expect(draft(m)).toBe(`=SUM(B2:C${first + 20}`);
+    expect(m.scroller.scrollLeft).toBe(0);
+    expect(m.scroller.scrollTop).toBeGreaterThan(0);
+  });
+
+  test('a range that is wider than the window does not scroll to its last column', async () => {
+    const m = await grip('=SUM(B2:AZ4', 3, 10, 400);
+    pointer(m, 'pointermove', at(m, 6, 10));
+    settle(m);
+    expect(draft(m)).toBe('=SUM(B2:AZ7');
+    expect(m.scroller.scrollLeft).toBe(400);
+    pointer(m, 'pointermove', { ...m.from, clientY: HEIGHT + 3 });
+    step(m);
+    step(m);
+    m.clock.paint();
+    expect(m.scroller.scrollLeft).toBe(400);
+  });
+
+  test('a press that does not move waits for nothing', async () => {
+    const m = await grip('=SUM(B2:C4)', 3, 1);
+    expect(m.clock.waiting()).toEqual([0, 0]);
+    pointer(m, 'pointerup', m.from);
+    settle(m);
+    expect(draft(m)).toBe('=SUM(B2:C4)');
+  });
 });

@@ -9,6 +9,7 @@ import { Window } from 'happy-dom';
 import { buildXlsx, c, row, type FixtureSheet } from '../../../../../scripts/fixtures/builder.ts';
 import { bindFormulaField, createXlsxEditor, type XlsxEditorInstance } from '../index.ts';
 import type { FontSource } from '../../layout/index.ts';
+import type { EditorTranslate } from '../cell-input.ts';
 import { flushEditor } from './flush-editor.ts';
 
 const fontsDir = join(
@@ -64,6 +65,7 @@ export interface Options {
   readonly definedNames?: string;
   readonly typing?: boolean;
   readonly doc?: Document;
+  readonly translate?: EditorTranslate;
   /** The element of the page that holds the grid and the bar, in place of the body. */
   readonly page?: HTMLElement;
 }
@@ -73,6 +75,7 @@ export async function mount({
   definedNames = '',
   typing = true,
   page,
+  translate,
   doc: given = page?.ownerDocument,
 }: Options = {}) {
   const doc = given ?? (new Window().document as unknown as Document);
@@ -80,11 +83,11 @@ export async function mount({
   const host = doc.createElement('div');
   const bar = doc.createElement('textarea');
   (page ?? doc.body).append(host, bar);
-  const editor = createXlsxEditor({ fonts: FONTS });
+  const editor = createXlsxEditor({ fonts: FONTS, ...(translate && { translate }) });
   editors.push(editor);
   editor.attach(host);
   const scroller = host.querySelector('.xlsx-scroller') as HTMLElement;
-  Object.defineProperty(scroller, 'clientWidth', { get: () => 900 });
+  Object.defineProperty(scroller, 'clientWidth', { get: () => 900, configurable: true });
   Object.defineProperty(scroller, 'clientHeight', { get: () => 400, configurable: true });
   await editor.load(buildXlsx({ sheets, definedNames }));
   flushEditor(editor);

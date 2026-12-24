@@ -71,7 +71,7 @@ A blank workbook and a workbook from a template are new documents. A `target.des
 
 When you type or paste plain text, the editor recognizes `TRUE` and `FALSE` with ASCII letters. It keeps similar words with other letters as text.
 
-Type or paste `=SUM(A1:A4)` to enter a formula. You can also use lowercase ASCII letters in the function name. If the editor refuses a name, check its spelling. When one letter is typed twice, as in `=SUMM(L11:L12)`, the message suggests `SUM`. Put a comma between arguments. For `=SUM(L11;L12)`, the message explains the comma. Use `*` to multiply, `/` to divide, and straight double quotes around text. For `=D5×E5` or `=“Kitchen”`, the message names the character to replace. The editor keeps your text, and you make the correction. A paste that contains a refused formula leaves the entire destination unchanged.
+Type or paste `=SUM(A1:A4)` to enter a formula. You can also use lowercase ASCII letters in the function name. If the editor refuses a name, check its spelling. When one function fits the name, the message suggests it, such as `AVERAGE` for `=AVERGE(L11:L12)` and `SUM` for `=TOTAL(L11:L12)`. Put a comma between arguments. For `=SUM(L11;L12)`, the message explains the comma. Use `*` to multiply, `/` to divide, and straight double quotes around text. For `=D5×E5` or `=“Kitchen”`, the message names the character to replace. The editor keeps your text, and you make the correction. A paste that contains a refused formula leaves the entire destination unchanged.
 
 Saving a formula stores its expression. A new expression can have no result until calculation. The editor preserves prefixes on formulas you leave unchanged. See [the feature matrix](/docs/xlsx-fidelity#feature-matrix) for the input rules.
 

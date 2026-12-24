@@ -128,9 +128,10 @@ function modelEdge(
     vertical ? { row: v, col: at.col } : { row: at.row, col: v };
   const shown = (v: number, d: 1 | -1): number | undefined => {
     if (d > 0) v = Math.max(v, min);
-    for (let k = 0; k < 4096; k += 1, v += d) {
-      if (v < min || v > max) return undefined;
+    for (; v >= min && v <= max; v += d) {
       if (!hidden(v)) return v;
+      // The lines from 100 on have no record, so they are alike: one step passes them.
+      if (v > 100) v = d > 0 ? max : 100;
     }
     return undefined;
   };
@@ -301,4 +302,21 @@ describe('the window layout over a derived sheet index', () => {
     }
     expect(accepted).toBeGreaterThan(10);
   });
+});
+
+test('a jump along rows that show searches the row tree for no row', () => {
+  const N = 3000;
+  const rows = Array.from({ length: N }, (_, i) => row(i + 1, [c(`A${i + 1}`, i)])).join('');
+  const ix = sheetIndex(partOf(open({ sheets: [{ name: SHEET, rows }] })));
+  const lines = hiddenLines(ix);
+  let searches = 0;
+  const counted: HiddenLines = {
+    row: lines.row,
+    col: lines.col,
+    next: (...a) => ((searches += 1), lines.next(...a)),
+  };
+  const facts = sheetFacts(ix);
+  expect(dataEdge(facts, { row: 0, col: 0 }, 1, 0, counted)).toEqual({ row: N - 1, col: 0 });
+  expect(dataEdge(facts, { row: N - 1, col: 0 }, -1, 0, counted)).toEqual({ row: 0, col: 0 });
+  expect(searches).toBeLessThanOrEqual(2);
 });

@@ -446,6 +446,202 @@ describe('the content field', () => {
     expect(viewer.snapshot().canUndo).toBe(false);
   });
 
+  test('after a refused entry, Enter and Tab keep the cell and the message, in the grid and in the field', async () => {
+    // Row 1 is hidden, and its title reaches row 2, which shows no other cell. A3 holds an amount.
+    const ledger = buildXlsx({
+      sheets: [
+        {
+          name: 'First',
+          rows: row(1, [c('A1', 'title')], 'hidden="1"') + row(3, [c('A3', 31)]),
+          cols: '<cols><col min="5" max="16384" width="9" hidden="1"/></cols>',
+          merges: ['A1:D2'],
+        },
+        { name: 'Second', rows: row(1, [c('A1', 'two')]) },
+      ],
+    });
+    const { view, viewer, content, grid } = await open('edit', ledger);
+    act(() => void viewer.selectReference('2:2'));
+    const refusal = { code: 'hidden-entry', subject: 'A2' } as const;
+    const stays = () => {
+      expect([viewer.snapshot().selectionRef, viewer.snapshot().activeCell?.ref]).toEqual([
+        'A2:XFD2',
+        'A2',
+      ]);
+      expect([viewer.snapshot().refusal, viewer.snapshot().canUndo]).toEqual([refusal, false]);
+      expect(strip(view)).toContain('Nothing was entered: the active cell A2');
+    };
+    const keys = [
+      { key: 'Enter' },
+      { key: 'Enter', code: 'NumpadEnter' },
+      { key: 'Enter', shiftKey: true },
+      { key: 'Tab' },
+      { key: 'Tab', shiftKey: true },
+    ];
+    act(() => grid.focus());
+    for (const key of keys) {
+      fireEvent.keyDown(grid, { key: '7' });
+      // A save between the text and the key, also one that the host starts, enters nothing.
+      act(() => void viewer.save());
+      // `fireEvent` returns false when the editor took the key.
+      expect(fireEvent.keyDown(grid, key)).toBe(false);
+      stays();
+    }
+    act(() => content.focus());
+    for (const key of keys) {
+      typeIn(content, '7');
+      act(() => void viewer.save());
+      expect(fireEvent.keyDown(content, key)).toBe(false);
+      stays();
+      expect(document.activeElement).toBe(content);
+    }
+    // Escape gives the keyboard to the grid, and an arrow goes on to the next record.
+    fireEvent.keyDown(content, { key: 'Escape' });
+    stays();
+    fireEvent.keyDown(grid, { key: 'ArrowDown' });
+    expect([viewer.snapshot().activeCell?.ref, viewer.snapshot().refusal]).toEqual(['A3', null]);
+    expect([strip(view), content.value]).toEqual(['', '31']);
+  });
+
+  test('after text typed in a locked cell, Enter and Tab keep the cell, and with no text they move', async () => {
+    // A protected form (`x:sheetProtection`, ECMA-376 Part 1, 18.3.1.85): only A2 takes an amount.
+    const form = buildXlsx({
+      sheets: [
+        {
+          name: 'First',
+          rows: row(1, [c('A1', 11)]) + row(2, [c('A2', 21, { s: 1 })]) + row(3, [c('A3', 31)]),
+          beforeMerges: '<sheetProtection sheet="1"/>',
+        },
+        { name: 'Second', rows: row(1, [c('A1', 'two')]) },
+      ],
+      styles: {
+        cellXfs: [
+          '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyProtection="1">' +
+            '<protection locked="0"/></xf>',
+        ],
+      },
+    });
+    const { view, viewer, content, grid } = await open('edit', form);
+    const stays = () => {
+      const { activeCell, refusal, canUndo } = viewer.snapshot();
+      expect([activeCell?.ref, refusal?.code, canUndo]).toEqual(['A1', 'locked', false]);
+      expect(strip(view)).toContain('press an arrow key in the grid or select an unlocked cell');
+    };
+    const keys = [
+      { key: 'Enter' },
+      { key: 'Enter', shiftKey: true },
+      { key: 'Tab' },
+      { key: 'Tab', shiftKey: true },
+    ];
+    act(() => grid.focus());
+    for (const key of keys) {
+      fireEvent.keyDown(grid, { key: '7' });
+      act(() => void viewer.save());
+      expect(fireEvent.keyDown(grid, key)).toBe(false);
+      stays();
+    }
+    act(() => content.focus());
+    for (const key of keys) {
+      typeIn(content, '7');
+      act(() => void viewer.save());
+      expect(fireEvent.keyDown(content, key)).toBe(false);
+      stays();
+      expect(document.activeElement).toBe(content);
+    }
+    // Escape gives the keyboard to the grid, an arrow goes on, and the next amount lands.
+    fireEvent.keyDown(content, { key: 'Escape' });
+    fireEvent.keyDown(grid, { key: 'ArrowDown' });
+    expect([viewer.snapshot().activeCell?.ref, viewer.snapshot().refusal]).toEqual(['A2', null]);
+    act(() => content.focus());
+    typeIn(content, '9');
+    fireEvent.keyDown(content, { key: 'Enter' });
+    expect([viewer.snapshot().activeCell?.ref, viewer.snapshot().canUndo]).toEqual(['A3', true]);
+    // With no typed text, the keys pass a locked cell, in the field and in the grid.
+    act(() => content.focus());
+    fireEvent.keyDown(content, { key: 'Enter', shiftKey: true });
+    fireEvent.keyDown(grid, { key: 'Enter', shiftKey: true });
+    expect([viewer.snapshot().activeCell?.ref, viewer.snapshot().refusal]).toEqual(['A1', null]);
+  });
+
+  test('after Escape in the field, a key that stays in the locked cell says the reason again', async () => {
+    // A protected sheet (`x:sheetProtection`, ECMA-376 Part 1, 18.3.1.85): every cell is locked.
+    const form = buildXlsx({
+      sheets: [
+        {
+          name: 'First',
+          rows: row(1, [c('A1', 11)]),
+          beforeMerges: '<sheetProtection sheet="1"/>',
+        },
+        { name: 'Second', rows: row(1, [c('A1', 'two')]) },
+      ],
+    });
+    const { view, viewer, content, grid } = await open('edit', form);
+    const live = () => view.container.querySelector('.xlsx-live')?.textContent?.trim();
+    const said =
+      'The edit was not applied: the sheet is protected, and A1 is locked. ' +
+      'To go on, press an arrow key in the grid or select an unlocked cell. ' +
+      'Escape leaves the formula bar.';
+    for (const key of [{ key: 'Enter' }, { key: 'Tab' }]) {
+      act(() => content.focus());
+      typeIn(content, '3');
+      fireEvent.keyDown(content, { key: 'Tab' });
+      expect(live()).toBe(said);
+      // The step ends with its task, so the focus that enters the grid says the cell.
+      await act(() => new Promise((done) => setTimeout(done, 0)));
+      fireEvent.keyDown(content, { key: 'Escape' });
+      expect(document.activeElement).toBe(grid);
+      expect(live()).toBe('A1, 11');
+      expect(fireEvent.keyDown(grid, key)).toBe(false);
+      expect(live()).toBe(said);
+      expect(viewer.snapshot().activeCell?.ref).toBe('A1');
+    }
+  });
+
+  test('after text typed in a formula range or alternate content, Enter and Tab keep the cell', async () => {
+    // An array formula (`x:f/@t`, `CT_CellFormula`, ECMA-376 Part 1, 18.3.1.40), and a child in the
+    // markup compatibility namespace beside the value (Part 3, 7.5): neither cell takes text.
+    const mc = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
+    const blocked = [
+      ['shared-formula', '<c r="A1"><f t="array" ref="A1">SUM(A2:A3)</f><v>52</v></c>'],
+      [
+        'cell-alternate-content',
+        `<c r="A1"><v>11</v><mc:AlternateContent xmlns:mc="${mc}" xmlns:e="urn:example:extension">` +
+          '<mc:Choice Requires="e"><e:x>keep</e:x></mc:Choice></mc:AlternateContent></c>',
+      ],
+    ] as const;
+    for (const [code, a1] of blocked) {
+      const book = buildXlsx({
+        sheets: [
+          { name: 'First', rows: row(1, [a1]) + row(2, [c('A2', 21)]) + row(3, [c('A3', 31)]) },
+          { name: 'Second', rows: row(1, [c('A1', 'two')]) },
+        ],
+      });
+      const { view, viewer, content, grid } = await open('edit', book);
+      const stays = () => {
+        const { activeCell, refusal, canUndo } = viewer.snapshot();
+        expect([activeCell?.ref, refusal?.code, canUndo]).toEqual(['A1', code, false]);
+        expect(strip(view)).toContain('Edit another cell');
+      };
+      for (const field of [grid, content])
+        for (const key of [{ key: 'Enter' }, { key: 'Tab' }, { key: 'Tab', shiftKey: true }]) {
+          act(() => field.focus());
+          if (field === grid) fireEvent.keyDown(grid, { key: '7' });
+          else typeIn(content, '7');
+          act(() => void viewer.save());
+          // `fireEvent` returns false when the editor took the key.
+          expect(fireEvent.keyDown(field, key)).toBe(false);
+          stays();
+          expect(document.activeElement).toBe(field);
+        }
+      // Escape gives the keyboard to the grid, and an arrow goes on. With no typed text, Enter moves.
+      fireEvent.keyDown(content, { key: 'Escape' });
+      fireEvent.keyDown(grid, { key: 'ArrowDown' });
+      fireEvent.keyDown(grid, { key: 'Enter', shiftKey: true });
+      fireEvent.keyDown(grid, { key: 'Enter' });
+      expect([viewer.snapshot().activeCell?.ref, viewer.snapshot().refusal]).toEqual(['A2', null]);
+      view.unmount();
+    }
+  });
+
   test('history keys with no open edit step the workbook history', async () => {
     const { viewer, content, nameBox } = await open();
     act(() => void viewer.enterValue('changed'));

@@ -8703,7 +8703,7 @@
         "kind": "route",
         "id": "pointer:react/NumberFormatDialog:click@button.xlsx-dialog__button>apply"
       },
-      "fingerprint": "befe4c55f2ef9cdb07a04618825ec16d7388f9505a9342a37fe3ea0dd5f25e2e",
+      "fingerprint": "0668ccabbf9b4e4c515bd855b9d31078c8e2236b56431353aab1315aab0d58ea",
       "check": "format-dialog.apply.editable",
       "adapter": "react",
       "state": "editable",
@@ -8716,7 +8716,7 @@
         "kind": "route",
         "id": "pointer:react/NumberFormatDialog:click@button.xlsx-dialog__button>apply"
       },
-      "fingerprint": "befe4c55f2ef9cdb07a04618825ec16d7388f9505a9342a37fe3ea0dd5f25e2e",
+      "fingerprint": "0668ccabbf9b4e4c515bd855b9d31078c8e2236b56431353aab1315aab0d58ea",
       "check": "format-dialog.apply.read-only",
       "adapter": "react",
       "state": "read-only",
@@ -8729,7 +8729,7 @@
         "kind": "route",
         "id": "pointer:react/NumberFormatDialog:dblclick@select.xlsx-dialog__list>inline"
       },
-      "fingerprint": "504132b5a2f1d6ac3fe3c9c339130305c608108758da02d7b6449d882e334078",
+      "fingerprint": "e992ffe1624b875233d34cc6005657b243b856f54079398fad14e15fa5b3a012",
       "check": "format-dialog.list.editable",
       "adapter": "react",
       "state": "editable",
@@ -8742,7 +8742,7 @@
         "kind": "route",
         "id": "pointer:react/NumberFormatDialog:dblclick@select.xlsx-dialog__list>inline"
       },
-      "fingerprint": "504132b5a2f1d6ac3fe3c9c339130305c608108758da02d7b6449d882e334078",
+      "fingerprint": "e992ffe1624b875233d34cc6005657b243b856f54079398fad14e15fa5b3a012",
       "check": "format-dialog.list.read-only",
       "adapter": "react",
       "state": "read-only",
@@ -8755,7 +8755,7 @@
         "kind": "route",
         "id": "pointer:vue/NumberFormatDialog:click@button.xlsx-dialog__button>apply"
       },
-      "fingerprint": "65187100ebe7164cd909e583fa8edcaf18c6e89e2caf6d8df694f6e47f42cb0f",
+      "fingerprint": "cf2731c932e29131c62a5c3b208e79b77d88c0ee6ad971d1c1093c0ddc291d06",
       "check": "format-dialog.apply.editable",
       "adapter": "vue",
       "state": "editable",
@@ -8768,7 +8768,7 @@
         "kind": "route",
         "id": "pointer:vue/NumberFormatDialog:click@button.xlsx-dialog__button>apply"
       },
-      "fingerprint": "65187100ebe7164cd909e583fa8edcaf18c6e89e2caf6d8df694f6e47f42cb0f",
+      "fingerprint": "cf2731c932e29131c62a5c3b208e79b77d88c0ee6ad971d1c1093c0ddc291d06",
       "check": "format-dialog.apply.read-only",
       "adapter": "vue",
       "state": "read-only",
@@ -8781,7 +8781,7 @@
         "kind": "route",
         "id": "pointer:vue/NumberFormatDialog:dblclick@select.xlsx-dialog__list>inline"
       },
-      "fingerprint": "7e69333a226fcb603ea4983a1f819ffec828a53fe516c93c88b0069ed6808e4f",
+      "fingerprint": "2cb70f1a85a954def5b7a1b4fc67bd38a7ad2153331a63793521269d7c10dc0d",
       "check": "format-dialog.list.editable",
       "adapter": "vue",
       "state": "editable",
@@ -8794,7 +8794,7 @@
         "kind": "route",
         "id": "pointer:vue/NumberFormatDialog:dblclick@select.xlsx-dialog__list>inline"
       },
-      "fingerprint": "7e69333a226fcb603ea4983a1f819ffec828a53fe516c93c88b0069ed6808e4f",
+      "fingerprint": "2cb70f1a85a954def5b7a1b4fc67bd38a7ad2153331a63793521269d7c10dc0d",
       "check": "format-dialog.list.read-only",
       "adapter": "vue",
       "state": "read-only",
@@ -19285,7 +19285,7 @@
         "kind": "route",
         "id": "editor-api:XlsxEditorInstance#attach"
       },
-      "fingerprint": "e236eb798b0f158d2db008083a07e42e32b7dd198b94c16c3f535fc2a112d819",
+      "fingerprint": "4dfa87581397459561e929b40928dbc8e96c2dc53513d016e27d4883fa05ede6",
       "check": "clipboard.core.attach.editable.moves-surface",
       "adapter": "core",
       "state": "editable",
@@ -19298,7 +19298,7 @@
         "kind": "route",
         "id": "editor-api:XlsxEditorInstance#attach"
       },
-      "fingerprint": "e236eb798b0f158d2db008083a07e42e32b7dd198b94c16c3f535fc2a112d819",
+      "fingerprint": "4dfa87581397459561e929b40928dbc8e96c2dc53513d016e27d4883fa05ede6",
       "check": "clipboard.core.attach.editable.press-opens-menu",
       "adapter": "core",
       "state": "editable",
@@ -19311,7 +19311,7 @@
         "kind": "route",
         "id": "editor-api:XlsxEditorInstance#attach"
       },
-      "fingerprint": "e236eb798b0f158d2db008083a07e42e32b7dd198b94c16c3f535fc2a112d819",
+      "fingerprint": "4dfa87581397459561e929b40928dbc8e96c2dc53513d016e27d4883fa05ede6",
       "check": "clipboard.core.attach.editable.press-reattached",
       "adapter": "core",
       "state": "editable",
@@ -26149,7 +26149,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/cell-editing.ts#CellEditing.begin:store.sheetIndex:1"
       },
-      "fingerprint": "bd3742e344f26df11b3a3ab01933006033a415266a8d7e9a40b3d6115cd06df5",
+      "fingerprint": "87bc8e42174516b8e1ce7fd7929c8f0dfc1f3ff7f2d65bf9818bcef3161398ed",
       "check": "connection-reads.begin.active.first",
       "adapter": "core",
       "state": "active",
@@ -26162,7 +26162,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/cell-editing.ts#CellEditing.begin:store.sheetIndex:1"
       },
-      "fingerprint": "bd3742e344f26df11b3a3ab01933006033a415266a8d7e9a40b3d6115cd06df5",
+      "fingerprint": "87bc8e42174516b8e1ce7fd7929c8f0dfc1f3ff7f2d65bf9818bcef3161398ed",
       "check": "connection-reads.begin.active.alternate",
       "adapter": "core",
       "state": "active",
@@ -28853,7 +28853,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/grid-keys.ts#handleGridKey:unresolved-key-binding:4"
       },
-      "fingerprint": "40a41af9c45b23b13590c480466196e2830f44f5a7e369611dd2e5ae83c8a156",
+      "fingerprint": "b9ca0ed43e782e7ae117dbaee7e9adc840e226ff0a880719151c22dc433559e6",
       "check": "commands.react.keys.mod-end-last-cell",
       "adapter": "react",
       "state": "active",
@@ -28957,7 +28957,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/grid-keys.ts#handleGridKey:unresolved-key-binding:4"
       },
-      "fingerprint": "40a41af9c45b23b13590c480466196e2830f44f5a7e369611dd2e5ae83c8a156",
+      "fingerprint": "b9ca0ed43e782e7ae117dbaee7e9adc840e226ff0a880719151c22dc433559e6",
       "check": "commands.vue.keys.mod-end-last-cell",
       "adapter": "vue",
       "state": "active",
@@ -29893,7 +29893,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/shown-cells.ts#anyShown:editor.hiddenLines:1"
       },
-      "fingerprint": "4b0b1018bd72ab448867e4a4399c915265acba6d28b964ae523cf3db5903eca9",
+      "fingerprint": "dceaf68b3af84ebe5ad1b14e8d38c77e0867ce971b3e1219b3c6dab7c627e833",
       "check": "hidden-cells.anyShown.first",
       "adapter": "core",
       "state": "active",
@@ -29906,7 +29906,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/shown-cells.ts#anyShown:editor.hiddenLines:1"
       },
-      "fingerprint": "4b0b1018bd72ab448867e4a4399c915265acba6d28b964ae523cf3db5903eca9",
+      "fingerprint": "dceaf68b3af84ebe5ad1b14e8d38c77e0867ce971b3e1219b3c6dab7c627e833",
       "check": "hidden-cells.anyShown.alternate",
       "adapter": "core",
       "state": "active",
@@ -30413,7 +30413,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/hidden-refusals.ts#entryRefusal:store.sheetIndex:1"
       },
-      "fingerprint": "edf11b3bbdce41a94e55e17b3e8c720ed8cac4d4888c4c9c13038adc9e9fe45e",
+      "fingerprint": "5371e07ded7b3a154992fd349828f8cf47745d1bc77cbec38dc5f2860d682f1e",
       "check": "hidden-cells.entry.first",
       "adapter": "core",
       "state": "active",
@@ -30426,7 +30426,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/hidden-refusals.ts#entryRefusal:store.sheetIndex:1"
       },
-      "fingerprint": "edf11b3bbdce41a94e55e17b3e8c720ed8cac4d4888c4c9c13038adc9e9fe45e",
+      "fingerprint": "5371e07ded7b3a154992fd349828f8cf47745d1bc77cbec38dc5f2860d682f1e",
       "check": "hidden-cells.entry.alternate",
       "adapter": "core",
       "state": "active",
@@ -30439,7 +30439,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/shown-cells.ts#shownPlace:store.sheetIndex:1"
       },
-      "fingerprint": "1cc31c19a4186094679519fedbc9cd0c861a7b69f4ff55cf944bdd43cb83c64b",
+      "fingerprint": "fdc5dca9c9c7372e338333f1f0a567f8fb6168ea4997a3f393ae10e4a5d89f95",
       "check": "hidden-cells.placeIndex.first",
       "adapter": "core",
       "state": "active",
@@ -30452,7 +30452,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/shown-cells.ts#shownPlace:store.sheetIndex:1"
       },
-      "fingerprint": "1cc31c19a4186094679519fedbc9cd0c861a7b69f4ff55cf944bdd43cb83c64b",
+      "fingerprint": "fdc5dca9c9c7372e338333f1f0a567f8fb6168ea4997a3f393ae10e4a5d89f95",
       "check": "hidden-cells.placeIndex.alternate",
       "adapter": "core",
       "state": "active",
@@ -30465,7 +30465,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/shown-cells.ts#shownPlace:editor.hiddenLines:1"
       },
-      "fingerprint": "21975fa006f086cc8cb7eb8d5de07fcbc3d9b802eee5211e27098844396e402a",
+      "fingerprint": "839ad29e239598814155ac1e0ebe68daf359ea6c6394cb06bd693baae7a96eda",
       "check": "hidden-cells.placeLines.first",
       "adapter": "core",
       "state": "active",
@@ -30478,7 +30478,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/shown-cells.ts#shownPlace:editor.hiddenLines:1"
       },
-      "fingerprint": "21975fa006f086cc8cb7eb8d5de07fcbc3d9b802eee5211e27098844396e402a",
+      "fingerprint": "839ad29e239598814155ac1e0ebe68daf359ea6c6394cb06bd693baae7a96eda",
       "check": "hidden-cells.placeLines.alternate",
       "adapter": "core",
       "state": "active",
@@ -43095,6 +43095,903 @@
       "inputDigest": "a04e1521ebc706c17eedd80a8550a615cb24e3f205bd82336cb1c2d347b40a42",
       "expected": "total-precision-unverified",
       "actual": "total-precision-unverified"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/held-entry.ts#heldEntry:store.sheetIndex:1"
+      },
+      "fingerprint": "82c7753a9db990a765bbf2f002213e4275d712b59ce586626bbdfc8b4bc6ab8d",
+      "check": "connection-reads.held.active.kept",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "e9233f0b5c961aed97d0d3e33abbc39f145b4ae517cf64a7e6c408a8d1078dbc",
+      "expected": "v-0d0780f68ab62d66d40626f26b3ea5142ea02718",
+      "actual": "v-0d0780f68ab62d66d40626f26b3ea5142ea02718"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/editor/held-entry.ts#heldEntry:store.sheetIndex:1"
+      },
+      "fingerprint": "82c7753a9db990a765bbf2f002213e4275d712b59ce586626bbdfc8b4bc6ab8d",
+      "check": "connection-reads.held.active.released",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "77aa2c4f3e9204dd8644fb4149263221d8fbac9f08ad350bea45a8e9c66557af",
+      "expected": "v-6898616c05ca50ff4c85ff319dedacb8e01845c7",
+      "actual": "v-6898616c05ca50ff4c85ff319dedacb8e01845c7"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "editor-api:XlsxEditorInstance#dismissRefusal"
+      },
+      "fingerprint": "42d41bec1d266cbd1b4b867de80e89d8ddf92d5c43b7b996033727e0cf030746",
+      "check": "commands.core.dismiss.entry-lets-move",
+      "adapter": "core",
+      "state": "editable",
+      "inputDigest": "6ab656b2ce6eaf26b006dd873ba913bdc882b8c74dfae0298c4e8922648b3733",
+      "expected": "dismissed-then-moves",
+      "actual": "dismissed-then-moves"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "editor-api:XlsxEditorInstance#dismissRefusal"
+      },
+      "fingerprint": "42d41bec1d266cbd1b4b867de80e89d8ddf92d5c43b7b996033727e0cf030746",
+      "check": "commands.core.dismiss.save-shows-entry-again",
+      "adapter": "core",
+      "state": "editable",
+      "inputDigest": "bb945d6195ab0e23b37d25a903390d293f8c26f2d479dd0ae8c2e0a3ca15551b",
+      "expected": "entry-refusal-again",
+      "actual": "entry-refusal-again"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "editor-api:XlsxEditorInstance#dismissRefusal"
+      },
+      "fingerprint": "42d41bec1d266cbd1b4b867de80e89d8ddf92d5c43b7b996033727e0cf030746",
+      "check": "commands.core.dismiss.nothing-silent",
+      "adapter": "core",
+      "state": "editable",
+      "inputDigest": "bf91379225492f3a02f0cab11a324ea0bd8587e75594650b01e2b3a47b0972b4",
+      "expected": "silent",
+      "actual": "silent"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "editor-api:XlsxEditorInstance#selectAll"
+      },
+      "fingerprint": "9267871e9bf74bf1f59572903215b2287ea6fcec5e4e250b198546f48c56f4ec",
+      "check": "commands.core.select-all.whole-sheet",
+      "adapter": "core",
+      "state": "editable",
+      "inputDigest": "447f201e2cfe054b62597726ffc99cedec5b02ace6925c07bd4cf59e5b12d290",
+      "expected": "whole-sheet",
+      "actual": "whole-sheet"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "editor-api:XlsxEditorInstance#selectAll"
+      },
+      "fingerprint": "9267871e9bf74bf1f59572903215b2287ea6fcec5e4e250b198546f48c56f4ec",
+      "check": "commands.core.select-all.composing-stays",
+      "adapter": "core",
+      "state": "editable",
+      "inputDigest": "e6dbd44f7a6cd4e66c1362c435ef95ce8b4f3665ddcd4b5639bb8a2562aa5fc9",
+      "expected": "refused-stays",
+      "actual": "refused-stays"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "editor-api:XlsxEditorInstance#selectRanges"
+      },
+      "fingerprint": "a2c548b8c62d8ac0e49145c4705d72b7274152e0971dfc741630b29bdb9f00c3",
+      "check": "commands.core.select-ranges.last-active",
+      "adapter": "core",
+      "state": "editable",
+      "inputDigest": "99ce0753d1cdd5075969603eb48a83078697182c6189230875df2a7206d31361",
+      "expected": "ranges-selected",
+      "actual": "ranges-selected"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "editor-api:XlsxEditorInstance#selectRanges"
+      },
+      "fingerprint": "a2c548b8c62d8ac0e49145c4705d72b7274152e0971dfc741630b29bdb9f00c3",
+      "check": "commands.core.select-ranges.invalid-stays",
+      "adapter": "core",
+      "state": "editable",
+      "inputDigest": "daa9f6fbea2e4981f64e77668af9269d869b3832a6c0f5a71d64b6f18a3d63c3",
+      "expected": "refused-stays",
+      "actual": "refused-stays"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "f54772897d4659ae7b94654cbe7fcf24975858ec74d1d4a957af3cb56da763c8",
+      "check": "commands.react.keys.enter-next-in-range",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "dc43db957b374d25cef986af70346d1150a286fd967c7ee2a195fc5b0cb922fc",
+      "expected": "next-in-range",
+      "actual": "next-in-range"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "f54772897d4659ae7b94654cbe7fcf24975858ec74d1d4a957af3cb56da763c8",
+      "check": "commands.react.keys.view-enter-next-range",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "3978dfd8d4a3e77f69a077a5f2accfb92056b4e0ae01e26b9db5f7968dd830cf",
+      "expected": "next-range",
+      "actual": "next-range"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "e47fc174f55c5a62a3fea89e16103dfd10e9e4889243e0154b92ae972894bdfb",
+      "check": "commands.react.keys.tab-next-range",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "f9990c57118c3dabdc162a4a93b547d4fddfa7aa2bcf4e0c559056dd8922a1e5",
+      "expected": "next-range",
+      "actual": "next-range"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter>host.select(_)"
+      },
+      "fingerprint": "771181e8ddd8052ca22da9766a2467c7b77f03ffc4384013babc791266abc537",
+      "check": "commands.react.keys.view-enter-steps",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "c123225c027df2cb3fc54e7432656c9ea9cfe4e30c2bb14753654fcde3e80acb",
+      "expected": "next-shown-row",
+      "actual": "next-shown-row"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter>host.tabReturn.moved(_,_,_,_,_,_)"
+      },
+      "fingerprint": "eac879272e49400980d48466c12821881da242bc7190f1292277660ae294ea89",
+      "check": "commands.react.keys.enter-starts-no-run",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "d67cdec6ce0baae1acd522036d6ae203e84787d21a008f8b6da4b162b8933c8a",
+      "expected": "run-column-once",
+      "actual": "run-column-once"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab>host.tabReturn.moved(_,_,_,_,_,_)"
+      },
+      "fingerprint": "a7b139054068602412e45716417330f142d907004f70b69aeab769343fa1e11a",
+      "check": "commands.react.keys.view-tab-run-returns",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "dbfdb6e108a7ffad3071a1134f07f36c6e2e4ed5d307af30e84e034c0a929146",
+      "expected": "run-column",
+      "actual": "run-column"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter>host.select(_)"
+      },
+      "fingerprint": "771181e8ddd8052ca22da9766a2467c7b77f03ffc4384013babc791266abc537",
+      "check": "commands.react.keys.enter-range-shows-one",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "5831dc42a70b085fa3e930e759ed17deb362649eadd0f2a89ba86687b4740e1a",
+      "expected": "leaves-range",
+      "actual": "leaves-range"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "e47fc174f55c5a62a3fea89e16103dfd10e9e4889243e0154b92ae972894bdfb",
+      "check": "commands.react.keys.tab-refused-range-stays",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "84f916f2e0ee5d8c122217ba7bf299825dfbc1277c2a0f75aeb1f297490a7464",
+      "expected": "refused-stays",
+      "actual": "refused-stays"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter>host.tabReturn.moved(_,_,_,_,_,_)"
+      },
+      "fingerprint": "eac879272e49400980d48466c12821881da242bc7190f1292277660ae294ea89",
+      "check": "commands.react.keys.enter-after-arrow",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "fafd71bf1c18996b48505cd3307e14917a746b6e3cc8dffbc5497aad6b6056b2",
+      "expected": "no-run-column",
+      "actual": "no-run-column"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "f54772897d4659ae7b94654cbe7fcf24975858ec74d1d4a957af3cb56da763c8",
+      "check": "commands.react.keys.view-enter-typed-moves",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "b2889e171bc2ca989cdb7a910c85770f7544c50ca67084ed2d3f82f6d39ae2ea",
+      "expected": "view-mode-moves",
+      "actual": "view-mode-moves"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "f54772897d4659ae7b94654cbe7fcf24975858ec74d1d4a957af3cb56da763c8",
+      "check": "commands.react.keys.view-enter-next-in-range",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "495536be6fb773d1f12172b946443d5faa8d81e1fbc90f23cc36d9b9257fc468",
+      "expected": "next-in-range",
+      "actual": "next-in-range"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "e47fc174f55c5a62a3fea89e16103dfd10e9e4889243e0154b92ae972894bdfb",
+      "check": "commands.react.keys.tab-next-in-range",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "c50bae3676fe844926a397dde5b1c5bae8d9a31d677e0dafaca325fd95681f60",
+      "expected": "next-in-range",
+      "actual": "next-in-range"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "e47fc174f55c5a62a3fea89e16103dfd10e9e4889243e0154b92ae972894bdfb",
+      "check": "commands.react.keys.view-tab-next-range",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "28131e1eb077179bf65118ebbe8f3672a623fc6a122687054343888a8955a11f",
+      "expected": "next-range",
+      "actual": "next-range"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab>host.select(_)"
+      },
+      "fingerprint": "c4056ee68cf12f74a78e38fe4de7ca0bc07dcc8c2589bd2404e9e6160dabc18f",
+      "check": "commands.react.keys.tab-steps",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "7ed9333752331b74ff44aaebceb5d9bc05d2c0a71b5c40c3ef5f6cd0eeb734ac",
+      "expected": "next-shown-column",
+      "actual": "next-shown-column"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter>host.tabReturn.moved(_,_,_,_,_,_)"
+      },
+      "fingerprint": "eac879272e49400980d48466c12821881da242bc7190f1292277660ae294ea89",
+      "check": "commands.react.keys.view-enter-starts-no-run",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "0583b1a7ebada81eeec1d9845e4088932c6a49373d0a2de3a0bc03fdf77ca632",
+      "expected": "run-column-once",
+      "actual": "run-column-once"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab>host.tabReturn.end()"
+      },
+      "fingerprint": "b2f0015801d78caef33fb327b81cc4890350d782a5fa30110ab61e9391326181",
+      "check": "commands.react.keys.tab-leaves-grid",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "76d5adb0c242287652e1bd09423f5684ee6c15eaa0d9523f3fa69ba744a1a518",
+      "expected": "browser-takes-key",
+      "actual": "browser-takes-key"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab>host.select(_)"
+      },
+      "fingerprint": "c4056ee68cf12f74a78e38fe4de7ca0bc07dcc8c2589bd2404e9e6160dabc18f",
+      "check": "commands.react.keys.tab-range-shows-one",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "96e5e9c931b8ebc0f30a1e56a2fe9268ac90e08783a94bd143f44c8ba07cf2a2",
+      "expected": "leaves-range",
+      "actual": "leaves-range"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter>host.select(_)"
+      },
+      "fingerprint": "771181e8ddd8052ca22da9766a2467c7b77f03ffc4384013babc791266abc537",
+      "check": "commands.react.keys.enter-refused-cell-stays",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "08cb4d1a09e2a6c6bf8bdaef01fa216834bd05403568dec4499595fb92dc8649",
+      "expected": "refused-stays",
+      "actual": "refused-stays"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab>host.tabReturn.moved(_,_,_,_,_,_)"
+      },
+      "fingerprint": "a7b139054068602412e45716417330f142d907004f70b69aeab769343fa1e11a",
+      "check": "commands.react.keys.tab-run-arrow-ends",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "f015d4890d909f7089661a4f8be98a2c77b265748ea5c607fe1ffa07ec118902",
+      "expected": "no-run-column",
+      "actual": "no-run-column"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "e47fc174f55c5a62a3fea89e16103dfd10e9e4889243e0154b92ae972894bdfb",
+      "check": "commands.react.keys.view-tab-typed-moves",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "5ee4d4fb5c36a19ea02fdeac09e6730f5f84431f4206c6a31a1b600038ca0302",
+      "expected": "view-mode-moves",
+      "actual": "view-mode-moves"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "f54772897d4659ae7b94654cbe7fcf24975858ec74d1d4a957af3cb56da763c8",
+      "check": "commands.react.keys.enter-next-range",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "8e278831500052490f6f5f1905090008d0288626eaadf0a59da03dcec8a75383",
+      "expected": "next-range",
+      "actual": "next-range"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "e47fc174f55c5a62a3fea89e16103dfd10e9e4889243e0154b92ae972894bdfb",
+      "check": "commands.react.keys.view-tab-next-in-range",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "4c1fce72cb8998911da9fddf5e5d240bd18d8fd4b8ee560a3940b743cef53e9b",
+      "expected": "next-in-range",
+      "actual": "next-in-range"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter>host.select(_)"
+      },
+      "fingerprint": "771181e8ddd8052ca22da9766a2467c7b77f03ffc4384013babc791266abc537",
+      "check": "commands.react.keys.enter-steps",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "0ba0153610c8af73953160e205a73350a216c112a1eca92fec266271196c608c",
+      "expected": "next-shown-row",
+      "actual": "next-shown-row"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab>host.select(_)"
+      },
+      "fingerprint": "c4056ee68cf12f74a78e38fe4de7ca0bc07dcc8c2589bd2404e9e6160dabc18f",
+      "check": "commands.react.keys.view-tab-steps",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "d96f85591d2577acfcff79c62de530d2175d47c4bbf0123c30a4326d7d400c9d",
+      "expected": "next-shown-column",
+      "actual": "next-shown-column"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab>host.tabReturn.moved(_,_,_,_,_,_)"
+      },
+      "fingerprint": "a7b139054068602412e45716417330f142d907004f70b69aeab769343fa1e11a",
+      "check": "commands.react.keys.tab-run-returns",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "f12098a8f424ac3c5ba49e482ae60cb9ede7a934df224fcc2eb31b5bf5a876f1",
+      "expected": "run-column",
+      "actual": "run-column"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab>host.tabReturn.end()"
+      },
+      "fingerprint": "b2f0015801d78caef33fb327b81cc4890350d782a5fa30110ab61e9391326181",
+      "check": "commands.react.keys.view-tab-leaves-grid",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "116bf8ae3ca1c83cc6a148413a8bfe7e041ae493d3051dc54db1690d5b7a765c",
+      "expected": "browser-takes-key",
+      "actual": "browser-takes-key"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "f54772897d4659ae7b94654cbe7fcf24975858ec74d1d4a957af3cb56da763c8",
+      "check": "commands.react.keys.enter-refused-range-stays",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "879b28256ef1da7f0de9045908fd848b4c1e0b7ecee47747e00a476ca175da95",
+      "expected": "refused-stays",
+      "actual": "refused-stays"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab>host.select(_)"
+      },
+      "fingerprint": "c4056ee68cf12f74a78e38fe4de7ca0bc07dcc8c2589bd2404e9e6160dabc18f",
+      "check": "commands.react.keys.tab-refused-cell-stays",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "ebb94b5f8fd88309ce0260198ed880d2802e4807ba92a8a604efe7aa26cb1cba",
+      "expected": "refused-stays",
+      "actual": "refused-stays"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab>host.tabReturn.end()"
+      },
+      "fingerprint": "b2f0015801d78caef33fb327b81cc4890350d782a5fa30110ab61e9391326181",
+      "check": "commands.react.keys.tab-inside-grid",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "206ea57ef67b6d9d7fc73a9d929b4700c1367f4e20edddcee6fdf3e582f2f656",
+      "expected": "grid-takes-key",
+      "actual": "grid-takes-key"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab>host.tabReturn.end()"
+      },
+      "fingerprint": "b2f0015801d78caef33fb327b81cc4890350d782a5fa30110ab61e9391326181",
+      "check": "commands.react.keys.tab-leave-ends-run",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "b2403c3a156e83d500159c3dcf43ff0c6f3eb61a86a37de36bdb3f4599436a48",
+      "expected": "run-ended",
+      "actual": "run-ended"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "f54772897d4659ae7b94654cbe7fcf24975858ec74d1d4a957af3cb56da763c8",
+      "check": "commands.vue.keys.enter-next-in-range",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "6cba5d1c0cd37bb52e530e18b86289bfc36e82eabdf87f93100722cfc7b7d0ed",
+      "expected": "next-in-range",
+      "actual": "next-in-range"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "f54772897d4659ae7b94654cbe7fcf24975858ec74d1d4a957af3cb56da763c8",
+      "check": "commands.vue.keys.view-enter-next-range",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "204eea476401a25a24c4873c2cc2e562a6ad04053e1f824520add9620893fe8f",
+      "expected": "next-range",
+      "actual": "next-range"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "e47fc174f55c5a62a3fea89e16103dfd10e9e4889243e0154b92ae972894bdfb",
+      "check": "commands.vue.keys.tab-next-range",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "7be41de88901d520f49367face55273e6edc06a9efd6fd2ef508b036b5097cb6",
+      "expected": "next-range",
+      "actual": "next-range"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter>host.select(_)"
+      },
+      "fingerprint": "771181e8ddd8052ca22da9766a2467c7b77f03ffc4384013babc791266abc537",
+      "check": "commands.vue.keys.view-enter-steps",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "dceb8f0e5fff23b06071a61e05339ea759d5f3950a9d85f0b7455216e1307850",
+      "expected": "next-shown-row",
+      "actual": "next-shown-row"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter>host.tabReturn.moved(_,_,_,_,_,_)"
+      },
+      "fingerprint": "eac879272e49400980d48466c12821881da242bc7190f1292277660ae294ea89",
+      "check": "commands.vue.keys.enter-starts-no-run",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "a753b98f3b275cf18205d7291be53c6f8d5cce2726c47275aea2ce910c038354",
+      "expected": "run-column-once",
+      "actual": "run-column-once"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab>host.tabReturn.moved(_,_,_,_,_,_)"
+      },
+      "fingerprint": "a7b139054068602412e45716417330f142d907004f70b69aeab769343fa1e11a",
+      "check": "commands.vue.keys.view-tab-run-returns",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "5204315a24a16247531575021752cfdea26ab534182a70b2d40e6e70dbf0703d",
+      "expected": "run-column",
+      "actual": "run-column"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter>host.select(_)"
+      },
+      "fingerprint": "771181e8ddd8052ca22da9766a2467c7b77f03ffc4384013babc791266abc537",
+      "check": "commands.vue.keys.enter-range-shows-one",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "bb6801feaca01873f8150a86fd05e4e52eb00611ffea944145a99c19beff740f",
+      "expected": "leaves-range",
+      "actual": "leaves-range"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "e47fc174f55c5a62a3fea89e16103dfd10e9e4889243e0154b92ae972894bdfb",
+      "check": "commands.vue.keys.tab-refused-range-stays",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "977b661548638794f4f76597236f33875246f2ca6e8711e5d091b6d7d147e9d3",
+      "expected": "refused-stays",
+      "actual": "refused-stays"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter>host.tabReturn.moved(_,_,_,_,_,_)"
+      },
+      "fingerprint": "eac879272e49400980d48466c12821881da242bc7190f1292277660ae294ea89",
+      "check": "commands.vue.keys.enter-after-arrow",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "b7b04856094bbc9572e44f8448a7f0c5e0467e083e85cecc1e779b440fb2aae2",
+      "expected": "no-run-column",
+      "actual": "no-run-column"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "f54772897d4659ae7b94654cbe7fcf24975858ec74d1d4a957af3cb56da763c8",
+      "check": "commands.vue.keys.view-enter-typed-moves",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "40b65f6c922eed2171a2abc77abef9b529d4693bc8ecfc1f31fd5ed6b75eef19",
+      "expected": "view-mode-moves",
+      "actual": "view-mode-moves"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "f54772897d4659ae7b94654cbe7fcf24975858ec74d1d4a957af3cb56da763c8",
+      "check": "commands.vue.keys.view-enter-next-in-range",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "61120be5784680b2cf8f464560d6d01c9ac1c9efdd6ac8f57ff4a4ae4a229d10",
+      "expected": "next-in-range",
+      "actual": "next-in-range"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "e47fc174f55c5a62a3fea89e16103dfd10e9e4889243e0154b92ae972894bdfb",
+      "check": "commands.vue.keys.tab-next-in-range",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "561381a3598bf1ba833316933aba49aee483fe07abb8ac3fa73fa1c05b633e27",
+      "expected": "next-in-range",
+      "actual": "next-in-range"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "e47fc174f55c5a62a3fea89e16103dfd10e9e4889243e0154b92ae972894bdfb",
+      "check": "commands.vue.keys.view-tab-next-range",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "1654669610041e018c42f53143ab107f3838a8c612b41ed8fc414fc45a9ae4fe",
+      "expected": "next-range",
+      "actual": "next-range"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab>host.select(_)"
+      },
+      "fingerprint": "c4056ee68cf12f74a78e38fe4de7ca0bc07dcc8c2589bd2404e9e6160dabc18f",
+      "check": "commands.vue.keys.tab-steps",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "32d113c08f11c85981dd27b5a7ca210020cff0f63d567ae445320f7c3c22e4cd",
+      "expected": "next-shown-column",
+      "actual": "next-shown-column"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter>host.tabReturn.moved(_,_,_,_,_,_)"
+      },
+      "fingerprint": "eac879272e49400980d48466c12821881da242bc7190f1292277660ae294ea89",
+      "check": "commands.vue.keys.view-enter-starts-no-run",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "6469c276027742dc591243c5c88cb13e26f11145b3811933fd29b85b3010293c",
+      "expected": "run-column-once",
+      "actual": "run-column-once"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab>host.tabReturn.end()"
+      },
+      "fingerprint": "b2f0015801d78caef33fb327b81cc4890350d782a5fa30110ab61e9391326181",
+      "check": "commands.vue.keys.tab-leaves-grid",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "e03e14efb19964dfe2e7fe71bc04af2676885fd0f7d59f0427bf7e6bfdf1f472",
+      "expected": "browser-takes-key",
+      "actual": "browser-takes-key"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab>host.select(_)"
+      },
+      "fingerprint": "c4056ee68cf12f74a78e38fe4de7ca0bc07dcc8c2589bd2404e9e6160dabc18f",
+      "check": "commands.vue.keys.tab-range-shows-one",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "6459acdc0687701cdd646dc98d3d267f3610dce4e0e9b46c42d452f9f86ef3f9",
+      "expected": "leaves-range",
+      "actual": "leaves-range"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter>host.select(_)"
+      },
+      "fingerprint": "771181e8ddd8052ca22da9766a2467c7b77f03ffc4384013babc791266abc537",
+      "check": "commands.vue.keys.enter-refused-cell-stays",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "b1a5f10f4716c3bb557a4860c0ce4e69c2330199a14dd3dc5761791c9b742a52",
+      "expected": "refused-stays",
+      "actual": "refused-stays"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab>host.tabReturn.moved(_,_,_,_,_,_)"
+      },
+      "fingerprint": "a7b139054068602412e45716417330f142d907004f70b69aeab769343fa1e11a",
+      "check": "commands.vue.keys.tab-run-arrow-ends",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "1f5596297f64ef81e9a5031f40dfa544a167b7f0ef00a0dc8a582f866d8115a8",
+      "expected": "no-run-column",
+      "actual": "no-run-column"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "e47fc174f55c5a62a3fea89e16103dfd10e9e4889243e0154b92ae972894bdfb",
+      "check": "commands.vue.keys.view-tab-typed-moves",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "7d2dd70892cb4ae66290a426075b30440455653c334af84c4ac60d377b11a3bc",
+      "expected": "view-mode-moves",
+      "actual": "view-mode-moves"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "f54772897d4659ae7b94654cbe7fcf24975858ec74d1d4a957af3cb56da763c8",
+      "check": "commands.vue.keys.enter-next-range",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "08a25952511e3eeab587d724d097809ba4ca1f665a8bd80651b54c2199553400",
+      "expected": "next-range",
+      "actual": "next-range"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "e47fc174f55c5a62a3fea89e16103dfd10e9e4889243e0154b92ae972894bdfb",
+      "check": "commands.vue.keys.view-tab-next-in-range",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "e36759bfe451ab3a734a6e9516e6298b792b13e889a796eeb77f714773b5c23d",
+      "expected": "next-in-range",
+      "actual": "next-in-range"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter>host.select(_)"
+      },
+      "fingerprint": "771181e8ddd8052ca22da9766a2467c7b77f03ffc4384013babc791266abc537",
+      "check": "commands.vue.keys.enter-steps",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "c0880d7c69d36ab91fcd3c688fec2fb9da21af66728735b70afe228fb350f29a",
+      "expected": "next-shown-row",
+      "actual": "next-shown-row"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab>host.select(_)"
+      },
+      "fingerprint": "c4056ee68cf12f74a78e38fe4de7ca0bc07dcc8c2589bd2404e9e6160dabc18f",
+      "check": "commands.vue.keys.view-tab-steps",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "68fc567e5b594f6f4a214b546095060088790848415271a7a45605706f99db27",
+      "expected": "next-shown-column",
+      "actual": "next-shown-column"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab>host.tabReturn.moved(_,_,_,_,_,_)"
+      },
+      "fingerprint": "a7b139054068602412e45716417330f142d907004f70b69aeab769343fa1e11a",
+      "check": "commands.vue.keys.tab-run-returns",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "63998bdd54c4a3892f3dc0e6b6f2b90bd8c5c31803e7540e9ccc92322a4b7fa6",
+      "expected": "run-column",
+      "actual": "run-column"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab>host.tabReturn.end()"
+      },
+      "fingerprint": "b2f0015801d78caef33fb327b81cc4890350d782a5fa30110ab61e9391326181",
+      "check": "commands.vue.keys.view-tab-leaves-grid",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "514cc102bb54adf34fb2e9fc98c8724b54f7f0357c61ee64d0a5e03c9195eb92",
+      "expected": "browser-takes-key",
+      "actual": "browser-takes-key"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Enter?next>host.setSelection(_,_,_)"
+      },
+      "fingerprint": "f54772897d4659ae7b94654cbe7fcf24975858ec74d1d4a957af3cb56da763c8",
+      "check": "commands.vue.keys.enter-refused-range-stays",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "54f4cf5be8218c23e541cd9df3702c01fdc3ed403c21b7bec20e9a2f713e9879",
+      "expected": "refused-stays",
+      "actual": "refused-stays"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab>host.select(_)"
+      },
+      "fingerprint": "c4056ee68cf12f74a78e38fe4de7ca0bc07dcc8c2589bd2404e9e6160dabc18f",
+      "check": "commands.vue.keys.tab-refused-cell-stays",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "94610faf4d024fba4ba23026528cae9ef77620b4a7c9d52437a58d5d2a1d3571",
+      "expected": "refused-stays",
+      "actual": "refused-stays"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab>host.tabReturn.end()"
+      },
+      "fingerprint": "b2f0015801d78caef33fb327b81cc4890350d782a5fa30110ab61e9391326181",
+      "check": "commands.vue.keys.tab-inside-grid",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "5075ed926c709319c2c7cf250f02431235a26049e4fd478481a129b42e297a58",
+      "expected": "grid-takes-key",
+      "actual": "grid-takes-key"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/handleGridKey:Tab>host.tabReturn.end()"
+      },
+      "fingerprint": "b2f0015801d78caef33fb327b81cc4890350d782a5fa30110ab61e9391326181",
+      "check": "commands.vue.keys.tab-leave-ends-run",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "d038fccc95b7d48083d36bc88987558899e790e9a1b1107195b74fc302bbbcc5",
+      "expected": "run-ended",
+      "actual": "run-ended"
     }
   ]
 }

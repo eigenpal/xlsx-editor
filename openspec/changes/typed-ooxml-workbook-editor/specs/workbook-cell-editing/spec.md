@@ -100,6 +100,13 @@ The editor SHALL turn every cell edit into typed store ops, with one undo step f
 - **AND** the refusal of a clear, a cut, a paste, or a merge names that command
 - **AND** the editor opens no cell editor on that cell, and Clear contents and Clear all are disabled while the selection holds it with a value
 
+#### Scenario: Enter and Tab after text typed in a cell that no edit can change
+
+- **WHEN** the active cell is in an array formula or data table range, is a shared formula master that cannot unshare (`x:f/@t` and `@ref`, `CT_CellFormula`, 18.3.1.40), or holds another form of its value, and the user types `7`, Enter, `8`, Enter
+- **THEN** no cell editor opens, the active cell stays with the refusal `shared-formula` or `cell-alternate-content`, each Enter says the reason again, and no cell changes, also after a save between the keys
+- **AND** Shift+Enter, Tab, and Shift+Tab stay in the same way, in the grid and in the formula bar, until a key that only moves, a press, a reference, or a dismissal of the refusal
+- **AND** with no typed text, also after F2, these keys move the active cell
+
 #### Scenario: Refuse the commit of an open cell edit
 
 - **WHEN** the commit of an open cell edit is refused with `shared-formula` or `cell-alternate-content`
@@ -311,6 +318,23 @@ When `x:sheetProtection/@sheet` of a worksheet is true, the store SHALL refuse w
 
 - **WHEN** a sheet is protected and a user types a value into a cell whose cell format states no protection
 - **THEN** no cell editor opens, the command returns the refusal `locked`, the reason is announced once, and the workbook and the undo history do not change
+
+#### Scenario: Enter and Tab after text typed in a locked cell
+
+- **WHEN** a sheet is protected, `A1` is locked, `A2` is unlocked and holds 21, and the user types `7`, Enter, `8`, Enter in `A1`
+- **THEN** `A1` stays active with the refusal `locked`, each Enter says the reason again, and `A2` holds 21, also after a save between the keys
+- **AND** Shift+Enter, Tab, and Shift+Tab stay in the same way, in the grid and in the formula bar, until a key that only moves, a press, a reference, or a dismissal of the refusal
+
+#### Scenario: Escape after text typed in a locked cell
+
+- **WHEN** text typed in the locked cell `C5` was refused, in the grid or in the formula bar, and the user presses Escape and then Enter in the grid
+- **THEN** `C5` stays active, and the live region says the refusal again, because Escape put other words there
+- **AND** the message names `C5`, also when `C5` is not in the window, and says that Escape leaves the formula bar
+
+#### Scenario: Enter and Tab with no typed text
+
+- **WHEN** a sheet is protected, and the user presses Enter or Tab in a locked cell with no typed text, also after F2
+- **THEN** the active cell moves as on a sheet that is not protected
 
 #### Scenario: An unlocked cell
 

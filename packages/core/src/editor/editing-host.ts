@@ -56,6 +56,8 @@ export interface EditingHost {
   surface(): { readonly grid: HTMLElement } | null;
   /** Say `text` in the live region (`LiveAnnouncer.say`). The same text again is said again. */
   say(text: string): void;
+  /** Whether the live region still holds `text` (`LiveAnnouncer.holds`). */
+  holds(text: string): boolean;
   /** Empty the live region, so its words are not read again (`LiveAnnouncer.silence`). */
   silence(): void;
   merges(): Merges;

@@ -341,7 +341,8 @@ describe('selectReference', () => {
       start: { row: 0, col: 2 },
       end: { row: MAX_ROWS - 1, col: 4 },
     });
-    expect(active(viewer)).toEqual({ row: 0, col: 2 });
+    // `A1:C1` covers C1 from outside the band, so the next cell takes the entry.
+    expect(active(viewer)).toEqual({ row: 1, col: 2 });
     viewer.selectReference('4:5');
     expect(viewer.snapshot().selection?.range).toEqual({
       start: { row: 3, col: 0 },

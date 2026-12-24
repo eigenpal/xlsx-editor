@@ -12,7 +12,8 @@ import { buildXlsx, c, row } from '../../../../../scripts/fixtures/builder.ts';
 import { createXlsxEditor, type XlsxEditorInstance } from '../index.ts';
 import { AxisIndex } from '../../layout/axis.ts';
 import { resizeEdgeAt } from '../grid-resize.ts';
-import { cycleInRange } from '../grid-keys.ts';
+import { cycleInRange } from '../range-cycle.ts';
+import { linesOf } from './lines-of.ts';
 import {
   cellAtPoint,
   rangeOutline,
@@ -281,8 +282,7 @@ test('the keys do not move the active cell into the rows and columns before the 
   expect(editor.snapshot().selection?.active).toEqual({ row: 11, col: 1 });
 });
 
-test('the keys stop at a band that starts past the bounded search of hidden lines', async () => {
-  // Row 5000 is past the 4096 lines that a key searches for a shown line.
+test('the keys stop at a band that starts at row 5000', async () => {
   const { editor, host, W } = await offsetEditor(false, 5000);
   const scroller = host.querySelector('.xlsx-scroller') as HTMLElement;
   const key = (k: string, init: Record<string, unknown> = {}) =>
@@ -335,21 +335,19 @@ test('a file with no selection opens with the first cell of the band active', as
 });
 
 test('Enter in a selection of whole columns wraps to the first row of a band past row 4096', () => {
-  const hidden = { row: (i: number) => i < 4999, col: () => false, firstRow: 4999, firstCol: 0 };
+  const hidden = linesOf({}, { firstRow: 4999, firstCol: 0 });
   const range = { start: { row: 0, col: 1 }, end: { row: 5001, col: 2 } };
   expect(cycleInRange(range, { row: 5001, col: 1 }, false, 1, hidden)).toEqual({
-    row: 4999,
-    col: 2,
+    at: { row: 4999, col: 2 },
+    wrapped: false,
   });
   // A range wholly before the band keeps its own rows.
   const before = { start: { row: 0, col: 1 }, end: { row: 1, col: 1 } };
-  expect(cycleInRange(before, { row: 1, col: 1 }, false, 1, BEFORE_BAND)).toEqual({
-    row: 0,
-    col: 1,
+  expect(cycleInRange(before, { row: 1, col: 1 }, false, 1, hidden)).toEqual({
+    at: { row: 0, col: 1 },
+    wrapped: true,
   });
 });
-
-const BEFORE_BAND = { row: () => false, col: () => false, firstRow: 4999, firstCol: 0 };
 
 test('from a cell before a band past row 4096, a step down goes to the first row of the band', async () => {
   const { editor, host, W } = await offsetEditor(false, 5000);

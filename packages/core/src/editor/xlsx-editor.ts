@@ -32,7 +32,6 @@ import {
   stepAnnouncement,
   selectCell,
   openingSelection,
-  shownSelection,
   type Merges,
 } from './selection.ts';
 import type { CellEditMode, EditMove, EditTextOptions } from './cell-editor.ts';
@@ -46,13 +45,15 @@ import { CellEditing, registerEditing, type EditTarget } from './cell-editing.ts
 import { LiveAnnouncer } from './live-announcer.ts';
 import { moveAfterCommit } from './grid-keys.ts';
 import { TabReturn } from './tab-return.ts';
+import { heldEntry } from './held-entry.ts';
 import type { EditResult } from './cell-input.ts';
 import type { FormatPatch, HistorySelection, StructuralOpName } from '../store/index.ts';
 import type { FormatToggle, MergeOptions } from '../automation/index.ts';
 import { selectionRanges } from '../automation/structure-commands.ts';
-import type { SavedWorkbook, SelectionRangeInput, XlsxEditorInstance } from './editor-instance.ts';
-import { rangesSelection } from './selection-ranges.ts';
+import type { SavedWorkbook, XlsxEditorInstance } from './editor-instance.ts';
+import { rangesSelection, type RangeInput } from './selection-ranges.ts';
 import { shownPlace } from './shown-cells.ts';
+import { shownSelection } from './shown-selection.ts';
 import { NO_FACTS, dataEdge, hiddenLinesOf, sheetFacts } from './sheet-facts.ts';
 import type { HiddenLines, SheetFacts } from './sheet-facts.ts';
 import { ConditionalCut } from './conditional-cut.ts';
@@ -129,6 +130,7 @@ export class Editor implements XlsxEditorInstance {
   private readonly clipboard: WorkbookClipboard;
   private offStore: (() => void) | null = null;
   readonly tabReturn = new TabReturn();
+  readonly holdsEntry = () => heldEntry(this.edits) !== null;
 
   constructor(options: XlsxEditorOptions) {
     this.options = options;
@@ -145,6 +147,7 @@ export class Editor implements XlsxEditorInstance {
       t: this.t,
       surface: () => (this.els ? { grid: this.els.scroller } : null),
       say: (text) => this.live.say(text),
+      holds: (text) => this.live.holds(text),
       silence: () => this.live.silence(),
       merges: () => this.mergesOf(this.active),
       cellFont: (cell) => cellFont(this.opened, this.active, cell, this.measurer),
@@ -391,8 +394,7 @@ export class Editor implements XlsxEditorInstance {
     if (view) return view;
     const opening = sheetOpening(o.pkg, o.index.sheets[sheet]!.partName);
     const at = [this.mergesOf(sheet), this.hidden(), shownPlace(this.part(sheet))] as const;
-    const selection = openingSelection(sheet, opening, ...at);
-    view = openingView(opening, selection);
+    view = openingView(opening, openingSelection(sheet, opening, ...at));
     o.views.set(sheet, view);
     return view;
   }
@@ -444,12 +446,14 @@ export class Editor implements XlsxEditorInstance {
     return this.selectRanges([{ anchor, focus }], reveal);
   }
 
-  /** `reveal`, for the engine's own callers, is the cell to scroll to: the focus by default. */
-  selectRanges(ranges: readonly SelectionRangeInput[], reveal?: GridPoint): boolean {
+  /** `reveal`, for the engine's callers: the cell to scroll to, or `active` (`rangesSelection`). */
+  selectRanges(ranges: readonly RangeInput[], reveal?: GridPoint | 'active'): boolean {
     const ready = this.view() && this.state.status === 'ready';
-    const made = ready ? rangesSelection(this.active, ranges, this.merges) : null;
+    const place = reveal === 'active' ? shownPlace(this.part()) : undefined;
+    const made = ready ? rangesSelection(this.active, ranges, this.merges, place) : null;
     if (!made || !this.edits.commitOpenEdit().ok) return false;
-    this.setSelection(made.selection, made.focus, reveal ? clampPoint(reveal) : made.focus);
+    const to = reveal === 'active' ? made.selection.active : reveal && clampPoint(reveal);
+    this.setSelection(made.selection, made.focus, to ?? made.focus);
     return true;
   }
 
@@ -475,9 +479,7 @@ export class Editor implements XlsxEditorInstance {
   }
 
   dismissRefusal(): void {
-    if (!this.edits.refusal) return;
-    this.edits.clearRefusal();
-    this.publish();
+    if (this.edits.refusal) this.edits.dismiss();
   }
 
   // ------------------------------------------------------------------ editing
@@ -734,8 +736,7 @@ export class Editor implements XlsxEditorInstance {
   }
 
   attach(element: HTMLElement): void {
-    if (this.destroyed) return;
-    if (this.host === element) return;
+    if (this.destroyed || this.host === element) return;
     this.detach();
     this.host = element;
     element.replaceChildren();
@@ -931,8 +932,7 @@ export class Editor implements XlsxEditorInstance {
 
   /** Visible rows in the window, for Page Up and Page Down. */
   get pageRows(): number {
-    const rows = this.layout?.panes[this.layout.panes.length - 1]?.rows.length ?? 10;
-    return Math.max(1, rows - 1);
+    return Math.max(1, (this.layout?.panes.at(-1)?.rows.length ?? 10) - 1);
   }
 
   // The members that the key table (`grid-keys.ts`) reads.
@@ -965,16 +965,15 @@ export class Editor implements XlsxEditorInstance {
   }
 
   selectAll(): void {
-    const sel = selectBand(this.active, 'all', 0, 0);
-    this.setSelection(sel, sel.active);
+    this.setSelection(selectBand(this.active, 'all', 0, 0), { row: 0, col: 0 });
   }
 
   /** Take a selection as `select` does, and say it. `reveal`, when given, scrolls into view. */
   setSelection(selection: GridSelection, focus: GridPoint, reveal?: GridPoint): void {
     const view = this.view();
     if (!view || !this.edits.commitOpenEdit().ok) return;
-    const at = [this.hidden(), this.merges, shownPlace(this.part())] as const;
-    Object.assign(view, shownSelection(selection, focus, ...at));
+    const place = shownPlace(this.part());
+    Object.assign(view, shownSelection(selection, focus, this.hidden(), this.merges, place));
     this.edits.clearRefusal();
     // A new selection drops the reveal of the selection before it (a press before the next paint).
     this.reveal(reveal);

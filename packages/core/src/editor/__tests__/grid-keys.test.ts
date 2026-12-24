@@ -8,6 +8,7 @@ import { handleGridKey, type GridKeyHost } from '../grid-keys.ts';
 import { selectBand, selectCell } from '../selection.ts';
 import { selectionRef } from '../editor-model.ts';
 import { TabReturn } from '../tab-return.ts';
+import { linesOf } from './lines-of.ts';
 
 function host(start: GridSelection) {
   const calls: string[] = [];
@@ -15,7 +16,7 @@ function host(start: GridSelection) {
     selection: start,
     focusCell: start.active,
     merges: [],
-    hidden: () => ({ row: () => false, col: () => false }),
+    hidden: () => linesOf(),
     pageRows: 10,
     // Row 3 holds content in columns B and E; every other row is empty.
     facts: () => ({
@@ -58,6 +59,7 @@ function host(start: GridSelection) {
     clearValues: () => calls.push('clearValues'),
     toggleFormat: () => calls.push('toggleFormat'),
     structure: (name: string) => calls.push(name),
+    holdsEntry: () => false,
   };
   return { h: h as GridKeyHost & typeof h, calls };
 }
@@ -149,7 +151,7 @@ describe('End goes to the last cell of the row that holds content', () => {
 
   test('a hidden last cell takes no selection', () => {
     const { h } = host(at(2, 0));
-    Object.assign(h, { hidden: () => ({ row: () => false, col: (i: number) => i === 4 }) });
+    Object.assign(h, { hidden: () => linesOf({ col: (i) => i === 4 }) });
     press(h, 'End');
     expect(selectionRef(h.selection)).toBe('B3');
   });

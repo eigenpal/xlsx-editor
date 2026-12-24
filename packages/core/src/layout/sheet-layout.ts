@@ -16,7 +16,7 @@
 
 import { cellKey, type SheetIndex, sheetIndex } from '../store/workbook/sheet-index.ts';
 import { sortedKeys } from './row-keys.ts';
-import { columnFormats, rowFormat } from '../store/workbook/inherited-format.ts';
+import { columnFormatAt, rowFormat } from '../store/workbook/inherited-format.ts';
 import {
   sharedStringItems,
   sheetByName,
@@ -52,6 +52,8 @@ import {
   workbookTheme,
 } from '../cascade/index.ts';
 import type { GridMetrics, SheetGeometry } from './grid-geometry.ts';
+import { nextVisible } from './axis.ts';
+import { type AxisEntry, meetsColumns, mergesInRows, shownWindow } from './pane-lines.ts';
 import { sheetGeometryOf } from './row-axis-delta.ts';
 import { geometryWithResults } from './row-results.ts';
 import { fontPixels, gridMetrics, type GridProfile } from './metrics.ts';
@@ -132,13 +134,6 @@ export interface CellTextBox {
   readonly shownText?: string;
 }
 
-export interface AxisEntry {
-  readonly index: number;
-  /** Viewport position and size, in points. */
-  readonly start: number;
-  readonly size: number;
-}
-
 export interface PaneLayout {
   readonly range: CellRange;
   /** The part of the viewport that the pane paints into. */
@@ -196,7 +191,7 @@ export interface SheetLayout {
   readonly conditionalCut: boolean;
 }
 
-/** A pane shows at most this many rows and this many columns. */
+/** A pane shows at most this many rows and this many columns. Hidden ones do not count. */
 export const MAX_WINDOW = 2000;
 /** Unwrapped text shows across at most this many empty neighbor cells. */
 export const OVERFLOW_REACH = 64;
@@ -533,11 +528,6 @@ function formatOfIndex(ctx: SheetContext, s: number | undefined): ResolvedCellFo
   return cellFormat(ctx.pkg, ctx.index, String(s)).format;
 }
 
-/** The format of one column (`x:col/@style`), or undefined. */
-function columnFormatOf(ctx: SheetContext, col: number): number | undefined {
-  return columnFormats(ctx.sheet.root, col, col).get(col);
-}
-
 /** Lay out one pane. */
 function layoutPane(
   ctx: SheetContext,
@@ -547,19 +537,9 @@ function layoutPane(
 ): PaneLayout {
   const g = ctx.geometry;
   const { range } = pane;
-  const lastRow = Math.min(range.lastRow, range.firstRow + MAX_WINDOW - 1);
-  const lastCol = Math.min(range.lastCol, range.firstCol + MAX_WINDOW - 1);
-  if (lastRow < range.lastRow || lastCol < range.lastCol) record(ctx, { code: 'window-truncated' });
-  const columns: AxisEntry[] = [];
-  for (let c = range.firstCol; c <= lastCol; c += 1)
-    if (g.columns.sizeOf(c) > 0)
-      columns.push({ index: c, start: g.columns.offsetOf(c) + pane.dx, size: g.columns.sizeOf(c) });
-  const rows: AxisEntry[] = [];
-  for (let r = range.firstRow; r <= lastRow; r += 1)
-    if (g.rows.sizeOf(r) > 0)
-      rows.push({ index: r, start: g.rows.offsetOf(r) + pane.dy, size: g.rows.sizeOf(r) });
-
-  const span: CellRange = { ...range, lastRow, lastCol };
+  const { rows, columns, span, cut } = shownWindow(g, range, pane.dx, pane.dy, MAX_WINDOW);
+  const { lastCol } = span;
+  if (cut) record(ctx, { code: 'window-truncated' });
   // The band of columns that text can show across into the window from either side.
   const band: CellRange = {
     ...span,
@@ -567,12 +547,11 @@ function layoutPane(
     lastCol: Math.min(g.columns.count - 1, lastCol + OVERFLOW_REACH),
   };
   // The counters go only to a development build: a shipped build keeps no work counter.
-  const inBand = mergesIn(
-    merges,
-    band,
-    typeof __XLSX_SHIPPING__ === 'undefined' ? work : undefined
+  const inBand = mergesInRows(
+    mergesIn(merges, band, typeof __XLSX_SHIPPING__ === 'undefined' ? work : undefined),
+    rows
   );
-  const inPane = inBand.filter((m) => m.firstCol <= lastCol && m.lastCol >= span.firstCol);
+  const inPane = inBand.filter((m) => meetsColumns(m, columns));
   // Rows go in ascending order, so one coverage sweep serves the pane.
   const isCovered = mergeCoverage(inBand);
   const blocked = (r: number, c: number): boolean =>
@@ -659,11 +638,13 @@ function layoutPane(
     } else texts.push({ row, col, clip, text: moveText(text, pane.dx, pane.dy), stale });
   };
 
-  // The `x:col/@style` of each column of the window, read once for the pane: a blank cell reads
-  // it from here, so its cost does not grow with the count of `x:col` elements.
-  const windowColumns = columnFormats(ctx.sheet.root, span.firstCol, lastCol);
+  // The `x:col/@style` of each shown column of the window, read once for the pane: a blank cell
+  // reads it from here, so its cost does not grow with the count of `x:col` elements.
+  const windowColumns = new Map(
+    columns.map(({ index }) => [index, columnFormatAt(ctx.sheet.root, index)] as const)
+  );
   const columnStyle = (c: number): number | undefined =>
-    c >= span.firstCol && c <= lastCol ? windowColumns.get(c) : columnFormatOf(ctx, c);
+    windowColumns.has(c) ? windowColumns.get(c) : columnFormatAt(ctx.sheet.root, c);
   // The format of an empty cell, from its row or its column, when it is not the default.
   const emptyFormat = (r: number, c: number): ResolvedCellFormat | undefined =>
     formatOfIndex(ctx, rowFormat(ctx.sheet.rows.get(r)) ?? columnStyle(c));
@@ -713,7 +694,7 @@ function layoutPane(
   const paintedColumns: [number, ResolvedCellFormat][] = [];
   for (const [c, s] of windowColumns) {
     const format = formatOfIndex(ctx, s);
-    if (format && paints(format) && g.columns.sizeOf(c) > 0) paintedColumns.push([c, format]);
+    if (format && paints(format)) paintedColumns.push([c, format]);
   }
 
   for (const { index: r } of rows) {
@@ -746,8 +727,7 @@ function layoutPane(
       ? columns.map((col) => [col.index, undefined] as const)
       : empties;
     for (const [c, rowOrColumn] of blanks) {
-      if (ctx.sheet.cells.has(cellKey(r, c)) || isCovered(r, c) || g.columns.sizeOf(c) === 0)
-        continue;
+      if (ctx.sheet.cells.has(cellKey(r, c)) || isCovered(r, c)) continue;
       // With rules, every visible column is a candidate, and one record holds both formats.
       const format = rowRules ? blankFormat(r, c) : rowOrColumn;
       if (!format || !paints(format)) continue;
@@ -762,7 +742,13 @@ function layoutPane(
     for (let i = begin; i < end; i += 1) {
       if (typeof __XLSX_SHIPPING__ === 'undefined') work.keySteps += 1;
       const c = keys[i]!;
-      if (g.columns.sizeOf(c) === 0 || isCovered(r, c)) continue;
+      if (g.columns.sizeOf(c) === 0) {
+        // Go past the cells of a hidden run in one search, however many the row stores there.
+        const next = nextVisible(g.columns, c);
+        i = next === undefined ? end : lowerBound(keys, next) - 1;
+        continue;
+      }
+      if (isCovered(r, c)) continue;
       const cell = resolveCell(ctx, r, c);
       if (!cell) continue;
       const rect = sheetRect(g, { firstRow: r, lastRow: r, firstCol: c, lastCol: c });

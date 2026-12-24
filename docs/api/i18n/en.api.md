@@ -418,6 +418,7 @@ const enJson: {
             "merge-overlap": string;
             "hidden-merge": string;
             "hidden-entry": string;
+            locked: string;
         };
         cutRefused: {
             "hidden-cells": string;

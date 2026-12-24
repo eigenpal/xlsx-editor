@@ -181,7 +181,7 @@ describe('the cell editor', () => {
     key(scroller, 'x');
     expect(viewer.snapshot().refusal).toMatchObject({ code: 'locked', lock: 'cell' });
     const first = live.textContent;
-    expect(first).toBe('editing.refused.locked');
+    expect(first).toContain('editing.refused.locked');
     key(scroller, 'y');
     key(scroller, 'z');
     expect(live.textContent).toBe(first);

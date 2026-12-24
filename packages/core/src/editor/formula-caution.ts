@@ -74,10 +74,14 @@ const TEXT_OPERATORS: ReadonlySet<string> = new Set(['=', '<>', '&']);
 
 /** The two sides of `D5xE5` or `D5x2`, or null. */
 function factors(name: string): readonly [string, string] | null {
-  const at = name.search(/x[a-z]*\d+$/i);
-  if (at <= 0) return null;
-  const [left, right] = [name.slice(0, at), name.slice(at + 1)];
-  return isA1Cell(left) && (isA1Cell(right) || /^\d/.test(right)) ? [left, right] : null;
+  // A cell ends in its row number (18.17.2.3.1). Look once for x after a digit.
+  // An x in column letters cannot separate the factors.
+  const at = name.search(/\d[xX]/) + 1;
+  if (at === 0) return null;
+  const left = name.slice(0, at);
+  const right = name.slice(at + 1);
+  if (!isA1Cell(left) || right.includes('$')) return null;
+  return isA1Cell(right) || /^\d+$/.test(right) ? [left, right] : null;
 }
 
 /** The open call around a token, and the number of commas before the token in it. */

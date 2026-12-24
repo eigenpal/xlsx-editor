@@ -3652,8 +3652,14 @@
 .xlsx-formula-menu[data-columns] .xlsx-formula-help-keys {
   grid-column: 1 / -1;
 }
+/* Keep the button at its full touch size beside the argument on a short grid. */
+.xlsx-formula-menu[data-short='signature'] {
+  flex-direction: row;
+  align-items: center;
+}
 /* For a proposed range, keep the count and the insert button in a short window.
    For a fixed example, keep the description first. */
+.xlsx-formula-menu[data-short='signature'] > .xlsx-formula-help,
 .xlsx-formula-menu[data-short]
   .xlsx-formula-help-detail:not([data-range])
   .xlsx-formula-help-example,

@@ -6,6 +6,7 @@
 
 import { columnLetters, MAX_COLS, MAX_ROWS } from '../cell-ref.ts';
 import {
+  MAX_FORMULA_LENGTH,
   sheetNameNeedsQuotes,
   tokenizeFormula,
   type FormulaProblem,
@@ -23,6 +24,7 @@ import {
   type FormulaScope,
 } from './references.ts';
 import { sheetNameKey } from '../workbook/workbook-index.ts';
+import { currentRowText } from './current-row-input.ts';
 
 const NO_NAMES: ReadonlySet<string> = new Set();
 
@@ -179,7 +181,8 @@ export function normalizeFormula(text: string): FormulaTextResult {
  * Read formula text that a user entered, check its grammar (`checkFormulaGrammar`) and, with
  * `scope`, that each sheet, external workbook, and table it names is one that the workbook
  * holds (`checkFormulaReferences`), and write it back as entered. Formula text from the file
- * goes through `normalizeFormula` or `moveFormula` instead, which never apply these checks.
+ * goes through `normalizeFormula` or `moveFormula` instead, which never apply these checks. The
+ * `@` form of a named table is written with its `#This Row` item (`currentRowText`).
  */
 export function readFormulaInput(text: string, scope?: FormulaScope): FormulaTextResult {
   const read = tokenizeFormula(text);
@@ -187,10 +190,18 @@ export function readFormulaInput(text: string, scope?: FormulaScope): FormulaTex
   const grammar =
     checkFormulaGrammar(read.tokens) ?? checkRangeEnds(read.tokens, scope?.names ?? NO_NAMES);
   if (grammar) return { ok: false, ...grammar };
+  const current = new Map<FormulaToken, string>();
   // A typed call to a function outside the predefined functions of ECMA-376 Part 1, 18.17.7,
   // is refused, in any case. A name with a stored-name prefix is not in the set either.
   // Formulas read from a file never pass here, so their stored text keeps its prefixes.
   for (const token of read.tokens) {
+    if (token.kind === 'structured') {
+      const stored = currentRowText(token.text);
+      if (stored === undefined)
+        return { ok: false, problem: 'unexpected-character', at: token.start };
+      if (stored !== token.text) current.set(token, stored);
+      continue;
+    }
     // Translation must preserve stored spellings when a shared group splits.
     // Refuse ambiguous constants only when the caller introduces new text.
     if (token.kind === 'boolean' && !isAscii(token.text))
@@ -204,7 +215,16 @@ export function readFormulaInput(text: string, scope?: FormulaScope): FormulaTex
       return { ok: false, problem: 'unsupported-function', at: token.start, subject: token.text };
   }
   const refs = scope ? checkFormulaReferences(read.tokens, scope) : null;
-  return refs ? { ok: false, ...refs } : formatTokens(read.tokens);
+  if (refs) return { ok: false, ...refs };
+  const tokens = read.tokens;
+  const result = formatTokens(
+    current.size
+      ? tokens.map((t) => (current.has(t) ? { ...t, text: current.get(t)! } : t))
+      : tokens
+  );
+  if (result.ok && result.text.length > MAX_FORMULA_LENGTH)
+    return { ok: false, problem: 'too-long', at: MAX_FORMULA_LENGTH };
+  return result;
 }
 
 /** Formula text with every relative reference moved by `offset`. */

@@ -96,7 +96,7 @@ export type FormulaNode =
       readonly sheet?: SheetPrefix;
       readonly start: number;
     }
-  /** A structured reference, as written. The engine gives it `structured-reference` (D7). */
+  /** A structured reference, as written. `formula-engine/structured.ts` gives it its cells. */
   | { readonly kind: 'structured'; readonly text: string; readonly start: number }
   /** An array constant of `rows` by `cols` items, row by row (18.17.2.1). */
   | {

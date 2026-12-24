@@ -14,7 +14,8 @@ import { editFaultControls } from './edit-faults.ts';
 import { harnessDigest } from '../supervisor/harness.ts';
 import { HARNESS_FILES, type Family } from './harness.ts';
 import { faultControls } from './faults.ts';
-import { faultRuns, runChecks, type CheckResult } from './session-checks.ts';
+import { faultRuns } from './session-checks.ts';
+import { runChecks, type CheckResult } from './table-areas-checks.ts';
 import { ACCESS_RELEASE, FIXED_SUBJECTS, OPEN_FACTORY, OWNER_FORGOTTEN } from './subjects.ts';
 
 const ROOT = resolve(import.meta.dir, '../../../..');

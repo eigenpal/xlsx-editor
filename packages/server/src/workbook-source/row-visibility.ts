@@ -11,12 +11,9 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 import {
   TABLE_REL,
   attr,
-  binaryPartOf,
   contentTypeOf,
-  decodeXml,
   elements,
   is,
-  parseXmlPart,
   relationshipsOf,
   tableContentTypeTest,
   type Element,
@@ -25,6 +22,7 @@ import {
 import type { CellSource } from '../formula-engine/source';
 import type { AggregateProfile } from '../formula-engine/families/aggregate/profile';
 import { addFilter, rowMembership, type FilterTest, type Step } from './filter-membership';
+import { tableRoot } from './table-areas';
 import {
   markupCandidates,
   sheetIndexOf,
@@ -86,11 +84,8 @@ function inspect(state: SnapshotState, ordinal: number, step: Step): Rows | null
       if (!key || !path || !is(part, 'x:tablePart') || used.has(path)) return null;
       parts.delete(key);
       used.add(path);
-      const bytes = binaryPartOf(pkg, path);
-      if (!bytes || (bytesRead += bytes.length) > 4_194_304) return null;
-      const xml = parseXmlPart(path, decodeXml(bytes));
-      if (!xml.ok || !is(xml.part.root, 'x:table')) return null;
-      const table = xml.part.root;
+      const table = tableRoot(pkg, path, (bytes) => (bytesRead += bytes) <= 4_194_304);
+      if (!table) return null;
       const rule = single(table, 'autoFilter');
       if (rule === null) return null;
       if (rule && !addFilter(tests, rule, step, table)) return null;

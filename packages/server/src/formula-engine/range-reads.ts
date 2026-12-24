@@ -16,6 +16,8 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 //   unavailable sheet is `unavailable-sheet`, a prefix of two sheets is `sheet-range`, and a
 //   workbook prefix is `external-reference` (all `outside-subset`, design D7). A reference
 //   operator over two sheets is `sheet-range` too: a reference names cells of one sheet.
+// - A structured reference gives the area that the graph bound (`structured.ts`), for the step of
+//   its node. With no bound area it gives `structured-reference`, before any read of a cell.
 // - Where one value is expected (18.17.2.4 leaves the first element or the implicit
 //   intersection to the implementation), one area gives the implicit intersection: the cell in
 //   the row or the column of the formula cell, or `#VALUE!`. Several areas give
@@ -78,6 +80,8 @@ export interface RangeReadOptions {
   readonly row: number;
   readonly col: number;
   readonly counter: RunCounter;
+  /** The areas that the graph bound for the structured references of this formula. */
+  readonly structured?: import('./graph').StructuredAreas | undefined;
   /** The value of a name (task 4.2, `names.ts`). */
   readonly name: (node: NameNode, reader: RangeReader) => StackValue;
   /**
@@ -244,8 +248,11 @@ export function rangeReader(options: RangeReadOptions): RangeReader {
       }
       case 'name':
         return options.name(n, reader);
-      case 'structured':
-        return outside('structured-reference');
+      case 'structured': {
+        const at = options.structured?.get(n);
+        if (!at) return outside('structured-reference');
+        return { kind: 'reference', sheet: at.sheet, areas: [at.area] };
+      }
       case 'range': {
         // 18.17.2.2: one reference to the cells between and inclusive of the two references.
         const both = pair(operands[0]!, operands[1]!);

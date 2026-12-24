@@ -1286,6 +1286,24 @@ export interface RefEnd {
 }
 
 // @public
+export interface ReferenceTable {
+    readonly columns: readonly string[];
+    // (undocumented)
+    readonly dataRows?: TableSpan;
+    readonly displayName: string;
+    readonly headerRows?: TableSpan;
+    // (undocumented)
+    readonly partName: string;
+    readonly range: TableRange;
+    readonly sheet: number;
+    // (undocumented)
+    readonly totalsRows?: TableSpan;
+}
+
+// @public
+export function referenceTables(pkg: XlsxPackage): readonly ReferenceTable[] | undefined;
+
+// @public
 export interface ReferenceToken extends TokenBase {
     // (undocumented)
     readonly from: RefEnd;
@@ -1482,6 +1500,22 @@ export function sheetsByKey(index: WorkbookIndex, name: string): readonly SheetE
 export type SheetState = 'visible' | 'hidden' | 'veryHidden';
 
 // @public
+export type SpecItem = {
+    readonly kind: 'special';
+    readonly name: string;
+} | {
+    readonly kind: 'column';
+    readonly name: string;
+    readonly padded?: string;
+} | {
+    readonly kind: 'range';
+    readonly from: string;
+    readonly to: string;
+    readonly fromPadded?: string;
+    readonly toPadded?: string;
+};
+
+// @public
 export interface StoreChange {
     // (undocumented)
     readonly fromRevision: number;
@@ -1519,6 +1553,9 @@ export const STRUCTURE_SUBJECT_KINDS: readonly ['cell', 'wrapped-formula', 'cell
 
 // @public
 export function structureBlocker(pkg: XlsxPackage, sheet: string): OpRejection | undefined;
+
+// @public
+export function structuredItems(spec: string): readonly SpecItem[] | undefined;
 
 // @public
 export interface StructureSubject {
@@ -1754,6 +1791,9 @@ export type TableOp =
 };
 
 // @public
+export type TableRange = readonly [top: number, left: number, bottom: number, right: number];
+
+// @public
 export type TableRejectionCode =
 /** A name outside the name grammar (18.17.2.5), of the form of a cell reference
 * (18.17.5.1), or longer than 255 characters. */
@@ -1806,6 +1846,9 @@ export interface TableSortKey {
     // (undocumented)
     readonly descending?: boolean;
 }
+
+// @public
+export type TableSpan = readonly [first: number, last: number];
 
 // @public
 export interface TemplateReset {

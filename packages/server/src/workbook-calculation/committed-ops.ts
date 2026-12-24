@@ -289,7 +289,7 @@ export function* effects(
       attr(el, 'fullPrecision') !== undefined && xsdBoolean(attr(el, 'fullPrecision')) !== true
   );
   if (displayedPrecision && (delta.stylesRestored || resized)) return null;
-  if (!advanceNames(old, current, stringsChanged)) return null;
+  if (!advanceNames(old, current, stringsChanged, budget.step)) return null;
   for (const { ordinal } of old.sheets) {
     yield undefined;
     const sheet = delta.sheets.get(ordinal);

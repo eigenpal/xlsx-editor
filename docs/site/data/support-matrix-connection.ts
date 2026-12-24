@@ -312,6 +312,23 @@ export const CONNECTION_FEATURES: readonly SupportFeature[] = [
     },
   },
   {
+    id: 'editing.connected-table-references',
+    name: 'Calculations with table and column names',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation on the server can read the columns, the current row, the header row and the totals row of a worksheet table. The formula must give the table name. A subtotal leaves out rows that a filter hides. An entered short form of the current row is stored in its long form. A calculation that reaches a work limit publishes no results. A reference without a table name, a table name alone, a name with two meanings and a table with an external source stay unresolved. The connected writer does not take table edits.',
+    evidence: {
+      tests: [
+        `${CORE}/store/__tests__/table-references.test.ts`,
+        'packages/server/src/formula-engine/__tests__/structured.test.ts',
+        'packages/server/src/workbook-calculation/__tests__/table-changes.test.ts',
+        'packages/server/src/workbook-calculation/__tests__/writer-table-sizes.test.ts',
+        'packages/server/src/workbook-calculation/__tests__/writer-tables.test.ts',
+      ],
+    },
+  },
+  {
     id: 'editing.connected-editing',
     name: 'Connected cell edits and calculation',
     category: 'editing',

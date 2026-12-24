@@ -415,6 +415,7 @@ export function provenCellSource(
     // Each read goes through the snapshot source, so its pending work is the same.
     pendingCodeUnits: (sheet, row, col) => base.pendingCodeUnits?.(sheet, row, col) ?? 0,
     name: (key, scope) => base.name(key, scope),
+    table: (key, step) => base.table?.(key, step),
     *formulas() {
       for (const place of base.formulas()) if (allowed(place)) yield place;
     },

@@ -101,11 +101,12 @@ export const CONNECTION_FEATURES: readonly SupportFeature[] = [
     category: 'editing',
     status: 'partial',
     notes:
-      'An explicit calculation evaluates `MDETERM`, `MINVERSE`, `MMULT` and `TRANSPOSE` on the server. A matrix result needs a function that reads it, such as `INDEX` or `SUM`. The session does not write a matrix to several cells. An empty cell or text in a numeric matrix, or a matrix with no inverse, stays unresolved.',
+      'An explicit calculation evaluates `MDETERM`, `MINVERSE`, `MMULT` and `TRANSPOSE` on the server. A matrix result needs a function that reads it, such as `INDEX` or `SUM`. For large products of two whole-number ranges, `MMULT` can give an exact total or one item at fixed coordinates. The session does not write a matrix to several cells. An empty cell or text in a numeric matrix, or a matrix with no inverse, stays unresolved.',
     docsLink: '/docs/connected-editing',
     evidence: {
       tests: [
         `${CALCULATION}/writer-matrix.test.ts`,
+        `${ENGINE}/families/matrix/__tests__/one-result.test.ts`,
         `${ENGINE}/families/transpose/__tests__/connected.test.ts`,
       ],
     },

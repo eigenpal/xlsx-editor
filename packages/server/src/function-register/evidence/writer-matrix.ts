@@ -11,7 +11,7 @@ import { reviewed } from './reviewed';
 export const WRITER_MATRIX: readonly EvidenceRecord[] = Object.freeze([
   ...reviewed(
     'packages/server/src/workbook-calculation/__tests__/writer-matrix.test.ts',
-    '9e0b8e712eef892cf2b461396e4a683ee78350c3d6b6ebb2916ddaf04efebdb9',
+    'f08532b9cd47d799cdf5e0c372016fc8589218dba881061963174448ddb6108d',
     [
       ['MDETERM', 'ordinary', 'The MDETERM function calculates a square matrix'],
       ['MDETERM', 'boundary', 'The MDETERM function keeps a large single value'],
@@ -41,6 +41,12 @@ export const WRITER_MATRIX: readonly EvidenceRecord[] = Object.freeze([
       ],
       ['MINVERSE', 'save', 'The MINVERSE function writes the reciprocal of one entry'],
       ['MINVERSE', 'coercion', 'The MINVERSE function accepts one numeric value'],
+      ['MMULT', 'save', 'MMULT saves the sum of a large integral product'],
+      [
+        'MMULT',
+        'array-or-reference',
+        'MMULT saves one selected amount from a large integral product',
+      ],
       ['MMULT', 'ordinary', 'The MMULT function multiplies rectangular inputs'],
       ['MMULT', 'boundary', 'The MMULT function sums products beyond the numeric range'],
       ['MMULT', 'boundary', 'The MMULT function counts the sum of two subnormal products'],

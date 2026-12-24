@@ -119,7 +119,7 @@ function aggregate(rule: ValueRule<number>, result: (numbers: Numbers) => StackV
 /** The entries of the aggregate group, by folded name. */
 export const AGGREGATE: ReadonlyMap<string, FunctionEntry> = new Map([
   // A sum that is not finite is #NUM! (18.17.5.4).
-  ['SUM', aggregate(NUMBERS, (n) => numberResult(n.sum))],
+  ['SUM', { ...aggregate(NUMBERS, (n) => numberResult(n.sum)), arrayInput: 'sum' }],
   [
     'AVERAGE',
     aggregate(NUMBERS, (n) => (n.count === 0 ? errorValue('#DIV/0!') : numberResult(n.mean()))),

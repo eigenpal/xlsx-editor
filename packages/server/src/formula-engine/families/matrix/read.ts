@@ -66,14 +66,28 @@ export function visitDense(
   name: string,
   visit: (value: CalculatedValue) => Stop | undefined
 ): Stop | undefined {
+  return scanDense(arg, shape, context, name, (value) => {
+    context.counter.step();
+    return visit(value);
+  });
+}
+
+/** Visit the same positions without storing the matrix. The range reader
+ * charges each visit. The caller charges each item that it keeps. */
+export function scanDense(
+  arg: FunctionArg,
+  shape: Shape,
+  context: FunctionContext,
+  name: string,
+  visit: (value: CalculatedValue, position: number) => Stop | undefined
+): Stop | undefined {
   let next = 0;
   let stop: Stop | undefined;
   const take = (value: OperandValue, position: number): boolean => {
     if (value.kind === 'empty' || position !== next) stop = notCalculated(name);
     else {
-      context.counter.step();
       next += 1;
-      stop = visit(value);
+      stop = visit(value, position);
     }
     return stop === undefined;
   };

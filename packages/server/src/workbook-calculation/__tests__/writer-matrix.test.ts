@@ -6,6 +6,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // Manual calculation, save and reopen of x:c, x:f and x:v.
 // ECMA-376 Part 1, 18.3.1.4 (CT_Cell), 18.3.1.40 (CT_CellFormula) and 18.3.1.96 (ST_Xstring).
 import { test } from 'bun:test';
+import { formatCellRef } from '@xlsx-editor.dev/core/store';
 import { check, c, row, error, refuse } from './writer-functions';
 
 const data = [
@@ -95,6 +96,33 @@ test('The MINVERSE function writes the reciprocal of one entry', () => {
 // ECMA-376 Part 1, 18.17.7.215.
 test('The MINVERSE function accepts one numeric value', () => {
   check('INDEX(MINVERSE(2),1,1)', 0.5);
+});
+
+// ECMA-376 Part 1, 18.17.7.217.
+// One column of quantities and one row of unit costs. Check the total and
+// the last price without storing the 262,144 intermediate amounts.
+function prices() {
+  const rates = Array.from({ length: 512 }, (_, j) =>
+    c(formatCellRef({ row: 0, col: j + 1 }), j + 1)
+  );
+  return [
+    {
+      name: 'Inputs',
+      rows:
+        row(1, [c('A1', 1), ...rates]) +
+        Array.from({ length: 511 }, (_, j) => row(j + 2, [c('A' + (j + 2), j + 2)])).join(''),
+    },
+  ];
+}
+
+// ECMA-376 Part 1, 18.17.7.217 and 18.17.7.306.
+test('MMULT saves the sum of a large integral product', () => {
+  check('SUM(MMULT(Inputs!A1:A512,Inputs!B1:SS1))', 131328 * 131328, prices());
+});
+
+// ECMA-376 Part 1, 18.17.7.217 and 18.17.7.166.
+test('MMULT saves one selected amount from a large integral product', () => {
+  check('INDEX(MMULT(Inputs!A1:A512,Inputs!B1:SS1),512,512)', 512 * 512, prices());
 });
 
 // ECMA-376 Part 1, 18.17.7.217.

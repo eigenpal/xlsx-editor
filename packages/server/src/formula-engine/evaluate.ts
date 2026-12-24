@@ -69,6 +69,8 @@ export interface Reference {
 
 /** The value of an array constant in an argument that takes several values (18.17.2.1). */
 export interface ArrayValue {
+  /** A single requested item of a larger array. Only its immediate INDEX reads it. */
+  readonly selectedAt?: { readonly row: number; readonly col: number };
   readonly kind: 'array';
   readonly rows: number;
   readonly cols: number;
@@ -363,6 +365,30 @@ interface CallState {
   pending: number;
 }
 
+/** Only constant positions let the producer select an item before INDEX reads the positions.
+ *  A row, a column, an expression or another consumer needs the ordinary array.
+ */
+function directUse(
+  parent: CallState | undefined,
+  tree: FormulaTree,
+  counter: RunCounter
+): FunctionContext['arrayUse'] {
+  if (!parent || parent.pending !== 0) return undefined;
+  const { args, entry } = parent;
+  if (entry.arrayInput === 'sum' && args.length === 1) return { kind: 'sum' };
+  if (entry.arrayInput !== 'item' || args.length !== 3) return undefined;
+  counter.step(2);
+  const position = (at: number | null | undefined) => {
+    const node = at == null ? undefined : tree.nodes[at];
+    return node?.kind === 'number' && node.value > 0 && Number.isSafeInteger(node.value)
+      ? node.value
+      : undefined;
+  };
+  const row = position(args[1]),
+    col = position(args[2]);
+  return row !== undefined && col !== undefined ? { kind: 'item', row, col } : undefined;
+}
+
 /**
  * The value of the node at `index`, in an argument of `kind`. The walk evaluates each operand of
  * a node before the node, left to right, with explicit stacks; an operand is in the argument of
@@ -411,6 +437,9 @@ export function evaluateValue(
       }
       const references = context.references;
       const functionContext: FunctionContext = {
+        arrayUse: entry.canProject
+          ? directUse(frames.at(-1)?.call, tree, context.counter)
+          : undefined,
         references,
         rowFacts: context.rowFacts,
         sample: context.samples ? (offset) => context.samples!(at, offset) : undefined,

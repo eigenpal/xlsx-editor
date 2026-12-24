@@ -377,7 +377,10 @@ describe.skipIf(!BROWSER)('the browser checks', () => {
       'file.open.menubar.opens-picked',
       'cell-editor.composition-start',
     ];
-    const routes = ROUTE_CASES.filter((c) => names.includes(c.name));
+    // Compare the same load in each run. Keep the unmodified file read in the full suite.
+    const routes = ROUTE_CASES.filter((c) => names.includes(c.name)).map((c) =>
+      c.name === 'file.open.menubar.opens-picked' ? { ...c, paintWhileOpening: true } : c
+    );
     expect(routes).toHaveLength(names.length);
     const cases = [named('menu.save-key.saves'), named('hook.percent-redefined')];
     const react = await runCommandCases(cases, ['react'], 'none', routes);

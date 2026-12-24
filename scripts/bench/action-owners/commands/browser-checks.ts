@@ -163,7 +163,12 @@ export function routeSpec(c: RouteCase, adapter: PageAdapter): CaseSpec {
     role: c.role,
     expected: c.expected,
     books: [c.book ?? 'first'],
-    input: { mode: c.mode, ...(c.chrome ? { chrome: c.chrome } : {}), steps: c.steps },
+    input: {
+      mode: c.mode,
+      ...(c.chrome ? { chrome: c.chrome } : {}),
+      ...(c.paintWhileOpening ? { paintWhileOpening: true } : {}),
+      steps: c.steps,
+    },
     want: { mounted: true, pageErrors: 0, ...c.want },
   };
 }
@@ -287,7 +292,8 @@ async function pressSlot(
   page: Page,
   target: RouteChrome,
   slot: RouteSlot,
-  pick: 'second' | 'broken' = 'second'
+  pick: 'second' | 'broken' = 'second',
+  paintWhileOpening = false
 ): Promise<string> {
   if (target === 'menubar')
     await page.locator(`[data-menu="${MENU_OF[slot]}"] > [role="menuitem"]`).click();
@@ -308,8 +314,38 @@ async function pressSlot(
   await row.click({ force: true });
   const picked = await chooser;
   if (!picked) return 'no-chooser';
+  // Install the delay in the page. The chooser handle can use a separate
+  // script context whose File object the editor never sees. Wait for the
+  // delayed read before starting the normal observations of the result.
+  const opening = paintWhileOpening
+    ? await page.evaluateHandle(
+        (input) => ({
+          ready: new Promise<void>((resolve, reject) => {
+            input.addEventListener(
+              'change',
+              () => {
+                const file = (input as HTMLInputElement).files?.[0];
+                if (!file) return reject(new Error('No picked file'));
+                const read = file.arrayBuffer.bind(file);
+                file.arrayBuffer = async () => {
+                  const bytes = await read();
+                  await new Promise<void>((painted) =>
+                    requestAnimationFrame(() => requestAnimationFrame(() => painted()))
+                  );
+                  resolve();
+                  return bytes;
+                };
+              },
+              { capture: true, once: true }
+            );
+          }),
+        }),
+        picked.element()
+      )
+    : undefined;
   const buffer = Buffer.from(BOOKS[pick]());
   await picked.setFiles({ name: 'second.xlsx', mimeType: 'application/octet-stream', buffer });
+  if (opening) await opening.evaluate(({ ready }) => ready);
   return 'chooser';
 }
 
@@ -359,7 +395,9 @@ export async function runRouteCase(
       } else if (plain.k === 'compose') {
         result = await timed(compose(page, plain.op, plain.text));
       } else if (plain.k === 'click') {
-        result = await timed(pressSlot(page, plain.target, plain.slot ?? 'edit.paste', plain.pick));
+        result = await timed(
+          pressSlot(page, plain.target, plain.slot ?? 'edit.paste', plain.pick, c.paintWhileOpening)
+        );
       } else
         result = await call<RoutesPage, 'act'>(page, '__routes', 'act', plain as RoutePageStep);
       if (as) {

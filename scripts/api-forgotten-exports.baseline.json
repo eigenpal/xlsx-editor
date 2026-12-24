@@ -1,7 +1,8 @@
 {
   "@xlsx-editor.dev/i18n": {
     "en": ["LocaleStrings", "enJson"],
-    "index": ["AnyRecord", "DotPath", "enJson"]
+    "index": ["AnyRecord", "DotPath", "enJson"],
+    "zh-CN": ["DeepPartial", "LocaleCode", "LocaleStrings", "PartialLocaleStrings", "enJson"]
   },
   "@xlsx-editor.dev/core": {
     "automation": [

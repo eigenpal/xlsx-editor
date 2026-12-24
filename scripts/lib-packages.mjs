@@ -10,7 +10,7 @@ export const PACKAGES = [
     name: '@xlsx-editor.dev/i18n',
     root: 'packages/i18n',
     slug: 'i18n',
-    entries: ['index', 'en'],
+    entries: ['index', 'en', 'zh-CN'],
   },
   {
     name: '@xlsx-editor.dev/core',

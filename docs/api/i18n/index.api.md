@@ -988,7 +988,7 @@ const enJson: {
 export function formatMessage(template: string, vars?: Record<string, string | number>, lang?: string): string;
 
 // @public
-export type LocaleCode = 'en';
+export type LocaleCode = 'en' | 'zh-CN';
 
 // @public
 export function localeDirection(tag: string | null | undefined): 'ltr' | 'rtl';
@@ -1013,5 +1013,8 @@ export type TranslationKey = DotPath<LocaleStrings>;
 
 // @public
 export type Translations = PartialLocaleStrings;
+
+// @public
+export const zhCN: PartialLocaleStrings;
 
 ```

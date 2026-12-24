@@ -184,6 +184,7 @@ export function bindings(inputs: FormulaInputs, templates: FormulaTemplates, bud
   const binder = referenceBinder(
     {
       sheet: (key) => source.sheet(key),
+      table: (key) => source.table?.(key, budget.step),
       // Keep every lookup, including misses. A local x:definedName
       // (CT_DefinedName, 18.2.5 and 18.17.2.5) inserted later shadows a
       // workbook name only on its own sheet. A qualified name has one scope.
@@ -238,8 +239,14 @@ export function bindings(inputs: FormulaInputs, templates: FormulaTemplates, bud
         if (node.name === 'AGGREGATE') total ??= 'aggregate';
       }
     const bound = tree
-      ? binder.inputsOf(tree, sheet)
-      : { inputs: [], dynamicRanges: undefined, spans: [], anywhere: false };
+      ? binder.inputsOf(tree, ref)
+      : {
+          inputs: [],
+          dynamicRanges: undefined,
+          spans: [],
+          anywhere: false,
+          structured: undefined,
+        };
     for (const input of bound.inputs) budget.charge('graph-references', input.areas.length);
     budget.charge('graph-references', bound.spans.length + Number(bound.anywhere));
     return {

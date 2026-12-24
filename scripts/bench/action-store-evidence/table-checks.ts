@@ -49,6 +49,7 @@ import {
   type SheetTables,
   type TableInfo,
 } from '../../../packages/core/src/store/workbook/table-index.ts';
+import { referenceTables } from '../../../packages/core/src/store/workbook/table-references.ts';
 import {
   tablePreview,
   type TablePreviewResult,
@@ -65,6 +66,11 @@ const SHEET_BOOK = consumer(INDEX, 'sheetTables', 'workbookIndex');
 const SHEET_STYLES = consumer(INDEX, 'sheetTables', 'styleLists');
 const FACTS_STYLES = consumer(INDEX, 'styleFacts', 'styleLists');
 const BOOK_TABLES = consumer(INDEX, 'workbookTables', 'workbookIndex');
+const REFERENCE_BOOK = consumer(
+  'store/workbook/table-references.ts',
+  'referenceTables',
+  'workbookIndex'
+);
 const PREVIEW_BOOK = consumer(PREVIEW, 'tablePreview', 'workbookIndex');
 const PREVIEW_INDEX = consumer(PREVIEW, 'tablePreview', 'sheetIndex');
 const SCOPE_BOOK = consumer('store/formula/references.ts', 'formulaScope', 'workbookIndex');
@@ -79,6 +85,7 @@ export const TABLE_CONSUMERS: Readonly<Record<string, readonly string[]>> = {
   [SHEET_STYLES]: ['sheetTables', 'table.sheetBuilds', 'table.definitionReads'],
   [FACTS_STYLES]: ['sheetTables', 'table.sheetBuilds', 'table.styleFactsBuilds'],
   [BOOK_TABLES]: ['workbookTables', 'table.sheetBuilds'],
+  [REFERENCE_BOOK]: ['referenceTables', 'table.sheetBuilds'],
   [PREVIEW_BOOK]: ['tablePreview', 'table.sheetBuilds'],
   [PREVIEW_INDEX]: ['tablePreview', 'sheetIndexBuilds', 'table.cellLookups'],
   [SCOPE_BOOK]: ['formulaScope', 'table.definitionParses', 'table.contentTypeChecks'],
@@ -236,6 +243,17 @@ const bookFacts = (w: ReturnType<typeof workbookTables>) => ({
   ]),
   problems: w.problems.map((p) => [p.code, orNull(p.partName), orNull(p.relId)]),
 });
+
+/** The facts of `referenceTables`: the place, the row areas and the captions of each table. */
+const referenceFacts = (tables: ReturnType<typeof referenceTables>) =>
+  tables?.map((t) => [
+    t.displayName,
+    t.sheet,
+    t.partName,
+    t.range,
+    [orNull(t.headerRows), orNull(t.dataRows), orNull(t.totalsRows)],
+    t.columns,
+  ]) ?? null;
 
 const BUTTONS = { row: 0, left: 0, right: 3 };
 /** The table `Items` of the fixture: `A1:D6`, a header row, four records and a totals row. */
@@ -499,6 +517,43 @@ const CASES: readonly StoreCase[] = [
       work: { ...ITEMS_BUILD, 'table.sheetBuilds': 2, 'table.partChecks': 0 },
     },
     run: ([pkg], call) => bookFacts(call('workbookTables', workbookTables)(pkg!)),
+  },
+  {
+    check: 'table.references.names',
+    ids: [REFERENCE_BOOK],
+    books: [tablePreviewFixture()],
+    // The second call builds no sheet again. No cell index is built.
+    expected: {
+      result: [
+        [
+          ['Items', 0, TABLE1, [0, 0, 5, 3], ITEMS_TABLE.rows, ITEMS_TABLE.columns],
+          ['Rates', 0, TABLE2, [0, 5, 2, 6], RATES_TABLE.rows, RATES_TABLE.columns],
+        ],
+        true,
+      ],
+      work: {
+        ...ITEMS_BUILD,
+        'table.sheetBuilds': 2,
+        'table.partChecks': 2,
+        sheetIndexBuilds: 0,
+      },
+    },
+    run: ([pkg], call) => {
+      const read = call('referenceTables', referenceTables);
+      const cold = referenceFacts(read(pkg!));
+      return [cold, JSON.stringify(referenceFacts(read(pkg!))) === JSON.stringify(cold)];
+    },
+  },
+  {
+    check: 'table.references.renamed',
+    ids: [REFERENCE_BOOK],
+    books: [renamedBook()],
+    // Two tables and a defined name have one key: a formula can name neither table.
+    expected: {
+      result: [],
+      work: { ...ITEMS_BUILD, 'table.sheetBuilds': 2, 'table.partChecks': 0 },
+    },
+    run: ([pkg], call) => referenceFacts(call('referenceTables', referenceTables)(pkg!)),
   },
   {
     check: 'table.preview.items.cold-warm',

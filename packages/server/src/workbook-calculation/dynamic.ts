@@ -90,6 +90,8 @@ function indirect(args: readonly FunctionArg[], context: FunctionContext) {
   const parsed = parseFormula(tokens.tokens);
   if (!parsed.ok) return refError();
   const node = parsed.tree.nodes[parsed.tree.root]!;
+  // 18.17.7.167 lists no structured reference as ref-text, and no record shows its result.
+  if (node.kind === 'structured') return unsupported('outside-subset', 'structured-reference');
   if (node.kind !== 'reference' && node.kind !== 'name') return refError();
   const value = context.references.node(node, []);
   if (value.kind === 'reference' || value.kind === 'unsupported') return value;

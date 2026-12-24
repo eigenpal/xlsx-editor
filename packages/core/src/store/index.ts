@@ -59,6 +59,14 @@ export {
 export { sharedStringOrder, type SharedStringOrder } from './workbook/shared-string-order.ts';
 // The Table Definition part type tests, for a read-only reader of table names on the server.
 export { TABLE_REL, tableContentTypeTest } from './workbook/table-types.ts';
+// The tables and the reference items that a formula binder reads. Both are read-only.
+export {
+  referenceTables,
+  type ReferenceTable,
+  type TableSpan,
+} from './workbook/table-references.ts';
+export type { TableRange } from './workbook/table-types.ts';
+export { structuredItems, type SpecItem } from './table-edit/structured-spec.ts';
 export type {
   TableOp,
   TableRejectionCode,

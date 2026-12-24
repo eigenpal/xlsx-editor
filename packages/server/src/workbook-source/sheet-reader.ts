@@ -44,7 +44,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 //   is an `xsd:unsignedInt`. A table name is `x:table/@displayName` (`CT_Table`, 18.5.1.2;
 //   `ST_Xstring`) of a Table Definition part (12.3.21): the target of a worksheet relationship of
 //   the table type, with the table content type and an `x:table` root. It is in the workbook
-//   scope. Two names of one key are `ambiguous`.
+//   scope. Two names of one key are `ambiguous`. The area of a table is in `table-areas.ts`.
 // - A shared child gets the formula of its master moved to it on first read, once for each
 //   snapshot (`formulaAt`). A formula that cannot move, such as a reference moved off the grid,
 //   makes that child `unknown`.
@@ -63,23 +63,19 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 import {
   MAX_COLS,
   MAX_ROWS,
-  NS,
   TABLE_REL,
   attr,
-  binaryPartOf,
   cellHasFormula,
   cellKey,
   child,
   children,
   columnNumber,
   contentTypeOf,
-  decodeXml,
   decodeXstring,
   holdsWrappedValue,
   intAttr,
   is,
   moveFormula,
-  parseXmlPart,
   relationshipsOf,
   sheetNameKey,
   tableContentTypeTest,
@@ -90,6 +86,7 @@ import {
   type Element,
   type SheetIndex,
 } from '@xlsx-editor.dev/core/store';
+import { advanceTables, tableLookup, tableRoot } from './table-areas';
 import { cellValue } from '@xlsx-editor.dev/core/cascade';
 import { isFormulaError, type CalculatedValue } from '../formula/formula-values';
 import type {
@@ -594,11 +591,8 @@ function readNames({ book, pkg, ids }: SnapshotState): CellSource['name'] {
     for (const rel of relationshipsOf(pkg, entry.partName)) {
       if (rel.external || rel.type !== TABLE_REL || !rel.target) continue;
       if (!isTable(contentTypeOf(pkg, rel.target))) continue;
-      // Core keeps a table part as bytes; the bounded XML reader of core reads it here.
-      const bytes = binaryPartOf(pkg, rel.target);
-      const part = bytes ? parseXmlPart(rel.target, decodeXml(bytes)) : undefined;
-      const root = part?.ok ? part.part.root : undefined;
-      if (!root || root.ns !== NS.x || root.local !== 'table') continue;
+      const root = tableRoot(pkg, rel.target);
+      if (!root) continue;
       const display = attr(root, 'displayName');
       if (display) addName(null, decodeXstring(display), { kind: 'table' });
     }
@@ -777,6 +771,7 @@ export function snapshotCellSource(snapshot: WorkbookSnapshot): CellSource | und
     cells,
     pendingCodeUnits: (id, row, col) => byId(id)?.pending.get(cellKey(row, col))?.text.length ?? 0,
     name,
+    table: tableLookup(state, name),
     *formulas() {
       for (const place of positions()) if (place) yield place;
     },
@@ -846,11 +841,13 @@ export function* canResolveStyle(
 export function advanceNames(
   previous: WorkbookSnapshot,
   current: WorkbookSnapshot,
-  stringsChanged: boolean
+  stringsChanged: boolean,
+  step?: () => void
 ): boolean {
   const prior = snapshotState(previous);
   const state = snapshotState(current);
   if (!prior || !state || prior.opened !== state.opened) return false;
+  if (!advanceTables(prior, state, step)) return false;
   const made = indexes.get(prior);
   if (stringsChanged) {
     // Appending x:si preserves valid indices but can give an unresolved

@@ -36,6 +36,22 @@ One edit sends at most 1,024 operations. The editor refuses a larger edit with `
 
 That clear also removes an entry that still waits for confirmation. While an undo or a redo waits, the clear sends one operation for each cell that shows in the selection. On a protected sheet, it leaves out the locked cells. If more than 1,024 cells remain, the editor refuses the clear with `command-too-large`. Clear again after the confirmation, or select fewer cells.
 
+### Calculate with a table
+
+A formula can name the columns of a worksheet table. For example, take a table called `Orders` with the columns `Region`, `Qty` and `Price`:
+
+- `=SUMIFS(Orders[Qty],Orders[Region],"North")` adds the quantities of one region.
+- `=Orders[[#This Row],[Qty]]*Orders[[#This Row],[Price]]` multiplies two values in the row of the formula.
+- `=SUBTOTAL(109,Orders[Qty])` adds the visible rows only. `SUM` and `SUMIFS` also add the rows that a filter hides.
+
+Names of tables and columns ignore case. You can also use `#Headers`, `#Data`, `#Totals` and `#All`, or a range of columns such as `Orders[[Qty]:[Price]]`. A change to a cell of the table makes its readers stale. Calculate again to update them.
+
+Write `#This Row` for the current row. If you enter the short form `Orders[@Qty]`, the editor stores `Orders[[#This Row],[Qty]]`. A formula that is already in the file keeps its text.
+
+One calculation reads up to 100,000 formulas and 2,000,000 characters of formula text. It also has a [limit on evaluation work](#keep-a-calculation-within-its-limit). A calculation that stops at a limit publishes no results, not even for the formulas that don't use the table. The formula above reaches the text limit at about 37,000 records. Cell references such as `=B3*C3` use less text. Many cells can repeat the same total, such as `=SUM(Orders[Qty])`. One calculation then reads the column once.
+
+Always write the table name. The server doesn't calculate `[@Qty]` or `=SUM(Orders)`. A current-row reference needs a formula beside or inside the records, on the sheet of the table. The server also leaves a formula unresolved if the table or column is unknown, if a name has two meanings, or if the table comes from an external source. The saved copy is then marked as incomplete.
+
 ### Read calculation notices
 
 A pending notice means the editor has sent an edit or queued it for confirmation. After confirmation, calculate to update the results. The status strip distinguishes calculation from receipt of the results for the selected view.
@@ -105,6 +121,8 @@ Make these changes to the formulas that need too many steps:
 - Put a date from `TODAY` in a cell as a value when it doesn't have to change each day. The server then keeps the results that use it.
 
 The order of the formulas can change how many of them get a result in one calculation. It doesn't change the results.
+
+Some functions also have a fixed limit of their own, such as the [search limit of `IRR`](#calculate-payments-and-returns). A formula past that limit stays unresolved without this notice.
 
 If the small formulas alone need more steps than the calculation has, or if the workbook has too many formulas and references, the calculation stops and gives no results. The status strip then shows that the calculation reached a server limit. Calculate again, because a busy server can also cause this notice. If the calculation stops again, use fewer formulas or shorter texts.
 

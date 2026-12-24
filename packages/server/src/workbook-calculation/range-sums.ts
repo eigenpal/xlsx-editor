@@ -7,6 +7,8 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // (x:f, CT_CellFormula). A numeric sum of one direct reference depends
 // on the values in that rectangle. Each reader retains its own graph edge,
 // including gaps. A name, expression or second argument can change that rule.
+// A structured reference that the graph bound is a rectangle too (x:table,
+// CT_Table, 18.5.1.2). A new table range binds each reader again.
 import type { Binding } from './bindings';
 import type { GraphBudget } from './budget';
 
@@ -31,7 +33,9 @@ export class RangeSums {
     const call = tree.nodes[tree.root]!;
     if (call.kind !== 'call' || call.name !== 'SUM' || call.args.length !== 1) return;
     const i = call.args[0];
-    if (i == null || tree.nodes[i]?.kind !== 'reference') return;
+    if (i == null) return;
+    const { kind } = tree.nodes[i]!;
+    if (kind !== 'reference' && kind !== 'structured') return;
     const input = inputs[0]!;
     if (input.areas.length !== 1 || input.sheet.length > 128) return;
     const { top, left, bottom, right } = input.areas[0]!;

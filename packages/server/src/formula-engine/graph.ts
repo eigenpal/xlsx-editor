@@ -20,9 +20,10 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 //   `A1:INDEX(C:C,1)`, can span cells that no entry holds: the build marks it. The evaluator refuses
 //   that range only if it opens the node (18.17.7.147 and 18.17.7.148). A reference that names no cells of this workbook (an external workbook, a sheet range,
 //   an undefined or unavailable sheet, an undefined name, or a name whose text holds constants
-//   only) is no entry: its result does not depend on a cell. A name or a structured reference
-//   whose cells the build cannot know is no entry either, but it makes its formula a reader of
-//   every cell (see "Spans").
+//   only) is no entry: its result does not depend on a cell. A structured reference gives the
+//   area of its table (`CT_Table`, 18.5.1.2), by the rules of `structured.ts`. A name or a
+//   structured reference whose cells the build cannot know is no entry, but it makes its formula
+//   a reader of every cell (see "Spans").
 // - Spans. A cell that a dynamic reference can name, and that no entry holds, can change the
 //   result of its formula, so a change to it reaches the formula. The build never evaluates the
 //   call. It takes the cells that the result can name from the arguments: `INDEX` (18.17.7.166)
@@ -37,7 +38,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 //   gives a reader of every cell instead. So does a name that the run refuses and that can read
 //   a cell: a name with a prefix that names no sheet, a sheet-qualified name with no definition
 //   in that scope, two names of one key, a table name, and a defined name that is neither simple
-//   nor constant. So does a structured reference. A span is no edge: a change to a cell of a span
+//   nor constant. So does a structured reference that does not bind. A span is no edge: a change to a cell of a span
 //   reaches its formula, which the run refuses, but the order and the cycles use the edges of
 //   the entries only, so a span that holds its own formula makes no cycle.
 // - Order. The build gives the order of a full run: Kahn's algorithm over every formula, with an
@@ -105,6 +106,7 @@ import {
 import { simpleNameTarget } from './names';
 import { areaOf } from './range-reads';
 import type { CellArea, CellRef, CellSource, FormulaType, SheetId } from './source';
+import { structuredBinder, type StructuredArea } from './structured';
 
 /** An area of an input, with its sheet prefix as the formula writes it, for subjects (D1). */
 export type InputArea = CellArea & { readonly prefix?: string };
@@ -135,7 +137,12 @@ export interface GraphFormula {
    * checks the mark on each range it visits. A skipped branch still has its graph entries.
    */
   readonly dynamicRanges: Uint8Array | undefined;
+  /** The area of each structured reference that binds. The evaluator refuses any other one. */
+  readonly structured?: StructuredAreas | undefined;
 }
+
+/** By node of one tree. Formulas can share a node, so the areas belong to one formula. */
+export type StructuredAreas = ReadonlyMap<FormulaNode, StructuredArea>;
 
 /** An entry of an interval list: an area and the formula that reads it. */
 interface RangeEntry {
@@ -249,7 +256,7 @@ const CONSTANT_TOKENS: ReadonlySet<string> = new Set([
 /** Bind references for a single source. The connected index and the
  * isolated run use the same name, range and reference operator rules. */
 export function referenceBinder(
-  source: Pick<CellSource, 'name' | 'sheet'>,
+  source: Pick<CellSource, 'name' | 'sheet' | 'table'>,
   counter: Pick<BuildCounter, 'charge'>
 ) {
   /**
@@ -277,6 +284,9 @@ export function referenceBinder(
    * cells the build cannot know, so that any change can change its result (design D6, "Spans").
    */
   let opaque = false;
+  const bindStructured = structuredBinder(source, (units) =>
+    counter.charge('build-code-units', units)
+  );
 
   /**
    * Whether the text of a defined name (an `ST_Formula`, 18.18.35) holds only constants and
@@ -443,13 +453,15 @@ export function referenceBinder(
    */
   const inputsOf = (
     tree: FormulaTree,
-    sheet: SheetId
+    cell: CellRef
   ): {
     inputs: FormulaInput[];
     dynamicRanges: Uint8Array | undefined;
     spans: SheetSpan[];
     anywhere: boolean;
+    structured: StructuredAreas | undefined;
   } => {
+    const { sheet } = cell;
     const n = tree.nodes.length;
     const values: Static[] = [];
     const first: number[] = [];
@@ -457,6 +469,7 @@ export function referenceBinder(
     const spanning = new Uint8Array(n);
     let dynamicRange = false;
     let calls = false;
+    let structured: Map<FormulaNode, StructuredArea> | undefined;
     opaque = false;
     for (let i = 0; i < n; i += 1) {
       const node = tree.nodes[i]!;
@@ -500,11 +513,14 @@ export function referenceBinder(
           values.push(DYNAMIC);
           if (spanCall(node)) calls = true;
           break;
-        case 'structured':
-          // A structured reference (18.17.2.3) with no table area in the source: any cell.
-          opaque = true;
-          values.push(VALUE);
+        case 'structured': {
+          const at = bindStructured(node.text, cell);
+          // With no certain area in the source, the formula reads any cell.
+          if (at) (structured ??= new Map()).set(node, at);
+          else opaque = true;
+          values.push(at ? { kind: 'ref', sheet: at.sheet, areas: [at.area] } : VALUE);
           break;
+        }
         default:
           values.push(VALUE);
       }
@@ -534,6 +550,7 @@ export function referenceBinder(
       dynamicRanges: dynamicRange ? spanning : undefined,
       spans,
       anywhere: anywhere || opaque,
+      structured,
     };
   };
 
@@ -604,9 +621,16 @@ export function buildFormulaGraph(
         dynamicRanges,
         spans,
         anywhere: everyCell,
+        structured,
       } = tree
-        ? reader.inputsOf(tree, ref.sheet)
-        : { inputs: [], dynamicRanges: undefined, spans: [], anywhere: false };
+        ? reader.inputsOf(tree, ref)
+        : {
+            inputs: [],
+            dynamicRanges: undefined,
+            spans: [],
+            anywhere: false,
+            structured: undefined,
+          };
       for (const input of inputs) {
         const target = sheetEntries(input.sheet);
         for (const area of input.areas) {
@@ -633,7 +657,15 @@ export function buildFormulaGraph(
         counter.charge('graph-references', 1);
         anywhere.push(id);
       }
-      formulas.push({ ref, available: true, type: cell.type, tree, inputs, dynamicRanges });
+      formulas.push({
+        ref,
+        available: true,
+        type: cell.type,
+        tree,
+        inputs,
+        dynamicRanges,
+        structured,
+      });
     }
     // Each interval list sorted, with its skip index. Each inner node counts before the index
     // allocates it.

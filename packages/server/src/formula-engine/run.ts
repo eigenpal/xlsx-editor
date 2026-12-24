@@ -215,6 +215,7 @@ export function evaluateCell(
     col,
     counter,
     name: names.resolve,
+    structured: formula.structured,
     ...(connected?.observe ? { observe: connected.observe } : {}),
     ...(connected?.pending ? { pending: connected.pending } : {}),
     peek: (ref, cell) => read(ref, cell, ''),

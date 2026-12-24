@@ -70,6 +70,25 @@ export type NameInput =
   | { readonly kind: 'table' }
   | { readonly kind: 'ambiguous' };
 
+/** Sheet rows, 0-based and inclusive. */
+export type RowSpan = readonly [first: number, last: number];
+
+/** The place of one worksheet table (`x:table`, `CT_Table`, 18.5.1.2) in its sheet. */
+export interface TableInput {
+  readonly sheet: SheetId;
+  /** `x:table/@ref`, with the header row and the totals row. */
+  readonly area: CellArea;
+  /** Each row area that the table shows, or undefined for one that it does not have. */
+  readonly header: RowSpan | undefined;
+  readonly data: RowSpan | undefined;
+  readonly totals: RowSpan | undefined;
+  /**
+   * The sheet column of a caption (`x:tableColumn/@name`, `CT_TableColumn`, 18.5.1.3), by
+   * `sheetNameKey`: null for two captions of one key, and undefined for none.
+   */
+  column(key: string): number | null | undefined;
+}
+
 /** A sheet by its key: its id, unavailable (two sheets of one key, or one the source cannot give), or none. */
 export type SheetLookup = { readonly id: SheetId } | { readonly unavailable: true } | undefined;
 
@@ -93,6 +112,12 @@ export interface CellSource {
     area: CellArea
   ): Iterable<{ readonly row: number; readonly col: number; readonly input: SourceCell }>;
   name(key: string, scope: SheetId | null): NameInput | undefined;
+  /**
+   * The table of a display name, by `sheetNameKey`, or undefined when no table of that name has
+   * one certain place. A source without tables gives no such function. The first read lists the
+   * tables, and `step` counts each one.
+   */
+  table?(key: string, step?: () => void): TableInput | undefined;
   formulas(): Iterable<FormulaCell>;
   /** A connected build also counts work before or between positions, including excluded cells. */
   formulaSteps?(): Iterable<FormulaCell | undefined>;

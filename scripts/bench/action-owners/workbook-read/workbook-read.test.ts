@@ -19,12 +19,18 @@ import { inputDigest } from '../supervisor/observe.ts';
 import { faultControls } from './faults.ts';
 import { changedFamilies, currentDigests, HARNESS_FILES } from './harness.ts';
 import { ADDED_HARNESS_FILES } from './added-harness.ts';
-import { FIXED_SUBJECTS, subjectProblems } from './calculation-sites.ts';
+import {
+  FIXED_SUBJECTS,
+  subjectProblems,
+  TABLE_AREA_FILES,
+  movedTableDetected,
+  runChecks,
+  type CheckResult,
+} from './table-areas-checks.ts';
 import { UPDATE_HARNESS_FILES, loadedUpdateDigest, updateDigest } from './revision-checks.ts';
 import { HOST, JOIN, SESSION } from './calculation-sites.ts';
 import { SIGNAL_HARNESS_FILES, signalFaults } from './calculation-checks.ts';
 import { withoutSavePath } from '../workbook-save/subjects.ts';
-import { runChecks, type CheckResult } from './session-checks.ts';
 import { READ_CASES } from './read-checks.ts';
 import { UPLOAD_CASES } from './upload-checks.ts';
 import { buildXlsx } from '../../../fixtures/builder.ts';
@@ -256,6 +262,9 @@ describe('records', () => {
 });
 
 describe('fault controls', () => {
+  test('a table that a session edit moved cannot keep the rows of the file', () => {
+    expect(movedTableDetected()).toBe(true);
+  });
   test('every harness-only fault changes the outcome of its check', async () => {
     const results = await faultControls();
     expect(results.map((r) => r.control).sort()).toEqual([
@@ -322,6 +331,7 @@ describe('harness identity', () => {
       ...Object.values(ADDED_HARNESS_FILES).flat(),
       ...UPDATE_HARNESS_FILES,
       ...SIGNAL_HARNESS_FILES,
+      ...TABLE_AREA_FILES,
     ]);
     const own = readdirSync(import.meta.dir).filter(
       (n) => n.endsWith('.ts') && !n.endsWith('.test.ts') && n !== 'index.ts'

@@ -40,9 +40,9 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 //   `text-locale`. An ordered comparison needs ASCII letters, digits, and U+0020, as
 //   `compareValues` does. A text with no operator compares the whole value: only the database
 //   functions (18.17.7.77) match a prefix.
-// - A criterion text converts to a number by design D3: ASCII digits with an optional sign. The
-//   conversion of another text with a digit, such as `">1.5"`, is implementation-defined
-//   (18.17.2.6): `text-conversion`. A text with a wildcard or a tilde is a pattern, never a number.
+// - Signed digits use the number rule in design D3. For equality, an ASCII letter followed by
+//   letters and digits names a text code. Other operands with digits, such as ">1.5", can depend
+//   on a locale (18.17.2.6). A text with a wildcard or a tilde is a pattern, never a number.
 // - A pattern matches texts. It is open on a number or a logical value whose text it could match.
 //
 // Security: the wildcard matcher has no regular expression and no recursion. Each comparison and
@@ -330,8 +330,13 @@ function parseText(text: string, counter: RunCounter): Criterion | Stop | Open {
   if (pattern === 'tilde') return open('tilde');
   const which = op ?? '=';
   if (pattern !== null && which !== '=') return open('wildcard-operator');
-  // The conversion of a text with a digit in another form is implementation-defined (18.17.2.6).
-  if (pattern === null && hasDigit(operand)) return unsupported('text-conversion');
+  // A quoted code in x:f (CT_CellFormula, ECMA-376 Part 1, 18.3.1.40) is a text
+  // condition (18.17.7.55). Match B12 as text, including its digits. Keep ambiguous
+  // conversions (18.17.2.6), such as 1E3, 1/2 and 1.5, out of the text comparison.
+  if (pattern === null && hasDigit(operand)) {
+    const exactCode = which === '=' && /^[A-Z][A-Z0-9]*$/.test(folded);
+    if (!exactCode) return unsupported('text-conversion');
+  }
   return { readings: [compare(which, { kind: 'string', text: operand, pattern })] };
 }
 

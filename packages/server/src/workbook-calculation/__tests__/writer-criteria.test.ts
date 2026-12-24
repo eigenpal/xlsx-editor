@@ -30,6 +30,48 @@ const orders = [
   },
 ];
 
+const stock = [
+  {
+    name: 'Stock',
+    rows:
+      row(1, [c('A1', '0012'), c('B1', 8)]) +
+      row(2, [c('A2', 'B12'), c('B2', 5)]) +
+      row(3, [c('A3', 'b12'), c('B3', 3)]) +
+      row(4, [c('A4', 'B012'), c('B4', 12)]) +
+      row(5, [c('A5', 'B12')]),
+  },
+];
+
+// ECMA-376 Part 1, 18.17.7.55.
+test('COUNTIF matches complete text codes without case', () => {
+  check('COUNTIF(Stock!A1:A4,"B12")', 2, stock);
+});
+
+// ECMA-376 Part 1, 18.17.7.56.
+test('COUNTIFS matches codes with an explicit equality sign', () => {
+  check('COUNTIFS(Stock!A1:A4,"=B12",Stock!B1:B4,">3")', 1, stock);
+});
+
+// ECMA-376 Part 1, 18.17.7.307.
+test('SUMIF reads the code from a cell', () => {
+  check('SUMIF(Stock!A1:A4,Stock!A5,Stock!B1:B4)', 8, stock);
+});
+
+// ECMA-376 Part 1, 18.17.7.308.
+test('SUMIFS keeps zeros in a text code', () => {
+  check('SUMIFS(Stock!B1:B4,Stock!A1:A4,"B012")', 12, stock);
+});
+
+// ECMA-376 Part 1, 18.17.7.20.
+test('AVERAGEIF selects only matching codes', () => {
+  check('AVERAGEIF(Stock!A1:A4,"b12",Stock!B1:B4)', 4, stock);
+});
+
+// ECMA-376 Part 1, 18.17.7.21.
+test('AVERAGEIFS uses the same code for both rows', () => {
+  check('AVERAGEIFS(Stock!B1:B4,Stock!A1:A4,"B12")', 4, stock);
+});
+
 // ECMA-376 Part 1, 18.17.7.55.
 test('COUNTIF counts a literal asterisk on another sheet', () => {
   check('COUNTIF(Inputs!A2:A7,"AL~*")', 1);
@@ -323,11 +365,11 @@ test('SUMIF sums the rows that a helper formula marks', () => {
   check('SUMIF(Weights!B1:B3,TRUE,Weights!C1:C3)', 12, weights);
 });
 
-// ECMA-376 Part 1, 18.17.7.55. A text with a digit and no wildcard can be a number or a date.
+// ECMA-376 Part 1, 18.17.7.55. Separators can also occur in a date or a number.
 test('COUNTIF selects one code with a wildcard in place of a digit', () => {
   check('COUNTIF(Orders!A2:A5,"INV-2024-?1")', 1, orders);
 });
-test('COUNTIF refuses a code with a digit and no wildcard', () => {
+test('COUNTIF refuses a code with separators and no wildcard', () => {
   refuse('COUNTIF(Orders!A2:A5,"INV-2024-01")', 'text-conversion', orders);
 });
 

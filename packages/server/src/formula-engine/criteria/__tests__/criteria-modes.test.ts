@@ -197,12 +197,37 @@ describe('criteria', () => {
     expect(valueOf('COUNTIF(A1:A2,">a")', { A1: 'a', A2: 'a-b' })).toBe('text-locale');
   });
 
+  test('an equality condition compares the whole text code and preserves its zeros', () => {
+    const cells = {
+      A1: '0012',
+      A2: 'B12',
+      A3: 'b12',
+      A4: 'B012',
+      A5: 'B120',
+      A6: 'B12a',
+      A7: 'B12',
+    };
+    expect(valueOf('COUNTIF(A1:A6,"B12")', cells)).toBe('2');
+    expect(valueOf('COUNTIF(A1:A6,"=b12")', cells)).toBe('2');
+    expect(valueOf('COUNTIF(A1:A6,A7)', cells)).toBe('2');
+    expect(valueOf('COUNTIF(A1:A6,"b012")', cells)).toBe('1');
+    expect(valueOf('COUNTIF(A1:A6,"B12A")', cells)).toBe('1');
+    expect(valueOf('COUNTIF(A1:A6,"B12*")', cells)).toBe('4');
+    expect(valueOf('COUNTIF(A1:A6,"B13")', cells)).toBe('0');
+  });
+
+  test('the text code rule does not choose an order, a number format or a date', () => {
+    for (const text of ['>B12', '<>B12', '1/2', '1.5', '1,5', '1E3', '2025-05-07', 'A 1', 'Å7']) {
+      expect(valueOf(`COUNTIF(A1:A2,"${text}")`, { A1: 'B12', A2: 1 })).toBe('text-conversion');
+    }
+  });
+
   test('a criterion text converts to a number by design D3 only', () => {
     const cells = { A1: 1, A2: 15 };
     expect(valueOf('COUNTIF(A1:A2,">+10")', cells)).toBe('1');
     expect(valueOf('COUNTIF(A1:A2,"<-1")', cells)).toBe('0');
     expect(valueOf('COUNTIF(A1:A2,">1.5")', cells)).toBe('text-conversion');
-    expect(valueOf('COUNTIF(A1:A2,"item1")', cells)).toBe('text-conversion');
+    expect(valueOf('COUNTIF(A1:A2,"item1")', cells)).toBe('0');
     expect(valueOf('COUNTIF(A1:A2,"true")', cells)).toBe(refused('COUNTIF', 'criterion-text'));
     expect(valueOf('COUNTIF(A1:A2,"#N/A")', cells)).toBe(refused('COUNTIF', 'criterion-text'));
     expect(valueOf('COUNTIF(A1:A2,"<")', cells)).toBe(refused('COUNTIF', 'criterion-text'));

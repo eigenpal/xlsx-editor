@@ -11,8 +11,14 @@ import { reviewed } from './reviewed';
 export const WRITER_FUNCTIONS: readonly EvidenceRecord[] = Object.freeze([
   ...reviewed(
     'packages/server/src/workbook-calculation/__tests__/writer-criteria.test.ts',
-    '88b6d7ec45007a5ee5393cb77ee0f90ac8acbae1ab7bc2619d66cb11f6f35a46',
+    '7373784ee02f4f3b9f641510a19e6f85633a44286a751ef20a7b0d5f1ee2b3ca',
     [
+      ['COUNTIF', 'save', 'COUNTIF matches complete text codes without case'],
+      ['COUNTIFS', 'boundary', 'COUNTIFS matches codes with an explicit equality sign'],
+      ['SUMIF', 'array-or-reference', 'SUMIF reads the code from a cell'],
+      ['SUMIFS', 'boundary', 'SUMIFS keeps zeros in a text code'],
+      ['AVERAGEIF', 'save', 'AVERAGEIF selects only matching codes'],
+      ['AVERAGEIFS', 'save', 'AVERAGEIFS uses the same code for both rows'],
       ['COUNTIF', 'save', 'COUNTIF counts a literal asterisk on another sheet'],
       ['COUNTIF', 'array-or-reference', 'COUNTIF counts an escaped tilde from a cell criterion'],
       ['COUNTIF', 'coercion', 'COUNTIF parses a signed integer comparison'],

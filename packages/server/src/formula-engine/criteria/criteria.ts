@@ -171,6 +171,8 @@ type Reading =
 export interface Criterion {
   readonly readings: readonly Reading[];
   readonly logical?: boolean;
+  /** The spelling of a label is enough only for a comparison with text. */
+  readonly textOnly?: true;
 }
 
 const OPERATORS: readonly CriteriaOperator[] = ['<=', '>=', '<>', '<', '>', '='];
@@ -334,8 +336,18 @@ function parseText(text: string, counter: RunCounter): Criterion | Stop | Open {
   // condition (18.17.7.55). Match B12 as text, including its digits. Keep ambiguous
   // conversions (18.17.2.6), such as 1E3, 1/2 and 1.5, out of the text comparison.
   if (pattern === null && hasDigit(operand)) {
-    const exactCode = which === '=' && /^[A-Z][A-Z0-9]*$/.test(folded);
-    if (!exactCode) return unsupported('text-conversion');
+    if (which !== '=') return unsupported('text-conversion');
+    if (!/^[A-Z][A-Z0-9]*$/.test(folded)) {
+      // Keep each separator and each leading zero in codes (AP-0101) and
+      // labels (1 to 30). Each separator starts a new nonempty part.
+      const code = /^[A-Z][A-Z0-9]*(?:[- ][A-Z0-9]+)+$/.test(folded);
+      const label = /^[0-9]+ [A-Z]+(?: [A-Z0-9]+)*$/.test(folded);
+      if (!code && !label) return unsupported('text-conversion');
+      return {
+        readings: [compare(which, { kind: 'string', text: operand, pattern })],
+        textOnly: true,
+      };
+    }
   }
   return { readings: [compare(which, { kind: 'string', text: operand, pattern })] };
 }
@@ -473,6 +485,10 @@ export function cellMatches(
   rules: CellRules,
   counter: RunCounter
 ): Outcome {
+  // A separated label can resemble a date. Do not choose a number or date
+  // conversion (18.17.2.6) for a numeric or logical cell.
+  if (criterion.textOnly && (cell.kind === 'number' || cell.kind === 'boolean'))
+    return unsupported('text-conversion');
   // Two logical values compare in the same way as themselves and as 1 or 0.
   if (criterion.logical !== undefined && cell.kind === 'boolean') {
     if (cell.value !== criterion.logical) return false;

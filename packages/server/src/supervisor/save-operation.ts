@@ -17,6 +17,8 @@ import type { CommandSink, SubmitResult, SupervisorCommand } from './supervisor-
 import { gateAllows } from './wiring';
 
 export interface SavePort {
+  /** Whether a published result of `revision` was seen, in any worker of the session. */
+  hasResult(session: number, revision: number): boolean;
   submitSave(command: SupervisorCommand<'save'>, intent: SaveIntent): SubmitResult;
   cancel(session: number, request: number, reason?: 'client' | 'preempted'): void;
 }
@@ -60,6 +62,7 @@ export async function saveOperation(
     unattended,
     maxOutputBytes,
     writerToken,
+    calculated: port.hasResult(session, revision),
   });
   if (!bytes) return { ok: false, reason: 'invalid-command' };
   const content = createHash('sha256').update(bytes).digest('hex');

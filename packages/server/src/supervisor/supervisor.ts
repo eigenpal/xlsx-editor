@@ -183,6 +183,8 @@ export class WorkbookSupervisor {
         closing: (s) => this.#closingSessions.has(s),
         busy: (s) => [...this.#jobs.values()].some((j) => j.session === s),
         resident: (s) => this.#bySession.get(s),
+        sawResult: (s, revision) => this.#workbooks.sawResult(s, revision),
+        hasResult: (s, revision) => this.#workbooks.hasResult(s, revision),
         retire: (r) => this.#lose(r, 'terminate'),
         discard: (r) => this.#lose(r, 'discard'),
         maintenance: (r) => this.#maintenanceDeps(r),

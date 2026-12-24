@@ -257,7 +257,7 @@
         "short": "Edits pending"
       },
       "stale": {
-        "text": "The workbook changed. Calculate to update formula results.",
+        "text": "Formula results are not confirmed. Calculate to update them.",
         "short": "Calculation needed"
       },
       "calculating": {

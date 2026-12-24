@@ -54,6 +54,15 @@ export function isNewerResult(
   );
 }
 
+/** Whether a result has the identity of `seen`. */
+export function isSameResult(
+  seen: Result | null,
+  generation: number,
+  writerToken: number
+): boolean {
+  return seen !== null && seen.generation === generation && seen.writerToken === writerToken;
+}
+
 export interface View {
   readonly viewId: number;
   readonly sheet: number;

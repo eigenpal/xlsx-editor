@@ -48,7 +48,11 @@ Both adapters use the `status.connection` messages in the locale catalog. Supply
 
 Call `connection.calculate()` for a workbook calculation. Check the returned admission status and then wait for the calculation state. An accepted edit can make earlier results stale. A calculation can also leave individual formulas unresolved. Read each cell state before displaying its text. A stored result can be out of date.
 
-Provide a `save` callback that requests a copy from the writer at the specified generation and revision. Keep the bytes private until `connection.save()` returns `ok: true` and `outcome: "saved"`. If the outcome is `calculation-required`, calculate before saving again. Warn the user when the writer reports an incomplete calculation. The saved file can contain old values.
+Provide a `save` callback that requests a copy from the writer at the specified generation and revision. Keep the bytes private until `connection.save()` returns `ok: true` and `outcome: "saved"`. If the outcome is `calculation-required`, calculate before saving again.
+
+This outcome can also follow a confirmed calculation without an edit. The server holds calculated results in memory and drops them when a session stays idle or its worker restarts. It keeps the edits. The editor then stops showing the earlier results as current. Calculate the full workbook. If you calculate only one sheet, the saved copy can lack earlier results from other sheets. The server marks that copy as incomplete.
+
+Warn the user when the writer reports an incomplete calculation. The saved file can contain old values.
 
 ### Follow cells outside the view
 

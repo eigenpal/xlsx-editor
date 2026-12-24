@@ -8,6 +8,10 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // starts no run, writes nothing and reads no clock.
 //
 // - An unchanged round trip needs no calculation and writes no cache.
+// - Results live in one worker. When the host confirmed a result of the revision and the worker
+//   that held it is gone (idle eviction, loss), the result is `lost`: the save asks for a new
+//   calculation, also on an unedited revision and with `calcOnSave="0"`. A save never drops a
+//   confirmed result silently. An attended caller can still ask for a stale save.
 // - A proven current revision saves its typed caches, also when a completed run left unsupported
 //   formulas: those save with a visible incomplete status. It is never calculated again, except
 //   by an explicit `calculate-and-save` while some formula can still have no result (missing
@@ -53,6 +57,11 @@ export interface SaveFacts {
   readonly current: ResultGeneration | null;
   /** Edits after the published file, in a workbook with formulas, with no current generation. */
   readonly pending: boolean;
+  /**
+   * The host confirmed a result of this revision, the workbook has formulas, and this ledger has
+   * no current generation: the worker that held the result is gone.
+   */
+  readonly lost: boolean;
   readonly activity: LedgerActivity;
   /** How the last run of the committed revision ended without publication, or null. */
   readonly lastEnd: RunEnd | 'rejected' | null;
@@ -74,6 +83,8 @@ export interface SaveRequest {
   readonly kind: SaveRequestKind;
   /** No user can confirm a stale save. */
   readonly unattended: boolean;
+  /** The supervisor saw a published result of this revision. Default: false. */
+  readonly calculated?: boolean;
 }
 
 /** A choice that the caller can make after a refusal. */
@@ -166,8 +177,10 @@ export function decideSave(facts: SaveFacts, request: SaveRequest): SaveDecision
       incomplete: !facts.current.complete,
     };
   }
-  if (facts.unchanged) return { action: 'save', caches: 'none', reason: 'unchanged' };
-  if (!facts.pending) return { action: 'save', caches: 'none', reason: 'no-formulas' };
+  if (facts.unchanged && !facts.lost)
+    return { action: 'save', caches: 'none', reason: 'unchanged' };
+  if (!facts.pending && !facts.lost)
+    return { action: 'save', caches: 'none', reason: 'no-formulas' };
   if (kind === 'stale-save')
     return unattended
       ? refuse('unattended-stale', NONE)
@@ -176,7 +189,7 @@ export function decideSave(facts: SaveFacts, request: SaveRequest): SaveDecision
   if (kind === 'after-calculation')
     return refuse('calculation-failed', unattended ? CALCULATE_ONLY : BOTH);
   if (kind === 'calculate-and-save') return { action: 'calculate', activity: facts.activity };
-  if (!facts.settings.calcOnSave)
+  if (!facts.settings.calcOnSave && !facts.lost)
     return { action: 'save', caches: 'kept', reason: 'calc-on-save-off' };
   return {
     action: 'calculation-required',

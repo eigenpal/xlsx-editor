@@ -409,6 +409,47 @@ describe('the field', () => {
 describe('the place', () => {
   const area = box(0, 0, 800, 600);
 
+  // An offer for SUM(E5:E14) must leave both ends available for a pointer drag.
+  test('a suggestion in the bar moves beside the offered amount column', () => {
+    const place = (left: number, rtl: boolean) =>
+      formulaMenuPlacement({
+        anchor: box(rtl ? 41 : 129, 111, 220, 24),
+        area: box(0, 0, 390, 641),
+        width: 295,
+        height: 174,
+        rtl,
+        position: 'bar-hint',
+        clear: box(left, 242, 64, 171),
+      });
+    const left = place(307, false);
+    expect(left.left + 295).toBeLessThan(307);
+    expect(left.top).toBe(139);
+    const right = place(19, true);
+    expect(right.left).toBeGreaterThan(83);
+    expect(right.top).toBe(139);
+  });
+
+  test('where neither side fits, put help below the numbers if there is room', () => {
+    const place = (height: number) =>
+      formulaMenuPlacement({
+        anchor: box(129, 111, 190, 24),
+        area: box(0, 0, 360, height),
+        width: 336,
+        height: 146,
+        rtl: false,
+        position: 'bar-hint',
+        clear: box(150, 242, 64, 171),
+      });
+    const at = place(641);
+    expect(at.top).toBe(417);
+    expect(at.maxHeight).toBe(216);
+    const short = place(320);
+    expect(short.top).toBe(139);
+    expect(short.maxHeight).toBe(173);
+    // With more room above the field, keep the original position above it.
+    expect(place(227).top).toBe(8);
+  });
+
   test('a short window leaves the column of the formula open for a drag', () => {
     const at = (left: number, rtl = false, width = 220) =>
       formulaMenuPlacement({

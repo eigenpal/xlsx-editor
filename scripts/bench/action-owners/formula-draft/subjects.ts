@@ -124,6 +124,7 @@ export const DRAFT_SUBJECTS: readonly DraftSubject[] = [
   press('escape-list-dismiss', 'Escape', 'this.#choices.dismiss(_)'),
   press('escape-held', 'Escape?expr&repeat', 'take(_)'),
   press('escape-drag-take', 'Escape?expr', 'take(_)'),
+  press('escape-drag-hint', 'Escape?expr', 'this.#choices.dismiss(_)'),
   press('escape-drag-back', 'Escape?expr', 'this.#cancel()'),
   press('f1', 'F1?this.#menu.toggleHelp()', 'take(_)'),
   press('f4', 'F4?this.#toggle()', 'take(_)'),
@@ -170,12 +171,12 @@ export const DRAFT_SUBJECTS: readonly DraftSubject[] = [
     '8a871aacf3c21f80750213e7ab27ff01f743fdca55ad2684489ce8ee63191f7a'
   ),
   // The calls in the guards of the draft: `#stepHistory`, `#formulaKey`, `#arrows.act`, the editor
-  // out of the window, `#escapePick`, the suggestions and the refused text (`#refusal.stops`) that keep the caret keys, the
-  // choice of a nearby range, the complete name, `#menu.toggleHelp`, and `#toggle`.
+  // out of the window, `#escapePick`, the list and `#refusal.stops` that keep the caret keys,
+  // the complete name, the visible hint, Tab on a proposed range, `#menu.toggleHelp`, and `#toggle`.
   keyGuard(
     'draft-guards',
     `${DRAFT}.#key:unresolved-key-binding:3`,
-    '8a9538836756dfb7a9264f0b3ec8ad5d141855f55f4b7de75719c153ce46d1ec'
+    '56002fc11ae8070aca1b491311a213f26423fc450703a07ab6849f6fa69b7bf0'
   ),
   // A repeated reference and a released range each have their own way to restore a draft.
   keyGuard(

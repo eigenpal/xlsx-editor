@@ -219,6 +219,21 @@ for (const where of WHERE)
       expect(draft(m)).toBe(`${GROSS}+G13`);
     });
 
+    test('Down and Up move the selected occurrence and come back to it', async () => {
+      const m = await stored(where, 'G14');
+      const at = GROSS.lastIndexOf('E14');
+      m.field.setSelectionRange(at, at + 3);
+      m.field.dispatchEvent(new (win(m.field).Event)('select'));
+      key(m.field, 'F2');
+      expect(taken(m, 'ArrowDown')).toBe(true);
+      expect(draft(m)).toBe('=D14*E14+F14*E15*$D$3');
+      expect(taken(m, 'ArrowUp')).toBe(true);
+      expect(m.field.value).toBe(GROSS);
+      expect(m.editor.snapshot().formulaHistory).toBeUndefined();
+      commit(m, where);
+      expect(content(m, 'G14')).toBe(GROSS);
+    });
+
     test('F2 and an arrow key replace the selected reference', async () => {
       const m = await stored(where, 'H14');
       const [before, at] = [revision(m), active(m)];
@@ -227,16 +242,16 @@ for (const where of WHERE)
       select(m, 'G14');
       key(m.field, 'F2');
       expect(taken(m, 'ArrowUp')).toBe(true);
-      expect(draft(m)).toBe('=ROUND(H13*$F$3,1)');
+      expect(draft(m)).toBe('=ROUND(G13*$F$3,1)');
       expect([active(m), revision(m), m.editor.snapshot().editing]).toEqual([at, before, true]);
       expect(taken(m, 'ArrowLeft')).toBe(true);
-      expect(draft(m)).toBe('=ROUND(G13*$F$3,1)');
+      expect(draft(m)).toBe('=ROUND(F13*$F$3,1)');
       runToolbarCommand(m.editor, 'history.undo');
       expect(draft(m)).toBe('=ROUND(G14*$F$3,1)');
       expect(caret(m.field)).toEqual([7, 10]);
       expect(taken(m, 'ArrowDown')).toBe(true);
       commit(m, where);
-      expect(content(m, 'H14')).toBe('=ROUND(H15*$F$3,1)');
+      expect(content(m, 'H14')).toBe('=ROUND(G15*$F$3,1)');
     });
 
     test('a selected reference keeps its markers, and a selected range end moves alone', async () => {
@@ -244,12 +259,24 @@ for (const where of WHERE)
       select(m, '$F$3');
       key(m.field, 'F2');
       key(m.field, 'ArrowUp');
-      expect(draft(m)).toBe('=ROUND(G14*$H$13,2)');
+      expect(draft(m)).toBe('=ROUND(G14*$F$2,2)');
       const range = await open(where, '=SUM(B1:B4)');
       select(range, 'B4');
       if (where === 'bar') key(range.field, 'F2');
       key(range.field, 'ArrowDown');
-      expect(draft(range)).toBe('=SUM(B1:D2)');
+      expect(draft(range)).toBe('=SUM(B1:B5)');
+    });
+
+    test('the first arrow leaves the pick on the selected row, across hidden lines', async () => {
+      const sheet = {
+        ...PAY,
+        cols: '<cols><col min="6" max="7" width="9" hidden="1" customWidth="1"/></cols>',
+      };
+      const m = await open(where, '=SUM(E6)', { sheets: [sheet] });
+      select(m, 'E6');
+      key(m.field, 'F2');
+      expect(taken(m, 'ArrowRight')).toBe(true);
+      expect(draft(m)).toBe('=SUM(H6)');
     });
 
     test('without F2, selected text of a stored formula keeps the caret keys', async () => {
@@ -264,12 +291,14 @@ for (const where of WHERE)
       expect(m.field.value).toBe(NET);
     });
 
-    /** G14 with F14 selected, after F2 and the Left arrow key that picks F14 again. */
+    /** G14 with F14 selected, after moving the pick to F15 and back. */
     async function unchanged(typing = true): Promise<Edited> {
       const m = await stored(where, 'G14', typing);
       select(m, 'F14');
       key(m.field, 'F2');
-      expect(taken(m, 'ArrowLeft')).toBe(true);
+      expect(taken(m, 'ArrowDown')).toBe(true);
+      expect(draft(m)).toBe(GROSS.replace('F14', 'F15'));
+      expect(taken(m, 'ArrowUp')).toBe(true);
       return m;
     }
     /** The text with `ref` in the place of F14, and the caret after it. */
@@ -280,13 +309,9 @@ for (const where of WHERE)
       test(`a pick of the same cell moves on with the next key, ${typing ? 'with' : 'without'} the insert command`, async () => {
         const m = await unchanged(typing);
         const { revision: before, canUndo } = m.editor.snapshot();
-        // Nothing changed: no undo step, and no edit that the bar did not have.
+        // The edit is open. A return to the starting point leaves no undo step.
         const { formulaHistory, editing } = m.editor.snapshot();
-        expect([shown(m), formulaHistory, editing]).toEqual([
-          after('F14'),
-          undefined,
-          where === 'cell',
-        ]);
+        expect([shown(m), formulaHistory, editing]).toEqual([after('F14'), undefined, true]);
         for (const ref of ['E14', 'D14', 'C14']) {
           expect(taken(m, 'ArrowLeft')).toBe(true);
           expect([shown(m), draft(m)]).toEqual([after(ref), after(ref)[0] as string]);
@@ -393,7 +418,7 @@ for (const where of WHERE)
       select(m, 'B1');
       key(m.field, 'F2');
       expect(taken(m, 'ArrowDown')).toBe(true);
-      expect(draft(m)).toBe('=SUM(D2)');
+      expect(draft(m)).toBe('=SUM(B2)');
     });
 
     test('Control or Command goes to the edge of the data while a pick is live', async () => {
@@ -438,7 +463,7 @@ test('in the bar, F2 and an arrow key over an unchanged reference open the edit'
   expect(taken(m, 'F2')).toBe(true);
   expect(m.editor.snapshot().editing).toBe(false);
   expect(taken(m, 'ArrowUp')).toBe(true);
-  expect(draft(m)).toBe('=ROUND(H13*$F$3,2)');
+  expect(draft(m)).toBe('=ROUND(G13*$F$3,2)');
   runToolbarCommand(m.editor, 'history.undo');
   expect([m.bar.value, ...caret(m.bar)]).toEqual([NET, 7, 10]);
   m.editor.cancelEdit();
@@ -458,10 +483,13 @@ test('in the bar, a pick of the same cell belongs to its cell and its edit', asy
     m.bar.focus();
     m.bar.setSelectionRange(1, 3);
     key(m.bar, 'F2');
-    return key(m.bar, 'ArrowLeft').defaultPrevented;
+    expect(key(m.bar, 'ArrowDown').defaultPrevented).toBe(true);
+    expect(m.bar.value).toBe('=F4*2');
+    return key(m.bar, 'ArrowUp').defaultPrevented;
   };
   m.editor.selectReference('G3');
-  expect([pick(), ...caret(m.bar)]).toEqual([true, 3, 3]);
+  expect([pick(), m.bar.value, ...caret(m.bar)]).toEqual([true, '=F3*2', 3, 3]);
+  expect(m.editor.commitEdit().ok).toBe(true);
   // The cell beside it has the same text, so the field keeps the caret.
   m.editor.select({ row: 2, col: 7 });
   m.bar.focus();

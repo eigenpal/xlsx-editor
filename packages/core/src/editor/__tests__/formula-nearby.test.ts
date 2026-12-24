@@ -199,6 +199,18 @@ for (const where of ['cell', 'bar'] as const)
       offer.click();
       expect(draft(m)).toBe('=B3');
     });
+    test('announces the cell count with the proposed range', async () => {
+      const m = await begin('=COUNT(');
+      const take = show(m);
+      for (let i = 0; i < 3; i++) {
+        await new Promise<void>((done) => win(take).requestAnimationFrame(() => done()));
+      }
+      const status = take.closest('.xlsx-formula-menu')?.querySelector('[role="status"]');
+      for (const message of [status?.textContent, take.getAttribute('aria-label')]) {
+        expect(message).toContain('2 numbers above');
+        expect(message).toContain('B2:B3');
+      }
+    });
     test('only previews the cells until Tab, then offers one undo and keeps Enter for the commit', async () => {
       const m = await begin('=SU');
       const rev = revision(m);
@@ -226,6 +238,30 @@ for (const where of ['cell', 'bar'] as const)
       else m.editor.commitEdit('down');
       expect(revision(m)).toBe(rev + 1);
       expect(content(m, 'B4')).toBe('=SUM(B2:B3)');
+    });
+    for (const name of ['min', 'MAX', 'Count']) {
+      test(name + ' can take the same column without changing the function', async () => {
+        const start = '=' + name + '(';
+        const m = await begin(start);
+        const rev = revision(m);
+        expect(button(m)?.textContent).toContain('B2:B3');
+        expect(preview(m)).not.toBeNull();
+        const take = show(m);
+        if (where === 'bar') take.click();
+        else key(m.field, 'Tab');
+        expect(draft(m)).toBe(start + 'B2:B3)');
+        expect(preview(m)).toBeNull();
+        key(m.field, 'z', { ctrlKey: true });
+        expect([draft(m), revision(m)]).toEqual([start, rev]);
+      });
+    }
+    test('conditional counts, nested calls and later arguments need a manual choice', async () => {
+      for (const text of ['=COUNTIF(', '=COUNTA(', '=COUNT(B2,', '=MAX(2,', '=ABS(MIN(']) {
+        const m = await begin(text);
+        expect(button(m)).toBeNull();
+        expect(preview(m)).toBeNull();
+        expect(draft(m)).toBe(text);
+      }
     });
     test('a press keeps focus and does not write the file. F1 removes the proposal', async () => {
       const m = await begin('=average(');

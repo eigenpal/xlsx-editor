@@ -91,7 +91,6 @@ const MIN_COLUMNS_WIDTH = 520;
 const MIN_COLUMNS_HEIGHT = 92;
 // With room for at least three choices, let the list scroll before removing its description.
 const MIN_STACK_HEIGHT = 206;
-
 /** The attributes of the text area that change its place without a scroll or a new size. */
 const PLACE_ATTRIBUTES = ['style', 'class', 'hidden', 'data-offscreen'];
 
@@ -150,6 +149,8 @@ export class FormulaMenu {
   #list: HTMLElement | null = null;
   #signature: HTMLElement | null = null;
   #signatureKey = '';
+  /** The user asked for the words of this hint even on a short grid. */
+  #expandedHint = false;
   /** The card of an offer, and what it shows. */
   #card: { readonly element: HTMLElement; readonly key: string; offer: FormulaOffer } | null = null;
   /** What the status tells: `#argument`, or a change of the help. */
@@ -314,7 +315,9 @@ export class FormulaMenu {
     const words = this.#help.given?.words;
     if (!open || !words || this.#away) return false;
     if (repeat) return true;
-    this.#help.hidden = !this.#help.hidden;
+    const brief = open.panel.getAttribute('data-short') === 'signature';
+    this.#help.hidden = !brief && !this.#help.hidden;
+    this.#expandedHint = !!this.#signature && !this.#help.hidden;
     this.#again();
     this.#announced = this.#help.hidden ? words.hidden : `${words.shown} ${this.#argument}`.trim();
     this.#soon(open);
@@ -718,6 +721,7 @@ export class FormulaMenu {
     this.#signature?.remove();
     this.#signature = null;
     this.#signatureKey = '';
+    this.#expandedHint = false;
     open.status.removeAttribute('aria-label');
     this.#describe(open, false);
   }
@@ -798,6 +802,7 @@ export class FormulaMenu {
     const list = this.#list;
     const scrollTop = list?.scrollTop ?? 0;
     panel.removeAttribute('data-short');
+    this.#help.showToggle(false);
     panel.removeAttribute('data-columns');
     const { style } = panel;
     // Measure at the origin with no height limit. A host zoom scales the lengths of the popup,
@@ -844,9 +849,27 @@ export class FormulaMenu {
         side: this.#side,
       });
     let at = placed();
-    // Hide fixed examples first. Keep the count when the help offers actual cells.
-    for (const short of ['example', 'all']) {
-      if (!this.#help.tall || own.height <= at.maxHeight) break;
+    // Keep a wide argument hint in the bottom quarter of the visible grid when possible.
+    // Leave space below the input for cell picks. An explicit request for help takes priority.
+    const wideHint =
+      grid &&
+      this.#signature &&
+      this.#help.tall &&
+      !clear &&
+      !this.#preview &&
+      own.width * 2 > area.right - area.left &&
+      at.top >= anchor.bottom &&
+      area.bottom <= grid.bottom &&
+      grid.top < area.bottom;
+    const limit =
+      wideHint && !this.#expandedHint
+        ? Math.min((area.bottom - Math.max(grid.top, area.top)) / 4, at.maxHeight / 2)
+        : undefined;
+    // Omit the example, then the description. Only a wide hint can lose the argument note.
+    for (const short of ['example', 'all', 'signature']) {
+      if (short === 'signature' && limit === undefined) break;
+      const roomForHelp = limit ?? at.maxHeight;
+      if (!this.#help.tall || own.height <= roomForHelp) break;
       if (short === 'all' && this.#list && at.maxHeight >= MIN_STACK_HEIGHT * scale.y) break;
       // A list below the bar can use the width of the window without covering the field.
       // Keep the description and scroll the choices separately. The sheet tabs stay clear.
@@ -863,10 +886,16 @@ export class FormulaMenu {
         style.maxHeight = `${at.maxHeight / scale.y}px`;
         panel.removeAttribute('data-short');
         if (!this.#help.examplesFit) panel.setAttribute('data-short', 'example');
-      } else panel.setAttribute('data-short', short);
+      } else {
+        panel.setAttribute('data-short', short);
+        if (short === 'signature') this.#help.showToggle(true);
+      }
       own = panel.getBoundingClientRect();
       at = placed();
     }
+    // Place the hint just above the sheet tabs. A picked range keeps its own placement.
+    if (wideHint && at.top >= anchor.bottom && own.height <= at.maxHeight)
+      at = { ...at, top: area.bottom - MARGIN - own.height };
     if (low && grid && (at.top < anchor.top || at.top + own.height > anchor.bottom)) {
       at = stripPlace(open.grid, grid, windowArea, own) ?? at;
     }

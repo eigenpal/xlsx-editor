@@ -54,7 +54,11 @@ export const REPEAT_BODIES: Readonly<Record<string, Body>> = {
     r.pointer('pointerup', 'C4');
     const picked = r.bar().value;
     const { taken } = await r.key('Escape');
-    return { ...r.seen(), picked, taken, writes: cost().writes };
+    const restored = r.seen();
+    const help = r.help();
+    await r.key('Escape');
+    const canceled = restored.editing && !r.seen().editing;
+    return { ...restored, picked, taken, help, canceled, writes: cost().writes };
   },
   async 'repeat.visit'(r) {
     await r.typed('D2', '=SUM(');

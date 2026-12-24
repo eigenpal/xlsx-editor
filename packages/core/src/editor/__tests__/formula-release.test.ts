@@ -60,6 +60,32 @@ for (const where of ['cell', 'bar'] as const)
         expect(content(m, 'D1')).toBe('=SUM(B2,C2:C6)');
       });
 
+      test('after a refused call, Escape retracts the range and the next press cancels', async () => {
+        const m = await open(where, '=SUM(', { typing });
+        const before = revision(m);
+        expect(m.editor.commitEdit('down').ok).toBe(false);
+        expect(m.editor.snapshot().refusal?.code).toBe('unreadable-formula');
+        press(m, 'C2');
+        drag(m, 'C6');
+        release(m, 'C6');
+        expect(draft(m)).toBe('=SUM(C2:C6');
+        key(m.field, 'Escape');
+        expect(draft(m)).toBe('=SUM(');
+        key(m.field, 'Escape', { repeat: true });
+        expect(m.editor.snapshot().editing).toBe(true);
+        const cancel = key(m.field, 'Escape');
+        if (where === 'bar') {
+          // The adapter cancels when the draft does not take the key.
+          expect(cancel.defaultPrevented).toBe(false);
+          m.editor.cancelEdit();
+        }
+        expect([m.editor.snapshot().editing, content(m, 'D1'), revision(m)]).toEqual([
+          false,
+          '',
+          before,
+        ]);
+      });
+
       test('the user can pick again after Escape', async () => {
         const m = await open(where, '=SUM(', { typing });
         press(m, 'C2');

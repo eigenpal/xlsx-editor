@@ -46,19 +46,20 @@
 //   refused, so no client batch can reach it. Its commit lists no op, and it adds no stale flag
 //   and no chain drop. It commits at most one write: revision 0, then 1.
 // - The history is bounded by entries (`HISTORY_LIMIT`) and by the charged bytes of both stacks
-//   together (`historyByteLimit`; change `workbook-action-performance`, task 4.3). Each entry
-//   keeps the charge of what its inverse ops hold and the package after it does not share
-//   (`history-charge.ts`). A new entry, and an entry that undo or redo moves to the other
-//   stack, gets its charge again, because its inverse ops are new. An entry is never kept in
-//   part. An entry whose own charge passes the limit, on either stack and after later moves, is
-//   refused with `history-limit` before anything changes. The charge keeps room for the stale
-//   flag that a later edit can set in the workbook part that the entry holds (`staleRoom`). When the limits are passed, the oldest
-//   undo entries go first, then the farthest redo entries. Normally the entry that just moved
-//   stays, so each entry that commits can be undone and redone. Two exceptions drop a kept
-//   entry. The entry that created the shared string table is charged for the items that later
-//   edits append, and goes as the oldest when that passes the limit. The limit never refuses an
-//   undo or a redo: a moved entry that holds more than its charge at commit and no longer fits
-//   is dropped, with the entries beyond it on the stack that it would join.
+//   together (`historyByteLimit`; change `workbook-action-performance`, task 4.3). Each entry keeps
+//   the charge of what its inverse ops hold and the package after it does not share
+//   (`history-charge.ts`). A new entry, and an entry that undo or redo moves to the other stack,
+//   gets its charge again, because its inverse ops are new; an immediate undo or redo reuses an
+//   exact charge (`KnownCharge`). An entry is never kept in part. An entry whose own charge passes
+//   the limit, on either stack and after later moves, is refused with `history-limit` before
+//   anything changes. The charge keeps room for the stale flag that a later edit can set in the
+//   workbook part that the entry holds (`staleRoom`). When the limits are passed, the oldest undo
+//   entries go first, then the farthest redo entries. Normally the entry that just moved stays, so
+//   each entry that commits can be undone and redone. Two exceptions drop a kept entry. The entry
+//   that created the shared string table is charged for the items that later edits append, and goes
+//   as the oldest when that passes the limit. The limit never refuses an undo or a redo: a moved
+//   entry that holds more than its charge at commit and no longer fits is dropped, with the entries
+//   beyond it on the stack that it would join.
 // The store holds no session state in the tree: history lives here, and so do the part names of
 // the package that the store opened. A sheet whose part is not among them is a sheet that an add
 // op of the session made, which the sheet ops can rename and delete in a workbook whose content
@@ -73,6 +74,7 @@ import { applyOps, type HistoryOp, type OpRejection, type WorkbookOp } from './o
 import { inverseCharge, holdsSharedStrings, sharedStringsGrowth } from './history-charge.ts';
 import {
   defaultHistoryByteLimit,
+  KnownCharge,
   movedCharge,
   noteHistory,
   type HistoryCharge,
@@ -478,6 +480,7 @@ export class WorkbookDocumentStore {
    * (`#reserveSharedStrings`).
    */
   #tableRedo = new WeakMap<HistoryEntry, number>();
+  readonly #known = new KnownCharge();
   #listeners = new Set<(change: StoreChange) => void>();
   #axisEdits = 0;
   #sheetEdits = new Map<string, number>();
@@ -502,6 +505,7 @@ export class WorkbookDocumentStore {
     this.#undo = [];
     this.#redo = [];
     this.#historyBytes = 0;
+    this.#known.clear();
     if (typeof __XLSX_SHIPPING__ === 'undefined') noteHistory(this, 0, 0, 0);
   }
 
@@ -840,6 +844,7 @@ export class WorkbookDocumentStore {
       if (holdsSharedStrings(r.inverse, r.pkg)) this.#tableRedo.set(entry, largestRedo(charge));
       this.#historyBytes += entry.charge;
       this.#fitHistory(entry, dropped);
+      this.#known.keep(r.pkg, entry.id, charge);
     } else {
       // Older inverse ops do not apply on top of a change that has no inverse in the history.
       this.#clearHistory();
@@ -905,18 +910,19 @@ export class WorkbookDocumentStore {
       return r;
     }
     // The moved entry holds new inverse ops: it gets its charge again. Its charge is the later
-    // weight that the entry was admitted with. The limit never refuses a step: an entry that
-    // holds more than that estimate and no longer fits is dropped, with the entries beyond it on
-    // the stack that it would join, which no longer apply without it.
-    // It keeps its identity (`historyDepth`) and its frozen selections, and copies none:
-    // `selectionAfter` names the step on both stacks (`historySteps`).
+    // weight that the entry was admitted with. The limit never refuses a step: an entry that holds
+    // more than that and no longer fits is dropped, with the entries beyond it on the stack that it
+    // would join, which no longer apply without it. It keeps its identity (`historyDepth`) and its
+    // frozen selections, and copies none: `selectionAfter` names the step on both stacks
+    // (`historySteps`).
     const { inverse, charge: held, ...meta } = entry;
-    // The moved entry holds its undo charge. Its other charges matter only for the redo of the
-    // entry that created the shared string table (`#tableRedo`): only then the charge reads the
-    // redo walk too.
+    const step = { inverse: r.inverse, after: r.pkg, meta };
+    const known = this.#known.moved(this.#pkg, entry.id, step);
+    // A new charge reads the undo walk only: what the moved entry holds. The redo of the entry that
+    // created the shared string table reads the redo walk too, for `#tableRedo`.
     const table = origin === 'redo' && holdsSharedStrings(r.inverse, r.pkg);
-    const full = table ? movedCharge(inverseCharge(r.inverse, r.pkg, meta)) : undefined;
-    const charge = full ?? movedCharge(inverseCharge(r.inverse, r.pkg, meta, true));
+    const full = known ?? (table ? inverseCharge(r.inverse, r.pkg, meta) : undefined);
+    const charge = movedCharge(full ?? inverseCharge(r.inverse, r.pkg, meta, true));
     from.pop();
     this.#historyBytes -= held;
     if (charge.undo > this.#historyByteLimit) {
@@ -926,11 +932,12 @@ export class WorkbookDocumentStore {
       this.#fitHistory(undefined, dropped);
     } else {
       const moved: HistoryEntry = { inverse: r.inverse, charge: charge.undo, ...meta };
-      if (full) this.#tableRedo.set(moved, largestRedo(full));
+      if (table) this.#tableRedo.set(moved, largestRedo(full!));
       to.push(moved);
       this.#historyBytes += moved.charge;
       this.#fitHistory(moved);
     }
+    this.#known.keep(r.pkg, entry.id, full);
     // A step that leaves every part as it was moves the entry and publishes nothing: no
     // revision, so a host's unsaved check stays true to the content. The store keeps the new
     // package, equal in content, so the moved entry's inverse applies to the nodes it names.

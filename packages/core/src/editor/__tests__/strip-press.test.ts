@@ -201,13 +201,44 @@ describe('a message covers the cell of the first press', () => {
     expect(m.state()).toEqual({ editing: true, selectionRef: 'B1' });
   });
 
+  test('a tap picks a reference after a press on a message, even if the message covers the tap', async () => {
+    const m = await mount();
+    const touch = { pointerType: 'touch' };
+    m.input.value = '=SUM(';
+    expect(m.click(m.message, 1)).toBe(true);
+    m.send('pointerdown', m.stage, 0, touch);
+    m.send('pointerup', m.stage, 0, touch);
+    expect(m.send('mousedown', m.message, 1)).toBe(false);
+    expect(m.input.value).toBe('=SUM(B1');
+    expect(m.state()).toEqual({ editing: true, selectionRef: 'B3' });
+    expect(m.click(m.message, 1)).toBe(true);
+  });
+
   test('a refused commit keeps its draft and the focus', async () => {
+    const m = await mount();
+    // No reference can go after the number, so the press asks for a commit.
+    m.input.value = '=ROUND(101';
+    m.click(m.stage, 1);
+    expect(m.editor.snapshot().refusal?.code).toBe('unreadable-formula');
+    expect(m.click(m.message, 2)).toBe(false);
+    expect(m.state()).toEqual({ editing: true, selectionRef: 'B3' });
+    expect(m.input.value).toBe('=ROUND(101');
+  });
+
+  test('a formula that takes the first press keeps its reference and the focus', async () => {
     const m = await mount();
     m.input.value = '=SUM(';
     m.click(m.stage, 1);
-    expect(m.click(m.message, 2)).toBe(false);
+    expect([m.input.value, m.editor.snapshot().refusal]).toEqual(['=SUM(B1', null]);
+    for (const detail of [2, 3]) expect(m.click(m.message, detail)).toBe(false);
     expect(m.state()).toEqual({ editing: true, selectionRef: 'B3' });
-    expect(m.input.value).toBe('=SUM(');
+    expect([m.input.value, m.input.selectionStart, m.input.selectionEnd]).toEqual([
+      '=SUM(B1',
+      7,
+      7,
+    ]);
+    // A new series on the message selects its text.
+    expect(m.click(m.message, 1)).toBe(true);
   });
 
   test('in view mode, the double-click refuses the edit', async () => {

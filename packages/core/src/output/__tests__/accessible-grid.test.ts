@@ -12,7 +12,7 @@ import {
   type TextMeasurer,
 } from '../../layout/index.ts';
 import { substituteMeasurer } from '../../layout/__tests__/test-fonts.ts';
-import { accessibleLabels } from '../../editor/editor-model.ts';
+import { accessibleLabels } from '../../editor/surface-render.ts';
 import { englishText } from '../../editor/english.ts';
 import { accessibleGrid } from '../index.ts';
 

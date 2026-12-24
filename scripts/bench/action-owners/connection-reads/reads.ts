@@ -100,6 +100,7 @@ function begin(target: EditTarget, stage: HTMLElement) {
     publishDraft: unexpected,
     schedule: () => {},
     render: () => {},
+    showSheet: unexpected,
     reveal: () => {},
     moveFrom: unexpected,
     restore: unexpected,

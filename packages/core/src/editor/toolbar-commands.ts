@@ -26,6 +26,7 @@ import type { ActiveCellFormat, EditorSnapshot } from './editor-model.ts';
 import type { SavedWorkbook } from './editor-instance.ts';
 import type { XlsxEditorInstance } from './xlsx-editor.ts';
 import { editingOf } from './cell-editing.ts';
+import { runFormulaStep } from './formula-binding.ts';
 import { sharedSaveOf } from './editor-save.ts';
 import { numberFormatCodeProblem } from './number-format-code.ts';
 import { MENU_ONLY_SLOTS, menuSlotState, runMenuSlot } from './menu-commands.ts';
@@ -509,6 +510,17 @@ export function toolbarCommandState(
   // method until it ends (`CellEditing.commitAndMove`).
   if (snapshot.editing && snapshot.composing)
     return disabled(id, { key: 'disabledReason.composing' }, value);
+  // A recorded formula step stays inside the open edit. The two fields use the same rule.
+  if (snapshot.formulaHistory) {
+    if (id === 'history.undo')
+      return snapshot.formulaHistory.canUndo
+        ? enabled(id)
+        : disabled(id, { key: 'disabledReason.nothingToUndo' });
+    if (id === 'history.redo')
+      return snapshot.formulaHistory.canRedo
+        ? enabled(id)
+        : disabled(id, { key: 'disabledReason.nothingToRedo' });
+  }
   // Undo of an open edit with changed text cancels the edit (`CellEditing.undo`), so undo is
   // available; with no changed text it closes the edit and steps the history. Redo is refused
   // with a changed edit (`edit-pending`): its commit would clear the redo steps.
@@ -879,9 +891,9 @@ function runSlot(
   }
   switch (id) {
     case 'history.undo':
-      return editor.undo();
+      return runFormulaStep(editor, 'undo') ?? editor.undo();
     case 'history.redo':
-      return editor.redo();
+      return runFormulaStep(editor, 'redo') ?? editor.redo();
     case 'font.bold':
       return editor.toggleFormat('bold');
     case 'font.italic':

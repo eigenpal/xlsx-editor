@@ -160,7 +160,7 @@ const isNameStart = (c: number): boolean => isLetter(c) || c === 95 || c === 92 
 const isSpace = (c: number): boolean => c === 32 || c === 9 || c === 10 || c === 13;
 
 /** The end of a word that starts at `i`. */
-function wordEnd(s: string, i: number): number {
+export function wordEnd(s: string, i: number): number {
   let j = i;
   while (j < s.length && isWordChar(s.charCodeAt(j))) j += 1;
   return j;

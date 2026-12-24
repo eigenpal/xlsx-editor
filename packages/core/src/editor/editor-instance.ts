@@ -113,7 +113,14 @@ export interface XlsxEditorInstance {
   /**
    * Show a sheet by its position in `snapshot().sheets`. Hidden sheets and chartsheets refuse. An
    * open cell edit is committed first. While an input method composes, it is refused with
-   * `composing`.
+   * `composing`. A formula that waits for a reference, has the caret or the selection on one, or has
+   * one name or number selected, is not committed: the other sheet shows and the edit stays open, so
+   * a press there writes the reference. `snapshot().editSheet` is then the sheet of the edit. Such
+   * a formula keeps its sheet when no formula bar is mounted, when the name of the other sheet is not
+   * unique, when the last pick or the selection is one end of a range, or when the selection is other
+   * text inside one constant or name. After a pick, in an empty argument, or with such a selection in
+   * a complete formula, the refusal is `edit-pending`. Any other incomplete formula, such as `=SUM(`,
+   * gives the refusal of its commit, such as `unreadable-formula`.
    */
   setActiveSheet(index: number): boolean;
   /** Zoom the shown sheet; 1 is 100%. Clamped to 10% to 400%. Nothing while an open runs. */
@@ -152,7 +159,10 @@ export interface XlsxEditorInstance {
    * is committed first; when the store refuses that commit, the selection stays.
    */
   selectAll(): void;
-  /** Give the keyboard to the grid. */
+  /**
+   * Give the keyboard to the grid, or to the field of an open cell edit. A formula bar field that has
+   * it in an open edit keeps it, with its text selection.
+   */
   focus(): void;
   /**
    * Forget the refusal that the snapshot shows: chrome ended the command that it explains, for
@@ -211,6 +221,9 @@ export interface XlsxEditorInstance {
    * formula bar. While an input method composes, it is refused with `composing`. When an open
    * edit commits, the grid takes the keyboard, with or without `move`.
    *
+   * When the edit is on another sheet than the shown one (`snapshot().editSheet`), the editor
+   * shows the sheet of the edit first, and the edit stays there when the commit is refused.
+   *
    * With `move`, the active cell then moves one cell, as Enter (`down`), Shift+Enter (`up`),
    * Tab (`right`), and Shift+Tab (`left`) move it in the cell editor: inside a multi-cell
    * selection, it moves in the selection and the selection stays. With `move` and no open
@@ -220,7 +233,10 @@ export interface XlsxEditorInstance {
    * and no workbook ready, it is refused with `loading` or `not-editable`.
    */
   commitEdit(move?: EditMove): EditResult;
-  /** Close the cell editor and keep the cell as it was. The grid takes the keyboard. */
+  /**
+   * Close the cell editor and keep the cell as it was. The grid takes the keyboard. The sheet of
+   * the edit shows again, with its selection.
+   */
   cancelEdit(): void;
   /**
    * Make `text` the text of the open cell edit, as the formula bar does while the user types in
@@ -401,8 +417,9 @@ export interface XlsxEditorInstance {
    * character such as a tab or a line break, a character that XML cannot hold, an `ST_Xstring`
    * escape sequence such as `_x0041_`, or an apostrophe at the start or the end) or
    * `sheet-name-taken` (another sheet has it, compared without case after NFC). An open cell
-   * edit commits first. One undo step. When a formula or a defined name already names the new
-   * name, the saved workbook asks for a full calculation on load, as after a value edit. An
+   * edit commits first, and a formula that waits for a reference refuses the add with
+   * `edit-pending`, as for `setActiveSheet`. One undo step. When a formula or a defined name
+   * already names the new name, the saved workbook asks for a full calculation on load, as after a value edit. An
    * add, a rename, or a move asks for it too when a formula or a defined name calls a function
    * that reads sheet names or positions: `INDIRECT`, `CELL`, `INFO`, `SHEET`, `SHEETS`, or
    * `FORMULATEXT` (stored as `_xlfn.SHEET`, `_xlfn.SHEETS`, and `_xlfn.FORMULATEXT`), or a
@@ -679,7 +696,8 @@ export interface XlsxEditorInstance {
    * The workbook as bytes of the opened package's kind (`snapshot().workbookKind`: a workbook or a
    * template, macro-enabled when `snapshot().macroEnabled` is true), with every edit, or `null`
    * when none is open. An open cell editor is committed first; when the store refuses that commit,
-   * `save` returns `null` and the snapshot holds the refusal. While an input method composes, it is
+   * `save` returns `null` and the snapshot holds the refusal. While a formula takes cells of another
+   * sheet, it is refused with `edit-pending`. While an input method composes, it is
    * refused with `composing`. A workbook that cannot serialize, or a pivot cache flag of the save
    * copy that cannot be written and checked, is refused with `save-failed`, and no bytes are
    * returned.

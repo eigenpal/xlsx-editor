@@ -12,8 +12,10 @@ import {
   refusalText,
 } from '../index.ts';
 import { displayName } from '../cell-input.ts';
-import { STRUCTURE_SUBJECT_KINDS } from '../../store/index.ts';
-import { storeOf } from '../../store/__tests__/structure-helpers.ts';
+import { withFormulaCorrection } from '../formula-correction.ts';
+import { STRUCTURE_SUBJECT_KINDS, workbookIndex } from '../../store/index.ts';
+import { PREDEFINED_FUNCTIONS } from '../../store/formula/predefined-functions.generated.ts';
+import { open, storeOf } from '../../store/__tests__/structure-helpers.ts';
 
 /**
  * The English catalog, with parameters filled in. A placeholder without a parameter stays as
@@ -25,7 +27,178 @@ function english(key: string, params?: Readonly<Record<string, string | number>>
   return String(node).replace(/\{(\w+)\}/g, (all, k: string) => String(params?.[k] ?? all));
 }
 
+/** The workbook of a refused draft: names, one of them hidden, and a sheet with a semicolon. */
+const pkg = open({
+  sheets: [
+    { name: 'Pay', rows: '' },
+    { name: 'A;B', rows: '' },
+  ],
+  definedNames:
+    '<definedName name="Rate">Pay!$B$2</definedName>' +
+    '<definedName name="Maxx" hidden="1">Pay!$B$3</definedName>',
+});
+const target = { pkg, index: workbookIndex(pkg)!, sheet: 0 };
+
 describe('refusalText', () => {
+  test('a refused edit and a refused save name the missing delimiter without echoing the draft', () => {
+    const refusal = { code: 'unreadable-formula' } as const;
+    for (const [draft, advice] of [
+      ['=SUM(A1:A5', 'closing parenthesis'],
+      ['=IF(B2=")",1,2', 'closing parenthesis'],
+      ['="A ""quoted"" item', 'closing double quote'],
+      ['=IF(D15>1,"yes)', 'closing double quote'],
+      ['=SUMIF(C5:C24,"Kitchen,D5:D24)', 'closing double quote'],
+      ['=SUM("text', 'closing double quote'],
+      ['=SUM((C3', 'closing parentheses'],
+      ['=ROUND(SUM((F5:F9', 'each missing closing parenthesis'],
+      ['=SUM(A2))', 'extra closing parenthesis'],
+      ['=C3)', 'extra closing parenthesis'],
+      ['=IF(A1=")",4,3))+1', 'extra closing parenthesis'],
+    ] as const) {
+      const result = withFormulaCorrection(refusal, { draft, target });
+      const message = refusalText(result, english);
+      expect(message).toContain(advice);
+      expect(message).not.toContain(draft.slice(1));
+      const save = refusalText({ ...result, command: 'save' }, english);
+      expect(save).toContain('The workbook was not saved.');
+      expect(save).toContain(advice);
+      expect(save).not.toContain(draft.slice(1));
+    }
+  });
+
+  test('ambiguous syntax, other commands and large entries keep the original refusal', () => {
+    const refusal = { code: 'unreadable-formula' } as const;
+    for (const draft of [
+      null,
+      'SUM(',
+      '=C3))',
+      '=SUM(A2))+"',
+      '=SUM(({1,2',
+      '={SUM(1',
+      '=SUM({1,2)',
+      '=SUM(A2)}',
+      '=SUM(A1))+(',
+      '=SUM(A1)',
+      '={1,2',
+      '=SUM(' + '1'.repeat(8192),
+    ]) {
+      expect(withFormulaCorrection(refusal, { draft, target })).toBe(refusal);
+    }
+    const other = { code: 'locked' } as const;
+    expect(withFormulaCorrection(other, { draft: '=SUM(', target })).toBe(other);
+    expect(
+      refusalText({ ...refusal, command: 'paste', formulaCorrection: 'close-string' }, english)
+    ).toBe(refusalText({ ...refusal, command: 'paste' }, english));
+  });
+
+  test('a function name with one letter typed twice gets the one name that fits', () => {
+    const advise = (draft: string, subject: string) =>
+      withFormulaCorrection({ code: 'unsupported-function', subject }, { draft, target });
+    for (const [draft, subject, name] of [
+      ['=SUMM(L11:L12)', 'SUMM', 'SUM'],
+      ['=summ(L11:L12)+SUMM(1)', 'summ', 'SUM'],
+      ['=ROUND(AVERRAGE(Rate,"SUMM(1)"),2)', 'AVERRAGE', 'AVERAGE'],
+    ] as const) {
+      const result = advise(draft, subject);
+      expect(result).toEqual({ code: 'unsupported-function', subject, suggestedFunction: name });
+      expect(refusalText(result, english)).toBe(
+        `The formula was not applied: the editor cannot write a call to ${subject}. Did you mean ${name}?`
+      );
+      expect(refusalText({ ...result, command: 'save' }, english)).toBe(
+        `The workbook was not saved: the editor cannot write a call to ${subject}. Did you mean ${name}?`
+      );
+      const paste = { code: 'unsupported-function', subject, command: 'paste' } as const;
+      expect(refusalText({ ...result, command: 'paste' }, english)).toBe(
+        refusalText(paste, english)
+      );
+    }
+    // Each name of the catalog with any one letter typed twice gives that name alone.
+    for (const name of PREDEFINED_FUNCTIONS)
+      for (let i = 0; i < name.length; i += 1) {
+        const typed = name.slice(0, i + 1) + name.slice(i);
+        // `DDB` and `PPMT` are functions too, and the workbook holds a name `Maxx`.
+        if (!/[A-Z]/.test(name[i]!) || PREDEFINED_FUNCTIONS.has(typed) || typed === 'MAXX')
+          continue;
+        expect([typed, advise(`=${typed}(1)`, typed).suggestedFunction]).toEqual([typed, name]);
+      }
+  });
+
+  test('another function, an unclear name and an unsafe change get no suggestion', () => {
+    for (const [draft, subject] of [
+      // Functions that the catalog does not have, and names of other languages.
+      ...['IFS', 'DAYS', 'SORT', 'XOR', 'IFNA', 'LET', 'XLOOKUP', 'CONCAT', 'STDEV.P', 'COMBINA'],
+      ...['SUMME', 'SUMA', 'SOMME', 'WENN', '_xlfn.SUMM', 'SUMMM', 'SMU', 'FOO', '\u017Fumm'],
+      // A name that the workbook holds, in any case.
+      'MAXX',
+    ].map((name) => [`=${name}(1)`, name] as const)) {
+      const refusal = { code: 'unsupported-function', subject } as const;
+      expect(withFormulaCorrection(refusal, { draft, target })).toBe(refusal);
+    }
+    const refusal = { code: 'unsupported-function', subject: 'SUMM' } as const;
+    for (const draft of [
+      null,
+      'SUMM(1)',
+      '="SUMM(1)',
+      '=SUMM({1;2})',
+      '=SUMM([1]Pay!A1)',
+      "=SUMM('C:\\[Book.xlsx]Pay'!A1)",
+      '=SUMM(Gone!A1)',
+      '=SUMM(1)+FOO(1)',
+      '=SUMM(' + '1'.repeat(8192),
+    ])
+      expect(withFormulaCorrection(refusal, { draft, target })).toBe(refusal);
+    expect(withFormulaCorrection(refusal, { draft: '=SUMM(1)', target: null })).toBe(refusal);
+    const long = { code: 'unsupported-function', subject: 'A'.repeat(8000) } as const;
+    const draft = `=${long.subject}(1)`;
+    expect(withFormulaCorrection(long, { draft, target })).toBe(long);
+  });
+
+  test('a semicolon between arguments gets the comma, and no other semicolon does', () => {
+    const refusal = { code: 'unreadable-formula' } as const;
+    for (const draft of [
+      '=SUM(L11;L12)',
+      '=sum(L11; L12 ;Rate)',
+      '=IF(L11>1.5;"a;b";ROUND(L12;2))',
+      "=SUM('A;B'!A1;L12)",
+      '=SUM((L11);L12)',
+    ]) {
+      const result = withFormulaCorrection(refusal, { draft, target });
+      expect([draft, result.formulaCorrection]).toEqual([draft, 'comma-separator']);
+      expect(refusalText(result, english)).toBe(
+        'The formula was not applied: it has a semicolon between arguments. Use a comma, such as SUM(A1,B1).'
+      );
+      expect(refusalText({ ...result, command: 'save' }, english)).toBe(
+        'The workbook was not saved: the formula has a semicolon between arguments. Use a comma, such as SUM(A1,B1).'
+      );
+    }
+    for (const draft of [
+      '=L11;L12',
+      '=(L11;L12)',
+      '=SUM((L11;L12))',
+      // The comma can be a decimal mark.
+      '=SUM(1,5;2)',
+      '=SUM(L11,L12;L13)',
+      '=SUM({1;2};L12)',
+      '=SUM([1]Pay!A1;L12)',
+      '=SUM(Gone!A1;L12)',
+      '=SUMM(L11;L12)',
+      '=SUMME(L11;L12)',
+      '=SUM(L11;L12',
+      '=SUM(L11;L12+)',
+    ])
+      expect(withFormulaCorrection(refusal, { draft, target })).toBe(refusal);
+    // The `?` is the error to correct first.
+    for (const [draft, position] of [
+      ['=SUM(L11;L12)?', 14],
+      ['=SUM("a;b"?L12)', 11],
+    ] as const)
+      expect(withFormulaCorrection(refusal, { draft, target })).toEqual({
+        ...refusal,
+        formulaCharacter: { position, character: '?' },
+      });
+    expect(withFormulaCorrection(refusal, { draft: '=SUM(1;2)', target: null })).toBe(refusal);
+  });
+
   test('each refusal is one whole message: a save, a locked command, and a load', () => {
     const texts = [
       refusalText({ code: 'not-editable', command: 'save' }, english),
@@ -33,6 +206,8 @@ describe('refusalText', () => {
       refusalText({ code: 'composing', command: 'save' }, english),
       refusalText({ code: 'unsupported-function', subject: 'IFNA', command: 'save' }, english),
       refusalText({ code: 'nothing-to-undo', command: 'save' }, english),
+      refusalText({ code: 'edit-pending', command: 'save' }, english),
+      refusalText({ code: 'edit-pending' }, english),
       refusalText({ code: 'loading' }, english),
       // `detail` is for logs: it never changes the text.
       refusalText({ code: 'not-editable', detail: 'loading' }, english),
@@ -50,6 +225,8 @@ describe('refusalText', () => {
       'The workbook was not saved: finish the text that the input method composes first.',
       'The workbook was not saved: the formula of the cell edit calls IFNA, which the editor cannot write. Use a predefined function.',
       'The workbook was not saved: the open cell edit cannot be stored.',
+      'The workbook was not saved: a cell edit is still open. Press Enter to finish it or Escape to cancel it, then save again.',
+      'The command was not applied: a cell edit is still open. Press Enter to finish it or Escape to cancel it, then try again.',
       'The command was not applied: a workbook is loading.',
       'The edit was not applied: no workbook is open for editing.',
       'The edit was not applied: the sheet is protected, and the cell is locked.',
@@ -249,8 +426,18 @@ describe('refusalText', () => {
       'r1c1-formula',
       'unsupported-function',
       'unknown-formula-reference',
+      'unfinished-name',
     ])
       expect(refused[code]!.startsWith('The formula was not applied: ')).toBe(true);
+  });
+
+  test('a refused press on a formula says where a reference can go, for each place of the caret', () => {
+    const text = refusalText({ code: 'formula-reference' }, english);
+    expect(text).toBe(
+      'The formula was not changed: this press cannot add a reference here. Put the caret where a value is missing, such as after a comma or an operator. Then press a cell with no modifier key.'
+    );
+    // After a name or a number, a press on a cell replaces nothing.
+    expect(text).not.toContain('replace');
   });
 
   test('each cut code has a whole-sentence cut message, and any other cut code a generic one', () => {

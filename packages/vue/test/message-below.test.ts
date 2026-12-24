@@ -245,7 +245,7 @@ test('no message, refusal, or end of one changes the grid', async () => {
   // The strip keeps a place for the warning beside the refusal, and its live node has the full text.
   const warned = [...strip.querySelectorAll('[data-pinned]')];
   expect(warned.map((el) => el.querySelector('.xlsx-notice-full')!.textContent)).toEqual([
-    expect.stringContaining('A corner mark shows each one.'),
+    expect.stringContaining('A corner mark flags them. ƒx means no result.'),
   ]);
   expect(warned[0]!.getAttribute('role')).toBe('status');
   // The stale notice shows its short text now, so the button gives the full one.

@@ -83,6 +83,8 @@ import {
   type CheckBudget,
   type NumberLocale,
 } from '../cascade/index.ts';
+import { formulaSymbolAt } from '../store/formula/name-characters.ts';
+import { formulaScope } from '../store/formula/references.ts';
 import { protectionChecks } from '../store/store/sheet-protection.ts';
 import {
   editingOf,
@@ -815,8 +817,10 @@ export class WorkbookClipboard {
       // not with the code of typed input, whose text gives advice for typing. A call to a
       // function outside the predefined functions keeps its own code and names the function.
       const typed = value.type === 'formula' ? readFormulaInput(value.text) : null;
-      if (typed && !typed.ok) {
-        if (typed.problem === 'unsupported-function')
+      const symbol =
+        value.type === 'formula' && formulaSymbolAt(value.text, formulaScope(target.pkg)) >= 0;
+      if (typed && (symbol || !typed.ok)) {
+        if (!symbol && !typed.ok && typed.problem === 'unsupported-function')
           return edits.refuse({ code: 'unsupported-function', subject: typed.subject });
         const subject = `${snap.sheet}!${formatCellRef(from)}`;
         return edits.refuse({ code: 'paste-unreadable-formula', subject });

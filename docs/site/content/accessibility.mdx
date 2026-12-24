@@ -53,8 +53,9 @@ If a name looks like an error, as in `=AVERGE`, the list shows `AVERAGE` below "
 For three letters in the wrong order, try `=SMU`. The list offers `SUM` if no defined name or sheet matches `SMU`.
 This is only a suggestion, so no row is highlighted at first. Press Down and then Enter to choose it. If you press Enter first, the editor does not change the name.
 Press Escape to dismiss the list. For an unfinished function such as `=AVERAGE(`, Escape hides the argument hint. A second press cancels the edit.
-After a drag into an unfinished function on the same worksheet, Escape removes the new range.
-Press Escape again to cancel the edit.
+After you drag a range into an unfinished call on the same worksheet, Escape removes that range.
+It also hides the hint.
+Press Escape again to cancel the edit. This also works after the editor refuses the formula.
 An incomplete function name, such as `=su`, stays in the field when you leave the cell or save. With the list closed by Escape, the arrow keys keep the keyboard there too. So do Shift+Tab and Shift+Enter. The field is marked invalid. Its description and an announcement give the reason.
 
 For example, choose `SUM`, type `C2:C6)` and press Enter. Select the cell again to see `=SUM(C2:C6)` in the formula bar.
@@ -76,6 +77,11 @@ It never adds a range without your choice.
 You can also type the start of a worksheet or defined name. The list shows the scope of each name.
 If the list offers both a function and a sheet named `Index`, it shows the function first. Press Down to choose the sheet.
 Select a worksheet and type the cell address after the exclamation mark. The argument hint emphasizes the argument at the caret. If the field has no room, look below the grid for the one-line hint. A message there takes priority.
+
+In a narrow window, look for argument help near the bottom of the grid.
+When space permits, it moves there to keep nearby rows available for selection.
+A short window can show only the signature and the active argument.
+Press F1 or select **Show help** to see the explanation.
 
 The description of the highlighted function follows its name, and the hint announces what to write in the argument at the caret, for example "SUMIF: range. The cells to check against the condition." Press F1 to hide this help, and press F1 again to show it. The editor announces each change and keeps your choice until you close it.
 

@@ -55,6 +55,22 @@ export const REPEAT_KEYS: readonly Row[] = [
     { picked: '=B3*C1+B3', taken: true, text: TYPED, caret: [1, 3], editing: true, focus: 'bar' },
     { picked: '3', taken: true, text: '3', editing: false, focus: 'grid' }
   ),
+  // After the first Escape no hint can take the next one. The second cancels the entire edit.
+  ...both(
+    'release-help',
+    'repeat.release',
+    inField('keydown'),
+    {
+      picked: '=SUM(B2:C4',
+      taken: true,
+      draft: '=SUM(',
+      editing: true,
+      help: false,
+      canceled: true,
+      writes: 0,
+    },
+    { editing: false, help: false, canceled: false, writes: 0 }
+  ),
   ...both(
     'switch-e',
     'repeat.switch',

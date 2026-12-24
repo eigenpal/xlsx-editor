@@ -5,4 +5,4 @@
 '@xlsx-editor.dev/vue': patch
 ---
 
-Read what a function does, an example, and help for the current argument while you type a formula, and press F1 to hide or show it.
+Formula help shows examples and explains each argument while keeping nearby rows available in narrow windows.

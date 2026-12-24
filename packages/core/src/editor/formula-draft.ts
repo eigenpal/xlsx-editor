@@ -779,6 +779,8 @@ export class FormulaDraft {
       if (!this.#history.canRetract(field, this.#live)) return false;
       if (!completeParentheses(field.value.slice(1)) || !this.#stepHistory(field, 'undo'))
         return false;
+      // Undo can show the argument hint again. The next Escape must cancel the restored draft.
+      this.dismissHelp();
     }
     this.#escaped = true;
     take(e);
@@ -886,8 +888,6 @@ export class FormulaDraft {
     this.#edits.host.silence();
     this.#edits.succeeded();
   }
-
-  // ------------------------------------------------------------------ what shows
 
   // The focused field marks the stored formula without opening an edit.
   // With no focused field, FormulaInspection marks it.

@@ -169,10 +169,177 @@ The editor SHALL turn every cell edit into typed store ops, with one undo step f
 #### Scenario: The history keys in an open cell editor
 
 - **WHEN** a cell editor is open and the user presses Mod+Z, Mod+Shift+Z, or Mod+Y
-- **THEN** the key goes to the input's own undo or redo: the editor stays open, does not cancel the edit, and does not step the store history
+- **THEN** the key steps the active field's text history, including any steps for picked formula references
+- **AND** the editor stays open and the key does not step the store history
 - **AND** with no cell editor open, the same keys step the store history
 
-#### Scenario: Toolbar undo with an open cell edit
+#### Scenario: Undo and redo while picking a formula reference
+
+- **WHEN** the user types `=SUM(` in a cell or the formula bar and drags from C2 to C6
+- **THEN** the draft reads `=SUM(C2:C6` and the edit stays in its original cell
+- **AND** one Undo restores the text and selection before the drag
+- **AND** one Redo restores the final range
+- **AND** the toolbar and the field's history keys use the same order for picks and subsequent typing
+- **AND** new text ends the redo sequence
+- **AND** these steps do not write a cell or step the store history
+
+#### Scenario: Pick a formula reference with the arrow keys
+
+- **WHEN** the user types `=SUM(` in M18, in the cell or the formula bar, and presses the left arrow
+- **THEN** the draft reads `=SUM(L18`, the grid outlines L18, and the edit stays open in M18
+- **AND** the next arrow key moves the reference, and Shift with an arrow key moves the far corner of its range
+- **AND** F4 changes the markers of the reference, and the next arrow keys keep them
+- **AND** a key passes over hidden rows and columns, takes a merged range as one cell, and at an edge of the sheet keeps the draft
+- **AND** a run of arrow keys is one Undo step of the draft, which restores the text and the caret before its first key
+- **AND** the picked cell scrolls into view, and the argument hint does not cover it when there is another place
+
+#### Scenario: An arrow key that picks no reference
+
+- **WHEN** the formula needs no operand at the caret, such as after a typed reference or the last `)`
+- **THEN** the arrow key commits an edit that started by typing in the cell, and moves the caret in the formula bar, as with no formula
+- **AND** a typed reference stays as it is
+- **AND** an open suggestion list keeps the up and down arrows, and an input method keeps the keys that it composes
+- **AND** in an edit of a stored formula, the arrow keys move the caret until the user presses F2 or types an operator, a comma, or an opening parenthesis, and F2 switches between the caret and the cells
+- **AND** a place that a deletion or a paste left in a stored formula keeps the caret
+
+#### Scenario: See and hear what the arrow keys do
+
+- **WHEN** a formula is open in the cell or the formula bar, or a reference is selected in a stored formula that the formula bar shows
+- **THEN** the formula bar shows whether an arrow key picks a cell, moves in the text, or finishes the edit, and what it does after F2, with no change to the grid or the focus
+- **AND** the live region says the new use after F2, the reference of each pick once, and the reference that the draft has after an Undo, a Redo, or F4
+- **AND** it drops a reference that the draft does not have any more
+- **AND** with no open edit, neither the selection nor F2 opens one, and a cell that cannot be edited shows no such text
+
+#### Scenario: Correct a formula with the arrow keys
+
+- **WHEN** the user picks L12 for `=SUM(` in M12, and Enter refuses the draft `=SUM(L12`
+- **THEN** the up arrow moves the reference, Shift with an arrow key extends it, and typing goes on after it
+- **AND** Control or Command with an arrow key moves the live reference to the edge of the data, and Shift extends it to there
+- **AND** with a reference or one end of a range selected, F2 and an arrow key replace it, and the edit stays open in the same cell
+- **AND** when that key picks the cell that the reference already names, it changes no text, opens no edit, and adds no Undo step, and the next arrow key moves or extends the reference from there
+
+#### Scenario: Move the caret after a refused formula
+
+- **WHEN** the user types `=ROUND(G5)` in the cell or the formula bar, Enter refuses it because the digits are missing, and the user presses Left
+- **THEN** the caret moves before the `)`, no other commit runs, and the edit stays open with the same text and reason
+- **AND** the arrow keys keep that use until the text changes, except where they pick a cell or move a pick, and F2 keeps its use
+- **AND** after the user types `,2`, Enter or an arrow key in the cell commits `=ROUND(G5,2)`
+- **AND** the same applies to each commit that is refused for the text of the formula, also before a save, and not to a refusal for another reason
+
+#### Scenario: Extend a reference that the formula already has
+
+- **GIVEN** D28 holds `=SUM(D5:D14)`, and its edit is open in the cell or the formula bar with the caret at any place of `D5:D14`, or with that whole reference selected
+- **WHEN** the user presses D24 with Shift and then Enter
+- **THEN** D28 stores `=SUM(D5:D24)`, and the press is one Undo step of the draft
+- **AND** the first cell, its `$` markers and the sheet prefix stay as they are written, and the second end keeps its own markers, or takes those of a single cell, so `$D$5` becomes `$D$5:$D$24` and `D5:D14` with a press of D2 becomes `D5:D2`
+- **AND** the next press, drag or arrow key with Shift goes on from the first cell, and a merged cell adds no more columns or rows
+- **AND** with one end of the range selected, only that end moves
+- **AND** a press with no key replaces the whole reference
+- **AND** a reference to whole columns or rows, and Shift with another modifier key, keep the draft and report `formula-reference`
+
+#### Scenario: Add a reference to a list of arguments
+
+- **WHEN** the user types `=SUM(` in a cell or the formula bar, presses B2, and then presses B5 and C6 with the platform modifier (Control or Command)
+- **THEN** the draft reads `=SUM(B2,B5,C6`, and each press is one Undo step of the draft
+- **AND** a drag with the modifier changes only the argument that its press added, and Escape in the drag restores the text and the selection before the press
+- **AND** the text after the reference stays, and the separator is a comma in every number locale
+- **AND** a second press of a double-click on the same cell adds no second argument
+- **AND** with the caret before the `)` of `=SUM(Revenue)`, where the workbook defines `Revenue`, of `=SUM(B2,100)`, or of `=SUM(B2*2)`, a press of B5 with the modifier adds `,B5` there
+
+#### Scenario: Add a range after the closing parenthesis
+
+- **GIVEN** the open edit of a cell or the formula bar holds `=SUM(B1:B2)` with the caret after the `)`
+- **WHEN** the user drags from B4 to B6 with the platform modifier
+- **THEN** the draft reads `=SUM(B1:B2,B4:B6)`, the caret stays after the `)`, the edit stays open, and no cell changes
+- **AND** each more press with the modifier adds one argument before the `)`, one Undo removes it, one Redo puts it back, and Escape in the drag restores the text and the caret
+- **AND** this applies only when the whole formula is one call that takes a list of arguments, and its last argument is complete
+- **AND** in every other complete formula with a closing parenthesis, such as `=SUM(B2)*2`, `=ROUND(B2,0)`, `=(SUM(B2))` or `=SUM(B2,)`, and with selected text or the caret at another place outside the parentheses, the editor keeps the draft and reports `formula-reference`
+- **AND** a press with no key or with Shift after the last `)`, with no live pick, commits the formula and acts on the grid
+
+#### Scenario: Add a reference to a stored formula from the formula bar
+
+- **GIVEN** no cell edit is open, the active cell holds `=SUM(Revenue)`, `=SUM(B2)`, `=SUM(B2,100)` or `=SUM(B2*2)`, and the formula bar has the keyboard with the caret before the `)`
+- **WHEN** the user presses B5 with the platform modifier
+- **THEN** the edit of the active cell opens with `,B5` added there, the formula bar keeps the keyboard, and the active cell and the selection do not change
+- **AND** a drag, Undo, Redo and Escape in the drag act as in an edit that the user typed, no cell changes before the commit, and the commit is one undo step of the workbook
+- **AND** a press with no key, with Shift, with Alt or with another combination of keys, and each press on a heading or the corner of the sheet, opens no edit and acts on the grid
+- **AND** a press with the platform modifier opens no edit and acts on the grid where it cannot add an argument: after the last `)`, outside a call, in a call that takes no list of arguments, inside a number, a name or a string, in an empty argument, and after a name that the workbook does not define
+- **AND** the same applies when the formula bar does not have the keyboard or is read-only, and when the active cell is locked
+- **AND** a Control-click that opens the context menu opens no edit
+
+#### Scenario: A press that cannot add a reference to a formula
+
+- **WHEN** the user presses a cell with the platform modifier where the call takes no list of arguments, or with Alt or another combination of modifier keys, and a press with no key would write a reference there, the caret of the open edit is inside parentheses, or the draft is a complete formula with a closing parenthesis
+- **THEN** the editor keeps the draft, the caret, the active cell and the undo steps, and reports `formula-reference`
+- **AND** the same applies to the platform modifier after a name that the workbook does not define, inside a number, a name or a string, after a space, and in a group
+- **AND** the same applies to a press with a modifier key, Shift included, on a column heading, a row heading or the corner of the sheet: it adds no whole columns or rows
+- **AND** the message tells the user to put the caret where a value is missing, and does not say that a press replaces a reference
+- **AND** a press with no key there commits the formula and acts on the grid, and so does Shift with a press on a heading after the last `)`
+- **AND** a Control-click that opens the context menu writes no reference
+
+#### Scenario: A press with a modifier key after a refusal
+
+- **WHEN** the commit of a formula is refused, and the user presses a cell or a heading with a modifier key while the caret is inside parentheses or after the last `)` of a complete formula, and no operand is missing there
+- **THEN** the editor keeps the draft and the caret, gives the reason of the refused commit again, and does not try another commit
+- **AND** after a refusal that is not about the formula, such as `go-to-reference`, a press with a modifier key inside parentheses adds an argument or reports `formula-reference`, as with no refusal
+- **AND** after such a refusal, the first press after the last `)` adds nothing and reports `formula-reference`
+
+#### Scenario: The grid moves under a press that a formula takes
+
+- **GIVEN** a message that shows after a refused commit or a refused press, in a place where its room moves the grid
+- **WHEN** the user drags from B10 straight to C10 to fill a missing operand, which clears the message
+- **THEN** the draft holds `B10:C10`, the status strip keeps its height until the drag ends, and a small move inside the cell adds no row
+- **AND** a double-click or a double tap on B10 writes `B10` once, as one Undo step, with or without the platform modifier, also when another cell is at that place at the second press
+- **AND** a later press that the browser counts as a new one takes the cell that shows there
+- **AND** where the message of a refused press covers the pressed cell, a repeated press leaves the keyboard in the formula
+
+#### Scenario: A sheet tab while a formula waits for a reference
+
+- **WHEN** the user presses another sheet tab with a live pick or the caret in an empty formula argument
+- **THEN** the editor keeps the original sheet, field, text and selection and reports `edit-pending`
+- **AND** a double-click on the tab of the shown sheet starts no rename, and the add button adds no sheet, with the same report
+- **AND** the user can press Enter to commit a valid formula or Escape to cancel the edit
+
+#### Scenario: A function and a worksheet with the same name
+
+- **GIVEN** the workbook has a visible worksheet `Index`, and no table or defined name `Index`
+- **WHEN** the user types `=INDEX` in a cell or the formula bar and presses Tab or Enter
+- **THEN** the draft reads `=INDEX(`, the argument hint shows, one Undo restores `=INDEX`, and no cell changes
+- **AND** the worksheet is the next row of the list, and Down and then Tab or Enter write `=Index!`
+- **AND** after an apostrophe or before a `!`, only the worksheet is offered (ECMA-376 Part 1, 18.17.2.3), and a name with its `(` stays a call (18.17.2.4)
+- **AND** a complete defined name comes before both, and Tab or Enter commits it as typed
+
+#### Scenario: Leave a cell with an incomplete function name
+
+- **WHEN** the user types `=su` in a cell or the formula bar, the workbook has no name `su`, and the user then presses Shift+Tab or Shift+Enter, presses another cell or a sheet tab, or saves
+- **THEN** the editor stores nothing, keeps the draft, the caret, the active cell and the keyboard in the field, and reports `unfinished-name` with `su` as the subject
+- **AND** the Left and Right arrow keys do the same in a cell edit that started by typing, where they commit
+- **AND** the field is marked invalid, its description gives the reason, and the live region announces it; a refused save says that the workbook was not saved
+- **AND** the list of functions stays, Tab or Enter completes the highlighted name, and the next change of the text clears the reason
+- **AND** the same applies after Escape closes the list, after an Undo of the completion, after a move of the caret, and to `=SUM`, `=B2*rat`, `=SUM(B2,su` and `=su` before a space
+- **AND** Escape with the list closed cancels the edit, and the next save runs
+- **AND** when the surface closes, the cell keeps its stored content and the snapshot has the refusal
+
+#### Scenario: A name that the editor does not refuse as incomplete
+
+- **WHEN** the last typed name is a table or a defined name of the workbook (`x:definedName`, `CT_DefinedName`, ECMA-376 Part 1, 18.2.5), in any letter case, also a hidden name, a constant, a name of one sheet, or a name inside `mc:AlternateContent`
+- **THEN** the commit stores the formula as typed
+- **AND** so it does for a name that starts no offered function, a name that the stored formula already had, a name with more of the formula typed after it such as `=Rate*2`, and a pasted formula, because a name with no definition is valid formula text (Part 1, 18.17.2.5)
+- **AND** `enterValue` and the store never report `unfinished-name`
+
+#### Scenario: Leave a cell with a call that misses an argument
+
+- **WHEN** the user types `=ROUND(F20)` in a cell or the formula bar and commits the edit or saves, and ROUND needs `number-digits` too (ECMA-376 Part 1, 18.17.7.278)
+- **THEN** the editor stores nothing, keeps the draft, and reports `formula-syntax` with a message that names the argument and shows the call in the words of the argument hint, `digits` and `ROUND(number, digits)`
+- **AND** `missingArgument` in the refusal keeps the names of the standard, `number-digits` and `ROUND(x, number-digits)`, for the host
+- **AND** `=ROUND(F20` gets the same help with the advice to add the closing parenthesis
+- **AND** `=SUM()` and `=IF()` are refused in the same way, because they have no argument-list (Part 1, 18.17.2.4)
+- **AND** an empty argument after a comma, as in `=ROUND(F20,)`, a missing option, a function with no argument help, and a defined name with the text of the function all commit as typed
+- **AND** the draft can have as many such calls of each function as the stored formula has, in any order and with other operands: `=ROUND(F20)` can change to `=ROUND(F21)*2`, but not to `=ROUND(F20)+ROUND(F21)`
+- **AND** when the user deletes the last `)` of a stored `=ROUND(F20)`, the message asks only for the closing parenthesis
+- **AND** `enterValue`, a paste in the grid, and the store have no such check
+
+#### Scenario: Toolbar undo with an open cell edit without a formula history step
 
 - **WHEN** a user types `x` over the cell `A1` that holds `Total`, and presses Undo in the toolbar
 - **THEN** the editor cancels the edit, `A1` shows `Total`, the history does not move, and the live region announces that the cell edit was cancelled
@@ -253,6 +420,21 @@ The editor SHALL refuse formula text that the reference tokenizer cannot read wh
 
 - **WHEN** a user enters formula text that the tokenizer cannot read
 - **THEN** the editor refuses the edit with a typed reason and the cell does not change
+
+#### Scenario: A correction for a refused formula
+
+- **WHEN** the commit of an open edit refuses `=SUMM(L11:L12)` or `=SUM(L11;L12)`, in the cell or the formula bar
+- **THEN** the message suggests `SUM` for the first and a comma between arguments for the second (ECMA-376 Part 1, 18.17.2.4 and 18.17.7), and the draft, the cell and the history do not change
+- **AND** the suggestion shows only when that one change makes the formula acceptable, for a predefined name with one letter typed twice, or for semicolons directly inside calls with no comma in the formula
+- **AND** a name that the workbook holds, another function such as `IFS`, an array constant and a reference to another workbook keep the general message
+
+#### Scenario: A character that can only be in quoted text
+
+- **WHEN** a user commits `=D5×E5`, `=D5÷2` or `=“Kitchen”`, in the cell or the formula bar, or a paste or a command writes such text
+- **THEN** the store refuses it with `unreadable-formula`, because the character is not an operator (ECMA-376 Part 1, 18.17.2.2), part of a name (18.17.2.5) or a quotation mark of text (18.17.2.1), and the cell and the history do not change
+- **AND** a refused commit keeps the draft and its message names the character, with `*`, `/` or `"` to use in its place, or the position of a character that does not show
+- **AND** quoted text, letters of all scripts, and a sheet, a table or a defined name that the workbook holds are accepted with any character
+- **AND** a formula of the file with such a character keeps its text through other edits and a save
 
 #### Scenario: An unreadable formula from the file
 

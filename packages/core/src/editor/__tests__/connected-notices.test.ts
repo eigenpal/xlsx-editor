@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'bun:test';
 import { buildXlsx, c, row } from '../../../../../scripts/fixtures/builder.ts';
 import { flushEditor } from './flush-editor';
-import { staleMarksOf } from './stale-marks';
+import { noResultSignsOf, staleMarksOf } from './stale-marks';
 import { englishText } from '../english';
 import { mountConnected } from './connected-mount';
 import { connectEditor, type ClientMessage, type XlsxEditorInstance } from '../index';
@@ -157,6 +157,18 @@ for (const scope of ['book', 'sheet'])
       expect(stale.brief).toBe('Formula results can be out of date.');
     });
   }
+
+test('a session that shows stored values adds no sign to a formula with no result', async () => {
+  // B1 has an x:f and no x:v (CT_Cell, ECMA-376 Part 1, 18.3.1.4).
+  const { viewer, scroller } = await session(
+    buildXlsx({
+      sheets: [{ name: 'Items', rows: row(1, [c('A1', 4), c('B1', undefined, { f: 'A1*5' })]) }],
+    })
+  );
+  flushEditor(viewer);
+  expect(staleMarksOf(scroller)).toHaveLength(1);
+  expect(noResultSignsOf(scroller)).toHaveLength(0);
+});
 
 test('a session that withholds the stored results draws no mark and names none', async () => {
   const { viewer, conn, scroller } = await session();

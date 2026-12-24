@@ -29,6 +29,7 @@ import {
 } from 'vue';
 import {
   MAX_GO_TO_LENGTH,
+  bindFormulaField,
   composesKey,
   contentFieldText,
   editMoveOf,
@@ -123,6 +124,9 @@ export const FormulaBar = defineComponent({
     const bindField = (el: unknown): void => {
       const next = el as HTMLTextAreaElement | null;
       if (next === field) return;
+      // The engine writes a pointed reference, F4, and a chosen function in the field that has
+      // the keyboard.
+      bindFormulaField(editor.value, field, next);
       field = next;
       if (!next) endOpenComposition();
       else if (doc !== next.ownerDocument) {
@@ -131,6 +135,14 @@ export const FormulaBar = defineComponent({
         doc.addEventListener('selectionchange', onSelectionChange);
       }
     };
+    watch(
+      editor,
+      (now, was) => {
+        bindFormulaField(was, field, null);
+        bindFormulaField(now, null, field);
+      },
+      { flush: 'sync' }
+    );
     onBeforeUnmount(() => {
       doc?.removeEventListener('selectionchange', onSelectionChange);
       doc = null;
@@ -245,6 +257,8 @@ export const FormulaBar = defineComponent({
               onFocus={showLine}
               onSelect={showLine}
             />
+            {/* The engine fills it: what the arrow keys do in an open formula (`formula-cue.ts`). */}
+            <span class="xlsx-cell-content-keys" />
             {shortened ? (
               <span
                 id={shortenedId}
@@ -260,7 +274,7 @@ export const FormulaBar = defineComponent({
             ) : null}
           </div>
           <span id={hintId} hidden>
-            {t('formulaBar.contentHint')}
+            {`${t('formulaBar.contentHint')} ${t('formulaBar.arrowsHint')}`}
           </span>
           <span id={reasonId} hidden>
             {reason}

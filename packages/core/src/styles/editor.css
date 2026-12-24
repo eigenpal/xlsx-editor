@@ -501,7 +501,11 @@
 .xlsx-active-cell {
   position: absolute;
   border: 2px solid var(--doc-primary);
-  box-shadow: inset 0 0 0 1px var(--doc-selection-halo);
+  /* The light line is inside at the top and the left, and outside at the right and the bottom:
+     the last digit of a number and the foot of its digits stand against those two borders. */
+  box-shadow:
+    inset 1px 1px 0 0 var(--doc-selection-halo),
+    1px 1px 0 0 var(--doc-selection-halo);
 }
 /* The source range of a pending copy or cut: a static dashed line over a solid strip, so it
    shows on any cell fill, and its meaning needs no color and no motion. */
@@ -770,6 +774,48 @@
 }
 .xlsx-cell-content-box:has(.xlsx-cell-content-note) .xlsx-cell-content {
   min-width: 64px;
+}
+/* What the arrow keys do in an open formula (`formula-cue.ts`). It keeps its width while a formula is
+   open, so the field does not change its size with the keys. In a panel it has a line for the keys
+   and a line for F2, in the height of the field. A narrow editor has none: the field keeps its room
+   there, and its description tells about F2. */
+.xlsx-cell-content-keys {
+  display: none;
+  overflow: hidden;
+  color: var(--doc-text-muted);
+  font-size: 12px;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+}
+.xlsx-cell-content-keys-full {
+  display: none;
+}
+.xlsx-cell-content-keys-brief > span {
+  display: block;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 12px;
+  text-overflow: ellipsis;
+}
+@container xlsx-editor (min-width: 640px) {
+  .xlsx-cell-content-keys[data-open] {
+    display: block;
+    flex: 0 0 96px;
+    padding-inline-end: 8px;
+  }
+}
+@container xlsx-editor (min-width: 1100px) {
+  .xlsx-cell-content-keys[data-open] {
+    flex-basis: 300px;
+  }
+  .xlsx-cell-content-keys-full {
+    display: inline;
+  }
+  .xlsx-cell-content-keys-brief {
+    display: none;
+  }
 }
 .xlsx-footer {
   display: flex;
@@ -3009,4 +3055,308 @@
 .xlsx-context-menu > .xlsx-menu-panel {
   top: 0;
   left: 0;
+}
+
+/* The six colors of the references of an open formula. A class sets the color of a grid outline
+   (`formula-outlines.ts`) and of the mark of the same reference (`formula-ink.ts`). Each color
+   has at least 4.5:1 on a white cell. The canvas is never themed, so the grid keeps these colors
+   in every theme. */
+.xlsx-formula-color-0 {
+  --xlsx-formula-color: var(--doc-review-author-1);
+}
+.xlsx-formula-color-1 {
+  --xlsx-formula-color: var(--doc-review-author-0);
+}
+.xlsx-formula-color-2 {
+  --xlsx-formula-color: var(--doc-review-author-2);
+}
+.xlsx-formula-color-3 {
+  --xlsx-formula-color: var(--doc-review-author-3);
+}
+.xlsx-formula-color-4 {
+  --xlsx-formula-color: var(--doc-review-author-4);
+}
+.xlsx-formula-color-5 {
+  --xlsx-formula-color: var(--doc-review-author-5);
+}
+/* The outlines of the references on the grid (`formula-outlines.ts`), under the headings and the
+   cell editor. The script sets the width of each line: a side that a pane or the window cuts has
+   a width of 0. Keep the sides thin so right-aligned digits stay visible. The bottom line and
+   its light edge lie below the range, so the digits of the last row stay complete. */
+.xlsx-formula-outlines {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+  forced-color-adjust: none;
+}
+.xlsx-formula-outline {
+  position: absolute;
+  box-sizing: border-box;
+  border: 0 solid var(--xlsx-formula-color);
+  border-width: var(--xlsx-outline-top) min(1px, var(--xlsx-outline-right))
+    var(--xlsx-outline-bottom) min(1px, var(--xlsx-outline-left));
+  background: color-mix(in srgb, var(--xlsx-formula-color) 10%, transparent);
+  box-shadow:
+    inset 0 min(1px, var(--xlsx-outline-top)) var(--doc-selection-halo),
+    0 min(1px, var(--xlsx-outline-bottom)) var(--doc-selection-halo);
+}
+.xlsx-formula-outline--active {
+  background: color-mix(in srgb, var(--xlsx-formula-color) 18%, transparent);
+}
+/* The range under the pointer: dark dashes over a solid light line, so it also shows over the
+   outline of a reference to the same cells, and its meaning needs no color. */
+.xlsx-formula-outline--hover {
+  --xlsx-formula-color: var(--doc-text);
+  background: transparent;
+  border-color: var(--doc-selection-halo);
+}
+.xlsx-formula-outline--hover::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--xlsx-outline-top)) calc(-1 * min(1px, var(--xlsx-outline-right)))
+    calc(-1 * var(--xlsx-outline-bottom)) calc(-1 * min(1px, var(--xlsx-outline-left)));
+  border: 0 dashed var(--xlsx-formula-color);
+  border-width: inherit;
+}
+@media print {
+  .xlsx-formula-outlines {
+    display: none;
+  }
+}
+
+/* The popup of a formula field (`FormulaMenu`): the function names that complete the text, or the
+   signature of the function around the caret. It is a manual popover in the top layer where the
+   browser has one, so these rules also remove the browser's popover box. The script sets its
+   place, its direction, and its size limits. */
+.xlsx-formula-menu {
+  position: fixed;
+  inset: auto;
+  z-index: var(--doc-z-overlay);
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  height: auto;
+  margin: 0;
+  padding: 4px;
+  overflow: hidden;
+  background: var(--doc-popover-bg);
+  color: var(--doc-popover-fg);
+  border: 1px solid var(--doc-border);
+  border-radius: var(--doc-radius-panel, 12px);
+  box-shadow: var(--doc-card-shadow-strong);
+  font-size: 13px;
+  line-height: 20px;
+  text-align: start;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* The edited cell is out of the window: the popup of its field is unseen with it. */
+.xlsx-formula-menu[data-away] {
+  visibility: hidden;
+}
+.xlsx-formula-menu-list {
+  position: relative;
+  min-height: 0;
+  min-width: min(200px, calc(100vw - 26px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.xlsx-formula-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 4px;
+  padding-inline-end: 10px;
+  border-radius: var(--doc-radius-control, 6px);
+  cursor: pointer;
+}
+/* Every row keeps the mark column, so the names align. */
+.xlsx-formula-menu-row::before {
+  content: '';
+  flex: 0 0 3px;
+  height: 14px;
+  border-radius: var(--doc-radius-pill, 999px);
+}
+.xlsx-formula-menu-row[data-hover] {
+  background: var(--doc-bg-hover);
+}
+.xlsx-formula-menu-row[aria-selected='true'] {
+  background: var(--doc-primary-light);
+}
+.xlsx-formula-menu-row[aria-selected='true']::before {
+  background: var(--doc-primary);
+}
+.xlsx-formula-menu-text {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--doc-text-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xlsx-formula-menu-name {
+  color: var(--doc-popover-fg);
+  font-weight: 500;
+}
+.xlsx-formula-menu-text > .xlsx-formula-menu-name {
+  font-size: 13px;
+}
+.xlsx-formula-menu-signature {
+  min-height: 0;
+  padding: 2px 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--doc-text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.xlsx-formula-menu-argument {
+  color: var(--doc-primary);
+  font-weight: 600;
+}
+/* The argument help of the formula bar: one low line in the free end of the field, or below it. */
+.xlsx-formula-menu[data-bar] {
+  padding: 0;
+  border-radius: var(--doc-radius-control, 6px);
+  box-shadow: none;
+}
+.xlsx-formula-menu[data-bar] > .xlsx-formula-menu-signature {
+  padding: 0 6px;
+  line-height: 18px;
+}
+/* An unseen copy of the formula, which gives the length of the text in the field. */
+.xlsx-formula-menu-ruler {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  visibility: hidden;
+  white-space: pre;
+}
+/* A touch needs a taller row. */
+@media (pointer: coarse) {
+  .xlsx-formula-menu-row {
+    min-height: 40px;
+  }
+}
+@media (forced-colors: active) {
+  .xlsx-formula-menu {
+    border-color: CanvasText;
+  }
+  .xlsx-formula-menu-row[data-hover] {
+    outline: 1px solid Highlight;
+    outline-offset: -2px;
+  }
+  .xlsx-formula-menu-row[aria-selected='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  .xlsx-formula-menu-row[aria-selected='true']
+    :is(.xlsx-formula-menu-text, .xlsx-formula-menu-name) {
+    color: HighlightText;
+  }
+  .xlsx-formula-menu-row[aria-selected='true']::before {
+    background: HighlightText;
+  }
+  .xlsx-formula-menu-argument {
+    text-decoration: underline;
+  }
+}
+@media print {
+  .xlsx-formula-menu {
+    display: none;
+  }
+}
+
+/* The marks under the references in the text area of an open formula (`formula-ink.ts`). Each one
+   is a line and a very light tint in the color of its outline on the grid. The layer holds a
+   transparent copy of the text, over the text area: the text, the selection, and the caret stay
+   the ones of the text area. The box after the text area is empty and takes no room, also in a
+   flex row, and the layer inside it has the place and the size that the script sets. */
+.xlsx-formula-ink {
+  position: relative;
+  flex: 0 0 0px;
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  /* In forced colors, the browser would show the transparent text over the text area. */
+  forced-color-adjust: none;
+}
+.xlsx-formula-ink-view {
+  position: absolute;
+  contain: strict;
+  overflow: hidden;
+}
+.xlsx-formula-ink-text {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100%;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+}
+/* The line stands under the characters and leaves out their descenders, so it covers no text. Its
+   size follows the text, and so the zoom of the grid. */
+.xlsx-formula-ink-mark {
+  --xlsx-formula-ink: var(--xlsx-formula-color);
+  all: unset;
+  background: color-mix(in srgb, var(--xlsx-formula-ink) 8%, transparent);
+  text-decoration: underline solid var(--xlsx-formula-ink);
+  text-decoration-thickness: max(1px, 0.12em);
+  text-decoration-skip-ink: auto;
+  text-underline-offset: max(1px, 0.1em);
+}
+/* The reference at the caret: its thicker line shows it without the color. */
+.xlsx-formula-ink-mark--active {
+  background: color-mix(in srgb, var(--xlsx-formula-ink) 16%, transparent);
+  text-decoration-thickness: max(2px, 0.2em);
+}
+/* The dark theme mixes in the light text color, so the line stays clear on a dark field. */
+.xlsx-editor.dark .xlsx-formula-ink-mark {
+  --xlsx-formula-ink: color-mix(in srgb, var(--xlsx-formula-color) 45%, var(--doc-text));
+}
+/* In forced colors, the user's text color draws the lines, and the thicker one is at the caret. */
+@media (forced-colors: active) {
+  .xlsx-formula-ink-mark {
+    background: none;
+    text-decoration-color: CanvasText;
+  }
+}
+@media print {
+  .xlsx-formula-ink {
+    display: none;
+  }
+}
+
+/* The parenthesis beside the caret and its other one, in the same layer (`formula-ink.ts`). A light
+   tint between two thin lines sets them apart from a reference, which has one line and a color.
+   No side has a line: beside the caret it would look like a second caret. The lines are inside the
+   character's box, so nothing moves. */
+.xlsx-formula-ink-pair {
+  --xlsx-formula-ink: var(--doc-text);
+  all: unset;
+  background: color-mix(in srgb, var(--xlsx-formula-ink) 16%, transparent);
+  box-shadow:
+    inset 0 max(1px, 0.08em) var(--xlsx-formula-ink),
+    inset 0 min(-1px, -0.08em) var(--xlsx-formula-ink);
+}
+/* With no other parenthesis: one thick line below, so its shape differs too, not only its color. */
+.xlsx-formula-ink-pair--alone {
+  --xlsx-formula-ink: var(--doc-error);
+  box-shadow: inset 0 min(-2px, -0.16em) var(--xlsx-formula-ink);
+}
+/* In forced colors, the user's text color draws the lines, and the shapes tell the two apart. */
+@media (forced-colors: active) {
+  .xlsx-formula-ink-pair {
+    --xlsx-formula-ink: CanvasText;
+    background: none;
+  }
 }

@@ -438,6 +438,7 @@ interface FormulaScope {
     readonly sheets: ReadonlySet<string>;
     // (undocumented)
     readonly tables: ReadonlySet<string>;
+    readonly wrapped?: ReadonlySet<string>;
 }
 
 // @public (undocumented)

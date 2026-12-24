@@ -8,14 +8,17 @@
 // series that started on the grid is meant for the grid: it leaves the focus there. A double-click
 // edits the cell that the user saw at the first press, and a third click selects its whole text,
 // as they do when the grid is under the pointer (`double-press.ts`). A press selects nothing
-// itself, so no other cell can take the next keys.
+// itself, so no other cell can take the next keys. An open formula can take the presses on the grid
+// (`pick-press.ts`): the same series then leaves the focus in the field of the formula.
 //
 // The browser sends the mouse events of a tap after its release. The tap has already selected its
 // cell then, and the message can be there: these events are on the message, but the tap is not. So
 // `pointerdown` says where a press started.
 //
-// A first press on a message is meant for the message: it can select the text to copy. A press on
-// an action, in a message or anywhere else in the chrome, is only that action.
+// A first press on a message is meant for the message: it can select the text to copy. With a
+// modifier key it selects no text: where the message covers the cell of the last press of a formula,
+// it repeats that press. A press on an action, in a message or anywhere else in the chrome, is only
+// that action.
 //
 // The cell stays the active cell (`x:selection/@activeCell`, `CT_Selection`, ECMA-376 Part 1,
 // 18.3.1.78). The standard does not describe a pointer: `strip-press.test.ts` holds the rule.
@@ -29,7 +32,7 @@ const ACTION = 'a, button, input, select, textarea, summary, [tabindex], [role="
 
 /** What the presses on a message read and call. */
 interface StripPressInput {
-  readonly pointer: Pick<GridPointer, 'aside' | 'takeCovered' | 'repeatsOpened'>;
+  readonly pointer: Pick<GridPointer, 'messagePress' | 'aside' | 'takeCovered' | 'repeatsOpened'>;
   /** The cell editor's input, when one is open. */
   input(): HTMLTextAreaElement | null;
   beginEdit(text: undefined, mode: 'edit'): void;
@@ -52,11 +55,10 @@ export function bindStripPress(
   // The adapter mounts the strip after the grid, so the root of the editor listens.
   const root = scroller.closest<HTMLElement>('.xlsx-editor');
   if (!root) return;
-  let aimed = false;
-  on(root, 'pointerdown', (e) => void (aimed = onMessage(e)));
+  on(root, 'pointerdown', (e) => void (s.pointer.messagePress = onMessage(e)));
   on(root, 'mousedown', (e) => {
     if (e.button !== 0 || !onMessage(e)) return;
-    if (s.pointer.aside(aimed && e.detail < 2)) e.preventDefault();
+    if (s.pointer.aside(e)) e.preventDefault();
   });
   on(root, 'dblclick', (e) => {
     if (onMessage(e) && s.pointer.takeCovered(e)) s.beginEdit(undefined, 'edit');

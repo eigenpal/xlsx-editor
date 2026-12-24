@@ -34,6 +34,7 @@ export const VENDORED = {
       '- The preset shape geometry table, which this package inlines from `@eigenpal/ooxml-core` (`drawingml-preset-geometry.generated.ts`) at build time. It is generated from `presetShapeDefinitions.xml`.\n' +
       '- The preset color names of `ST_PresetColorVal` (20.1.10.48), which this package inlines from `@eigenpal/ooxml-core` (`drawingml-preset-colors.ts`) at build time.\n' +
       '- The predefined function names of 18.17.7, in `src/store/formula/predefined-functions.generated.ts`.\n' +
+      '- Function parameter names from 18.17.7, in `src/editor/formula-suggest.ts`.\n' +
       '- The built-in number format codes of 18.8.30, in `src/store/number-format/builtins.ts`.\n' +
       '- The default indexed color palette of 18.8.27, in `src/cascade/color.ts` and `src/store/number-format/parse.ts`.\n\n```\n' +
       ECMA_NOTICE +

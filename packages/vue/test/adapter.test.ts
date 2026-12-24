@@ -253,30 +253,35 @@ describe('XlsxEditor', () => {
     expect(press).toBe(false);
   });
 
-  test('an edit from the grid commits through the engine, and a refusal shows once', async () => {
-    const { view, viewer } = await open();
-    const grid = view.container.querySelector('.xlsx-scroller') as HTMLElement;
-    viewer.select({ row: 1, col: 1 });
-    fireEvent.keyDown(grid, { key: '5' });
-    const input = view.getByLabelText('Cell editor') as HTMLTextAreaElement;
-    fireEvent.keyDown(input, { key: 'Enter' });
-    viewer.select({ row: 1, col: 1 });
-    await nextTick();
-    expect(field(view, 'Cell content').value).toBe('5');
-    fireEvent.keyDown(grid, { key: '=' });
-    input.value = '=SUM(';
-    fireEvent.keyDown(input, { key: 'Enter' });
-    const refusal =
-      'The formula was not applied: it cannot be read. Check the quotes, parentheses, and references.';
-    await waitFor(() =>
-      expect(view.container.querySelector('.xlsx-refusal')?.textContent).toBe(refusal)
-    );
-    // One announcement: the engine's live region. The shown refusal has no live role.
-    expect(view.queryByRole('alert')).toBeNull();
-    expect(view.container.querySelector('.xlsx-live')?.textContent).toBe(refusal);
-    fireEvent.keyDown(input, { key: 'Escape' });
-    expect(viewer.snapshot().refusal).toBeNull();
-  });
+  for (const [formula, refusal] of [
+    ['=SUM(1', 'Add the closing parenthesis to the formula, then try again.'],
+    [
+      '=SUM(',
+      'SUM needs “number or range”. Use SUM(number or range, [number or range], …). Then add each missing closing parenthesis.',
+    ],
+  ] as const)
+    test(`the grid applies a number and announces one refusal for ${formula}`, async () => {
+      const { view, viewer } = await open();
+      const grid = view.container.querySelector('.xlsx-scroller') as HTMLElement;
+      viewer.select({ row: 1, col: 1 });
+      fireEvent.keyDown(grid, { key: '5' });
+      const input = view.getByLabelText('Cell editor') as HTMLTextAreaElement;
+      fireEvent.keyDown(input, { key: 'Enter' });
+      viewer.select({ row: 1, col: 1 });
+      await nextTick();
+      expect(field(view, 'Cell content').value).toBe('5');
+      fireEvent.keyDown(grid, { key: '=' });
+      input.value = formula;
+      fireEvent.keyDown(input, { key: 'Enter' });
+      await waitFor(() =>
+        expect(view.container.querySelector('.xlsx-refusal')?.textContent).toBe(refusal)
+      );
+      // Only the live region announces the refusal.
+      expect(view.queryByRole('alert')).toBeNull();
+      expect(view.container.querySelector('.xlsx-live')?.textContent).toBe(refusal);
+      fireEvent.keyDown(input, { key: 'Escape' });
+      expect(viewer.snapshot().refusal).toBeNull();
+    });
 
   test('the template ref is small: it saves, reads the state, and hands out the editor', async () => {
     for (const component of [XlsxEditor, XlsxEditorRoot]) {

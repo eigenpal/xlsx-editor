@@ -49,7 +49,6 @@ import {
   type ResolvedCellFormat,
 } from '../cascade/index.ts';
 import type { FontSource, TextMeasurer } from '../layout/index.ts';
-import type { AccessibleGridLabels } from '../output/index.ts';
 import {
   readCellEntry,
   refusalOf,
@@ -221,10 +220,15 @@ export interface EditorSnapshot {
   readonly editText: string | null;
   /**
    * The open cell edit has typed input, or holds text that differs from the cell's content.
-   * While this is true, redo is refused with `edit-pending`, as the toolbar disables it, and
-   * undo cancels the edit.
+   * While this is true, workbook redo is refused with `edit-pending` and workbook undo
+   * cancels the edit. The toolbar gives a step inside the formula priority.
    */
   readonly editChanged: boolean;
+  /**
+   * Steps in an open formula. A toolbar can undo or redo a range pick, an F4 change
+   * or a completed name without changing the saved cell. Absent outside these steps.
+   */
+  readonly formulaHistory?: { readonly canUndo: boolean; readonly canRedo: boolean } | undefined;
   /**
    * An input method composes in the open cell editor, or in a field that called `setEditText`.
    * Until it ends, undo and each command that would commit the edit are refused with `composing`.
@@ -976,12 +980,4 @@ export function structureRefusalOf(pkg: XlsxPackage, sheet: string): EditRefusal
   const refusal = rejection ? refusalOf(rejection) : null;
   bySheet.set(sheet, refusal);
   return refusal;
-}
-
-/** The words that the accessible rows of the grid add to a cell text, from the catalog. */
-export function accessibleLabels(t: EditorTranslate): AccessibleGridLabels {
-  return {
-    staleCell: (text) => t('grid.staleResult', { text }),
-    staleNoResult: t('grid.staleNoResult'),
-  };
 }

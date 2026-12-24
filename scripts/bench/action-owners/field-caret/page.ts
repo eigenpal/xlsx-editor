@@ -1,8 +1,8 @@
 // A model of the parts of a browser page that the content field reads, over the global DOM of the
 // probe process, which has no layout. The field has a fixed line height, width and padding, and
 // each letter has one width. `dir="auto"` takes the direction of the first letter, as in a
-// browser. The model also counts the `selectionchange` listeners of the document and their calls,
-// and holds the faults of the harness (`cases.ts`).
+// browser. The model also counts the `selectionchange` listeners that the formula bar adds to the
+// document and their calls, and holds the faults of the harness (`cases.ts`).
 
 import { LETTER, LINE, PAD, WIDTH, type Fault, type Place } from './cases.ts';
 
@@ -10,6 +10,15 @@ const FIELD = 'textarea.xlsx-cell-content';
 const RIGHT_TO_LEFT = /^[^A-Za-z]*[\u0591-\u07ff]/;
 
 type Listener = (event: Event) => void;
+
+/**
+ * Whether the formula bar of an adapter itself adds a listener now. The engine adds others for the
+ * same field (`formula-draft.ts`), which are not the subject of these checks.
+ */
+const byBar = (): boolean => {
+  const frames = (new Error().stack ?? '').split('\n').slice(1);
+  return /[\\/]FormulaBar\.tsx/.test(frames.find((frame) => !frame.includes('page.ts')) ?? '');
+};
 
 /** Install the model. `deaf` is the type of the event that the fault `deaf` keeps from the bar. */
 export function installPage(fault: Fault | null, deaf: string) {
@@ -55,6 +64,14 @@ export function installPage(fault: Fault | null, deaf: string) {
       return this.matches(FIELD) ? WIDTH : 0;
     },
   });
+  // The field scrolls to its longest line, with the padding on both sides of it.
+  put(view.HTMLTextAreaElement.prototype, 'scrollWidth', {
+    get(this: HTMLTextAreaElement) {
+      if (!this.matches(FIELD)) return 0;
+      const longest = Math.max(...this.value.split('\n').map((line) => line.length));
+      return Math.max(WIDTH, longest * LETTER + 2 * PAD);
+    },
+  });
   // The field measures its text with a canvas that never gets a size. The grid gives each canvas
   // a size before it paints, and this document has no context for it.
   const contextOf = view.HTMLCanvasElement.prototype.getContext;
@@ -74,7 +91,7 @@ export function installPage(fault: Fault | null, deaf: string) {
       ? (active.get!.call(root) as Element | null)
       : document.activeElement;
 
-  // The `selectionchange` listeners of the document.
+  // The `selectionchange` listeners of the document that the bar adds.
   const kept = new Map<Listener, Listener>();
   let calls = 0;
   const add = document.addEventListener.bind(document);
@@ -82,7 +99,7 @@ export function installPage(fault: Fault | null, deaf: string) {
   put(document, 'addEventListener', {
     writable: true,
     value: (type: string, run: Listener, options?: AddEventListenerOptions) => {
-      if (type !== 'selectionchange') return add(type, run, options);
+      if (type !== 'selectionchange' || !byBar()) return add(type, run, options);
       if (kept.has(run)) return;
       const heard: Listener = (event) => {
         calls += 1;
@@ -97,7 +114,8 @@ export function installPage(fault: Fault | null, deaf: string) {
     value: (type: string, run: Listener, options?: EventListenerOptions) => {
       if (type !== 'selectionchange') return remove(type, run, options);
       const heard = kept.get(run);
-      if (!heard || fault === 'keep') return;
+      if (!heard) return remove(type, run, options);
+      if (fault === 'keep') return;
       kept.delete(run);
       remove(type, heard, options);
     },
@@ -120,13 +138,13 @@ export function installPage(fault: Fault | null, deaf: string) {
         new view.MouseEvent(type, { bubbles: true, cancelable: true, composed: true, ...init })
       );
     },
-    /** Tell the document that a selection changed. Returns the calls of its listeners. */
+    /** Tell the document that a selection changed. Returns the calls of the bar's listeners. */
     selectionChange(): number {
       const before = calls;
       document.dispatchEvent(new view.Event('selectionchange'));
       return calls - before;
     },
-    /** The live `selectionchange` listeners of the document. */
+    /** The live `selectionchange` listeners of the bar. */
     listening: () => kept.size,
     place(field: HTMLTextAreaElement): Place {
       return {

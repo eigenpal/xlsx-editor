@@ -113,7 +113,8 @@ export interface XlsxEditorInstance {
   /**
    * Show a sheet by its position in `snapshot().sheets`. Hidden sheets and chartsheets refuse. An
    * open cell edit is committed first. While an input method composes, it is refused with
-   * `composing`.
+   * `composing`. While the field with the keyboard holds a formula that waits for a reference, it is
+   * refused with `edit-pending`: the last pick can still change, or the caret is in an empty argument.
    */
   setActiveSheet(index: number): boolean;
   /** Zoom the shown sheet; 1 is 100%. Clamped to 10% to 400%. Nothing while an open runs. */
@@ -152,7 +153,10 @@ export interface XlsxEditorInstance {
    * is committed first; when the store refuses that commit, the selection stays.
    */
   selectAll(): void;
-  /** Give the keyboard to the grid. */
+  /**
+   * Give the keyboard to the grid, or to the field of an open cell edit. A formula bar field that has
+   * it in an open edit keeps it, with its text selection.
+   */
   focus(): void;
   /**
    * Forget the refusal that the snapshot shows: chrome ended the command that it explains, for
@@ -401,8 +405,9 @@ export interface XlsxEditorInstance {
    * character such as a tab or a line break, a character that XML cannot hold, an `ST_Xstring`
    * escape sequence such as `_x0041_`, or an apostrophe at the start or the end) or
    * `sheet-name-taken` (another sheet has it, compared without case after NFC). An open cell
-   * edit commits first. One undo step. When a formula or a defined name already names the new
-   * name, the saved workbook asks for a full calculation on load, as after a value edit. An
+   * edit commits first, and a formula that waits for a reference refuses the add with
+   * `edit-pending`, as for `setActiveSheet`. One undo step. When a formula or a defined name
+   * already names the new name, the saved workbook asks for a full calculation on load, as after a value edit. An
    * add, a rename, or a move asks for it too when a formula or a defined name calls a function
    * that reads sheet names or positions: `INDIRECT`, `CELL`, `INFO`, `SHEET`, `SHEETS`, or
    * `FORMULATEXT` (stored as `_xlfn.SHEET`, `_xlfn.SHEETS`, and `_xlfn.FORMULATEXT`), or a

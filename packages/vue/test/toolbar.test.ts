@@ -285,7 +285,7 @@ describe('XlsxEditor.Toolbar', () => {
     expect(refusal?.code).toBe('unreadable-formula');
     const live = view.container.querySelector('.xlsx-live')!;
     const edit =
-      'The workbook was not saved: the formula of the cell edit cannot be read. Check the quotes, parentheses, and references.';
+      'The workbook was not saved. Add the closing parenthesis to the formula, then save again.';
     expect(live.textContent).toBe(edit);
     await waitFor(() =>
       expect(view.container.querySelector('.xlsx-refusal')?.textContent).toBe(edit)

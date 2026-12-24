@@ -1,0 +1,311 @@
+// An edit that starts in the grid keeps the keyboard in the cell editor. While its formula shows
+// another sheet, that editor is not seen, and the formula bar stands in for it
+// (`formula-stand-in.ts`): it shows the text, the caret, the colors of the references, the function
+// list and the argument help. Each reference there names its sheet (`work-sheet-prefix`, ECMA-376
+// Part 1, 18.17.2.3). The keys, the undo list and the composition stay in the cell editor.
+//
+// The standard does not say where an editor shows such a formula: these tests hold the rules.
+
+import { afterEach, describe, expect, test } from 'bun:test';
+import { c, row } from '../../../../../scripts/fixtures/builder.ts';
+import { formulaSlice } from '../chrome-status.ts';
+import { bindFormulaField } from '../index.ts';
+import { flushEditor } from './flush-editor.ts';
+import {
+  caret,
+  chosen,
+  click,
+  content,
+  destroyEditors,
+  drag,
+  draft,
+  key,
+  open,
+  options,
+  press,
+  release,
+  revision,
+  SHEET,
+  type,
+  win,
+  type Mounted,
+} from './formula-draft-mount.ts';
+
+afterEach(destroyEditors);
+
+const cells = Array.from({ length: 9 }, (_, i) => row(i + 1, [c(`B${i + 1}`, i + 1)])).join('');
+const sheets = [SHEET, { name: "Bob's costs", headings: true, rows: cells }];
+
+/** What a sheet tab of the adapters runs on a press: the sheet, then the keyboard. */
+function pressTab(m: Mounted, sheet: number): void {
+  expect(m.editor.setActiveSheet(sheet)).toBe(true);
+  m.editor.focus();
+  flushEditor(m.editor);
+}
+function typeText(m: Mounted, text: string): void {
+  type(m.input, text);
+  flushEditor(m.editor);
+}
+function pressKey(m: Mounted, k: string, init: KeyboardEventInit = {}): KeyboardEvent {
+  const e = key(m.input, k, init);
+  flushEditor(m.editor);
+  return e;
+}
+
+const shownSheet = (m: Mounted) => m.editor.snapshot().activeSheet;
+const menu = (m: Mounted) => m.doc.querySelector<HTMLElement>('.xlsx-formula-menu');
+/** The layer of the marks, when it is on the formula bar. */
+const layer = (m: Mounted) =>
+  m.bar.nextElementSibling?.classList.contains('xlsx-formula-ink')
+    ? (m.bar.nextElementSibling as HTMLElement)
+    : null;
+/** The text of the bar with `|` at the caret, or with the selected text in brackets, or null. */
+function shownCaret(m: Mounted): string | null {
+  const over = layer(m)?.querySelector('.xlsx-formula-ink-over');
+  const [before, at, after] = over?.childNodes ?? [];
+  if (!before || !at || !after) return null;
+  const mark = at.textContent === '' ? '|' : `[${at.textContent}]`;
+  return `${before.textContent}${mark}${after.textContent!.slice(0, -1)}`;
+}
+const marks = (m: Mounted) =>
+  [...(layer(m)?.querySelectorAll('.xlsx-formula-ink-mark') ?? [])].map((el) => el.textContent);
+const description = (m: Mounted) =>
+  (m.input.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => m.doc.getElementById(id)?.textContent ?? '')
+    .join(' ');
+const standsIn = (m: Mounted) => m.bar.hasAttribute('data-stands-in');
+
+/** `=SUM(` in D1 from the grid, then a pick of B2 on the other sheet. */
+async function picked(text = '=SUM(') {
+  const m = await open('cell', text, { sheets });
+  pressTab(m, 1);
+  click(m, 'B2');
+  flushEditor(m.editor);
+  return m;
+}
+
+describe('the function list of a grid edit that shows another sheet', () => {
+  test('Tab and the arrow keys take a nested function, and more picks follow', async () => {
+    const m = await open('cell', '=su', { sheets });
+    pressKey(m, 'Tab');
+    expect(draft(m)).toBe('=SUM(');
+    pressTab(m, 1);
+    click(m, 'B2');
+    typeText(m, ',rou');
+    expect(draft(m)).toBe("=SUM('Bob''s costs'!B2,rou");
+    expect(menu(m)?.hasAttribute('data-away')).toBe(false);
+    expect(options(m).length).toBeGreaterThan(1);
+    // The field with the keyboard owns the list, not the bar that it stands at.
+    const list = m.doc.querySelector('[role="listbox"]')!;
+    expect(m.input.getAttribute('aria-controls')).toBe(list.id);
+    expect(m.input.getAttribute('aria-activedescendant')).toBe(options(m)[0]!.id);
+    expect(m.bar.hasAttribute('aria-controls')).toBe(false);
+    const first = chosen(m);
+    expect(pressKey(m, 'ArrowDown').defaultPrevented).toBe(true);
+    expect(chosen(m)).not.toBe(first);
+    expect(m.input.getAttribute('aria-activedescendant')).toBe(options(m)[1]!.id);
+    pressKey(m, 'ArrowUp');
+    pressKey(m, 'Tab');
+    expect([draft(m), shownSheet(m), revision(m)]).toEqual(["=SUM('Bob''s costs'!B2,ROUND(", 1, 0]);
+    expect(m.editor.snapshot().refusal).toBeNull();
+    expect(m.doc.activeElement).toBe(m.input);
+    expect(m.bar.value).toBe(draft(m)!);
+    // The argument help takes the place of the list.
+    expect(menu(m)?.querySelector('.xlsx-formula-menu-argument')?.textContent).toBe('number');
+    expect(m.input.hasAttribute('aria-controls')).toBe(false);
+    click(m, 'B3');
+    typeText(m, ',2)');
+    typeText(m, ')');
+    pressKey(m, 'Enter');
+    expect([shownSheet(m), revision(m)]).toEqual([0, 1]);
+    expect(content(m, 'D1')).toBe("=SUM('Bob''s costs'!B2,ROUND('Bob''s costs'!B3,2))");
+  });
+
+  test('a press on a row takes it, and one Undo removes the name alone', async () => {
+    const m = await picked();
+    typeText(m, ',rou');
+    options(m)[0]!.dispatchEvent(new (win(m.input).MouseEvent)('click', { bubbles: true }));
+    flushEditor(m.editor);
+    expect(draft(m)).toBe("=SUM('Bob''s costs'!B2,ROUND(");
+    pressKey(m, 'z', { ctrlKey: true });
+    expect([draft(m), m.bar.value, shownSheet(m)]).toEqual([
+      "=SUM('Bob''s costs'!B2,rou",
+      "=SUM('Bob''s costs'!B2,rou",
+      1,
+    ]);
+    pressKey(m, 'y', { ctrlKey: true });
+    expect(draft(m)).toBe("=SUM('Bob''s costs'!B2,ROUND(");
+  });
+
+  test('Escape closes the list first, and then cancels the edit', async () => {
+    const m = await picked();
+    typeText(m, ',rou');
+    pressKey(m, 'Escape');
+    expect([options(m).length, shownSheet(m), draft(m)]).toEqual([
+      0,
+      1,
+      "=SUM('Bob''s costs'!B2,rou",
+    ]);
+    pressKey(m, 'Escape');
+    expect([shownSheet(m), m.editor.snapshot().editing, revision(m)]).toEqual([0, false, 0]);
+    expect([standsIn(m), layer(m), menu(m), m.bar.value]).toEqual([false, null, null, '']);
+  });
+
+  test('no key takes a row when the formula bar goes, because nothing shows the list', async () => {
+    const m = await picked();
+    typeText(m, ',rou');
+    bindFormulaField(m.editor, m.bar, null);
+    flushEditor(m.editor);
+    expect([standsIn(m), menu(m)?.hasAttribute('data-away') ?? true]).toEqual([false, true]);
+    pressKey(m, 'Tab');
+    expect(draft(m)).toBe("=SUM('Bob''s costs'!B2,rou");
+  });
+});
+
+describe('the caret and the colors in the formula bar', () => {
+  test('follow the typing, the picks, and the caret of the cell editor', async () => {
+    const m = await open('cell', '=SUM(C2,', { sheets });
+    expect([standsIn(m), layer(m)]).toEqual([false, null]);
+    pressTab(m, 1);
+    expect([standsIn(m), shownCaret(m)]).toEqual([true, '=SUM(C2,|']);
+    press(m, 'B1');
+    drag(m, 'B4');
+    flushEditor(m.editor);
+    expect(shownCaret(m)).toBe("=SUM(C2,'Bob''s costs'!B1:B4|");
+    release(m, 'B4');
+    flushEditor(m.editor);
+    // As in the grid, only a reference to the shown sheet has a color.
+    expect(marks(m)).toEqual(["'Bob''s costs'!B1:B4"]);
+    // The text and the outline of the same cells have one color.
+    const color = (el: Element | null | undefined) =>
+      /xlsx-formula-color-\d/.exec(el?.className ?? '')?.[0];
+    const outline = m.host.querySelector('.xlsx-formula-outline:not(.xlsx-formula-outline--hover)');
+    expect(color(outline)).toBeDefined();
+    expect(color(layer(m)!.querySelector('.xlsx-formula-ink-mark'))).toBe(color(outline));
+    m.input.setSelectionRange(5, 7);
+    key(m.input, 'Shift');
+    m.input.dispatchEvent(new (win(m.input).Event)('select'));
+    expect(shownCaret(m)).toBe("=SUM([C2],'Bob''s costs'!B1:B4");
+    expect(m.doc.activeElement).toBe(m.input);
+  });
+
+  test('a caret move and a key keep the layer, and mark only what changed', async () => {
+    const m = await picked();
+    const was = layer(m);
+    const mark = was!.querySelector('.xlsx-formula-ink-mark');
+    m.input.setSelectionRange(3, 3);
+    m.input.dispatchEvent(new (win(m.input).Event)('select'));
+    expect(shownCaret(m)).toBe("=SU|M('Bob''s costs'!B2");
+    m.input.setSelectionRange(m.input.value.length, m.input.value.length);
+    typeText(m, ',7');
+    expect(shownCaret(m)).toBe("=SUM('Bob''s costs'!B2,7|");
+    expect(layer(m)).toBe(was);
+    expect(layer(m)!.querySelector('.xlsx-formula-ink-mark')).toBe(mark);
+    expect(layer(m)!.querySelectorAll('.xlsx-formula-ink-over').length).toBe(1);
+  });
+
+  test('text that is no formula any more keeps its caret, and has no list', async () => {
+    const m = await picked();
+    m.input.setSelectionRange(0, m.input.value.length);
+    typeText(m, '5');
+    expect([shownCaret(m), marks(m), menu(m)]).toEqual(['5|', [], null]);
+  });
+
+  test('composed text shows with its caret, and no key commits it', async () => {
+    const m = await picked();
+    const compose = (kind: string) =>
+      m.input.dispatchEvent(new (win(m.input).Event)(kind, { bubbles: true }));
+    typeText(m, ',');
+    compose('compositionstart');
+    typeText(m, 'か');
+    expect([shownCaret(m), marks(m)]).toEqual(["=SUM('Bob''s costs'!B2,か|", []]);
+    pressKey(m, 'Enter', { isComposing: true });
+    expect([shownSheet(m), revision(m)]).toEqual([1, 0]);
+    compose('compositionend');
+    flushEditor(m.editor);
+    expect(marks(m)).toEqual(["'Bob''s costs'!B2"]);
+  });
+
+  test('a press in the bar takes the keyboard, and the bar then has its own caret', async () => {
+    const m = await picked();
+    typeText(m, ',rou');
+    m.bar.focus();
+    m.bar.setSelectionRange(m.bar.value.length, m.bar.value.length);
+    m.bar.dispatchEvent(new (win(m.bar).Event)('select'));
+    expect([standsIn(m), shownCaret(m)]).toEqual([false, null]);
+    expect(marks(m)).toEqual(["'Bob''s costs'!B2"]);
+    expect(m.input.hasAttribute('aria-controls')).toBe(false);
+    key(m.bar, 'Tab');
+    flushEditor(m.editor);
+    expect([draft(m), shownSheet(m)]).toEqual(["=SUM('Bob''s costs'!B2,ROUND(", 1]);
+  });
+
+  test('the first sheet gives the marks and the list back to the cell editor', async () => {
+    const m = await picked();
+    typeText(m, ',rou');
+    pressTab(m, 0);
+    expect([standsIn(m), layer(m), description(m)]).toEqual([false, null, '']);
+    expect(m.input.hasAttribute('data-offscreen')).toBe(false);
+    expect(m.host.querySelectorAll('.xlsx-formula-ink-over').length).toBe(0);
+    // The popup follows the place of the field through an observer.
+    await Bun.sleep(5);
+    expect(menu(m)?.hasAttribute('data-away')).toBe(false);
+    pressKey(m, 'Tab');
+    expect(draft(m)).toBe("=SUM('Bob''s costs'!B2,ROUND(");
+  });
+});
+
+describe('the edited cell', () => {
+  test('its sheet and its reference show until the edit is on the shown sheet', async () => {
+    for (const end of ['tab', 'commit', 'cancel'] as const) {
+      const m = await open('cell', '=SUM(C1,C2)', { sheets });
+      const shown = () => {
+        const { ref, editedSheet } = formulaSlice(m.editor.snapshot());
+        return [ref, editedSheet];
+      };
+      m.input.setSelectionRange(5, 7);
+      expect([shown(), m.editor.snapshot().editRef]).toEqual([['D1', null], 'D1']);
+      pressTab(m, 0);
+      click(m, 'C3');
+      pressTab(m, 1);
+      expect(shown()).toEqual(['D1', 'Costs']);
+      expect(m.editor.snapshot().selectionRef).not.toBe('D1');
+      expect(description(m)).toStartWith('Editing D1 on Costs');
+      if (end === 'tab') pressTab(m, 0);
+      else pressKey(m, end === 'commit' ? 'Enter' : 'Escape');
+      expect(shown()[1]).toBeNull();
+      expect(m.editor.snapshot().editRef).toBe(end === 'tab' ? 'D1' : null);
+      expect(description(m)).not.toContain('Editing');
+    }
+  });
+
+  test('a refused press keeps the words of the edited cell with its reason', async () => {
+    const m = await picked();
+    typeText(m, ')');
+    click(m, 'A1');
+    flushEditor(m.editor);
+    expect(m.editor.snapshot().refusal?.code).toBe('edit-pending');
+    expect(m.input.getAttribute('aria-invalid')).toBe('true');
+    expect(description(m)).toContain('Editing D1 on Costs');
+    expect(description(m).length).toBeGreaterThan('Editing D1 on Costs'.length);
+  });
+
+  test('a scroll that hides the edited cell is no other sheet: the bar does not stand in', async () => {
+    const m = await open('cell', '=su', {
+      sheets: [{ ...SHEET, rows: SHEET.rows + row(300, [c('A300', 1)]) }, sheets[1]!],
+    });
+    m.scroller.scrollTop = 3000;
+    m.scroller.dispatchEvent(new (win(m.stage).Event)('scroll'));
+    flushEditor(m.editor);
+    expect(m.input.hasAttribute('data-offscreen')).toBe(true);
+    expect([standsIn(m), layer(m), description(m)]).toEqual([false, null, '']);
+    expect(formulaSlice(m.editor.snapshot()).editedSheet).toBeNull();
+    // The next key brings the cell back and does no more.
+    pressKey(m, 'Tab');
+    expect([m.input.hasAttribute('data-offscreen'), draft(m)]).toEqual([false, '=su']);
+    expect(caret(m.input)).toEqual([3, 3]);
+    pressKey(m, 'Tab');
+    expect(draft(m)).toBe('=SUM(');
+  });
+});

@@ -22,7 +22,14 @@
 // small pill over the region that never takes the pointer, with its text from the catalog.
 
 /** The keys that are a modifier alone: they keep the exit armed. */
-const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock']);
+export const MODIFIERS: ReadonlySet<string> = new Set([
+  'Shift',
+  'Control',
+  'Alt',
+  'AltGraph',
+  'Meta',
+  'CapsLock',
+]);
 
 /** The exit of one grid: armed by Escape, used by the next Tab. */
 export class GridExit {

@@ -13,9 +13,11 @@ import { hostTimers, hostWindowOf, registerEditorHost, type HostTimers } from '.
 import { buildSurface, clearSurface, focusSurface } from './grid-surface.ts';
 import type { StageBox, SurfaceElements } from './grid-surface.ts';
 import { scrollViewToShow } from './view-map.ts';
-import { bindSurface, layoutWindow, openingView, paintWindow } from './surface-render.ts';
-import type { SheetView } from './surface-render.ts';
+import { accessibleLabels, bindSurface, paintWindow } from './surface-render.ts';
+import { layoutWindow, openingView, type SheetView } from './surface-render.ts';
 import { shownGeneralOf } from './decimal-selection.ts';
+import { commitForPress, commitForTab, keepsForSheet } from './formula-binding.ts';
+import { openBarOf, pickingWords } from './formula-binding.ts';
 import { GridPointer } from './grid-pointer.ts';
 import { englishText } from './english.ts';
 import { followSheets, SheetCommands, sheetStepAnnouncement } from './sheet-commands.ts';
@@ -61,7 +63,6 @@ import { cellAnnouncement, selectionAnnouncement } from './cell-announcement.ts'
 import {
   EMPTY_SNAPSHOT,
   cellFont,
-  accessibleLabels,
   type EditorFailure,
   type EditorMode,
   type EditorSnapshot,
@@ -69,7 +70,7 @@ import {
 } from './editor-model.ts';
 import { clampZoom, zoomStepFrom } from './zoom-steps.ts';
 import { connectedValues } from './connected-values.ts';
-import { editorSnapshot } from './editor-snapshot.ts';
+import { draftSnapshot, editorSnapshot } from './editor-snapshot.ts';
 
 export type { XlsxEditorInstance } from './editor-instance.ts';
 import type { Opened } from './opened-workbook.ts';
@@ -106,8 +107,7 @@ export class Editor implements XlsxEditorInstance {
   private readonly live = new LiveAnnouncer(() => this.els?.live, this.words.bind(this));
   private box: StageBox | null = null;
   private readonly wheelZoom = new WheelZoom();
-  /** A cell to scroll into view at the next render: a reveal found no layout, or the window changes. */
-  private pendingReveal: GridPoint | null = null;
+  private pendingReveal: GridPoint | null = null; // Reveal after layout becomes available.
   private readonly scroll = new SurfaceScroll({
     scroller: () => this.els?.scroller ?? null,
     view: () => this.view(),
@@ -146,6 +146,7 @@ export class Editor implements XlsxEditorInstance {
       surface: () => (this.els ? { grid: this.els.scroller } : null),
       say: (text) => this.live.say(text),
       silence: () => this.live.silence(),
+      unsay: (words) => this.live.unsay(words),
       merges: () => this.mergesOf(this.active),
       cellFont: (cell) => cellFont(this.opened, this.active, cell, this.measurer),
       shownGeneral: () => this.shown(),
@@ -156,13 +157,13 @@ export class Editor implements XlsxEditorInstance {
       confirm: (text) => this.live.confirm(text, !this.state.selectionSingle),
       publish: () => this.publish(),
       publishDraft: () => {
-        const { draft: editText, changed: editChanged, composing } = this.edits;
-        this.state = { ...this.state, editText, editChanged, composing };
+        this.state = { ...this.state, ...draftSnapshot(this.edits) };
         this.events.notify();
       },
       schedule: () => this.schedule(),
       render: () => this.render(),
-      reveal: (cell) => this.reveal(cell),
+      showSheet: (index) => this.showSheet(index, 'edit'),
+      reveal: (cell, opens) => (opens && this.pointer.formula?.dragging) || this.reveal(cell),
       moveFrom: (cell, move, inRange) => {
         if (this.view()) moveAfterCommit(this, cell, move, inRange);
       },
@@ -174,7 +175,7 @@ export class Editor implements XlsxEditorInstance {
       index: () => this.opened?.index ?? null,
       active: () => this.active,
       t: (key, params) => this.t(key, params),
-      show: (index) => this.setActiveSheet(index),
+      show: (index) => this.setActiveSheet(index, false),
       announce: (text) => this.live.say(text),
     });
     this.clipboard = new WorkbookClipboard({
@@ -205,7 +206,7 @@ export class Editor implements XlsxEditorInstance {
       extend: (to) => this.extend(to),
       revealNext: (cell) => this.schedule(cell),
       merges: () => this.mergesOf(this.active),
-      commitOpenEdit: () => this.edits.commitOpenEdit().ok,
+      commitOpenEdit: () => commitForPress(this.edits),
       focus: () => this.focus(),
       dragEnded: () => this.view()?.held && this.schedule(),
       showRefusal: (refusal) => void this.edits.refuse(refusal),
@@ -407,14 +408,15 @@ export class Editor implements XlsxEditorInstance {
 
   // ------------------------------------------------------------------ commands
 
-  setActiveSheet(index: number): boolean {
+  /** `opens`: a reference selected in the formula bar can open an edit (`keepsForSheet`). */
+  setActiveSheet(index: number, opens = true): boolean {
     const s = this.opened?.sheets[index];
     // While another open runs, the shown workbook is about to go: no view command applies.
     if (!s || !s.visible || !s.worksheet || this.state.status !== 'ready') return false;
     if (index === this.active) return true;
-    if (!this.commitEdit().ok) return false;
-    this.showSheet(index);
-    this.live.selected(true);
+    if (!keepsForSheet(this.edits, index, opens) && !commitForTab(this.edits).ok) return false;
+    this.showSheet(index, 'tab');
+    if (this.edits.visiting) this.live.say(pickingWords(this.t, this.edits));
     this.publish();
     this.schedule();
     return true;
@@ -471,7 +473,7 @@ export class Editor implements XlsxEditorInstance {
   }
 
   focus(): void {
-    focusSurface(this.edits.input ?? this.els?.scroller);
+    focusSurface(openBarOf(this.edits) ?? this.edits.input ?? this.els?.scroller);
   }
 
   dismissRefusal(): void {
@@ -497,10 +499,12 @@ export class Editor implements XlsxEditorInstance {
     this.opened = { ...o, pkg: store.package, index, sheets: next.sheets, views: next.views };
     this.active = next.active;
     readHeadings(next.views, store.package, index);
-    if (index.sheets[this.active]?.partName !== shown && this.active >= 0) {
+    const replaced = index.sheets[this.active]?.partName !== shown;
+    if (replaced && this.active >= 0) {
       this.ensureView(this.active);
       this.scroll.restore();
     }
+    this.edits.followSheets(replaced);
     if (this.edits.route && this.layout) this.priorPaint = this.layout;
     this.layout = null;
     this.pointer.followStore(change);
@@ -638,8 +642,8 @@ export class Editor implements XlsxEditorInstance {
     return this.edits.redo();
   }
 
-  /** Show sheet `index`, at its kept scroll and selection, with no announcement. */
-  private showSheet(index: number): void {
+  /** Restore the view. Undo and redo announce the selection with the history step. */
+  private showSheet(index: number, from: 'edit' | 'tab' | 'history'): void {
     this.edits.clearRefusal();
     this.active = index;
     this.pendingReveal = null;
@@ -647,6 +651,8 @@ export class Editor implements XlsxEditorInstance {
     this.layout = null;
     this.pointer.syncResize();
     this.scroll.restore();
+    if (from !== 'history') this.live.selected(true);
+    if (from === 'edit') this.schedule();
   }
 
   /**
@@ -664,7 +670,7 @@ export class Editor implements XlsxEditorInstance {
     const sheet = s ? (this.opened?.index.sheets.findIndex((e) => e.name === s.sheet) ?? -1) : -1;
     const shown = sheet >= 0 && sheets?.[sheet]?.visible === true && !!sheets[sheet]!.worksheet;
     const moved = shown && sheet !== this.active;
-    if (moved) this.showSheet(sheet);
+    if (moved) this.showSheet(sheet, 'history');
     const view = shown ? this.view() : undefined;
     if (s && view) {
       const h = historyGridSelection(s, this.active);
@@ -849,14 +855,16 @@ export class Editor implements XlsxEditorInstance {
       sheetName: entry.name,
       previous: this.layout ?? (this.priorPaint?.sheet === entry.name ? this.priorPaint : null),
       connectedBox: this.edits.route ? this.box : null,
+      connected: this.edits.route !== null,
       resultAt: connectedValues(this.edits.route, o, entry),
       headWidth: this.box?.headWidth,
       width: els.scroller.clientWidth,
       height: els.scroller.clientHeight,
       active,
-      field: this.edits.field,
+      field: this.edits.visiting ? null : this.edits.field,
       merges: () => this.merges,
       drag: this.pointer.takeDragMove(),
+      pointing: !!this.pointer.formula?.pointing,
       measurer: this.measurer,
       profile: zoomProfile(view.zoom),
       locale: this.numberLocale,
@@ -885,7 +893,7 @@ export class Editor implements XlsxEditorInstance {
       stale,
       headings: view.headings,
     });
-    this.edits.place(this.active, map, box);
+    this.edits.place(entry.partName, map, box);
     this.pointer.keepPaint();
     this.edits.route?.viewport?.(entry.name, layout.panes);
   }

@@ -2,18 +2,30 @@
 // This reads one mirror and its pinned calculation results. It never writes
 // a calculated value to the workbook.
 import type { NumberLocale } from '../cascade/index.ts';
+import { formatCellRef } from '../store/index.ts';
 import type { CellEditing } from './cell-editing.ts';
 import type { ConditionalCut } from './conditional-cut.ts';
 import { connectedValues } from './connected-values.ts';
 import type { ShownGeneralText } from './decimal-selection.ts';
 import { NO_SHEET_STATE, sheetState, type EditorSnapshot } from './editor-model.ts';
 import type { Opened } from './opened-workbook.ts';
+import { formulaHistory } from './formula-binding.ts';
 import { pasteBelowTable } from './paste-below-table.ts';
 import { selectionSqref } from './selection-ranges.ts';
 import { selectionTotals } from './selection-totals.ts';
 import { textEntryNotice } from './text-entries.ts';
 import type { SheetView } from './surface-render.ts';
 import { NO_WORKBOOK_STATE, connectedStale, workbookState } from './workbook-state.ts';
+
+/** A key can publish the edit alone. A full publish reports the same draft steps. */
+export function draftSnapshot(edits: CellEditing) {
+  return {
+    editText: edits.draft,
+    editChanged: edits.changed,
+    composing: edits.composing,
+    formulaHistory: formulaHistory(edits),
+  };
+}
 
 export function editorSnapshot(
   state: EditorSnapshot,
@@ -82,9 +94,9 @@ export function editorSnapshot(
     zoom: view?.zoom ?? 1,
     headings: view?.headings ?? true,
     editing: edits.editing,
-    editText: edits.draft,
-    editChanged: edits.changed,
-    composing: edits.composing,
+    editSheet: edits.home?.index ?? null,
+    editRef: edits.home && edits.cell ? formatCellRef(edits.cell) : null,
+    ...draftSnapshot(edits),
     // A connected route admits a step on the history that its waiting commands leave, so the
     // toolbar shows Undo and Redo by the same projection (`connected-history.ts`).
     ...history,

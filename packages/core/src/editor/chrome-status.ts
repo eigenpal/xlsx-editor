@@ -144,13 +144,24 @@ export function selectionTotalsView(
   };
 }
 
+/** The open formula takes cells of the shown sheet, which is not its own. */
+const showsOtherSheet = (s: EditorSnapshot): boolean =>
+  s.editSheet !== null && s.editSheet !== s.activeSheet;
+
 /**
  * The part of the snapshot that the formula bar renders. The name box shows the selected range,
- * or the active cell of a selection of several ranges. @internal
+ * or the active cell of a selection of several ranges. While the open formula shows another sheet
+ * than its own, the name box shows the edited cell, which the content field edits, and `editedSheet`
+ * is the name of its sheet. Otherwise `editedSheet` is null. @internal
  */
 export const formulaSlice = (s: EditorSnapshot) => ({
   status: s.status,
-  ref: (s.selection?.ranges?.length ?? 0) > 1 ? (s.activeCell?.ref ?? null) : s.selectionRef,
+  ref: showsOtherSheet(s)
+    ? s.editRef
+    : (s.selection?.ranges?.length ?? 0) > 1
+      ? (s.activeCell?.ref ?? null)
+      : s.selectionRef,
+  editedSheet: showsOtherSheet(s) ? (s.sheets[s.editSheet!]?.name ?? null) : null,
   text: s.editText ?? s.activeCell?.content ?? '',
   editing: s.editing,
   view: s.mode === 'view',
@@ -163,6 +174,8 @@ export const tabsSlice = (s: EditorSnapshot) => ({
   status: s.status,
   sheets: s.sheets,
   activeSheet: s.activeSheet,
+  // The sheet of an open formula that takes cells of the shown sheet, or null.
+  formulaSheet: showsOtherSheet(s) ? s.editSheet : null,
   refusal: s.refusal,
   numberLocale: s.numberLocale,
   mode: s.mode,

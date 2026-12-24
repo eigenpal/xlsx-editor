@@ -839,10 +839,23 @@ describe('the status strip during a press', () => {
     m.send('pointerdown', point(m, 9, 1), { pointerType: 'touch', buttons: 1 });
     expect(held()).toEqual([false, '']);
     // A refused commit keeps the draft and shows its reason at once.
-    m.draft('=1+');
+    m.draft('=ROUND(101');
     m.send('pointerdown', point(m, 9, 1), down);
     expect(m.editor.snapshot().editing).toBe(true);
-    expect(m.editor.snapshot().refusal).not.toBeNull();
+    expect(m.editor.snapshot().refusal?.code).toBe('unreadable-formula');
     expect(held()).toEqual([false, '']);
+  });
+
+  test('a press that writes a reference in a formula holds the strip until the release', async () => {
+    const { m, held, message } = await withStrip();
+    m.draft('=1+');
+    m.send('pointerdown', point(m, 9, 1), down);
+    message();
+    expect(held()).toEqual([true, '0px']);
+    m.send('pointermove', point(m, 9, 2), down);
+    m.send('pointerup', point(m, 9, 2));
+    expect(held()).toEqual([false, '']);
+    expect(m.editor.snapshot()).toMatchObject({ editText: '=1+B10:C10', refusal: null });
+    expect(m.ref()).toBe('B3');
   });
 });

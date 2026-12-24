@@ -49,7 +49,6 @@ import {
   type ResolvedCellFormat,
 } from '../cascade/index.ts';
 import type { FontSource, TextMeasurer } from '../layout/index.ts';
-import type { AccessibleGridLabels } from '../output/index.ts';
 import {
   readCellEntry,
   refusalOf,
@@ -159,9 +158,8 @@ export interface EditorFailure {
     | 'xml.maxDepth'
     | 'workbook.maxSheetNameLength';
   /**
-   * With the code `fonts`, the packaged substitute faces that did not load while other faces
-   * did. Only `onFontError` passes such a failure: the workbook opens, and `snapshot().failure`
-   * stays `null`.
+   * With the code `fonts`, the packaged substitute faces that did not load while others did. Only
+   * `onFontError` passes such a failure: the workbook opens, and `snapshot().failure` is `null`.
    */
   readonly substituteFailures?: readonly SubstituteFontFailure[];
 }
@@ -192,9 +190,8 @@ export interface EditorSnapshot {
   /** 1 is 100%. */
   readonly zoom: number;
   /**
-   * The shown sheet shows its row and column headings: `x:sheetView/@showRowColHeaders` of its
-   * first sheet view (`CT_SheetView`, ECMA-376 Part 1, 18.3.1.87), true by default. True with no
-   * shown sheet.
+   * The shown sheet shows its headings: `x:sheetView/@showRowColHeaders` of its first sheet view
+   * (`CT_SheetView`, ECMA-376 Part 1, 18.3.1.87). True by default, and with no shown sheet.
    */
   readonly headings: boolean;
   /**
@@ -214,8 +211,12 @@ export interface EditorSnapshot {
   readonly selectionTotals?: SelectionTotals | null;
   /** The connected edits without a confirmed value, on every worksheet. @internal */
   readonly editOutcomes?: import('./connected-outcomes.ts').EditOutcomes;
-  /** The cell editor is open over the active cell. */
+  /** A cell edit is open, on the active cell of the sheet `editSheet`. */
   readonly editing: boolean;
+  /** The sheet of the open edit. A formula that takes cells of another sheet shows that one. */
+  readonly editSheet: number | null;
+  /** The cell of the open edit on that sheet, such as `D4`. */
+  readonly editRef: string | null;
   /**
    * The text of the open cell edit, as typed, or null when no edit is open. A formula bar shows
    * it in place of `activeCell.content`, so it follows the edit.
@@ -223,10 +224,15 @@ export interface EditorSnapshot {
   readonly editText: string | null;
   /**
    * The open cell edit has typed input, or holds text that differs from the cell's content.
-   * While this is true, redo is refused with `edit-pending`, as the toolbar disables it, and
-   * undo cancels the edit.
+   * While this is true, workbook redo is refused with `edit-pending` and workbook undo
+   * cancels the edit. The toolbar gives a step inside the formula priority.
    */
   readonly editChanged: boolean;
+  /**
+   * Steps in an open formula. A toolbar can undo or redo a range pick, an F4 change
+   * or a completed name without changing the saved cell. Absent outside these steps.
+   */
+  readonly formulaHistory?: { readonly canUndo: boolean; readonly canRedo: boolean } | undefined;
   /**
    * An input method composes in the open cell editor, or in a field that called `setEditText`.
    * Until it ends, undo and each command that would commit the edit are refused with `composing`.
@@ -577,6 +583,8 @@ export const EMPTY_SNAPSHOT: EditorSnapshot = Object.freeze({
   selectionTotals: null,
   editOutcomes: undefined,
   editing: false,
+  editSheet: null,
+  editRef: null,
   editText: null,
   editChanged: false,
   composing: false,
@@ -977,12 +985,4 @@ export function structureRefusalOf(pkg: XlsxPackage, sheet: string): EditRefusal
   const refusal = rejection ? refusalOf(rejection) : null;
   bySheet.set(sheet, refusal);
   return refusal;
-}
-
-/** The words that the accessible rows of the grid add to a cell text, from the catalog. */
-export function accessibleLabels(t: EditorTranslate): AccessibleGridLabels {
-  return {
-    staleCell: (text) => t('grid.staleResult', { text }),
-    staleNoResult: t('grid.staleNoResult'),
-  };
 }

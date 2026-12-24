@@ -29,6 +29,7 @@ import {
 } from 'vue';
 import {
   MAX_GO_TO_LENGTH,
+  bindFormulaField,
   composesKey,
   contentFieldText,
   editMoveOf,
@@ -83,6 +84,7 @@ export const FormulaBar = defineComponent({
     const hintId = useId();
     const reasonId = useId();
     const shortenedId = useId();
+    const editedId = useId();
     // The refusal at the last run: a refusal that came before the edit opened, such as a
     // refused sheet rename, does not refuse the text of the edit. It starts empty, so a field
     // that mounts during a refused edit is marked invalid.
@@ -123,6 +125,9 @@ export const FormulaBar = defineComponent({
     const bindField = (el: unknown): void => {
       const next = el as HTMLTextAreaElement | null;
       if (next === field) return;
+      // The engine writes a pointed reference, F4, and a chosen function in the field that has
+      // the keyboard.
+      bindFormulaField(editor.value, field, next);
       field = next;
       if (!next) endOpenComposition();
       else if (doc !== next.ownerDocument) {
@@ -131,6 +136,14 @@ export const FormulaBar = defineComponent({
         doc.addEventListener('selectionchange', onSelectionChange);
       }
     };
+    watch(
+      editor,
+      (now, was) => {
+        bindFormulaField(was, field, null);
+        bindFormulaField(now, null, field);
+      },
+      { flush: 'sync' }
+    );
     onBeforeUnmount(() => {
       doc?.removeEventListener('selectionchange', onSelectionChange);
       doc = null;
@@ -143,7 +156,7 @@ export const FormulaBar = defineComponent({
     return () => {
       const s = snap.value;
       if (s.status !== 'ready') return null;
-      const { editing, refusal, text } = s;
+      const { editing, refusal, text, editedSheet } = s;
       const shown = contentFieldText(text);
       const shortened = shown.length < text.length;
       const readOnly = s.view || shortened;
@@ -184,10 +197,21 @@ export const FormulaBar = defineComponent({
       };
       const lines = shortened ? 1 : text.split('\n').length;
       const reason = invalid && refusal ? refusalText(refusal, t, s.numberLocale) : '';
+      // The open formula shows another sheet than its own: the bar says which cell it edits.
+      const edited =
+        editedSheet === null
+          ? null
+          : t('formulaBar.editedCell', { ref: s.ref ?? '', sheet: editedSheet });
+      const hints = `${edited === null ? '' : `${editedId} `}${hintId}`;
       const showLine = (e: Event): void => showCaretLine(e.currentTarget as HTMLTextAreaElement);
       return (
         <div class="xlsx-formula-bar" dir={dir.value} onMousedown={keepGridFocus}>
           <NameBox reference={s.ref ?? ''} focusContent={nameBoxFocus} />
+          {edited === null ? null : (
+            <span id={editedId} class="xlsx-formula-origin" title={edited}>
+              {edited}
+            </span>
+          )}
           <div
             class="xlsx-cell-content-box"
             data-lines={lines > 1 ? '' : undefined}
@@ -212,8 +236,8 @@ export const FormulaBar = defineComponent({
                   : s.view
                     ? undefined
                     : invalid
-                      ? `${reasonId} ${hintId}`
-                      : hintId
+                      ? `${reasonId} ${hints}`
+                      : hints
               }
               readonly={readOnly}
               aria-invalid={invalid || undefined}
@@ -245,6 +269,8 @@ export const FormulaBar = defineComponent({
               onFocus={showLine}
               onSelect={showLine}
             />
+            {/* The engine fills it: what the arrow keys do in an open formula (`formula-cue.ts`). */}
+            <span class="xlsx-cell-content-keys" />
             {shortened ? (
               <span
                 id={shortenedId}
@@ -260,7 +286,7 @@ export const FormulaBar = defineComponent({
             ) : null}
           </div>
           <span id={hintId} hidden>
-            {t('formulaBar.contentHint')}
+            {`${t('formulaBar.contentHint')} ${t('formulaBar.arrowsHint')}`}
           </span>
           <span id={reasonId} hidden>
             {reason}

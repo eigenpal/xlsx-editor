@@ -293,8 +293,8 @@ function runMenuSlotNow(
  * Copy or cut through the grid's own clipboard event: the grid takes the focus, and the
  * document's `copy` or `cut` command fires the event at it. Where the browser fires no event,
  * copy through the editor, and write the text with the host window's clipboard. In an open cell
- * edit, the cell editor takes the focus and the event, as for the key: the selected text of the
- * edit is copied or cut, and the cells are not.
+ * edit, the cell editor, or the formula bar field that has the keyboard, takes the event, as for
+ * the key: the selected text of the edit is copied or cut, and the cells are not.
  */
 function copyThroughGrid(editor: XlsxEditorInstance, kind: 'copy' | 'cut'): EditResult {
   // The focus runs the focus listeners of the host page first: the command acts on the state

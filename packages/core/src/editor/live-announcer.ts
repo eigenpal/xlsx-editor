@@ -129,6 +129,19 @@ export class LiveAnnouncer {
   }
 
   /**
+   * Drop `words` when the region still holds them: they are not true any more, such as a reference
+   * that an undo took out of an open formula. Another message stays, and so does an unsaid change,
+   * which the paint then says.
+   */
+  unsay(words: string): void {
+    const live = this.region();
+    const text = live?.textContent;
+    if (!live || (text !== words && text !== `${words}${REANNOUNCE}`)) return;
+    live.textContent = '';
+    if (this.#pending && this.#heard === text) this.#heard = '';
+  }
+
+  /**
    * Empty the live region and forget an unsaid change: another workbook opens, or a detach. A
    * detach keeps the selection (`forget` false), so after the next attach a move inside the
    * same selection still says the active cell.

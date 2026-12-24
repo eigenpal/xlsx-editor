@@ -56,6 +56,8 @@ async function open(mode: 'edit' | 'view' = 'edit', bytes: Uint8Array = workbook
   const nameBox = view.getByLabelText('Cell reference') as HTMLInputElement;
   const cellEditor = view.container.querySelector('.xlsx-cell-editor') as HTMLTextAreaElement;
   const grid = view.container.querySelector('.xlsx-scroller') as HTMLElement;
+  // An earlier test can leave a mouse button down. Release it so selection events resume.
+  fireEvent.mouseUp(content);
   return { view, viewer: viewer!, content, nameBox, cellEditor, grid };
 }
 
@@ -268,6 +270,24 @@ describe('the content field', () => {
     expect(content.getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(content);
     expect(strip(view)).not.toBe('');
+  });
+
+  test('a misspelled function and a semicolon show what to correct', async () => {
+    const { view, viewer, content, cellEditor } = await open();
+    for (const field of [content, cellEditor])
+      for (const [text, advice] of [
+        ['=SUMM(A1:B1)', 'Did you mean SUM?'],
+        ['=SUM(A1;B1)', 'Use a comma, such as SUM(A1,B1).'],
+      ] as const) {
+        act(() => void viewer.beginEdit());
+        field.focus();
+        typeIn(field, text);
+        fireEvent.keyDown(field, { key: 'Enter' });
+        expect(strip(view)).toContain(advice);
+        expect([content.value, cellEditor.value]).toEqual([text, text]);
+        expect(content.getAttribute('aria-invalid')).toBe('true');
+        act(() => viewer.cancelEdit());
+      }
   });
 
   test('the invalid field names its reason, and is valid again once its text changes', async () => {

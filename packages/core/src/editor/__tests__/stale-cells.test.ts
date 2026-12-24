@@ -11,7 +11,7 @@ import { createXlsxEditor, type XlsxEditorInstance } from '../index.ts';
 import { statusSlice, statusView } from '../chrome-status.ts';
 import { englishText } from '../english.ts';
 import { flushEditor } from './flush-editor.ts';
-import { staleMarksOf } from './stale-marks.ts';
+import { noResultSignsOf, staleMarksOf } from './stale-marks.ts';
 import type { FontSource } from '../../layout/index.ts';
 
 const fontsDir = join(
@@ -61,7 +61,11 @@ async function mount(bytes: Uint8Array) {
     if (strip.kind !== 'strip') throw new Error('no strip');
     return strip.notices.find((n) => n.id === 'stale' && n.on)?.text;
   };
-  return { viewer, host, scroller, marks, said, notice };
+  const signs = () => {
+    flushEditor(viewer);
+    return noResultSignsOf(host);
+  };
+  return { viewer, host, scroller, marks, signs, said, notice };
 }
 
 const LEDGER = buildXlsx({
@@ -249,5 +253,161 @@ describe('the mark of a stale cell', () => {
       expect(1.05 / (mark + 0.05)).toBeGreaterThan(4.5);
       expect((edge + 0.05) / (mark + 0.05)).toBeGreaterThan(4.5);
     }
+  });
+});
+
+/** A formula cell with no `x:v`. */
+const bare = (ref: string, s?: number) => c(ref, undefined, { f: '1+1', ...(s ? { s } : {}) });
+
+describe('the sign of a formula with no result', () => {
+  test('an entered formula shows one until an undo, and also after a save and reopen', async () => {
+    const book = buildXlsx({
+      sheets: [{ name: 'S', rows: row(10, [c('F10', 12), c('G10', 3.5)]) }],
+    });
+    const { viewer, host, marks, signs } = await mount(book);
+    expect(signs()).toEqual([]);
+    expect(viewer.enterValue('=F10*G10', { row: 9, col: 7 }).ok).toBe(true);
+    expect([marks().length, signs().length]).toEqual([1, 1]);
+    // It is a drawing: no text node, and the words of the cell stay as they were.
+    expect(host.querySelector('.xlsx-overlay')?.textContent).toBe('');
+    expect(host.querySelector('[data-cell="H10"]')?.textContent).toBe(
+      'No result, not recalculated'
+    );
+    const saved = viewer.save()!;
+    viewer.undo();
+    expect([marks().length, signs().length]).toEqual([0, 0]);
+    const again = await mount(saved);
+    expect([again.marks().length, again.signs().length]).toEqual([1, 1]);
+    // The saved cell holds the formula and no result.
+    expect(again.viewer.enterValue('7', { row: 9, col: 7 }).ok).toBe(true);
+    expect(again.signs()).toEqual([]);
+  });
+
+  test('a stored result never gets one, also when the cell shows no text', async () => {
+    const f = '1+1';
+    const stored = [
+      c('A1', 0, { f }),
+      c('B1', -12.5, { f }),
+      c('C1', true, { f }),
+      c('D1', '#N/A', { f, t: 'e' }),
+      c('E1', 'text', { f, t: 'str' }),
+      // An empty string and spaces, and an empty string in a cell that wraps its text.
+      c('F1', '', { f, t: 'str' }),
+      c('G1', '  ', { f, t: 'str' }),
+      c('H1', '', { f, t: 'str', s: 1 }),
+      // A number that its number format hides, and a value that cannot be read.
+      c('I1', 5, { f, s: 2 }),
+      c('J1', 'x', { f, t: 'n' }),
+    ];
+    const { marks, signs } = await mount(
+      buildXlsx({
+        calcPr: FLAG,
+        styles: {
+          numFmts: ['<numFmt numFmtId="200" formatCode=";;;"/>'],
+          cellXfs: [
+            '<xf applyAlignment="1"><alignment wrapText="1"/></xf>',
+            '<xf numFmtId="200" applyNumberFormat="1"/>',
+          ],
+        },
+        sheets: [{ name: 'S', rows: row(1, stored) + row(2, [bare('A2'), bare('B2', 1)]) }],
+      })
+    );
+    expect(marks()).toHaveLength(stored.length + 2);
+    // Only the cells of row 2, which starts 20 pixels down.
+    expect(signs()).toHaveLength(2);
+    for (const { y } of signs()) expect(y).toBeGreaterThan(20);
+  });
+
+  test('each sign stays in its cell, after the mark, and a cell with no room gets none', async () => {
+    const { viewer, signs, marks, scroller } = await mount(
+      buildXlsx({
+        sheets: [
+          {
+            name: 'S',
+            cols: '<cols><col min="2" max="2" width="1" customWidth="1"/></cols>',
+            rows:
+              row(1, [bare('A1'), bare('B1'), bare('C1')]) +
+              row(2, [bare('A2')], 'ht="6" customHeight="1"') +
+              row(4, [bare('C4')]),
+            merges: ['C4:D8'],
+          },
+        ],
+      })
+    );
+    // `B1` is too narrow and `A2` is too low. Both keep the mark.
+    expect([marks().length, signs().length]).toEqual([5, 3]);
+    // The rectangle of a cell, from the outline of the active cell.
+    const cellAt = (at: number, col: number) => {
+      viewer.select({ row: at, col });
+      flushEditor(viewer);
+      const { left, top, width, height } = (
+        scroller.querySelector('.xlsx-active-cell') as HTMLElement
+      ).style;
+      const [x, y] = [parseFloat(left), parseFloat(top)];
+      return { x, y, right: x + parseFloat(width), bottom: y + parseFloat(height) };
+    };
+    for (const zoom of [0.75, 1, 1.5, 2]) {
+      viewer.setZoom(zoom);
+      const found = signs();
+      expect(found).toHaveLength(3);
+      for (const [r, col] of [
+        [0, 0],
+        [0, 2],
+        [3, 2],
+      ] as const) {
+        const cell = cellAt(r, col);
+        const inside = found.filter(
+          (sign) =>
+            sign.x > cell.x + 7 &&
+            sign.y > cell.y &&
+            sign.x + sign.width < cell.right &&
+            sign.y + sign.height < cell.bottom
+        );
+        expect(inside).toHaveLength(1);
+        expect(inside[0]!.height).toBeGreaterThanOrEqual(11);
+      }
+    }
+    // At a low zoom a row of one line has no room, and the merged range has.
+    viewer.setZoom(0.5);
+    expect([marks().length, signs().length]).toEqual([5, 1]);
+    // A row that the window cuts to 8 pixels has no room for a sign.
+    viewer.setZoom(1);
+    scroller.scrollTop = 12;
+    scroller.dispatchEvent(new scroller.ownerDocument.defaultView!.Event('scroll'));
+    expect([marks().length, signs().length]).toEqual([5, 1]);
+  });
+
+  test('a dense sheet adds two nodes for all signs, and a repaint keeps no old one', async () => {
+    const letters = [...'ABCDEFGHIJKL'];
+    const rows = Array.from({ length: 300 }, (_, i) =>
+      row(
+        i + 1,
+        letters.map((l) => bare(`${l}${i + 1}`))
+      )
+    ).join('');
+    const { viewer, host, marks, signs } = await mount(
+      buildXlsx({ sheets: [{ name: 'S', rows }] })
+    );
+    const drawn = () => {
+      const paths = [...host.querySelectorAll('.xlsx-stale-cells > path')];
+      return { nodes: paths.length, size: paths.map((p) => p.getAttribute('d')!.length) };
+    };
+    const count = signs().length;
+    expect(count).toBeGreaterThan(100);
+    expect(count).toBeLessThan(400);
+    const first = drawn();
+    expect(first.nodes).toBe(4);
+    // The text of the paths follows the shown cells, with a small constant for each sign.
+    expect(first.size[2]! + first.size[3]!).toBeLessThan(count * 280);
+    for (let i = 0; i < 5; i += 1) {
+      viewer.select({ row: i, col: 1 });
+      signs();
+    }
+    expect(drawn()).toEqual(first);
+    expect(host.querySelectorAll('.xlsx-stale-cells')).toHaveLength(1);
+    // Many more cells show at a low zoom, and no row has room for a sign.
+    viewer.setZoom(0.25);
+    expect(marks().length).toBeGreaterThan(count);
+    expect([signs().length, drawn().nodes]).toEqual([0, 2]);
   });
 });

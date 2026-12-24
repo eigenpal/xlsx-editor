@@ -81,7 +81,11 @@ export async function serveCalculation(
   const state = target.acquire(writerToken);
   if (!state) return refuse('unavailable');
   const engine = (state.state.calculation ??= new WriterCalculation(writer, state.ledger));
-  const work = engine.run(request, new GraphBudget({}, context.signal), Date.now());
+  // Supply time and a new seed once per authorized calculation. A retry
+  // inside that calculation has the same inputs (ECMA-376 Part 1, 18.17.7.267
+  // and 18.17.7.268). No workbook content selects or reads the seed.
+  const seed = globalThis.crypto.getRandomValues(new Uint32Array(1))[0]!;
+  const work = engine.run(request, new GraphBudget({}, context.signal), Date.now(), seed);
   try {
     for (;;) {
       if (context.signal.aborted) throw new Error('cancelled');

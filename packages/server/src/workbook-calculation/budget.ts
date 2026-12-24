@@ -7,6 +7,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // uses its own per-pass caps. A request cannot obtain more work by dividing
 // its inputs into scopes, replacing bindings or retrying a failed pass.
 import {
+  CalculationStopped,
   MAX_BUILD_CODE_UNITS,
   MAX_FORMULA_CELLS,
   MAX_GRAPH_REFERENCES,
@@ -29,7 +30,7 @@ export type GraphResource = keyof GraphLimits;
 export type GraphFailure =
   GraphResource | 'cancelled' | 'invalid-source' | 'precision-unverified' | 'unstable-reads';
 
-export class GraphStopped extends Error {
+export class GraphStopped extends CalculationStopped {
   constructor(readonly reason: GraphFailure) {
     super(reason);
   }

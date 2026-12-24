@@ -180,12 +180,54 @@ export const CONNECTION_FEATURES: readonly SupportFeature[] = [
     },
   },
   {
+    id: 'editing.connected-arrays',
+    name: 'Array lookups, filters and sorts in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates `XLOOKUP`, `XMATCH` and functions that filter, sort or reshape arrays on the server. An array result needs a function that reads it, such as `SUM` or `INDEX`. The session does not fill adjacent cells. `MAXIFS`, `MINIFS`, `IFS` and `SWITCH` return one value.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [
+        `${CALCULATION}/writer-array-history.test.ts`,
+        `${CALCULATION}/writer-array-modes.test.ts`,
+        `${CALCULATION}/writer-array-positions.test.ts`,
+        `${CALCULATION}/writer-selection-history.test.ts`,
+        `${CALCULATION}/writer-selection-modes.test.ts`,
+      ],
+    },
+  },
+  {
+    id: 'editing.connected-visible-totals',
+    name: 'Totals of visible rows in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates `SUBTOTAL` and `AGGREGATE` on the server. The first argument of `SUBTOTAL` selects whether manually hidden rows count. Rows that a filter hides never count in `SUBTOTAL`. If the writer cannot verify a filter result, the total stays unresolved.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [`${CALCULATION}/writer-totals.test.ts`, `${CALCULATION}/writer-visibility.test.ts`],
+    },
+  },
+  {
+    id: 'editing.connected-random',
+    name: 'Random values in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates `RAND`, `RANDBETWEEN` and `RANDARRAY` on the server. The values change only in a new calculation. A block of several values needs a function that reads it. A fractional limit in `RANDBETWEEN` stays unresolved.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [`${CALCULATION}/writer-random.test.ts`],
+    },
+  },
+  {
     id: 'editing.connected-conditions',
     name: 'Conditional counts, sums and averages',
     category: 'editing',
     status: 'partial',
     notes:
-      'An explicit calculation evaluates `AVERAGEIF`, `AVERAGEIFS`, `COUNTIF`, `COUNTIFS`, `SUMIF` and `SUMIFS` on the server. Conditions can use whole numbers, text, wildcards and logical values. A comparison with a decimal in text, or a text with a digit and no wildcard, stays unresolved. A condition also stays unresolved when the precision of a calculated decimal can change the result. A text condition over text outside ASCII stays unresolved. So does a number condition over text with a digit. A selected text in the range to add also leaves the result unresolved. `COUNTIF`, `SUMIF` and `SUMIFS` stay unresolved when an empty cell can change the result. `COUNTIFS` and `AVERAGEIFS` treat an empty cell as 0. A formula over the calculation limit of 200,000 steps gets no result and has a separate notice. Another explicit calculation tries it again with the same limit. A formula that changes without an edit can then have no result in that calculation. Conditional functions share the reads of ranges with the same columns and first row. `MAXIFS` and `MINIFS` are not calculated.',
+      'An explicit calculation evaluates `AVERAGEIF`, `AVERAGEIFS`, `COUNTIF`, `COUNTIFS`, `SUMIF` and `SUMIFS` on the server. Conditions can use whole numbers, text, wildcards and logical values. A comparison with a decimal in text, or a text with a digit and no wildcard, stays unresolved. A condition also stays unresolved when the precision of a calculated decimal can change the result. A text condition over text outside ASCII stays unresolved. So does a number condition over text with a digit. A selected text in the range to add also leaves the result unresolved. `COUNTIF`, `SUMIF` and `SUMIFS` stay unresolved when an empty cell can change the result. `COUNTIFS` and `AVERAGEIFS` treat an empty cell as 0. A formula over the calculation limit of 200,000 steps gets no result and has a separate notice. Another explicit calculation tries it again with the same limit. A formula that changes without an edit can then have no result in that calculation. Conditional functions share the reads of ranges with the same columns and first row. See `editing.connected-arrays` for `MAXIFS` and `MINIFS`.',
     docsLink: '/docs/connected-editing',
     evidence: {
       tests: [
@@ -207,7 +249,7 @@ export const CONNECTION_FEATURES: readonly SupportFeature[] = [
     category: 'editing',
     status: 'partial',
     notes:
-      'An explicit calculation evaluates `ADDRESS`, `AREAS`, `CHOOSE`, `COLUMN`, `COLUMNS`, `HLOOKUP`, `LOOKUP`, `ROW` and `ROWS` on the server. An approximate match needs sorted keys of one type. Other keys stay unresolved. `HLOOKUP` and `LOOKUP` stay unresolved when the precision of a calculated decimal can change the key that they select. `ADDRESS`, `CHOOSE` and `HLOOKUP` stay unresolved when the precision of a position does not decide its integer part. `INDEX`, `MATCH`, `OFFSET` and `VLOOKUP` use the stored number without these checks. `ADDRESS` needs a sheet name that is not empty, or no sheet name. `LOOKUP` formulas with the same range of sorted keys read it once. A lookup over the calculation limit of 200,000 steps gets no result, and another explicit calculation tries it again. `XLOOKUP` and `XMATCH` are not calculated.',
+      'An explicit calculation evaluates `ADDRESS`, `AREAS`, `CHOOSE`, `COLUMN`, `COLUMNS`, `HLOOKUP`, `LOOKUP`, `ROW` and `ROWS` on the server. An approximate match needs sorted keys of one type. Other keys stay unresolved. `HLOOKUP` and `LOOKUP` stay unresolved when the precision of a calculated decimal can change the key that they select. `ADDRESS`, `CHOOSE` and `HLOOKUP` stay unresolved when the precision of a position does not decide its integer part. `INDEX`, `MATCH`, `OFFSET` and `VLOOKUP` use the stored number without these checks. `ADDRESS` needs a sheet name that is not empty, or no sheet name. `LOOKUP` formulas with the same range of sorted keys read it once. A lookup over the calculation limit of 200,000 steps gets no result, and another explicit calculation tries it again. See `editing.connected-arrays` for `XLOOKUP` and `XMATCH`.',
     docsLink: '/docs/connected-editing',
     evidence: {
       tests: [
@@ -241,7 +283,7 @@ export const CONNECTION_FEATURES: readonly SupportFeature[] = [
     category: 'editing',
     status: 'partial',
     notes:
-      'An explicit calculation evaluates 45 functions for rounding, division, powers, logarithms and trigonometry on the server. A number outside the domain of a function gives an error value. A rounding, a division or a truncation stays unresolved when the precision of the number does not decide one result. `GCD`, `LCM` and `MULTINOMIAL` need at least one number. `ROMAN` leaves some numbers unresolved in forms 1, 2 and 3. `RAND` and `RANDBETWEEN` are not calculated.',
+      'An explicit calculation evaluates 45 functions for rounding, division, powers, logarithms and trigonometry on the server. A number outside the domain of a function gives an error value. A rounding, a division or a truncation stays unresolved when the precision of the number does not decide one result. `GCD`, `LCM` and `MULTINOMIAL` need at least one number. `ROMAN` leaves some numbers unresolved in forms 1, 2 and 3. See `editing.connected-random` for `RAND` and `RANDBETWEEN`.',
     docsLink: '/docs/connected-editing',
     evidence: {
       tests: [

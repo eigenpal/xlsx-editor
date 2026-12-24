@@ -152,11 +152,12 @@ export class WriterCalculation {
   *run(
     request: CalculationRequest,
     budget: GraphBudget,
-    utcMillis: number
+    utcMillis: number,
+    randomSeed?: number
   ): Generator<void, WriterCalculationResult> {
     try {
       budget.check();
-      return yield* this.#run(request, budget, utcMillis);
+      return yield* this.#run(request, budget, utcMillis, randomSeed);
     } catch (error) {
       if (error instanceof GraphStopped) return refuse(calculationFailureOfStop(error.reason));
       if (error instanceof CapReached) return refuse('work-limit');
@@ -167,7 +168,8 @@ export class WriterCalculation {
   *#run(
     request: CalculationRequest,
     budget: GraphBudget,
-    utcMillis: number
+    utcMillis: number,
+    randomSeed?: number
   ): Generator<void, WriterCalculationResult> {
     if (this.#busy || this.#disposed || this.writer.state !== 'ready') return refuse('unavailable');
     const view = this.writer.view();
@@ -239,7 +241,8 @@ export class WriterCalculation {
         request,
         budget,
         undefined,
-        props.now
+        props.now,
+        randomSeed
       );
       const attempt = yield* requestPlan;
       if (!attempt.ok)

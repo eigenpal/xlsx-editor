@@ -88,6 +88,7 @@ export interface Binding extends GraphFormula {
   readonly structure: boolean;
   readonly format: boolean;
   readonly visibility: boolean;
+  readonly total?: 'subtotal' | 'aggregate';
   readonly edges: number;
   readonly units: number;
 }
@@ -117,6 +118,13 @@ const SELECTIVE = new Set([
   'MATCH',
   'XMATCH',
   'XLOOKUP',
+  // FILTER skips the fallback on a match. A slice reads only the selected rows or columns.
+  'FILTER',
+  '_XLWS.FILTER',
+  'CHOOSECOLS',
+  'CHOOSEROWS',
+  'TAKE',
+  'DROP',
   // Reference metadata needs no cell value (ECMA-376 Part 1, 18.17.7.10,
   // 18.17.7.42, 18.17.7.43, 18.17.7.185, 18.17.7.281 and 18.17.7.282).
   'AREAS',
@@ -209,12 +217,12 @@ export function bindings(inputs: FormulaInputs, templates: FormulaTemplates, bud
     if (master) budget.charge('graph-references', 1);
     names = [];
     let selective = false;
+    let total: Binding['total'];
     let volatile = false,
       today = false,
       now = false,
       structure = false,
-      format = false,
-      visibility = false;
+      format = false;
     if (tree)
       for (const node of tree.nodes) {
         budget.step();
@@ -226,7 +234,8 @@ export function bindings(inputs: FormulaInputs, templates: FormulaTemplates, bud
         if (node.name === 'NOW') now = true;
         if (STRUCTURAL.has(node.name)) structure = true;
         if (node.name === 'CELL') format = true;
-        if (node.name === 'SUBTOTAL' || node.name === 'AGGREGATE') visibility = true;
+        if (node.name === 'SUBTOTAL') total = 'subtotal';
+        if (node.name === 'AGGREGATE') total ??= 'aggregate';
       }
     const bound = tree
       ? binder.inputsOf(tree, sheet)
@@ -247,7 +256,8 @@ export function bindings(inputs: FormulaInputs, templates: FormulaTemplates, bud
       selective,
       structure,
       format,
-      visibility,
+      visibility: total !== undefined,
+      ...(total ? { total } : {}),
       edges: budget.references - start,
       units: budget.codeUnits - before,
     };

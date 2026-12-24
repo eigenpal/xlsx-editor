@@ -20,6 +20,10 @@ import { WRITER_CASHFLOWS } from './writer-cashflows';
 import { WRITER_SECURITIES } from './writer-securities';
 import { WRITER_PROBABILITY } from './writer-probability';
 import { WRITER_SAMPLES } from './writer-samples';
+import { WRITER_SELECTIONS } from './writer-selections';
+import { WRITER_ARRAYS } from './writer-arrays';
+import { WRITER_TOTALS } from './writer-totals';
+import { WRITER_RANDOM } from './writer-random';
 import { WRITER_FUNCTIONS } from './writer-functions';
 
 export const EVIDENCE: readonly EvidenceRecord[] = Object.freeze([
@@ -36,6 +40,10 @@ export const EVIDENCE: readonly EvidenceRecord[] = Object.freeze([
   ...WRITER_SECURITIES,
   ...WRITER_PROBABILITY,
   ...WRITER_SAMPLES,
+  ...WRITER_SELECTIONS,
+  ...WRITER_ARRAYS,
+  ...WRITER_TOTALS,
+  ...WRITER_RANDOM,
   ...RESTRICTION_EVIDENCE,
 ]);
 

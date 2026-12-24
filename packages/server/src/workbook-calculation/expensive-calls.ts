@@ -131,3 +131,9 @@ export const ORDERED_CALLS: readonly string[] = [
   'Z.TEST',
   'ZTEST',
 ];
+
+/** Extensions that sort or group a whole array. */
+export const ARRAY_CALLS: readonly string[] = ['SORT', 'SORTBY', 'UNIQUE'];
+
+/** Extensions of the conditional totals. */
+export const EXTREME_CALLS: readonly string[] = ['MAXIFS', 'MINIFS'];

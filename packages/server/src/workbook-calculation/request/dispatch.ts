@@ -99,7 +99,8 @@ export function* prepareCalculation(
   request: CalculationRequest,
   budget: GraphBudget,
   approvals: CalculationApprovals = DEFAULT_APPROVALS,
-  now?: number
+  now?: number,
+  randomSeed?: number
 ): Generator<void, Attempt> {
   budget.check();
   if (request.revision !== view.revision)
@@ -120,7 +121,7 @@ export function* prepareCalculation(
   const retry = request.job !== 'automatic';
   const candidate = yield* engine.prepare(
     frame,
-    { ...selection, retry, deferred, now, balancePasses: true },
+    { ...selection, retry, deferred, now, randomSeed, balancePasses: true },
     budget
   );
   return { ok: true, plan, candidate };

@@ -41,6 +41,9 @@ export type FunctionArg = StackValue | null;
 
 /** What a function reads besides its arguments. */
 export interface FunctionContext {
+  /** One draw at this call site. Only a seeded host run supplies it. */
+  readonly sample?: ((offset: number) => number) | undefined;
+  readonly rowFacts?: import('../families/aggregate/profile').AggregateProfile | undefined;
   readonly references?: ReferenceReader;
   readonly position?: import('../source').CellRef;
   /** The step count and the text count of the run. */

@@ -131,6 +131,8 @@ export interface AreaReader {
 
 /** What one evaluation reads: the formula cell, the counter of the run, and the reference side. */
 export interface EvalContext {
+  readonly samples?: ((site: number, offset: number) => number) | undefined;
+  readonly rowFacts?: FunctionContext['rowFacts'];
   readonly functions?: ReadonlyMap<string, FunctionEntry>;
   readonly sheet: SheetId;
   readonly row: number;
@@ -384,6 +386,8 @@ export function evaluateValue(
       const references = context.references;
       const functionContext: FunctionContext = {
         references,
+        rowFacts: context.rowFacts,
+        sample: context.samples ? (offset) => context.samples!(at, offset) : undefined,
         position: { sheet: context.sheet, row: context.row, col: context.col },
         counter: context.counter,
         values: (value, visit) => references.values(value, visit),

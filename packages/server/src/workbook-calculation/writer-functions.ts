@@ -6,6 +6,8 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // Only the connected writer installs these handlers. The graph follows actual reads,
 // including resized targets for AVERAGEIF and SUMIF (ECMA-376 Part 1, 18.17.7.20 and
 // 18.17.7.307). Each optional extension here has a test through the writer.
+import { entries as conditions } from '../formula-engine/families/extra-logic';
+import { entries as lookups } from '../formula-engine/families/extended-lookups';
 import { criteriaFunctions } from '../formula-engine/criteria/conditional';
 import { entries as additional } from '../formula-engine/families/additional-math';
 import { entries as engineering } from '../formula-engine/families/engineering';
@@ -32,11 +34,15 @@ import { entries as gaussian } from '../formula-engine/families/extra-normal';
 import { entries as ranks } from '../formula-engine/families/extra-ranks';
 import { entries as tests } from '../formula-engine/families/extra-tests';
 import { entries as sampleStatistics } from '../formula-engine/families/extra-moments';
+import { entries as ordered } from '../formula-engine/families/array-order';
+import { entries as rearranged } from '../formula-engine/families/rearrange';
 import { entries as matrices } from '../formula-engine/families/matrix';
 import { entries as transposition } from '../formula-engine/families/transpose';
 import { entries as money } from '../formula-engine/families/thai-currency';
 import { entries as database } from '../formula-engine/families/database';
 import { listEntries } from '../formula-engine/families/reductions/lists';
+import { subtotalEntry } from '../formula-engine/families/reductions/subtotal';
+import { aggregateEntry } from '../formula-engine/families/aggregate/aggregate';
 import { positionEntries } from '../formula-engine/families/reductions/positions';
 import { entries as horizontal } from '../formula-engine/families/horizontal';
 import { entries as information } from '../formula-engine/families/information';
@@ -45,10 +51,8 @@ import type { FunctionEntry } from '../formula-engine/functions/table';
 import * as expensive from './expensive-calls';
 import { withAllowances } from './work-allowance';
 
-// Volatile functions need a sample tied to the calculation revision.
-const deterministic = new Map(arithmetic());
-deterministic.delete('RAND');
-deterministic.delete('RANDBETWEEN');
+import { RANDARRAY } from '../formula-engine/families/rearrange/randarray';
+
 const criteria = criteriaFunctions({ readsBeyondReference: true });
 // Decimal text inside a complex number needs an explicit convention.
 // ECMA-376 Part 1, 18.17.5.3 defines numeric tokens, not regional settings.
@@ -106,19 +110,28 @@ function writerFunctions(
     ...ranks(),
     ...tests(),
     ...matrices(),
+    ...ordered(),
+    ...rearranged(),
     ...transposition(),
     ...additional(),
     ...engineering({
       extensions: true,
       decimalCoefficients: (region.locale?.decimal ?? region.decimal) === '.',
     }),
-    ...deterministic,
+    ...arithmetic(),
+    ['RANDARRAY', RANDARRAY],
     ...database(),
     ...listEntries(),
+    ['SUBTOTAL', subtotalEntry()],
+    ['AGGREGATE', aggregateEntry()],
     ...positionEntries(),
     ...horizontal(),
     ...information(),
     ...references(),
+    ...conditions(),
+    ...lookups(),
+    ['MAXIFS', criteria.get('MAXIFS')!],
+    ['MINIFS', criteria.get('MINIFS')!],
     ['AVERAGEIF', criteria.get('AVERAGEIF')!],
     ['AVERAGEIFS', criteria.get('AVERAGEIFS')!],
     ['COUNTIF', criteria.get('COUNTIF')!],

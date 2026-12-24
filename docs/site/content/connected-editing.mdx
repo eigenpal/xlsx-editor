@@ -164,8 +164,14 @@ A session calculates only the functions in this table. Some arguments leave a fo
 | Other continuous distributions | `BETA.DIST`, `BETA.INV`, `BETADIST`, `BETAINV`, `EXPON.DIST`, `EXPONDIST`, `GAMMA`, `GAMMA.DIST`, `GAMMA.INV`, `GAMMADIST`, `GAMMAINV`, `GAMMALN`, `GAMMALN.PRECISE`, `WEIBULL`, `WEIBULL.DIST` |
 | Discrete distributions | `BINOM.DIST`, `BINOM.DIST.RANGE`, `BINOM.INV`, `BINOMDIST`, `CRITBINOM`, `HYPGEOM.DIST`, `HYPGEOMDIST`, `NEGBINOM.DIST`, `NEGBINOMDIST`, `PERMUTATIONA`, `POISSON`, `POISSON.DIST` |
 | Statistical tests | `CHISQ.TEST`, `CHITEST`, `F.TEST`, `FTEST`, `T.TEST`, `TTEST`, `Z.TEST`, `ZTEST` |
+| Lookup in any order | `XLOOKUP`, `XMATCH` |
+| Conditions and choices | `IFNA`, `IFS`, `MAXIFS`, `MINIFS`, `SWITCH`, `XOR` |
+| Totals of visible rows | `AGGREGATE`, `SUBTOTAL` |
+| Random values | `RAND`, `RANDARRAY`, `RANDBETWEEN` |
+| Array values | `FILTER`, `MUNIT`, `SEQUENCE`, `SORT`, `SORTBY`, `UNIQUE` |
+| Array shape | `CHOOSECOLS`, `CHOOSEROWS`, `DROP`, `EXPAND`, `HSTACK`, `TAKE`, `TOCOL`, `TOROW`, `TRIMRANGE`, `VSTACK`, `WRAPCOLS`, `WRAPROWS` |
 
-Other functions, such as `MAXIFS`, `MINIFS`, `RAND`, `RANDBETWEEN` and `XLOOKUP`, stay unresolved.
+Other functions, such as `CALL`, `HYPERLINK`, `RTD` and `WEBSERVICE`, stay unresolved.
 
 ### Write a condition
 
@@ -417,6 +423,48 @@ Read the cumulative argument before you compare results. For example, `=ROUND(NO
 Older names, such as `NORMDIST` and `TINV`, remain available. Older and newer names can treat an invalid argument differently. For example, `=NORMSINV(0)` returns `#NUM!`, and `=NORM.S.INV(0)` stays unresolved.
 
 Read the number of tails in the function name. `T.INV` uses the left tail, and `TINV` uses two tails. `T.TEST` with paired samples needs two samples of the same size.
+
+### Find a value in any order
+
+In the next examples, the cells hold these values.
+
+| | A | B | C |
+| --- | --- | --- | --- |
+| 1 | Tea | 3 | TRUE |
+| 2 | Milk | 1 | FALSE |
+| 3 | Tea | 2 | TRUE |
+| 4 | Jam | 5 | FALSE |
+
+| Formula | Result |
+| --- | --- |
+| `=XLOOKUP("Milk",A1:A4,B1:B4)` | `1` |
+| `=XLOOKUP("Cake",A1:A4,B1:B4,0)` | `0`, the fallback for a missing key |
+| `=XLOOKUP("Tea",A1:A4,B1:B4,0,0,-1)` | `2`, the last match |
+| `=MAXIFS(B1:B4,A1:A4,"Tea")` | `3` |
+
+Without a fallback, a missing key gives `#N/A`. Keys that contain text outside ASCII can stay unresolved. `MAXIFS` and `MINIFS` return `0` when no cell matches. They follow the limits in [Write a condition](#write-a-condition).
+
+### Use an array inside a formula
+
+A session writes one result to each formula cell. It does not fill the adjacent cells. An array function that is the whole formula stays unresolved, even for one item. Pass its result to a function that reads several values.
+
+| Formula | Result |
+| --- | --- |
+| `=SUM(FILTER(B1:B4,C1:C4))` | `5` |
+| `=INDEX(SORT(B1:B4),1)` | `1` |
+| `=COUNTA(UNIQUE(A1:A4))` | `3` |
+
+For `FILTER`, put the comparison in a helper column. In the example, `C1` can hold `=A1="Tea"`. A comparison written inside `FILTER` stays unresolved. Give `FILTER` a third argument for the case with no match. Empty cells in the keys of `UNIQUE` or `SORT` leave the formula unresolved.
+
+### Total the visible rows
+
+`=SUBTOTAL(9,B1:B4)` includes rows that a user hid. `=SUBTOTAL(109,B1:B4)` omits them. Both omit rows that a filter hides. Both also omit cells that hold another `SUBTOTAL`. If the writer can't verify the result of a filter, the total stays unresolved.
+
+The first argument of `AGGREGATE` selects the calculation, from 1 to 19. The second argument selects which cells to ignore, from 0 to 7. For example, `=AGGREGATE(9,6,B1:B4)` adds the values and ignores errors.
+
+### Use random values
+
+`RAND`, `RANDBETWEEN` and `RANDARRAY` get new values in each calculation. The values stay the same between calculations. `RANDBETWEEN` needs whole numbers for both limits. It returns `#NUM!` when the lower limit is greater than the upper limit.
 
 ## Try a local session
 

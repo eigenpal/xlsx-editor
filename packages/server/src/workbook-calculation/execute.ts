@@ -30,6 +30,9 @@ import {
   type WorkMeter,
 } from './work-allowance';
 import type { GraphRevision } from './revision';
+import type { AggregateProfile } from '../formula-engine/families/aggregate/profile';
+import { rowReader } from '../workbook-source/row-visibility';
+import { cellSamples } from './samples';
 import type { DeferredTables } from './request/tables';
 
 export interface RunScope {
@@ -41,6 +44,7 @@ export interface RunScope {
   readonly retry?: boolean;
   readonly deferred?: DeferredTables;
   readonly now?: number;
+  readonly randomSeed?: number | undefined;
   /** Spread large writer jobs across the resident passes before any formula runs. */
   readonly balancePasses?: boolean;
   readonly limits?: Partial<Pick<EngineLimits, 'maxRunSteps' | 'maxTextCodeUnits'>>;
@@ -199,6 +203,22 @@ export function* execute(
   owed = false
 ): Generator<void, Evaluation> {
   const { index, inputs } = frame;
+  // A nested total is recognized in the bound x:f tree (CT_CellFormula,
+  // ECMA-376 Part 1, 18.3.1.40 and 18.17.7.305). Never search its text or x:v.
+  let facts: AggregateProfile | undefined;
+  function rowFacts(): AggregateProfile {
+    return (facts ??= {
+      rowState: rowReader(frame.snapshot, inputs.source, budget.step),
+      totalCall(sheet, row, col) {
+        budget.step();
+        const at = index.at({ sheet, row, col });
+        if (at === undefined) return 'none';
+        const other = index.formula(at);
+        if (!other.tree) return;
+        return other.total ?? 'none';
+      },
+    });
+  }
   const observed = new Map<number, readonly FormulaInput[]>();
   // A cycle that an earlier run proved. An edit of a member, or of a cell that selects one of its
   // reads, makes each member dirty, and the planner takes each dirty formula first. A forced
@@ -340,6 +360,10 @@ export function* execute(
         },
         {
           functions: table,
+          samples: binding.volatile
+            ? cellSamples(scope.randomSeed, binding.ref, budget.step)
+            : undefined,
+          rowFacts: binding.visibility ? rowFacts() : undefined,
           observe,
           shared,
           pending(ref) {
@@ -488,6 +512,13 @@ export function* execute(
     }
     return rest;
   }
+  function readsFormula(reads: readonly FormulaInput[]): boolean {
+    for (const input of reads) {
+      budget.step();
+      for (const area of input.areas) if (index.hasFormula(input.sheet, area, budget)) return true;
+    }
+    return false;
+  }
   const changes = new Map<number, number>();
   const partial = scope.targets !== undefined || scope.dirtySheet !== undefined;
   let last: Pass | undefined;
@@ -579,8 +610,18 @@ export function* execute(
               const count = (changes.get(id) ?? 0) + 1;
               if (count > MAX_EDGE_CHANGES) throw new GraphStopped('unstable-reads');
               changes.set(id, count);
-              changed = true;
-            } else if (longer) changed = true;
+            }
+            // A smaller range of literal cells changes invalidation, but it cannot change
+            // the order of formulas in a workbook run. Keep both sides of a dependency
+            // change in the check. A partial request can still need an earlier result.
+            // An unresolved member must still get its next pass before a work refusal.
+            if (!changed && (!prefix || longer))
+              changed =
+                cycle ||
+                partial ||
+                result.kind === 'unsupported' ||
+                readsFormula(prior) ||
+                readsFormula(trace);
             const reads = stands || (trace.length < prior.length && prefix) ? prior : trace;
             observed.set(id, reads);
             finalReads.set(id, refused ? includeRefused(reads, refused, budget) : reads);

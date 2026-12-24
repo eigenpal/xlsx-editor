@@ -61,17 +61,14 @@ function visitRows(
   from: number,
   to: number,
   step: Step,
-  accept: (id: number) => void
-): void {
+  stop: (id: number) => boolean
+): boolean {
   step();
-  if ('id' in rows) {
-    if (rows.key >= from && rows.key <= to) accept(rows.id);
-    return;
-  }
-  if (rows.end <= from || rows.key > to) return;
+  if ('id' in rows) return rows.key >= from && rows.key <= to && stop(rows.id);
+  if (rows.end <= from || rows.key > to) return false;
   const mid = (rows.key + rows.end) / 2;
-  if (from < mid) visitRows(rows.low, from, to, step, accept);
-  if (to >= mid) visitRows(rows.high, from, to, step, accept);
+  if (from < mid && visitRows(rows.low, from, to, step, stop)) return true;
+  return to >= mid && visitRows(rows.high, from, to, step, stop);
 }
 
 // Each point belongs to one column group at each width. Only occupied groups exist.
@@ -151,35 +148,45 @@ export class FormulaPoints {
   }
 
   visit(sheet: SheetId, area: CellArea, step: Step, accept: (id: number) => void): void {
+    this.walk(sheet, area, step, (id) => {
+      accept(id);
+      return false;
+    });
+  }
+
+  has(sheet: SheetId, area: CellArea, step: Step): boolean {
+    return this.walk(sheet, area, step, () => true);
+  }
+
+  private walk(sheet: SheetId, area: CellArea, step: Step, stop: (id: number) => boolean): boolean {
     step();
     const root = this.sheets.get(sheet);
-    if (!root) return;
+    if (!root) return false;
     const from = cellKey(area.top, area.left);
     const to = cellKey(area.bottom, area.right);
     if (from === to) {
       const point = root.points.get(from);
-      if (point) accept(point.id);
-      return;
+      return point !== undefined && stop(point.id);
     }
-    const search = (group: Group, left: number, level: number): void => {
+    const search = (group: Group, left: number, level: number): boolean => {
       // The key interval is exact once all columns in this group belong to the area.
       if (area.left <= left && left + WIDTHS[level]! - 1 <= area.right) {
-        visitRows(group.rows!, from, to, step, accept);
-        return;
+        return visitRows(group.rows!, from, to, step, stop);
       }
       const width = WIDTHS[level + 1]!;
       const first = Math.floor(area.left / width) * width;
       if (area.right < first + width) {
         step();
         const child = group.children!.get(first);
-        if (child) search(child, first, level + 1);
-        return;
+        return !!child && search(child, first, level + 1);
       }
       for (const [start, child] of group.children!) {
         step();
-        if (start <= area.right && start + width > area.left) search(child, start, level + 1);
+        if (start <= area.right && start + width > area.left && search(child, start, level + 1))
+          return true;
       }
+      return false;
     };
-    search(root, 0, 0);
+    return search(root, 0, 0);
   }
 }

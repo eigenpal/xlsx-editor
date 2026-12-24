@@ -368,9 +368,9 @@ describe('MAXIFS and MINIFS', () => {
     expect(valueOf('MAXIFS(A1:A3,B1:B3,"b",A1:A3,">1")', cells)).toBe('3');
   });
 
-  test('no selected number has no defined result', () => {
-    expect(valueOf('MAXIFS(A1:A3,B1:B3,"z")', cells)).toBe(refused('MAXIFS', 'no-match'));
-    expect(valueOf('MINIFS(C1:C3,B1:B3,"a")', cells)).toBe(refused('MINIFS', 'no-match'));
+  test('an empty selection or a selection without numbers gives zero', () => {
+    expect(valueOf('MAXIFS(A1:A3,B1:B3,"z")', cells)).toBe('0');
+    expect(valueOf('MINIFS(C1:C3,B1:B3,"a")', cells)).toBe('0');
   });
 
   test('every reading of an empty cell applies', () => {

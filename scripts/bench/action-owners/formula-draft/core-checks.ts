@@ -10,6 +10,7 @@ import {
 import { editingOf } from '../../../../packages/core/src/editor/editing-registry.ts';
 import { bindFormulaField } from '../../../../packages/core/src/editor/formula-binding.ts';
 import {
+  hiddenLines,
   NO_FACTS,
   sheetFacts,
   type SheetFacts,
@@ -322,7 +323,69 @@ const OFFER_BODIES: Readonly<Record<string, Body>> = {
   },
 };
 
+/** Write two numbers before measuring the lookups of the formula that follows them. */
+function amounts(r: Rig): void {
+  for (const row of [1, 2]) {
+    if (!r.editor.enterValue('4', { row, col: 4 }).ok) throw new Error('no input');
+  }
+  flushEditor(r.editor);
+}
+
+function proposal(r: Rig): string | null {
+  if (!r.editor.select({ row: 3, col: 4 })) throw new Error('no cell');
+  flushEditor(r.editor);
+  r.bar.focus();
+  r.meter.start();
+  r.meter.around(() => r.insert(r.bar, '=SUM('));
+  return r.find('.xlsx-formula-help-range')?.textContent?.match(/E\d+:E\d+/)?.[0] ?? null;
+}
+
+const READ_BODIES: Readonly<Record<string, Body>> = {
+  'range-lines.active'(r) {
+    amounts(r);
+    const { pkg, entry } = editingOf(r.editor)!.target!;
+    const part = xmlPartOf(pkg, entry.partName);
+    if (!part) throw new Error('no worksheet part');
+    const lines = hiddenLines(sheetIndex(part));
+    const row = lines.row;
+    let checked = false;
+    // The sheet owns this set of lines. Let the same question see E2 as hidden in the fault run.
+    Object.defineProperty(lines, 'row', {
+      configurable: true,
+      value: (i: number) => {
+        if (i === 1) checked = true;
+        return (r.fault === 'blind' && i === 1) || row(i);
+      },
+    });
+    try {
+      const range = proposal(r);
+      const { writes, indexBuilds } = r.meter.read();
+      return { range, checked, writes, indexBuilds };
+    } finally {
+      Object.defineProperty(lines, 'row', { configurable: true, writable: true, value: row });
+    }
+  },
+  'range-index.active'(r) {
+    amounts(r);
+    const first = proposal(r);
+    const cost = r.meter.read();
+    r.editor.cancelEdit();
+    // The other column leaves the range at its old end.
+    const added = r.editor.enterValue('7', { row: 0, col: r.fault === 'swap' ? 5 : 4 });
+    if (!added.ok) throw new Error('no input');
+    flushEditor(r.editor);
+    const second = proposal(r);
+    const next = r.meter.read();
+    return {
+      ranges: [first, second],
+      indexBuilds: cost.indexBuilds + next.indexBuilds,
+      writes: cost.writes + next.writes,
+    };
+  },
+};
+
 const BODIES: Readonly<Record<string, Body>> = {
+  ...READ_BODIES,
   ...OFFER_BODIES,
   'edge-facts.active'(r) {
     r.typeInCell('=SUM(');

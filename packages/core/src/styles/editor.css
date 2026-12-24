@@ -465,7 +465,9 @@
   position: sticky;
   top: 0;
   left: 0;
-  overflow: hidden;
+  /* Only the sheet scroller may move the grid. The focused text box can be outside the
+     window while the formula bar shows its text. Keep its caret from moving the headers. */
+  overflow: clip;
   /* A touch pans the sheet; a tap selects on release (`grid-pointer.ts`). A two-finger pinch
      does not zoom the grid: the zoom control does (`wheel-zoom.ts`). */
   touch-action: pan-x pan-y;
@@ -3553,6 +3555,23 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.xlsx-formula-help-range {
+  pointer-events: auto;
+  margin: 0;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: var(--doc-radius-control, 6px);
+  color: var(--doc-primary);
+  background: var(--doc-bg-hover);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.xlsx-formula-help-range:hover {
+  text-decoration: underline;
+}
 .xlsx-formula-help-key[data-off] {
   visibility: hidden;
 }
@@ -3613,15 +3632,19 @@
 .xlsx-formula-menu[data-columns] .xlsx-formula-help-keys {
   grid-column: 1 / -1;
 }
-/* Too little space above and below the field: the example goes first. Then only the note, the
-   signature, and the rows stay. */
 /* Keep the button at its full touch size beside the argument on a short grid. */
 .xlsx-formula-menu[data-short='signature'] {
   flex-direction: row;
   align-items: center;
 }
+/* For a proposed range, keep the count and the insert button in a short window.
+   For a fixed example, keep the description first. */
 .xlsx-formula-menu[data-short='signature'] > .xlsx-formula-help,
-.xlsx-formula-menu[data-short] .xlsx-formula-help-example,
+.xlsx-formula-menu[data-short]
+  .xlsx-formula-help-detail:not([data-range])
+  .xlsx-formula-help-example,
+.xlsx-formula-menu[data-short] .xlsx-formula-help-detail[data-range] .xlsx-formula-help-about,
+.xlsx-formula-menu[data-short='all'] .xlsx-formula-help-detail[data-range] .xlsx-formula-help-note,
 .xlsx-formula-menu[data-short='all'] :is(.xlsx-formula-help-about, .xlsx-formula-menu-list + *),
 .xlsx-formula-menu[data-short='all'] .xlsx-formula-menu-list ~ * .xlsx-formula-help-toggle {
   display: none;
@@ -3704,6 +3727,7 @@
   .xlsx-formula-menu-hide {
     flex-basis: 40px;
   }
+  .xlsx-formula-help-range,
   .xlsx-formula-menu:not([data-bar]) .xlsx-formula-help-toggle {
     min-height: 32px;
     padding-inline: 8px;

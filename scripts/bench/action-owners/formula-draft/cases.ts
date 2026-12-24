@@ -53,6 +53,7 @@ import {
   type Expected,
   type Row,
 } from './rows.ts';
+import { RANGE_CHOICES, RANGE_READS } from './range-cases.ts';
 import { REPEAT_GUARDS, REPEAT_KEYS } from './repeat-cases.ts';
 import { HOSTS, type Host, type Runtime } from './subjects.ts';
 
@@ -95,7 +96,7 @@ export const runInput = () => ({ STORED, TWO_REFERENCES, TWO_LINES, ROWS, MANY_R
  * - `keep`: the listener of the check is never removed.
  * - `swap`: the check gets the input or the mode that gives the other answer. A read-only check
  *   runs in edit mode.
- * - `blind`: the facts of the stored cells (`sheetFacts`) hold no cell for the key of the check.
+ * - `blind`: the facts show no cells, or a hidden row prevents a range suggestion.
  * - `cut`: the source lacks the one call that the check is about (`cuts.ts`).
  */
 export const FAULTS = ['deaf', 'keep', 'swap', 'blind', 'cut'] as const;
@@ -854,6 +855,7 @@ export const hostChecks = (host: Host): DraftCheck[] =>
     ...GUARDS,
     ...OFFER,
     ...REPEAT_GUARDS,
+    ...RANGE_CHOICES,
     ...(host === 'vue' ? BAR_CARET : []),
   ].map((r) => checkOf(host, r));
 
@@ -985,7 +987,7 @@ const CORE: readonly Row[] = (
 }));
 
 export const coreChecks = (): DraftCheck[] =>
-  [...CORE, ...OFFER_CORE].map((r) => checkOf('core', r));
+  [...CORE, ...OFFER_CORE, ...RANGE_READS].map((r) => checkOf('core', r));
 
 /** Every check, for the tests. */
 export const allChecks = (): DraftCheck[] => [...coreChecks(), ...HOSTS.flatMap(hostChecks)];

@@ -32,6 +32,7 @@
 //
 // Names and signatures reach the page as text only, never as HTML.
 
+import type { GridRange } from '../contracts/index.ts';
 import { describeField, isTall } from './formula-field.ts';
 import { FormulaHelpPane, type FormulaMenuHelp } from './formula-menu-help.ts';
 import {
@@ -40,6 +41,7 @@ import {
   MARGIN,
   shared,
   stripPlace,
+  totalWidth,
   type MenuPlace,
   type MenuSide,
 } from './formula-menu-placement.ts';
@@ -267,6 +269,47 @@ export class FormulaMenu {
     return this.#open !== null && !this.#away && this.#signature !== null;
   }
 
+  readonly #previewChanged?: (() => void) | undefined;
+  #preview: GridRange | null = null;
+
+  readonly #outline?: { readonly offered: VisibleArea | null } | undefined;
+
+  constructor(previewChanged?: () => void, outline?: { readonly offered: VisibleArea | null }) {
+    this.#previewChanged = previewChanged;
+    this.#outline = outline;
+  }
+
+  /** The dashed outline, before the proposal becomes part of the draft. */
+  get preview(): GridRange | null {
+    return this.#preview;
+  }
+
+  #mark(range: GridRange | null): void {
+    if (this.#preview === range) return;
+    this.#preview = range;
+    this.#previewChanged?.();
+  }
+
+  /** The proposed input range is optional. Tab only takes an offer that the user can see. */
+  takeNearby(event?: Event): boolean {
+    const button = this.#help.range(event);
+    const offer = this.#help.given?.nearby;
+    if (!button || !offer || !this.#open || this.#away) return false;
+    const box = button.getBoundingClientRect();
+    const room = shared(this.#open.panel.getBoundingClientRect(), visibleArea(button));
+    if (
+      !box.width ||
+      !box.height ||
+      box.top < room.top ||
+      box.bottom > room.bottom ||
+      box.left < room.left ||
+      box.right > room.right
+    )
+      return false;
+    offer.take();
+    return true;
+  }
+
   /** The index of the active choice, -1 when the user must choose one first, or null with no list. */
   active(): number | null {
     return this.#open && !this.#away && this.#rows.length > 0 ? this.#active : null;
@@ -295,6 +338,7 @@ export class FormulaMenu {
     const open = this.#open;
     if (!open) return;
     this.#open = null;
+    this.#mark(null);
     for (const stop of open.stops) stop();
     if (open.frame) hostWindowOf(open.panel).cancelAnimationFrame(open.frame);
     for (const name of [...open.claims.keys()]) release(open, name);
@@ -388,6 +432,7 @@ export class FormulaMenu {
       event.stopPropagation();
       if ((event as MouseEvent).button !== 0) return;
       if (this.#help.toggles(event)) return void this.toggleHelp();
+      if (this.takeNearby(event)) return;
       const index = this.#rowAt(event);
       if (index < 0) return;
       this.#activate(index);
@@ -702,6 +747,9 @@ export class FormulaMenu {
       input.hasAttribute('data-offscreen') ||
       (laidOut && (seen.right <= seen.left || seen.bottom <= seen.top));
     panel.toggleAttribute('data-away', this.#away);
+    this.#mark(
+      !this.#away && this.#help.range() ? (this.#help.given?.nearby?.range ?? null) : null
+    );
     if (this.#away) return;
     let area = visibleArea(panel);
     const zoomed = view.visualViewport;
@@ -747,7 +795,13 @@ export class FormulaMenu {
     style.left = '0px';
     style.top = '0px';
     const scale = windowScale(panel);
-    const room = Math.max(0, (area.right - area.left - MARGIN * 2) / scale.x);
+    // A nearby range (A1-reference, ECMA-376 Part 1, 18.17.2.3.1) lies above
+    // the edit. Wrap the hint beside that column if the width permits it.
+    const offered = this.#preview ? this.#outline?.offered : null;
+    const total = position === 'cell' && this.#preview && grid;
+    const column = total ? seen : offered;
+    const available = Math.max(0, (area.right - area.left - MARGIN * 2) / scale.x);
+    const room = column ? Math.min(available, totalWidth(column, area, scale.x)) : available;
     style.maxWidth = `${low ? room : Math.min(MAX_WIDTH, room)}px`;
     let own = panel.getBoundingClientRect();
     const anchor = laidOut ? seen : box;
@@ -761,7 +815,11 @@ export class FormulaMenu {
       // The wrapped text of a tall field can fill its last row, so the help goes below it.
       if (!isTall(input)) used = this.#textWidth(open, field) - cut;
     }
-    const clear = position === 'cell' ? this.#clear?.() : null;
+    const clear = total
+      ? { ...anchor, top: Math.min(grid.top, anchor.top) }
+      : position === 'cell'
+        ? this.#clear?.()
+        : offered;
     const placed = (): MenuPlace =>
       formulaMenuPlacement({
         anchor,
@@ -782,6 +840,7 @@ export class FormulaMenu {
       this.#signature &&
       this.#help.tall &&
       !clear &&
+      !this.#preview &&
       own.width * 2 > area.right - area.left &&
       at.top >= anchor.bottom &&
       area.bottom <= grid.bottom &&

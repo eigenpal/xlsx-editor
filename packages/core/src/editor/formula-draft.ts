@@ -12,11 +12,11 @@
 import type { GridPoint } from '../contracts/index.ts';
 import type { CellEditing } from './cell-editing.ts';
 import { composesKey, formulaKeyOf } from './field-keys.ts';
-import { FormulaArrows, markedPick, pickKeyOf } from './formula-arrows.ts';
+import { FormulaArrows, pickKeyOf, togglePick } from './formula-arrows.ts';
 import { FormulaCue } from './formula-cue.ts';
-import { isWhole, OfferedChoices, showChoices } from './formula-choices.ts';
 import { closedFormula as completeParentheses } from './formula-closing.ts';
-import { ClosingOffer, type ClosedDraft } from './formula-closing-offer.ts';
+import { isWhole } from './formula-choices.ts';
+import { FormulaOffers } from './formula-offers.ts';
 import {
   FormulaDraftHistory,
   liveAt,
@@ -43,7 +43,7 @@ import {
   type PressBase,
   type PressedDraft,
 } from './formula-press.ts';
-import { FormulaRepeats, toggleDraft } from './formula-repeats.ts';
+import { FormulaRepeats } from './formula-repeats.ts';
 import { ShownReferences } from './formula-shown.ts';
 import { FormulaStandIn } from './formula-stand-in.ts';
 import { noteTyping } from './formula-unfinished.ts';
@@ -62,8 +62,8 @@ const isFormula = (text: string): boolean => text.startsWith('=');
 /** The live help of the formula edits of one editor. */
 export class FormulaDraft {
   readonly #edits: CellEditing;
-  readonly #menu = new FormulaMenu();
   readonly #outlines = new FormulaOutlines();
+  readonly #menu = new FormulaMenu(() => this.#draw(), this.#outlines);
   readonly #standIn = new FormulaStandIn();
   readonly #inspection: FormulaInspection;
   readonly #ink = new FormulaInk(() => this.#draw());
@@ -119,7 +119,8 @@ export class FormulaDraft {
   readonly #history = new FormulaDraftHistory();
   readonly #arrows: FormulaArrows;
   readonly #cue: FormulaCue;
-  readonly #closing: ClosingOffer;
+  readonly #choices: FormulaOffers;
+  #usedTab = false;
   /** An arrow key picked since the last paint: that paint shows its cell. */
   #picked = false;
   #writing = false;
@@ -127,7 +128,6 @@ export class FormulaDraft {
   #entered = false;
   /** Escape did something here: its repeats never cancel the edit. */
   #escaped = false;
-  readonly #choices = new OfferedChoices();
   readonly #references = new ShownReferences();
   /** The field did not show the text of now yet: the next paint looks once more. */
   #late = false;
@@ -136,7 +136,14 @@ export class FormulaDraft {
     this.#edits = edits;
     this.#inspection = new FormulaInspection(edits);
     this.#cue = new FormulaCue(edits.host, showSelectionEnd);
-    this.#closing = new ClosingOffer(edits, this.#menu, this.#cue, (to) => this.#accept(-1, to));
+    this.#choices = new FormulaOffers(edits, this.#menu, this.#cue, {
+      field: () => this.#field(),
+      read: (field) => this.#draftIn(field),
+      enter: (field, next) => this.#enter(field, next, null),
+      dragging: () => this.#drag !== null,
+      surface: () => this.#surface,
+      avoid: (draft) => (this.#liveIn(draft) ? () => this.#outlines.active : undefined),
+    });
     this.#arrows = new FormulaArrows(edits, this.#history, {
       open: (field) => {
         const draft = field === this.#field() ? this.#draftIn(field) : null;
@@ -145,6 +152,7 @@ export class FormulaDraft {
         const stored = this.#surface?.snapshot().activeCell?.content ?? '';
         return { draft, live: this.#liveIn(draft), held, stops, stored };
       },
+      shownInBar: (field) => this.#standIn.shows(field),
       // A drag that still runs is the step before the key.
       end: () => this.#end(),
       write: (field, next, enter) => (this.#write(field, next, enter) ? this.#entered : null),
@@ -245,7 +253,7 @@ export class FormulaDraft {
         this.#steps.stop();
       },
     });
-    return this.#closing.listen(field, off);
+    return this.#choices.closing.listen(field, off);
   }
 
   /** The open edit, by identity. */
@@ -696,6 +704,8 @@ export class FormulaDraft {
 
   #key(field: HTMLTextAreaElement, e: KeyboardEvent): void {
     if (composesKey(e, this.#edits.composing)) return;
+    // A held key cannot take a second suggestion or commit a newly inserted range.
+    if (!e.repeat) this.#usedTab = false;
     const history = historyShortcutOf(e);
     if (history && this.#stepHistory(field, history)) return e.preventDefault();
     if (this.#formulaKey(field, e)) return;
@@ -740,7 +750,10 @@ export class FormulaDraft {
       this.#choices.dismiss(field.value);
       return this.#refresh();
     }
-    if (at === null) return;
+    if (at === null || this.#usedTab) {
+      if (e.key === 'Tab' && this.#rangeTab(field, e.repeat)) take(e);
+      return;
+    }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       take(e);
       this.#menu.step(e.key === 'ArrowDown' ? 1 : -1);
@@ -752,8 +765,17 @@ export class FormulaDraft {
       // active row (-1), the user did not choose a correction: the text commits as typed.
       if (at < 0 || isWhole(rows[at])) return;
       take(e);
+      this.#usedTab = e.key === 'Tab';
       this.#accept(at);
     }
+  }
+
+  /** Take only the offer at the current caret. Ignore a held Tab after taking a choice. */
+  #rangeTab(field: HTMLTextAreaElement, repeat: boolean): boolean {
+    if (repeat) return this.#usedTab;
+    if (field !== this.#field() || !this.#menu.takeNearby()) return false;
+    this.#usedTab = true;
+    return true;
   }
 
   /** End a repeated pick or take back the range of an unfinished call before canceling the edit. */
@@ -836,18 +858,11 @@ export class FormulaDraft {
     if (this.#edits.editing && field.value !== this.#edits.draft) return false;
     const { value: text, selectionStart: start, selectionEnd: end } = field;
     const was = this.#marked({ text, start, end });
-    const live = this.#liveIn(was);
-    const next = toggleDraft(live?.also ? { ...was, also: live.also } : was);
+    const next = togglePick(this.#edits, was, this.#liveIn(was));
     if (!next) return false;
-    // The caret goes after the reference, so the next character does not replace it. The selection
-    // stays while it chooses repeated references.
-    const sheet = this.#edits.target?.entry.name;
-    const now =
-      live && sheet !== undefined ? markedPick(live, next, sheet, this.#edits.home?.name) : null;
-    this.#enter(field, was.also ? next : { ...next, start: next.end }, now);
-    // With the markers, which are the change.
-    if (this.#edits.draft === next.text)
-      this.#cue.wrote(next.text, next.text.slice(next.start, next.end), this.#repeats.shown);
+    this.#enter(field, next.after, next.live);
+    if (this.#edits.draft === next.after.text)
+      this.#cue.wrote(next.after.text, next.words, this.#repeats.shown);
     return true;
   }
 
@@ -871,11 +886,8 @@ export class FormulaDraft {
     return true;
   }
 
-  /** Take a row of the list, or the text of the offer (`ClosingOffer`), and keep the edit open. */
-  #accept(index: number, to: ClosedDraft | undefined = this.#choices.rows[index]): void {
-    const field = this.#field();
-    if (!to || !this.#draftIn(field)) return;
-    this.#enter(field!, { text: to.text, start: to.caret, end: to.caret }, null);
+  #accept(index: number): void {
+    this.#choices.accept(this.#choices.rows[index]);
   }
 
   /** The refusal does not apply any more. */
@@ -936,7 +948,7 @@ export class FormulaDraft {
     this.#standIn.show(this.#ink, marked, this.#references.list, this.#references.strong);
     // Selecting an argument in a stored formula can show its meaning before the first change.
     // An unselected field still leaves the keyboard with the user and opens no list.
-    this.#suggest(field, now, at);
+    this.#choices.show(field, now, at);
     this.#showKeys();
     if (left && open !== null) this.#cue.repeats(text, null);
   }
@@ -949,19 +961,6 @@ export class FormulaDraft {
     this.#cue.show(this.#bars.keys(), input, stored ?? draft, uses, this.#repeats.shown);
   }
 
-  /** Show the list or the argument help. `at`: the field that they stand at (`#standIn`). */
-  #suggest(field: HTMLTextAreaElement | null, draft: Draft | null, at = field): void {
-    const rows = this.#choices.follow(draft, this.#drag !== null, this.#edits);
-    if (!field || !at || !draft || this.#choices.dismissed) return this.#menu.clear();
-    if (!rows.length && !this.#drag && this.#closing.show(field, at, this.#surface)) return;
-    showChoices(this.#menu, field, draft, rows, this.#edits.host.t, {
-      accept: (index) => this.#accept(index),
-      scroller: this.#surface?.els.scroller,
-      clear: this.#liveIn(draft) ? () => this.#outlines.active : undefined,
-      at,
-    });
-  }
-
   /** The index of the reference with the strong outline, or null. */
   get #strong(): number | null {
     return this.#drag?.edge?.index ?? this.#ink.hovered ?? this.#references.atCaret;
@@ -972,7 +971,13 @@ export class FormulaDraft {
     const grid = this.#surface?.pointer.seen;
     if (!grid) return;
     const edge = this.#drag ? heldEdge(this.#drag) : this.#hover.edge;
-    this.#outlines.show(grid, this.#references.list, this.#hover.range, this.#strong, edge);
+    this.#outlines.show(
+      grid,
+      this.#references.list,
+      this.#hover.range ?? this.#menu.preview,
+      this.#strong,
+      edge
+    );
   }
 
   /** No formula is open: nothing of it shows, and nothing of it waits for the next one. */
@@ -981,9 +986,8 @@ export class FormulaDraft {
     // The marks first: the end of their hover draws the outlines once more.
     this.#ink.clear();
     this.#outlines.clear();
-    this.#menu.clear();
+    this.#choices.reset();
     this.#references.clear();
-    this.#choices.clear(this.#edits.editing);
     this.#hover.forget();
     this.#hover.clear();
     this.#live = null;

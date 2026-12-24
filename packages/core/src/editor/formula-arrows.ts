@@ -56,7 +56,7 @@ import {
   selectedCellAt,
   waitsForReference,
 } from './formula-point.ts';
-import { pointDraft } from './formula-repeats.ts';
+import { pointDraft, toggleDraft } from './formula-repeats.ts';
 import { coverMerges, rangeOf, sameCell, selectCell, step, type Merges } from './selection.ts';
 import { dataEdge, hiddenLinesOf, sheetFacts } from './sheet-facts.ts';
 
@@ -145,6 +145,18 @@ export function markedPick(
   return { ...now, base: { text, ...span } };
 }
 
+/** F4 keeps a repeated selection. A single pick leaves the caret after the new reference. */
+export function togglePick(edits: CellEditing, was: Draft, live: LiveReference | null) {
+  const next = toggleDraft(live?.also ? { ...was, also: live.also } : was);
+  if (!next) return null;
+  const sheet = edits.target?.entry.name;
+  return {
+    after: was.also ? next : { ...next, start: next.end },
+    live: live && sheet !== undefined ? markedPick(live, next, sheet, edits.home?.name) : null,
+    words: next.text.slice(next.start, next.end),
+  };
+}
+
 /** An arrow key that can act on a pick. */
 interface PickMove {
   readonly move: readonly [number, number];
@@ -196,6 +208,8 @@ export interface ArrowHost {
    * of a stored formula in a formula bar field is one too: a pick then opens the edit.
    */
   open(field: HTMLTextAreaElement): OpenFormula | null;
+  /** The formula bar shows this cell editor while its own cell is out of view. */
+  shownInBar(field: HTMLTextAreaElement): boolean;
   /** End a drag that still runs, and keep its reference. */
   end(): void;
   /** Whether the undo list of `field` holds `next`, or null when the draft did not take it. */
@@ -341,7 +355,7 @@ export class FormulaArrows {
       ...[field, draft.text, draft.start, draft.end, live, held, stops, stored, this.#edit],
       ...[mode.picks, mode.at, mode.places, mode.places.length, mode.places.at(-1)],
       draft.also,
-      ...[target?.revision, target?.sheet, target?.selection, field.hasAttribute('data-offscreen')],
+      ...[target?.revision, target?.sheet, target?.selection, this.#needsReveal(field)],
     ];
     // One key asks more than once: at its input, at the change of the caret, and at the paint.
     if (!this.#known?.facts.every((fact, i) => Object.is(fact, facts[i])))
@@ -349,12 +363,20 @@ export class FormulaArrows {
     return this.#known!.uses;
   }
 
+  // A scroll can reveal an ordinary offscreen edit. If a frozen pane covers it at every
+  // position, the bar already shows the text. The keys still pick references there.
+  // x:pane (CT_Pane, ECMA-376 Part 1, 18.3.1.66). See formula-stand-in.test.ts.
+  #needsReveal(field: HTMLTextAreaElement): boolean {
+    return (
+      field.hasAttribute('data-offscreen') && !this.#edits.visiting && !this.#host.shownInBar(field)
+    );
+  }
+
   #usesIn(field: HTMLTextAreaElement, open: OpenFormula, mode: ArrowMode): ArrowUses | null {
     const { editing } = this.#edits;
     if (!editing && !(this.#takes(open) && this.#edits.opens)) return null;
     const now = this.#useIn(field, open, mode);
-    if (now !== 'pick' && !this.#edits.visiting && field.hasAttribute('data-offscreen'))
-      return null;
+    if (now !== 'pick' && this.#needsReveal(field)) return null;
     return { now, afterF2: this.#useIn(field, open, this.#switched(field, open.draft, mode)) };
   }
 
@@ -460,8 +482,7 @@ export class FormulaArrows {
     } else {
       // Shift selects text, and Control or Command moves the caret by a word or a line. A cell
       // editor out of the window first comes back (`cell-editor.ts`).
-      if (far || jumps || (!this.#edits.visiting && field.hasAttribute('data-offscreen')))
-        return null;
+      if (far || jumps || this.#needsReveal(field)) return null;
       // In a bar field, only where the last change left the caret.
       if (field !== this.#edits.input && !(last && sameDraft(last, draft))) return null;
       const place: ReturnType<typeof waitsForReference> =

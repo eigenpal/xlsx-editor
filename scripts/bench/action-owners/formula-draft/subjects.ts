@@ -115,6 +115,8 @@ export const DRAFT_SUBJECTS: readonly DraftSubject[] = [
   press('page-up-step', 'PageUp', 'this.#menu.step(_)'),
   press('enter-take', 'Enter', 'take(_)'),
   press('enter-accept', 'Enter', 'this.#accept(_)'),
+  press('range-tab', 'Tab?compare&this.#rangeTab()', 'take(_)'),
+  press('range-held', 'Tab?expr&this.#rangeTab()', 'take(_)'),
   press('tab-take', 'Tab', 'take(_)'),
   press('tab-accept', 'Tab', 'this.#accept(_)'),
   press('escape-list-take', 'Escape', 'take(_)'),
@@ -171,11 +173,11 @@ export const DRAFT_SUBJECTS: readonly DraftSubject[] = [
   ),
   // The calls in the guards of the draft: `#stepHistory`, `#formulaKey`, `#arrows.act`, the editor
   // out of the window, `#escapePick`, the list and `#refusal.stops` that keep the caret keys,
-  // the complete name, the visible hint, `#menu.toggleHelp`, and `#toggle`.
+  // the complete name, the visible hint, Tab on a proposed range, `#menu.toggleHelp`, and `#toggle`.
   keyGuard(
     'draft-guards',
     `${DRAFT}.#key:unresolved-key-binding:3`,
-    'e811a05b75952e55fb356189320ece888482c20d12e839734b25dca3afd69b9e'
+    '56002fc11ae8070aca1b491311a213f26423fc450703a07ab6849f6fa69b7bf0'
   ),
   // A repeated reference and a released range each have their own way to restore a draft.
   keyGuard(
@@ -192,6 +194,15 @@ export const DRAFT_SUBJECTS: readonly DraftSubject[] = [
   // The stored cells that Control with an arrow key reads: `dataEdge(sheetFacts(sheetIndex(part)))`.
   reader('edge-facts', `${PICK}:editor.sheetFacts`),
   reader('edge-index', `${PICK}:store.sheetIndex`),
+  // An offer uses the numbers and hidden rows of the current revision.
+  reader(
+    'range-index',
+    'packages/core/src/editor/formula-nearby.ts#nearbyNumbers:store.sheetIndex'
+  ),
+  reader(
+    'range-lines',
+    'packages/core/src/editor/formula-nearby.ts#nearbyNumbers:editor.hiddenLines'
+  ),
   // The one call that adds each listener of the marks, and the one of the list.
   dynamic('text-follow', `${INK}.#listen:unresolved-event-binding:1`),
   dynamic('list-follow', `${MENU}.#listen:unresolved-event-binding:1`),

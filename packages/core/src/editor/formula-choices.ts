@@ -13,6 +13,7 @@ import type { EditingHost } from './editing-host.ts';
 import type { Draft } from './formula-draft-history.ts';
 import { choiceHelp, hintHelp } from './formula-help.ts';
 import { formulaHintLabels, formulaChoiceLabel } from './formula-labels.ts';
+import type { NearbyRange } from './formula-nearby.ts';
 import { FORMULA_MENU_ROWS, type FormulaMenu } from './formula-menu.ts';
 import {
   FormulaNames,
@@ -147,6 +148,7 @@ interface ChoiceActions {
   /** The field that shows the draft while the editor visits another sheet. */
   readonly at: HTMLTextAreaElement;
   accept(index: number): void;
+  readonly nearby?: { readonly range: NearbyRange; take(): void } | undefined;
   readonly scroller: HTMLElement | undefined;
   /** The picked cells that must stay in view, or undefined when the last key or press picked none. */
   readonly clear: (() => VisibleArea | null) | undefined;
@@ -162,7 +164,7 @@ export function showChoices(
   draft: Draft,
   choices: readonly FormulaChoice[],
   t: EditingHost['t'],
-  { accept, scroller, clear, at }: ChoiceActions
+  { accept, scroller, clear, at, nearby }: ChoiceActions
 ): void {
   const plain = choices.length === 0 && field.getAttribute('aria-invalid') !== 'true';
   const hint = plain ? formulaHint(draft.text, draft.end) : null;
@@ -178,10 +180,22 @@ export function showChoices(
     {
       of: (index) => {
         const choice = choices[index];
-        return choice ? choiceHelp(choice, t) : hintHelp(hint!, t);
+        if (choice) return choiceHelp(choice, t);
+        const help = hintHelp(hint!, t);
+        if (!nearby || !hint) return help;
+        return {
+          ...help,
+          example: ['=' + hint.name + '(', nearby.range.ref, ')'] as const,
+          use: t('formulaBar.help.numbersAbove', { count: nearby.range.count }),
+        };
       },
       whole: (index) => isWhole(choices[index]),
       picking: clear !== undefined,
+      nearby: nearby && {
+        label: t('formulaBar.help.insertRange', { range: nearby.range.ref }),
+        range: nearby.range,
+        take: nearby.take,
+      },
       words: {
         choose: t('formulaBar.help.choose'),
         insert: t('formulaBar.help.insert'),

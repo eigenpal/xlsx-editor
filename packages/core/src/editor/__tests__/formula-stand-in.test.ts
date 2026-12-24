@@ -357,6 +357,54 @@ describe('the edited cell', () => {
     expect([draft(m), revision(m)]).toEqual(['=su', before]);
   });
 
+  // A scroll cannot reveal a cell past the frozen pane (x:pane, CT_Pane, ECMA-376
+  // Part 1, 18.3.1.66). The bar shows the draft. An arrow picks a reference (18.17.2.3).
+  for (const [axis, viewChildren, size, keyName, first, more] of [
+    [
+      'rows',
+      '<pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/>',
+      'clientHeight',
+      'ArrowUp',
+      'D4',
+      'D3:D4',
+    ],
+    [
+      'columns',
+      '<pane xSplit="2" topLeftCell="C1" activePane="topRight" state="frozen"/>',
+      'clientWidth',
+      'ArrowLeft',
+      'C5',
+      'B5:C5',
+    ],
+  ] as const) {
+    test('pick and extend a range while frozen ' + axis + ' hide the cell', async () => {
+      const m = await mount({ sheets: [{ ...SHEET, viewChildren }] });
+      m.editor.select({ row: 4, col: 3 });
+      flushEditor(m.editor);
+      const before = revision(m);
+      m.editor.beginEdit('', 'enter');
+      typeText(m, '=SUM(');
+      const resize = (value: number) => {
+        Object.defineProperty(m.scroller, size, { value, configurable: true });
+        flushEditor(m.editor);
+      };
+      resize(32);
+      expect(standsIn(m)).toBe(true);
+      pressKey(m, keyName);
+      expect(draft(m)).toBe('=SUM(' + first);
+      expect(shownCaret(m)).toBe('=SUM(' + first + '|');
+      pressKey(m, keyName, { shiftKey: true });
+      expect(shownCaret(m)).toBe('=SUM(' + more + '|');
+      expect(revision(m)).toBe(before);
+      resize(900);
+      expect(standsIn(m)).toBe(false);
+      expect(m.doc.activeElement).toBe(m.input);
+      expect(draft(m)).toBe('=SUM(' + more);
+      pressKey(m, 'z', { ctrlKey: true });
+      expect([draft(m), revision(m)]).toEqual(['=SUM(', before]);
+    });
+  }
+
   test('a scroll that hides the edited cell is no other sheet: the bar does not stand in', async () => {
     const m = await open('cell', '=su', {
       sheets: [{ ...SHEET, rows: SHEET.rows + row(300, [c('A300', 1)]) }, sheets[1]!],

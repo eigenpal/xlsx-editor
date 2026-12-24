@@ -59,6 +59,21 @@ Press Escape again to cancel the edit. This also works after the editor refuses 
 An incomplete function name, such as `=su`, stays in the field when you leave the cell or save. With the list closed by Escape, the arrow keys keep the keyboard there too. So do Shift+Tab and Shift+Enter. The field is marked invalid. Its description and an announcement give the reason.
 
 For example, choose `SUM`, type `C2:C6)` and press Enter. Select the cell again to see `=SUM(C2:C6)` in the formula bar.
+In an empty cell below a column of amounts, type `=SUM(`, `=AVERAGE(`, `=MIN(`, `=MAX(` or `=COUNT(`.
+Use a cell with a number format or the General format.
+If the help shows a range, check the dashed outline and the number of cells.
+The editor announces the count and the address. In a short window, the count takes priority over the function description.
+When space permits, the help leaves both ends of the range free for a drag.
+Select the range button or press Tab to insert the range and the closing parenthesis.
+For example, an offer in B5 can complete `=SUM(B2:B4)`.
+Press Enter to apply the formula. Undo before Enter removes the suggestion in one step.
+To use different cells, drag over them or type their addresses instead.
+
+The suggestion looks for 2 to 64 consecutive numbers of the same style immediately above the cell.
+A gap can end the range. Check that it includes all the records you want.
+The editor skips dates, percentages, formulas, hidden rows and protected worksheets.
+It never adds a range without your choice.
+
 You can also type the start of a worksheet or defined name. The list shows the scope of each name.
 If the list offers both a function and a sheet named `Index`, it shows the function first. Press Down to choose the sheet.
 Select a worksheet and type the cell address after the exclamation mark. The argument hint emphasizes the argument at the caret. If the field has no room, look below the grid for the one-line hint. A message there takes priority.
@@ -75,6 +90,8 @@ The description of the highlighted function follows its name, and the hint annou
 When a formula needs a reference, use Alt+Page Down or Alt+Page Up to change worksheets.
 The keys skip hidden sheets. Use the arrow keys to pick a cell. Hold Shift to extend the range.
 Press Enter to apply the formula in the original cell. A complete formula stays open when you change no reference.
+
+If frozen rows or columns cover the cell, the formula bar shows the draft. You can still pick references with the arrow keys. Check the address in the bar before you press Enter.
 
 Type `=SUM(` in a cell or the formula bar, then press an arrow key. The editor writes the reference of the next cell in that direction. Press more arrow keys to move the reference. Hold Shift to extend or shrink the range. Hold Control or Command to go to the edge of the data. Press F4 to pin it. Type a comma or `)` to continue.
 

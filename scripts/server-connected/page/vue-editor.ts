@@ -25,8 +25,8 @@ export function mount(root: HTMLElement, onReady: (editor: XlsxEditorInstance) =
             { class: 'demo-workspace' },
             h('div', { class: 'demo-canvas' }, [
               h(FormulaBar),
-              h(StatusMessage),
               h(XlsxEditorContent),
+              h(StatusMessage),
               h('div', { class: 'xlsx-footer' }, [
                 h(SheetTabs),
                 h(SelectionTotals),

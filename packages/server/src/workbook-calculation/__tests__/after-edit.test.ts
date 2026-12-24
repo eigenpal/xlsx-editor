@@ -307,6 +307,52 @@ test('a refusal has no automatic retry, and the next edit has a fresh budget', (
   expect(s.ledger.cell('Totals', 0, 1)).toMatchObject({ state: 'current', value: { value: 14 } });
 });
 
+test('a full queue reports the refused revision before the first turn', () => {
+  const s = open();
+  s.engine.scheduleAfterEdits(s.turns, approved);
+  const post = s.turns.post;
+  let attempts = 0;
+  s.turns.post = () => {
+    attempts++;
+    return null;
+  };
+  s.set(8);
+  expect(attempts).toBe(1);
+  expect(s.waiting.size).toBe(0);
+  expect(s.starts).toEqual([]);
+  expect(s.ends).toEqual([{ revision: 2, result: { ok: false, code: 'unavailable' } }]);
+  expect(s.ledger.status()).toMatchObject({ pending: true, current: false });
+  expect(s.ledger.published()).toBeNull();
+  s.turns.post = post;
+  s.set(9, 'A2');
+  s.flush();
+  expect(s.starts).toEqual([3]);
+  expect(s.ends).toHaveLength(2);
+  expect(s.ends[1]).toMatchObject({ revision: 3, result: { ok: true } });
+  expect(s.ledger.cell('Totals', 0, 2)).toMatchObject({ state: 'current', value: { value: 34 } });
+});
+
+test('a refused replacement reports its own revision after the old attempt stops', () => {
+  const s = open();
+  s.engine.scheduleAfterEdits(s.turns, approved);
+  s.set(8);
+  s.step();
+  s.set(9, 'A2');
+  s.turns.post = () => null;
+  s.flush();
+  expect(s.starts).toEqual([2]);
+  expect(s.ends).toEqual([
+    { revision: 2, result: { ok: false, code: 'revision-mismatch' } },
+    { revision: 3, result: { ok: false, code: 'unavailable' } },
+  ]);
+  expect(s.ledger.published()).toBeNull();
+  expect(s.ledger.status()).toMatchObject({ pending: true, current: false });
+  expect(finish(s.direct()).ok).toBe(true);
+  expect(s.ledger.cell('Totals', 0, 2)).toMatchObject({ state: 'current', value: { value: 34 } });
+  expect(s.waiting.size).toBe(0);
+  expect(s.ends).toHaveLength(2);
+});
+
 test('a full queue ends a paused job without retrying or blocking later changes', () => {
   const s = open();
   s.engine.scheduleAfterEdits(s.turns, approved);

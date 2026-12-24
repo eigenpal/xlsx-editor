@@ -21,6 +21,7 @@ type Start = (request: CalculationRequest, budget: GraphBudget, now: number) => 
 export interface CalculationTurns {
   post(advance: () => void): (() => void) | null;
   begin(revision: number): { budget: GraphBudget; utcMillis: number };
+  /** A full queue can end a request as unavailable before begin allocates a budget. */
   end(revision: number, result: WriterCalculationResult): void;
 }
 
@@ -83,8 +84,20 @@ export class AfterEdit {
     };
     const cancel = this.turns.post(advance);
     if (!cancel) {
+      const refused = this.#pending;
       this.#pending = undefined;
       this.#stop('unavailable');
+      // There is no running attempt for a request that lost its first
+      // turn. Report that revision too, unless it no longer needs work.
+      if (
+        refused &&
+        !this.#closed &&
+        this.writer.state === 'ready' &&
+        Number(this.writer.revision) === refused.revision &&
+        !this.current()
+      ) {
+        this.turns.end(refused.revision, { ok: false, code: 'unavailable' });
+      }
       return;
     }
     const ticket = { cancel };

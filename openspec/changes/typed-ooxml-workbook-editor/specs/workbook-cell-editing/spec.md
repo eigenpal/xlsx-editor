@@ -422,8 +422,9 @@ The editor SHALL turn every cell edit into typed store ops, with one undo step f
 #### Scenario: Offer the numbers above a blank cell
 
 - **GIVEN** an empty B5 below three visible numeric inputs of the same style in B2:B4
-- **WHEN** a user types `=SUM(` in B5 or in its formula bar
-- **THEN** the editor MAY suggest B2:B4 (ECMA-376 Part 1, 18.17.2.3) as an argument of SUM (18.17.7.306) or AVERAGE (18.17.7.18)
+- **WHEN** a user types `=SUM(`, `=AVERAGE(`, `=MIN(`, `=MAX(` or `=COUNT(` in B5 or in its formula bar
+- **THEN** the editor MAY suggest B2:B4 (ECMA-376 Part 1, 18.17.2.3) as an argument of SUM (18.17.7.306), AVERAGE (18.17.7.18), MIN (18.17.7.212), MAX (18.17.7.205) or COUNT (18.17.7.52)
+- **AND** the editor MUST omit the offer when the destination uses a date, time, percentage or text format. It checks the format that an edit would use, including row and column formats.
 - **AND** the offer shows the address, the number of inputs and a dashed outline before a choice
 - **AND** a press on the offer or Tab inserts the range and the closing parenthesis in one draft step. It commits no change.
 - **AND** a manual pick takes priority. The editor never proposes a partial run at the work limit, cells across hidden rows or a range inferred from adjacent columns.

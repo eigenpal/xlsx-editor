@@ -408,7 +408,7 @@ test('a selected reference of an unchanged formula shows what F2 does, and opens
   const hint = ids.map((id) => document.getElementById(id)?.textContent).join(' ');
   expect(hint).toContain('Select a reference and press F2 to replace it with an arrow key.');
   await press('ArrowDown');
-  expect([ed.snapshot().editing, field.value]).toEqual([true, '=SUM(D2:B2)*2']);
+  expect([ed.snapshot().editing, field.value]).toEqual([true, '=SUM(B2:B2)*2']);
   ed.cancelEdit();
   await nextTick();
   expect([field.value, ed.snapshot().revision]).toEqual([FORMULA, before.revision]);
@@ -422,15 +422,19 @@ test('a pick of the cell that a stored formula already names moves on with the n
   };
   const shown = () => [field.value, field.selectionStart, field.selectionEnd];
   const cue = root.querySelector('.xlsx-cell-content-keys') as HTMLElement;
-  /** D2 with `C2` selected in its stored formula, after F2 and the pick of C2 again. */
+  /** D2 with `C2` selected in its stored formula, after a move down from C2 and back. */
   const pick = async () => {
     ed.select({ row: 1, col: 3 });
     await nextTick();
     field.focus();
     field.setSelectionRange(1, 3);
     await press('F2');
-    await press('ArrowLeft');
-    expect([...shown(), ed.snapshot().editing]).toEqual(['=C2*2', 3, 3, false]);
+    expect([...shown(), ed.snapshot().editing]).toEqual(['=C2*2', 1, 3, false]);
+    await press('ArrowDown');
+    expect([...shown(), ed.snapshot().editText]).toEqual(['=C3*2', 3, 3, '=C3*2']);
+    await press('ArrowUp');
+    expect([...shown(), ed.snapshot().editing]).toEqual(['=C2*2', 3, 3, true]);
+    expect(ed.snapshot().formulaHistory).toBeUndefined();
     expect(cue.title).toBe('Arrow keys pick cells. F2: move in text');
   };
   ed.select({ row: 1, col: 3 });
@@ -492,10 +496,10 @@ test('the arrow keys correct a formula through the renders of the field', async 
   field.setSelectionRange(5, 10);
   await press('F2');
   await press('ArrowLeft');
-  expect([field.value, field.selectionStart]).toEqual(['=SUM(C1)*2+D2', 7]);
+  expect([field.value, field.selectionStart]).toEqual(['=SUM(A1)*2+D2', 7]);
   await press('Enter');
   await show(0);
-  expect(ed.snapshot().activeCell?.content).toBe('=SUM(C1)*2+D2');
+  expect(ed.snapshot().activeCell?.content).toBe('=SUM(A1)*2+D2');
 });
 
 /** One click of a press on a sheet tab: `detail` 2 is the second click of a double-click. */

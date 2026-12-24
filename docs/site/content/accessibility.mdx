@@ -50,8 +50,10 @@ While the list is open, Left and Right move the caret in the formula. They keep 
 If you type a complete defined name, Enter or Tab commits the formula.
 The list omits hidden names and names for constants. You can still type those names in full.
 If a name looks like an error, as in `=AVERGE`, the list shows `AVERAGE` below "Did you mean?". It also offers `SUM` for `=total` and `=add`.
+For three letters in the wrong order, try `=SMU`. The list offers `SUM` if no defined name or sheet matches `SMU`.
 This is only a suggestion, so no row is highlighted at first. Press Down and then Enter to choose it. If you press Enter first, the editor does not change the name.
-Press Escape to dismiss the list. After a drag into an unfinished function on the same worksheet, Escape removes the new range.
+Press Escape to dismiss the list. For an unfinished function such as `=AVERAGE(`, Escape hides the argument hint. A second press cancels the edit.
+After a drag into an unfinished function on the same worksheet, Escape removes the new range.
 Press Escape again to cancel the edit.
 An incomplete function name, such as `=su`, stays in the field when you leave the cell or save. With the list closed by Escape, the arrow keys keep the keyboard there too. So do Shift+Tab and Shift+Enter. The field is marked invalid. Its description and an announcement give the reason.
 
@@ -62,8 +64,11 @@ Press Tab or select the suggestion to insert it. Check the references before you
 Undo removes the inserted text in one step. Escape hides an open suggestion.
 You can also ignore the suggestion and type or point to a cell.
 
-In an empty cell below a column of amounts, type `=SUM(` or `=AVERAGE(`.
+In an empty cell below a column of amounts, type `=SUM(`, `=AVERAGE(`, `=MIN(`, `=MAX(` or `=COUNT(`.
+Use a cell with a number format or the General format.
 If the help shows a range, check the dashed outline and the number of cells.
+The editor announces the count and the address. In a short window, the count takes priority over the function description.
+When space permits, the help leaves both ends of the range free for a drag.
 Select the range button or press Tab to insert the range and the closing parenthesis.
 For example, an offer in B5 can complete `=SUM(B2:B4)`.
 Press Enter to apply the formula. Undo before Enter removes the suggestion in one step.
@@ -94,7 +99,7 @@ Each pick gets an outline in the grid, and a polite announcement of its referenc
 
 With a mouse or a pen, you can also drag an edge or a corner of an outline to resize that reference. The editor announces the new reference at the end of the drag. To do this with the keyboard, select one end of the range in the formula, press F2, and press an arrow key.
 
-Press F2 to move the caret with the arrow keys, and press F2 again to pick cells. When you edit a stored formula, the arrow keys move the caret first. After you type an operator, a comma, or `(`, the next arrow key picks a cell. To replace a reference, select it, press F2, and press an arrow key. If the key picks the cell that the reference already names, press the key again to go on from that cell.
+Press F2 to move the caret with the arrow keys, and press F2 again to pick cells. When you edit a stored formula, the arrow keys move the caret first. After you type an operator, a comma, or `(`, the next arrow key picks a cell. To replace a reference, select it, press F2, and press an arrow key. The first key moves from the selected cell or range end. For a whole range it starts at the first cell as written. If the key picks the cell that the reference already names, press the key again to go on from that cell.
 
 While you edit a formula, the end of the formula bar shows what the arrow keys do at the caret, and what they do after F2. For example, it shows "Arrow keys pick cells. F2: move in text". In a cell, "Arrow keys finish the edit" means that an arrow key applies the formula and moves to the next cell. An editor less than 1100 pixels wide shows a shorter text in two lines. Below 640 pixels, it shows none, except the answer to the keys for matching references. Each F2 has a polite announcement of the new use. A change that comes from typing has none.
 
@@ -126,7 +131,7 @@ For a comparison with a cell, type `">"&B2`. The editor leaves references for yo
 One formula can name the same cell several times. To change all of these references together:
 
 1. Select one whole reference in the open formula, such as `B2` in `=B2*C2+B2`.
-2. Press Shift+F2 or Control+Shift+E. The formula bar shows how many matches change together, and the text emphasizes them.
+2. Press Shift+F2 or Control+Shift+E. The formula bar shows the number of matches. In a narrow bar, the text scrolls to keep the selection end in view.
 3. Pick another cell or range with an arrow key, a press, or a drag. When the formula bar shows "F2: pick cells", press F2 or Control+E before the arrow key. F4 also changes all of the matches.
 
 To put back the formula from before the first pick, press Escape. The edit stays open. Press Escape again to cancel the edit. Undo takes back one pick. Type, or move the caret, to continue with only the text that you selected.

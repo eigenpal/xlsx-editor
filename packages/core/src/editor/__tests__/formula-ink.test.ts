@@ -495,6 +495,20 @@ function hoverPage() {
 }
 
 describe('the pointer over the text', () => {
+  test('a key clears both the hover and a pending move until the pointer moves again', () => {
+    const { ink, over, pointer, heard, frames, frame, input } = hoverPage();
+    over(145, 60);
+    pointer('pointermove', 180, 60);
+    expect(frames.size).toBe(1);
+    ink.useCaret();
+    ink.show(input, REFS, 1);
+    frame();
+    expect(heard).toEqual([0, null]);
+    expect(frames.size).toBe(0);
+    over(180, 60);
+    expect(heard).toEqual([0, null, 1]);
+  });
+
   test('reports a reference once, the next one, and null outside the marked text', () => {
     const { over, heard } = hoverPage();
     over(145, 60);

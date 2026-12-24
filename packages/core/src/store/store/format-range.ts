@@ -30,7 +30,8 @@
 //
 // Both ops rebuild each changed row once and record one `restoreRow` inverse for it. A format
 // edit that appends style records also records a `restoreStyles` inverse, so undo puts back the
-// styles part as it was, and the package is equal to the one before the edit. Neither op nor its
+// styles part as it was, and the package is equal to the one before the edit. An edit that creates
+// the styles part records a `restoreParts` of it and its links (`styles-part.ts`). Neither op nor its
 // undo changes a value, so neither drops the calculation chain (`calc.ts`, `rowChange`). A clear
 // of formats and a format edit change the result of `CELL("format")` and of `GET.CELL`, so both
 // mark the cached values stale when a formula of a cell or a defined name calls `CELL` or a

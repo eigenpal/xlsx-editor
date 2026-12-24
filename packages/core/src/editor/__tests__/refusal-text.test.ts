@@ -96,6 +96,7 @@ describe('refusalText', () => {
       withFormulaCorrection({ code: 'unsupported-function', subject }, { draft, target });
     for (const [draft, subject, name] of [
       ['=SUMM(L11:L12)', 'SUMM', 'SUM'],
+      ['=SMU(E5:E14)', 'SMU', 'SUM'],
       ['=summ(L11:L12)+SUMM(1)', 'summ', 'SUM'],
       ['=ROUND(AVERRAGE(Rate,"SUMM(1)"),2)', 'AVERRAGE', 'AVERAGE'],
       ['=ROUND(AVERGE(L11:L12),2)', 'AVERGE', 'AVERAGE'],
@@ -131,7 +132,7 @@ describe('refusalText', () => {
     for (const [draft, subject] of [
       // Functions that the catalog does not have, and names of other languages.
       ...['IFS', 'DAYS', 'SORT', 'XOR', 'IFNA', 'LET', 'XLOOKUP', 'CONCAT', 'STDEV.P', 'COMBINA'],
-      ...['SUMME', 'SUMA', 'SOMME', 'WENN', '_xlfn.SUMM', 'SUMMM', 'SMU', 'FOO', '\u017Fumm'],
+      ...['SUMME', 'SUMA', 'SOMME', 'WENN', '_xlfn.SUMM', 'SUMMM', 'MUS', 'FOO', '\u017Fumm'],
       // More than one function fits, or a word means another function in another language.
       ...['STDEVS', 'MEDIA', 'LARGO', 'AVG'],
       // A name that the workbook holds, in any case.

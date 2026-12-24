@@ -123,6 +123,8 @@ describe('a payment of a new day', () => {
     e.enter(BANK, 2, 3, '=SUMIF(A:A,A2,C:C)');
     e.enter(REPORT, 2, 1, '=SUM(Bank!D2:D5)');
     expect(steps(e)!.old).toEqual(['Report!B2']);
+    expect(said(e.v)).toStartWith('Finish before saving.');
+    expect(said(e.v)).not.toContain('A blank cell');
     expect(said(e.v)).toContain('Report!B2 still has the old row numbers.');
     e.enter(REPORT, 2, 1, '=SUM(Bank!D2:D6)');
     await countsOnce(e);

@@ -269,6 +269,7 @@ const enJson: {
             more: string;
             short: string;
             fillShort: string;
+            blank: string;
             checkShort: string;
             changed: string;
             changedShort: string;

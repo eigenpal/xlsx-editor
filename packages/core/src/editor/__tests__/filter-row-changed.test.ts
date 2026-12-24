@@ -54,7 +54,7 @@ describe('a payment of a listed day that gets a day with no total', () => {
     expect(total(e)).toBe(150);
     expect(steps(e)).toMatchObject(MISSING);
     expect(said(e.v)).toBe(
-      'On sheet Bank, a changed value, such as a date, affects how the totals count row 2. Report!B2 does not count row 2, so its amount is missing. Enter =SUMIF(A:A,A2,C:C) in Bank!D2. Finish before you close the workbook: a saved file does not keep these steps.'
+      'On sheet Bank, a changed value, such as a date, affects how the totals count row 2. Report!B2 does not count row 2, so its amount is missing. Enter =SUMIF(A:A,A2,C:C) in Bank!D2. Finish before saving. A saved file does not keep these steps.'
     );
     const notice = strip(e.v).on.find((n) => n.id === 'insertSteps')!;
     expect(notice.brief).toBe('A total has the wrong amount for row 2.');

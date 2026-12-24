@@ -151,31 +151,31 @@ export function insertStepsText(
 ): { readonly text: string; readonly brief: string } | null {
   const { step, sheet, row, cells, later, refusal, formulas, cellFormulas, restore } = steps;
   const place = { sheet: displayName(sheet), row };
-  const briefs = {
-    change: 'short',
-    insert: 'short',
-    fill: 'fillShort',
-    check: 'checkShort',
-  } as const;
-  // No total is known to be wrong, but an entered formula does not show that it counts the row.
-  const isReview = step === 'check' && !steps.totals;
-  const brief = steps.changed
-    ? t('status.insertSteps.changedShort', { row })
-    : t(`status.insertSteps.${isReview ? 'reviewShort' : briefs[step]}`);
+  // x:c (CT_Cell, ECMA-376 Part 1, 18.3.1.4) can lose its x:f (CT_CellFormula,
+  // 18.3.1.40). Only the editor keeps the steps to put it back (filter-row-open.test.ts).
+  // Put the warning first so that it survives the cut at the edge of the status strip.
+  const finish = t('status.insertSteps.fillShort');
+  const temporary = t('status.insertSteps.unsaved');
+  const pending = (texts: readonly string[], blank = true) => ({
+    text: [finish, ...(blank ? [t('status.insertSteps.blank')] : []), ...texts, temporary].join(
+      ' '
+    ),
+    brief: finish,
+  });
   if (step === 'change') {
     const texts = refused || !refusal ? [] : [refusalText(refusal, t, locale)];
-    if (restore) texts.push(t('status.insertSteps.restore', { cells: cellNames(restore, t) }));
+    if (restore)
+      return pending([...texts, t('status.insertSteps.restore', { cells: cellNames(restore, t) })]);
     // No row goes in while the user cannot change what refuses it.
-    else if (!refused && !refusal?.unchangeable) texts.push(t('status.insertSteps.place', place));
-    return texts.length > 0 ? { text: texts.join(' '), brief } : null;
+    if (!refused && !refusal?.unchangeable) texts.push(t('status.insertSteps.place', place));
+    return texts.length > 0
+      ? { text: texts.join(' '), brief: t('status.insertSteps.short') }
+      : null;
   }
-  // A cell is empty now, and only this notice says so.
-  const unsaved = t('status.insertSteps.unsaved');
-  const said = (texts: readonly string[]) => ({ text: [...texts, unsaved].join(' '), brief });
   if (step === 'insert') {
     const next = t('status.insertSteps.insert', place);
-    if (cells.length === 0) return { text: next, brief };
-    return said([
+    if (cells.length === 0) return { text: next, brief: t('status.insertSteps.short') };
+    return pending([
       next,
       t('status.insertSteps.insertCells', { ...place, cells: cellNames(cells, t) }),
     ]);
@@ -186,8 +186,16 @@ export function insertStepsText(
     const review = () => [
       t('status.insertSteps.review', { cells: named, count: cells.length, row }),
     ];
-    return said([...start, ...(steps.totals ? totalsText(steps, steps.totals, t) : review())]);
+    // No blank remains. A total can be wrong or still need a check.
+    const totals = steps.totals ? totalsText(steps, steps.totals, t) : review();
+    const brief = steps.changed
+      ? t('status.insertSteps.changedShort', { row })
+      : t(steps.totals ? 'status.insertSteps.checkShort' : 'status.insertSteps.reviewShort');
+    return { text: [...start, ...totals, finish, temporary].join(' '), brief };
   }
+  // Restoring the old row numbers can leave a formula to fix even after all blanks are gone.
+  const said = (texts: readonly string[]) =>
+    pending(texts, cells.length > (steps.old?.length ?? 0));
   const next = later?.length ? [t('status.insertSteps.later', { cells: cellNames(later, t) })] : [];
   if (steps.old?.length)
     start.push(

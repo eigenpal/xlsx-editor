@@ -122,7 +122,8 @@ describe('formulaCorrections', () => {
   /** The drafts after each choice for the caret `|`, with `|` at the new caret. */
   const after = (text: string): string[] => {
     const at = text.indexOf('|');
-    return formulaCorrections(text.replace('|', ''), at, at).map(
+    const draft = text.slice(0, at) + text.slice(at + 1);
+    return formulaCorrections(draft, at, at).map(
       (choice) => `${choice.text.slice(0, choice.caret)}|${choice.text.slice(choice.caret)}`
     );
   };

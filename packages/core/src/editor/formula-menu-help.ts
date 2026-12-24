@@ -194,6 +194,14 @@ export class FormulaHelpPane {
     this.#insert?.toggleAttribute('data-off', index < 0 || !!this.#given?.whole(index));
   }
 
+  /** The signature can stand alone until the user requests the help or the window grows. */
+  showToggle(brief: boolean): void {
+    if (!this.#toggle || !this.#given) return;
+    const { words } = this.#given;
+    const label = brief || this.hidden ? words.show : words.hide;
+    if (this.#toggle.textContent !== label) this.#toggle.textContent = label;
+  }
+
   /** Whether an event is on the button that hides and shows the help. */
   toggles(event: Event): boolean {
     return !!this.#toggle && event.composedPath().includes(this.#toggle);

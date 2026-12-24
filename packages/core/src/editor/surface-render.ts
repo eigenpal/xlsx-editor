@@ -22,7 +22,7 @@ import {
 import { hostTimers, hostWindowOf } from './host-realm.ts';
 import { TaskMark } from './task-mark.ts';
 import type { SheetOpening } from './sheet-opening.ts';
-import { staleWindow } from './stale-cells.ts';
+import { staleWindow, type StaleCell } from './stale-cells.ts';
 import {
   drawHeadings,
   drawSelection,
@@ -33,7 +33,9 @@ import {
   type SurfaceElements,
 } from './grid-surface.ts';
 import type { CellEditMode } from './cell-editor.ts';
+import type { EditorTranslate } from './cell-input.ts';
 import { clipboardHandlers, type ClipboardEventHost } from './clipboard-events.ts';
+import { formulaDraftOf } from './formula-binding.ts';
 import type { GridPointer } from './grid-pointer.ts';
 import type { LiveAnnouncer } from './live-announcer.ts';
 import { handleGridKey, type GridKeyHost } from './grid-keys.ts';
@@ -54,8 +56,17 @@ import {
 import type { Merges } from './selection.ts';
 import { editorCommand } from './command-boundary.ts';
 import { releaseEditField } from './edit-field.ts';
+import type { XlsxEditorInstance } from './xlsx-editor.ts';
 
-/** The view state of one sheet: zoom, scroll in points, and selection. */
+/** The words that the accessible rows of the grid add to a cell text, from the catalog. */
+export function accessibleLabels(t: EditorTranslate): AccessibleGridLabels {
+  return {
+    staleCell: (text) => t('grid.staleResult', { text }),
+    staleNoResult: t('grid.staleNoResult'),
+  };
+}
+
+/** The view state of one sheet. It holds zoom, scroll in points, and selection. */
 export interface SheetView {
   zoom: number;
   scrollX: number;
@@ -98,6 +109,8 @@ export interface WindowInput {
   readonly previous: SheetLayout | null;
   /** The connected status can change the grid height in the same frame as the results. */
   readonly connectedBox?: StageBox | null;
+  /** The editor has a connected session, also while the grid shows the stored results. */
+  readonly connected?: boolean;
   readonly resultAt?: import('../layout/formula-result.ts').FormulaResultReader | undefined;
   /** The row heading width of the previous paint. */
   readonly headWidth: number | undefined;
@@ -115,6 +128,8 @@ export interface WindowInput {
    * a selection: a smaller window can wait for the end of the drag (`heldClient`). Null with no drag.
    */
   readonly drag?: { readonly x: number; readonly y: number } | null;
+  /** A pointer or an arrow key picks a formula reference. Only the picked range can scroll the grid. */
+  readonly pointing?: boolean;
   readonly measurer: TextMeasurer;
   readonly profile: GridProfile;
   readonly locale: NumberLocale;
@@ -137,7 +152,7 @@ export function layoutWindow(
   readonly layout: SheetLayout;
   readonly box: StageBox;
   readonly map: ViewState;
-  readonly stale: readonly GridRange[];
+  readonly stale: readonly StaleCell[];
 } | null {
   const { zoom } = view;
   const scale = input.profile.pixelsPerInch / 72;
@@ -149,7 +164,7 @@ export function layoutWindow(
   // At most one extra pass for a result height change, before sizing the headings.
   const fitting = !!input.resultAt?.rows;
   const prior = input.connectedBox;
-  const resized = !!prior && prior.height !== height && !input.drag;
+  const resized = !!prior && prior.height !== height && !input.drag && !input.pointing;
   const adjust = fitting || view.fittedResults || resized;
   const corner = () => movingCorner(view, input.merges?.() ?? []);
   const kept = input.drag ? heldClient(view, input, input.drag) : { width, height, held: false };
@@ -157,7 +172,7 @@ export function layoutWindow(
   const [moreW, moreH] = [(kept.width - width) / scale, (kept.height - height) / scale];
   // A drag selects cells: it has no text that needs room.
   const field = input.drag ? null : input.field;
-  const keep = windowKeeper(view, input.active, kept, scale, field, corner);
+  const keep = input.pointing ? null : windowKeeper(view, input.active, kept, scale, field, corner);
   let headings = 0;
   for (let pass = 0; pass < 3; pass += 1) {
     const gridW = Math.max(0, width - headWidth) / scale;
@@ -215,7 +230,7 @@ export function layoutWindow(
   const box = { scale, headWidth, headHeight, width, height };
   return input.resultAt
     ? { layout, box, map, stale: [] }
-    : { ...staleWindow(input.pkg, layout), box, map };
+    : { ...staleWindow(input.pkg, layout, input.connected), box, map };
 }
 
 /** What `paintWindow` draws besides the layout. */
@@ -232,7 +247,7 @@ export interface WindowPaint {
   /** The source range of a pending copy or cut on this sheet, or null. */
   readonly pending: GridRange | null;
   /** The shown cells whose stored result can be out of date (`staleWindow`). */
-  readonly stale: readonly GridRange[];
+  readonly stale: readonly StaleCell[];
   readonly headings: boolean;
 }
 
@@ -272,7 +287,9 @@ export function paintWindow(els: SurfaceElements, layout: SheetLayout, p: Window
 /** What the input events of the surface call (`bindSurface`). */
 export interface SurfaceInput {
   /** The editor, as the key table and the clipboard events read it. */
-  readonly editor: GridKeyHost & ClipboardEventHost;
+  readonly editor: GridKeyHost &
+    ClipboardEventHost &
+    Pick<XlsxEditorInstance, 'subscribe' | 'snapshot'>;
   readonly pointer: GridPointer;
   /** The cell editor's input, when one is open. */
   input(): HTMLTextAreaElement | null;
@@ -297,6 +314,10 @@ export interface SurfaceInput {
  * grid. Each listener adds its cleanup to `cleanups`.
  */
 export function bindSurface(cleanups: (() => void)[], els: SurfaceElements, s: SurfaceInput): void {
+  // First, so a press that writes a formula reference never reaches the listeners below. Its
+  // listeners are not commands (`formula-draft.ts`).
+  const formula = formulaDraftOf(s.editor);
+  if (formula) cleanups.push(formula.attach(els, s.pointer, s.editor));
   // Each event is one command of the editor: its listeners hear after the handler returns.
   const on = listener(cleanups, (run) => editorCommand(s.editor, run));
   on(els.scroller, 'scroll', () => s.onScroll());
@@ -350,7 +371,7 @@ export function bindSurface(cleanups: (() => void)[], els: SurfaceElements, s: S
   // A message can cover the cell of the first press (`strip-press.ts`).
   bindStripPress(on, els.scroller, s);
   // A message that does not fit in the strip has a button for its full text (`strip-details.ts`).
-  bindStripDetails(on, cleanups, els.scroller, s.input);
+  bindStripDetails(on, cleanups, els.scroller, s.input, () => formula?.dismissHelp());
   // A secondary press, Shift+F10, or the Menu key asks for the grid context menu.
   bindGridContextMenu(on, els, {
     pointer: s.pointer,

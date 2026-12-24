@@ -661,6 +661,41 @@ function sides(
   return { undo, redo, inverse: flat, before, copied, ended };
 }
 
+/**
+ * Whether a move that applies `steps` copies a row that the entry holds; `inverse` is the inverse of
+ * `steps`. A removed row (a row step with no node) gives each row without `@r` its number, in a copy
+ * (`pinRowRefs`): `@r` is optional (CT_Row, ECMA-376 Part 1, 18.3.1.73), and the reader gives such a
+ * row the number after the row before it. Copies of other rows do not change the entry's weight.
+ *
+ * One run of row steps whose nodes all have `@r` is one pass, which copies no row of the run
+ * (`restore-rows.ts`). A run with a node without `@r` applies its steps one at a time, so a removal
+ * can copy a row of the run. With several runs, a removal can also copy a row of another run, which
+ * either direction can hold. Only the nodes of a part that loses a row are read, up to the first one
+ * without `@r`. The order of the steps is not read, so this can be true where no copy occurs: then
+ * the next move only charges the entry again.
+ */
+function copiesHeldRow(steps: readonly Step[], inverse: readonly Step[]): boolean {
+  const removes = new Set<string>();
+  const runs = new Map<string, number>();
+  let last: string | undefined;
+  for (const step of steps) {
+    const part = step.kind === 'row' ? step.part : undefined;
+    if (part !== undefined && part !== last) runs.set(part, (runs.get(part) ?? 0) + 1);
+    if (step.kind === 'row' && !step.node) removes.add(step.part);
+    last = part;
+  }
+  if (removes.size === 0) return false;
+  const unnumbered = (step: Step): boolean =>
+    step.kind === 'row' &&
+    step.node !== undefined &&
+    removes.has(step.part) &&
+    attrNamed(step.node, 'r') === undefined;
+  return (
+    steps.some(unnumbered) ||
+    inverse.some((step) => step.kind === 'row' && runs.get(step.part)! > 1 && unnumbered(step))
+  );
+}
+
 /** The weight of the label, the selections and the reference edit of an entry. */
 function metaWeight(meta: HistoryMeta): number {
   let w = meta.label === undefined ? 0 : str(meta.label);
@@ -693,6 +728,14 @@ function metaWeight(meta: HistoryMeta): number {
  * no inverse (`Flag`), and a restore of that part keeps it. A flag that the undo set at its end
  * stays after the redo, so a second undo holds more. Later moves repeat `redoAgain` and `again`.
  * So an entry whose four weights fit moves between the stacks with no refusal.
+ *
+ * `exact` tells that no move changes what the entry holds, so the weights repeat with the two
+ * directions swapped. The store then moves the entry with this charge while the package is the one
+ * that the charge read (`KnownCharge`). An entry is not exact when a removed row makes a copy of a
+ * row that it holds, in either direction (`copiesHeldRow`): the weights do not count that copy, so
+ * each move charges the entry again. An op with no weight by part is not exact, and neither is a
+ * `restoreStyles` that removes the styles part, which no history entry holds: a format edit that
+ * creates the part records a `restoreParts` of the part and its links (`styles-part.ts`).
  *
  * Content that several ops hold is charged once in each direction. Any other op is charged by
  * the length of its JSON text, and so is `meta`.
@@ -768,6 +811,8 @@ export function inverseCharge(
     return (names && sheetByName(names, sheet)?.partName) ?? `\0${sheet}`;
   };
   const steps: Step[] = [];
+  // Whether the moved entry reads each op by the part that this charge reads it by (`exact`).
+  let same = true;
   for (const op of ops) {
     if (op.op === 'restoreRow') {
       const part = partOf(op.sheet);
@@ -792,11 +837,18 @@ export function inverseCharge(
       if (named) stale = true;
     } else if (op.op === 'restoreStyles') {
       const content = contentOf(op.part);
+      same &&= content !== undefined;
+      // With no styles part in the package, an earlier op of the entry puts one back, or this op
+      // creates it. The part that the op holds has the same name.
+      const part = stylesPart ?? op.part?.partName;
       steps.push({
         kind: 'parts',
-        restores: stylesPart ? [{ part: stylesPart, ...(content ? { content } : {}) }] : [],
+        restores: part ? [{ part, ...(content ? { content } : {}) }] : [],
       });
-    } else steps.push({ kind: 'other', weight: W.char * JSON.stringify(op).length });
+    } else {
+      same = false;
+      steps.push({ kind: 'other', weight: W.char * JSON.stringify(op).length });
+    }
   }
   const count = (n: number) => {
     if (typeof __XLSX_SHIPPING__ === 'undefined') slots += n;
@@ -843,6 +895,13 @@ export function inverseCharge(
   if (books.length > 0)
     for (const b of [revision.root(main!), ...books]) most = Math.max(most, effects.room(b));
   const room = books.length * most;
+  // Both directions are read: the entry repeats its weights only when neither move makes a copy.
+  const exact =
+    same &&
+    !second &&
+    books.length === 0 &&
+    !copiesHeldRow(steps, first.inverse) &&
+    !copiesHeldRow(first.inverse, steps);
   if (typeof __XLSX_SHIPPING__ === 'undefined') {
     slots += takePairSlots();
     countWork('historyChargeNodes', visits);
@@ -854,6 +913,7 @@ export function inverseCharge(
     again: bytes(again),
     redoAgain: bytes(redoAgain),
     staleRoom: Math.ceil(room * CHARGE_FACTOR),
+    exact,
   };
 }
 

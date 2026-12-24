@@ -194,6 +194,31 @@ describe('a formula that cannot be read on paste', () => {
     expect(code(pasted)).toBe('paste-unreadable-formula');
     expect(pasted.ok ? null : pasted.refusal.subject).toBe('S!A1');
   });
+
+  test('a copy keeps a name of the workbook with a symbol, and refuses A1×2', async () => {
+    const v = await mount({
+      sheets: [
+        {
+          name: 'S',
+          rows: row(1, [c('A1', 1), c('B1', 2, { f: 'Cost€*A1' }), c('C1', 2, { f: 'A1×2' })]),
+        },
+      ],
+      definedNames: '<definedName name="Cost€">S!$A$1</definedName>',
+    });
+    const copyTo = (col: number) => {
+      v.select({ row: 0, col });
+      const r = v.copy();
+      if (!r.ok) throw new Error(r.refusal.code);
+      v.select({ row: 2, col });
+      return v.paste({ token: r.content.token });
+    };
+    expect(copyTo(1).ok).toBe(true);
+    expect(content(v, 2, 1)).toBe('=Cost€*A3');
+    const refused = copyTo(2);
+    expect(code(refused)).toBe('paste-unreadable-formula');
+    expect(refused.ok ? null : refused.refusal.subject).toBe('S!C1');
+    expect([content(v, 0, 2), content(v, 2, 2)]).toEqual(['=A1×2', '']);
+  });
 });
 
 describe('a copy of a data table formula', () => {

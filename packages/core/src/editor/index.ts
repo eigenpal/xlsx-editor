@@ -308,6 +308,7 @@ export {
   type FieldBoxPress,
   type FieldHistoryKey,
 } from './formula-field.ts';
+export { bindFormulaField, commitForRename } from './formula-binding.ts';
 export {
   focusPopupItem,
   groupsThatFit,

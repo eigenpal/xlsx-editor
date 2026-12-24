@@ -402,14 +402,15 @@ describe('the grid moves between two presses at one place', () => {
 
   test('a refused commit keeps its draft open', async () => {
     const m = await mount();
-    m.draft('C3', '=SUM(');
+    // After a number, the draft takes no reference: the press commits, and the store refuses.
+    m.draft('C3', '=SUM(1');
     const c5 = m.at('C5');
     m.press([c5]);
     m.shift(29);
     m.press([c5]);
     m.send('dblclick', c5);
     expect(m.editor.snapshot()).toMatchObject({ editing: true, selectionRef: 'C3' });
-    expect(m.input.value).toBe('=SUM(');
+    expect(m.input.value).toBe('=SUM(1');
   });
 
   test('in view mode, the pressed cell is selected and refuses the edit', async () => {
@@ -507,9 +508,18 @@ describe('a third click after the grid moved the open editor away', () => {
 
   test('a text that the store refuses stays open', async () => {
     const m = await opened();
+    // A press after the number attempts to commit the incomplete call.
+    m.input.value = '=SUM(1';
+    m.click(3);
+    expect(m.editor.snapshot()).toMatchObject({ editing: true, selectionRef: 'C5' });
+    expect(m.input.value).toBe('=SUM(1');
+  });
+
+  test('a third click at an empty argument picks the cell and keeps the original edit', async () => {
+    const m = await opened();
     m.input.value = '=SUM(';
     m.click(3);
     expect(m.editor.snapshot()).toMatchObject({ editing: true, selectionRef: 'C5' });
-    expect(m.input.value).toBe('=SUM(');
+    expect(m.input.value).toBe('=SUM(C4');
   });
 });

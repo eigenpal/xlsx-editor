@@ -16,6 +16,7 @@ import {
   type SheetPrefix,
 } from './tokenizer.ts';
 import { checkFormulaGrammar, checkRangeEnds } from './grammar.ts';
+import { formulaSymbolAt } from './name-characters.ts';
 import { PREDEFINED_FUNCTIONS } from './predefined-functions.generated.ts';
 import {
   checkFormulaReferences,
@@ -178,12 +179,16 @@ export function normalizeFormula(text: string): FormulaTextResult {
 /**
  * Read formula text that a user entered, check its grammar (`checkFormulaGrammar`) and, with
  * `scope`, that each sheet, external workbook, and table it names is one that the workbook
- * holds (`checkFormulaReferences`), and write it back as entered. Formula text from the file
+ * holds (`checkFormulaReferences`) and that each other name has only the characters of a name
+ * (`formulaSymbolAt`), and write it back as entered. Formula text from the file
  * goes through `normalizeFormula` or `moveFormula` instead, which never apply these checks.
  */
 export function readFormulaInput(text: string, scope?: FormulaScope): FormulaTextResult {
   const read = tokenizeFormula(text);
   if (!read.ok) return read;
+  // Before the grammar and the functions: `D5×(E5+1)` reads as a call to `D5×`.
+  const symbol = scope ? formulaSymbolAt(text, scope) : -1;
+  if (symbol >= 0) return { ok: false, problem: 'bad-name', at: symbol };
   const grammar =
     checkFormulaGrammar(read.tokens) ?? checkRangeEnds(read.tokens, scope?.names ?? NO_NAMES);
   if (grammar) return { ok: false, ...grammar };

@@ -2,14 +2,16 @@
 // press beside the one-row text area puts the caret, how the field scrolls to the line of its
 // caret, the insert of a typed line break, and the history keys of a field with no typing of its
 // own. Moved from the React adapter's `FormulaBar.tsx`, so the React and Vue formula bars act
-// the same. Adapter support, not a stable API.
+// the same. Adapter support, not a stable API. The formula help shares `describeField`.
 
+import { onFormulaCue } from './formula-cue.ts';
+import { listener } from './grid-surface.ts';
 import { windowScale } from './host-frame.ts';
 import { fieldHistoryKey, type FieldKeys } from './field-keys.ts';
 import type { XlsxEditorInstance } from './xlsx-editor.ts';
 
 /** Whether `el` has the keyboard, also inside a shadow root. */
-const focused = (el: HTMLElement): boolean =>
+export const focused = (el: HTMLElement): boolean =>
   (el.getRootNode() as Document | ShadowRoot).activeElement === el;
 
 /** The end of the line that the one-row field `el` shows, as an offset in its text. */
@@ -36,11 +38,13 @@ export interface FieldBoxPress {
  * A press on the box of the field `el` outside its text area, such as on the line count or the
  * gap beside the text, puts the caret at the end of the line that the field shows. With Shift,
  * on a field that has the keyboard, it extends the selection from its anchor to there, as a
- * press with Shift in the text does. @internal
+ * press with Shift in the text does. A press on the cue of the arrow keys only keeps the caret.
+ * @internal
  */
 export function pressFieldBox(el: HTMLTextAreaElement | null, e: FieldBoxPress): void {
   if (!el || e.target === el || e.button !== 0) return;
   e.preventDefault();
+  if (onFormulaCue(e.target)) return;
   // The shown line is read first: a focus scrolls the field to its old caret.
   const at = shownLineEnd(el);
   const forward = el.selectionDirection !== 'backward';
@@ -72,15 +76,20 @@ export function insertFieldText(el: HTMLTextAreaElement, text: string): boolean 
  * caret. The browser scrolls only the caret into view, which can leave the field between two
  * lines, or on a line without the caret after a line break. With `reveal`, the field also
  * scrolls a caret at a line end, set from code as by a press on the line count, to the right
- * edge: the browser does not scroll such a caret into view. @internal
+ * edge: the browser does not scroll such a caret into view. `typed` is the field with the keyboard
+ * and the caret when `el` only shows the same text (`formula-stand-in.ts`). @internal
  */
-export function showCaretLine(el: HTMLTextAreaElement | null, reveal = false): void {
-  if (!el || !focused(el)) return;
+export function showCaretLine(
+  el: HTMLTextAreaElement | null,
+  reveal = false,
+  typed: HTMLTextAreaElement | null = el
+): void {
+  if (!el || !typed || !focused(typed)) return;
   const style = el.ownerDocument.defaultView?.getComputedStyle(el);
   const line = parseFloat(style?.lineHeight ?? '');
   if (!style || !(line > 0)) return;
   // The caret is the end that moves: the start of a backward selection, else its end.
-  const caret = el.selectionDirection === 'backward' ? el.selectionStart : el.selectionEnd;
+  const caret = typed.selectionDirection === 'backward' ? typed.selectionStart : typed.selectionEnd;
   const index = el.value.slice(0, caret).split('\n').length - 1;
   el.scrollTop = index * line;
   // The field keeps the horizontal scroll of a longer line: it scrolls back to the start
@@ -88,6 +97,13 @@ export function showCaretLine(el: HTMLTextAreaElement | null, reveal = false): v
   const before = el.value.slice(el.value.lastIndexOf('\n', caret - 1) + 1, caret);
   const left = parseFloat(style.paddingLeft) || 0;
   const right = parseFloat(style.paddingRight) || 0;
+  // At the end of a single line the field knows its own full width. A separate measurement can
+  // miss the last digit of a picked reference when the typeface or the width of the field changes.
+  if (reveal && caret === el.value.length && index === 0 && el.clientWidth > 0) {
+    const end = Math.max(0, el.scrollWidth - el.clientWidth);
+    el.scrollLeft = style.direction === 'rtl' ? -end : end;
+    return;
+  }
   const width = before === '' ? 0 : lineWidth(el, style, before);
   if (!Number.isFinite(width)) return;
   if (width <= el.clientWidth - left - right) {
@@ -99,6 +115,23 @@ export function showCaretLine(el: HTMLTextAreaElement | null, reveal = false): v
   // negative offsets.
   const past = width + left + right - el.clientWidth;
   if (reveal) el.scrollLeft = style.direction === 'rtl' ? -past : past;
+}
+
+/**
+ * Scroll the one-row field `el` to the end of its selection when that is past the end of the field,
+ * such as after the field got narrower. Else the text stays where it is.
+ */
+export function showSelectionEnd(el: HTMLTextAreaElement): void {
+  if (el.scrollWidth <= el.clientWidth) return;
+  const style = el.ownerDocument.defaultView?.getComputedStyle(el);
+  if (!style) return;
+  const { value, selectionEnd: end } = el;
+  const width = lineWidth(el, style, value.slice(value.lastIndexOf('\n', end - 1) + 1, end));
+  const pad = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+  const past = width + pad - el.clientWidth;
+  // A field whose text runs from right to left scrolls to negative offsets.
+  const rtl = style.direction === 'rtl';
+  if (Number.isFinite(past) && past > Math.abs(el.scrollLeft)) el.scrollLeft = rtl ? -past : past;
 }
 
 /**
@@ -158,6 +191,19 @@ function textWidth(el: HTMLElement, style: CSSStyleDeclaration, text: string): n
   return context.measureText(text).width;
 }
 
+/**
+ * Add the element `id` to the descriptions of `el`, or take it out. The other descriptions stay:
+ * their owners can change them at any time.
+ */
+export function describeField(el: HTMLElement, id: string, on: boolean): void {
+  const was = el.getAttribute('aria-describedby') ?? '';
+  const ids = was.split(/\s+/).filter((token) => token !== '');
+  if (ids.includes(id) === on) return;
+  const next = on ? [...ids, id] : ids.filter((token) => token !== id);
+  if (next.length === 0) el.removeAttribute('aria-describedby');
+  else el.setAttribute('aria-describedby', next.join(' '));
+}
+
 /** The part of a key event that `stepFieldHistory` reads. @internal */
 export interface FieldHistoryKey extends FieldKeys {
   preventDefault(): void;
@@ -178,4 +224,52 @@ export function stepFieldHistory(
   if (history === 'undo') editor.undo();
   else editor.redo();
   return true;
+}
+
+/** Take an event: neither the browser nor a later listener acts on it. */
+export function take(e: Event): void {
+  e.preventDefault();
+  e.stopImmediatePropagation();
+}
+
+/** Events of the cell editor and the formula bar that can change a draft or its focus. */
+interface FormulaFieldEvents {
+  keydown(event: KeyboardEvent): void;
+  input(event: Event): void;
+  refresh(): void;
+  away(to: EventTarget | null): void;
+  blur(): void;
+}
+
+/**
+ * Listen to one cell or formula bar field for the lifetime of its binding. Returns the removal.
+ * `away` gets the element that has the keyboard now.
+ */
+export function followFormulaField(
+  field: HTMLTextAreaElement,
+  events: FormulaFieldEvents
+): () => void {
+  const doc = field.ownerDocument;
+  const offs: (() => void)[] = [];
+  const on = listener(offs);
+  on(field, 'keydown', events.keydown, { capture: true });
+  on(field, 'input', events.input, { capture: true });
+  on(field, 'keyup', events.refresh);
+  on(field, 'select', events.refresh);
+  on(field, 'focus', events.refresh);
+  on(field, 'blur', (e) => {
+    events.away(e.relatedTarget);
+    // A window that loses the keyboard keeps its focused field and can miss the release.
+    events.blur();
+    events.refresh();
+  });
+  const onCaret = (): void => {
+    if (focused(field)) events.refresh();
+    else events.away((field.getRootNode() as Document | ShadowRoot).activeElement);
+  };
+  doc.addEventListener('selectionchange', onCaret);
+  return () => {
+    doc.removeEventListener('selectionchange', onCaret);
+    for (const off of offs) off();
+  };
 }

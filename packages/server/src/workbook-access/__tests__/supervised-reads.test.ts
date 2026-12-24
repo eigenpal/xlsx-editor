@@ -669,6 +669,7 @@ describe('supervised workbook reads', () => {
         formulaCells: null,
         workbookStale: false,
         staleSheets: 0,
+        calcMode: 'manual',
         evaluations: 0,
       });
       const seen = [];
@@ -769,6 +770,31 @@ describe('supervised workbook reads', () => {
       ]);
     } finally {
       await end();
+    }
+  });
+
+  // The read-only worker reports the mode as the writer does (x:calcPr, CT_CalcPr, 18.2.2).
+  test('the summary has the calculation mode of the file, or null when it is not supported', async () => {
+    for (const [calcPr, calcMode] of [
+      ['calcMode="manual"', 'manual'],
+      ['calcMode="auto"', 'auto'],
+      ['calcMode="autoNoTable"', 'autoNoTable'],
+      ['calcId="191029"', 'auto'],
+      ['calcMode="Manual"', null],
+    ] as const) {
+      const { access, input, end } = start();
+      try {
+        const bytes = buildXlsx({
+          calcPr,
+          sheets: [{ name: 'Stored', rows: row(1, [c('A1', 2, { f: '1+1' })]) }],
+        });
+        expect(accepted(await access.open(input(bytes))).summary).toMatchObject({
+          calcMode,
+          evaluations: 0,
+        });
+      } finally {
+        await end();
+      }
     }
   });
 

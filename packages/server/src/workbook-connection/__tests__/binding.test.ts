@@ -237,8 +237,27 @@ describe('the caller options', () => {
     expect(base({ sheets: [] })).toThrow('connection sheets');
     expect(base({ sheets: ['Items', 'items'] })).toThrow('connection sheets');
     expect(base({ sheets: ['Items', ''] })).toThrow('connection sheets');
-    expect(base({ sheets: ['Items'], summary: { sheets: 2 } })).toThrow('connection sheets');
-    expect(base({ sheets: ['Items', 'Other'], summary: { sheets: 2 } })).not.toThrow();
+    expect(base({ sheets: ['Items'], summary: { sheets: 2, calcMode: 'manual' } })).toThrow(
+      'connection sheets'
+    );
+    expect(
+      base({ sheets: ['Items', 'Other'], summary: { sheets: 2, calcMode: 'manual' } })
+    ).not.toThrow();
+  });
+
+  test('the mode is the mode of the summary, and an unknown mode is refused', () => {
+    const modes = ['manual', 'auto', 'autoNoTable'] as const;
+    for (const calcMode of [...modes, null])
+      for (const mode of modes) {
+        const make = base({ mode, summary: { sheets: 2, calcMode } });
+        if (mode === calcMode) expect(make).not.toThrow();
+        else expect(make).toThrow('connection mode');
+      }
+    expect(base({ mode: null as never, summary: { sheets: 2, calcMode: null } })).toThrow(
+      'connection mode'
+    );
+    // A summary without the field is of an older caller: it proves no mode.
+    expect(base({ summary: { sheets: 2 } as never })).toThrow('connection mode');
   });
 
   test('the mode is an ST_CalcMode; limits only go down', () => {

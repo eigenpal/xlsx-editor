@@ -53,6 +53,8 @@ export interface ReaderFacts {
   readonly formulaCells: number | null;
   readonly workbookStale: boolean;
   readonly staleSheets: number;
+  /** `x:calcPr/@calcMode` (`CT_CalcPr`, 18.2.2), or `null` when it is not one supported mode. */
+  readonly calcMode: OpenReply['calcMode'];
   readonly evaluations: number;
 }
 
@@ -204,6 +206,7 @@ export function workbookReply(book: ReadableWorkbook, revision: number): OpenRep
     formulaCells: facts.formulaCells,
     workbookStale: facts.workbookStale,
     staleSheets: facts.staleSheets,
+    calcMode: facts.calcMode,
     evaluations: facts.evaluations as 0,
   };
 }

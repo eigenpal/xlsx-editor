@@ -96,6 +96,7 @@ export class SyntheticReader implements WorkbookReader {
         formulaCells: book.formulas ?? null,
         workbookStale: stale,
         staleSheets: stale ? sheets.length : 0,
+        calcMode: 'auto',
         evaluations: faults.evaluates === true ? 1 : 0,
       }),
       cells(

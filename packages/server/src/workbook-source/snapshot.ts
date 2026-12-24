@@ -51,6 +51,7 @@ import {
 } from '@xlsx-editor.dev/core/store';
 import { cellStringItem, stringItemHidesText } from '@xlsx-editor.dev/core/cascade';
 import type { CellArea, SheetId } from '../formula-engine/source';
+import type { CalcMode } from './calc-mode';
 import { boxIndex, type Block, type BoxIndex, type BoxVisits } from './box-index';
 import { SheetKeys } from './sheet-keys';
 
@@ -169,6 +170,11 @@ export interface SnapshotState {
   readonly indexes: Map<number, SheetIndex | null>;
   /** Whether the branches of a cell disagree (`wrappedDisagree`), by cell, read once. */
   readonly disagreements: Map<Element, boolean>;
+  /**
+   * The mode that the workbook states (`statedCalcMode`), resolved on first use: null when it
+   * states none. Absent only until then.
+   */
+  statedMode?: CalcMode | null;
 }
 
 const states = new WeakMap<WorkbookSnapshot, SnapshotState>();

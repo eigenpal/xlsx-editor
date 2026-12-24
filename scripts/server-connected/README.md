@@ -33,6 +33,21 @@ The editor does not evaluate formulas when it opens a workbook. A supported form
 
 For the transport and display checks without a live worker, run `bun test ./scripts/server-connected`.
 
+## Check the calculation modes
+
+The Items workbook uses manual calculation. An edit in the example does not update the total until you select **Calculate**. The server does not calculate automatically in any mode.
+
+Run `bun test ./scripts/server-connected/calculation-mode.test.ts` to check the same workbook in each calculation mode and with no stored mode. The test needs no container, build or browser. It checks that:
+
+- Opening the workbook shows the stored total of 31 and calculates nothing.
+- After B2 changes to 4, the totals are out of date. The server refuses automatic work and a plain save.
+- An explicit calculation gives 41. The saved copy holds the edit and the results.
+- After the next edit, a calculation evaluates only D2 and D4, and reuses D3.
+
+The writer reports the mode of the workbook when the session opens. The example names that mode in each request. A workbook with no stored mode is automatic. The server refuses a request that names another mode.
+
+Some workbooks have a mode that is not valid, or more than one possible mode. Such a workbook opens for reads. The server refuses each calculation, and the example refuses the connection. The mode of a workbook never starts or approves a calculation.
+
 ## Measure connected input
 
 Run `bun run bench:connected` for a JSON report from a mounted editor with an in-memory executor. The report separates pending layout, edit confirmation, calculation, transfer, result layout and the next input. The test holds an old page until a later result appears. It checks that the editor discards the old page without changing the displayed value. Layout times do not measure screen presentation. Use the live example to check the displayed results in each adapter.

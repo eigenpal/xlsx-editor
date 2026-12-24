@@ -25,7 +25,12 @@ import { GraphBudget, GraphStopped, GRAPH_LIMITS } from './budget';
 import { ConnectedCalculation, type Candidate } from './connected';
 import { prepareCalculation, settingsForCalculation } from './request/dispatch';
 import { resolveCalculationPlan } from './request/plan';
-import type { CalculationRequest } from './request/types';
+import {
+  DEFAULT_APPROVALS,
+  type CalculationApprovals,
+  type CalculationRequest,
+} from './request/types';
+import { AfterEdit, type CalculationTurns } from './after-edit';
 import { runProperties } from './run-properties';
 
 type Refused = { readonly ok: false; readonly code: CalculationFailureCode };
@@ -103,6 +108,7 @@ export class WriterCalculation {
   #disposed = false;
   readonly #stop: () => void;
   #last?: PublishedCalculation;
+  #afterEdit?: AfterEdit;
 
   constructor(
     private readonly writer: WorkbookWriter,
@@ -112,20 +118,41 @@ export class WriterCalculation {
       this.#last = undefined;
       const view = writer.view();
       if (view) this.ledger.observe(view);
-      if (this.#reset) return;
-      const { parts, cells, rows, effects, wholeWorkbook } = change.counts;
-      this.#cost += parts + cells + rows + effects;
-      if (wholeWorkbook || this.#changes.length >= MAX_CHANGES || this.#cost > MAX_INPUTS) {
-        this.#changes = [];
-        this.#reset = true;
-      } else this.#changes.push(change);
+      if (!this.#reset) {
+        const { parts, cells, rows, effects, wholeWorkbook } = change.counts;
+        this.#cost += parts + cells + rows + effects;
+        if (wholeWorkbook || this.#changes.length >= MAX_CHANGES || this.#cost > MAX_INPUTS) {
+          this.#changes = [];
+          this.#reset = true;
+        } else this.#changes.push(change);
+      }
+      this.#afterEdit?.committed(change, view);
     });
+  }
+
+  // The qualification host owns the turns. No command, save or workbook
+  // setting grants approval. Production starts with DEFAULT_APPROVALS.
+  scheduleAfterEdits(turns: CalculationTurns, approvals: CalculationApprovals = DEFAULT_APPROVALS) {
+    if (this.#disposed || this.#afterEdit || approvals.automatic !== true) return false;
+    const granted = Object.freeze({ automatic: true });
+    this.#afterEdit = new AfterEdit(
+      turns,
+      this.writer,
+      () => this.#busy,
+      // A scoped publication can belong to the right revision with
+      // formulas still missing outside the requested cells.
+      () => this.ledger.status().current && this.ledger.published()?.complete === true,
+      (request, budget, now) => this.#calculate(request, budget, now, granted)
+    );
+    return true;
   }
 
   dispose() {
     if (this.#disposed) return;
     this.#disposed = true;
     this.#stop();
+    this.#afterEdit?.dispose();
+    this.#afterEdit = undefined;
     this.#changes = [];
     this.#last = undefined;
   }
@@ -139,9 +166,18 @@ export class WriterCalculation {
     budget: GraphBudget,
     utcMillis: number
   ): Generator<void, WriterCalculationResult> {
+    return yield* this.#calculate(request, budget, utcMillis, DEFAULT_APPROVALS);
+  }
+
+  *#calculate(
+    request: CalculationRequest,
+    budget: GraphBudget,
+    utcMillis: number,
+    approvals: CalculationApprovals
+  ): Generator<void, WriterCalculationResult> {
     try {
       budget.check();
-      return yield* this.#run(request, budget, utcMillis);
+      return yield* this.#run(request, budget, utcMillis, approvals);
     } catch (error) {
       if (error instanceof GraphStopped) return refuse(calculationFailureOfStop(error.reason));
       if (error instanceof CapReached) return refuse('work-limit');
@@ -152,13 +188,18 @@ export class WriterCalculation {
   *#run(
     request: CalculationRequest,
     budget: GraphBudget,
-    utcMillis: number
+    utcMillis: number,
+    approvals: CalculationApprovals
   ): Generator<void, WriterCalculationResult> {
     if (this.#busy || this.#disposed || this.writer.state !== 'ready') return refuse('unavailable');
     const view = this.writer.view();
     if (!view?.snapshot) return refuse('invalid-source');
     if (Number(view.revision) !== request.revision) return refuse('revision-mismatch');
-    const policy = resolveCalculationPlan(request, settingsForCalculation(view.snapshot));
+    const policy = resolveCalculationPlan(
+      request,
+      settingsForCalculation(view.snapshot),
+      approvals
+    );
     if (!policy.ok) return refuse(policy.code);
     const props = runProperties(view.snapshot, utcMillis);
     if (!props.ok) return props;
@@ -207,7 +248,7 @@ export class WriterCalculation {
         this.#reset ? [] : this.#changes.slice(),
         request,
         budget,
-        undefined,
+        approvals,
         props.now
       );
       const attempt = yield* requestPlan;
@@ -302,6 +343,7 @@ export class WriterCalculation {
         this.ledger.end(ticket, this.#live(view) ? end : 'superseded');
       }
       this.#busy = false;
+      this.#afterEdit?.resume();
     }
   }
 }

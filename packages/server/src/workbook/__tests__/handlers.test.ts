@@ -127,6 +127,7 @@ describe('open', () => {
       formulaCells: null,
       workbookStale: true,
       staleSheets: 1,
+      calcMode: 'auto',
       evaluations: 0,
     });
     expect(reader.opens).toBe(1);

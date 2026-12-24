@@ -111,6 +111,41 @@ export const CONNECTION_FEATURES: readonly SupportFeature[] = [
     },
   },
   {
+    id: 'editing.connected-finance',
+    name: 'Loans, cash flows and depreciation in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates payments, interest, returns, net present values and depreciation on the server. `IRR` and `XIRR` need cash flows that change sign exactly once. `VDB` with partial periods stays unresolved. A result has no currency format.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [
+        `${CALCULATION}/writer-cash.test.ts`,
+        `${CALCULATION}/writer-cash-limits.test.ts`,
+        `${CALCULATION}/writer-payments.test.ts`,
+        `${CALCULATION}/writer-loan-schedule.test.ts`,
+        `${CALCULATION}/writer-assets.test.ts`,
+      ],
+    },
+  },
+  {
+    id: 'editing.connected-securities',
+    name: 'Security prices, yields and coupon dates in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates prices, yields, accrued interest, durations and coupon dates on the server. Security dates must be numbers, such as a `DATE` result. A date in text stays unresolved. A yield stays unresolved when the search finds no definite result.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [
+        `${CALCULATION}/writer-securities.test.ts`,
+        `${CALCULATION}/writer-bonds.test.ts`,
+        `${CALCULATION}/writer-bond-dates.test.ts`,
+        `${CALCULATION}/writer-bond-yield.test.ts`,
+      ],
+    },
+  },
+  {
     id: 'editing.connected-conditions',
     name: 'Conditional counts, sums and averages',
     category: 'editing',

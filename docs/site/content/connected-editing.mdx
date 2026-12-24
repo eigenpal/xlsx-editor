@@ -151,6 +151,12 @@ A session calculates only the functions in this table. Some arguments leave a fo
 | Paired samples and trends | `CORREL`, `COVAR`, `COVARIANCE.P`, `COVARIANCE.S`, `FORECAST`, `FORECAST.LINEAR`, `GROWTH`, `INTERCEPT`, `LINEST`, `LOGEST`, `PEARSON`, `RSQ`, `SLOPE`, `STEYX`, `TREND` |
 | Frequency and probability | `FREQUENCY`, `PERMUT`, `PROB` |
 | Matrices | `MDETERM`, `MINVERSE`, `MMULT`, `TRANSPOSE` |
+| Loans and savings | `CUMIPMT`, `CUMPRINC`, `EFFECT`, `FV`, `FVSCHEDULE`, `IPMT`, `ISPMT`, `NOMINAL`, `NPER`, `PDURATION`, `PMT`, `PPMT`, `PV`, `RATE`, `RRI` |
+| Cash flows | `IRR`, `MIRR`, `NPV`, `XIRR`, `XNPV` |
+| Depreciation | `AMORDEGRC`, `AMORLINC`, `DB`, `DDB`, `SLN`, `SYD`, `VDB` |
+| Securities | `ACCRINT`, `ACCRINTM`, `DISC`, `DURATION`, `INTRATE`, `MDURATION`, `ODDFPRICE`, `ODDFYIELD`, `ODDLPRICE`, `ODDLYIELD`, `PRICE`, `PRICEDISC`, `PRICEMAT`, `RECEIVED`, `TBILLEQ`, `TBILLPRICE`, `TBILLYIELD`, `YIELD`, `YIELDDISC`, `YIELDMAT` |
+| Coupon dates | `COUPDAYBS`, `COUPDAYS`, `COUPDAYSNC`, `COUPNCD`, `COUPNUM`, `COUPPCD` |
+| Fractional prices | `DOLLARDE`, `DOLLARFR` |
 
 Other functions, such as `MAXIFS`, `MINIFS`, `RAND`, `RANDBETWEEN` and `XLOOKUP`, stay unresolved.
 
@@ -353,6 +359,36 @@ A blank cell in the input to `TRANSPOSE` leaves the result unresolved. Check the
 - For `TRIMMEAN` or `PERMUT`, use `ROUND` to give a calculated percentage or count a clear precision.
 
 A matrix close to singular can have a very large inverse. A line close to an exact fit can give a very large F statistic. For an exact fit, the statistics from `LINEST` stay unresolved.
+
+### Calculate payments and returns
+
+Use the same period for the rate and the number of payments. Money that you pay and money that you receive have opposite signs.
+
+| Formula | Result |
+| --- | --- |
+| `=ROUND(PMT(0.05/12,60,-20000),2)` | `377.42`, the monthly payment on a loan of 20,000 over 60 months |
+| `=ROUND(FV(0.05,10,-100),2)` | `1257.79`, the value of 10 yearly deposits of 100 |
+| `=SLN(10000,1000,5)` | `1800`, the yearly depreciation |
+
+These functions return numbers without a currency format. Apply a number format to the cell.
+
+Show enough decimal places when you compare two rates. For example, a nominal annual rate of `7.5%` gives a monthly rate of `0.625%`. A return calculated from the payments can fall just below that value. With two decimal places, the rates can appear as `0.63%` and `0.62%`. Use `0.000%` to see both rates to three decimal places.
+
+- For the payment type use `0` for the end of a period or `1` for the start. Other values stay unresolved.
+- `IRR` and `XIRR` need cash flows that change sign exactly once. Other cash flows stay unresolved.
+- `VDB` can stay unresolved when it must switch to straight-line depreciation. Use `TRUE` as the last argument to prevent the switch. Partial periods stay unresolved.
+
+For `NPV`, a blank or text cell in a reference does not count as a period. Enter zero to keep the period. For `XIRR` and `XNPV`, give one numeric date for each amount. The first date must be the earliest. A blank, a whole column or unequal counts leave the formula unresolved. Use a positive rate for `XNPV`.
+
+`IRR` and `XIRR` share a limit of 90,000 search steps per calculation. A formula that needs more steps stays unresolved. For `DOLLARDE` and `DOLLARFR`, a denominator such as 10 or 100 stays unresolved.
+
+### Calculate bond prices and yields
+
+Use `DATE` for each security date. A date in text stays unresolved. For example, enter `=ROUND(PRICE(DATE(2024,1,15),DATE(2034,1,15),0.05,0.06,100,2),4)`. The result is `92.5613` for each 100 of face value.
+
+The coupon frequency must be `1`, `2` or `4`. `TBILLEQ` stays unresolved for a term longer than 182 days. A yield or rate that needs an iterative search can stay unresolved when the search finds no definite result.
+
+When one coupon remains, `YIELD` uses simple interest and `PRICE` compounds interest. Passing a price back to `YIELD` can give a different rate. A price above the sum of future payments can give a negative yield. `ODDFPRICE` and `ODDFYIELD` support a short first period.
 
 ## Try a local session
 

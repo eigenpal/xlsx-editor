@@ -5,7 +5,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 */
 // Only the connected writer installs these handlers. The graph follows actual reads,
 // including resized targets for AVERAGEIF and SUMIF (ECMA-376 Part 1, 18.17.7.20 and
-// 18.17.7.307). Keep optional extensions out of this set until each has writer evidence.
+// 18.17.7.307). Each optional extension here has a test through the writer.
 import { criteriaFunctions } from '../formula-engine/criteria/conditional';
 import { entries as additional } from '../formula-engine/families/additional-math';
 import { entries as engineering } from '../formula-engine/families/engineering';
@@ -14,6 +14,9 @@ import { entries as calendarFunctions } from '../formula-engine/families/calenda
 import { entries as dateExtensions, profileOf } from '../formula-engine/families/extra-dates';
 import { entries as text, type TextLocale } from '../formula-engine/families/text';
 import { entries as strings, type ArrayTextProfile } from '../formula-engine/families/extra-text';
+import { entries as bonds } from '../formula-engine/families/bonds';
+import { entries as assets } from '../formula-engine/families/asset-depreciation';
+import { entries as cashflows } from '../formula-engine/families/cashflows';
 import { entries as statistics } from '../formula-engine/families/regression';
 import { entries as sampleStatistics } from '../formula-engine/families/extra-moments';
 import { entries as matrices } from '../formula-engine/families/matrix';
@@ -51,14 +54,19 @@ function writerFunctions(
 ): ReadonlyMap<string, FunctionEntry> {
   const dateSystem = date1904 ? '1904' : '1900';
   const calendar = { dateSystem, conformance: 'transitional' } as const;
-  const extra = dateExtensions({ calendar, profile: profileOf(['DAYS', 'ISOWEEKNUM']) });
+  const extra = dateExtensions({
+    calendar,
+    profile: profileOf(['DAYS', 'ISOWEEKNUM', 'PDURATION', 'RRI']),
+  });
   const locale = region.locale ? { locale: region.locale } : {};
   if (region.locale && region.decimal && region.decimal !== region.locale.decimal)
     throw new TypeError('Inconsistent decimal separator');
   const entries: ReadonlyMap<string, FunctionEntry> = new Map([
     ...calendarFunctions({ calendar }),
-    ['DAYS', extra.get('DAYS')!],
-    ['ISOWEEKNUM', extra.get('ISOWEEKNUM')!],
+    ...extra,
+    ...cashflows({ calendar }),
+    ...bonds({ calendar }),
+    ...assets({ calendar }),
     ...text({ dateSystem, ...locale }),
     ...strings({ ...locale, ...(region.arrayText ? { arrayText: region.arrayText } : {}) }),
     ...money(),

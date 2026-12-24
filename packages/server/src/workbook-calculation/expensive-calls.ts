@@ -79,3 +79,25 @@ export const SAMPLE_CALLS: readonly string[] = [
 
 /** ECMA-376 Part 1, 18.17.7.207, 18.17.7.215, 18.17.7.217 and 18.17.7.327. */
 export const MATRIX_CALLS: readonly string[] = ['MDETERM', 'MINVERSE', 'MMULT', 'TRANSPOSE'];
+
+/**
+ * Lists of payments and coupons, ECMA-376 Part 1, 18.17.7.130, 18.17.7.173, 18.17.7.216,
+ * 18.17.7.236, 18.17.7.349, 18.17.7.350, 18.17.7.101, 18.17.7.208, 18.17.7.241 to 18.17.7.244,
+ * 18.17.7.257 and 18.17.7.353.
+ */
+export const PAYMENT_CALLS: readonly string[] = [
+  'DURATION',
+  'FVSCHEDULE',
+  'IRR',
+  'MDURATION',
+  'MIRR',
+  'NPV',
+  'ODDFPRICE',
+  'ODDFYIELD',
+  'ODDLPRICE',
+  'ODDLYIELD',
+  'PRICE',
+  'XIRR',
+  'XNPV',
+  'YIELD',
+];

@@ -8807,7 +8807,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/document-store.ts#WorkbookDocumentStore.transact:store.workbookIndex:1"
       },
-      "fingerprint": "86d65b170910bb4bbbe3e1fe6374bc9dc035c35861ca46f5d1512debcf44022a",
+      "fingerprint": "01d17bffdb792207ddd0a903bfe43dd441d00ba02f3c502267ef8e392f61740d",
       "check": "store.history.unknown-sheet",
       "adapter": "core",
       "state": "active",
@@ -8820,7 +8820,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.cell",
       "adapter": "core",
       "state": "active",
@@ -8833,7 +8833,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.cell",
       "adapter": "core",
       "state": "active",
@@ -8846,7 +8846,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/document-store.ts#WorkbookDocumentStore.transact:store.workbookIndex:1"
       },
-      "fingerprint": "86d65b170910bb4bbbe3e1fe6374bc9dc035c35861ca46f5d1512debcf44022a",
+      "fingerprint": "01d17bffdb792207ddd0a903bfe43dd441d00ba02f3c502267ef8e392f61740d",
       "check": "store.history.cell",
       "adapter": "core",
       "state": "active",
@@ -8859,7 +8859,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.same-row",
       "adapter": "core",
       "state": "active",
@@ -8872,7 +8872,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.same-row",
       "adapter": "core",
       "state": "active",
@@ -8885,7 +8885,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.merge",
       "adapter": "core",
       "state": "active",
@@ -8898,7 +8898,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.merge",
       "adapter": "core",
       "state": "active",
@@ -8911,33 +8911,33 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.undo-grows",
       "adapter": "core",
       "state": "active",
       "inputDigest": "b4acda9294504981bc7ef399684fa9daaf85aeb225d84daadb7ea001257b8a8c",
-      "expected": "v-9177960e7b22a892f382251a6c8b380079eb716d",
-      "actual": "v-9177960e7b22a892f382251a6c8b380079eb716d"
+      "expected": "v-b961b771e93529979018dbc5e96ef8608593aaf6",
+      "actual": "v-b961b771e93529979018dbc5e96ef8608593aaf6"
     },
     {
       "subject": {
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.undo-grows",
       "adapter": "core",
       "state": "active",
       "inputDigest": "b4acda9294504981bc7ef399684fa9daaf85aeb225d84daadb7ea001257b8a8c",
-      "expected": "v-9177960e7b22a892f382251a6c8b380079eb716d",
-      "actual": "v-9177960e7b22a892f382251a6c8b380079eb716d"
+      "expected": "v-b961b771e93529979018dbc5e96ef8608593aaf6",
+      "actual": "v-b961b771e93529979018dbc5e96ef8608593aaf6"
     },
     {
       "subject": {
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.refused",
       "adapter": "core",
       "state": "active",
@@ -8950,7 +8950,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.refused",
       "adapter": "core",
       "state": "active",
@@ -8963,7 +8963,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.repeat-row",
       "adapter": "core",
       "state": "active",
@@ -8976,7 +8976,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.repeat-row",
       "adapter": "core",
       "state": "active",
@@ -8989,7 +8989,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.mixed",
       "adapter": "core",
       "state": "active",
@@ -9002,7 +9002,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.mixed",
       "adapter": "core",
       "state": "active",
@@ -9015,7 +9015,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.mixed-refused",
       "adapter": "core",
       "state": "active",
@@ -9028,7 +9028,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.mixed-refused",
       "adapter": "core",
       "state": "active",
@@ -9041,7 +9041,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.renamed",
       "adapter": "core",
       "state": "active",
@@ -9054,7 +9054,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.renamed",
       "adapter": "core",
       "state": "active",
@@ -9067,7 +9067,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:2"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.renamed",
       "adapter": "core",
       "state": "active",
@@ -9080,7 +9080,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.renamed-refused",
       "adapter": "core",
       "state": "active",
@@ -9093,7 +9093,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.renamed-refused",
       "adapter": "core",
       "state": "active",
@@ -9106,7 +9106,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:2"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.renamed-refused",
       "adapter": "core",
       "state": "active",
@@ -9171,7 +9171,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.row-8",
       "adapter": "core",
       "state": "active",
@@ -9184,7 +9184,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.row-8",
       "adapter": "core",
       "state": "active",
@@ -9197,7 +9197,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.row-32",
       "adapter": "core",
       "state": "active",
@@ -9210,7 +9210,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.row-32",
       "adapter": "core",
       "state": "active",
@@ -9223,7 +9223,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.row-128",
       "adapter": "core",
       "state": "active",
@@ -9236,7 +9236,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.row-128",
       "adapter": "core",
       "state": "active",
@@ -9249,7 +9249,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
       },
-      "fingerprint": "4e3806cb505f0302778da48a1cbd0bbc174272b3070eab83f7069d4af1aade61",
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
       "check": "store.history.row-512",
       "adapter": "core",
       "state": "active",
@@ -9262,7 +9262,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
       },
-      "fingerprint": "5918fdc318dfb4b6e2d4519f30c5040405e758efe4de751733ee2b9a79f841a5",
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
       "check": "store.history.row-512",
       "adapter": "core",
       "state": "active",
@@ -42542,7 +42542,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/strip-details.ts#StripDetails.#open:adapter.addEventListener:1"
       },
-      "fingerprint": "aca1d0eab3c62fe3d5d8b9a736cfd1d63b825da81e2c0a341773d749db5e008d",
+      "fingerprint": "bd7c5c79b82af1cb5a2ce4ef71a0b45593174ee082ecc0ad61d5f003b8897151",
       "check": "grid-double-click.details.keydown.closes",
       "adapter": "core",
       "state": "active",
@@ -42555,7 +42555,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/strip-details.ts#StripDetails.#open:adapter.addEventListener:1"
       },
-      "fingerprint": "aca1d0eab3c62fe3d5d8b9a736cfd1d63b825da81e2c0a341773d749db5e008d",
+      "fingerprint": "bd7c5c79b82af1cb5a2ce4ef71a0b45593174ee082ecc0ad61d5f003b8897151",
       "check": "grid-double-click.details.keydown.not-open",
       "adapter": "core",
       "state": "inactive",
@@ -42568,7 +42568,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/strip-details.ts#StripDetails.#open:adapter.addEventListener:1"
       },
-      "fingerprint": "aca1d0eab3c62fe3d5d8b9a736cfd1d63b825da81e2c0a341773d749db5e008d",
+      "fingerprint": "bd7c5c79b82af1cb5a2ce4ef71a0b45593174ee082ecc0ad61d5f003b8897151",
       "check": "grid-double-click.details.keydown.next-open",
       "adapter": "core",
       "state": "reopened",
@@ -42581,7 +42581,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/strip-details.ts#StripDetails.#open:adapter.addEventListener:1"
       },
-      "fingerprint": "aca1d0eab3c62fe3d5d8b9a736cfd1d63b825da81e2c0a341773d749db5e008d",
+      "fingerprint": "bd7c5c79b82af1cb5a2ce4ef71a0b45593174ee082ecc0ad61d5f003b8897151",
       "check": "grid-double-click.details.keydown.gone",
       "adapter": "core",
       "state": "disposed",
@@ -42594,7 +42594,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/strip-details.ts#StripDetails.#open:adapter.addEventListener:2"
       },
-      "fingerprint": "aca1d0eab3c62fe3d5d8b9a736cfd1d63b825da81e2c0a341773d749db5e008d",
+      "fingerprint": "bd7c5c79b82af1cb5a2ce4ef71a0b45593174ee082ecc0ad61d5f003b8897151",
       "check": "grid-double-click.details.scroll.closes",
       "adapter": "core",
       "state": "active",
@@ -42607,7 +42607,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/strip-details.ts#StripDetails.#open:adapter.addEventListener:2"
       },
-      "fingerprint": "aca1d0eab3c62fe3d5d8b9a736cfd1d63b825da81e2c0a341773d749db5e008d",
+      "fingerprint": "bd7c5c79b82af1cb5a2ce4ef71a0b45593174ee082ecc0ad61d5f003b8897151",
       "check": "grid-double-click.details.scroll.not-open",
       "adapter": "core",
       "state": "inactive",
@@ -42620,7 +42620,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/strip-details.ts#StripDetails.#open:adapter.addEventListener:2"
       },
-      "fingerprint": "aca1d0eab3c62fe3d5d8b9a736cfd1d63b825da81e2c0a341773d749db5e008d",
+      "fingerprint": "bd7c5c79b82af1cb5a2ce4ef71a0b45593174ee082ecc0ad61d5f003b8897151",
       "check": "grid-double-click.details.scroll.next-open",
       "adapter": "core",
       "state": "reopened",
@@ -42633,7 +42633,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/strip-details.ts#StripDetails.#open:adapter.addEventListener:2"
       },
-      "fingerprint": "aca1d0eab3c62fe3d5d8b9a736cfd1d63b825da81e2c0a341773d749db5e008d",
+      "fingerprint": "bd7c5c79b82af1cb5a2ce4ef71a0b45593174ee082ecc0ad61d5f003b8897151",
       "check": "grid-double-click.details.scroll.gone",
       "adapter": "core",
       "state": "disposed",
@@ -43374,7 +43374,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/formula-arrows.ts#FormulaArrows.#pick:editor.sheetFacts:1"
       },
-      "fingerprint": "c50fe7b7aa766960c6441868485c82cec4158fe4ea4321f2597513d76cf0eb8b",
+      "fingerprint": "75b15ecac9a69c47ad8770846178c2dd71006a29f92639d3ebff8c48f3a4f13c",
       "check": "formula-draft.core.edge-facts.active.data-edge",
       "adapter": "core",
       "state": "active",
@@ -43387,7 +43387,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/formula-arrows.ts#FormulaArrows.#pick:store.sheetIndex:1"
       },
-      "fingerprint": "be1be098ede520292f4ce4b722714580dc607ac31807480d98f40933b31e9be7",
+      "fingerprint": "7e1d08c9d7afd10d66217e510d082c2efe5e017a4cfc0afa600c981c878c1b04",
       "check": "formula-draft.core.edge-index.active.new-revision",
       "adapter": "core",
       "state": "active",
@@ -43959,7 +43959,7 @@
         "kind": "route",
         "id": "key:core/FormulaDraft.#key:Escape>take(_)"
       },
-      "fingerprint": "07f658bbd9f9a905e43b69a14f5f0350d4cc473f66a324b81be5ad26f35637ea",
+      "fingerprint": "4e977c203347bce331ced2f77d91ec9dfc0e0845e9250de8db5c9b5377920c86",
       "check": "formula-draft.react.escape-list-take.editable.list",
       "adapter": "react",
       "state": "editable",
@@ -43972,7 +43972,7 @@
         "kind": "route",
         "id": "key:core/FormulaDraft.#key:Escape>take(_)"
       },
-      "fingerprint": "07f658bbd9f9a905e43b69a14f5f0350d4cc473f66a324b81be5ad26f35637ea",
+      "fingerprint": "4e977c203347bce331ced2f77d91ec9dfc0e0845e9250de8db5c9b5377920c86",
       "check": "formula-draft.react.escape-list-take.read-only.list",
       "adapter": "react",
       "state": "read-only",
@@ -43985,7 +43985,7 @@
         "kind": "route",
         "id": "key:core/FormulaDraft.#key:Escape>this.#refresh()"
       },
-      "fingerprint": "574e71d5eaf595367a98e05af8d6f71abf432002cca99beaf9a7618a71ccda1e",
+      "fingerprint": "eed56f8a3bba94a3f2e7d3598069e3b39c2eadf261d677c4583ea416e1079cca",
       "check": "formula-draft.react.escape-list-close.editable.list",
       "adapter": "react",
       "state": "editable",
@@ -43998,7 +43998,7 @@
         "kind": "route",
         "id": "key:core/FormulaDraft.#key:Escape>this.#refresh()"
       },
-      "fingerprint": "574e71d5eaf595367a98e05af8d6f71abf432002cca99beaf9a7618a71ccda1e",
+      "fingerprint": "eed56f8a3bba94a3f2e7d3598069e3b39c2eadf261d677c4583ea416e1079cca",
       "check": "formula-draft.react.escape-list-close.read-only.list",
       "adapter": "react",
       "state": "read-only",
@@ -44362,7 +44362,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#key:unresolved-key-binding:3"
       },
-      "fingerprint": "8a9538836756dfb7a9264f0b3ec8ad5d141855f55f4b7de75719c153ce46d1ec",
+      "fingerprint": "56002fc11ae8070aca1b491311a213f26423fc450703a07ab6849f6fa69b7bf0",
       "check": "formula-draft.react.draft-guards.active.undo-stop",
       "adapter": "react",
       "state": "active",
@@ -44375,7 +44375,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#key:unresolved-key-binding:3"
       },
-      "fingerprint": "8a9538836756dfb7a9264f0b3ec8ad5d141855f55f4b7de75719c153ce46d1ec",
+      "fingerprint": "56002fc11ae8070aca1b491311a213f26423fc450703a07ab6849f6fa69b7bf0",
       "check": "formula-draft.react.draft-guards.active.undo-pick",
       "adapter": "react",
       "state": "active",
@@ -44388,7 +44388,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#key:unresolved-key-binding:3"
       },
-      "fingerprint": "8a9538836756dfb7a9264f0b3ec8ad5d141855f55f4b7de75719c153ce46d1ec",
+      "fingerprint": "56002fc11ae8070aca1b491311a213f26423fc450703a07ab6849f6fa69b7bf0",
       "check": "formula-draft.react.draft-guards.active.cell-pick",
       "adapter": "react",
       "state": "active",
@@ -44427,7 +44427,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#key:unresolved-key-binding:3"
       },
-      "fingerprint": "8a9538836756dfb7a9264f0b3ec8ad5d141855f55f4b7de75719c153ce46d1ec",
+      "fingerprint": "56002fc11ae8070aca1b491311a213f26423fc450703a07ab6849f6fa69b7bf0",
       "check": "formula-draft.react.draft-guards.active.refused-up",
       "adapter": "react",
       "state": "active",
@@ -44440,7 +44440,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#key:unresolved-key-binding:3"
       },
-      "fingerprint": "8a9538836756dfb7a9264f0b3ec8ad5d141855f55f4b7de75719c153ce46d1ec",
+      "fingerprint": "56002fc11ae8070aca1b491311a213f26423fc450703a07ab6849f6fa69b7bf0",
       "check": "formula-draft.react.draft-guards.active.f4-reference",
       "adapter": "react",
       "state": "active",
@@ -44453,7 +44453,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#key:unresolved-key-binding:3"
       },
-      "fingerprint": "8a9538836756dfb7a9264f0b3ec8ad5d141855f55f4b7de75719c153ce46d1ec",
+      "fingerprint": "56002fc11ae8070aca1b491311a213f26423fc450703a07ab6849f6fa69b7bf0",
       "check": "formula-draft.react.draft-guards.active.f4-unseen",
       "adapter": "react",
       "state": "active",
@@ -44882,7 +44882,7 @@
         "kind": "route",
         "id": "key:core/FormulaDraft.#key:Escape>take(_)"
       },
-      "fingerprint": "07f658bbd9f9a905e43b69a14f5f0350d4cc473f66a324b81be5ad26f35637ea",
+      "fingerprint": "4e977c203347bce331ced2f77d91ec9dfc0e0845e9250de8db5c9b5377920c86",
       "check": "formula-draft.vue.escape-list-take.editable.list",
       "adapter": "vue",
       "state": "editable",
@@ -44895,7 +44895,7 @@
         "kind": "route",
         "id": "key:core/FormulaDraft.#key:Escape>take(_)"
       },
-      "fingerprint": "07f658bbd9f9a905e43b69a14f5f0350d4cc473f66a324b81be5ad26f35637ea",
+      "fingerprint": "4e977c203347bce331ced2f77d91ec9dfc0e0845e9250de8db5c9b5377920c86",
       "check": "formula-draft.vue.escape-list-take.read-only.list",
       "adapter": "vue",
       "state": "read-only",
@@ -44908,7 +44908,7 @@
         "kind": "route",
         "id": "key:core/FormulaDraft.#key:Escape>this.#refresh()"
       },
-      "fingerprint": "574e71d5eaf595367a98e05af8d6f71abf432002cca99beaf9a7618a71ccda1e",
+      "fingerprint": "eed56f8a3bba94a3f2e7d3598069e3b39c2eadf261d677c4583ea416e1079cca",
       "check": "formula-draft.vue.escape-list-close.editable.list",
       "adapter": "vue",
       "state": "editable",
@@ -44921,7 +44921,7 @@
         "kind": "route",
         "id": "key:core/FormulaDraft.#key:Escape>this.#refresh()"
       },
-      "fingerprint": "574e71d5eaf595367a98e05af8d6f71abf432002cca99beaf9a7618a71ccda1e",
+      "fingerprint": "eed56f8a3bba94a3f2e7d3598069e3b39c2eadf261d677c4583ea416e1079cca",
       "check": "formula-draft.vue.escape-list-close.read-only.list",
       "adapter": "vue",
       "state": "read-only",
@@ -45285,7 +45285,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#key:unresolved-key-binding:3"
       },
-      "fingerprint": "8a9538836756dfb7a9264f0b3ec8ad5d141855f55f4b7de75719c153ce46d1ec",
+      "fingerprint": "56002fc11ae8070aca1b491311a213f26423fc450703a07ab6849f6fa69b7bf0",
       "check": "formula-draft.vue.draft-guards.active.undo-stop",
       "adapter": "vue",
       "state": "active",
@@ -45298,7 +45298,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#key:unresolved-key-binding:3"
       },
-      "fingerprint": "8a9538836756dfb7a9264f0b3ec8ad5d141855f55f4b7de75719c153ce46d1ec",
+      "fingerprint": "56002fc11ae8070aca1b491311a213f26423fc450703a07ab6849f6fa69b7bf0",
       "check": "formula-draft.vue.draft-guards.active.undo-pick",
       "adapter": "vue",
       "state": "active",
@@ -45311,7 +45311,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#key:unresolved-key-binding:3"
       },
-      "fingerprint": "8a9538836756dfb7a9264f0b3ec8ad5d141855f55f4b7de75719c153ce46d1ec",
+      "fingerprint": "56002fc11ae8070aca1b491311a213f26423fc450703a07ab6849f6fa69b7bf0",
       "check": "formula-draft.vue.draft-guards.active.cell-pick",
       "adapter": "vue",
       "state": "active",
@@ -45350,7 +45350,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#key:unresolved-key-binding:3"
       },
-      "fingerprint": "8a9538836756dfb7a9264f0b3ec8ad5d141855f55f4b7de75719c153ce46d1ec",
+      "fingerprint": "56002fc11ae8070aca1b491311a213f26423fc450703a07ab6849f6fa69b7bf0",
       "check": "formula-draft.vue.draft-guards.active.refused-up",
       "adapter": "vue",
       "state": "active",
@@ -45363,7 +45363,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#key:unresolved-key-binding:3"
       },
-      "fingerprint": "8a9538836756dfb7a9264f0b3ec8ad5d141855f55f4b7de75719c153ce46d1ec",
+      "fingerprint": "56002fc11ae8070aca1b491311a213f26423fc450703a07ab6849f6fa69b7bf0",
       "check": "formula-draft.vue.draft-guards.active.f4-reference",
       "adapter": "vue",
       "state": "active",
@@ -45376,7 +45376,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#key:unresolved-key-binding:3"
       },
-      "fingerprint": "8a9538836756dfb7a9264f0b3ec8ad5d141855f55f4b7de75719c153ce46d1ec",
+      "fingerprint": "56002fc11ae8070aca1b491311a213f26423fc450703a07ab6849f6fa69b7bf0",
       "check": "formula-draft.vue.draft-guards.active.f4-unseen",
       "adapter": "vue",
       "state": "active",
@@ -46065,7 +46065,7 @@
         "kind": "route",
         "id": "key:core/FormulaDraft.#key:Escape>this.#choices.dismiss(_)"
       },
-      "fingerprint": "6cc00ab56714a92de44e0a0bddc105e387241d603e787288f89d0f75dffaec33",
+      "fingerprint": "b611bc600cad0e420f25d45be9d2842bc2a9a77de6800629742ff57059c1469c",
       "check": "formula-draft.react.escape-list-dismiss.editable.bar",
       "adapter": "react",
       "state": "editable",
@@ -46078,7 +46078,7 @@
         "kind": "route",
         "id": "key:core/FormulaDraft.#key:Escape>this.#choices.dismiss(_)"
       },
-      "fingerprint": "6cc00ab56714a92de44e0a0bddc105e387241d603e787288f89d0f75dffaec33",
+      "fingerprint": "b611bc600cad0e420f25d45be9d2842bc2a9a77de6800629742ff57059c1469c",
       "check": "formula-draft.react.escape-list-dismiss.read-only.bar",
       "adapter": "react",
       "state": "read-only",
@@ -46091,7 +46091,7 @@
         "kind": "route",
         "id": "key:core/FormulaDraft.#key:Escape>this.#choices.dismiss(_)"
       },
-      "fingerprint": "6cc00ab56714a92de44e0a0bddc105e387241d603e787288f89d0f75dffaec33",
+      "fingerprint": "b611bc600cad0e420f25d45be9d2842bc2a9a77de6800629742ff57059c1469c",
       "check": "formula-draft.react.escape-list-dismiss.editable.other-sheet",
       "adapter": "react",
       "state": "editable",
@@ -46104,7 +46104,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#key:unresolved-key-binding:3"
       },
-      "fingerprint": "8a9538836756dfb7a9264f0b3ec8ad5d141855f55f4b7de75719c153ce46d1ec",
+      "fingerprint": "56002fc11ae8070aca1b491311a213f26423fc450703a07ab6849f6fa69b7bf0",
       "check": "formula-draft.react.draft-guards.active.other-sheet",
       "adapter": "react",
       "state": "active",
@@ -46221,7 +46221,7 @@
         "kind": "route",
         "id": "key:core/FormulaDraft.#key:Escape>this.#choices.dismiss(_)"
       },
-      "fingerprint": "6cc00ab56714a92de44e0a0bddc105e387241d603e787288f89d0f75dffaec33",
+      "fingerprint": "b611bc600cad0e420f25d45be9d2842bc2a9a77de6800629742ff57059c1469c",
       "check": "formula-draft.vue.escape-list-dismiss.editable.bar",
       "adapter": "vue",
       "state": "editable",
@@ -46234,7 +46234,7 @@
         "kind": "route",
         "id": "key:core/FormulaDraft.#key:Escape>this.#choices.dismiss(_)"
       },
-      "fingerprint": "6cc00ab56714a92de44e0a0bddc105e387241d603e787288f89d0f75dffaec33",
+      "fingerprint": "b611bc600cad0e420f25d45be9d2842bc2a9a77de6800629742ff57059c1469c",
       "check": "formula-draft.vue.escape-list-dismiss.read-only.bar",
       "adapter": "vue",
       "state": "read-only",
@@ -46247,7 +46247,7 @@
         "kind": "route",
         "id": "key:core/FormulaDraft.#key:Escape>this.#choices.dismiss(_)"
       },
-      "fingerprint": "6cc00ab56714a92de44e0a0bddc105e387241d603e787288f89d0f75dffaec33",
+      "fingerprint": "b611bc600cad0e420f25d45be9d2842bc2a9a77de6800629742ff57059c1469c",
       "check": "formula-draft.vue.escape-list-dismiss.editable.other-sheet",
       "adapter": "vue",
       "state": "editable",
@@ -46260,7 +46260,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#key:unresolved-key-binding:3"
       },
-      "fingerprint": "8a9538836756dfb7a9264f0b3ec8ad5d141855f55f4b7de75719c153ce46d1ec",
+      "fingerprint": "56002fc11ae8070aca1b491311a213f26423fc450703a07ab6849f6fa69b7bf0",
       "check": "formula-draft.vue.draft-guards.active.other-sheet",
       "adapter": "vue",
       "state": "active",
@@ -48483,7 +48483,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#key:unresolved-key-binding:3"
       },
-      "fingerprint": "8a9538836756dfb7a9264f0b3ec8ad5d141855f55f4b7de75719c153ce46d1ec",
+      "fingerprint": "56002fc11ae8070aca1b491311a213f26423fc450703a07ab6849f6fa69b7bf0",
       "check": "formula-draft.react.draft-guards.active.f1-help",
       "adapter": "react",
       "state": "active",
@@ -48782,7 +48782,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#key:unresolved-key-binding:3"
       },
-      "fingerprint": "8a9538836756dfb7a9264f0b3ec8ad5d141855f55f4b7de75719c153ce46d1ec",
+      "fingerprint": "56002fc11ae8070aca1b491311a213f26423fc450703a07ab6849f6fa69b7bf0",
       "check": "formula-draft.react.draft-guards.active.stop-repeats",
       "adapter": "react",
       "state": "active",
@@ -48795,7 +48795,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#escapePick:unresolved-key-binding:1"
       },
-      "fingerprint": "56b44542b380bef7a5167d850f74dda18432a7acb461bb471a77640159b1319d",
+      "fingerprint": "fede2a1761dc5a226324a661e7f636a0524e0041123d8b5fb60613750fa6f966",
       "check": "formula-draft.react.escape-guards.active.released",
       "adapter": "react",
       "state": "active",
@@ -48821,7 +48821,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#escapePick:unresolved-key-binding:1"
       },
-      "fingerprint": "56b44542b380bef7a5167d850f74dda18432a7acb461bb471a77640159b1319d",
+      "fingerprint": "fede2a1761dc5a226324a661e7f636a0524e0041123d8b5fb60613750fa6f966",
       "check": "formula-draft.react.escape-guards.active.stop-repeats",
       "adapter": "react",
       "state": "active",
@@ -49315,7 +49315,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#key:unresolved-key-binding:3"
       },
-      "fingerprint": "8a9538836756dfb7a9264f0b3ec8ad5d141855f55f4b7de75719c153ce46d1ec",
+      "fingerprint": "56002fc11ae8070aca1b491311a213f26423fc450703a07ab6849f6fa69b7bf0",
       "check": "formula-draft.vue.draft-guards.active.f1-help",
       "adapter": "vue",
       "state": "active",
@@ -49614,7 +49614,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#key:unresolved-key-binding:3"
       },
-      "fingerprint": "8a9538836756dfb7a9264f0b3ec8ad5d141855f55f4b7de75719c153ce46d1ec",
+      "fingerprint": "56002fc11ae8070aca1b491311a213f26423fc450703a07ab6849f6fa69b7bf0",
       "check": "formula-draft.vue.draft-guards.active.stop-repeats",
       "adapter": "vue",
       "state": "active",
@@ -49627,7 +49627,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#escapePick:unresolved-key-binding:1"
       },
-      "fingerprint": "56b44542b380bef7a5167d850f74dda18432a7acb461bb471a77640159b1319d",
+      "fingerprint": "fede2a1761dc5a226324a661e7f636a0524e0041123d8b5fb60613750fa6f966",
       "check": "formula-draft.vue.escape-guards.active.released",
       "adapter": "vue",
       "state": "active",
@@ -49653,7 +49653,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#escapePick:unresolved-key-binding:1"
       },
-      "fingerprint": "56b44542b380bef7a5167d850f74dda18432a7acb461bb471a77640159b1319d",
+      "fingerprint": "fede2a1761dc5a226324a661e7f636a0524e0041123d8b5fb60613750fa6f966",
       "check": "formula-draft.vue.escape-guards.active.stop-repeats",
       "adapter": "vue",
       "state": "active",
@@ -49937,9 +49937,113 @@
     {
       "subject": {
         "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.workbookIndex:1"
+      },
+      "fingerprint": "0ee8470672aa4d52ae74ee9e2c6feeaf33e231141c54147510b9cadb287ee0e9",
+      "check": "store.history.undo-older",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "57d1751491f988519d981c2cf07e32d43b2108ea4e14285d29b309ee9d593c9e",
+      "expected": "v-ef94466669ce4aa5619b84a2c822b2d3d03ad579",
+      "actual": "v-ef94466669ce4aa5619b84a2c822b2d3d03ad579"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
+        "id": "consumer:packages/core/src/store/store/history-charge.ts#inverseCharge:store.sheetIndex:1"
+      },
+      "fingerprint": "d493734929b2045c988d0192125468c6235ebbc385c549194862d228317f5498",
+      "check": "store.history.undo-older",
+      "adapter": "core",
+      "state": "active",
+      "inputDigest": "57d1751491f988519d981c2cf07e32d43b2108ea4e14285d29b309ee9d593c9e",
+      "expected": "v-ef94466669ce4aa5619b84a2c822b2d3d03ad579",
+      "actual": "v-ef94466669ce4aa5619b84a2c822b2d3d03ad579"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/FormulaDraft.#key:Escape>this.#refresh()"
+      },
+      "fingerprint": "eed56f8a3bba94a3f2e7d3598069e3b39c2eadf261d677c4583ea416e1079cca",
+      "check": "formula-draft.react.escape-list-close.editable.hint",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "12b144118694325fb6ea171342e973c075942d878ca3186e20dc72f0de3254e8",
+      "expected": "v-ef2834f6c13356f07ff6853c2a6d3fcb351ce2aa",
+      "actual": "v-ef2834f6c13356f07ff6853c2a6d3fcb351ce2aa"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/FormulaDraft.#key:Escape>this.#refresh()"
+      },
+      "fingerprint": "eed56f8a3bba94a3f2e7d3598069e3b39c2eadf261d677c4583ea416e1079cca",
+      "check": "formula-draft.vue.escape-list-close.editable.hint",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "260da6908f69c0e89bd51daee80ab301ad009aa5fc6f6bace70912094e353aa8",
+      "expected": "v-ef2834f6c13356f07ff6853c2a6d3fcb351ce2aa",
+      "actual": "v-ef2834f6c13356f07ff6853c2a6d3fcb351ce2aa"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/FormulaDraft.#key:Escape?expr>this.#choices.dismiss(_)"
+      },
+      "fingerprint": "e5cb9ed31249f43982e4750bdf4e3df143a196f96de708eed00e195a9568cd1d",
+      "check": "formula-draft.react.escape-drag-hint.editable.resume",
+      "adapter": "react",
+      "state": "editable",
+      "inputDigest": "b7859aaed27c99b0a74a2cbbaccea58b09a4d4ed366fdb66dfdade4b230c76f5",
+      "expected": "v-09f213b430567e5602e246b57c744c11de069ef0",
+      "actual": "v-09f213b430567e5602e246b57c744c11de069ef0"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/FormulaDraft.#key:Escape?expr>this.#choices.dismiss(_)"
+      },
+      "fingerprint": "e5cb9ed31249f43982e4750bdf4e3df143a196f96de708eed00e195a9568cd1d",
+      "check": "formula-draft.react.escape-drag-hint.read-only.resume",
+      "adapter": "react",
+      "state": "read-only",
+      "inputDigest": "425c470cb5f6566c773f12967eb82e637a237e045d446480541097562f9ffeb9",
+      "expected": "v-deed46de36beea07654d87eed52f462d3210fd7c",
+      "actual": "v-deed46de36beea07654d87eed52f462d3210fd7c"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/FormulaDraft.#key:Escape?expr>this.#choices.dismiss(_)"
+      },
+      "fingerprint": "e5cb9ed31249f43982e4750bdf4e3df143a196f96de708eed00e195a9568cd1d",
+      "check": "formula-draft.vue.escape-drag-hint.editable.resume",
+      "adapter": "vue",
+      "state": "editable",
+      "inputDigest": "de0fca808a9570037763527c18ab1e43518ee78ad0b4073651fa265d9eded3c1",
+      "expected": "v-09f213b430567e5602e246b57c744c11de069ef0",
+      "actual": "v-09f213b430567e5602e246b57c744c11de069ef0"
+    },
+    {
+      "subject": {
+        "kind": "route",
+        "id": "key:core/FormulaDraft.#key:Escape?expr>this.#choices.dismiss(_)"
+      },
+      "fingerprint": "e5cb9ed31249f43982e4750bdf4e3df143a196f96de708eed00e195a9568cd1d",
+      "check": "formula-draft.vue.escape-drag-hint.read-only.resume",
+      "adapter": "vue",
+      "state": "read-only",
+      "inputDigest": "5494f1246a1486ebc9321cc0bd9b434a74631bbfbce9881c2c5f371237813955",
+      "expected": "v-deed46de36beea07654d87eed52f462d3210fd7c",
+      "actual": "v-deed46de36beea07654d87eed52f462d3210fd7c"
+    },
+    {
+      "subject": {
+        "kind": "consumer",
         "id": "consumer:packages/core/src/editor/formula-nearby.ts#nearbyNumbers:editor.hiddenLines:1"
       },
-      "fingerprint": "b41e0de8d4174c24afe09ac807ac183fc4a2d991caabec78f578a3d13a2659be",
+      "fingerprint": "6faa22cac1e2c239d2e0642c39ab15e078a603f983a85ae142687846c3e64121",
       "check": "formula-draft.core.range-lines.active.visible",
       "adapter": "core",
       "state": "active",
@@ -49952,7 +50056,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/formula-nearby.ts#nearbyNumbers:store.sheetIndex:1"
       },
-      "fingerprint": "8f4e2ecd16315513ccda71fe84aeb406d74fe1a384845374e41e9357f0f955f2",
+      "fingerprint": "2b8106554a660fdb5404c369110246a4de9ba9515aaf3b589c6f2818c7c583b7",
       "check": "formula-draft.core.range-index.active.revision",
       "adapter": "core",
       "state": "active",
@@ -50043,7 +50147,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#key:unresolved-key-binding:3"
       },
-      "fingerprint": "8a9538836756dfb7a9264f0b3ec8ad5d141855f55f4b7de75719c153ce46d1ec",
+      "fingerprint": "56002fc11ae8070aca1b491311a213f26423fc450703a07ab6849f6fa69b7bf0",
       "check": "formula-draft.react.draft-guards.active.range-tab",
       "adapter": "react",
       "state": "active",
@@ -50134,7 +50238,7 @@
         "kind": "dynamic",
         "id": "dynamic:packages/core/src/editor/formula-draft.ts#FormulaDraft.#key:unresolved-key-binding:3"
       },
-      "fingerprint": "8a9538836756dfb7a9264f0b3ec8ad5d141855f55f4b7de75719c153ce46d1ec",
+      "fingerprint": "56002fc11ae8070aca1b491311a213f26423fc450703a07ab6849f6fa69b7bf0",
       "check": "formula-draft.vue.draft-guards.active.range-tab",
       "adapter": "vue",
       "state": "active",

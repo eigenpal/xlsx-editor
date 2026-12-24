@@ -1,8 +1,10 @@
-// A short column of inputs for an empty SUM or AVERAGE call. The button names the
+// A short column of inputs for an empty function call. The button names the
 // exact A1 range. Only a press or Tab writes it, and only into the open draft. See
 // __tests__/formula-nearby.test.ts for the stopping rules.
 //
-// ECMA-376 Part 1, 18.17.7.306 and 18.17.7.18 take numbers from a reference (18.17.2.3).
+// SUM, AVERAGE, MIN, MAX and COUNT accept a reference to numbers (ECMA-376 Part 1,
+// 18.17.7.306, 18.17.7.18, 18.17.7.212, 18.17.7.205, 18.17.7.52 and 18.17.2.3).
+// The range becomes part of x:f (CT_CellFormula, 18.3.1.40) only after a commit.
 // Read x:c (CT_Cell, 18.3.1.4), its type (ST_CellType, 18.18.11), and its stored x:v
 // (18.3.1.96). Exclude x:f (CT_CellFormula, 18.3.1.40), including array outputs.
 // Never infer a range across a hidden x:row or x:col (CT_Row, 18.3.1.73, CT_Col,
@@ -29,6 +31,7 @@ import {
 } from '../store/index.ts';
 import { arrayRangeCount } from '../store/store/cells.ts';
 import type { CellEditing } from './cell-editing.ts';
+import { resolvedFormatAt } from './editor-model.ts';
 import type { EditTarget } from './editing-host.ts';
 import type { Draft } from './formula-draft-history.ts';
 import { isMultiRange } from './selection.ts';
@@ -44,6 +47,14 @@ export interface NearbyRange extends GridRange {
   readonly ref: string;
   readonly count: number;
 }
+// Use the format that the next edit would keep. An absent x:c takes its row or column
+// format (CT_Row, 18.3.1.73 and CT_Col, 18.3.1.13). A present x:c uses its own x:xf
+// (CT_Cell, 18.3.1.4 and CT_Xf, 18.8.45). See ECMA-376 Part 1 and the destination
+// cases in __tests__/formula-nearby.test.ts.
+function amountFormat(code: string): boolean {
+  return !isDateFormat(code) && !isPercentFormat(code) && !/[;@]/.test(code);
+}
+
 export function nearbyNumbers(
   source: Source,
   at: GridPoint,
@@ -93,7 +104,9 @@ export function nearbyNumbers(
   // Do not turn dates, elapsed time, percentages or hidden values into proposed amounts.
   // x:numFmt (CT_NumFmt), 18.8.30.
   const code = formatCodeOf(cellFormat(pkg, index, style).format, locale);
-  if (isDateFormat(code) || isPercentFormat(code) || /[;@]/.test(code)) return null;
+  if (!amountFormat(code)) return null;
+  const target = resolvedFormatAt(pkg, index, entry.partName, at);
+  if (!amountFormat(formatCodeOf(target, locale))) return null;
   const start = { row: row - count, col };
   const end = { row: row - 1, col };
   if (
@@ -122,7 +135,7 @@ export class NearbyInputs {
   forDraft(edits: CellEditing, draft: Draft): NearbyRange | null {
     if (
       draft.end !== draft.start ||
-      !/^=(?:SUM|AVERAGE)\(\)?$/i.test(draft.text) ||
+      !/^=(?:SUM|AVERAGE|MIN|MAX|COUNT)\(\)?$/i.test(draft.text) ||
       draft.end !== draft.text.indexOf('(') + 1 ||
       edits.draft !== draft.text ||
       edits.visiting ||

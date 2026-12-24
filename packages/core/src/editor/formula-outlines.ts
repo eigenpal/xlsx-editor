@@ -189,7 +189,16 @@ export class FormulaOutlines {
 
   /** The box around the outline of the reference at the caret, in window px, or null. */
   get active(): VisibleArea | null {
-    const parts = this.#layer?.querySelectorAll('.xlsx-formula-outline--active') ?? [];
+    return this.#bounds('.xlsx-formula-outline--active');
+  }
+
+  /** The dashed range before a choice enters the draft. It can cross a frozen pane. */
+  get offered(): VisibleArea | null {
+    return this.#bounds('.xlsx-formula-outline--hover');
+  }
+
+  #bounds(selector: string): VisibleArea | null {
+    const parts = this.#layer?.querySelectorAll(selector) ?? [];
     const boxes = [...parts].map((el) => el.getBoundingClientRect());
     if (boxes.length === 0) return null;
     return {

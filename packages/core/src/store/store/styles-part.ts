@@ -2,10 +2,15 @@
 // an earlier revision of it on undo (the `restoreStyles` op).
 //
 // A new styles part gets its workbook relationship and its content type override, as a new
-// shared string table does (`shared-strings.ts`). Undo of the edit that created it removes the
-// part, the relationship, and the override again, so one undo restores the package exactly.
-// A new part is an empty `x:styleSheet` (`CT_Stylesheet`, sml.xsd): each child of its sequence
-// is optional. The relationship and the override follow ECMA-376 Part 2.
+// shared string table does (`shared-strings.ts`). The Styles part is the target of an implicit
+// relationship from the Workbook part (ECMA-376 Part 1, 12.3.20), in the Relationships part of the
+// workbook (Part 2, 6.5.2.3), and an `Override` gives its media type (`CT_Override`, Part 2,
+// 7.2.3.2.5). Undo of the edit that created it removes the part and puts the other two parts back
+// whole (`restoreParts`), and its redo puts back the three parts that the undo replaced. So each
+// move gives back the same nodes: the history charges the entry by what those parts hold
+// (`history-charge.ts`), and an older entry that holds one of them shares it with the package again.
+// A new part is an empty `x:styleSheet` (`CT_Stylesheet`, 18.8.39; sml.xsd): each child of its
+// sequence is optional.
 
 import type { Element, XmlPart } from '../package/tree.ts';
 import {
@@ -161,24 +166,39 @@ function withoutStyles(pkg: XlsxPackage, index: WorkbookIndex, partName: string)
 }
 
 /**
+ * The op that undoes the creation of the styles part `partName`, which `before` does not have: it
+ * removes the part, and puts the workbook relationships and the content types back as they were.
+ */
+function linkedInverse(before: XlsxPackage, index: WorkbookIndex, partName: string): HistoryOp {
+  const names = [partName, relsPartName(index.mainPart), CONTENT_TYPES_PART];
+  return {
+    op: 'restoreParts',
+    parts: names.map((name) => ({ partName: name, part: before.parts.get(name) ?? null })),
+  };
+}
+
+/**
  * Commit a styles part that a format edit built. Returns the package and the op that puts the
- * styles part back as it was: the old part, or `null` to remove a part this edit created.
+ * styles part back as it was: the old part, or the parts before this edit created it.
  */
 export function commitStyles(
   pkg: XlsxPackage,
   index: WorkbookIndex,
   part: XmlPart
 ): { readonly pkg: XlsxPackage; readonly inverse: HistoryOp } | OpRejection {
-  const old = index.stylesPart === undefined ? null : (xmlPartOf(pkg, index.stylesPart) ?? null);
   const next = withStyles(pkg, index, part);
   if ('code' in next) return next;
+  if (index.stylesPart === undefined)
+    return { pkg: next, inverse: linkedInverse(pkg, index, part.partName) };
+  const old = xmlPartOf(pkg, index.stylesPart) ?? null;
   return { pkg: next, inverse: { op: 'restoreStyles', part: old } };
 }
 
 /**
- * The `restoreStyles` op: put back a styles part of an earlier revision, or remove the styles part
- * that a later edit created (`null`). The inverse of a format edit; its own inverse is the
- * styles part it replaced.
+ * The `restoreStyles` op: put back a styles part of an earlier revision, the inverse of a format
+ * edit that changed it. Its own inverse is the styles part that it replaced. With `null` it removes
+ * the styles part, and it creates one in a package that has none. No history entry records those
+ * two: an edit that creates the part records a `restoreParts` (`linkedInverse`).
  */
 export function restoreStyles(pkg: XlsxPackage, part: XmlPart | null): OpResult {
   const index = workbookIndex(pkg);

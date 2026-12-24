@@ -592,6 +592,13 @@ export const BODIES: Readonly<Record<string, Body>> = {
     await r.type(r.cell(), 'su');
     return dismiss(r, r.cell());
   },
+  async 'key.hint'(r) {
+    await r.typed('D2', '=SUM(');
+    const shown = panels(r);
+    const cost = r.meter();
+    const sent = await r.key('Escape');
+    return { ...r.seen(), ...sent, shown, open: panels(r), cost: cost() };
+  },
   async 'key.name'(r) {
     const whole = r.check.arg === 'Enter' && r.fault !== 'swap';
     await r.typed('D2', whole ? '=Unit' : '=Uni');
@@ -599,6 +606,14 @@ export const BODIES: Readonly<Record<string, Body>> = {
     const cost = r.meter();
     await r.key(r.check.arg);
     return { ...r.seen(), chosen, writes: cost().writes };
+  },
+  async 'key.resume'(r) {
+    await r.typed('D2', '=SUM(');
+    await r.drag('B2', 'C4');
+    const during = r.bar().value;
+    if (r.bar().readOnly) r.bar().focus();
+    await r.key('Escape');
+    return { ...r.seen(), during, open: panels(r) };
   },
   async 'key.drag'(r) {
     await r.stored('D1', 5, 10);

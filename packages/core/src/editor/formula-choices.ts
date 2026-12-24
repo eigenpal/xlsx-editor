@@ -192,6 +192,7 @@ export function showChoices(
         take: nearby.take,
       },
       words: {
+        example: t('formulaBar.help.exampleLabel'),
         choose: t('formulaBar.help.choose'),
         insert: t('formulaBar.help.insert'),
         close: t('formulaBar.help.close'),

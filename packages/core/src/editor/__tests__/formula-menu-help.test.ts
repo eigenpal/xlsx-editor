@@ -31,6 +31,7 @@ const CALL: FormulaHelp = {
   note: 'What to match.',
 };
 const WORDS = {
+  example: 'Sample',
   choose: 'choose',
   insert: 'insert',
   close: 'close',
@@ -94,7 +95,7 @@ describe('the help of the list', () => {
     p.list();
     expect(p.text('.xlsx-formula-help-about')).toEqual(['Adds numbers.', 'No description.']);
     // A function with no example has no empty line.
-    expect(p.text('.xlsx-formula-help-example')).toEqual(['=SUM(D2:D20) Total cost']);
+    expect(p.text('.xlsx-formula-help-example')).toEqual(['Sample =SUM(D2:D20) Total cost']);
     const [first, second] = p.all('.xlsx-formula-help-detail');
     const [sum, sumif] = p.all('[role="option"]');
     expect(first!.hasAttribute('data-active')).toBe(true);
@@ -225,6 +226,7 @@ describe('the help of a call', () => {
     const formula = p.$('.xlsx-formula-help-formula')!;
     expect(formula.textContent).toBe('=SUMIF(B2:B20,"<b>Travel</b>",D2:D20)');
     expect(formula.dir).toBe('ltr');
+    expect(formula.parentElement?.textContent).toStartWith('Sample =SUMIF(');
     expect(p.text('.xlsx-formula-help-key')).toEqual([]);
     await p.frames();
     expect(p.$('[role="status"]')!.textContent).toBe('SUMIF: condition. What to match.');

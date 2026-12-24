@@ -131,7 +131,12 @@ for (const where of ['cell', 'bar'] as const)
     test('only previews the cells until Tab, then offers one undo and keeps Enter for the commit', async () => {
       const m = await begin('=SU');
       const rev = revision(m);
+      const shown = () =>
+        m.doc.querySelector('.xlsx-formula-help-detail[data-active] .xlsx-formula-help-example')
+          ?.textContent;
+      expect(shown()).toBe('Example =SUM(D2:D20) Total cost');
       key(m.field, 'Tab');
+      expect(shown()).toBe('=SUM(B2:B3) 2 numbers above');
       expect(button(m)?.textContent).toContain('B2:B3');
       expect(preview(m)).not.toBeNull();
       const take = show(m);

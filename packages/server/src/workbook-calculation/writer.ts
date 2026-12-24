@@ -10,7 +10,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // formula as its result identity. Saving preserves its own x:f element
 // (CT_CellFormula, 18.3.1.40).
 import { CapReached } from '../formula-engine/engine-limits';
-import { WRITER_FUNCTIONS } from './writer-functions';
+import { WRITER_FUNCTIONS, writerFunctions, type WriterRegion } from './writer-functions';
 import type { WorkbookWriter, WriterView } from '../workbook-writer/writer';
 import type { WriterChange } from '../workbook-writer/types';
 import type { ResultLedger } from '../workbook-results/ledger';
@@ -105,7 +105,7 @@ const MAX_CHANGES = 256;
 const MAX_INPUTS = 4096;
 
 export class WriterCalculation {
-  readonly #engine = new ConnectedCalculation(WRITER_FUNCTIONS);
+  readonly #engine: ConnectedCalculation;
   #changes: WriterChange[] = [];
   #cost = 0;
   #reset = false;
@@ -116,8 +116,12 @@ export class WriterCalculation {
 
   constructor(
     private readonly writer: WorkbookWriter,
-    private readonly ledger: ResultLedger
+    private readonly ledger: ResultLedger,
+    region?: WriterRegion
   ) {
+    // Capture the convention once. Later changes to host settings must not change
+    // the meaning of already published values in this writer.
+    this.#engine = new ConnectedCalculation(region ? writerFunctions(region) : WRITER_FUNCTIONS);
     this.#stop = writer.subscribe((change) => {
       const view = writer.view();
       if (view) this.ledger.observe(view);

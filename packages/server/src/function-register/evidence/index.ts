@@ -11,6 +11,8 @@ import type { EvidenceRecord, Inapplicable } from '../types';
 import { CONNECTED_EVIDENCE, RESTRICTION_EVIDENCE } from './connected';
 import { FIRST_SET_EVIDENCE } from './first-set';
 import { WRITER_ARITHMETIC } from './writer-arithmetic';
+import { WRITER_RECORDS } from './writer-records';
+import { WRITER_ENGINEERING } from './writer-engineering';
 import { WRITER_FUNCTIONS } from './writer-functions';
 
 export const EVIDENCE: readonly EvidenceRecord[] = Object.freeze([
@@ -18,6 +20,8 @@ export const EVIDENCE: readonly EvidenceRecord[] = Object.freeze([
   ...CONNECTED_EVIDENCE,
   ...WRITER_FUNCTIONS,
   ...WRITER_ARITHMETIC,
+  ...WRITER_RECORDS,
+  ...WRITER_ENGINEERING,
   ...RESTRICTION_EVIDENCE,
 ]);
 

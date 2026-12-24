@@ -8,6 +8,43 @@ export const CONNECTION_FEATURES: readonly SupportFeature[] = [
   // One row for each function group that a connected session calculates. The page
   // `connected-editing.mdx` lists every name. A new group adds a row here and a line there.
   {
+    id: 'editing.connected-records',
+    name: 'Record selection and products in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates 12 record functions, such as `DSUM` and `DGET`, and seven product functions, such as `SUMPRODUCT`, on the server. Records and conditions need field names in the first row. A text condition with a digit stays unresolved. `SUMPRODUCT` accepts ranges of one size. A comparison or arithmetic between ranges inside `SUMPRODUCT` stays unresolved.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [
+        `${CALCULATION}/writer-database.test.ts`,
+        `${CALCULATION}/writer-database-numbers.test.ts`,
+        `${CALCULATION}/writer-records.test.ts`,
+        `${CALCULATION}/writer-reductions.test.ts`,
+      ],
+    },
+  },
+  {
+    id: 'editing.connected-engineering',
+    name: 'Units, number systems and complex numbers in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates unit conversions, number systems, bit operations, complex numbers and Bessel functions on the server. It also evaluates error functions, reciprocal trigonometry and added rounding modes. Complex numbers need whole coefficients in the arguments and the result. Some units, letter digits in `BASE` and `DECIMAL`, and supplied rounding modes stay unresolved.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [
+        `${CALCULATION}/writer-engineering.test.ts`,
+        `${CALCULATION}/writer-engineering-complex.test.ts`,
+        `${CALCULATION}/writer-engineering-extensions.test.ts`,
+        `${CALCULATION}/writer-engineering-inputs.test.ts`,
+        `${CALCULATION}/writer-engineering-scale.test.ts`,
+        `${ENGINE}/families/engineering/__tests__/convert.test.ts`,
+        `${ENGINE}/families/additional-math/__tests__/numerals.test.ts`,
+      ],
+    },
+  },
+  {
     id: 'editing.connected-conditions',
     name: 'Conditional counts, sums and averages',
     category: 'editing',

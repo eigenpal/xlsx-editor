@@ -16,6 +16,7 @@ import { snapshotCellSource } from '../../workbook-source/sheet-reader';
 import { GraphBudget } from '../budget';
 import type { CalculationScope } from '../request/types';
 import { validateCalculationRequest } from '../request/validate';
+import type { WriterRegion } from '../writer-functions';
 import { WriterCalculation } from '../writer';
 
 export { c, row };
@@ -43,10 +44,10 @@ export function expected(value: Expected): CalculatedValue {
   return value;
 }
 
-export function session(bytes: Uint8Array) {
+export function session(bytes: Uint8Array, region?: WriterRegion) {
   const writer = writerOf(bytes);
   const ledger = ledgerOf(writer);
-  const calculation = new WriterCalculation(writer, ledger);
+  const calculation = new WriterCalculation(writer, ledger, region);
   let sequence = 0;
   function run(
     scope: CalculationScope = { kind: 'workbook' },
@@ -158,9 +159,10 @@ export function check(
   formula: string,
   value: Expected,
   data?: readonly FixtureSheet[],
-  tolerance = 0
+  tolerance = 0,
+  region?: WriterRegion
 ) {
-  const book = session(workbook(formula, data));
+  const book = session(workbook(formula, data), region);
   const target = expected(value);
   expect(book.stored()).toMatchObject({
     kind: 'formula',
@@ -177,7 +179,7 @@ export function check(
   const saved = book.save();
   expect(saved).toMatchObject({ incomplete: false, caches: 'current' });
   expect(saved.written).toBeGreaterThan(0);
-  const reopened = session(saved.bytes);
+  const reopened = session(saved.bytes, region);
   expect(reopened.ledger.published()).toBeNull();
   expect(reopened.stored()).toMatchObject({ kind: 'formula', text: formula, stored: answer });
   expect(reopened.live().calc).toEqual({ fullCalcOnLoad: false, calcCompleted: true });
@@ -190,14 +192,15 @@ export function check(
 export function refuse(
   formula: string,
   reason: Unsupported['reason'],
-  data?: readonly FixtureSheet[]
+  data?: readonly FixtureSheet[],
+  region?: WriterRegion
 ) {
-  const book = session(workbook(formula, data));
+  const book = session(workbook(formula, data), region);
   expect(book.run().result.complete).toBe(false);
   expect(book.read()).toMatchObject({ kind: 'unsupported', reason });
   const saved = book.save();
   expect(saved.incomplete).toBe(true);
-  const reopened = session(saved.bytes);
+  const reopened = session(saved.bytes, region);
   expect(reopened.live().calc).toEqual({ fullCalcOnLoad: true, calcCompleted: false });
   expect(reopened.stored()).toMatchObject({
     kind: 'formula',

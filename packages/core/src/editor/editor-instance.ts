@@ -160,6 +160,11 @@ export interface XlsxEditorInstance {
    */
   dismissRefusal(): void;
   /**
+   * Close a notice about new rows of a filtered list: `snapshot().insertSteps` or
+   * `snapshot().rowsBelowFilter`. Undo does not bring it back. Changes no cell.
+   */
+  dismissRowNotice(notice: 'insertSteps' | 'rowsBelowFilter'): void;
+  /**
    * Replace the faces that measure and paint text, in place: the workbook, the selection, and
    * the undo history stay. The new faces load first; when they do not load, the old faces stay
    * and the promise resolves with the failure and its cause. It resolves `null` when the faces

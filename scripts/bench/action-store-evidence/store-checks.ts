@@ -69,6 +69,7 @@ import { TABLE_CASES, TABLE_CONSUMERS } from './table-checks.ts';
 import { CLEAR_CASES, CLEAR_CONSUMERS } from './clear-checks.ts';
 import { EDIT_CASES, EDIT_CONSUMERS } from './edit-checks.ts';
 import { BATCH_CASES, BATCH_CONSUMERS } from './batch-checks.ts';
+import { KEY_CASES, KEY_CONSUMERS } from './record-key-checks.ts';
 import { SHARED_CASES, SHARED_CONSUMERS } from './shared-checks.ts';
 import { COPY_CASES, COPY_CONSUMERS } from './copy-checks.ts';
 import { PASTE_CASES, PASTE_CONSUMERS } from './paste-checks.ts';
@@ -159,6 +160,7 @@ export const STORE_CONSUMERS: Readonly<Record<string, readonly string[]>> = {
   ...EDIT_CONSUMERS,
   ...BATCH_CONSUMERS,
   ...SHARED_CONSUMERS,
+  ...KEY_CONSUMERS,
   ...COPY_CONSUMERS,
   ...PASTE_CONSUMERS,
   ...DATE_CONSUMERS,
@@ -514,6 +516,7 @@ export const STORE_CASES: readonly StoreCase[] = [
   ...EDIT_CASES,
   ...BATCH_CASES,
   ...SHARED_CASES,
+  ...KEY_CASES,
   ...COPY_CASES,
   ...PASTE_CASES,
   ...DATE_CASES,

@@ -37,6 +37,7 @@ import {
 } from './selection.ts';
 import type { CellEditMode, EditMove, EditTextOptions } from './cell-editor.ts';
 import { goTo } from './go-to.ts';
+import { dismissFilterRows, followFilterRows } from './filter-row-notices.ts';
 import { saveInSlices, saveNow } from './editor-save.ts';
 import { LivePreviews, type SheetPreviewOptions } from './sheet-preview.ts';
 import { openedStore, readError, readWorkbookForLoad, registerPickedLoad } from './load-steps.ts';
@@ -455,9 +456,8 @@ export class Editor implements XlsxEditorInstance {
 
   setMode(mode: EditorMode): boolean {
     const change = mode !== this.state.mode;
-    // A switch to view mode commits an open edit first. A refused commit keeps the editor open
-    // with its text and shows the reason, and the switch is refused, as `select` refuses. While
-    // an input method composes, it is refused with no word: the user did not ask for it.
+    // A switch to view mode commits an open edit first. A refused commit shows its reason and refuses
+    // the switch. While an input method composes, it is refused with no word: no user asked for it.
     if (change && mode === 'view' && (this.edits.composing || !this.edits.commitOpenEdit().ok))
       return false;
     if (change) this.edits.clearRefusal();
@@ -480,6 +480,11 @@ export class Editor implements XlsxEditorInstance {
     this.publish();
   }
 
+  dismissRowNotice(notice: 'insertSteps' | 'rowsBelowFilter'): void {
+    const shown = this.opened?.index.sheets[this.active]?.partName;
+    if (dismissFilterRows(this.opened?.store, notice, shown)) this.publish();
+  }
+
   // ------------------------------------------------------------------ editing
 
   /** The store revision changed: follow it, and paint the new values. */
@@ -489,6 +494,7 @@ export class Editor implements XlsxEditorInstance {
     this.live.storeChanging(() => this.selectionText(true, o));
     o.replacements.follow(o.pkg, store, change);
     carryTables(o.pkg, store.package, change.parts);
+    followFilterRows(o.pkg, store, change);
     const index = workbookIndex(store.package);
     if (!index) return;
     // A sheet op or its undo moves sheets: each view and the shown sheet follow their sheet.
@@ -649,10 +655,7 @@ export class Editor implements XlsxEditorInstance {
     this.scroll.restore();
   }
 
-  /**
-   * After an undo or a redo: take the history entry's selection on its sheet and reveal its active
-   * cell, not a band end. One announcement names the step, a sheet not shown, and the selection.
-   */
+  /** After an undo or a redo: show the selection of its entry, and announce the step once. */
   private restore(
     step: 'undo' | 'redo',
     s: HistorySelection | null,

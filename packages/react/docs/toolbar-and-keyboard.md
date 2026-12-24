@@ -232,6 +232,7 @@ The toolbar has no state of its own. Each control reads its state from `toolbarC
 - `clearTooLarge`: a clear of formats would create more than one whole row of new cells.
 - `hiddenRangesClear`: hidden rows or columns split the selection into too many parts for a clear.
 - `clearSessionLimit`: a clear of values needs more operations than a connected session sends in one edit.
+- `columnsFiltered`: the sheet has a filter, so the column insert and delete are off. The row commands stay on.
 - `structureBlocked`, `structureBlockedUnnamed`, `structureUnavailable`, and `wholeSheet`: the sheet or the selection refuses an insert or a delete.
 - `noSave`: the toolbar has no `onSave`.
 - `viewMode`: the editor is in view mode.

@@ -22,21 +22,30 @@ import type { Element, Node } from '../package/tree.ts';
 import { NS } from '../package/namespaces.ts';
 import { textOf } from '../package/query.ts';
 import { wrappedFormulas } from '../workbook/cell-formula.ts';
+import type { RecordReferenceCode } from './record-watch.ts';
 
 /** A rewrite of formula text: whether it changes the text, or why it cannot rewrite it. */
-export type TextRewrite = (
-  text: string
-) =>
+export type TextRewrite = (text: string) =>
   | { readonly ok: true; readonly changed: boolean }
-  | { readonly ok: false; readonly reason: string; readonly range?: true };
+  | {
+      readonly ok: false;
+      readonly reason: string;
+      readonly range?: true;
+      readonly record?: RecordReferenceCode;
+      readonly cause?: string;
+    };
 
 /**
  * Why an edit cannot keep a wrapped copy of formula text. `range` marks a sheet range that a
- * sheet move or delete would change (`sheet-range-blocked`).
+ * sheet move or delete would change (`sheet-range-blocked`). `record` is the code of a filter
+ * record that the text would lose or leave out, and `cause` is the cell of the deleted record whose
+ * amounts it would lose (`record-lost.ts`).
  */
 export interface WrappedProblem {
   readonly reason: string;
   readonly range?: true;
+  readonly record?: RecordReferenceCode;
+  readonly cause?: string;
 }
 
 /** What a wrapped copy of formula text belongs to: a cell formula or a defined name. */
@@ -55,6 +64,7 @@ export function wrappedTextProblem(
   const r = rewrite(text);
   if (!r.ok) {
     const reason = `${holder} inside mc:AlternateContent (${r.reason})`;
+    if (r.record) return { reason, record: r.record, ...(r.cause && { cause: r.cause }) };
     return r.range ? { reason, range: true } : { reason };
   }
   return r.changed

@@ -8,6 +8,40 @@ import type { SupportFeature } from './support-matrix.ts';
 
 const CORE = 'packages/core/src';
 
+export const FILTER_ROW_TESTS = [
+  `${CORE}/store/__tests__/record-key.test.ts`,
+  `${CORE}/store/__tests__/structure-filter.test.ts`,
+  `${CORE}/store/__tests__/structure-filter-totals.test.ts`,
+  `${CORE}/store/__tests__/structure-filter-columns.test.ts`,
+  `${CORE}/store/__tests__/structure-filter-order.test.ts`,
+  `${CORE}/store/__tests__/structure-filter-differences.test.ts`,
+  `${CORE}/store/__tests__/structure-filter-repeats.test.ts`,
+  `${CORE}/store/__tests__/structure-filter-fills.test.ts`,
+  `${CORE}/store/__tests__/structure-filter-openings.test.ts`,
+  `${CORE}/store/__tests__/structure-filter-unclear.test.ts`,
+  `${CORE}/store/__tests__/structure-filter-sums.test.ts`,
+  `${CORE}/store/__tests__/structure-filter-missing.test.ts`,
+  `${CORE}/store/__tests__/structure-filter-groups.test.ts`,
+  `${CORE}/store/__tests__/structure-filter-lost.test.ts`,
+  `${CORE}/store/__tests__/structure-filter-keys.test.ts`,
+  `${CORE}/store/__tests__/amount-uses.test.ts`,
+  `${CORE}/editor/__tests__/filter-row-notices.test.ts`,
+  `${CORE}/editor/__tests__/filter-row-guide.test.ts`,
+  `${CORE}/editor/__tests__/filter-row-unchangeable.test.ts`,
+  `${CORE}/editor/__tests__/filter-row-target.test.ts`,
+  `${CORE}/editor/__tests__/filter-row-open.test.ts`,
+  `${CORE}/editor/__tests__/filter-row-again.test.ts`,
+  `${CORE}/editor/__tests__/filter-row-days.test.ts`,
+  `${CORE}/editor/__tests__/filter-row-changed.test.ts`,
+  `${CORE}/editor/__tests__/filter-row-counts.test.ts`,
+  `${CORE}/editor/__tests__/filter-row-history.test.ts`,
+  `${CORE}/editor/__tests__/filter-row-reopened.test.ts`,
+  `${CORE}/editor/__tests__/filter-row-totals.test.ts`,
+  `${CORE}/editor/__tests__/insert-formulas.test.ts`,
+  `${CORE}/editor/__tests__/insert-sums.test.ts`,
+  `${CORE}/editor/__tests__/filter-row-parts.test.ts`,
+] as const;
+
 export const HIDDEN_CELLS: SupportFeature = {
   id: 'grid.hidden',
   name: 'Hidden rows and columns',

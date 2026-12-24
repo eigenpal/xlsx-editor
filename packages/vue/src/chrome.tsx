@@ -27,7 +27,7 @@ import {
   type ChromePartTranslate,
 } from '@xlsx-editor.dev/core/editor';
 import { useEditorState, useLayoutPart, useViewModeWaits, useXlsxEditor } from './context.ts';
-import { ExpandIcon, ZoomInIcon, ZoomOutIcon } from './icons.tsx';
+import { CloseIcon, ExpandIcon, ZoomInIcon, ZoomOutIcon } from './icons.tsx';
 import { usePartTranslation } from './locale.ts';
 
 const zoomControlProps = {
@@ -184,6 +184,9 @@ function Notice(props: {
   sentences?: readonly string[];
   brief: string;
   tone?: string;
+  /** The label and the action of the close button, for a notice that the user can close. */
+  close?: string;
+  onClose?: () => void;
 }) {
   const { on, short, text, sentences, brief } = props;
   return (
@@ -204,6 +207,18 @@ function Notice(props: {
             <span class="xlsx-notice-brief" aria-hidden="true">
               {brief}
             </span>,
+            props.close === undefined ? null : (
+              <button
+                type="button"
+                class="xlsx-notice-close"
+                aria-label={props.close}
+                title={props.close}
+                onMousedown={keepGridFocus}
+                onClick={props.onClose}
+              >
+                <CloseIcon />
+              </button>
+            ),
           ]
         : null}
     </div>
@@ -246,6 +261,7 @@ export const StatusMessage = defineComponent({
   props: statusMessageProps,
   setup(props) {
     const { t, dir } = usePartTranslation('StatusMessage', () => props.t);
+    const editor = useXlsxEditor();
     const snap = useEditorState(statusSlice, sameSlice);
     const modeWaits = useViewModeWaits();
     useLayoutPart('statusMessages');
@@ -267,7 +283,7 @@ export const StatusMessage = defineComponent({
         return (
           <div key="strip" class="xlsx-status-strip" dir={dir.value}>
             {view.refusal ? <Refusal text={view.refusal} /> : null}
-            {view.notices.map((n) => (
+            {view.notices.map(({ close, ...n }) => (
               <Notice
                 key={n.id}
                 on={n.on}
@@ -277,6 +293,12 @@ export const StatusMessage = defineComponent({
                 sentences={n.sentences}
                 brief={n.brief}
                 tone={n.tone}
+                close={close?.label}
+                onClose={() => {
+                  if (close) editor.value?.dismissRowNotice(close.notice);
+                  // The button goes with its notice, so the keyboard goes to the grid.
+                  editor.value?.focus();
+                }}
               />
             ))}
             <button

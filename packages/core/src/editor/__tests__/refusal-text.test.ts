@@ -381,6 +381,110 @@ describe('refusalText', () => {
     expect(longest).toBeLessThan(280);
   });
 
+  test('a formula that would skip a new record gives the reason and the next steps', () => {
+    const steps =
+      ' In the list, sum from the header row. Or note that formula, clear its cell, and insert again.';
+    const reason = 'reads single rows and would skip it.';
+    const about = { kind: 'cell', name: 'Bank!D4' } as const;
+    const code = 'filter-record-chain';
+    expect(refusalText({ code, about }, english)).toBe(
+      `No row was inserted: the formula in Bank!D4 ${reason}${steps}`
+    );
+    // The fallback names no formula. It keeps the same reason and steps.
+    expect(refusalText({ code }, english)).toBe(
+      `No row was inserted: a formula or a defined name ${reason}${steps}`
+    );
+    const name = 'X'.repeat(200);
+    for (const text of [
+      refusalText({ code }, english),
+      ...STRUCTURE_SUBJECT_KINDS.map((kind) =>
+        refusalText({ code, about: { kind, name } }, english)
+      ),
+    ])
+      expect(text.length).toBeLessThan(280);
+  });
+
+  test('a range next to a new record keeps the choice of its rows with the user', () => {
+    // The named cell can be a closing balance that is right without the new record. So the message
+    // must not tell the user to add that record to it.
+    for (const code of ['filter-range-start', 'filter-range-end'] as const) {
+      const steps =
+        'would leave it out. Note that formula, clear its cell, and insert again. The editor then shows what to enter.';
+      const about = { kind: 'cell', name: 'Report!B3' } as const;
+      expect(refusalText({ code, about }, english)).toBe(
+        `No row was inserted: the formula in Report!B3 ${steps}`
+      );
+      expect(refusalText({ code }, english)).toBe(
+        `No row was inserted: a formula or a defined name ${steps}`
+      );
+      // A repeated balance, or a link to one: the message says what each meaning needs.
+      expect(refusalText({ code, about: { ...about, kind: 'unclear-balance' } }, english)).toBe(
+        'No row was inserted: Report!B3 can be an opening or a closing balance. Note its formula, clear the cell, and insert again. The editor then gives a formula with the new amount and one without it.'
+      );
+      expect(refusalText({ code, about, belowFilter: true }, english)).toBe(
+        'No row was inserted: the filter ends above it, and the formula in Report!B3 would leave it out. To add a record, insert a row above the last record that the grid shows.'
+      );
+      // The content that these refusals name.
+      const name = 'X'.repeat(200);
+      for (const kind of ['cell', 'unclear-balance', 'wrapped-formula', 'defined-name'] as const)
+        expect(refusalText({ code, about: { kind, name } }, english).length).toBeLessThan(280);
+    }
+  });
+
+  test('a formula that the user cannot change gives the reason in place of the steps', () => {
+    const name = 'X'.repeat(200);
+    for (const [code, start] of [
+      ['filter-range-start', 'No row was inserted: '],
+      ['filter-range-end', 'No row was inserted: '],
+      ['filter-record-chain', 'No row was inserted: '],
+      ['filter-record-used', 'Nothing was deleted: '],
+    ] as const)
+      for (const why of [
+        'locked',
+        'hidden-cell',
+        'hidden-sheet',
+        'defined-name',
+        'formula',
+      ] as const)
+        for (const kind of ['cell', 'unclear-balance', 'defined-name'] as const) {
+          const text = refusalText({ code, about: { kind, name }, unchangeable: why }, english);
+          expect(text).toStartWith(start);
+          expect(text).toEndWith(' in another application, then try again.');
+          expect(text).not.toMatch(/note it|clear it|first/i);
+          expect(text.length).toBeLessThan(280);
+        }
+  });
+
+  test('a total that the editor cannot follow, or that must change, gives one short next step', () => {
+    const about = { kind: 'cell', name: 'Report!B2' } as const;
+    const causeCell = 'Bank!D3';
+    const unclear = { code: 'filter-range-start', unchangeable: 'unclear-total' } as const;
+    expect(refusalText({ ...unclear, about, causeCell }, english)).toBe(
+      'No row was inserted: the formula in Report!B2 can leave out the new row. The editor cannot check which rows Bank!D3 counts. Nothing changed. Ask the person who maintains this workbook to add the row.'
+    );
+    const used = { code: 'filter-record-used', about, causeCell } as const;
+    const formula = '=SUMIF(A:A,A2,C:C)';
+    expect(refusalText({ ...used, moveTotal: { row: 3, cell: 'Bank!D2', formula } }, english)).toBe(
+      'Nothing was deleted: Bank!D3 in this record also counts other records, and the formula in Report!B2 needs it. Enter =SUMIF(A:A,A2,C:C) in Bank!D2, clear Bank!D3, then try again.'
+    );
+    expect(refusalText({ ...used, moveTotal: { row: 3 } }, english)).toBe(
+      'Nothing was deleted: Bank!D3 in this record also counts other records, and the formula in Report!B2 needs it. Enter its formula in a record that stays, but with no reference to row 3. Clear Bank!D3, then try again.'
+    );
+    // A formula that the text would cut is no formula to enter.
+    const long = `=${'A'.repeat(200)}`;
+    const cut = { row: 3, cell: 'Bank!D2', formula: long };
+    expect(refusalText({ ...used, moveTotal: cut }, english)).toContain('no reference to row 3');
+  });
+
+  test('a filtered list with too many links says so, and not that the filter blocks the edit', () => {
+    const about = { kind: 'filter', name: 'Bank' } as const;
+    const code = 'structure-blocked';
+    expect(refusalText({ code, about, causeUnreadable: true }, english)).toBe(
+      'No row was inserted: the filtered list has more links between formulas than the editor can check. Remove the linked formula columns, insert the row, then enter them again.'
+    );
+    expect(refusalText({ code, about }, english)).toContain('a filter on sheet Bank');
+  });
+
   test('each sentence of the catalog has 26 words or fewer', () => {
     // Global audience: one idea in each sentence, and no sentence over 26 words.
     const long: string[] = [];

@@ -2,6 +2,7 @@
 
 import type { SubstituteFontFailure } from './substitute-fonts.ts';
 import type { PasteBelowTable } from './paste-below-table.ts';
+import type { InsertSteps, RowsBelowFilter } from './filter-row-notices.ts';
 import type { FormulaReplacement } from './formula-replacement.ts';
 import { pivotNotice, type PivotNotice, type PivotNoticeSource } from './pivot-feedback.ts';
 import {
@@ -20,7 +21,6 @@ import {
   cellKey,
   inheritedFormat,
   xmlPartOf,
-  structureBlocker,
   isIsoDate,
   type RangeBox,
   readSheetProtection,
@@ -52,7 +52,6 @@ import type { FontSource, TextMeasurer } from '../layout/index.ts';
 import type { AccessibleGridLabels } from '../output/index.ts';
 import {
   readCellEntry,
-  refusalOf,
   type TypedEntry,
   type EditRefusal,
   type EditorTranslate,
@@ -72,6 +71,7 @@ import {
   rangeRef,
   unionCover,
 } from './selection-ranges.ts';
+import { columnRefusalOf, structureRefusalOf } from './structure-refusals.ts';
 import { hiddenMergeRefusal } from './hidden-refusals.ts';
 import type { ClearSession } from './shown-cells.ts';
 // Not on the public store entry: only the state of several ranges reads it.
@@ -262,9 +262,15 @@ export interface EditorSnapshot {
    * Why the structural commands (insert and delete rows and columns) are refused, or null:
    * `multiple-ranges` when the selection holds several ranges, `whole-sheet` when the whole
    * sheet is selected, or the refusal of the shown sheet whatever the selection. A command that
-   * this does not refuse can still be refused by its own rows or columns (`grid-full`).
+   * this does not refuse can still be refused by its own rows or columns, for example with
+   * `grid-full`.
    */
   readonly structureRefusal: EditRefusal | null;
+  /**
+   * Why the insert and delete of columns are refused, or null: `structureRefusal`, or the filter
+   * of the shown sheet, which refuses its columns only.
+   */
+  readonly columnStructureRefusal: EditRefusal | null;
   /**
    * Why a format patch is refused for the selection (`range-too-large`: it would create more
    * than `MAX_FORMAT_NEW_CELLS` cells, counted over the shown cells of every range of the
@@ -443,6 +449,10 @@ export interface EditorSnapshot {
    * The status strip shows a notice.
    */
   readonly pasteBelowTable: PasteBelowTable | null;
+  /** The steps after a refused insert of a filter record, on each sheet until done, or null. */
+  readonly insertSteps: InsertSteps | null;
+  /** New rows of the shown sheet directly below its filter, which leaves them out, or null. */
+  readonly rowsBelowFilter: RowsBelowFilter | null;
   /**
    * The values that the last change of the workbook wrote over formulas in calculated columns of
    * tables (`x:calculatedColumnFormula`, `CT_TableFormula`, ECMA-376 Part 1, 18.5.1.1) on the shown
@@ -586,6 +596,7 @@ export const EMPTY_SNAPSHOT: EditorSnapshot = Object.freeze({
   activeFormat: null,
   decimalSteps: NO_DECIMAL_STEPS,
   structureRefusal: null,
+  columnStructureRefusal: null,
   formatRefusal: null,
   conditionalHidden: false,
   conditionalFormat: null,
@@ -613,6 +624,8 @@ export const EMPTY_SNAPSHOT: EditorSnapshot = Object.freeze({
   partsPastLimit: [],
   pivotNotice: null,
   pasteBelowTable: null,
+  insertSteps: null,
+  rowsBelowFilter: null,
   formulaReplacement: null,
   ...NO_TABLE_STATE,
 });
@@ -727,6 +740,7 @@ export type SheetState = Pick<
   | 'decimalSteps'
   | 'stale'
   | 'structureRefusal'
+  | 'columnStructureRefusal'
   | 'formatRefusal'
   | 'conditionalHidden'
   | 'conditionalFormat'
@@ -756,6 +770,7 @@ export const NO_SHEET_STATE: SheetState = Object.freeze({
   decimalSteps: NO_DECIMAL_STEPS,
   stale: false,
   structureRefusal: null,
+  columnStructureRefusal: null,
   formatRefusal: null,
   conditionalHidden: false,
   conditionalFormat: null,
@@ -817,6 +832,13 @@ export function sheetState(
     !merged &&
     !isOneCell(selection) &&
     firstValueLost(part, boxOf(selection), edit ?? undefined);
+  // The command refuses a selection of several ranges, then a whole-sheet selection, before it
+  // reads the blockers, so the state gives the same refusals first.
+  const structure: EditRefusal | null = multi
+    ? { code: 'multiple-ranges' }
+    : isWholeSheet(selection)
+      ? { code: 'whole-sheet' }
+      : structureRefusalOf(pkg, entry.name);
   return {
     activeCell: {
       ref: formatCellRef(at),
@@ -837,12 +859,8 @@ export function sheetState(
           ? cells.formulas > 0 || sheetMayHoldFormula(part)
           : missesResult(cells)
         : false,
-    // The command gives these two refusals before it reads the blockers.
-    structureRefusal: multi
-      ? { code: 'multiple-ranges' }
-      : isWholeSheet(selection)
-        ? { code: 'whole-sheet' }
-        : structureRefusalOf(pkg, entry.name),
+    structureRefusal: structure,
+    columnStructureRefusal: structure ?? columnRefusalOf(pkg, entry.name),
     formatRefusal: shownFormatRefusal(pkg, entry.partName, selection),
     ...shownClearRefusals(pkg, entry, selection, session),
     protection,
@@ -957,25 +975,6 @@ export function activeFormatOf(format: ResolvedCellFormat, locale: NumberLocale)
     wrapText: alignment.wrapText,
     numberFormat: numberFormatOf(format, locale),
   };
-}
-
-/** The structure refusal of each sheet name, for each package revision. */
-const structureRefusals = new WeakMap<XlsxPackage, Map<string, EditRefusal | null>>();
-
-/**
- * Why the structural commands are refused on a sheet whatever the selection (design D4), or
- * null. The check reads every part that can hold a reference, so it runs once for each package
- * revision and sheet, never for each selection change.
- */
-export function structureRefusalOf(pkg: XlsxPackage, sheet: string): EditRefusal | null {
-  let bySheet = structureRefusals.get(pkg);
-  if (!bySheet) structureRefusals.set(pkg, (bySheet = new Map()));
-  const known = bySheet.get(sheet);
-  if (known !== undefined) return known;
-  const rejection = structureBlocker(pkg, sheet);
-  const refusal = rejection ? refusalOf(rejection) : null;
-  bySheet.set(sheet, refusal);
-  return refusal;
 }
 
 /** The words that the accessible rows of the grid add to a cell text, from the catalog. */

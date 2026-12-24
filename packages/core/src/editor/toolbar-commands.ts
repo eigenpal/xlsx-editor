@@ -96,6 +96,7 @@ export const DISABLED_REASON_KEYS = [
   'disabledReason.structureBlocked',
   'disabledReason.structureBlockedUnnamed',
   'disabledReason.structureUnavailable',
+  'disabledReason.columnsFiltered',
   'disabledReason.wholeSheet',
   'disabledReason.multipleRanges',
   'disabledReason.noSave',
@@ -355,6 +356,7 @@ const STRUCTURE_SLOTS = new Set<ChromeSlotId>([
   'cells.insertColumns',
   'cells.deleteColumns',
 ]);
+const COLUMN_SLOTS = new Set<ChromeSlotId>(['cells.insertColumns', 'cells.deleteColumns']);
 
 /**
  * Whether the protection of the shown sheet locks a slot: the format commands and clearing
@@ -576,6 +578,9 @@ export function toolbarCommandState(
   }
   if (STRUCTURE_SLOTS.has(id) && snapshot.structureRefusal)
     return disabled(id, structureReason(snapshot.structureRefusal));
+  // The filter of the sheet refuses its columns only, so this reason does not name the rows.
+  if (COLUMN_SLOTS.has(id) && snapshot.columnStructureRefusal)
+    return disabled(id, { key: 'disabledReason.columnsFiltered' });
   const step = DECIMAL_STEPS.get(id);
   // A decimal step reads each cell of one range: a selection of several ranges refuses it.
   if (step !== undefined && (snapshot.selection.ranges?.length ?? 0) > 1)

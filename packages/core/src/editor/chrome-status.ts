@@ -14,6 +14,7 @@ import {
 } from './toolbar-commands.ts';
 import { pasteBelowTableText } from './paste-below-table.ts';
 import { formulaReplacementText } from './formula-replacement.ts';
+import { insertStepsText, rowsBelowFilterText } from './filter-row-text.ts';
 import { pivotNoticeText } from './pivot-feedback.ts';
 import { totalText } from './selection-totals.ts';
 import { textEntryNoticeText } from './text-entries.ts';
@@ -43,6 +44,9 @@ export const statusSlice = (s: EditorSnapshot) => ({
   connectionNotice: s.connectionNotice,
   // One object for each paste, so it changes only with the notice.
   pasteBelowTable: s.pasteBelowTable,
+  // An equal notice about new rows keeps its object (`filterRowNotices`).
+  insertSteps: s.insertSteps,
+  rowsBelowFilter: s.rowsBelowFilter,
   // One object until the next change or entry.
   textEntry: s.textEntry,
   // The fields of the pivot table notice, so an equal notice in a new object changes nothing.
@@ -370,6 +374,8 @@ export interface StatusNotice {
   readonly tone?: 'info' | 'success' | 'error';
   readonly id:
     | 'connection'
+    | 'insertSteps'
+    | 'rowsBelowFilter'
     | 'pasteBelowTable'
     | 'formulaReplaced'
     | 'textEntry'
@@ -394,6 +400,8 @@ export interface StatusNotice {
    */
   readonly sentences?: readonly string[];
   readonly brief: string;
+  /** For a notice that the user can close: what `dismissRowNotice` takes, and the button label. */
+  readonly close?: { readonly notice: 'insertSteps' | 'rowsBelowFilter'; readonly label: string };
 }
 
 function noticeTone(key: NonNullable<EditorSnapshot['connectionNotice']>): StatusNotice['tone'] {
@@ -497,6 +505,15 @@ export function statusView(
           t
         )
       : null;
+    // While the refusal itself shows, its steps are on screen already.
+    const refused = snap.insertSteps?.refusal;
+    const repeats =
+      snap.insertSteps?.step === 'change' &&
+      snap.refusal?.code === refused?.code &&
+      snap.refusal?.about?.name === refused?.about?.name;
+    const steps =
+      snap.insertSteps && insertStepsText(snap.insertSteps, t, snap.numberLocale, repeats);
+    const below = snap.rowsBelowFilter ? rowsBelowFilterText(snap.rowsBelowFilter, t) : null;
     const pasted = snap.pasteBelowTable ? pasteBelowTableText(snap.pasteBelowTable, t) : null;
     const replaced =
       snap.replacedCount > 0
@@ -535,9 +552,10 @@ export function statusView(
     const staleNotice = staleText(snap.resultsWithheld);
     const shown = [
       refusal !== null,
-      // The results of the last command come before the states of the sheet. The paste and the
-      // replaced formula are first: their notices end at the next change, and the notice of the
-      // text then shows in full.
+      steps !== null,
+      // Show the result of the last command before the state of the sheet.
+      below !== null,
+      // The next change ends the paste and formula notices. The full text notice can then show.
       pasted !== null,
       replaced !== null,
       entry !== null,
@@ -555,7 +573,7 @@ export function statusView(
       {
         id: 'pasteBelowTable',
         on: pasted !== null,
-        short: before(1) || recovery,
+        short: before(3) || recovery,
         text: pasted?.text ?? '',
         brief: pasted?.brief ?? '',
       },
@@ -563,7 +581,7 @@ export function statusView(
         id: 'formulaReplaced',
         tone: 'info',
         on: replaced !== null,
-        short: before(2) || recovery,
+        short: before(4) || recovery,
         text: replaced?.sentences.join(' ') ?? '',
         sentences: replaced?.sentences ?? [],
         brief: replaced?.brief ?? '',
@@ -571,14 +589,14 @@ export function statusView(
       {
         id: 'textEntry',
         on: entry !== null,
-        short: before(3) || recovery,
+        short: before(5) || recovery,
         text: entry?.text ?? '',
         brief: entry?.brief ?? '',
       },
       {
         id: 'stale',
         on: stale,
-        short: before(4) || !!connection,
+        short: before(6) || !!connection,
         pinned: stale,
         text: t(staleNotice.text),
         brief: t(staleNotice.brief),
@@ -586,44 +604,66 @@ export function statusView(
       {
         id: 'pivot',
         on: pivot !== null,
-        short: before(5),
+        short: before(7),
         text: pivot?.text ?? '',
         brief: pivot?.brief ?? '',
       },
       {
         id: 'filter',
         on: filter !== null,
-        short: before(6),
+        short: before(8),
         text: filter?.text ?? '',
         brief: filter?.brief ?? '',
       },
       {
         id: 'protected',
         on: snap.protected,
-        short: before(7),
+        short: before(9),
         text: t('status.protected'),
         brief: t('status.protectedShort'),
       },
       {
         id: 'conditionalHidden',
         on: snap.conditionalHidden,
-        short: before(8),
+        short: before(10),
         text: t('status.conditionalHidden'),
         brief: t('status.conditionalHiddenShort'),
       },
       {
         id: 'pastLimit',
         on: pastLimit,
-        short: before(9),
+        short: before(11),
         text: pastLimitText(snap.partsPastLimit, t),
         brief: t('status.pastLimit.short'),
       },
       {
         id: 'viewWaits',
         on: modeWaits,
-        short: before(10),
+        short: before(12),
         text: t('status.viewWaits'),
         brief: t('status.viewWaitsShort'),
+      },
+      // Last in the strip and first in rank: a full text after short ones wraps on its own lines.
+      {
+        id: 'insertSteps',
+        on: steps !== null,
+        short: before(1) || recovery,
+        text: steps?.text ?? '',
+        brief: steps?.brief ?? '',
+        close: {
+          notice: 'insertSteps',
+          label: snap.insertSteps?.changed
+            ? t('status.insertSteps.changedClose', { row: snap.insertSteps.row })
+            : t('status.insertSteps.close'),
+        },
+      },
+      {
+        id: 'rowsBelowFilter',
+        on: below !== null,
+        short: before(2) || recovery,
+        text: below?.text ?? '',
+        brief: below?.brief ?? '',
+        close: { notice: 'rowsBelowFilter', label: t('status.rowsBelowFilter.close') },
       },
     ];
     if (snap.resultsWithheld !== undefined) {
@@ -631,7 +671,7 @@ export function statusView(
       notices.unshift({
         id: 'connection',
         on: !!connection,
-        short: before(4) && !recovery,
+        short: before(6) && !recovery,
         pinned: warns(connection),
         text: connection ? t(`status.connection.${connection}.text`) : '',
         brief: connection ? t(`status.connection.${connection}.short`) : '',

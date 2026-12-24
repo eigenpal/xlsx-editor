@@ -132,6 +132,15 @@ export const STORE_CODES = [
   'table-reference',
   'table-destructive',
   'unsupported-op',
+  'filter-header',
+  'filter-last-record',
+  'filter-hidden-record',
+  'filter-row-count',
+  'filter-protected',
+  'filter-range-start',
+  'filter-range-end',
+  'filter-record-chain',
+  'filter-record-used',
 ] as const satisfies readonly WriterStoreCode[];
 const storeCovered: Covers<WriterStoreCode, typeof STORE_CODES> = true;
 

@@ -1,28 +1,25 @@
 // What refuses a structural edit before anything moves (design D4): every element or part that
 // can hold a reference, and that this change does not move, refuses the edit when the edit can
-// change a position it refers to. The refusal names the element and its part, and its kind of
-// content (`about`) for user text. It never locks
-// other editing: values, clearing, and formats stay available.
+// change a position it refers to. The refusal names the element, its part, and its kind of content
+// (`about`) for user text. It never locks values, clearing, and formats.
 //
 // - The edited sheet: every worksheet child outside an allowlist of elements that hold no cell
-//   reference, or that the structural edit moves (`sheet-cells.ts`, `sheet-elements.ts`). So
-//   conditional formatting, data validation, `x:autoFilter`, `x:sortState`,
-//   `x:protectedRanges`, `x:ignoredErrors`, page breaks, `x:cellWatches`, scenarios, custom
-//   sheet views, tables, comments with their legacy drawing, embedded objects and controls,
-//   `x:extLst`, and any element that this list does not name refuse the edit. So does a
-//   relationship of the sheet to a part other than a hyperlink, a drawing, an image, a
-//   printer setting, or a header and footer drawing.
+//   reference, or that the edit moves (`sheet-cells.ts`, `sheet-elements.ts`). So conditional
+//   formatting, data validation, `x:sortState`, `x:protectedRanges`, `x:ignoredErrors`, page
+//   breaks, `x:cellWatches`, scenarios, custom sheet views, tables, comments, embedded objects
+//   and controls, `x:extLst`, and any other element refuse the edit. So does a relationship of the
+//   sheet to a part other than a hyperlink, a drawing, an image, a printer setting, or a header and
+//   footer drawing. `x:autoFilter` has its own rules (`filter-records.ts`).
 // - Every other sheet: an element outside the same allowlist refuses the edit when its text or
 //   attributes name the edited sheet (`Sheet1!`, `'My sheet'!`), because it can refer to it.
 //   So does a child of `x:sheetData` or of a row that is not a typed row or cell (a row or a
 //   cell inside `mc:AlternateContent`), because the edit rewrites typed cells only.
 // - The workbook: macros first (a macro project or a macro sheet, `macroBlocker`), then chart
 //   and pivot parts (they can refer to any sheet; a chart also by its relationship type,
-//   `chart-links.ts`), a sheet part that is not
-//   a worksheet, a relationship of the workbook or of the package to a part outside an
-//   allowlist (`WORKBOOK_RELS`, `PACKAGE_RELS`), for example connections, volatile
-//   dependencies, or revisions, and a workbook element outside an allowlist that names the
-//   edited sheet. A rename or a delete of a sheet that an add op of the session made is not
+//   `chart-links.ts`), a sheet part that is not a worksheet, a relationship of the workbook or of
+//   the package to a part outside an allowlist (`WORKBOOK_RELS`, `PACKAGE_RELS`), for example
+//   connections, volatile dependencies, or revisions, and a workbook element outside an allowlist
+//   that names the edited sheet. A rename or a delete of a sheet that an add op of the session made is not
 //   refused for those parts, only when one of them names it (`sheetEditBlocker`).
 // - The drawing, VML drawing, and control property parts of every other sheet: a shape linked
 //   to a cell (`xdr:sp/@textlink`), a control linked to a cell (`@fmlaLink`, `@fmlaRange`), or
@@ -30,9 +27,8 @@
 //   refuses the edit when its text or attributes name it. On the edited sheet, the drawing
 //   rules (`drawing.ts`) and the relationship rule refuse it.
 // - Table and query table parts, by content type, on any sheet: a table on another sheet holds
-//   formulas (`x:calculatedColumnFormula`, `x:totalsRowFormula`) that can name the edited
-//   sheet. Such a part refuses the edit when its text or attributes name it. A table on the
-//   edited sheet refuses it through the relationship rule of that sheet.
+//   formulas (`x:calculatedColumnFormula`, `x:totalsRowFormula`) that can name the edited sheet,
+//   and then refuses it. A table on the edited sheet refuses it by the relationship rule.
 
 import { pivotTableLinks } from '../pivot/pivot-rels.ts';
 import { asciiFold } from '@eigenpal/ooxml-core';
@@ -55,6 +51,7 @@ import { blocked } from './sheet-cells.ts';
 import { chartLinkedParts } from './chart-links.ts';
 import { LINK_REFUSALS, linkedScans, opaqueLink, scanOnce } from './drawing-links.ts';
 import type { LinkedScans } from './drawing-links.ts';
+import { filterBlocker } from './filter-records.ts';
 import { macroBlocker } from './macro-blocker.ts';
 import { MAX_SHEET_NAME } from './sheet-refs.ts';
 import { isAlternateContent } from './wrapped-formulas.ts';
@@ -571,9 +568,12 @@ export function sheetBlocker(
   needles: SheetMentions,
   scanned: LinkedScans = linkedScans()
 ): OpRejection | undefined {
+  const filter = target ? filterBlocker(part, sheetName) : undefined;
+  if (filter) return filter;
   for (const node of part.root.children) {
     if (node.type !== 'element') continue;
     if (node.ns === NS.x && SHEET_SAFE.has(node.local)) continue;
+    if (target && node.ns === NS.x && node.local === 'autoFilter') continue;
     if (!target && !mentions(node, needles)) continue;
     const kind = (node.ns === NS.x && SHEET_KINDS.get(node.local)) || 'sheet-content';
     return blocked(

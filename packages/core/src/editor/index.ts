@@ -42,6 +42,7 @@ export {
   type EditRefusal,
   type EditRefusalCode,
   type EditResult,
+  type RecordGuide,
 } from './cell-input.ts';
 export {
   CLIPBOARD_TYPE,
@@ -96,6 +97,12 @@ export {
 } from './editor-model.ts';
 export { MAX_ZOOM, MIN_ZOOM } from './zoom-steps.ts';
 export type { PasteBelowTable } from './paste-below-table.ts';
+export type {
+  CellFormulas,
+  InsertSteps,
+  RowsBelowFilter,
+  RowTotals,
+} from './filter-row-notices.ts';
 export type { PivotNotice } from './pivot-feedback.ts';
 export type { FormulaReplacement } from './formula-replacement.ts';
 /** @internal */

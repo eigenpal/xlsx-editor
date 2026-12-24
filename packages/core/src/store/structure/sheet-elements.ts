@@ -7,6 +7,7 @@
 //   an entry pushed past the last column is cut there, because no cell is lost.
 // - `x:hyperlink`: `@ref` moves like a range and goes with its cells. `@location` is a place in
 //   the workbook, written as a reference, so it moves on every sheet.
+// - `x:autoFilter`: `@ref` moves with the rows (`filter-records.ts`).
 // - `x:dimension`, `x:sheetView/@topLeftCell`, `x:pane/@topLeftCell`, and `x:selection` move. A
 //   view position that the edit deletes goes to the first row or column after the deletion.
 // - A frozen pane (`x:pane/@state` of `frozen` or `frozenSplit`, `ST_PaneState`; `CT_Pane`,
@@ -25,9 +26,11 @@
 // `x:cols`, `x:hyperlinks`). File-supplied counts are written from the items that remain.
 
 import type { Element, Node, XmlPart } from '../package/tree.ts';
+import { NS } from '../package/namespaces.ts';
 import { attr, intAttr } from '../package/query.ts';
 import { formatCellRef, parseCellRef } from '../cell-ref.ts';
 import { IdSource, withAttr } from '../store/tree-edit.ts';
+import { tableRange } from '../workbook/table-definition.ts';
 import type { OpRejection } from '../store/ops.ts';
 import { axisLimit, movePosition, moveSpan, pushedOut, splits } from './axis.ts';
 import { moveReferences, type ReferenceContext } from './references.ts';
@@ -332,6 +335,14 @@ export function moveSheetElements(
       return isRefusal(h) ? h : h.count ? h.el : null;
     }
     if (!target) return el;
+    if (el.ns === NS.x && el.local === 'autoFilter') {
+      // A filter that does not parse was refused before the move (`filterBlocker`).
+      const range = tableRange(attr(el, 'ref'))!;
+      const next = moveBox(ctx, { r0: range[0], c0: range[1], r1: range[2], c1: range[3] });
+      if (!next) return null;
+      const stays = next.r0 === range[0] && next.r1 === range[2];
+      return stays ? el : withAttr(el, 'ref', boxRef(next));
+    }
     switch (el.kind) {
       case 'mergeCells': {
         const m = mapChildren(el, (x) => moveMerge(ctx, name, x));

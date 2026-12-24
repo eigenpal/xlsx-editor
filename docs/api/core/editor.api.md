@@ -149,6 +149,22 @@ export interface CellEntryOptions {
 }
 
 // @public
+export interface CellFormulas {
+    readonly balance?: string;
+    // (undocumented)
+    readonly cell: string;
+    // (undocumented)
+    readonly closing?: string;
+    // (undocumented)
+    readonly conditional?: true;
+    readonly group?: true;
+    // (undocumented)
+    readonly moved?: string;
+    // (undocumented)
+    readonly opening?: string;
+}
+
+// @public
 export type CellInput = {
     readonly type: 'number';
     readonly value: number;
@@ -1047,7 +1063,7 @@ export type DestinationWrite = {
 };
 
 // @public
-export const DISABLED_REASON_KEYS: readonly ['disabledReason.editorNotReady', 'disabledReason.loading', 'disabledReason.notWired', 'disabledReason.nothingToUndo', 'disabledReason.nothingToRedo', 'disabledReason.editPending', 'disabledReason.rangeTooLarge', 'disabledReason.hiddenRanges', 'disabledReason.clearTooLarge', 'disabledReason.hiddenRangesClear', 'disabledReason.clearSessionLimit', 'disabledReason.structureBlocked', 'disabledReason.structureBlockedUnnamed', 'disabledReason.structureUnavailable', 'disabledReason.wholeSheet', 'disabledReason.multipleRanges', 'disabledReason.noSave', 'disabledReason.viewMode', 'disabledReason.locked', 'disabledReason.cellAlternateContent', 'disabledReason.cellAlternateContentClearAll', 'disabledReason.formulaRange', 'disabledReason.formulaRangeClearAll', 'disabledReason.formulaCell', 'disabledReason.formulaCellClearAll', 'disabledReason.formulaUnreadable', 'disabledReason.formulaUnreadableClearAll', 'disabledReason.formatLocked', 'disabledReason.stylesUnread', 'disabledReason.stylesUnreadProtected', 'disabledReason.structureLocked', 'disabledReason.workbookLocked', 'disabledReason.lastSheet', 'disabledReason.notWorksheet', 'disabledReason.sheetEditBlocked', 'disabledReason.sheetOrderBlocked', 'disabledReason.composing', 'disabledReason.decimalsNoNumberSelection', 'disabledReason.decimalsNoNumber', 'disabledReason.decimalsNoShownPlaces', 'disabledReason.decimalsGeneralSection', 'disabledReason.decimalsGeneralSectionSelection', 'disabledReason.decimalsDate', 'disabledReason.decimalsDateSelection', 'disabledReason.decimalsText', 'disabledReason.decimalsTextSelection', 'disabledReason.decimalsFraction', 'disabledReason.decimalsFractionSelection', 'disabledReason.decimalsNoDecimals', 'disabledReason.decimalsNoDecimalsSelection', 'disabledReason.decimalsNoDecimalsCellSelection', 'disabledReason.decimalsMaxDecimals', 'disabledReason.decimalsMaxDecimalsSelection', 'disabledReason.decimalsMaxDecimalsCellSelection', 'disabledReason.decimalsTooLong', 'disabledReason.decimalsTooLongSelection', 'disabledReason.decimalsUnreadable', 'disabledReason.decimalsUnreadableSelection', 'disabledReason.decimalsNoCode', 'disabledReason.decimalsNoCodeSelection', 'disabledReason.decimalsMissingCode', 'disabledReason.decimalsMissingCodeSelection', 'disabledReason.decimalsTooLarge', 'disabledReason.mergeLocked', 'disabledReason.mergeOneCell', 'disabledReason.mergeOverlap', 'disabledReason.mergeDropsValues', 'disabledReason.noMergedRange', 'disabledReason.noOpen', 'disabledReason.noClipboard', 'disabledReason.zoomMax', 'disabledReason.zoomMin', 'disabledReason.zoomActual', 'disabledReason.tableNone', 'disabledReason.tableWorksheetFilter', 'disabledReason.tableUnverified', 'disabledReason.tableLocked', 'disabledReason.tableConnected'];
+export const DISABLED_REASON_KEYS: readonly ['disabledReason.editorNotReady', 'disabledReason.loading', 'disabledReason.notWired', 'disabledReason.nothingToUndo', 'disabledReason.nothingToRedo', 'disabledReason.editPending', 'disabledReason.rangeTooLarge', 'disabledReason.hiddenRanges', 'disabledReason.clearTooLarge', 'disabledReason.hiddenRangesClear', 'disabledReason.clearSessionLimit', 'disabledReason.structureBlocked', 'disabledReason.structureBlockedUnnamed', 'disabledReason.structureUnavailable', 'disabledReason.columnsFiltered', 'disabledReason.wholeSheet', 'disabledReason.multipleRanges', 'disabledReason.noSave', 'disabledReason.viewMode', 'disabledReason.locked', 'disabledReason.cellAlternateContent', 'disabledReason.cellAlternateContentClearAll', 'disabledReason.formulaRange', 'disabledReason.formulaRangeClearAll', 'disabledReason.formulaCell', 'disabledReason.formulaCellClearAll', 'disabledReason.formulaUnreadable', 'disabledReason.formulaUnreadableClearAll', 'disabledReason.formatLocked', 'disabledReason.stylesUnread', 'disabledReason.stylesUnreadProtected', 'disabledReason.structureLocked', 'disabledReason.workbookLocked', 'disabledReason.lastSheet', 'disabledReason.notWorksheet', 'disabledReason.sheetEditBlocked', 'disabledReason.sheetOrderBlocked', 'disabledReason.composing', 'disabledReason.decimalsNoNumberSelection', 'disabledReason.decimalsNoNumber', 'disabledReason.decimalsNoShownPlaces', 'disabledReason.decimalsGeneralSection', 'disabledReason.decimalsGeneralSectionSelection', 'disabledReason.decimalsDate', 'disabledReason.decimalsDateSelection', 'disabledReason.decimalsText', 'disabledReason.decimalsTextSelection', 'disabledReason.decimalsFraction', 'disabledReason.decimalsFractionSelection', 'disabledReason.decimalsNoDecimals', 'disabledReason.decimalsNoDecimalsSelection', 'disabledReason.decimalsNoDecimalsCellSelection', 'disabledReason.decimalsMaxDecimals', 'disabledReason.decimalsMaxDecimalsSelection', 'disabledReason.decimalsMaxDecimalsCellSelection', 'disabledReason.decimalsTooLong', 'disabledReason.decimalsTooLongSelection', 'disabledReason.decimalsUnreadable', 'disabledReason.decimalsUnreadableSelection', 'disabledReason.decimalsNoCode', 'disabledReason.decimalsNoCodeSelection', 'disabledReason.decimalsMissingCode', 'disabledReason.decimalsMissingCodeSelection', 'disabledReason.decimalsTooLarge', 'disabledReason.mergeLocked', 'disabledReason.mergeOneCell', 'disabledReason.mergeOverlap', 'disabledReason.mergeDropsValues', 'disabledReason.noMergedRange', 'disabledReason.noOpen', 'disabledReason.noClipboard', 'disabledReason.zoomMax', 'disabledReason.zoomMin', 'disabledReason.zoomActual', 'disabledReason.tableNone', 'disabledReason.tableWorksheetFilter', 'disabledReason.tableUnverified', 'disabledReason.tableLocked', 'disabledReason.tableConnected'];
 
 // @public
 export type DisabledReasonKey = (typeof DISABLED_REASON_KEYS)[number];
@@ -1065,7 +1081,7 @@ export interface DocumentChange {
 }
 
 // @public
-export const EDIT_REFUSAL_CODES: readonly ['unknown-sheet', 'bad-reference', 'bad-value', 'text-too-long', 'bad-size', 'merge-one-cell', 'merge-overlap', 'merge-drops-values', 'bad-position', 'invalid-sheet', 'shared-formula', 'unreadable-formula', 'formula-syntax', 'r1c1-formula', 'unsupported-function', 'unknown-formula-reference', 'invalid-character', 'unsupported-package', 'cell-alternate-content', 'bad-format', 'unreadable-number-format', 'range-too-large', 'clear-too-large', 'decimals-too-large', 'decimals-unchanged', 'style-limit', 'invalid-part', 'locked', 'structure-blocked', 'sheet-range-blocked', 'grid-full', 'stale-revision', 'history-limit', 'save-failed', 'open-failed', 'sheet-name-invalid', 'sheet-name-too-long', 'sheet-name-taken', 'sheet-name-ambiguous', 'last-sheet', 'nothing-to-undo', 'nothing-to-redo', 'not-editable', 'whole-sheet', 'multiple-ranges', 'too-many-ranges', 'merged-range', 'paste-html', 'clipboard-read', 'clipboard-write', 'copy-too-large', 'copy-conditional-limit', 'copy-array-formula', 'copy-unreadable-formula', 'copy-wrapped-formula', 'paste-unreadable-formula', 'paste-name-scope', 'cut-wrapped-value', 'cut-expired', 'copy-expired', 'paste-reference-outside', 'too-many-rows', 'resize-anchor', 'view-mode', 'composing', 'edit-pending', 'edit-dropped', 'loading', 'go-to-reference', 'go-to-name', 'go-to-sheet', 'table-name-invalid', 'table-name-taken', 'table-headers-invalid', 'table-header', 'table-overlap', 'table-range-invalid', 'table-unknown', 'table-unverified', 'table-reference', 'table-destructive', 'unsupported-op', 'hidden-cells', 'hidden-ranges', 'hidden-delete', 'hidden-merge', 'hidden-entry'];
+export const EDIT_REFUSAL_CODES: readonly ['unknown-sheet', 'bad-reference', 'bad-value', 'text-too-long', 'bad-size', 'merge-one-cell', 'merge-overlap', 'merge-drops-values', 'bad-position', 'invalid-sheet', 'shared-formula', 'unreadable-formula', 'formula-syntax', 'r1c1-formula', 'unsupported-function', 'unknown-formula-reference', 'invalid-character', 'unsupported-package', 'cell-alternate-content', 'bad-format', 'unreadable-number-format', 'range-too-large', 'clear-too-large', 'decimals-too-large', 'decimals-unchanged', 'style-limit', 'invalid-part', 'locked', 'structure-blocked', 'sheet-range-blocked', 'grid-full', 'filter-header', 'filter-last-record', 'filter-hidden-record', 'filter-row-count', 'filter-protected', 'filter-range-start', 'filter-range-end', 'filter-record-chain', 'filter-record-used', 'stale-revision', 'history-limit', 'save-failed', 'open-failed', 'sheet-name-invalid', 'sheet-name-too-long', 'sheet-name-taken', 'sheet-name-ambiguous', 'last-sheet', 'nothing-to-undo', 'nothing-to-redo', 'not-editable', 'whole-sheet', 'multiple-ranges', 'too-many-ranges', 'merged-range', 'paste-html', 'clipboard-read', 'clipboard-write', 'copy-too-large', 'copy-conditional-limit', 'copy-array-formula', 'copy-unreadable-formula', 'copy-wrapped-formula', 'paste-unreadable-formula', 'paste-name-scope', 'cut-wrapped-value', 'cut-expired', 'copy-expired', 'paste-reference-outside', 'too-many-rows', 'resize-anchor', 'view-mode', 'composing', 'edit-pending', 'edit-dropped', 'loading', 'go-to-reference', 'go-to-name', 'go-to-sheet', 'table-name-invalid', 'table-name-taken', 'table-headers-invalid', 'table-header', 'table-overlap', 'table-range-invalid', 'table-unknown', 'table-unverified', 'table-reference', 'table-destructive', 'unsupported-op', 'hidden-cells', 'hidden-ranges', 'hidden-delete', 'hidden-merge', 'hidden-entry', 'filter-formula-missing'];
 
 // @public
 export type EditMove = 'down' | 'up' | 'right' | 'left';
@@ -1235,6 +1251,7 @@ export interface EditorSnapshot {
     readonly canUndo: boolean;
     readonly clearRefusal: EditRefusal | null;
     readonly clearValuesRefusal: EditRefusal | null;
+    readonly columnStructureRefusal: EditRefusal | null;
     readonly composing: boolean;
     readonly conditionalFormat: ActiveCellFormat | null;
     readonly conditionalHidden: boolean;
@@ -1251,6 +1268,7 @@ export interface EditorSnapshot {
     readonly formatRefusal: EditRefusal | null;
     readonly formulaReplacement: FormulaReplacement | null;
     readonly headings: boolean;
+    readonly insertSteps: InsertSteps | null;
     readonly macroEnabled: boolean;
     readonly mode: EditorMode;
     readonly modeRequests: number;
@@ -1263,6 +1281,7 @@ export interface EditorSnapshot {
     // @internal
     readonly resultsWithheld?: boolean;
     readonly revision: number;
+    readonly rowsBelowFilter: RowsBelowFilter | null;
     readonly selection: GridSelection | null;
     readonly selectionContentBlocked: string | null;
     readonly selectionContentLocked: boolean;
@@ -1299,16 +1318,28 @@ export type EditorTranslate = {
 // @public
 export interface EditRefusal {
     readonly about?: RefusalSubject;
+    readonly belowFilter?: true;
     readonly causeCell?: string;
     readonly causeUnreadable?: true;
     // (undocumented)
     readonly code: EditRefusalCode;
     readonly command?: 'save' | 'format' | 'clear' | 'clearAll' | 'structure' | 'cut' | 'paste' | 'merge' | 'commit' | 'sort' | 'filter';
     readonly detail?: string;
+    readonly headerTotal?: {
+        readonly formula: string;
+        readonly cell: string;
+    };
     readonly lock?: 'cell' | 'format' | 'structure' | 'size' | 'workbook' | 'merge';
     readonly masterCell?: string;
+    readonly moveTotal?: {
+        readonly row: number;
+        readonly cell?: string;
+        readonly formula?: string;
+    };
     readonly reason?: ChromeDisabledReason;
+    readonly record?: RecordGuide;
     readonly subject?: string;
+    readonly unchangeable?: 'locked' | 'hidden-cell' | 'merged-cell' | 'hidden-sheet' | 'defined-name' | 'formula' | 'hidden-target' | 'merged-target' | 'unclear-total';
 }
 
 // @public
@@ -1642,6 +1673,26 @@ export function inlineStep(key: string, el: Element): -1 | 0 | 1;
 
 // @internal
 export function insertFieldText(el: HTMLTextAreaElement, text: string): boolean;
+
+// @public
+export interface InsertSteps {
+    readonly cellFormulas?: readonly CellFormulas[];
+    readonly cells: readonly string[];
+    readonly changed?: true;
+    readonly formulas?: {
+        readonly closing: string;
+        readonly opening: string;
+        readonly balance?: string;
+    };
+    readonly later?: readonly string[];
+    readonly old?: readonly string[];
+    readonly refusal?: EditRefusal;
+    readonly restore?: readonly string[];
+    readonly row: number;
+    readonly sheet: string;
+    readonly step: 'change' | 'insert' | 'fill' | 'check';
+    readonly totals?: RowTotals;
+}
 
 // @public
 export interface InvalidatedMessage {
@@ -2418,6 +2469,13 @@ export interface ReceiptMessage {
 }
 
 // @public
+export interface RecordGuide {
+    readonly insertAbove?: number;
+    readonly lastHidden?: true;
+    readonly refusal?: EditRefusal;
+}
+
+// @public
 export interface RecoveryCopy {
     // (undocumented)
     readonly bytes: number;
@@ -2542,6 +2600,26 @@ export interface ResourceLimits {
     readonly maxPartCount: number;
     readonly maxQueueDepth: number;
     readonly maxRecursionDepth: number;
+}
+
+// @public
+export interface RowsBelowFilter extends RecordGuide {
+    readonly first: number;
+    readonly last: number;
+    readonly more?: true;
+    readonly range: string;
+    readonly unclear?: readonly number[];
+}
+
+// @public
+export interface RowTotals {
+    // (undocumented)
+    readonly cells: readonly string[];
+    // (undocumented)
+    readonly formula?: string;
+    readonly own: string;
+    // (undocumented)
+    readonly state: 'input' | 'missing' | 'once' | 'twice' | 'unclear';
 }
 
 // @public
@@ -2721,8 +2799,12 @@ export function slotWords(labelKey: string, command: Pick<EditorCommandSlice, 'd
 export interface StatusNotice {
     // (undocumented)
     readonly brief: string;
+    readonly close?: {
+        readonly notice: 'insertSteps' | 'rowsBelowFilter';
+        readonly label: string;
+    };
     // (undocumented)
-    readonly id: 'connection' | 'pasteBelowTable' | 'formulaReplaced' | 'textEntry' | 'stale' | 'pivot' | 'filter' | 'protected' | 'conditionalHidden' | 'pastLimit' | 'viewWaits';
+    readonly id: 'connection' | 'insertSteps' | 'rowsBelowFilter' | 'pasteBelowTable' | 'formulaReplaced' | 'textEntry' | 'stale' | 'pivot' | 'filter' | 'protected' | 'conditionalHidden' | 'pastLimit' | 'viewWaits';
     // (undocumented)
     readonly on: boolean;
     readonly pinned?: boolean;
@@ -2749,6 +2831,8 @@ export const statusSlice: (s: EditorSnapshot) => {
     resultsWithheld: boolean | undefined;
     connectionNotice: ConnectionNotice | undefined;
     pasteBelowTable: PasteBelowTable | null;
+    insertSteps: InsertSteps | null;
+    rowsBelowFilter: RowsBelowFilter | null;
     textEntry: TextEntryNotice | null | undefined;
     pivotKind: "missing" | "stale" | "stored" | "unavailable" | null;
     pivotName: string;
@@ -2789,7 +2873,7 @@ export function statusView(snap: ReturnType<typeof statusSlice>, modeWaits: bool
 export function stepFieldHistory(e: FieldHistoryKey, editor: Pick<XlsxEditorInstance, 'undo' | 'redo'>, typing: boolean): boolean;
 
 // @public
-export const STRUCTURE_SUBJECT_KINDS: readonly ['cell', 'wrapped-formula', 'cell-content', 'row', 'merged-range', 'columns', 'hyperlink', 'sheet-view', 'conditional-formatting', 'data-validation', 'filter', 'table-filter', 'outline-group', 'table', 'comment', 'drawing', 'linked-drawing', 'linked-content', 'unchecked-link', 'control', 'chart', 'pivot-table', 'other-sheet', 'not-worksheet', 'defined-name', 'sheet-content', 'workbook-content', 'macros'];
+export const STRUCTURE_SUBJECT_KINDS: readonly ['cell', 'unclear-balance', 'wrapped-formula', 'cell-content', 'row', 'merged-range', 'columns', 'hyperlink', 'sheet-view', 'conditional-formatting', 'data-validation', 'filter', 'table-filter', 'outline-group', 'table', 'comment', 'drawing', 'linked-drawing', 'linked-content', 'unchecked-link', 'control', 'chart', 'pivot-table', 'other-sheet', 'not-worksheet', 'defined-name', 'sheet-content', 'workbook-content', 'macros'];
 
 // @public
 export interface StructureSubject {
@@ -3694,6 +3778,7 @@ export interface XlsxEditorInstance {
     destroy(): void;
     detach(): void;
     dismissRefusal(): void;
+    dismissRowNotice(notice: 'insertSteps' | 'rowsBelowFilter'): void;
     enterValue(text: string, at?: GridPoint): EditResult;
     focus(): void;
     fontReport(): FontReport;

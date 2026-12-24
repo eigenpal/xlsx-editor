@@ -78,6 +78,9 @@ import type { EditingHost, EditRoute, EditTarget, RunHistory } from './editing-h
 
 export { inGrid, REANNOUNCE, type RefusedBy } from './editing-checks.ts';
 import { stepPaste } from './paste-below-table.ts';
+import { missingFormulaRefusal } from './filter-row-guard.ts';
+import { guideRefusal } from './filter-row-guide.ts';
+import { noteInsert } from './filter-row-notices.ts';
 import { inGrid, namedRefusal, ONCE, type RefusedBy } from './editing-checks.ts';
 
 export { editingOf, registerEditing, relabelEditor } from './editing-registry.ts';
@@ -212,10 +215,7 @@ export class CellEditing {
     return this.#editing && this.#editor?.isOpen ? this.#editor.mark(this.#editing) : null;
   }
 
-  /**
-   * Label the cell editor from the catalog now, and paint the grid with its labels once. The
-   * live region empties, so an announcement in the old catalog is not read again.
-   */
+  /** Label the cell editor and the grid from the catalog now, and empty the live region. */
   relabel(): void {
     this.#host.silence();
     this.#editor?.input.setAttribute('aria-label', this.#host.t('editing.cellEditor'));
@@ -909,8 +909,11 @@ export class CellEditing {
     // A connected session sends the ops, and the store takes them only with their receipt.
     const routed = this.route?.edit(target, ops, options, applied);
     if (routed) return this.#routed(command, routed);
+    const missing = missingFormulaRefusal(target.store, ops);
+    if (missing) return this.#refuse(missing, command);
     const r = transactEntries(this, target.store, ops, options, this.#host);
-    const done = this.#settle(command, r);
+    if (noteInsert(target.store, target.revision, ops, r)) this.#host.publish();
+    const done = this.#settle(command, r, target);
     if (done.ok) applied?.();
     return done;
   }
@@ -944,8 +947,11 @@ export class CellEditing {
   }
 
   /** One transaction as an edit result: a refusal is kept, shown, and announced. */
-  #settle(command: EditRefusal['command'], r: TransactResult): EditResult {
-    if (!r.ok) return this.#refuse(namedRefusal(refusalOf(r.rejection), command), command);
+  #settle(command: EditRefusal['command'], r: TransactResult, target?: EditTarget): EditResult {
+    if (!r.ok) {
+      const refusal = guideRefusal(refusalOf(r.rejection), target);
+      return this.#refuse(namedRefusal(refusal, command), command);
+    }
     if (this.#refusal) {
       this.#refusal = null;
       this.#dropped = false;

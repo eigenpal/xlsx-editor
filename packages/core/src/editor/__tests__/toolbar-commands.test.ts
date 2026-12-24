@@ -120,6 +120,7 @@ const readySnapshot = (): EditorSnapshot => ({
   activeFormat: null,
   decimalSteps: NO_DECIMAL_STEPS,
   structureRefusal: null,
+  columnStructureRefusal: null,
   formatRefusal: null,
   conditionalHidden: false,
   conditionalFormat: null,
@@ -375,10 +376,8 @@ describe('toolbarCommandState', () => {
   });
 
   test('a structure refusal without a subject has its own reason', () => {
-    const snapshot: EditorSnapshot = {
-      ...readySnapshot(),
-      structureRefusal: { code: 'structure-blocked' },
-    };
+    const structureRefusal = { code: 'structure-blocked' } as const;
+    const snapshot: EditorSnapshot = { ...readySnapshot(), structureRefusal };
     expect(toolbarCommandState(snapshot, 'cells.insertRows').disabledReason).toEqual({
       key: 'disabledReason.structureBlockedUnnamed',
     });

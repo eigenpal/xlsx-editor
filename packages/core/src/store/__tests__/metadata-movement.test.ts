@@ -8,8 +8,8 @@
 // reopen, and counts its moved references, its untouched references, its refused writes and its
 // part checks exactly. The save copy differs from the live package only by `@invalid="1"` on a
 // pivot cache whose source range changed (`x:pivotCacheDefinition`, `CT_PivotCacheDefinition`,
-// ECMA-376 Part 1, 18.10.1.67). The blockers stay: this map removes none (design "Core ownership
-// of structural edits").
+// ECMA-376 Part 1, 18.10.1.67). The sheet filter moves with some row edits and refuses the others.
+// Every other blocker stays (design "Core ownership of structural edits").
 
 import { describe, expect, test } from 'bun:test';
 import { readXlsx, type XlsxPackage } from '../package/package.ts';
@@ -34,6 +34,7 @@ import {
   inventory,
   storeOfKind,
   structuralMovements,
+  structuralOutcome,
   structuralOp,
   type MetadataKind,
   type Place,
@@ -307,8 +308,10 @@ describe('the inventory of each workbook of the map', () => {
 // ---------------------------------------------------------------- structural ops
 
 describe('structural ops over metadata that refuses them', () => {
-  for (const kind of [...byOutcome('refused'), ...byOutcome('locked')])
-    for (const [name, place] of structuralMovements())
+  for (const kind of METADATA)
+    for (const [name, place] of structuralMovements()) {
+      const expected = structuralOutcome(kind, name, place);
+      if (expected.kind === 'moves') continue;
       test(`${kind.id}: ${name} ${place} is refused and writes nothing`, () => {
         const store = storeOfKind(kind);
         const before = store.package;
@@ -317,7 +320,6 @@ describe('structural ops over metadata that refuses them', () => {
         const r = store.transact([structuralOp(name, place)]);
         expect(r.ok).toBe(false);
         if (r.ok) return;
-        const expected = kind.structural;
         if (expected.kind === 'refused')
           expect({ code: r.rejection.code, subject: r.rejection.subject }).toEqual({
             code: expected.code,
@@ -337,11 +339,13 @@ describe('structural ops over metadata that refuses them', () => {
         expect(probe.snapshot().touchedPartChecks).toBe(0);
         expect(probe.snapshot().touchedSheetParts).toBe(0);
       });
+    }
 });
 
 describe('structural ops over metadata that moves with them', () => {
   for (const kind of byOutcome('moves'))
-    for (const [name, place] of structuralMovements())
+    for (const [name, place] of structuralMovements()) {
+      if (structuralOutcome(kind, name, place).kind !== 'moves') continue;
       test(`${kind.id}: ${name} ${place} moves it as the map states`, () => {
         const { owner } = KIND_ITEMS[kind.id]!;
         const store = storeOfKind(kind);
@@ -404,6 +408,7 @@ describe('structural ops over metadata that moves with them', () => {
         expect(store.redo().ok).toBe(true);
         expect(saveXlsx(saveCopyOf(store, false))).toEqual(saved.bytes);
       });
+    }
 });
 
 describe('undo of a structural op', () => {
@@ -647,7 +652,8 @@ describe('structural ops at the last row and the last column', () => {
     deleteColumns: 16_384,
   };
   for (const kind of byOutcome('moves'))
-    for (const [name, start] of Object.entries(LAST))
+    for (const [name, start] of Object.entries(LAST)) {
+      if (structuralOutcome(kind, name as StructuralOpName, 'past').kind !== 'moves') continue;
       test(`${kind.id}: ${name} at the last index changes nothing`, () => {
         const store = storeOfKind(kind);
         const before = store.package;
@@ -661,6 +667,7 @@ describe('structural ops at the last row and the last column', () => {
           1, 0,
         ]);
       });
+    }
 
   // An empty merged range that ends at the last row or column: an insert before it would move it
   // past the grid, so it refuses; a delete of the last index shrinks it.

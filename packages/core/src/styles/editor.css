@@ -1111,6 +1111,50 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* The close button of a notice stays at its end, beside the first line of a text that wraps. */
+.xlsx-notice:has(> .xlsx-notice-close) {
+  display: flex;
+  align-items: flex-start;
+  padding-inline-end: 6px;
+}
+.xlsx-notice:has(> .xlsx-notice-close) > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.xlsx-notice-close {
+  display: inline-flex;
+  flex: none;
+  /* The button is taller than a line of text: it takes part of the padding of the notice. */
+  margin-block: -3px;
+  margin-inline: auto 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--doc-radius-pill, 999px);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.xlsx-notice[data-short] .xlsx-notice-close {
+  margin-block: 1px;
+}
+.xlsx-notice-close:hover {
+  background: var(--doc-bg-hover);
+  color: var(--doc-text);
+}
+.xlsx-notice-close:focus-visible {
+  outline: 2px solid var(--doc-focus-ring);
+  outline-offset: -1px;
+}
+.xlsx-notice-close svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
 /* Each shown notice after another shown notice, also with an empty notice between them. */
 .xlsx-notice:not(:empty) ~ .xlsx-notice:not(:empty) {
   flex: 0 0 auto;

@@ -257,6 +257,22 @@ describe('the corpus task of validate:xsd', () => {
     expect(corpusProblem(result)).toBeUndefined();
   });
 
+  test('records a structural session that the records of a filter refuse', () => {
+    // The session inserts two rows below the header, and a filter takes one record at a time.
+    const filtered = buildXlsx({
+      sheets: [
+        {
+          name: 'First',
+          rows: row(1, [c('A1', 'Name')]) + row(2, [c('A2', 'P-1')]) + row(3, [c('A3', 'P-2')]),
+          beforeMerges: '<autoFilter ref="A1:A3"/>',
+        },
+      ],
+    });
+    const result = validateCorpusWorkbook(filtered);
+    expect(result).toMatchObject({ open: 'ok', edited: 0, structure: 'filter-row-count' });
+    expect(corpusProblem(result)).toBeUndefined();
+  });
+
   test('records a refused open as a code', () => {
     expect(validateCorpusWorkbook(new TextEncoder().encode('not a zip'))).toEqual({
       open: 'refused',
@@ -278,6 +294,7 @@ describe('the verdict of validate:xsd:corpus', () => {
   test('passes a workbook with no new message, also when its structure is blocked', () => {
     expect(corpusProblem(pass)).toBeUndefined();
     expect(corpusProblem({ ...pass, structure: 'structure-blocked' })).toBeUndefined();
+    expect(corpusProblem({ ...pass, structure: 'filter-row-count' })).toBeUndefined();
   });
 
   test('fails every result that is not a pass', () => {

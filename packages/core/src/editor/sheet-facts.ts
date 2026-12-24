@@ -211,7 +211,7 @@ function nominalColumns(root: Element): NominalColumns {
  * The columns of the grid that no record hides, as ascending runs. They come from the column axis,
  * once for each `x:cols` element, however many ranges and merged ranges a command tests.
  */
-export function shownColumns({ root }: SheetIndex): readonly LineRun[] {
+export function shownColumns({ root }: Pick<SheetIndex, 'root'>): readonly LineRun[] {
   const columns = nominalColumns(root);
   return (columns.shown ??= visibleRuns(columns.axis));
 }

@@ -21,7 +21,7 @@ import { saveXlsx } from '../../store/package-write/save.ts';
 import { WorkbookDocumentStore } from '../../store/store/document-store.ts';
 import { sheetIndex } from '../../store/workbook/sheet-index.ts';
 import { sheetByName, workbookIndex } from '../../store/workbook/workbook-index.ts';
-import { attr, child } from '../../store/package/query.ts';
+import { attr, child, children, textOf } from '../../store/package/query.ts';
 import { sheetTables, type TableInfo, type TableRange } from '../../store/workbook/table-index.ts';
 import { tableWorkTestRecorder } from '../../store/workbook/table-work.ts';
 import {
@@ -219,8 +219,32 @@ describe('unknown extensions and the table parts survive open, edit, save and re
     const r = store.transact([{ op: 'insertRows', sheet: 'Items', start: 2, count: 1 }]);
     expect(r.ok ? null : r.rejection.code).toBe('structure-blocked');
     expect(store.package).toBe(before);
-    const log = store.transact([{ op: 'deleteRows', sheet: 'Log', start: 2, count: 1 }]);
-    expect(log.ok ? null : log.rejection.code).toBe('structure-blocked');
+  });
+
+  test('a filter on a separate worksheet permits deletion of a visible record only', () => {
+    const bytes = fixtureBytes();
+    const store = new WorkbookDocumentStore(open(bytes));
+    const before = store.package;
+    const hidden = store.transact([{ op: 'deleteRows', sheet: 'Log', start: 4, count: 1 }]);
+    expect(hidden.ok ? null : hidden.rejection.code).toBe('filter-hidden-record');
+    expect(store.package).toBe(before);
+
+    const visible = store.transact([{ op: 'deleteRows', sheet: 'Log', start: 2, count: 1 }]);
+    expect(visible.ok).toBe(true);
+    const saved = saveXlsx(store.package);
+    const pkg = open(saved);
+    const log = xmlPartOf(pkg, sheetByName(workbookIndex(pkg)!, 'Log')!.partName)!;
+    const rows = sheetIndex(log).rows;
+    expect(attr(child(log.root, 'x:autoFilter'), 'ref')).toBe('A1:B3');
+    expect(children(rows.get(1), 'x:c').map(textOf)).toEqual(['Tue', '6']);
+    expect(children(rows.get(2), 'x:c').map(textOf)).toEqual(['Wed', '2']);
+    expect(attr(rows.get(2), 'hidden')).toBe('1');
+    expect(rows.get(3)).toBeUndefined();
+    const original = unzipSync(bytes);
+    const updated = unzipSync(saved);
+    expect(strFromU8(updated['xl/workbook.xml']!)).toContain('Log!$A$1:$B$3');
+    for (const part of ['xl/tables/table1.xml', 'xl/tables/table2.xml'])
+      expect(updated[part]).toEqual(original[part]!);
   });
 });
 

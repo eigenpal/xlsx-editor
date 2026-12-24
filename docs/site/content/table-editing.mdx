@@ -352,6 +352,378 @@ In both cases, call `clearTableFilter` without `column` first. Criteria from the
 
 A hidden row can join or leave the table. It stays hidden, and clearing the filter does not show it. Only `showTableRows` shows a hidden row of the table. An added record stays visible until you send `reapplyTableFilter`. An added record on a hidden row stays hidden. To find hidden rows, call `tableRowVisibility`.
 
+## Add or delete a row in a filtered list
+
+A worksheet can hold a filter (`x:autoFilter`) without a table. Use `insertRows` and `deleteRows` to change its records one at a time. The `start` argument is the worksheet row number. The following example adds an empty record above row 4 of the worksheet `Bank`, whose filter covers A1:D5:
+
+```ts
+const inserted = store.transact([{ op: 'insertRows', sheet: 'Bank', start: 4, count: 1 }]);
+if (!inserted.ok) throw new Error(inserted.rejection.code);
+```
+
+The filter range becomes A1:D6. Formulas, defined names and the hidden flags of the other rows move with their rows. The new cells take their cell formats from the record above. The first record takes them from the record below. The store doesn't copy values, formulas or the row height.
+
+A row directly below the last record stays outside the filter range. A new payment there is in no filter result, and in no total or link that ends at the last record. To add a record to the filter and to its totals, insert the row above the last record. To keep the newest payment last, move the values of the last record into the new row, then enter the new payment in the last record. If the payment is already in the row below the list, clear it there after you enter it in the list. The store refuses a row below the last record when a total lower on the same worksheet covers records and ends directly above the new row. It also refuses a row in a running balance that continues below the filter range. Such a rejection has `belowFilter: true`. Other rows above or below the range follow the usual rules, and you can change several at once.
+
+The editor shows a notice for a row directly below the last record. The notice gives the row and the range of the filter, and says how to put the record and its balance in the list. If the record is already in the list, clear it below the list and don't enter it again.
+
+The notice names the row command only when the list can take a new record. Otherwise it changes the step:
+
+| Worksheet or session | What the notice says |
+| --- | --- |
+| The last record is in a hidden row. | Insert the row above the last record that the grid shows. The hidden row stays hidden and moves down. |
+| Merged cells join the last record to the record above it. | Select the header of the nearest row that takes a new row above it, and insert a row there. The notice gives the row number. If merged cells join every record that the grid shows to the header row, it says to keep the payment below the list. |
+| The worksheet has conditional formatting, data validation, a saved sort range or other content that the editor can't move. The sort range can be in the filter or beside it. | The reason, and to keep the payment below the list. Change each total or link that needs the payment to include its row. |
+| The worksheet is protected, also when it allows row insertions. | The same step. You can't change a total in a locked cell. |
+| The worksheet hides each row that has no height of its own. | The same step. |
+| The editor is connected to a session, which takes no row commands. | The same step. |
+| The editor is in view mode. | Only that the row is outside the filter, and that totals and links leave it out. |
+
+A payment that stays below the list stays out of the filter results. If the filter hides every record, there is no row to select, so keep the payment below the list too.
+
+When the store refuses a row below the list, the message follows the same rules for hidden rows, merged cells, protected worksheets and unused rows. It gives a row that takes the record, or the reason why the list takes none.
+
+If the list has no row for the record, or the filter hides every record, the message says how to keep the record below the list. For example, a filter covers A1:D5, all its records are hidden, and C6 holds `=SUM(C2:C5)`:
+
+1. Note the formula in C6, then clear the cell.
+2. Insert a row above row 6, and enter the record in it.
+3. Enter the formula again in C7 with the new row, `=SUM(C2:C6)`.
+
+The record stays outside the filter, and the notice for row 6 then shows. The editor doesn't search the hidden rows. So when the last record is hidden, the message gives both the row in the list and these steps. On a worksheet that hides its unused rows, the file would hide the new row too, so the message asks you to show those rows in another application first.
+
+The notice comes in these cases:
+
+- You insert the row.
+- You type or paste a number into an empty row there.
+- You type or paste an amount after other data in the row, such as a date and a name. The amount is a number or a formula such as `=250+250`, in a column whose records hold numbers or formulas.
+- You type or paste such an amount below entries that the workbook already holds, and the first of them is directly below the list. The notice names all these rows.
+- You complete a row that has entries directly below it. For example, rows 6 and 8 hold payments, and row 7 holds only a date and a name. When you enter the amount in row 7, the notice names rows 6 to 8. If a notice already names row 6 and you delete row 7 instead, it also names the payment that moves up.
+
+Each row between the list and the new amount must hold an amount and no total of the list. An empty row, a heading, a note, a total or a subtotal ends the entries, and an amount further down gives no notice. The editor reads up to 1,000 rows between the list and the new amount, and gives no notice past them. The same rules end the entries below the new amount. After 1,000 entries there, the editor stops reading, and the notice says to look below its last row for more entries.
+
+These entries give no notice: text, a cell outside the filter columns, and a new amount that replaces an amount. A total or a balance of the list, such as `=SUM(C2:C5)`, gives none either. Neither does an amount in the row of such a total. The editor reads the text of a formula and never evaluates it.
+
+A total of the new rows isn't a payment, so don't enter it in the list. For example, rows 6 to 8 hold payments, and C9 holds `=SUM(C6:C8)`. The notice names rows 6 to 8 only, and it doesn't matter which cell you fill last. The editor doesn't read the label of the row. It handles each formula by its text:
+
+| Formula in C9 | Notice |
+| --- | --- |
+| It only adds other rows, such as `=SUM(C6:C8)` or `=C6+C7+C8`. | Ends above row 9. |
+| It links to such a total or to a balance, such as `=Report!B2`, where `Report!B2` holds `=SUM(Bank!C$1:C$5)`. | Ends above row 9. |
+| It can be a total, but its text doesn't show it. Examples are `=SUM(C6:C8)*0.1`, `=C8` and a formula with `INDIRECT`. | Names row 9, and asks you to check whether it is a total. |
+| It calculates another amount, such as `=C6*0.2` or a link to a typed number. | Names row 9 as a payment. |
+
+A formula in the row of a payment can also add the rows above it, such as the opening balance `=D7+C7` beside an amount in C8. That row stays a payment. The editor follows at most 4,000 cells for one change, and asks you to check a formula that needs more. It follows a link when you enter a value in the new rows, not when you later change the linked cell.
+
+The editor can't tell a typed number from a payment. If you type a budget or a total as a number directly below the payments, the notice names that row too. Leave an empty row above such a number, or don't move it to the list.
+
+The notice shows on the worksheet of the filter while the row holds data. The close button ends it. Undo ends it when it removes the amount or the inserted row. If the amount joined more rows to an earlier notice, undo brings back the earlier rows. An inserted row with no data at or below it adds no undo step, so close that notice instead. After you close a notice, more amounts in the same row don't bring it back. The first amount in an empty row that the notice named does, and so does a new amount in the next row. So does an amount or a deleted row that joins more entries to the named rows. The notice then names all these rows. Each list has its own notice, and closing one keeps the others. The editor never extends a formula or a filter to these rows. A saved workbook doesn't keep the notice. After you open the workbook again, the next amount there gives it. The store itself accepts the row and returns no such notice, so code that calls the store must compare the row number with the filter range.
+
+### Keep balances and totals complete
+
+When you insert a record, the store looks for formulas and defined names whose cell references would leave it out, on each worksheet. It refuses the insertion when it finds one. For example, the running balance `D4=D3+C4` refuses a record between rows 3 and 4. The store follows a balance through other columns, also when an empty column separates them from the list. For example, the net amount `F2=C2-D2` and the opening balance `G3=G2+F2`, both filled down, refuse a record. A balance of these net amounts lower on the worksheet or on another worksheet, such as `B3=B2+Bank!F3`, refuses it too. A total in row 5, `C5=SUM(C2:C4)`, refuses a record directly above it. The total of a list with one record, `SUM(C2:C2)`, refuses a record above that one.
+
+A range from the header row to the last record accepts a record at any position in the list. For a running balance, enter `=SUM(C$1:C2)` in D2 and fill it down. When you write a total of the whole list, use `SUM(C$1:C5)` in a cell outside that range. Don't use the header row for the total of one group, because the range would include the groups above it. A print area that starts at the first record refuses a record above it, so start the print area at the header row.
+
+A balance can also subtract other records from a total. With the newest record first, `=SUM(C$1:C$5)-SUM(C$1:C1)` in D2, filled down, subtracts the newer records. A new record between rows 3 and 4 would go into the total of row 4 but not into its subtracted range, so that older balance would include the newer amount. The store refuses each new record in this layout with `filter-range-end`. With the oldest record first, `=SUM(C$1:C$5)-SUM(C3:C$6)` in D2 has the same problem and gives `filter-range-start` for a record below the first one. The total can be in another cell, such as `=J$1-SUM(C$1:C1)`.
+
+The rows of the list show which record a balance is for. On another worksheet, or below the list, nothing shows it. For example, `=SUM(Bank!C$2:C3)` can be the closing balance of row 3 or the opening balance of row 4, and an opening balance needs a new record at row 4. A closing balance can need it too: a late payment of October belongs in the balance at the end of October. The store refuses the record in both cases, so no balance becomes wrong without a notice.
+
+#### Totals in several cells
+
+A total can add other sums of the records. For example, `H2=F2`, `H3=F3+F4+F5` and `H4=H2+H3`, where column F holds the net amount of each record. A new first record would be in no part of `H4`, so the store refuses it with `filter-record-chain` and names `H4`. It names a part instead when the new row is next to two amounts of that part, such as `H3` for a new row 4. The parts and the total can be in these places:
+
+| Place of the total | What the store checks |
+| --- | --- |
+| In the rows of the records | The parts can be in any cells of these rows, in one column or in several. |
+| Below the list on the same worksheet | The same. The parts can also be below the list, and they don't need to touch. |
+| On another worksheet | The parts can be in the rows of the records, but not below the list. Parts on the other worksheet count only when they are next to each other, such as `A1` and `A2`. The refusal can then name a part. |
+| In a defined name | The parts can be in the rows of the records, but not below the list. |
+
+A link such as `Report!B2=Bank!H2+Bank!H3` counts as the total of both parts. The total can also be a range over the parts, such as `SUM(H2:H3)`. At an end of that range, the code can be `filter-range-start` or `filter-range-end`.
+
+The store counts such a formula as a total when it takes more than half of the records with data, and when none of its ranges takes the new record. When the parts take half of the records or fewer, the store accepts a new record beside that group. A balance, a rate, a fee or a comparison that the records repeat in their own rows isn't a total.
+
+When the named formula adds each record of the list one time, the editor's message also gives one range from the header row. For `H3=F2+SUM(F3:F5)`, it gives `=SUM(F$1:F5)`, and for `H3=F2*2+SUM(F3:F5)*2`, it gives `=SUM(F$1:F5)*2`. The result stays the same, and the total takes each new record. Enter that formula in the named cell, insert the row again, and fill in the amount of the new row in the same column. The message doesn't give the range when the header cell holds a number or a formula, when the total leaves out a record, or when its parts have different factors.
+
+In the first empty row of a filter, the store refuses a record that these totals would leave out. Directly below the filter, it refuses the row only for a total that is lower on the worksheet.
+
+#### Records with a missing amount
+
+A record can wait for its amount. For example, F3 to F5 hold `=C3-D3` to `=C5-D5`, F2 is still empty, and `H3=F2+SUM(F3:F5)` adds the four cells. A new record above row 2 would move the empty cell down, and the total would leave out the new amount. The store refuses the record with `filter-record-chain` and names `H3`. The same applies to an empty cell inside the list or in its last row, to a cell with a typed value, to a total in several cells, to copies of the amounts, and to a running balance over the cell.
+
+Column F is outside the columns of the list, so the store needs evidence that the cell stands for an amount:
+
+| Cell beside the list that a total names | Counts as an amount when |
+| --- | --- |
+| Empty or typed, and two or more records repeat a formula of the column that reads only their own record | The total also takes an amount of the column |
+| Empty, without such a repeat, when each formula of the column reads only its own record | The total also takes an amount of the column, and it takes more than half of the records with data |
+| Typed, without such a repeat | Never. The value can be a fee in a summary, such as `H2=5` next to `H4=F4`. |
+
+The store doesn't use how many cells of the column are filled. A column of totals, balances or comparisons isn't a column of amounts. A total that doesn't name the cell, such as `SUM(F3:F5)` with an empty F2, accepts a record above row 2 and leaves it out. Use a range from the header row, such as `SUM(F$1:F5)`, and the total accepts each new record.
+
+If a summary beside the list has the same form as a column of amounts, the store can refuse a record that the summary doesn't need. For example, H3 and H4 link to `F3` and `F4`, H2 holds a fee, and another cell adds H2 to H4. Move the summary out of the rows of the list, or clear the named cell, insert the row, and enter the formula again.
+
+#### Lists with one or two records
+
+A short list gives the store less to compare, so a `$` before the row number matters. Without it, a formula that reads one record looks like a formula for that record:
+
+| Formula beside the list | List | New record |
+| --- | --- | --- |
+| `=$F$2*2` or `=F$2*2` | One record, and F2 holds a formula such as `=C2-B2` | Refused above and directly below the record |
+| `=$F$2*2+$F$3*2`, also while row 3 is empty | One or two records | Refused above, between and directly below them |
+| `=SUM(C2:C2)` | One record | Refused above the record |
+| `=F2*2`, `=C2*2` or `=$C$2*2` | One record | Accepted. The formula keeps reading the older record. |
+| `=Bank!$F$2*2` on another worksheet | One record | Accepted, with the same result |
+
+A row directly below the last row of the filter range is outside the filter, so these formulas in the rows of the records don't refuse it. For a total of a list that can grow, use a range from the header row, such as `=SUM(C$1:C2)`.
+
+#### Balances outside the list
+
+The store refuses a new record next to a range of a repeated balance outside the list. A repeated balance has one `$` in the rows of its range, or the next cell has the same range with one record more or less. It can run down a column or along a row. The rule covers opening and closing balances, a total without some records, and a share such as `=SUM(Bank!C$1:C2)/SUM(Bank!C$1:C$5)`. The store doesn't use a header, a date, a name, an empty cell or the end of the column to guess the meaning. For example, a balance labeled with the date of the last payment can also need a late payment of that date.
+
+These records don't need a decision, so the store accepts them:
+
+- A new first record, when each range starts at the header row, such as `=SUM(Bank!C$1:C2)`. Each closing balance then includes it.
+- A record inside the rows that one balance adds. For example, `Report!A2` ends at row 2 and `Report!A3` ends at row 4. A record above row 4 goes into `A3`.
+
+The two meanings need different formulas after the insertion of a new row 4:
+
+| The cell holds | Does the new payment belong in it? | Enter after the insertion |
+| --- | --- | --- |
+| `=SUM(Bank!C$1:C3)` | No. For example, it's the balance right after the payment in row 3. | The same range, `=SUM(Bank!C$1:C3)` |
+| `=SUM(Bank!C$1:C3)` | Yes. For example, it's the opening balance of the record that was in row 4, or a month-end balance and the payment is a late one of that month. | One more row, `=SUM(Bank!C$1:C4)` |
+| `=Bank!D3` | No. | The same link, `=Bank!D3` |
+| `=Bank!D3` | Yes. | A link to the balance of the new row, `=Bank!D4`. Fill the formula into D4 first. |
+| `=SUM(Bank!C$1:C$5)-SUM(Bank!C$1:C3)` | No. The newest record is first, and the payment is newer than this balance. | One more subtracted row, `=SUM(Bank!C$1:C$6)-SUM(Bank!C$1:C4)` |
+| `=SUM(Bank!C$1:C$5)-SUM(Bank!C$1:C3)` | Yes. | The same subtracted range, `=SUM(Bank!C$1:C$6)-SUM(Bank!C$1:C3)` |
+
+A label such as "closing balance" doesn't answer the question. Compare the date of the payment with the period of the balance.
+
+When the store refuses the record, follow these steps. In the editor, the status strip keeps the next step on each worksheet, until the row is in and no cleared cell is empty. When one reference decides between the two meanings, the last step gives one formula that counts the new amount and one that leaves it out, with the row numbers after the insertion. When the cells need different formulas, it gives the formulas of each cell. A cell that adds other cleared cells comes after them. The editor doesn't choose, and it doesn't change a link. You can also close the steps. Finish them before you insert or delete another record. While a cleared cell is empty, the editor refuses that edit with `filter-formula-missing`, because it has no formula to check for the next payment. The refusal shows closed steps again. If you no longer need the formula, enter a text in its cell. If you cut the formula and paste it in another cell, the steps continue with that cell. If you delete its worksheet, nothing is missing. If you undo or redo an edit from before the refusal, the steps stay. If you undo the clear and no other cleared cell is empty, the steps end, and redo brings them back.
+
+The steps are temporary, and the notice says so while a cleared cell is empty. A saved workbook keeps the cleared cells empty, but it doesn't keep the steps or the formulas that you cleared. After you open it again, the empty cells no longer refuse a row, and the editor doesn't ask for the missing formulas. The next calculation counts an empty cell as 0. For example, if you clear the closing balance `B3` and save, the opening balance `A4=B3` becomes 0. Finish all the steps before you save and close the workbook. If you must stop earlier, undo the clear first, or keep a note of each cleared cell with its formula and the cells that link to it.
+
+1. Note the formula in the cell that the refusal names, then clear the cell.
+2. Insert the row. If the store names another cell, repeat the first step for that cell. A closing balance and the next opening balance have the same range, so the store names both, one after the other.
+3. Enter the new payment and its balance in the new row. Do this before you link to that balance, for example before you enter `=Bank!D2` again for the latest balance.
+4. Before you enter the formula of a named cell again, check the cells that link to it. For example, the opening balance `A4=B3` links to the closing balance above it. If `B3` must stay without the new payment but `A4` needs it, replace the link in `A4` with `=SUM(Bank!C$1:C4)`. `B3` then keeps the earlier balance. If both need the payment, keep the link.
+5. Enter each formula again, with the new row numbers. Don't enter the text that you noted, because it can leave out a payment and show no error. In the editor, enter the formula that the notice gives. Without the notice, decide for each cell whether the new payment belongs in it, and use the preceding table. Then add 1 to each other row number of the list that is equal to or greater than the new row.
+6. If one total adds several of these cells, count the new payment in exactly one of them.
+
+A total that adds its amounts in parts also gets one formula for each answer. For `F2+SUM(F3:F5)` and a new row 2, the notice gives `=F2+F3+SUM(F4:F6)` to count the payment and `=F3+SUM(F4:F6)` to leave it out. The parts can be cells and ranges of one column, each with the same factor, such as `F2*2+SUM(F3:F5)*2`.
+
+For another formula, such as one with two factors or a subtraction, the editor can't tell whether the new payment belongs in it. The notice then gives the old formula with its new row numbers, and says when that formula doesn't name the new row. If you enter a formula that doesn't take the new row, the notice stays and asks you to check the result. It ends when the formula takes the row, when you replace the formula with a value, or when you close the notice.
+
+For example, `D3=SUM(C2:C3)` and `D5=SUM(C4:C5)` hold the payments of two days, `Report!B2=SUM(Bank!D2:D5)` adds them, and a new payment goes into row 4. The store names D3 and D5. After the insertion, the total of the second day is in D6. For a payment of the first day, enter `=SUM(C2:C4)` in D3 and `=SUM(C5:C6)` in D6. For a payment of the second day, enter `=SUM(C2:C3)` in D3 and `=SUM(C4:C6)` in D6. The noted text `=SUM(C4:C5)` in D6 would leave out a payment.
+
+#### A report that adds the total of each day
+
+A report such as `Report!B2=SUM(Bank!D2:D5)` adds the day totals in column D, not the amounts in column C. A payment of a new day has no total in column D yet. So the range of the report can take the new row while the payment is still missing. The editor follows the formulas from the report to the new amount, and the notice gives one step at a time:
+
+1. Fill in the date and the amount of the new row.
+2. If the payment belongs to a listed day, count it in the total of that day. If it doesn't, enter the total of the new day. For example, for a new row 2 and `D4=SUMIF(A:A,A4,C:C)`, the notice gives `=SUMIF(A:A,A2,C:C)` for D2.
+3. Enter the formula of the report, such as `=SUM(Bank!D2:D6)`. The notice says that a formula counts the payment only when the payment is in the result one time.
+
+The notice comes back when the report doesn't count the payment, or counts it more than once. It names the cells and gives the formula to enter. This also applies after a row that nothing refused, for example with `Report!B2=Bank!D3+Bank!D5`. The editor watches the last eight new rows of one list, until their totals are right and you change another cell. It stops when you close the notice or the workbook.
+
+The editor can follow sums, single cells, and `SUMIF` or `SUMIFS` with the value of the row itself as the condition. If a day total uses another function, such as `SUMPRODUCT` or `SUBTOTAL`, a name or `INDIRECT`, the editor refuses the row before you clear a cell. Ask the person who maintains the workbook to add the row.
+
+If you insert the row at another place than the refused one, a noted range can already hold it. For example, `Report!B1=SUM(Bank!C2:C5)` refuses a row above row 2. If you clear it and insert above row 4, the notice gives `=SUM(Bank!C2:C6)`.
+
+You can't follow these steps when you can't change the formula in the editor. The message and the notice then give the reason instead of the steps:
+
+| What refuses the record | What to do first, in another application |
+| --- | --- |
+| A locked cell on a protected worksheet | Remove the sheet protection. |
+| A cell in a hidden row or column | Show the row or the column. |
+| A cell on a hidden worksheet | Show the worksheet. |
+| A defined name | Change the defined name. |
+| A cell that the editor can't clear, such as an array formula | Change the formula. |
+| A hidden column in which the new row needs a value, such as the balance `Bank!D4` for the link `=Bank!D3` | Show the column. |
+| A total of some records that the editor can't follow, such as `SUBTOTAL(9,C2:C3)`, when another formula adds it | Add the row and check each total. |
+
+Merged cells can also stop the steps. When they cover the cell with the formula, a clear would empty the whole merged range. When they would cover the cell of the new row that needs a value, you can't enter it. The message names the case. Unmerge the cells in the editor, then insert the row.
+
+The store names one cell at a time, so you can find such a cell after you cleared another one. The notice then names the cells that you cleared, because the row can't go in yet. Undo the clear, or enter each formula again. A refused deletion gives the same reasons when you can't change the formula that refers to the record.
+
+The editor checks only the cell that the refusal names. It doesn't check the cells that link to it. If a linked cell is locked, you can't replace its link either.
+
+In code, send these operations in one `transact` call. For example, `Report!B3` and `Report!A4` both hold `=SUM(Bank!C$1:C3)`, as a closing balance of row 3 without the new payment and an opening balance of row 4 with it:
+
+```ts
+const formula = (ref: string, text: string) =>
+  ({ op: 'setCellValue', sheet: 'Report', ref, value: { type: 'formula', text } }) as const;
+const inserted = store.transact([
+  { op: 'clearValues', sheet: 'Report', ref: 'B3' },
+  { op: 'clearValues', sheet: 'Report', ref: 'A4' },
+  { op: 'insertRows', sheet: 'Bank', start: 4, count: 1 },
+  formula('B3', 'SUM(Bank!C$1:C3)'),
+  formula('A4', 'SUM(Bank!C$1:C4)'),
+]);
+```
+
+The code is `filter-range-start` or `filter-range-end`. In a rejection, `about.kind` is `unclear-balance` when a neighbor cell or a total in the formula shows a repeated balance, and for one link to a balance. It is `cell` otherwise. The steps are the same for both. To avoid them, keep a closing balance such as `=SUM(C$1:C2)` in the rows of the list, where the store accepts each new record. Compare the last balance with the total of the list after you add records.
+
+The store also refuses links to a balance of the list that is directly above the new row, with `filter-record-chain`. For example, a statement for one payment has the opening balance `Report!B2=Bank!D3`, the payment `Report!B3=Bank!C4` and the closing balance `Report!B4=B2+B3`. With `D3=SUM(C$1:C3)`, a new row 4 would leave the link at the balance without the new payment. The same link can be the closing balance of row 3, so the store refuses the record for one link too. This applies to a link in a larger formula, in a defined name, and beside or below the list. With the newest record first, it applies to the balance directly below the new row. These links stay allowed:
+
+- A link to a balance that includes the new record, such as `=Bank!D5` for a new row 4. It moves with its record.
+- A link to an older balance, such as `=Bank!D2` for a new row 4.
+- Each link to a balance with a range from the header row, for a new first record.
+
+In the rows of the records, a formula that reads the balance in its own row belongs to that record, so the store accepts it.
+
+#### A changed date in a day total
+
+A payment can also leave its day total later, without a new row. For example, `D4=SUMIF(A:A,A4,C:C)` counts the payment in row 2 because both rows have the same day. If you change `A2` to a day with no total, the report loses the payment and shows no error. The editor compares the totals before and after the change. The notice names the report and gives the formula to enter, such as `=SUMIF(A:A,A2,C:C)` in D2. This also works in a workbook that you saved and opened again. The editor never changes a formula for you.
+
+The notice also covers these changes:
+
+- A payment with its own day total moves to a day that already has one. The report then counts it twice, and the notice says which cell to clear.
+- The date in the row of a day total changes. The other payments of the old day lose their total, so the notice names them.
+- A date is cleared. The notice asks for a date.
+
+The notice ends when the totals are right again, for example when you correct the date, use undo or delete the row. It has these limits:
+
+- It needs a total that counted the payment one time before the change. If a payment was already missing when you opened the workbook, a change of its date gives no notice.
+- It applies to `SUMIF` and `SUMIFS` with a value of the row itself as the condition, when a report adds those totals. A formula that already left the payment out, such as a control total of one day, isn't named.
+- The editor cannot match a record by a number or shared string index that the grid cannot read.
+- If the date changes from a number to a text, or from a text to a number, the editor can't compare the two and gives no notice. The same applies to a formula in place of the date.
+- One change checks the first 32 records with a new date. The editor watches at most eight records, in one list.
+- You can still save while the notice shows. The saved workbook doesn't keep the notice.
+
+### Balances at the first and the last record
+
+At the first record, the store also refuses a filled balance whose total includes the new record while the list of newer records starts below it. Examples are `=SUM(C$1:C$5)-SUM(C$2:C2)` in D3, and `=SUM(C$1:C$5)-C2` in D3 with `=SUM(C$1:C$5)-C2-C3` in D4.
+
+To continue, do one of these:
+
+- Use a range that includes the row of its own record: `=SUM(C2:C$5)` with the newest record first, or `=SUM(C$1:C2)` with the oldest record first. In the rows of the records, the form `=SUM(C$1:C$5)-SUM(C$1:C2)+C2` also accepts new records. On another worksheet or below the list, it reads single records, so the store refuses it with `filter-record-chain`.
+- Keep the layout. Note the text of the formula that the refusal names, clear that cell, insert the row, then enter the formula again so that its subtracted range includes the new row. Don't copy the cell and paste it one row lower, because the subtracted range would move and the total wouldn't.
+
+A refusal at the first record or below the last one can apply to each cell of the column. Then change the whole column to a range that includes its own row before you insert the row. In code, send these operations in one `transact` call. If the store refuses one of them, it writes nothing, and one undo step restores every formula.
+
+You can add several records at one row before you fill in their balances. The store accepts the next record when these conditions are true:
+
+- The balance is in the rows of the records, and only one end of its range has a `$` before the row number, such as `SUM(C$1:C3)` in row 3.
+- The next cell with data in the balance column continues the same balance.
+- More than half of the records with data hold the balance.
+
+Otherwise, fill the balance into the new row first. Totals of separate groups, such as `F3=SUM(C2:C3)` and `F5=SUM(C2:C5)`, still refuse a record between them.
+
+These formulas also accept a new record:
+
+- A running balance with the newest record first, such as `=SUM(C2:C$5)` in D2, filled down. A new first record leaves the older balances unchanged. Fill the formula into the new row. A link to the latest balance refuses a new first record, as the next section describes.
+- A fixed value, such as the rate in `=C3*$H$2`. Use `$` before the row number of a rate that shares a row with the records. A cell with `$` that is added to other cells of its column counts as a part of a total. An amount with `$` in the row of the balance that the formula continues, such as `=H2-$C$2` in H3, isn't a fixed value. Neither is an amount that a balance on another worksheet adds in each step, such as `=A2+Bank!$E$3` in A3.
+- A summary next to the list, in the same rows as the records. For example, `H2=SUM(C$1:C$5)`, `H3=SUM(D$1:D$5)` and `H4=H2-H3`, or a link to the closing balance such as `H2=E5`. The totals and the link then include the new record. For a total without one group, use `$` before both row numbers, such as `H4=SUM(C$1:C$5)-SUM(C$1:C$3)`. With only one `$`, a range that ends directly above its own row counts as a balance.
+- A comparison with the record above, such as the meter usage `=C3-C2`, when you insert at the first record. At other positions, the formula would skip the new record, so the store refuses the insertion. The same applies to a column of opening balances that reads the closing balance of the record above.
+
+### Show the notices in your own chrome
+
+Two fields of the editor snapshot hold the notices for new rows:
+
+- `insertSteps` holds the steps after a refused insertion that names a cell. Its `step` is `change` while the named cell still holds the formula, `insert` when the row can go in, and `fill` while a cleared cell is still empty or holds the old formula with wrong row numbers. It is `check` when no cell waits, but a total counts the amount of a new row never or more than once. If `changed` is true, a changed key made a total miss a row or count it twice. With `check` and no `totals`, ask the user to check the formulas in `cells`: the editor had no certain formula for them, and the entered ones don't show that they count the row. The `sheet` and `row` fields give the place of the record, and `cells` gives the cells of the step. For `fill`, `formulas` gives two formulas when all the cells take the same ones, with the row numbers after the insertion. The result of `opening` counts the amount of the new row, and the result of `closing` leaves it out. The names don't say which one a balance needs, so ask the user. Its `balance` names the cell that `opening` links to, while that cell is empty. When the cells need different formulas, `formulas` is absent and `cellFormulas` lists them by `cell`. With `opening` and `closing`, ask the user. With `group`, the cell holds the total of some records, such as one day, so ask whether the new row belongs to them. With `conditional`, the formula counts the new row only if the row meets its condition. With `opening` alone, the ranges of the old formula already hold the new row. With `closing` alone, another total already counts it. With `moved` alone, the text is the old formula with its new row numbers, so ask the user to check it. A cell that isn't in the list gives no certain text. Don't show the old formula for it. `later` lists the cleared cells for the next steps, and `old` lists the cells that hold the old formula. `refusal` is absent for `check`. When `refusal.unchangeable` is present, the user can't do the `change` step, so give the reason. `restore` then lists the cells that were cleared for the row and need their formulas again. While a cleared cell is empty, a second new record and a deletion of a record are refused with `filter-formula-missing`, also after the user closes the notice. `insertSteps` is `null` in view mode.
+
+  Its `totals` is present when the cells add a column of other totals. `own` names the cell of the new row in that column, and `state` says how often the column counts the row:
+  - `input`: the cells in `totals.cells` are empty, so the editor can't tell yet. With `changed`, they can be in the row of a day total.
+  - `missing`: nothing counts the row. Enter `totals.formula` in `own`. Without that formula, use `opening` in `cellFormulas`.
+  - `once`: the total in `totals.cells` counts the row, so the formula of the step is safe to enter.
+  - `twice`: the totals in `totals.cells` count the row more than once. Each `closing` in `cellFormulas` leaves it out of one total.
+  - `unclear`: the editor can't tell. Don't say that a formula counts the row.
+
+- `rowsBelowFilter` holds the `first` and `last` row below the filter on the shown worksheet, with the `range` of the filter. Its `more` is `true` when the editor stopped reading at `last`, so the rows below it can hold more entries. Its `unclear` lists the rows whose formula can be a total of other rows. Ask the user to check them before they enter them in the list. At most one of these fields says how the list takes a record. With none of them, ask for a row above the last record:
+  - `refusal` is present when the list takes no new record at any row that the user can select, so don't ask for one. The code is `view-mode` in view mode, `not-editable` in a connected editor, and `filter-protected` on a protected worksheet. Otherwise it gives the content that refuses the row.
+  - `lastHidden` is `true` when the grid doesn't show the last record, so ask for a row above another record.
+  - `insertAbove` is the number of the row to insert above when merged cells stop a row closer to the end.
+
+A refusal with `belowFilter: true` has the same fields in `record`. Its `record` is absent when the record goes above the last one.
+
+A refusal that names a formula or a defined name has `unchangeable` when the user can't change it in the editor. The value is `locked`, `hidden-cell`, `merged-cell`, `hidden-sheet`, `defined-name`, `formula`, `hidden-target`, `merged-target` or `unclear-total`. For `hidden-target` and `merged-target`, `causeCell` names the cell of the new row that needs a value. For `unclear-total`, it names the total that the editor can't follow. The store returns no `unchangeable`.
+
+A refusal with `filter-record-chain` has `headerTotal` when one range from the header row gives the same result. Its `formula` goes in the cell that `about` names, and its `cell` is the cell of the new row that then needs an amount. The store returns no `headerTotal`.
+
+Both notices are `null` when no notice applies. To close one, call `dismissRowNotice('insertSteps')` or `dismissRowNotice('rowsBelowFilter')`. `dismissRowNotice('rowsBelowFilter')` closes the notice of the shown worksheet only. Undo and redo don't bring a closed notice back. They still end and show the other notices. A refusal with `filter-formula-missing` shows closed steps again.
+
+### Links to the latest balance
+
+When the newest record is first, a link to the latest balance moves down with its record. For example, `Report!A1=Bank!E2` would become `=Bank!E3` and show the balance without the new record. The store refuses a new first record with `filter-record-chain` and names the cell or the defined name that holds the link. To continue, remove the link, insert the row, enter the record and its balance, then enter the link again.
+
+This check covers a balance such as `E2=SUM(C2:C$5)` or `E2=E3+C2-D2`. It also covers a total less the newer records, such as `E2=SUM(C$1:C$5)-SUM(C$1:C2)+C2`, and the balance before the latest record, `E2=SUM(C$1:C$5)-SUM(C$1:C2)`. The total can be in a cell, in a defined name, or on another worksheet. The check also follows a balance through other columns, and it follows cells that compute with a balance, such as `F2=ROUND(E2,2)`. The link can be on any worksheet, or in a defined name. A formula that more than half of the records repeat in their own rows, such as `F2=ROUND(E2,2)` filled down, isn't a link. Records at other positions don't change the link, and neither does a link to an older balance.
+
+### Limits of the checks
+
+The checks have limits. Outside them, the store accepts the row, and a total or a balance can leave out the new record without a notice. The limits depend on where you insert the row.
+
+For a record that you insert inside the list, the store doesn't check these formulas:
+
+- A total or a running balance of amounts that you type in a column that doesn't touch the list. The checks cover the filter columns and the columns with data directly beside them, such as a tax amount in column E next to the filter A1:D5. They stop at the first column with no data in the records. After that column, they cover only cells whose formula reads an amount of its own record, such as `F2=C2-D2`.
+- A total that names a typed amount in a column outside the list, when fewer than two records repeat the amount formula of that column. For example, F2 and F3 hold typed amounts, and only F4 holds `=C4-D4`.
+- A single range over several columns outside the list, such as `SUM(F2:G2)` in a total, when these cells hold no formula.
+- A running balance on another worksheet that adds single records, such as `B4=B2+Bank!C3`, when an empty row separates its cells.
+- An opening balance that you type as a value. It never changes when you insert a record.
+- A cell that subtracts a range from a total, such as `=SUM(Bank!C$1:C$5)-SUM(Bank!$C$1:$C$3)`, when the subtracted range has `$` before both row numbers or before neither, and no next cell subtracts one record more or less. The store reads it as a total without one group. If it's a balance without the newer records, use one `$`, such as `C$1:C3`, and the store refuses a record next to that range.
+- A running balance in the list that adds single cells with `$` before the row number from a column beside the filter, such as `G3=G4+$E$3`. The store reads each cell as a fixed value. Use `G3=G4+E3`, and the store refuses the record.
+- A link to a balance that you type as a value, or that a function computes from a position, such as `OFFSET`. The store reads the cell as one amount. If the link is an opening balance, it leaves out the new record. The same applies to a link to an amount, such as `Report!A1=Bank!C3`.
+- In a list with two records, a balance that subtracts the newer record as a single cell. It has the same references as a comparison of the two records.
+- A formula that reads one record and no latest balance, such as `H2=C2` for the latest payment. It keeps reading the older record. A range across one record, such as `SUM(C3:D3)`, does the same.
+- A link to a latest balance whose formula reads no amount of its record, such as `E2=E3-50`, or a latest balance that you type as a value.
+- The balance of a list with one record, such as `E2=H1+C2-D2`, when you insert a record above it.
+- A position that a function computes, such as `OFFSET` or `INDIRECT`.
+- A total of cells on another worksheet that don't touch there, wherever the total is. For example, with `A1=Bank!F2`, `A5=Bank!F3+Bank!F4+Bank!F5` and `A6=A1+A5`, the store accepts a new first record. It still refuses a record next to two amounts of `A5`. If each cell holds a copy of one amount, the store accepts a record at every position.
+- A total on another worksheet, or in a defined name, whose parts are below the list. The same applies to a total that reads a part through a defined name.
+- A total that adds other sums and takes half of the records or fewer, when the new record is beside its group.
+- A range over a column with one cell for each record, such as `SUM(H1:H5)` with `H2=F2` to `H5=F5`. The range takes the new row, but the new cell in column H is empty. Fill it, or the total leaves out the record. The notice asks for it only when the user cleared the total for the new row.
+- A report that adds day totals through a defined name or a chart. The editor follows cell formulas only.
+- A total outside the rows of the records that adds other sums there, when the formulas of the worksheet outside the list need more than 200,000 steps to follow. The other checks still run.
+
+For a row that you insert below the last record, the store checks formulas in the new row's position or lower on the same worksheet. It finds a total of the records that ends directly above the new row, and a running balance in one column that continues row by row from the last record.
+
+Directly below the last record, the store also checks the filled balances of the list, on each worksheet. A range that continues past the last record, such as `C$1:C$30`, already includes the row below the list. So the row counts as the next record in a balance when each range of the formula includes it. For example, `=SUM(C$1:C$30)-SUM(C$1:C3)` includes an amount in the new row before and after the insertion. The store refuses the row when the ranges disagree:
+
+- In `=SUM(C$1:C$5)-SUM(C3:C$6)`, only the subtracted range includes the new row. The code is `filter-range-end`.
+- In `=SUM(C$1:C$6)-SUM(C6:C$6)`, only the total would include it. The code is `filter-range-start`.
+
+When the total is in a cell that ends at the last record, the refusal names that cell. The store doesn't check these formulas:
+
+- A total or a link on another worksheet, or above or beside the list, such as `=Bank!D5` or `=SUM(Bank!C$1:C$5)`. The notice of the editor says that these leave the row out.
+- A total that uses a defined name.
+- A total in the rows of the records, such as `H4=H2+H3`, or a lower link to it, such as `H9=H4`.
+- A running balance in two or more columns that continues below the filter range. For example, `E7=F6` holds the opening balance and `F7=E7+C7` holds the closing balance.
+- A running balance on another worksheet, or one with an empty row between the last record and the new row.
+
+After you insert a row in one of these cases, update the formula to include the new record.
+
+A deletion removes the whole worksheet row. A rate or a summary next to the list in that row goes with it, and formulas that read it then show `#REF!`. The deletion check covers the filter columns, the filled columns beside them, and other cells in the row whose formula reads an amount of the record. For example, `B3=B2+Bank!F3` with `F3=C3-D3` refuses the deletion of row 3. A link to a running balance, such as `Bank!F5` with `F5=SUM(C$1:C5)`, refuses the deletion of row 5. A column that takes one value for each record from another worksheet, such as `F4=Report!C4` and `F5=Report!C5`, also refuses it while another formula reads `F5`. A total of the whole list, such as `H5=SUM(C$1:C$5)`, is a summary and doesn't refuse it.
+
+A record can also hold an amount that belongs to other records. Examples are the total of a group, `D3=SUM(C2:C3)`, and a payment in two parts, `E2=C2+C3`. A total such as `Report!B2=SUM(Bank!D2:D5)` would lose the payment in row 2 if you deleted row 3, and it would show no error. The store refuses the deletion with `filter-record-used`, and `causeCell` names `Bank!D3`. To continue, enter the formula of that cell in a record that stays, clear the cell, then delete the row. If the formula names a cell of the deleted row, such as the condition in `D3=SUMIF(A:A,A3,C:C)`, the same text would refuse the deletion again. When a record of the same day is next to it, the editor gives the changed formula, `=SUMIF(A:A,A2,C:C)` for D2. Otherwise, it says which row the formula must not name. The `moveTotal` field of the refusal holds these values. The store accepts the deletion when another record in the range surely holds the same amounts, as in a running balance, or when the range includes the amounts themselves.
+
+A formula that only names the amounts doesn't hold them. For example, the days of the payments are in column A, `D3=SUMIF(A$2:A$5,A3,C$2:C$5)` holds the payments of the first day, and D5 holds the same formula for `A5`. Both formulas read `C2:C5`, but D5 adds only the payments of its own day, so the store refuses the deletion of row 3 and of row 5. The same rule covers `SUMIFS`, `SUMPRODUCT`, whole columns such as `SUMIF(A:A,A3,C:C)`, and a share such as `C5/SUM(C$2:C$5)`. If each payment of the day holds the total of its day, the store accepts the deletion, because another record of that day still shows the total.
+
+The store doesn't calculate a formula to find out more. It refuses the deletion when it can't tell which amounts a formula takes, for example with `INDEX`, `VLOOKUP`, a condition such as `"<"&A3`, or `SUM(C$2:C$5)*B3`. It also refuses it when two keys can mean the same, such as `Rent` and `RENT`. It checks the formulas on the worksheet of the list. A total that gets its amounts from another worksheet, such as `D3=Report!H3`, or through `OFFSET` or `INDIRECT`, isn't checked, so check these totals after a deletion.
+
+In these cases too, the deletion goes through and a formula that reads the cell in the deleted row shows `#REF!`. Undo restores it:
+
+- A single total in the row, such as `F5=SUM(C2:C5)`, with an empty column before it. The store can't tell it from a summary.
+- A value from another worksheet when the cells above and below are empty, or when the formula reads several cells, such as `F5=SUM(Report!C5:D5)`.
+- A balance such as `H2=SUM(C2:C5)` when the row below it doesn't hold its own balance yet.
+- A balance that subtracts the newer records from a total, such as `H2=SUM(C$1:C$5)-SUM(C$1:C1)`.
+
+| Refusal code | Cause |
+| --- | --- |
+| `filter-header` | The deletion includes the header row. |
+| `filter-last-record` | The deletion would leave no records. |
+| `filter-hidden-record` | The record is in a hidden row. |
+| `filter-row-count` | The edit changes more than one row and meets a record. |
+| `filter-range-start` | A range starts directly below the new row. For a total, insert below its first record. For a balance, note the formula, clear its cell, insert the row, then enter it with the new row numbers. Include the new amount only if it belongs in that balance. Also check the cells that link to it. |
+| `filter-range-end` | A range ends directly above the new row. For a total, insert above its last record. For a balance, note the formula, clear its cell, insert the row, then enter it with the new row numbers. Include the new amount only if it belongs in that balance. Also check the cells that link to it. When `belowFilter` is `true`, insert the record above the last record instead. |
+| `filter-record-chain` | A formula reads single records next to the new row, a total adds sums that leave out the record, or a formula reads a range of one record, a balance directly next to the new row, or the latest balance above which you insert. For a running balance in the list, use a range from the header row. Otherwise, note the formula, clear its cell, insert the row and fill it, then enter the formula with the new numbers of the rows that belong in it. |
+| `filter-record-used` | A formula or a defined name refers directly to the deleted record, in the filter columns, the filled columns beside them, or a cell that takes an amount of the record. Change that reference first. When `causeCell` is present, a range would lose amounts of other records that the named cell adds, or the store can't tell whether it would. Move that formula to another record first. |
+| `filter-formula-missing` | The editor returns this code when a formula that you cleared for a new row is still missing. Enter the formula that the steps give, or enter a text if you no longer need it. Then try again. |
+| `filter-protected` | The worksheet is protected but allows row edits. Its filter records still can't change. Remove the sheet protection in another application. |
+| `structure-blocked` | The filter has a sort state or unsupported content. Or the links between the formulas in the records take more than 1,000,000 steps to check. One link can take several steps. |
+| `locked` | The worksheet protection doesn't allow the row edit. |
+
+The filter doesn't run again after an edit. A new record stays visible until you apply the filter in another application. The store refuses column changes on a worksheet with a filter. A session connected to a server doesn't support row changes.
+
 ## Remove a table
 
 Use `convertTableToRange` to keep the cell values and formats. To clear the values too, use `deleteTable` with `confirm: 'delete-values'`. Neither operation deletes worksheet rows.

@@ -66,6 +66,8 @@ export interface CalculationPort {
   sealed(): boolean;
   closing(session: number): boolean;
   resident(session: number): Resident | undefined;
+  /** Records a published result of `revision`, also for the next workers of the session. */
+  sawResult(session: number, revision: number): void;
   submitCalculation(command: SupervisorCommand<'calculate'>, intent: CalculateIntent): SubmitResult;
   cancel(session: number, request: number, reason?: 'client' | 'preempted'): void;
 }
@@ -524,6 +526,8 @@ export class CalculationCoordinator {
     if (!live()) return fail('aborted');
     this.#latest.set(resident, reply);
     resident.publicationUnconfirmed = false;
+    // The results stay in this worker. The record outlives it, so a save knows of the loss.
+    this.#p.sawResult(run.session, reply.revision);
     return Object.freeze({ ok: true, reply, writerToken: reply.writerToken, joined: false });
   }
 }

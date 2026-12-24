@@ -108,6 +108,7 @@ async function session() {
       maxOutputBytes: SLOT,
       kind: 'plain',
       unattended: false,
+      calculated: false,
       ...cmd,
     };
     const body = encodeSaveCommand(full);

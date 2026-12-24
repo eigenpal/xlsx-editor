@@ -35,6 +35,7 @@ const command: SaveCommand = {
   maxOutputBytes: 1024,
   kind: 'plain',
   unattended: false,
+  calculated: false,
 };
 
 const saved: SavedHeader = {
@@ -113,10 +114,12 @@ function expectCanonical(
 }
 
 describe('save command', () => {
-  test('round trips each kind, both flags and the bounds of every number', () => {
+  test('round trips each kind, every flag and the bounds of every number', () => {
     expect(SAVE_COMMAND_BYTES).toBe(48);
     for (const kind of ['plain', 'stale-save', 'calculate-and-save', 'after-calculation'] as const)
-      for (const unattended of [false, true]) roundCommand({ ...command, kind, unattended });
+      for (const unattended of [false, true])
+        for (const calculated of [false, true])
+          roundCommand({ ...command, kind, unattended, calculated });
     roundCommand({ ...command, revision: 1, writerToken: 1, maxOutputBytes: 1 });
     roundCommand({
       ...command,
@@ -144,6 +147,7 @@ describe('save command', () => {
       maxOutputBytes: [0, GiB + 1, 1.5, -1],
       kind: ['save', 'PLAIN', '', null],
       unattended: [0, 1, 'true', null],
+      calculated: [0, 1, 'true', null, undefined],
     };
     for (const [field, values] of Object.entries(bad))
       for (const value of values!)
@@ -163,18 +167,18 @@ describe('save command', () => {
     const accepted = expectCanonical(bytes, decodeSaveCommand, encodeSaveCommand);
     // Only fields with free values can change and still decode: no reserved or magic byte.
     expect(accepted).toBeGreaterThan(0);
-    for (const at of [0, 1, 2, 3, 4, 7, 12, 13, 14, 15]) {
+    for (const at of [0, 1, 2, 3, 4, 12, 13, 14, 15]) {
       const changed = bytes.slice();
       changed[at] = changed[at]! ^ 1;
       expect([at, decodeSaveCommand(changed)]).toEqual([at, null]);
     }
-    // Kind 0 and 5, unattended 2, a token of 0, a high word past 0x1fffff and a bound past 1 GiB.
+    // Kind 0 and 5, a flag of 2, a token of 0, a high word past 0x1fffff and a bound past 1 GiB.
     const set = (at: number, v: number) => {
       const changed = bytes.slice();
       changed[at] = v;
       return decodeSaveCommand(changed);
     };
-    expect([set(5, 0), set(5, 5), set(6, 2)]).toEqual([null, null, null]);
+    expect([set(5, 0), set(5, 5), set(6, 2), set(7, 2)]).toEqual([null, null, null, null]);
     const zeroToken = bytes.slice();
     zeroToken.fill(0, 16, 24);
     expect(decodeSaveCommand(zeroToken)).toBeNull();

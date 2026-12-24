@@ -19,6 +19,11 @@ export interface SaveCommand {
   readonly maxOutputBytes: number;
   readonly kind: CopyKind;
   readonly unattended: boolean;
+  /**
+   * The supervisor saw a published result of this revision. Results live in one worker only, so a
+   * worker that holds none refuses the save instead of an unchanged file.
+   */
+  readonly calculated: boolean;
 }
 
 export interface CopyPosition {

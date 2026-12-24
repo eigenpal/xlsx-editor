@@ -38,6 +38,7 @@ const pending = (more: Partial<SaveFacts> = {}): SaveFacts => ({
   unchanged: false,
   current: null,
   pending: true,
+  lost: false,
   activity: 'idle',
   lastEnd: null,
   settings: { calcOnSave: true, calcMode: 'auto', conflicting: false },
@@ -139,6 +140,34 @@ describe('decideSave', () => {
     });
   });
 
+  test('a lost confirmed result needs a run, also when unchanged or with calcOnSave="0"', () => {
+    for (const unchanged of [false, true])
+      for (const calcOnSave of [false, true]) {
+        const facts = pending({
+          unchanged,
+          pending: !unchanged,
+          lost: true,
+          settings: { calcOnSave, calcMode: 'manual', conflicting: false },
+        });
+        expect(decideSave(facts, plain)).toEqual({
+          action: 'calculation-required',
+          automatic: 'blocked',
+          activity: 'idle',
+          offers: ['calculate-and-save', 'stale-save'],
+        });
+        expect(decideSave(facts, unattended('plain'))).toMatchObject({
+          action: 'calculation-required',
+          offers: ['calculate-and-save'],
+        });
+        expect(decideSave(facts, attended('stale-save'))).toEqual({
+          action: 'save',
+          caches: 'kept',
+          reason: 'explicit-stale',
+        });
+        expect(decideSave(facts, unattended('stale-save'))).toMatchObject({ action: 'refused' });
+      }
+  });
+
   test('a current generation saves its caches, also on a stale or unattended request', () => {
     const complete = { complete: true } as ResultGeneration;
     const partial = { complete: false } as ResultGeneration;
@@ -157,6 +186,16 @@ describe('decideSave', () => {
 });
 
 describe('the facts of a ledger', () => {
+  test('a confirmed result is lost only with formulas and no current generation', () => {
+    const ledger = ledgerOf(writerOf());
+    expect(ledger.saveFacts()).toMatchObject({ unchanged: true, pending: false, lost: false });
+    expect(ledger.saveFacts(true)).toMatchObject({ unchanged: true, pending: false, lost: true });
+    calculate(ledger, totals(9));
+    expect(ledger.saveFacts(true)).toMatchObject({ pending: false, lost: false });
+    const values = ledgerOf(writerOf(valuesBook()));
+    expect(values.saveFacts(true)).toMatchObject({ pending: false, lost: false });
+  });
+
   test('a pending save in manual mode: no run, and the explicit choices', () => {
     const w = writerOf(quantityBook('calcId="191029" calcMode="manual"'));
     const ledger = ledgerOf(w);

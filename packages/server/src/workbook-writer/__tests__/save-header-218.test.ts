@@ -65,6 +65,7 @@ async function header(bytes: Uint8Array, value: SuppliedResult = b1) {
     maxOutputBytes: 64_000,
     kind: 'plain',
     unattended: false,
+    calculated: false,
   });
   if (!cmd) throw new Error('command');
   const reply = await (s.worker as WriterHandlers).save({

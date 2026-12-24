@@ -260,6 +260,8 @@ export class SaveCoordinator {
           if (!gateAllows(input.checkPublication) || !current() || lease.access.revoked)
             return aborted;
           const { header } = result;
+          // A file with results was made: a later save of the revision must not lose them.
+          if (header.ok && header.caches === 'current') port.sawResult(session, revision);
           if (!header.ok) return { ok: false, reason: header.failure, offers: header.offers };
           const delivery = deliverCopy({
             lease,

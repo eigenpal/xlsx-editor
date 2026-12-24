@@ -49,7 +49,15 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  */
 import { Wakeup } from '../wakeup';
 import type { CellArea } from '../../workbook/protocol';
-import { sheetOrdinal, isToken, isU32, U32_MAX, isNewerResult, type Result } from '../bridge-view';
+import {
+  sheetOrdinal,
+  isToken,
+  isU32,
+  U32_MAX,
+  isNewerResult,
+  isSameResult,
+  type Result,
+} from '../bridge-view';
 import { cellBytes, connectionCell, PAGE_HEADER_BYTES } from '../cells';
 import { deniedOf, isTransient, viewRefusalOf } from '../codes';
 import type { BridgeCell, BridgeInvalidation } from '../contract';
@@ -276,7 +284,8 @@ class Hub implements WatchHub {
       this.#c.duplicates += 1;
       return;
     }
-    if (!this.#isNewer(generation, writerToken!)) {
+    const restored = change.restored && isSameResult(this.#newest, generation, writerToken!);
+    if (!restored && !this.#isNewer(generation, writerToken!)) {
       this.#c.lateMessages += 1;
       return;
     }
@@ -774,14 +783,17 @@ class Hub implements WatchHub {
     );
   }
 
+  #park(w: Watch): void {
+    this.#c.parked += 1;
+    w.phase = 'parked';
+    w.reads -= 1;
+  }
+
   #readFailed(w: Watch, failure: string): void {
     if (failure === 'uncertain' || failure === 'stale-revision') {
       // The session refuses reads until a write is delivered, or is ahead of the hub: wait for
       // the host's next report.
-      this.#c.parked += 1;
-      w.phase = 'parked';
-      w.reads -= 1;
-      return;
+      return this.#park(w);
     }
     const denied = deniedOf(failure);
     if (denied) return this.#deny(denied);
@@ -811,14 +823,14 @@ class Hub implements WatchHub {
           this.#lose();
           return this.#reveal({ revision, generation: 0 });
         }
-        if (
-          isU32(generation) &&
-          generation > 0 &&
-          isToken(writerToken) &&
-          this.#isNewer(generation, writerToken)
-        ) {
-          this.#learn(generation, writerToken);
-          return this.#reveal({ revision, generation, writerToken });
+        if (isU32(generation) && generation > 0 && isToken(writerToken)) {
+          if (this.#isNewer(generation, writerToken)) {
+            this.#learn(generation, writerToken);
+            return this.#reveal({ revision, generation, writerToken });
+          }
+          // A loss report was late: the watch is stale until a new run names the result again.
+          if (this.#generation === 0 && isSameResult(this.#newest, generation, writerToken))
+            return this.#park(w);
         }
         return this.#fault(w);
       }

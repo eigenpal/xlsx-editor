@@ -26,7 +26,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  *   drops a page of an older run. A new result generation that a read reveals is announced as a
  *   current run; the client then asks for a new view. A run restarts a view whose last page has no
  *   acknowledgement at sequence 0, as a newer result. Results are ordered as the calculation
- *   facade orders them, by writer token, then generation: an older result is ignored.
+ *   facade orders them, by writer token, then generation. A lost one returns only with a new run.
  * - Recovery. A transient read failure is retried a bounded number of times on the host's timer.
  *   An `uncertain` session parks the view until a write is delivered. A refusal of the facade is a
  *   typed message; a lost grant is a `denied` message, after which the bridge sends nothing more.
@@ -42,6 +42,7 @@ import {
   isToken,
   isU32,
   isNewerResult,
+  isSameResult,
   newView,
   resetView,
   takePage,
@@ -135,13 +136,15 @@ class Bridge implements ConnectionBridge {
   #result: Result | null = null;
   /** The newest result seen at the revision, also after it is gone: an older one never returns. */
   #newest: Result | null = null;
+  /** Loss reports so far. A run that started after the last one proves the result that it names. */
+  #losses = 0;
   /** The denial, and the channel epoch that carried it, or -1. */
   #denial: 'unauthorized' | 'revoked' | 'expired' | null = null;
   #deniedEpoch = -1;
   /** The latest run announced in the session: monotonic, as the client requires. */
   #lastRun = 0;
   readonly #runs = new PublicationRuns();
-  #running: { run: number; revision: number; abort: AbortController } | null = null;
+  #running: { run: number; revision: number; losses: number; abort: AbortController } | null = null;
   #pendingCalculation: CalculateMessage | null = null;
   #view: View | null = null;
   #lastViewId = 0;
@@ -551,6 +554,7 @@ class Bridge implements ConnectionBridge {
   /** A result generation of the current revision, seen on a read or reported by the host. */
   #learn(generation: number, writerToken: number | undefined): void {
     if (generation === 0) {
+      this.#losses += 1;
       if (this.#result === null) return;
       const lost = this.#result;
       this.#result = null;
@@ -565,8 +569,7 @@ class Bridge implements ConnectionBridge {
       return this.#invalidated();
     }
     if (!isToken(writerToken)) return;
-    const known = this.#result;
-    if (known && known.generation === generation && known.writerToken === writerToken) return;
+    if (isSameResult(this.#result, generation, writerToken)) return;
     if (!this.#isNewer(generation, writerToken)) return this.#late();
     this.#result = this.#newest = Object.freeze({ generation, writerToken });
     this.#calculation = 'current';
@@ -637,7 +640,7 @@ class Bridge implements ConnectionBridge {
     }
     const revision = this.#revision;
     const abort = new AbortController();
-    this.#running = { run, revision, abort };
+    this.#running = { run, revision, losses: this.#losses, abort };
     this.#calculation = 'queued';
     this.#runState(run, 'queued');
     // Sending the queued state can synchronously close or revoke the session.
@@ -679,6 +682,7 @@ class Bridge implements ConnectionBridge {
   }
 
   #finishCalculation(run: number, revision: number, result: BridgeCalculationResult): void {
+    const losses = this.#running?.losses;
     if (this.#running?.run === run) this.#running = null;
     if (this.#state !== 'open') return;
     const denial = result?.ok === false && result.code && deniedOf(result.code);
@@ -692,31 +696,27 @@ class Bridge implements ConnectionBridge {
       result.generation > 0 &&
       isToken(result.writerToken)
     ) {
-      const known = this.#result;
-      const same =
-        known !== null &&
-        known.generation === result.generation &&
-        known.writerToken === result.writerToken;
+      const { generation, writerToken } = result;
       if (run === this.#lastRun) {
-        if (same || this.#isNewer(result.generation, result.writerToken)) {
-          this.#result = this.#newest = Object.freeze({
-            generation: result.generation,
-            writerToken: result.writerToken,
-          });
+        // A late loss report can drop a live result: a run that started after it restores it.
+        const restored = this.#result === null && losses === this.#losses;
+        const same = isSameResult(restored ? this.#newest : this.#result, generation, writerToken);
+        if (same || this.#isNewer(generation, writerToken)) {
+          this.#result = this.#newest = Object.freeze({ generation, writerToken });
           this.#calculation = 'current';
           // A repeated calculation can publish the same cells under a new run.
           const runId = this.#runs.advanced(run) ? this.#announce(this.#result) : run;
-          this.#hub?.result({ revision, ...this.#result, runId });
+          this.#hub?.result({ revision, ...this.#result, runId, restored });
           this.#runState(runId, 'current');
         } else {
-          // A newer result was seen and is gone again: this older one does not return.
+          // The result is older than one that is gone, or it was lost during the run.
           this.#late();
           this.#calculation = 'stale';
           this.#runState(run, 'stale');
         }
       } else {
         // A later run id was announced meanwhile: the client drops this one, so announce anew.
-        this.#learn(result.generation, result.writerToken);
+        this.#learn(generation, writerToken);
       }
     } else if (current && run === this.#lastRun) {
       const state =

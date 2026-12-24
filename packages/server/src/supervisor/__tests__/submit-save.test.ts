@@ -36,6 +36,7 @@ const CMD: SaveCommand = {
   maxOutputBytes: 1000,
   kind: 'plain',
   unattended: false,
+  calculated: false,
 };
 const BODY = encodeSaveCommand(CMD)!;
 const KEY = { tenant: 1, workbook: 11, session: 101 };

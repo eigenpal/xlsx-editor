@@ -812,6 +812,10 @@ export function createConnectedHost(o: ConnectedHostOptions): ConnectedHost {
       });
       if (!result.ok) {
         c.saveRefusals += 1;
+        // The writer holds no result of the revision, also after a restart. Tell the client before
+        // the reply: a report after a newer run would withdraw that result.
+        if (result.failure === 'calculation-required')
+          connection.bridge.observe({ revision: revision as number, generation: 0 });
         return reply(res, 409, {
           ok: false,
           code: String(result.failure),

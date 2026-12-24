@@ -41,7 +41,9 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * not strictly needed. Each confirmed commit gives the new committed view to the ledger. A ledger
  * that refuses a view is disposed, and the next save makes a new one with no results. Results
  * live in the worker only: they are never durable, and a replacing open, a teardown or a fault
- * disposes them with the session. A save decision that needs a new calculation
+ * disposes them with the session. The command says when the host confirmed a result of the
+ * revision (`calculated`): a worker that holds none then refuses with `calculation-required`,
+ * also on an unchanged revision. A save decision that needs a new calculation
  * gives `calculation-unavailable`, and a plain save never starts one. A save writes nothing to
  * the session: it never prepares, commits or journals, so a retried save gives the same file.
  *
@@ -927,7 +929,7 @@ export function createWriterHandlers<O extends OutcomeShape>(
     const out = sp.saveCopy(
       s.writer,
       ledger,
-      { kind: cmd.kind, unattended: cmd.unattended },
+      { kind: cmd.kind, unattended: cmd.unattended, calculated: cmd.calculated },
       { maxOutputBytes: fileMax }
     );
     if (context.signal.aborted) cancelled();

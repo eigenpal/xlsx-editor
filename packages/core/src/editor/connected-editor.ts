@@ -107,7 +107,16 @@ export interface HostSaveRequest {
   readonly revision: number;
 }
 
-/** @public */
+/**
+ * The answer of the host's `save` callback.
+ *
+ * - `saved`: the host has the complete copy of the requested revision.
+ * - `calculation-required`: the server needs a calculation before it can save. The editor stops
+ *   showing its earlier results as current. Calculate the workbook, then save again.
+ * - `refused`: the host did not save.
+ *
+ * @public
+ */
 export type HostSaveOutcome = 'saved' | 'calculation-required' | 'refused';
 
 /**
@@ -199,7 +208,11 @@ export interface EditorConnection {
   calculate(
     scope?: { kind: 'workbook' } | { kind: 'sheet'; sheet: string }
   ): EditorConnectionResult;
-  /** Save on the host through the `save` port. */
+  /**
+   * Save on the host through the `save` callback. The outcome `calculation-required` withdraws the
+   * results that the editor showed as current when the save started. Call `calculate()` for the
+   * workbook, wait for the results, then save again. The save starts no calculation.
+   */
   save(): Promise<EditorConnectionSave>;
   /** Cancel an input; an input in flight is only marked. Returns whether it left now. */
   cancel(inputId: number): boolean;
@@ -583,6 +596,13 @@ class ConnectedSession implements EditRoute, EditorConnection {
     return r.ok ? r : { ok: false, code: r.code === 'disposed' ? 'disconnected' : r.code };
   }
 
+  /** The session still confirms the revision of `at`, also with input that waits. */
+  #holdsRevision(at: HostSaveRequest): boolean {
+    if (!this.#current()) return false;
+    const status = this.#controller.status();
+    return status.generation === at.generation && status.revision === at.revision;
+  }
+
   #sameRevision(at: HostSaveRequest): boolean {
     const status = this.#controller.status();
     return (
@@ -624,6 +644,7 @@ class ConnectedSession implements EditRoute, EditorConnection {
       generation: this.#generation!,
       revision: this.#mirrorRevision!,
     });
+    const results = this.#controller.results;
     this.#saving = true;
     this.#changed();
     let outcome: unknown;
@@ -637,6 +658,11 @@ class ConnectedSession implements EditRoute, EditorConnection {
     }
     // The editor, the session or the mirror can have moved while the host saved.
     this.#changed();
+    // A writer that restarted holds no results: stop showing the earlier ones as current. A slow
+    // reply does not withdraw a result that arrived after the request. An open draft or a waiting
+    // input can leave this revision as it is, so the refusal applies with them too.
+    if (outcome === 'calculation-required' && this.#holdsRevision(at))
+      this.#controller.withdrawResults(results);
     if (!this.#sameRevision(at)) return refused('not-current', at.revision);
     if (outcome === 'saved' || outcome === 'calculation-required')
       return { ok: true, outcome, revision: at.revision };

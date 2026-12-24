@@ -1621,7 +1621,7 @@ export function hostDocumentOf(node: Node | null | undefined): Document;
 // @public (undocumented)
 export type HostMessage = OpenedMessage | ReceiptMessage | RefusedMessage | InvalidatedMessage | CalculationMessage | PageMessage | DeniedMessage | ViewRefusedMessage;
 
-// @public (undocumented)
+// @public
 export type HostSaveOutcome = 'saved' | 'calculation-required' | 'refused';
 
 // @public (undocumented)

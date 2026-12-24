@@ -79,8 +79,14 @@ function* supply(
     }
     if (result.kind === 'unsupported') {
       if (result.reason === 'circular-reference') participants++;
-      // The user can act on a work limit, so another unresolved formula never hides it.
+      // Report a work limit first, then an input the user can correct. Keep this order
+      // even when a dependent cell comes first or we reuse a previous result.
+      // ECMA-376 Part 1, 18.17.2.6 leaves conversion from text to a number
+      // to the implementation. A function can also require a text argument (18.17.7.46).
+      // Keep the input type on x:c (CT_Cell, 18.3.1.4, t of ST_CellType, 18.18.11).
       if (result.reason === 'work-limit') unsupported = 'work-limit';
+      else if (result.reason === 'text-conversion' && unsupported !== 'work-limit')
+        unsupported = 'text-conversion';
       unsupported ??=
         result.reason === 'input-not-calculated' ? 'input-not-calculated' : 'unsupported-formula';
     } else {

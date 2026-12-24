@@ -54,7 +54,8 @@ import {
 import { cellBytes, connectionCell, PAGE_HEADER_BYTES } from './cells';
 import { commandBytes, receiptOf } from './command-bytes';
 import {
-  calculationReasonOf,
+  calculationFailureOf,
+  clientReasonOf,
   commandRefusalOf,
   deniedOf,
   isTransient,
@@ -137,6 +138,8 @@ class Bridge implements ConnectionBridge {
   #calculation: BridgeCalculationState = 'stored';
   /** The reason that belongs to `#calculation`, so a client that connects again gets it too. */
   #reason: CalculationReason | undefined;
+  // A client must request this reason on each channel.
+  #acceptsTextConversion = false;
   #result: Result | null = null;
   /** The newest result seen at the revision, also after it is gone: an older one never returns. */
   #newest: Result | null = null;
@@ -228,6 +231,7 @@ class Bridge implements ConnectionBridge {
   channelDown(): void {
     if (this.#state === 'disposed') return;
     this.#up = false;
+    this.#acceptsTextConversion = false;
     this.#epoch += 1;
     this.#dropView();
   }
@@ -406,8 +410,9 @@ class Bridge implements ConnectionBridge {
     }
   }
 
-  async #hello(_m: HelloMessage): Promise<void> {
+  async #hello(m: HelloMessage): Promise<void> {
     if (this.#state !== 'open' && this.#state !== 'failed') return;
+    if (this.#taskEpoch === this.#epoch) this.#acceptsTextConversion = m.textConversion === true;
     // Settle an uncertain write first, with its exact bytes, once: the writer's receipt window
     // answers a committed one as a duplicate, so its receipt reaches `opened`. Still uncertain, it
     // stays unrecorded, and the client's own retry of the request sends the same bytes again.
@@ -416,6 +421,7 @@ class Bridge implements ConnectionBridge {
       await this.#write(u.requestId, u.baseRevision, u.bytes, false);
       if (this.#state !== 'open' && this.#state !== 'failed') return;
     }
+    const calculationReason = clientReasonOf(this.#reason, this.#acceptsTextConversion);
     this.#send({
       kind: 'opened',
       generation: this.#generation,
@@ -424,7 +430,7 @@ class Bridge implements ConnectionBridge {
       oldestRequestId: this.#receipts[0]?.requestId ?? 0,
       receipts: Object.freeze(this.#receipts.slice()),
       calculation: this.#calculation,
-      ...(this.#reason === undefined ? {} : { calculationReason: this.#reason }),
+      ...(calculationReason === undefined ? {} : { calculationReason }),
     });
   }
 
@@ -721,27 +727,18 @@ class Bridge implements ConnectionBridge {
         this.#learn(generation, writerToken, partial);
       }
     } else if (current && run === this.#lastRun) {
-      const state =
-        result?.ok === false &&
-        (['unsupported', 'cancelled', 'failed', 'stale'] as const).includes(result.state)
-          ? result.state
-          : 'failed';
-      this.#runState(
-        run,
-        state,
-        result?.ok === false
-          ? calculationReasonOf(typeof result.code === 'string' ? result.code : undefined)
-          : undefined
-      );
+      const { state, reason } = calculationFailureOf(result);
+      this.#runState(run, state, reason);
     }
     const next = this.#pendingCalculation;
     this.#pendingCalculation = null;
     if (next && next.revision === this.#revision) this.#startCalculation(next);
   }
 
-  #runState(run: number, state: BridgeCalculationState, reason?: CalculationReason): void {
+  #runState(run: number, state: BridgeCalculationState, runReason?: CalculationReason): void {
     this.#calculation = state;
-    this.#reason = reason;
+    this.#reason = runReason;
+    const reason = clientReasonOf(this.#reason, this.#acceptsTextConversion);
     this.#send({
       kind: 'calculation',
       generation: this.#generation,

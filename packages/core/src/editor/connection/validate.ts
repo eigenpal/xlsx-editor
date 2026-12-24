@@ -67,6 +67,7 @@ const CALCULATION_REASONS: readonly CalculationReason[] = [
   'busy',
   'limits',
   'unavailable',
+  'text-conversion',
 ];
 const VIEW_REFUSALS: readonly ViewRefusalCode[] = [
   'unknown-sheet',
@@ -199,7 +200,11 @@ export function hostMessage(v: unknown): HostMessage | null {
         calculation,
       } as const;
       if (calculationReason === undefined) return read;
-      if (!oneOf(CALCULATION_REASONS, calculationReason)) return null;
+      if (
+        !oneOf(CALCULATION_REASONS, calculationReason) ||
+        (calculationReason === 'text-conversion' && calculation !== 'current')
+      )
+        return null;
       return { ...read, calculationReason };
     }
     case 'receipt': {
@@ -228,7 +233,11 @@ export function hostMessage(v: unknown): HostMessage | null {
       if (!isCount(revision) || !isCount(runId) || runId < 1 || !oneOf(CALCULATION_STATES, state))
         return null;
       if (reason === undefined) return { kind, generation, revision, runId, state };
-      if (!oneOf(CALCULATION_REASONS, reason)) return null;
+      if (
+        !oneOf(CALCULATION_REASONS, reason) ||
+        (reason === 'text-conversion' && state !== 'current')
+      )
+        return null;
       return { kind, generation, revision, runId, state, reason };
     }
     case 'view-refused': {

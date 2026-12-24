@@ -224,6 +224,21 @@ The server SHALL give a formula that needs more work than its calculation allows
 - **THEN** the reply gives the state `current` with the reason `limits`
 - **AND** an accepted edit removes that reason
 
+### Requirement: Identify a missing result that needs a conversion to or from text
+
+A published run with a formula that cannot convert a value to or from text SHALL give the fixed reason `text-conversion` with the state `current`.
+A cycle or a work limit SHALL take priority.
+The reason SHALL contain no workbook content.
+The server SHALL omit this reason and keep the results for clients that do not request it.
+An accepted edit SHALL clear the reason until the next calculation.
+
+#### Scenario: A condition refers to a date stored as text
+
+- **WHEN** the user calculates a daily total with a condition that needs an unsupported conversion from text
+- **THEN** the editor shows a notice to check text values in a view with missing results
+- **AND** the server keeps the input and the results of independent formulas
+- **AND** the notice clears when the user corrects the date and calculates a complete result
+
 ### Requirement: Another try for a formula over the work limit
 
 An explicit calculation SHALL try each formula with the reason `work-limit` again, with its readers and the same limit. The server SHALL NOT start another calculation by itself.

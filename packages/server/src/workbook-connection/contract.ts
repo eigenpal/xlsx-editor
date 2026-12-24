@@ -126,6 +126,8 @@ export interface HelloMessage {
   readonly kind: 'hello';
   readonly generation: string | null;
   readonly lastRequestId: number;
+  /** This client accepts the `text-conversion` reason on published results. */
+  readonly textConversion?: true;
 }
 
 export interface CommandMessage {
@@ -214,8 +216,8 @@ export interface InvalidatedMessage {
   readonly invalidation: BridgeInvalidation;
 }
 
-/** Why a calculation gave no result, or `limits` when it gave only the results that fit. */
-export type CalculationReason = 'forbidden' | 'busy' | 'limits' | 'unavailable';
+/** A reason for a failed run or a run that published only some results. */
+export type CalculationReason = 'forbidden' | 'busy' | 'limits' | 'unavailable' | 'text-conversion';
 
 export interface CalculationMessage {
   readonly kind: 'calculation';
@@ -494,7 +496,17 @@ export function readClientMessage(raw: unknown, commandBudget: number): ReadMess
   if (kind === 'hello') {
     const lastRequestId = own(raw, 'lastRequestId');
     if ((generation !== null && !isGeneration(generation)) || !isCount(lastRequestId)) return bad;
-    return { ok: true, message: Object.freeze({ kind, generation, lastRequestId }) };
+    const textConversion = own(raw, 'textConversion');
+    if (textConversion !== undefined && textConversion !== true) return bad;
+    return {
+      ok: true,
+      message: Object.freeze({
+        kind,
+        generation,
+        lastRequestId,
+        ...(textConversion ? { textConversion } : {}),
+      }),
+    };
   }
   if (!isGeneration(generation)) return bad;
   switch (kind) {

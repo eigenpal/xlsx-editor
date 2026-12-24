@@ -47,6 +47,7 @@ describe('a client message', () => {
   test('each kind reads back as a frozen copy of its own fields', () => {
     const messages: BridgeClientMessage[] = [
       { kind: 'hello', generation: null, lastRequestId: 0 },
+      { kind: 'hello', generation: GEN, lastRequestId: 0, textConversion: true },
       {
         kind: 'command',
         generation: GEN,
@@ -79,6 +80,7 @@ describe('a client message', () => {
       [],
       { kind: 'unknown', generation: GEN },
       { kind: 'hello', generation: '', lastRequestId: 0 },
+      { kind: 'hello', generation: null, lastRequestId: 0, textConversion: 'true' },
       { kind: 'hello', generation: 'x'.repeat(65), lastRequestId: 0 },
       { kind: 'hello', generation: 'é', lastRequestId: 0 },
       { kind: 'hello', generation: GEN, lastRequestId: -1 },

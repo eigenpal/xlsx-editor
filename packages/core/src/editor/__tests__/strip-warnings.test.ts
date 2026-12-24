@@ -51,6 +51,7 @@ describe('which notices are warnings that keep their place', () => {
     unconfirmed: true,
     incomplete: true,
     limited: true,
+    textConversion: true,
     error: true,
     cancelled: true,
     failed: true,

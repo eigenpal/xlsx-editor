@@ -143,10 +143,15 @@ export function priorityNotice(
 ) {
   // An edit that waits disables Calculate, so its message comes before the advice to calculate.
   if (pending) return 'Waiting for confirmation…';
+  const textConversion =
+    status.calculation === 'current' && status.calculationReason === 'text-conversion'
+      ? 'Check the inputs. A saved copy can contain old results.'
+      : null;
   // A refused view sends no results, so another calculation alone might not show them.
   // The session clears the refusal when it requests a view again.
   if (status.viewRefusal) {
     const text = refusalText(status.viewRefusal, status.calculation);
+    if (textConversion) return text + ' A text conversion failed. ' + textConversion;
     // The user can still save a partial run. Its usual advice to calculate again is left out,
     // because a new run shows results only for the refusal that already says so.
     return status.calculation === 'current' && status.calculationReason === 'limits'
@@ -154,6 +159,7 @@ export function priorityNotice(
       : text;
   }
   return (
+    textConversion ??
     limitText(status.calculation, status.calculationReason) ??
     (incomplete ? 'Calculation is incomplete. A saved copy can contain old results.' : null)
   );

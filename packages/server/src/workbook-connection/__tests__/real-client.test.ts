@@ -248,26 +248,30 @@ describe('the real client and the bridge', () => {
     expect(w.client.status()).toMatchObject({ calculation: 'failed', calculationReason: 'busy' });
   });
 
-  test('a partial result keeps its reason after a new channel', async () => {
-    let served: Setup['access'] | null = null;
-    const w = await online({
-      calculate: async (request) => {
-        served!.served.set(request.revision, { generation: 1, writerToken: 7 });
-        const { revision } = request;
-        return { ok: true, revision, generation: 1, writerToken: 7, code: 'work-limit' };
-      },
+  for (const [code, reason] of [
+    ['work-limit', 'limits'],
+    ['text-conversion', 'text-conversion'],
+  ] as const)
+    test('a partial result keeps ' + reason + ' after a new channel', async () => {
+      let served: Setup['access'] | null = null;
+      const w = await online({
+        calculate: async (request) => {
+          served!.served.set(request.revision, { generation: 1, writerToken: 7 });
+          const { revision } = request;
+          return { ok: true, revision, generation: 1, writerToken: 7, code };
+        },
+      });
+      served = w.h.access;
+      w.client.calculate();
+      await w.flush();
+      const partial = { calculation: 'current', calculationReason: reason, view: 'current' };
+      expect(w.client.status()).toMatchObject(partial);
+      w.down();
+      w.up();
+      await w.flush();
+      expect(w.client.status()).toMatchObject(partial);
+      clean(w);
     });
-    served = w.h.access;
-    w.client.calculate();
-    await w.flush();
-    const limited = { calculation: 'current', calculationReason: 'limits', view: 'current' };
-    expect(w.client.status()).toMatchObject(limited);
-    w.down();
-    w.up();
-    await w.flush();
-    expect(w.client.status()).toMatchObject(limited);
-    clean(w);
-  });
 
   test('a partial result that is lost, also during a run, returns only with a new run', async () => {
     const ends: ((result: BridgeCalculationResult) => void)[] = [];

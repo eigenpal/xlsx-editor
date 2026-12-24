@@ -176,8 +176,35 @@ describe('the explicit calculation of the binding', () => {
     const partial = bound([{ ok: true, value: delivered({ diagnostic: 'work-limit' }) }]);
     await partial.calculate();
     expect(partial.states().at(-1)).toBe('current:limits');
+    const text = bound([{ ok: true, value: delivered({ diagnostic: 'text-conversion' }) }]);
+    const hello = { kind: 'hello', generation: GEN, lastRequestId: 0 };
+    text.c.bridge.receive({ ...hello, textConversion: true });
+    await text.calculate();
+    expect(text.states().at(-1)).toBe('current:text-conversion');
+    text.c.bridge.channelDown();
+    text.c.bridge.channelUp();
+    text.c.bridge.receive(hello);
+    await text.c.bridge.settled();
+    expect(text.sent.at(-1)).toMatchObject({ kind: 'opened', calculation: 'current' });
+    expect(text.sent.at(-1)).not.toHaveProperty('calculationReason');
+    text.c.bridge.receive({ ...hello, textConversion: true });
+    await text.c.bridge.settled();
+    expect(text.sent.at(-1)).toMatchObject({
+      kind: 'opened',
+      calculationReason: 'text-conversion',
+    });
+    const older = bound([{ ok: true, value: delivered({ diagnostic: 'text-conversion' }) }]);
+    older.c.bridge.receive(hello);
+    await older.calculate();
+    expect(older.states().at(-1)).toBe('current');
     // Another diagnostic, also an unknown one, adds no reason and never hides the result.
-    for (const diagnostic of ['unsupported-formula', '<b>work-limit</b>', 7, null]) {
+    for (const diagnostic of [
+      'unsupported-formula',
+      '<b>work-limit</b>',
+      'text-conversion: A2',
+      7,
+      null,
+    ]) {
       const b = bound([{ ok: true, value: delivered({ diagnostic: diagnostic as never }) }]);
       await b.calculate();
       expect(b.states().at(-1)).toBe('current');

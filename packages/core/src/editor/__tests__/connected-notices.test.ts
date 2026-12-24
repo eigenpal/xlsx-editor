@@ -232,6 +232,27 @@ for (const input of ['a draft', 'a refused input'])
     expect(h.sent.filter((m) => m.kind === 'calculate')).toHaveLength(0);
   });
 
+test('a conversion notice applies only to a view with missing results for the current revision', async () => {
+  const { viewer, conn, run, notice, viewId } = await session();
+  const known = [
+    { row: 0, col: 1, state: 'current' as const, valueKind: 'number' as const, text: '10' },
+  ];
+  run('current', 1, 1, 'text-conversion');
+  notice('receiving', 'info');
+  conn.receive(page(viewId(), 1, 1, 0, true, known));
+  notice('current', 'success');
+  run('current', 2, 1, 'text-conversion');
+  conn.receive(page(viewId(), 1, 2, 0, true, [{ row: 0, col: 1, state: 'stale', text: '' }]));
+  notice('textConversion');
+  viewer.enterValue('4', { row: 0, col: 0 });
+  notice('waiting', 'info');
+  conn.receive(receipt(1, 1));
+  notice('stale');
+  run('current', 3, 2);
+  conn.receive(page(viewId(), 2, 3, 0, true, known));
+  notice('current', 'success');
+});
+
 test('a work limit has its own notice only while a result is missing for that reason', async () => {
   const { viewer, conn, run, notice, viewId } = await session();
   const missing = [{ row: 0, col: 1, state: 'stale' as const, text: '' }];

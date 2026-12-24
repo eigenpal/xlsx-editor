@@ -815,7 +815,12 @@ export class ConnectionController {
   }
 
   #hello(): void {
-    this.#send({ kind: 'hello', generation: this.#generation, lastRequestId: this.#lastRequestId });
+    this.#send({
+      kind: 'hello',
+      generation: this.#generation,
+      lastRequestId: this.#lastRequestId,
+      textConversion: true,
+    });
   }
 
   #fault(): void {

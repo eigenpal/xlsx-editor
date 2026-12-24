@@ -118,3 +118,13 @@ test('ranges that start on one row share their reads and stay inside the limit',
     book.dispose();
   }
 }, 60_000);
+
+test('a work limit takes priority over a conversion from text', () => {
+  const book = open(windows, 'COUNTIF(Inputs!A1:A9,"INV-2024-01")');
+  try {
+    expect(book.run().diagnostic).toBe('work-limit');
+    expect(book.read('B1')).toMatchObject({ reason: 'text-conversion' });
+  } finally {
+    book.dispose();
+  }
+}, 60_000);

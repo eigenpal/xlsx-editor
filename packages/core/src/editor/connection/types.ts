@@ -112,6 +112,8 @@ export interface HelloMessage {
   readonly kind: 'hello';
   readonly generation: string | null;
   readonly lastRequestId: number;
+  /** This client accepts the `text-conversion` reason on published results. */
+  readonly textConversion?: true;
 }
 
 /** One command, exactly as sent the first time: a retry sends the same object again. */
@@ -226,8 +228,10 @@ export interface InvalidatedMessage {
 /**
  * Why a run gave no result: a fixed code of the host, never a text. With the state `current`,
  * `limits` says that some formulas need more work than the run can give them.
+ * `text-conversion` says that a formula could not convert a value to or from text. A reason describes the
+ * workbook. It does not identify a particular cell.
  */
-export type CalculationReason = 'forbidden' | 'busy' | 'limits' | 'unavailable';
+export type CalculationReason = 'forbidden' | 'busy' | 'limits' | 'unavailable' | 'text-conversion';
 
 /** The state of a calculation run of a revision. */
 export interface CalculationMessage {
@@ -238,7 +242,7 @@ export interface CalculationMessage {
   readonly state: CalculationState;
   /**
    * Why a `failed`, `cancelled` or `unsupported` run gave no result, when the host says. A
-   * `current` run can have `limits`: it published only the results that fit its work limit.
+   * `current` run can have `limits` or `text-conversion` when it published only some results.
    */
   readonly reason?: CalculationReason;
 }
@@ -379,6 +383,7 @@ export type ConnectionNotice =
   | 'current'
   | 'incomplete'
   | 'limited'
+  | 'textConversion'
   | 'error'
   | 'cancelled'
   | 'failed'

@@ -39,6 +39,13 @@ describe('a press on the demo top bar', () => {
     expect(document.activeElement).toBe(input);
     expect(keepsFocus(inBar(''))).toBe(true);
     expect([input.hidden, input.value]).toEqual([false, '=SUM(L11']);
+    // Escape dismisses the argument hint first. The cell keeps the keyboard and the draft.
+    const hint = () => document.querySelector('.xlsx-formula-menu-signature');
+    expect(hint()).not.toBeNull();
+    demo.key('Escape');
+    expect(hint()).toBeNull();
+    expect(document.activeElement).toBe(input);
+    expect([input.hidden, input.value]).toEqual([false, '=SUM(L11']);
     demo.key('Escape');
     expect(input.hidden).toBe(true);
 

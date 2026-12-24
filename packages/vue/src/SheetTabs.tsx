@@ -24,6 +24,7 @@ import {
 } from 'vue';
 import {
   RENAME_COMMIT_EVENT,
+  commitForRename,
   disabledReasonText,
   focusAfterRelease,
   historyShortcutOf,
@@ -239,9 +240,11 @@ export const SheetTabs = defineComponent({
       // sheets, or a part that refers to any sheet): the field would only show a refusal.
       if (!stateOf('rename', sheet).enabled) return;
       const ed = editor.value;
+      // A double-click on another tab that kept its formula open must not commit it now.
+      if (ed?.snapshot().editing && !choose(sheet)) return;
       // An open cell edit commits first. A refused one keeps its editor and its reason in
       // view, and no rename starts over it.
-      if (ed && !ed.commitEdit().ok) return;
+      if (ed && !commitForRename(ed).ok) return;
       // A new field clears the reason that an earlier rename left in view. Another reason
       // stays.
       const shown = ed?.snapshot().refusal;

@@ -27,6 +27,9 @@
 // - A drag whose press commits an open edit selects the cells that show under the pointer: the
 //   notice moves no cell, and Delete clears the selected payments only.
 //   When the press makes a row above taller, a drag to the side stays on the pressed row.
+// - A formula takes the same presses after a refused commit, in the cell editor and in the formula
+//   bar: a drag to the side stays on its row, a double-click picks one cell once, and a refused
+//   press keeps the keyboard in the formula, also where its message covers the cell.
 // - A touch screen gives the same cells. A finger covers more than one point, so the browser can
 //   send a tap on a cell to the open cell editor beside it. A double tap on each cell around the
 //   editor still commits the draft and edits the tapped cell. After a refused commit, the draft
@@ -582,6 +585,77 @@ async function verifyDragsAfterCommit(page: Page): Promise<void> {
   if (got !== 'A10:B10') throw new Error(`a drag to the side selected ${got}, not A10:B10`);
 }
 
+/**
+ * Presses that an open formula takes, in the cell editor and in the formula bar. The first pick
+ * takes the message of a refused commit away, which can move the grid. No step here reads where the
+ * message is.
+ */
+async function verifyFormulaPresses(page: Page): Promise<void> {
+  const content = page.getByRole('textbox', { name: 'Cell content' });
+  const [a10, b10] = [
+    { col: 0, row: 10 },
+    { col: 1, row: 10 },
+  ];
+  for (const width of [1280, 390])
+    for (const field of ['cell editor', 'formula bar'] as const) {
+      const when = `at ${width} px, in the ${field}`;
+      await page.setViewportSize({ width, height: 800 });
+      /** Opens B3 of a new workbook with `text`, with no edit left from the step before. */
+      const open = async (text: string) => {
+        await page.keyboard.press('Escape');
+        await openLedger(page);
+        if (field === 'cell editor') return draft(page, 'B3', text);
+        await goTo(page, 'B3');
+        await content.fill(text);
+        await paint(page);
+      };
+      /** Opens B3 with `text`, and shows the message of its refused commit. */
+      const refused = async (text: string) => {
+        await open(text);
+        await page.keyboard.press('Enter');
+        await paint(page);
+      };
+      const drafted = async (text: string, what: string) => {
+        const got = await content.inputValue();
+        if (got !== text) throw new Error(`${when}, ${what} gave "${got}", not "${text}"`);
+      };
+      await refused('=SUM(');
+      const [from, to] = [await middleOf(page, a10), await middleOf(page, b10)];
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await paint(page);
+      await page.mouse.move(from.x + 6, from.y);
+      await paint(page);
+      await drafted('=SUM(A10', 'a move of 6 pixels');
+      await page.mouse.move(to.x, from.y, { steps: 6 });
+      await paint(page);
+      await page.mouse.up();
+      await drafted('=SUM(A10:B10', 'a drag to the side');
+      await refused('=SUM(');
+      await doubleClick(page, b10);
+      await drafted('=SUM(B10', 'a double-click');
+      await open('=SUM(B2');
+      const b5 = await middleOf(page, { col: 1, row: 5 });
+      await page.keyboard.down('Alt');
+      await page.mouse.click(b5.x, b5.y);
+      await page.keyboard.up('Alt');
+      await paint(page);
+      await page.keyboard.down('ControlOrMeta');
+      await doubleClick(page, b10);
+      await page.keyboard.up('ControlOrMeta');
+      await drafted('=SUM(B2,B10', 'a double-click with the modifier');
+      // The message of a refused press can cover the cell: the keyboard stays in the formula.
+      await open('=ROUND(101');
+      await page.keyboard.down('Alt');
+      await doubleClick(page, { col: 1, row: 1 });
+      await page.keyboard.up('Alt');
+      await page.keyboard.type(',0)');
+      await drafted('=ROUND(101,0)', 'typing after refused presses');
+      await page.keyboard.press('Escape');
+    }
+  await page.setViewportSize({ width: 1280, height: 800 });
+}
+
 /** Taps beside the open cell editor, on a touch screen. */
 async function verifyTaps(page: Page): Promise<void> {
   /** Two taps at one place, with a paint after each one. */
@@ -611,16 +685,25 @@ async function verifyTaps(page: Page): Promise<void> {
       await holds(page, 'B3', '55', when);
     }
   await openLedger(page);
-  await draft(page, 'B3', '=1+');
+  // No reference can go after a number in a call, so each tap asks for a commit.
+  await draft(page, 'B3', '=ROUND(101');
   for (const cell of [
     { col: 1, row: 2 },
     { col: 1, row: 10 },
   ]) {
     await doubleTap(await middleOf(page, cell));
-    await page.keyboard.type('+');
+    await page.keyboard.type('2');
   }
   const kept = await editorText(page);
-  if (kept !== '=1+++') throw new Error(`after refused taps, the draft is "${kept}"`);
+  if (kept !== '=ROUND(10122') throw new Error(`after refused taps, the draft is "${kept}"`);
+  await page.keyboard.press('Escape');
+  // After an operator, the taps pick the cell. The first one takes the message of the refusal away.
+  await draft(page, 'B3', '=1+');
+  await page.keyboard.press('Enter');
+  await paint(page);
+  await doubleTap(await middleOf(page, { col: 1, row: 10 }));
+  const picked = await editorText(page);
+  if (picked !== '=1+B10') throw new Error(`after a double tap, the draft is "${picked}"`);
   await page.keyboard.press('Escape');
   await draft(page, 'B3', '77 88');
   const field = (await page.locator('.xlsx-cell-editor').boundingBox())!;
@@ -638,6 +721,7 @@ async function verifyDemo(page: Page, url: string): Promise<void> {
   await verifyLastRowKept(page);
   await verifyCoveredByNotice(page);
   await verifyDragsAfterCommit(page);
+  await verifyFormulaPresses(page);
   await openWorkbook(page);
   await verifyCells(page);
   await verifySelections(page);
@@ -704,6 +788,6 @@ export async function verifyDoubleClick(
   return (
     'in both demos, a double-click across a paint edited the cell under the pointer, also with ' +
     'an open edit whose commit moved the grid or covered the cell, after a scroll, and at another zoom, a drag and a ' +
-    'third click after such a commit acted on the pressed cells, a quick drag after a click selected its range with no editor, a heading edge fitted and dragged, and a double tap beside an open edit kept its draft and edited the tapped cell'
+    'third click after such a commit acted on the pressed cells, a quick drag after a click selected its range with no editor, a heading edge fitted and dragged, a formula picked the pressed cells after a refused commit, and a double tap beside an open edit kept its draft and edited the tapped cell'
   );
 }

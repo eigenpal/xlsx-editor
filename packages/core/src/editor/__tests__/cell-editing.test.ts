@@ -490,7 +490,8 @@ describe('the cell editor', () => {
     expect(snap.editing).toBe(true);
     expect(input.value).toBe('=SUM(A1');
     expect(snap.refusal?.code).toBe('unreadable-formula');
-    expect(live.textContent).toBe('editing.refused.unreadable-formula');
+    expect(snap.refusal?.formulaCorrection).toBe('close-parenthesis');
+    expect(live.textContent).toBe('editing.formulaCorrection.parenthesis');
     expect(input.getAttribute('aria-invalid')).toBe('true');
     const reason = input.getAttribute('aria-describedby')!;
     expect(input.ownerDocument.getElementById(reason)?.textContent).toBe(live.textContent);

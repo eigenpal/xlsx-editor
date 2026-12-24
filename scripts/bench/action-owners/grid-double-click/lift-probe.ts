@@ -40,7 +40,9 @@ async function observe(
     editor.select({ row: 2, col: 1 });
     await settle(editor);
     if (held.size !== 0 || refusal()) throw new Error('start');
-    editor.beginEdit('=SUM(');
+    // An extra closing parenthesis triggers a refusal without opening argument help.
+    // Only the refusal should attach viewport listeners in this check.
+    editor.beginEdit('=1+2)');
     if (editor.commitEdit().ok) throw new Error('commit');
     await settle(editor);
     if (!refusal()) throw new Error('refusal');

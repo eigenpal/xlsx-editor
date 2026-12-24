@@ -83,9 +83,9 @@ export function refusesReference(code: EditRefusalCode): boolean {
 /**
  * Whether the refusal `code`, while a cell edit is open, can refuse the text of that edit, so
  * that a field that shows the text, such as the formula bar, marks it invalid. A refusal of a
- * typed reference, a composing input method, a pending edit, or a dropped edit does not. The
- * code alone cannot tell a refusal of the open edit from a refusal of a call that leaves the
- * edit open, such as `enterValue(text, at)` for another cell: a field that marks the text
+ * typed reference, a composing input method, a pending edit, a dropped edit, or a press that
+ * cannot add a reference to a formula does not. The code alone cannot tell a refusal of the open
+ * edit from a refusal of a call that leaves the edit open, such as `enterValue(text, at)` for another cell: a field that marks the text
  * marks it only for a refusal that comes while the edit is open.
  *
  * @public
@@ -95,6 +95,7 @@ export function refusesEditText(code: EditRefusalCode): boolean {
     !GO_TO_CODES.has(code) &&
     code !== 'composing' &&
     code !== 'edit-pending' &&
-    code !== 'edit-dropped'
+    code !== 'edit-dropped' &&
+    code !== 'formula-reference'
   );
 }

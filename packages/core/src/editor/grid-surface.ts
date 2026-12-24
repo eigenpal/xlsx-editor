@@ -6,6 +6,7 @@
 import type { GridRange } from '../contracts/index.ts';
 import { MAX_COLS, MAX_ROWS, columnLetters } from '../store/index.ts';
 import type { AxisEntry, PaneLayout, SheetLayout } from '../layout/index.ts';
+import type { StaleCell } from './stale-cells.ts';
 import { rangeOutline, rangeRects, type ViewState } from './view-map.ts';
 
 /** The elements of a mounted surface. */
@@ -266,7 +267,31 @@ const PENDING_EDGE = 2;
 const STALE_MARK = 7;
 const STALE_EDGE = 1.5;
 
+/**
+ * The sign of a formula cell with no result: a plate with the letters ƒx. Both are outlines from
+ * the top left corner of the plate, which is `width` by `height` units, so they need no font and
+ * no text measurement. The plate has the light tone of the mark edge and the letters have the
+ * dark tone of the mark, so the letters are legible on every cell fill. The plate also tells the
+ * sign from the text of the workbook.
+ */
+const PLATE = {
+  width: 15,
+  height: 13,
+  plate: 'm3 0h9q3 0 3 3v7q0 3-3 3h-9q-3 0-3-3v-7q0-3 3-3z',
+  letters:
+    'm8.2 2.5q-.6-.3-1.2-.3-1.8 0-2.2 2.1l-.9 4.8q-.2 1-.9 1-.4 0-.8-.2l-.3 1.1q.6.3 1.2.3 1.8 0' +
+    ' 2.2-2.1l.9-4.8q.2-1 .9-1 .4 0 .8.2zm-.8 2.6h-4.3l-.2 1.2h4.3zm2.6 0h-1.5l3.2 5h1.5z' +
+    'm3.1 0h-1.5l-3.1 5h1.5z',
+} as const;
+/** The height of the sign in points, and the least height that is legible, in CSS pixels. */
+const SIGN_POINTS = 9.75;
+const SIGN_MIN = 11;
+/** The least space between the sign and the edge of its cell, in CSS pixels. */
+const SIGN_GAP = 1.5;
+
 const SVG = 'http://www.w3.org/2000/svg';
+
+const at = (v: number): number => Math.round(v * 100) / 100;
 
 /**
  * The marks of the cells of `stale`: a triangle in the top left corner of the shown part of each
@@ -275,39 +300,63 @@ const SVG = 'http://www.w3.org/2000/svg';
  * when its text shows across a cell in the window. One element with two paths draws every mark,
  * so the number of nodes does not follow the number of cells, which is large at a low zoom. The
  * accessible rows say the same state in words (`accessibleGrid`).
+ *
+ * A formula cell with no result (`StaleCell.noResult`) shows nothing in the canvas, so it also gets
+ * a sign after its mark (`PLATE`), in two more paths for all of them. The text of another cell
+ * never shows across a formula cell (`layoutSheet`), so the sign covers no text. The sign grows
+ * with the zoom. A cell whose shown part has no room for the whole sign gets the mark only.
  */
 function staleMarks(
   doc: Document,
   box: StageBox,
   view: ViewState,
-  stale: readonly GridRange[]
+  stale: readonly StaleCell[]
 ): SVGElement[] {
-  const at = (v: number) => Math.round(v * 100) / 100;
   const triangle = (x: number, y: number, leg: number) =>
     `M${at(x)} ${at(y)}h${at(leg)}l${-at(leg)} ${at(leg)}z`;
   let edge = '';
   let mark = '';
+  const signHeight = Math.max(SIGN_MIN, SIGN_POINTS * box.scale);
+  const unit = signHeight / PLATE.height;
+  const signWidth = PLATE.width * unit;
+  const signLeft = STALE_MARK + SIGN_GAP;
+  const signs: string[] = [];
   for (const range of stale) {
     const [r] = rangeRects(view, range);
     if (!r) continue;
     const [x, y] = [r.x * box.scale, r.y * box.scale];
-    const leg = Math.min(STALE_MARK, (r.width * box.scale) / 2, (r.height * box.scale) / 2);
+    const [width, height] = [r.width * box.scale, r.height * box.scale];
+    const leg = Math.min(STALE_MARK, width / 2, height / 2);
     if (leg <= 0) continue;
     edge += triangle(x, y, leg);
     mark += triangle(x, y, Math.max(leg - STALE_EDGE, leg / 2));
+    const free = height - signHeight;
+    if (!range.noResult || free < 2 * SIGN_GAP || width < signLeft + signWidth + SIGN_GAP) continue;
+    // In the middle of a row of one line, and next to the mark in a higher cell.
+    const top = y + Math.min(free / 2, signHeight / 3);
+    signs.push(`M${at((x + signLeft) / unit)} ${at(top / unit)}`);
   }
   if (!mark) return [];
   const svg = doc.createElementNS(SVG, 'svg');
   svg.setAttribute('class', 'xlsx-stale-cells');
-  for (const [part, d] of [
-    ['edge', edge],
-    ['mark', mark],
-  ] as const) {
+  const draw = (tone: 'edge' | 'mark', d: string) => {
     const path = doc.createElementNS(SVG, 'path');
-    path.setAttribute('class', `xlsx-stale-cells__${part}`);
+    path.setAttribute('class', `xlsx-stale-cells__${tone}`);
     path.setAttribute('d', d);
     svg.appendChild(path);
-  }
+    return path;
+  };
+  draw('edge', edge);
+  draw('mark', mark);
+  if (signs.length > 0)
+    for (const [tone, part] of [
+      ['edge', 'plate'],
+      ['mark', 'letters'],
+    ] as const) {
+      const path = draw(tone, signs.map((start) => start + PLATE[part]).join(''));
+      path.setAttribute('data-no-result', part);
+      path.setAttribute('transform', `scale(${unit})`);
+    }
   return [svg];
 }
 
@@ -329,7 +378,7 @@ export function drawSelection(
   ranges: readonly GridRange[],
   activeRange: GridRange,
   pending: GridRange | null = null,
-  stale: readonly GridRange[] = []
+  stale: readonly StaleCell[] = []
 ): void {
   const range = ranges[0];
   const single =
@@ -401,4 +450,13 @@ export function listener(
     target.addEventListener(type, run, opts);
     cleanups.push(() => target.removeEventListener(type, run, opts));
   };
+}
+
+/** Keep the events of a pointer that is down on `stage`, also outside it. */
+export function capturePointer(stage: HTMLElement, pointerId: number): void {
+  try {
+    stage.setPointerCapture(pointerId);
+  } catch {
+    // A synthetic pointer has no capture.
+  }
 }

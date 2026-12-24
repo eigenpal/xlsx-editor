@@ -220,6 +220,21 @@ export async function inspectReads(root: string, options: Options) {
     const precisionChecks = await precision(head, browser);
     evidence.push(...precisionChecks.records);
     errors.push(...precisionChecks.errors);
+    // The live help of an open formula edit: the listeners and the sheet change run on every call,
+    // and the grid gestures, the keys and the function list of each adapter only with `browser`,
+    // each host in a child process with its own DOM and a model of the field.
+    const { runChecks: formulaDraft } = await import('../action-owners/formula-draft/index.ts');
+    const formulaDraftChecks = await formulaDraft(head, browser);
+    evidence.push(...formulaDraftChecks.records);
+    errors.push(...formulaDraftChecks.errors);
+    // The commands during an open formula edit: the reads of a toolbar slot and `focus` run on every
+    // call, and Undo and Redo of the Edit menu and the double-click on a sheet tab of each adapter
+    // only with `browser`. Each runtime has child processes with their own DOM, and no port.
+    const { runChecks: formulaCommands } =
+      await import('../action-owners/formula-commands/index.ts');
+    const formulaCommandChecks = await formulaCommands(head, browser);
+    evidence.push(...formulaCommandChecks.records);
+    errors.push(...formulaCommandChecks.errors);
   }
   if (browser) {
     const { browserEvidence } = await import('./browser-evidence.ts');

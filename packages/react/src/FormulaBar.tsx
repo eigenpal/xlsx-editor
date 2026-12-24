@@ -40,6 +40,7 @@ import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactElement } from 'react';
 import {
   MAX_GO_TO_LENGTH,
+  bindFormulaField,
   composesKey,
   contentFieldText,
   editMoveOf,
@@ -115,10 +116,13 @@ function FormulaBarPart() {
     if (at !== null) field.current?.setSelectionRange(at, at);
     showCaretLine(field.current);
   });
-  // The field unmounts with no end of its composition (another workbook loads, or the host
-  // removes the bar): the composition ends for the engine and for the field.
+  // The engine writes a pointed reference, F4, and a chosen function in the field that has the
+  // keyboard (`bindFormulaField`). The field unmounts with no end of its composition (another
+  // workbook loads, or the host removes the bar): the composition ends for the engine and for the
+  // field.
   const bindField = useCallback(
     (el: HTMLTextAreaElement | null) => {
+      bindFormulaField(editor, field.current, el);
       field.current = el;
       if (el || !composing.current) return;
       composing.current = false;
@@ -215,6 +219,8 @@ function FormulaBarPart() {
           onKeyDown={onKeyDown}
           onSelect={(e) => showCaretLine(e.currentTarget)}
         />
+        {/* The engine fills it: what the arrow keys do in an open formula (`formula-cue.ts`). */}
+        <span className="xlsx-cell-content-keys" />
         {shortened ? (
           <span
             id={shortenedId}
@@ -230,7 +236,7 @@ function FormulaBarPart() {
         ) : null}
       </div>
       <span id={hintId} hidden>
-        {t('formulaBar.contentHint')}
+        {`${t('formulaBar.contentHint')} ${t('formulaBar.arrowsHint')}`}
       </span>
       <span id={reasonId} hidden>
         {reason}

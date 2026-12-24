@@ -38,6 +38,37 @@ You can use the editor with the keyboard alone:
 
 For each key, see [Keyboard](https://github.com/eigenpal/xlsx-editor/blob/main/packages/react/docs/toolbar-and-keyboard.md#keyboard) and [Toolbar keyboard](https://github.com/eigenpal/xlsx-editor/blob/main/packages/react/docs/toolbar-and-keyboard.md#toolbar-keyboard).
 
+## Choose functions, worksheets, and defined names with the keyboard
+
+Start a formula in the cell or the formula bar. Type `=SU` to see matching functions.
+Press Tab or Enter to insert the highlighted function and keep editing. Use Up and Down to change the selection.
+While the list is open, Left and Right move the caret in the formula. They keep that use after the list closes, until you change the text or press F2.
+If you type a complete defined name, Enter or Tab commits the formula.
+The list omits hidden names and names for constants. You can still type those names in full.
+Press Escape to dismiss the list. With the list closed, Escape cancels the cell edit.
+An incomplete function name, such as `=su`, stays in the field when you leave the cell or save. With the list closed by Escape, the arrow keys keep the keyboard there too. So do Shift+Tab and Shift+Enter. The field is marked invalid. Its description and an announcement give the reason.
+
+For example, choose `SUM`, type `C2:C6)` and press Enter. Select the cell again to see `=SUM(C2:C6)` in the formula bar.
+You can also type the start of a worksheet or defined name. The list shows the scope of each name.
+If the list offers both a function and a sheet named `Index`, it shows the function first. Press Down to choose the sheet.
+Select a worksheet and type the cell address after the exclamation mark. The argument hint emphasizes the argument at the caret.
+
+## Pick cells for a formula with the arrow keys
+
+Type `=SUM(` in a cell or the formula bar, then press an arrow key. The editor writes the reference of the next cell in that direction. Press more arrow keys to move the reference. Hold Shift to extend or shrink the range. Hold Control or Command to go to the edge of the data. Press F4 to pin it. Type a comma or `)` to continue.
+
+Each pick gets an outline in the grid, and a polite announcement of its reference, for example "L16:L18". Undo and Redo announce the step and the reference that the formula then has. F4 announces the reference with its `$` markers. If the picked cell is out of view, the grid scrolls to it.
+
+Press F2 to move the caret with the arrow keys, and press F2 again to pick cells. When you edit a stored formula, the arrow keys move the caret first. After you type an operator, a comma, or `(`, the next arrow key picks a cell. To replace a reference, select it, press F2, and press an arrow key. If the key picks the cell that the reference already names, press the key again to go on from that cell.
+
+While you edit a formula, the end of the formula bar shows what the arrow keys do at the caret, and what they do after F2. For example, it shows "Arrow keys pick cells. F2: move in text". In a cell, "Arrow keys finish the edit" means that an arrow key applies the formula and moves to the next cell. An editor less than 1100 pixels wide shows a shorter text in two lines. Below 640 pixels, it shows none. Each F2 has a polite announcement of the new use. A change that comes from typing has none.
+
+The formula bar shows the same text when you select a reference in a stored formula, before you change it. The selection and F2 start no edit.
+
+If Enter refuses the formula, the editor keeps your pick. The arrow keys still move it, or type the missing part.
+
+Where the arrow keys pick no cell, they move the caret after a refusal, in a cell and in the formula bar. For example, type `=ROUND(G5)` and press Enter. The message asks for the digits. Press Left, type `,2`, and press Enter again. After you change the text, the arrow keys have their usual use.
+
 ## Hear the editor with a screen reader
 
 The editor takes its accessible names from the locale catalog, so they change with the language of the interface. With the English catalog, a screen reader hears these items:
@@ -47,7 +78,7 @@ The editor takes its accessible names from the locale catalog, so they change wi
 | Editor | A region "Workbook editor" that holds the chrome and the grid. |
 | Toolbar | A toolbar "Formatting controls". A disabled control has its reason as its description. |
 | Formula bar | The text box "Cell reference" for the name box, and the text box "Cell content" for the text of the active cell. |
-| Grid | A grid "Worksheet Sales", with the row and column count of a full worksheet. Its description tells how to leave the grid. Each cell in view that shows text is a grid cell with that text. A formula result that can be out of date ends with "not recalculated". The same cells show a mark in their top left corner. The mark keeps a dark tone with a light edge in the dark theme and in forced colors. |
+| Grid | A grid "Worksheet Sales", with the row and column count of a full worksheet. Its description tells how to leave the grid. Each cell in view that shows text is a grid cell with that text. A formula result that can be out of date ends with "not recalculated". The same cells show a mark in their top left corner. Without a connected session, a small ƒx also identifies formulas with no result when space permits. The mark keeps a dark tone with a light edge in the dark theme and in forced colors. |
 | Active cell | A polite announcement of the reference and the shown text, for example "B3, 1234.5678", or "B4, empty". For a formula, the formula follows the text. A result that can be out of date ends with "not recalculated". |
 | Selection | A polite announcement of the range, for example "A1:B4 selected". When Enter or Tab moves the active cell inside the range, the active cell follows: "A1:B4 selected. A2, North". A selection of several ranges names each range: "2 ranges selected: B2:C4, E5". |
 | Cell editor | The text box "Cell editor". |

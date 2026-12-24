@@ -242,7 +242,6 @@ export class RevisionGraph {
     rebuild = false
   ): Generator<void, GraphRevision> {
     if (this.#busy) throw new GraphStopped('invalid-source');
-    const previous = this.#ready;
     const snapshot = view.snapshot;
     budget.check();
     if (
@@ -250,15 +249,11 @@ export class RevisionGraph {
       snapshot.revision !== view.storeRevision ||
       !Number.isSafeInteger(view.revision) ||
       view.revision < 1 ||
-      (previous && view.revision < previous.revision)
+      (this.#ready && view.revision < this.#ready.revision)
     )
       throw new GraphStopped('invalid-source');
-    if (
-      !rebuild &&
-      previous &&
-      previous.revision === view.revision &&
-      snapshot === previous.snapshot
-    )
+    const previous = rebuild ? undefined : this.#ready;
+    if (previous && previous.revision === view.revision && snapshot === previous.snapshot)
       return previous;
     this.#ready = undefined;
     this.#busy = true;
@@ -267,7 +262,7 @@ export class RevisionGraph {
       let result: GraphRevision | null = null;
       const slice = { start: budget.visits + budget.codeUnits + budget.references };
       const read = () => scan(revisionInputs(snapshot, this.#display), budget, slice);
-      if (previous && !rebuild) {
+      if (previous) {
         const changed = yield* scan(
           effects(
             previous.snapshot,

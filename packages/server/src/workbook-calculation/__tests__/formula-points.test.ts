@@ -195,3 +195,29 @@ test('propagate a refusal during insertion and deletion', () => {
     expect(work).toBe(3);
   }
 });
+
+test('split a single column at every width and join its rows again', () => {
+  const points = new FormulaPoints();
+  const sheet = 'Costs';
+  let work = 0;
+  for (let row = 0; row < 1024; row++) {
+    points.set({ sheet, row, col: 0 }, row, () => work++);
+  }
+  // One row path per insertion and a bounded number of column groups.
+  expect(work).toBeLessThan(1024 * 18);
+  for (const col of [1, 4, 64, 1024]) {
+    const extra = { sheet, row: 11, col };
+    points.set(extra, 1024, step);
+    const a = { ...whole, top: 10, bottom: 12, right: col - 1 };
+    const b = { ...a, right: col };
+    expect(query(points, sheet, a).ids).toEqual([10, 11, 12]);
+    expect(query(points, sheet, b).ids).toEqual([10, 11, 12, 1024]);
+    points.delete({ sheet, row: 11, col: 0 }, step);
+    expect(query(points, sheet, a).ids).toEqual([10, 12]);
+    expect(query(points, sheet, b).ids).toEqual([10, 12, 1024]);
+    points.delete(extra, step);
+    points.set({ sheet, row: 11, col: 0 }, 11, step);
+    expect(query(points, sheet, b).ids).toEqual([10, 11, 12]);
+    expect(query(points, sheet, { ...b, left: col }).ids).toEqual([]);
+  }
+});

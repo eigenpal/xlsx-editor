@@ -24,8 +24,8 @@ type Rows =
   | {
       readonly key: number;
       readonly end: number;
-      low: Rows;
-      high: Rows;
+      readonly low: Rows;
+      readonly high: Rows;
     };
 
 // Find the highest differing bit. Compare rows separately because a key exceeds 32 bits.
@@ -52,8 +52,15 @@ function change(
   const side = key < (rows.key + rows.end) / 2 ? 'low' : 'high';
   const next = change(rows[side], key, point, step);
   if (!next) return side === 'low' ? rows.high : rows.low;
-  rows[side] = next;
-  return rows;
+  // For x:c (CT_Cell, ECMA-376 Part 1, 18.3.1.4) in a single column,
+  // a parent can share the row index with its only child. Copy
+  // just the changed path so a later split cannot change the other group.
+  return {
+    key: rows.key,
+    end: rows.end,
+    low: side === 'low' ? next : rows.low,
+    high: side === 'high' ? next : rows.high,
+  };
 }
 
 function visitRows(
@@ -75,7 +82,8 @@ function visitRows(
 }
 
 // Each point belongs to one column group at each width. Only occupied groups exist.
-// A group has at most 16 children. All five row indexes share the same point object.
+// A group has at most 16 children. It needs its own row index only when
+// formulas occupy more than one child. The point itself is shared at all levels.
 const WIDTHS = [MAX_COLS, 1024, 64, 4, 1] as const;
 
 interface Group {
@@ -95,9 +103,11 @@ function update(
   point: Point | undefined,
   step: Step
 ): void {
-  group.rows = change(group.rows, key, point, step);
   const width = WIDTHS[level + 1];
-  if (!width || !group.rows) return;
+  if (!width) {
+    group.rows = change(group.rows, key, point, step);
+    return;
+  }
   step();
   const left = Math.floor(col / width) * width;
   const children = (group.children ??= new Map<number, Group>());
@@ -105,6 +115,8 @@ function update(
   update(child, level + 1, col, key, point, step);
   if (child.rows) children.set(left, child);
   else children.delete(left);
+  if (children.size > 1) group.rows = change(group.rows, key, point, step);
+  else group.rows = children.values().next().value?.rows;
 }
 
 /**

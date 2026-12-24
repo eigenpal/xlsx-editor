@@ -284,6 +284,27 @@ function* plan(
       break;
     }
   }
+  // Independent formulas in x:f (CT_CellFormula, ECMA-376 Part 1, 18.3.1.40)
+  // already in worksheet order need no component search or priority queue.
+  // Check the current positions. An edit can change the order of formula IDs.
+  let previous: number | undefined;
+  let ordered = true;
+  for (const node of nodes.values()) {
+    yield;
+    if (node.inputs.size || (previous !== undefined && index.compare(previous, node.id) >= 0)) {
+      ordered = false;
+      break;
+    }
+    previous = node.id;
+  }
+  if (ordered) {
+    const steps: CalculationStep[] = [];
+    for (const id of required) {
+      yield;
+      steps.push({ kind: 'formula', members: [id] });
+    }
+    return { required, steps, volatile: unedited, lasting };
+  }
   const ready = new Ready((a, b) => {
     budget.step();
     return index.compare(a, b) < 0;

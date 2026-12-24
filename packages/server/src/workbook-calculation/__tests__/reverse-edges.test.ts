@@ -97,3 +97,40 @@ describe('sparse reader identities', () => {
     expect(() => stopped.check()).toThrow('cancelled');
   });
 });
+
+test('removing a range moves all readers of its successor exactly once', () => {
+  const index = new ReverseEdges();
+  const area = (top: number) => ({ top, bottom: top + 1, left: 0, right: 2 });
+  const { step } = new GraphBudget();
+  const readers = (row: number) => {
+    const ids: number[] = [];
+    index.visit({ sheet: 'Rates', row, col: 2 }, step, (id) => ids.push(id));
+    return ids.sort((a, b) => a - b);
+  };
+  for (const row of [5, 2, 8, 7, 9]) index.change('Rates', area(row), row, true, step);
+  for (const id of [0, 7, 10, 10]) index.change('Rates', area(7), id, true, step);
+  index.change('Rates', area(5), 5, false, step);
+  expect(readers(5)).toEqual([]);
+  expect(readers(7)).toEqual([0, 7, 10]);
+  expect(readers(8)).toEqual([0, 7, 8, 10]);
+  for (const id of [7, 7, 10]) index.change('Rates', area(7), id, false, step);
+  expect(readers(7)).toEqual([0]);
+  index.change('Rates', area(7), 0, false, step);
+  expect(readers(8)).toEqual([8]);
+  expect(readers(3)).toEqual([2]);
+});
+
+test('charge every formula reading the same rectangle and stop before the next one', () => {
+  const index = new ReverseEdges();
+  const a = { top: 0, bottom: 500_000, left: 3, right: 4 };
+  const budget = new GraphBudget();
+  for (let i = 0; i < 512; i++) index.change('Costs', a, i, true, budget.step);
+  expect(budget.visits).toBeLessThan(512 * 4);
+  const seen = new Set<number>();
+  const short = new GraphBudget({ visits: 20 });
+  expect(() =>
+    index.visit({ sheet: 'Costs', row: 100, col: 3 }, short.step, (id) => seen.add(id))
+  ).toThrow('visits');
+  expect(seen.size).toBeGreaterThan(0);
+  expect(seen.size).toBeLessThan(20);
+});

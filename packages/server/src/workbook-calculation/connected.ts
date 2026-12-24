@@ -172,7 +172,9 @@ export class ConnectedCalculation {
     if (this.#busy) throw new GraphStopped('invalid-source');
     this.#pending = undefined;
     this.#busy = true;
-    const last = this.current;
+    // Every explicit rebuild installs a fresh frame. The old one has no
+    // role in the identity check below and can be released during the scan.
+    const last = rebuild ? undefined : this.current;
     try {
       const frame = yield* this.#graph.synchronize(view, changes, budget, rebuild);
       if (frame !== last) {

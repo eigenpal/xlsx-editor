@@ -228,7 +228,7 @@ function trigger(
       {...attributes}
       title={title}
       onClick={() => {
-        if (s.isEnabled.value) popup.setOpen(!popup.open.value);
+        if (s.isEnabled.value) popup.toggle();
       }}
       {...popupTriggerKeys(popup, s.isEnabled.value)}
     >
@@ -728,7 +728,7 @@ export const ColorPalette = defineComponent({
             aria-label={t('colorPicker.colorOptions', { label })}
             {...caretAttributes}
             onClick={() => {
-              if (s.isEnabled.value) popup.setOpen(!popup.open.value);
+              if (s.isEnabled.value) popup.toggle();
             }}
             onKeydown={(e: KeyboardEvent) => {
               const action = popupTriggerAction(e.key, popup.open.value);
@@ -931,7 +931,7 @@ export const GroupMenu = defineComponent({
             {...(reason ? { 'aria-disabled': 'true', 'data-disabled': '' } : {})}
             {...(reason ? { 'aria-describedby': reasonId } : {})}
             onMousedown={guardToolbarMousedown}
-            onClick={() => rows.isEnabled.value && popup.setOpen(!popup.open.value)}
+            onClick={() => rows.isEnabled.value && popup.toggle()}
             {...popupTriggerKeys(popup, rows.isEnabled.value)}
           >
             <ChromeIcon paths={group.menu?.paths ?? null} />

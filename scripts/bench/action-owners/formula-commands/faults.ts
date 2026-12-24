@@ -83,6 +83,15 @@ const CORE: Files = {
   return { numberFormat: builtinOrCode(builtin, patch.numberFormat.code, read) };`,
     ],
   ],
+  // A menu can return to the held field before it calls the editor's focus method.
+  // Break both paths for the same fault. Keep the normal field and caret checks.
+  'packages/core/src/editor/edit-field.ts': [
+    [
+      'const field = editor.snapshot().editing ? fields.get(editor) : undefined;',
+      `const field = editor.snapshot().editing && !fault('noBar') && !fault('toGrid')
+        ? fields.get(editor) : undefined;`,
+    ],
+  ],
   'packages/core/src/editor/xlsx-editor.ts': [
     [
       'focusSurface(openBarOf(this.edits) ?? this.edits.input ?? this.els?.scroller);',

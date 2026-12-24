@@ -196,13 +196,18 @@ export function enterMenuPanel(
 }
 
 /**
- * A press on a menu bar trigger keeps the keyboard where it was. When that is another trigger of
- * the same bar, move it to `trigger`, so the next key acts on the menu that the press opened and
- * not on the menu of the trigger that still holds the keyboard. @internal
+ * A press on a menu bar trigger keeps the keyboard where it was, when that is outside the bar. When
+ * the bar holds it, a press that opens the menu moves it to `trigger`, so the next key acts on that
+ * menu and not on the menu of the trigger that still holds the keyboard. A press that closes the
+ * menu (`focusGrid`) gives it to the grid, so the next typed key edits the active cell. A hover
+ * that switches the open menu moves it as an opening press does: the panel that goes can hold it.
+ * @internal
  */
-export function followPressedTrigger(trigger: HTMLElement): void {
-  const menubar = trigger.closest('[role="menubar"]');
-  if (menubar?.contains(trigger.ownerDocument.activeElement)) trigger.focus();
+export function followPressedTrigger(trigger: HTMLElement, focusGrid?: () => void): void {
+  const active = (trigger.getRootNode() as Document | ShadowRoot).activeElement;
+  if (!active || !trigger.closest('[role="menubar"]')?.contains(active)) return;
+  if (focusGrid) focusGrid();
+  else trigger.focus();
 }
 
 /** The text field of a toolbar popup that a typed character goes into. */

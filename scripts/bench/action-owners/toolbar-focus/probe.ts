@@ -107,11 +107,16 @@ const LAYERS = {
   list: '.xlsx-toolbar-list-popup',
   colors: '.xlsx-toolbar-color-popup',
   menu: '.xlsx-toolbar-menu',
+  menubar: '[role="menubar"] [role="menu"]',
   dialog: '.xlsx-dialog',
 };
 const MORE = '.xlsx-toolbar-more > button';
 const LIST = '[data-slot="number.format"]';
 const FILL = '[data-slot="fill.color"]';
+const BOLD = '[data-slot="font.bold"]';
+const EDIT_MENU = '[role="menubar"] > [data-menu="edit"] > [role="menuitem"]';
+const FORMAT_MENU = '[role="menubar"] > [data-menu="format"] > [role="menuitem"]';
+const ZOOM = '[data-slot="view.zoomIn"]';
 const DIALOG_BUTTON = '.xlsx-toolbar [data-slot="number.custom"]';
 
 function createPage(m: Mounted, e: XlsxEditorInstance, fault: Fault | null, watches: Watches) {
@@ -128,6 +133,7 @@ function createPage(m: Mounted, e: XlsxEditorInstance, fault: Fault | null, watc
     if (at?.getAttribute('role') === 'option') return 'option';
     if (at?.matches('.xlsx-dialog input')) return 'code';
     if (at?.matches(MORE)) return 'more-button';
+    if (at?.matches(EDIT_MENU)) return 'menu-trigger';
     return at?.dataset.slot ?? 'other';
   };
   const act = async <T>(run: Promise<T>): Promise<T> => {
@@ -156,6 +162,7 @@ function createPage(m: Mounted, e: XlsxEditorInstance, fault: Fault | null, watc
     refusal: () => e.snapshot().refusal?.code ?? null,
     press: (el: HTMLElement | null) => act(input.press(el)),
     pressAt: (css: string) => page.press(find(css)),
+    hoverAt: (css: string) => act(input.move(find(css))),
     key: (key: string) => act(input.key(key)),
     async focusOn(css: string) {
       find(css)?.focus();
@@ -270,6 +277,24 @@ const INSIDE: Readonly<Record<string, Inside>> = {
   },
 };
 
+/** The buttons that open a popup, by the layer that they open. */
+const BUTTONS: Readonly<Record<string, string>> = {
+  more: MORE,
+  list: LIST,
+  colors: caret('fill.color'),
+  menu: '[data-group-menu="clear"]',
+};
+
+/** Open a popup, move the keyboard into it, and press its button again. */
+async function pressTwice(p: Page, layer: string) {
+  await p.pressAt(BUTTONS[layer]!);
+  await p.key('ArrowDown');
+  const popup = p.find(LAYERS[layer as keyof typeof LAYERS]);
+  const inside = popup?.contains(document.activeElement) === true;
+  await p.pressAt(BUTTONS[layer]!);
+  return { inside, at: p.view(), edits: p.edits(), next: await p.next() };
+}
+
 /** Open the popup of a part, from the panel when the bar has one. */
 async function open(p: Page, part: Inside) {
   if (p.find(MORE)) await p.openMore();
@@ -284,6 +309,46 @@ async function openDialog(p: Page, by: 'key' | 'mouse' = 'mouse') {
   await p.key('Enter');
 }
 
+/** Open the Edit menu with the keyboard: the focus goes to its first row. */
+async function openEditMenu(p: Page) {
+  await p.focusOn(EDIT_MENU);
+  await p.key('ArrowDown');
+}
+
+/** Press Bold, and type the next key. */
+async function pressBold(p: Page, views: string[]) {
+  await p.pressAt(BOLD);
+  const did = { views: [...views, p.view()], active: p.active('font.bold'), edits: p.edits() };
+  return { ...did, next: await p.next() };
+}
+
+/** Press the button of the Edit menu, from the focus on `from` when there is one. */
+async function pressMenu(p: Page, from: string | null, times: number, views: string[] = []) {
+  if (from) {
+    await p.focusOn(from);
+    views.push(p.view());
+  }
+  for (let i = 0; i < times; i++) {
+    await p.pressAt(EDIT_MENU);
+    views.push(p.view());
+  }
+  return { views, edits: p.edits(), next: await p.next() };
+}
+
+/** Open the Edit menu with the keyboard, and press its button. */
+async function closeMenu(p: Page) {
+  await openEditMenu(p);
+  return pressMenu(p, null, 1, [p.view()]);
+}
+
+/** Open the Format menu with the keyboard, and move the mouse over the Edit menu. */
+async function hoverMenu(p: Page): Promise<string[]> {
+  await p.focusOn(FORMAT_MENU);
+  await p.key('ArrowDown');
+  await p.hoverAt(EDIT_MENU);
+  return [p.view()];
+}
+
 /** The dialog closes again, unless the fault keeps it open. */
 async function openAndClose(p: Page) {
   await openDialog(p);
@@ -291,6 +356,66 @@ async function openAndClose(p: Page) {
 }
 
 const BODIES: Readonly<Record<string, Body>> = {
+  'trigger.closes': pressTwice,
+  'trigger.view': pressTwice,
+  async 'trigger.refused'(p, arg) {
+    const reason = p.reason(BUTTONS[arg]!);
+    await p.pressAt(BUTTONS[arg]!);
+    return { reason, at: p.view(), edits: p.edits(), refusal: p.refusal() };
+  },
+  async 'trigger.nested'(p) {
+    await p.openMore();
+    await p.pressAt(LIST);
+    await p.key('ArrowDown');
+    const views = [p.view()];
+    for (const button of [LIST, MORE]) {
+      await p.pressAt(button);
+      views.push(p.view());
+    }
+    return { views, edits: p.edits() };
+  },
+  async 'bar.list'(p) {
+    await p.focusOn(LIST);
+    const views: string[] = [];
+    for (const key of ['ArrowDown', 'Escape']) {
+      await p.key(key);
+      views.push(p.view());
+    }
+    return pressBold(p, views);
+  },
+  async 'bar.dialog'(p) {
+    await openDialog(p, 'key');
+    const views = [p.view()];
+    await p.pressAt(CANCEL);
+    return pressBold(p, [...views, p.view()]);
+  },
+  async 'bar.panel'(p) {
+    await p.openDialogByKey();
+    await p.pressAt(CANCEL);
+    const views = [p.view()];
+    await p.pressAt('[data-slot="alignment.center"]');
+    return { views: [...views, p.view()], edits: p.edits() };
+  },
+  async 'bar.view'(p) {
+    const before = p.e.snapshot().zoom;
+    await p.focusOn(LIST);
+    const views = [p.view()];
+    await p.pressAt(ZOOM);
+    views.push(p.view());
+    const zoomed = p.e.snapshot().zoom > before;
+    return { views, zoomed, edits: p.edits(), next: await p.next() };
+  },
+  'menupress.opens': (p) => pressMenu(p, LIST, 2),
+  'menupress.view': (p) => pressMenu(p, LIST, 2),
+  'menubutton.follows': (p) => pressMenu(p, FORMAT_MENU, 2),
+  'menubutton.closes': closeMenu,
+  'menubutton.view': closeMenu,
+  async 'menuhover.keys'(p) {
+    const views = await hoverMenu(p);
+    await p.key('ArrowDown');
+    return pressMenu(p, null, 1, [...views, p.view()]);
+  },
+  'menuhover.view': async (p) => pressMenu(p, null, 1, await hoverMenu(p)),
   async 'part.applies'(p, arg) {
     const part = INSIDE[arg]!;
     await open(p, part);
@@ -355,7 +480,7 @@ const BODIES: Readonly<Record<string, Body>> = {
   async 'button.zooms'(p) {
     await p.openMore();
     const before = p.e.snapshot().zoom;
-    await p.pressAt('[data-slot="view.zoomIn"]');
+    await p.pressAt(ZOOM);
     return { at: p.view(), zoomed: p.e.snapshot().zoom > before, edits: p.edits() };
   },
   async 'main.applies'(p) {
@@ -578,6 +703,52 @@ const BODIES: Readonly<Record<string, Body>> = {
     await p.key('ArrowDown');
     const { status, selectionRef } = p.e.snapshot();
     return { open: opened, live, status, cell: selectionRef };
+  },
+  async 'menubar.press'(p) {
+    const count = counter(p);
+    await openEditMenu(p);
+    const seen = { live: count(), views: [p.view()] };
+    await p.pressAt(BOLD);
+    seen.views.push(p.view());
+    const did = { active: p.active('font.bold'), edits: p.edits() };
+    return { ...seen, ...did, next: await p.next() };
+  },
+  async 'menubar.next'(p) {
+    const count = counter(p);
+    await openEditMenu(p);
+    const seen = { live: [count()], views: [p.view()] };
+    await p.key('ArrowRight');
+    seen.live.push(count());
+    seen.views.push(p.view());
+    return seen;
+  },
+  async 'menubar.stops'(p) {
+    const count = counter(p);
+    await openEditMenu(p);
+    await p.pressAt(BOLD);
+    const live = count();
+    const views = [p.view()];
+    await p.focusOn(EDIT_MENU);
+    views.push(p.view());
+    await p.pressAt(BOLD);
+    return { live, views: [...views, p.view()], edits: p.edits() };
+  },
+  async 'menubar.escape'(p) {
+    await openEditMenu(p);
+    await p.pressAt(BOLD);
+    const next = await p.next();
+    await p.key('Escape');
+    return { next, at: p.view(), draft: p.draft(), edits: p.edits() };
+  },
+  async 'menubar.unmounted'(p) {
+    const count = counter(p);
+    // A press opens the menu and leaves the keyboard in the grid, which stays.
+    await p.pressAt(EDIT_MENU);
+    const opened = count();
+    await p.m.removeBar();
+    const live = count();
+    await p.key('ArrowDown');
+    return { open: opened, live, status: p.e.snapshot().status, next: await p.next() };
   },
   async 'frame.holds'(p) {
     const native = () => p.find<HTMLDialogElement>(LAYERS.dialog)?.open === true;

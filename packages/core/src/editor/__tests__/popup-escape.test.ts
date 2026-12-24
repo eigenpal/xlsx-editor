@@ -3,11 +3,17 @@
 // spend it too. A key from the host page goes on, with its default prevented, so a host layer
 // that closes on Escape (a side panel that holds the editor) can see that the key closed the
 // popup and stay open. A press outside the popup closes it, but a press in a dialog that this
-// editor shows above the popup does not.
+// editor shows above the popup does not. A press in the same editor also moves the focus of the
+// closed popup to the grid, and a press on the host page or in another editor moves none.
 
 import { afterEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import { listenForOutsidePress, listenForPopupEscape, listenForPopupFocusLeave } from '../index.ts';
+import {
+  listenForOutsidePress,
+  listenForPopupEscape,
+  listenForPopupFocusLeave,
+  releasePopupFocus,
+} from '../index.ts';
 
 const stops: (() => void)[] = [];
 afterEach(() => stops.splice(0).forEach((stop) => stop()));
@@ -162,5 +168,120 @@ describe('a press outside a popup', () => {
     const View = doc.defaultView as unknown as typeof globalThis;
     $('.cancel').dispatchEvent(new View.FocusEvent('focusin', { bubbles: true, composed: true }));
     expect(closes).toBe(1);
+  });
+});
+
+describe('the focus of a popup that a press closes', () => {
+  /** Two editors, a panel with a list in the first toolbar, and controls of the host. */
+  function pageWithPanel() {
+    const { doc } = page();
+    const editor = (name: string, toolbar: string) => `
+      <div class="xlsx-editor ${name}">
+        <div class="xlsx-toolbar">${toolbar}<button class="bold">Bold</button></div>
+        <input class="field">
+        <div class="xlsx-surface"><div class="xlsx-scroller" tabindex="0"></div></div>
+      </div>`;
+    const panel = `
+      <div class="more"><button class="more-trigger" aria-haspopup="dialog">More</button>
+        <div class="panel" data-popup><button class="row">Align</button>
+          <div class="list"><button class="list-trigger" aria-haspopup="listbox">Format</button>
+            <div data-popup><button class="option">0.00</button></div>
+          </div>
+        </div>
+      </div>`;
+    doc.body.innerHTML = `${editor('a', panel)}${editor('b', '')}
+      <div class="xlsx-toolbar alone"><div class="alone-list"><button class="alone-option">1</button>
+        </div><button class="alone-bold">Bold</button></div>
+      <button class="host">Host</button>`;
+    return { doc, $: (s: string) => doc.querySelector<HTMLElement>(s)! };
+  }
+
+  /** Press `el` with the focus on `from`, and give where the focus is when each popup closes. */
+  function pressFrom(
+    { doc, $ }: ReturnType<typeof pageWithPanel>,
+    from: string,
+    el: string,
+    popups: readonly string[] = ['.more', '.list'],
+    grid = '.a .xlsx-scroller'
+  ) {
+    $(from).focus();
+    let grids = 0;
+    const closed: Record<string, string> = {};
+    const own = popups.map((name) =>
+      listenForOutsidePress({
+        popup: $(name),
+        close: () => (closed[name] = doc.activeElement!.className),
+        focusGrid: () => {
+          grids += 1;
+          $(grid).focus();
+        },
+      })
+    );
+    const View = doc.defaultView as unknown as typeof globalThis;
+    $(el).dispatchEvent(new View.PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    own.forEach((stop) => stop());
+    return { closed, grids };
+  }
+
+  test('goes to the grid once, before the close, for a press in the same editor', () => {
+    const at = pageWithPanel();
+    const toGrid = { closed: { '.more': 'xlsx-scroller', '.list': 'xlsx-scroller' }, grids: 1 };
+    for (const from of ['.option', '.list-trigger', '.row', '.more-trigger'])
+      expect(pressFrom(at, from, '.a .bold')).toEqual(toGrid);
+    expect(pressFrom(at, '.option', '.a .field')).toEqual(toGrid);
+  });
+
+  test('goes to the trigger of the list for a press in the panel that stays open', () => {
+    const at = pageWithPanel();
+    expect(pressFrom(at, '.option', '.row')).toEqual({
+      closed: { '.list': 'list-trigger' },
+      grids: 0,
+    });
+  });
+
+  test('stays where it is for a press on the host page or in another editor', () => {
+    const at = pageWithPanel();
+    for (const el of ['.host', '.b .bold', '.b .xlsx-scroller', '.b .field'])
+      expect({ el, ...pressFrom(at, '.option', el) }).toEqual({
+        el,
+        closed: { '.more': 'option', '.list': 'option' },
+        grids: 0,
+      });
+  });
+
+  test('is not taken from a control outside the popup', () => {
+    const at = pageWithPanel();
+    for (const from of ['.host', '.b .xlsx-scroller', '.a .field'])
+      expect(pressFrom(at, from, '.a .bold').grids).toBe(0);
+    expect(at.doc.activeElement).toBe(at.$('.a .field'));
+  });
+
+  test('goes to the grid from a toolbar outside the container of its editor', () => {
+    const at = pageWithPanel();
+    expect(pressFrom(at, '.alone-option', '.alone-bold', ['.alone-list']).grids).toBe(1);
+    expect(pressFrom(at, '.alone-option', '.a .bold', ['.alone-list']).grids).toBe(0);
+  });
+
+  test('goes to the grid, or to the trigger in a panel, for a click on the trigger itself', () => {
+    const { doc, $ } = pageWithPanel();
+    for (const [popup, from, to] of [
+      ['.more', '.row', '.a .xlsx-scroller'],
+      ['.more', '.option', '.a .xlsx-scroller'],
+      ['.list', '.option', '.list-trigger'],
+      // The focus is not in the popup, so it stays.
+      ['.more', '.more-trigger', '.more-trigger'],
+      ['.list', '.row', '.row'],
+      ['.list', '.a .xlsx-scroller', '.a .xlsx-scroller'],
+      ['.more', '.host', '.host'],
+      ['.more', '.b .field', '.b .field'],
+    ] as const) {
+      $(from).focus();
+      releasePopupFocus($(popup), () => $('.a .xlsx-scroller').focus());
+      expect({ popup, from, kept: doc.activeElement === $(to) }).toEqual({
+        popup,
+        from,
+        kept: true,
+      });
+    }
   });
 });

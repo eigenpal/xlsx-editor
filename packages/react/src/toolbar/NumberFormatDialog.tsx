@@ -20,6 +20,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useLayoutEffect, useRef, useState } from 'react';
 import {
+  focusOpenEdit,
   numberFormatDialogApplyStep,
   numberFormatDialogCurrent,
   numberFormatDialogStart,
@@ -165,7 +166,7 @@ function NumberFormatDialog({
         if (back?.isConnected) back.focus({ preventScroll: true });
         else {
           onGridFocus?.();
-          editor?.focus();
+          focusOpenEdit(editor);
         }
       }}
       onKeyDown={(event) => {

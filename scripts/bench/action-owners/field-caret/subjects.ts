@@ -1,14 +1,13 @@
-// The inventory subjects of the caret line of the formula bar's content field: the press on the
-// box around the field in each adapter host, and in the Vue host the release in the field and the
-// cleanup of the document's `selectionchange` listener. The React host has no such release or
-// listener of its own: React's `onSelect` covers both. The list is fixed by hand. A subject that
+// Both adapters handle presses on the box around the formula field. One adapter
+// handles the release and listens for selectionchange. The other uses onSelect.
+// The list includes that listener and its cleanup. A subject that
 // the inventory drops, or holds with another source, adapters or states, is drift: it gets an
 // error and no record until this list and its checks change.
 
 import type { Inventory, SubjectState } from '../../action-inventory/index.ts';
 
 export type Host = 'react' | 'vue';
-export type Part = 'press' | 'release' | 'cleanup';
+export type Part = 'press' | 'release' | 'cleanup' | 'listener';
 
 export interface FieldCaretSubject {
   readonly id: string;
@@ -16,17 +15,23 @@ export interface FieldCaretSubject {
   readonly label: string;
   readonly host: Host;
   readonly part: Part;
-  readonly source: 'pointer' | 'lifecycle';
+  /** The source of a route, or `consumer` for a site that is no route. */
+  readonly source: 'pointer' | 'lifecycle' | 'consumer';
   readonly states: readonly SubjectState[];
 }
 
+const KINDS: Readonly<Record<Part, Pick<FieldCaretSubject, 'source' | 'states'>>> = {
+  press: { source: 'pointer', states: ['editable', 'read-only'] },
+  release: { source: 'pointer', states: ['editable', 'read-only'] },
+  cleanup: { source: 'lifecycle', states: ['active', 'disposed'] },
+  listener: { source: 'consumer', states: ['active', 'inactive', 'reopened', 'disposed'] },
+};
 const subject = (host: Host, part: Part, id: string): FieldCaretSubject => ({
   id,
   label: `${host}-${part}`,
   host,
   part,
-  source: part === 'cleanup' ? 'lifecycle' : 'pointer',
-  states: part === 'cleanup' ? ['active', 'disposed'] : ['editable', 'read-only'],
+  ...KINDS[part],
 });
 
 /** The subjects, in a fixed order. */
@@ -43,6 +48,11 @@ export const FIELD_CARET_SUBJECTS: readonly FieldCaretSubject[] = [
   ),
   subject('vue', 'release', 'pointer:vue/FormulaBar:mouseup@textarea.xlsx-cell-content>showLine'),
   subject('vue', 'cleanup', 'lifecycle:vue/FormulaBar:onBeforeUnmount@scope>inline'),
+  subject(
+    'vue',
+    'listener',
+    'consumer:packages/vue/src/FormulaBar.tsx#FormulaBar:adapter.addEventListener:1'
+  ),
 ];
 
 const same = (a: readonly string[], b: readonly string[]) =>
@@ -53,7 +63,10 @@ export function subjectDrift(head: Inventory): { errors: string[]; ids: Set<stri
   const errors: string[] = [];
   const ids = new Set<string>();
   for (const s of FIELD_CARET_SUBJECTS) {
-    const found = head.routes.find((r) => r.id === s.id);
+    const site = head.consumers.find((c) => c.id === s.id);
+    const found = site
+      ? { ...site, source: 'consumer' as const }
+      : head.routes.find((r) => r.id === s.id);
     const code = !found
       ? 'missing subject'
       : found.source !== s.source ||

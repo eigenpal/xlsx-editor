@@ -53,6 +53,7 @@ import {
 import { useUnsavedEdits } from './unsaved-edits.ts';
 import { useSheetZooms } from './sheet-zooms.ts';
 import { usePageKeys } from './page-keys.ts';
+import { keepEditorFocus } from './top-bar-press.ts';
 
 /** The largest file that the demo reads into memory: 64 MiB. */
 const MAX_FILE_BYTES = 64 * 1024 * 1024;
@@ -627,7 +628,7 @@ export function App() {
       {/* The page has its own landmarks, such as the top bar's banner, so the viewport renders
           no region of its own. */}
       <XlsxEditor.Viewport className="demo-root" label={false}>
-        <header className="demo-topbar">
+        <header className="demo-topbar" onMouseDown={keepEditorFocus}>
           <BrandLogo />
           {SHOW_ADAPTER_SWITCHER ? <AdapterSwitcher current="react" theme={theme} /> : null}
           <span className="demo-topbar__divider" />

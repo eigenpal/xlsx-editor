@@ -55,7 +55,7 @@ import {
   editorRowsSlice,
   submenuRowSlots,
   focusMenuPanelEdge,
-  followPressedTrigger,
+  focusOpenEdit,
   menuPanelRows,
   menuRowLabels,
   type ChromeMenuEntry,
@@ -75,7 +75,10 @@ export const MORE_MENU_ID = MENU_MORE_ID;
 /** What the menu bar gives its menus. */
 export interface MenuBarState {
   readonly openMenu: Readonly<Ref<string | null>>;
-  /** Open a menu (null closes every menu). `edge` moves the keyboard to its first or last row. */
+  /**
+   * Open a menu (null closes every menu). `edge` moves the keyboard to its first or last row.
+   * Without it, a pointer asks: the keyboard of the bar follows it (`followPressedTrigger`).
+   */
   readonly open: (id: string | null, edge?: 'first' | 'last') => void;
   /** The pending keyboard move into the panel that opens next. */
   readonly focusRequest: { current: { id: string; edge: 'first' | 'last' } | null };
@@ -320,11 +323,11 @@ const SlotRow = defineComponent({
           // the grid after its command.
           bar?.closeAll(menuRowKeepsFocus(props.slotId) ? 'origin' : 'none');
           if (opensDialog(props.slotId)) {
-            if (!opener?.open(null)) editor.value?.focus();
+            if (!opener?.open(null)) focusOpenEdit(editor.value);
             return;
           }
           s.execute();
-          if (!menuRowKeepsFocus(props.slotId)) editor.value?.focus();
+          if (!menuRowKeepsFocus(props.slotId)) focusOpenEdit(editor.value);
         },
       });
     };
@@ -859,10 +862,7 @@ export const BarMenu = defineComponent({
             {...(props.iconOnly ? { 'aria-label': props.text, title: props.text } : {})}
             {...(open ? { 'data-open': '' } : {})}
             onMousedown={guardToolbarMousedown}
-            onClick={(e: MouseEvent) => {
-              followPressedTrigger(e.currentTarget as HTMLElement);
-              bar?.open(open ? null : props.id);
-            }}
+            onClick={() => bar?.open(open ? null : props.id)}
             onMouseenter={() => {
               if (bar && bar.openMenu.value !== null && bar.openMenu.value !== props.id)
                 bar.open(props.id);

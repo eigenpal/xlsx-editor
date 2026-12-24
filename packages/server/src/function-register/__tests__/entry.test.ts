@@ -49,7 +49,7 @@ test('a writer saves each standard call as entered without inventing a result', 
 
 test('the writer preserves the checked spelling of each additional call without a cached result', () => {
   const calls = [...extensionExamples];
-  expect(calls).toHaveLength(132);
+  expect(calls).toHaveLength(136);
   const w = writerOf(valuesBook());
   try {
     const prepared = w.prepare({
@@ -98,9 +98,8 @@ test('the writer rechecks new calls and keeps stored prefixes on a refused batch
     '\u0131F',
     '_xlfn._xlfn.SUM',
   ]) {
-    // A malformed extension must refuse the whole batch. RANDARRAY
-    // accepts an empty argument list, so use a sixth argument there.
-    const args = name === 'RANDARRAY' ? '(1,1,1,1,1,1)' : '()';
+    // Use too many arguments when the function accepts an empty list.
+    const args = ['RANDARRAY', 'SHEET', 'SHEETS'].includes(name) ? '(1,1,1,1,1,1)' : '()';
     const prepared = w.prepare({
       kind: 'edit',
       baseRevision: w.revision,

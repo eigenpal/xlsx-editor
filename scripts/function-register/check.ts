@@ -140,14 +140,24 @@ export function engineProblems(
   const installed = new Set(names);
   for (const name of connected) {
     const e = register.entries.get(name);
-    // Only these two input-dependent calls can operate on locally
-    // constructed records. Both keep their input-required status.
-    const localRecord =
-      (e?.treatment === 'Context' && name === 'ENTITY') ||
+    // A writer can inspect its pinned workbook and read records constructed
+    // inside a call. These entries still require the corresponding input.
+    const checkedInput =
+      (e?.treatment === 'Context' &&
+        [
+          'ENTITY',
+          'ISFORMULA',
+          'FORMULATEXT',
+          'SHEET',
+          'SHEETS',
+          'CELL',
+          'INFO',
+          'PHONETIC',
+        ].includes(name)) ||
       (e?.treatment === 'Snapshot' && name === 'FIELDVALUE');
     if (
       !e ||
-      (e.treatment !== 'Local' && e.treatment !== 'Field' && !localRecord) ||
+      (e.treatment !== 'Local' && e.treatment !== 'Field' && !checkedInput) ||
       installed.has(name)
     )
       problems.push(`unexpected connected handler ${name}`);

@@ -9,6 +9,7 @@ import { buildXlsx, c, row, NS_X } from '../../../../../../scripts/fixtures/buil
 import { capture, open } from '../../../workbook-source/__tests__/fixtures';
 import { GraphBudget } from '../../budget';
 import { ConnectedCalculation } from '../../connected';
+import { WRITER_FUNCTIONS } from '../../writer-functions';
 import type { Released } from '../../committed-ops';
 import { prepareCalculation } from '../dispatch';
 import { validateCalculationRequest } from '../validate';
@@ -24,7 +25,12 @@ function finish<T>(job: Generator<void, T>) {
   while (!op.done) op = job.next();
   return op.value;
 }
-function make(mode: CalcMode = 'manual', props = '', rows = defaults) {
+function make(
+  mode: CalcMode = 'manual',
+  props = '',
+  rows = defaults,
+  engine = new ConnectedCalculation()
+) {
   const { store, snapshot: initial } = open(
     buildXlsx({
       calcPr: 'calcMode="' + mode + '" ' + props,
@@ -35,7 +41,6 @@ function make(mode: CalcMode = 'manual', props = '', rows = defaults) {
     })
   );
   let snapshot = initial;
-  const engine = new ConnectedCalculation();
   const changes: Released[] = [];
   store.subscribe((change) =>
     changes.push({
@@ -114,6 +119,19 @@ function make(mode: CalcMode = 'manual', props = '', rows = defaults) {
   };
 }
 describe('calculation at a pinned writer revision', () => {
+  test('INFO reads both automatic calculation modes from x:calcPr (CT_CalcPr, 18.2.2)', () => {
+    for (const mode of ['auto', 'autoNoTable'] as const) {
+      const s = make(
+        mode,
+        '',
+        row(1, [c('A1', 2), f('B1', 'INFO("recalc")')]),
+        new ConnectedCalculation(WRITER_FUNCTIONS)
+      );
+      expect(s.run(workbook, { mode: 'manual' })).toBe('mode-changed');
+      s.run(workbook);
+      expect(s.read('Inputs', 'B1')).toEqual({ kind: 'string', text: 'Automatic' });
+    }
+  });
   test('validate the requested x:sheet before widening a forced calculation', () => {
     for (const forceFullCalc of ['0', '1', 'invalid']) {
       const { store, snapshot } = open(

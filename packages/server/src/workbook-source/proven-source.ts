@@ -447,8 +447,26 @@ export function provenCellSource(
     }
     return true;
   }
+  function canInspect(sheet: SheetId, row: number, col: number) {
+    if (rules.owned(sheet, row, col)) {
+      work.ownerRefusals++;
+      return false;
+    }
+    if (rules.ambiguous(sheet, row, col)) {
+      work.ambiguousRefusals++;
+      return false;
+    }
+    return true;
+  }
   const source: CellSource = {
     sheet: (key) => base.sheet(key),
+    order: base.order,
+    inspectFormula(sheet, row, col) {
+      return canInspect(sheet, row, col) ? base.inspectFormula?.(sheet, row, col) : undefined;
+    },
+    phonetic(sheet, row, col, counter) {
+      return canInspect(sheet, row, col) ? base.phonetic?.(sheet, row, col, counter) : undefined;
+    },
     // Each read goes through the snapshot source, so its pending work is the same.
     pendingCodeUnits: (sheet, row, col) => base.pendingCodeUnits?.(sheet, row, col) ?? 0,
     name: (key, scope) => base.name(key, scope),

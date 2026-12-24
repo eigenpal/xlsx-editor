@@ -31,6 +31,8 @@ import { WRITER_CURRENCY } from './writer-currency';
 import { WRITER_GROUPS } from './writer-groups';
 import { WRITER_FORECAST } from './writer-forecast';
 import { WRITER_FIELDS } from './writer-fields';
+import { WRITER_INSPECTION } from './writer-inspection';
+import { WRITER_ENVIRONMENT } from './writer-environment';
 import { WRITER_FUNCTIONS } from './writer-functions';
 
 export const EVIDENCE: readonly EvidenceRecord[] = Object.freeze([
@@ -58,6 +60,8 @@ export const EVIDENCE: readonly EvidenceRecord[] = Object.freeze([
   ...WRITER_GROUPS,
   ...WRITER_FORECAST,
   ...WRITER_FIELDS,
+  ...WRITER_INSPECTION,
+  ...WRITER_ENVIRONMENT,
   ...RESTRICTION_EVIDENCE,
 ]);
 

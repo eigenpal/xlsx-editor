@@ -92,6 +92,20 @@ export interface TableInput {
 /** A sheet by its key: its id, unavailable (two sheets of one key, or one the source cannot give), or none. */
 export type SheetLookup = { readonly id: SheetId } | { readonly unavailable: true } | undefined;
 
+/** Workbook order includes each x:sheet in x:sheets (CT_Sheets, 18.2.20), including hidden sheets. */
+export interface SheetOrder {
+  readonly count: number;
+  position(sheet: SheetId): number | undefined;
+  /** Missing gives undefined, ambiguous gives null. */
+  named(key: string): number | null | undefined;
+}
+
+/** No formula gives null. Refuse an unknown cell. Never pass a cached result here. */
+export type FormulaInspection =
+  | { readonly type: FormulaType; readonly text: string; readonly protected: boolean }
+  | null
+  | undefined;
+
 /**
  * The read-only source of a run (design D1). Indexes are 0-based.
  *
@@ -105,6 +119,14 @@ export type SheetLookup = { readonly id: SheetId } | { readonly unavailable: tru
  *   gives a new iterable.
  */
 export interface CellSource {
+  readonly order?: SheetOrder | undefined;
+  inspectFormula?(sheet: SheetId, row: number, col: number): FormulaInspection;
+  phonetic?(
+    sheet: SheetId,
+    row: number,
+    col: number,
+    counter: import('./engine-limits').RunCounter
+  ): string | undefined;
   sheet(key: string): SheetLookup;
   cell(sheet: SheetId, row: number, col: number): SourceCell;
   cells(

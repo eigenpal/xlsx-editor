@@ -273,7 +273,19 @@ describe('inventory, separate cases and engine faults', () => {
     expect(engineProblems(names, FUNCTION_REGISTER, EVIDENCE)).toEqual([]);
     expect(engineProblems(names, FUNCTION_REGISTER, EVIDENCE, ['OFFSET', 'INDIRECT'])).toEqual([]);
     expect(engineProblems(names, FUNCTION_REGISTER, EVIDENCE, ['CALL'])).not.toEqual([]);
-    const recordHandlers = ['.GETFIELDS', 'ENTITY', 'FIELDVALUE'];
+    const recordHandlers = [
+      '.GETFIELDS',
+      'ENTITY',
+      'FIELDVALUE',
+      'ISFORMULA',
+      'FORMULATEXT',
+      'SHEET',
+      'SHEETS',
+      'CELL',
+      'INFO',
+      'PHONETIC',
+    ];
+    expect(engineProblems(names, FUNCTION_REGISTER, EVIDENCE, ['CUBESET'])).not.toEqual([]);
     expect(engineProblems(names, FUNCTION_REGISTER, EVIDENCE, recordHandlers)).toEqual([]);
     for (const handler of recordHandlers) {
       const missing = EVIDENCE.filter((r) => r.name.toUpperCase() !== handler);
@@ -380,6 +392,6 @@ describe('evidence faults', () => {
 
   test('the committed evidence names real tests with current digests', () => {
     expect(evidenceProblems(EVIDENCE, repoReader())).toEqual([]);
-    expect(new Set(EVIDENCE.map((r) => r.test.file)).size).toBe(65);
+    expect(new Set(EVIDENCE.map((r) => r.test.file)).size).toBe(67);
   });
 });

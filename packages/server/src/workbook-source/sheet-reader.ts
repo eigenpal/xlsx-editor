@@ -87,6 +87,8 @@ import {
   type SheetIndex,
 } from '@xlsx-editor.dev/core/store';
 import { advanceTables, tableLookup, tableRoot } from './table-areas';
+import { inspectPositions } from './inspect-positions';
+import { sheetDirectory } from './sheet-directory';
 import { cellValue } from '@xlsx-editor.dev/core/cascade';
 import { isResultError, type CalculatedValue } from '../formula/formula-values';
 import type {
@@ -96,7 +98,6 @@ import type {
   FormulaType,
   NameInput,
   SheetId,
-  SheetLookup,
   SourceCell,
 } from '../formula-engine/source';
 import {
@@ -133,6 +134,8 @@ interface FormulaRead {
 }
 
 interface SheetData {
+  /** Formula visibility depends on x:sheetProtection (CT_SheetProtection, 18.3.1.85). */
+  readonly protected: boolean;
   readonly id: SheetId;
   /** A worksheet that this source reads with one meaning. */
   readonly available: boolean;
@@ -431,6 +434,7 @@ function* sheetData(
   let missingString = false;
   let highestStyle = 0;
   const unavailable = (): SheetData => ({
+    protected: true,
     missingString: true,
     highestStyle: Number.POSITIVE_INFINITY,
     id,
@@ -521,6 +525,7 @@ function* sheetData(
   if (!indexed) return unavailable();
   return {
     id,
+    protected: state.protectedSheets.has(ordinal),
     available: true,
     index,
     keys,
@@ -611,7 +616,6 @@ export function snapshotCellSource(snapshot: WorkbookSnapshot): CellSource | und
   if (made) return made;
   const state: SnapshotState = found;
   const { pkg, book, ids } = state;
-  const sheetNames = snapshot.sheets.map((sheet) => sheet.name);
   // Each sheet is read once, on first use.
   const read = new Map<number, SheetData>();
   function* prepare(ordinal: number): Generator<undefined, SheetData> {
@@ -625,17 +629,7 @@ export function snapshotCellSource(snapshot: WorkbookSnapshot): CellSource | und
   }
   const dataAt = (ordinal: number): SheetData =>
     read.get(ordinal) ?? consumeSteps(prepare(ordinal));
-  const ordinals = new Map<SheetId, number>(ids.map((id, i) => [id, i]));
-  const byId = (id: SheetId): SheetData | undefined => {
-    const ordinal = ordinals.get(id);
-    return ordinal === undefined ? undefined : dataAt(ordinal);
-  };
-  // A prefix resolves to one sheet. Two sheets of one key are unavailable in either sheet order.
-  const byKey = new Map<string, number | null>();
-  for (const [i, name] of sheetNames.entries()) {
-    const key = sheetNameKey(name);
-    byKey.set(key, byKey.has(key) ? null : i);
-  }
+  const { order, sheet, byId } = sheetDirectory(snapshot, dataAt);
 
   const blockAt = (data: SheetData, row: number, col: number): boolean =>
     data.blocks?.at(row, col, (b) => !(row === b.row && col === b.col)) !== undefined;
@@ -760,13 +754,18 @@ export function snapshotCellSource(snapshot: WorkbookSnapshot): CellSource | und
     }
   }
   const source: CellSource = {
-    sheet(key: string): SheetLookup {
-      const ordinal = byKey.get(key);
-      if (ordinal === undefined) return undefined;
-      if (ordinal === null) return { unavailable: true };
-      const data = dataAt(ordinal);
-      return data.available ? { id: data.id } : { unavailable: true };
-    },
+    order,
+    sheet,
+    ...inspectPositions(state, (id, row, col) => {
+      const data = byId(id);
+      if (!data?.available || blockAt(data, row, col)) return undefined;
+      const key = cellKey(row, col);
+      return {
+        protected: data.protected,
+        formula: formulaAt(state, data, key),
+        element: data.index?.cells.get(key)?.el,
+      };
+    }),
     cell,
     cells,
     pendingCodeUnits: (id, row, col) => byId(id)?.pending.get(cellKey(row, col))?.text.length ?? 0,

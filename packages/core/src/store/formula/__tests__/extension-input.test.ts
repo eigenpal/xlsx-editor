@@ -1,13 +1,30 @@
 // Entry, stored text and translation for x:f (CT_CellFormula, 18.3.1.40).
 // The call grammar and names follow ECMA-376 Part 1, 18.17.2.3 to 18.17.2.5.
 import { expect, test } from 'bun:test';
-import { readFormulaInput, moveCopiedFormula, moveFormula } from '../format.ts';
+import { formulaEditText, readFormulaInput, moveCopiedFormula, moveFormula } from '../format.ts';
 
 function encode(text: string) {
   const read = readFormulaInput(text);
   if (!read.ok) throw Error(text + ' ' + read.problem + ' at ' + read.at);
   return read.text;
 }
+
+test('worksheet positions and formula text keep their references when copied', () => {
+  const entered = 'IF(ISFORMULA(B1),FORMULATEXT(B1),SHEET()+SHEETS())';
+  const stored = 'IF(_xlfn.ISFORMULA(B1),_xlfn.FORMULATEXT(B1),_xlfn.SHEET()+_xlfn.SHEETS())';
+  expect(encode(entered)).toBe(stored);
+  expect(formulaEditText(stored)).toBe(entered);
+  expect(encode(formulaEditText(stored))).toBe(stored);
+  expect(moveCopiedFormula(stored, { rows: 1, cols: 1 })).toMatchObject({
+    ok: true,
+    text: stored.replaceAll('B1', 'C2'),
+  });
+  expect(formulaEditText('_xlfn.SHEET("_xlfn.SHEET")')).toBe('SHEET("_xlfn.SHEET")');
+  for (const input of ['ISFORMULA()', 'FORMULATEXT()', 'SHEET(A1,B1)', 'SHEETS(A1,B1)']) {
+    expect(readFormulaInput(input).ok).toBe(false);
+    expect(formulaEditText('_xlfn.' + input)).toBe('_xlfn.' + input);
+  }
+});
 
 test('checked calls store one prefix, including the sheet function prefix where required', () => {
   for (const [text, stored] of [

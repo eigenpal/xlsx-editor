@@ -98,6 +98,9 @@ export type ReferenceNode = Extract<
 export interface ReferenceReader {
   /** The reads of a function that shares the scan of an area with the other calls of a pass. */
   readonly areas?: AreaReader;
+  readonly order?: import('./source').SheetOrder | undefined;
+  inspectFormula?(sheet: SheetId, row: number, col: number): import('./source').FormulaInspection;
+  phonetic?(sheet: SheetId, row: number, col: number): string | undefined;
   node(node: ReferenceNode, operands: readonly StackValue[]): StackValue;
   /**
    * Visit each value of a value: each existing cell of a reference in sheet order, each item of
@@ -141,6 +144,7 @@ export interface EvalContext {
   readonly localWork?:
     ((name: string, run: () => StackValue | undefined) => StackValue | undefined) | undefined;
   readonly samples?: ((site: number, offset: number) => number) | undefined;
+  readonly mode?: FunctionContext['mode'];
   readonly rowFacts?: FunctionContext['rowFacts'];
   readonly functions?: ReadonlyMap<string, FunctionEntry>;
   readonly sheet: SheetId;
@@ -441,6 +445,7 @@ export function evaluateValue(
           ? directUse(frames.at(-1)?.call, tree, context.counter)
           : undefined,
         references,
+        mode: context.mode,
         rowFacts: context.rowFacts,
         sample: context.samples ? (offset) => context.samples!(at, offset) : undefined,
         position: { sheet: context.sheet, row: context.row, col: context.col },

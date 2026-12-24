@@ -6,6 +6,8 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // Only the connected writer installs these handlers. The graph follows actual reads,
 // including resized targets for AVERAGEIF and SUMIF (ECMA-376 Part 1, 18.17.7.20 and
 // 18.17.7.307). Each optional extension here has a test through the writer.
+import { environmentEntries } from '../formula-engine/families/environment';
+import { inspectionEntries } from '../formula-engine/families/inspection';
 import { fieldEntries } from '../formula-engine/families/fields';
 import { forecastEntries } from '../formula-engine/families/forecast';
 import { currencyEntries } from '../formula-engine/families/currency';
@@ -96,6 +98,8 @@ function writerFunctions(
     ...patternEntries,
     ...currencyEntries,
     ...forecastEntries(calendar),
+    ...inspectionEntries,
+    ...environmentEntries,
     ...fieldEntries,
     ...statistics(),
     ...sampleStatistics(),

@@ -167,6 +167,8 @@ export interface SnapshotState {
   sharedOrder: boolean | undefined;
   /** The cell index of each sheet, or null for none, made once (`sheetIndexOf`). */
   readonly indexes: Map<number, SheetIndex | null>;
+  /** Positions that require cell visibility evidence before revealing formula text. */
+  readonly protectedSheets: Set<number>;
   /** Whether the branches of a cell disagree (`wrappedDisagree`), by cell, read once. */
   readonly disagreements: Map<Element, boolean>;
 }
@@ -281,6 +283,7 @@ function capture(
     blockVisits,
     sharedOrder: undefined,
     indexes: new Map(),
+    protectedSheets: new Set(),
     disagreements: new Map(),
   });
   return snapshot;
@@ -334,7 +337,19 @@ export function sheetIndexOf(state: SnapshotState, ordinal: number): SheetIndex 
   // `CT_Worksheet` (ECMA-376 Part 1, 18.3.1.99; 18.3.1.80) holds exactly one `x:sheetData`
   // (`minOccurs="1" maxOccurs="1"` in the schema). With none, two, or one in a markup-compatibility
   // branch (Part 3, 7.5), the cells have no single meaning, and the sheet is unavailable.
-  const data = part ? markupCandidates(part.root, 'sheetData') : [];
+  // Read x:sheetProtection (@sheet, CT_SheetProtection, 18.3.1.85)
+  // during the same pass, including every candidate in alternate markup.
+  // Withhold text if any branch needs the cell protection at 18.8.33.
+  const data: Element[] = [];
+  let seenProtection = false;
+  visitMarkupChildren(part?.root, (el) => {
+    if (el.local === 'sheetData') data.push(el);
+    if (el.local !== 'sheetProtection') return;
+    const flag = attr(el, 'sheet');
+    if (seenProtection || (flag !== undefined && xsdBoolean(flag) !== false))
+      state.protectedSheets.add(ordinal);
+    seenProtection = true;
+  });
   const index =
     part && data.length === 1 && part.root.children.includes(data[0]!) ? sheetIndex(part) : null;
   state.indexes.set(ordinal, index);
@@ -350,16 +365,22 @@ export function sheetIndexOf(state: SnapshotState, ordinal: number): SheetIndex 
  */
 export function markupCandidates(root: Element | undefined, local: string): Element[] {
   const found: Element[] = [];
+  visitMarkupChildren(root, (el) => {
+    if (el.local === local) found.push(el);
+  });
+  return found;
+}
+
+function visitMarkupChildren(root: Element | undefined, visit: (el: Element) => void) {
   const stack: Element[] = [];
   const take = (n: Element['children'][number]) => {
     if (n.type !== 'element') return;
     if (n.ns === NS.x) {
-      if (n.local === local) found.push(n);
+      visit(n);
     } else if (n.children.length > 0) stack.push(n);
   };
   for (const n of root?.children ?? []) take(n);
   while (stack.length > 0) for (const k of stack.pop()!.children) take(k);
-  return found;
 }
 
 /**

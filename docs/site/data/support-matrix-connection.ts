@@ -273,6 +273,22 @@ export const CONNECTION_FEATURES: readonly SupportFeature[] = [
     },
   },
   {
+    id: 'editing.connected-inspection',
+    name: 'Formula, sheet and cell inspection in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates `FORMULATEXT`, `ISFORMULA`, `SHEET`, `SHEETS`, `CELL`, `INFO` and `PHONETIC` on the server. The writer withholds formula text on protected sheets. `CELL` supports five categories and needs a reference. Categories of `INFO` that describe the server stay unresolved.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [
+        `${CALCULATION}/writer-inspection.test.ts`,
+        `${CALCULATION}/writer-environment.test.ts`,
+        `${CALCULATION}/entered-inspection.test.ts`,
+      ],
+    },
+  },
+  {
     id: 'editing.connected-conditions',
     name: 'Conditional counts, sums and averages',
     category: 'editing',

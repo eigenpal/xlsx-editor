@@ -41,6 +41,7 @@ import {
   MARGIN,
   shared,
   stripPlace,
+  totalWidth,
   type MenuPlace,
   type MenuSide,
 } from './formula-menu-placement.ts';
@@ -68,6 +69,8 @@ interface FormulaSignature {
 interface FormulaOffer {
   /** Take the formula with Tab. Corrections use the modified Enter key. */
   readonly tab?: true;
+  /** Outline the inputs of a proposed total while its card shows. */
+  readonly range?: GridRange | undefined;
   /** The accessible name of the card. */
   readonly label: string;
   readonly action: string;
@@ -788,9 +791,9 @@ export class FormulaMenu {
       input.hasAttribute('data-offscreen') ||
       (laidOut && (seen.right <= seen.left || seen.bottom <= seen.top));
     panel.toggleAttribute('data-away', this.#away);
-    this.#mark(
-      !this.#away && this.#help.range() ? (this.#help.given?.nearby?.range ?? null) : null
-    );
+    const range =
+      this.#column?.offer.range ?? (this.#help.range() && this.#help.given?.nearby?.range);
+    this.#mark(this.#away ? null : (range ?? null));
     if (this.#away) return;
     let area = visibleArea(panel);
     const zoomed = view.visualViewport;
@@ -835,7 +838,9 @@ export class FormulaMenu {
     style.left = '0px';
     style.top = '0px';
     const scale = windowScale(panel);
-    const room = Math.max(0, (area.right - area.left - MARGIN * 2) / scale.x);
+    const total = position === 'cell' && this.#column?.offer.range && grid;
+    const available = Math.max(0, (area.right - area.left - MARGIN * 2) / scale.x);
+    const room = total ? Math.min(available, totalWidth(seen, area, scale.x)) : available;
     style.maxWidth = `${low ? room : Math.min(MAX_WIDTH, room)}px`;
     let own = panel.getBoundingClientRect();
     const anchor = laidOut ? seen : box;
@@ -849,7 +854,12 @@ export class FormulaMenu {
       // The wrapped text of a tall field can fill its last row, so the help goes below it.
       if (!isTall(input)) used = this.#textWidth(open, field) - cut;
     }
-    const clear = position === 'cell' ? this.#clear?.() : null;
+    // Keep the full column above the edit free, even before the outline paints.
+    const clear = total
+      ? { ...anchor, top: Math.min(grid.top, anchor.top) }
+      : position === 'cell'
+        ? this.#clear?.()
+        : null;
     const placed = (): MenuPlace =>
       formulaMenuPlacement({
         anchor,

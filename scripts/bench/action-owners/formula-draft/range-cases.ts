@@ -20,6 +20,14 @@ const hidden = { ...inserted, text: '=' };
 const ignored = { ...closed, after: false };
 
 export const RANGE_CHOICES: readonly Row[] = [
+  ...both(
+    'range-tab',
+    'column.sum',
+    keys,
+    { ...applied, after: false, steps: [true, true] },
+    ignored
+  ),
+  ...both('row-click', 'column.press', inMenu('click'), { ...applied, after: false }, ignored),
   ...both('range-tab', 'column.tab', keys, { ...inserted, steps: [true, true] }, ignored),
   ...both('row-click', 'column.click', inMenu('click'), inserted, ignored).map((row) => ({
     ...row,

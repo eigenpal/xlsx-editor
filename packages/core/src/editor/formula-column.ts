@@ -30,8 +30,9 @@ import {
 } from '../store/index.ts';
 import { arrayRangeCount } from '../store/store/cells.ts';
 import type { CellEditing } from './cell-editing.ts';
+import { resolvedFormatAt } from './editor-model.ts';
 import type { Draft } from './formula-draft-history.ts';
-import { emptyOfferTarget } from './formula-nearby.ts';
+import { emptyOfferTarget, nearbyNumbers, type NearbyRange } from './formula-nearby.ts';
 import type { EditTarget } from './editing-host.ts';
 import { hiddenLines } from './sheet-facts.ts';
 
@@ -85,11 +86,11 @@ export function formulaBelow(
     if (value.formula || value.problem || value.value.kind !== 'empty') return null;
   }
   // A date or a format with a hidden section is not an amount (x:numFmt, CT_NumFmt, 18.8.30).
-  const usable = (el: Element) => {
-    const code = formatCodeOf(cellFormat(pkg, index, attr(el, 's')).format, locale);
-    return !isDateFormat(code) && !/[;@]/.test(code);
-  };
-  if (cell && !usable(cell)) return null;
+  const usable = (code: string) => !isDateFormat(code) && !/[;@]/.test(code);
+  // An absent x:c can inherit its row or column format. Check its x:xf as well
+  // (ECMA-376 Part 1, CT_Xf, 18.8.45). See __tests__/formula-column.test.ts.
+  const target = resolvedFormatAt(pkg, index, entry.partName, { row, col });
+  if (!usable(formatCodeOf(target, locale))) return null;
   let sameRow = false;
   const checked = new Set<number>();
   for (const token of tokens.tokens) {
@@ -114,13 +115,18 @@ export function formulaBelow(
       const read = cellValue(pkg, index, input, true);
       if (read.formula || read.problem || read.value.kind !== 'number') return null;
       if (i === 0) {
-        if (!usable(input)) return null;
         style = attr(input, 's');
+        if (!usable(formatCodeOf(cellFormat(pkg, index, style).format, locale))) return null;
       } else if (attr(input, 's') !== style) return null;
     }
   }
   return sameRow && checked.size >= 2 ? '=' + formula : null;
 }
+
+// A formula has precedence. For plain numbers offer SUM (ECMA-376 Part 1,
+// 18.17.7.306) over the exact range the user can inspect, without calculating
+// a result. See __tests__/formula-nearby.test.ts for the choice after `=`.
+type ColumnChoice = string | NearbyRange;
 
 /** A suggestion belongs only to the current edit, package and worksheet. */
 export class ColumnPattern {
@@ -129,7 +135,7 @@ export class ColumnPattern {
     sheet: number;
     at: GridPoint;
     locale: NumberLocale;
-    formula: string | null;
+    formula: ColumnChoice | null;
   } | null = null;
   #hidden = false;
 
@@ -142,7 +148,7 @@ export class ColumnPattern {
     this.#hidden = true;
   }
 
-  forDraft(edits: CellEditing, draft: Draft): string | null {
+  forDraft(edits: CellEditing, draft: Draft): ColumnChoice | null {
     if (draft.text !== '=') {
       this.clear();
       return null;
@@ -163,7 +169,8 @@ export class ColumnPattern {
       last.locale === locale
     )
       return last.formula;
-    const formula = formulaBelow(target, at, locale);
+    const formula =
+      formulaBelow(target, at, locale) ?? (at.row >= 2 ? nearbyNumbers(target, at, locale) : null);
     this.#last = { pkg, sheet, at, locale, formula };
     return formula;
   }

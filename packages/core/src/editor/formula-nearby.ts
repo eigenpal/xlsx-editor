@@ -29,6 +29,7 @@ import {
 } from '../store/index.ts';
 import { arrayRangeCount } from '../store/store/cells.ts';
 import type { CellEditing } from './cell-editing.ts';
+import { resolvedFormatAt } from './editor-model.ts';
 import type { EditTarget } from './editing-host.ts';
 import type { Draft } from './formula-draft-history.ts';
 import { isMultiRange } from './selection.ts';
@@ -44,6 +45,14 @@ export interface NearbyRange extends GridRange {
   readonly ref: string;
   readonly count: number;
 }
+// Use the format that the next edit would keep. An absent x:c takes its row or column
+// format (CT_Row, 18.3.1.73 and CT_Col, 18.3.1.13). A present x:c uses its own x:xf
+// (CT_Cell, 18.3.1.4 and CT_Xf, 18.8.45). See ECMA-376 Part 1 and the destination
+// cases in __tests__/formula-nearby.test.ts.
+function amountFormat(code: string): boolean {
+  return !isDateFormat(code) && !isPercentFormat(code) && !/[;@]/.test(code);
+}
+
 export function nearbyNumbers(
   source: Source,
   at: GridPoint,
@@ -93,7 +102,9 @@ export function nearbyNumbers(
   // Do not turn dates, elapsed time, percentages or hidden values into proposed amounts.
   // x:numFmt (CT_NumFmt), 18.8.30.
   const code = formatCodeOf(cellFormat(pkg, index, style).format, locale);
-  if (isDateFormat(code) || isPercentFormat(code) || /[;@]/.test(code)) return null;
+  if (!amountFormat(code)) return null;
+  const target = resolvedFormatAt(pkg, index, entry.partName, at);
+  if (!amountFormat(formatCodeOf(target, locale))) return null;
   const start = { row: row - count, col };
   const end = { row: row - 1, col };
   if (

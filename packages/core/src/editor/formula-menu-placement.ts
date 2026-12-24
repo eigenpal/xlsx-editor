@@ -8,6 +8,16 @@ const GAP = 4;
 /** Room for the next characters between the formula and its help. */
 const TYPING_ROOM = 24;
 
+/**
+ * Let a short total wrap beside the numbers that it adds. On a very short
+ * screen keep a full line if possible. See __tests__/formula-menu.test.ts.
+ */
+export function totalWidth(anchor: VisibleArea, area: VisibleArea, scale: number): number {
+  const room = Math.max(area.right - anchor.right, anchor.left - area.left) - GAP - MARGIN;
+  const width = Math.floor(room / scale);
+  return width >= 170 && area.bottom - area.top >= 120 ? width : Infinity;
+}
+
 /** The part that two areas share. Its size is negative or zero when they share none. */
 export const shared = (a: VisibleArea, b: VisibleArea): VisibleArea => ({
   left: Math.max(a.left, b.left),

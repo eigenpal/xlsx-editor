@@ -65,14 +65,14 @@ function sheetOf(snapshot: WorkbookSnapshot, sheet: string) {
 // Check both directions to detect removed and inserted formulas. A different
 // formula node also needs a full scan. The graph still checks all readers
 // and all formulas of the restored row, including unchanged cells.
-function keepsFormulas(source: SheetIndex, target: SheetIndex, row: number, step: () => void) {
+function keepsFormulas(source: SheetIndex, target: SheetIndex, row: number, step?: () => void) {
   const rows = indexedCellRows(source, row, row);
   if (!rows) return false;
   for (const cells of rows) {
-    step();
+    step?.();
     if (cells.length > 256) return false;
     for (const { el, col } of cells) {
-      step();
+      step?.();
       if (target.cells.get(cellKey(row, col))?.el !== el && cellMayHoldFormula(el)) return false;
     }
   }
@@ -85,7 +85,27 @@ export function isInputWrite(before: WorkbookSnapshot, after: WorkbookSnapshot, 
   if (!input?.predecessor.has(before)) return false;
   if (input.checked) return true;
   if (!step) return false;
-  const at = input.address;
+  if (!matchesInput(before, after, input.address, step)) return false;
+  input.checked = true;
+  return true;
+}
+
+/**
+ * A status read can check the same two snapshots before the graph advances. This
+ * check never authorizes publication. A calculation must still charge the row visits.
+ */
+export function keepsPriorFormulas(before: WorkbookSnapshot, after: WorkbookSnapshot): boolean {
+  const input = inputWrites.get(after);
+  if (!input?.predecessor.has(before)) return false;
+  return input.checked || matchesInput(before, after, input.address);
+}
+
+function matchesInput(
+  before: WorkbookSnapshot,
+  after: WorkbookSnapshot,
+  at: Address,
+  step?: () => void
+): boolean {
   const prior = sheetOf(before, at.sheet);
   const next = sheetOf(after, at.sheet);
   if (!prior || !next) return false;
@@ -100,6 +120,5 @@ export function isInputWrite(before: WorkbookSnapshot, after: WorkbookSnapshot, 
       if (cell && cellMayHoldFormula(cell.el)) return false;
     }
   }
-  input.checked = true;
   return true;
 }

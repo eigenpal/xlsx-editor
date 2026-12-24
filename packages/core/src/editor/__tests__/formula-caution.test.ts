@@ -83,6 +83,10 @@ describe('the word and its kind', () => {
     ['=d5Xe5', 'multiply d5Xe5'],
     ['=D5x2', 'multiply D5x2'],
     ['=XX5xE5', 'multiply XX5xE5'],
+    ['=X5xXFD8', 'multiply X5xXFD8'],
+    ['=D5x20x2', 'name D5x20x2'],
+    ['=D5xXFE8', 'name D5xXFE8'],
+    ['=D5x20kg', 'name D5x20kg'],
     ['=SUM(D5xE5,1)', 'multiply D5xE5'],
     // A size can be a text of a list.
     ['=SUMIF(C5:C24,M8x20,D5:D24)', 'text M8x20'],

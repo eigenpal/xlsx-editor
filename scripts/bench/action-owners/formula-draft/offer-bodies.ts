@@ -8,12 +8,12 @@ import { OPEN_CALL, TWO_PLACES } from './offer-cases.ts';
 const card = (r: Rig) => r.all('.xlsx-formula-menu-offer').length > 0;
 
 /** `Mod+Enter*` as a key event: `Mod` holds Control, and the star is the repeat of a held key. */
-const press = (r: Rig, chord: string, init: KeyboardEventInit = {}) =>
-  r.key(chord.replace('Mod+', '').replace('*', ''), {
-    ctrlKey: chord.startsWith('Mod+'),
-    repeat: chord.endsWith('*'),
-    ...init,
-  });
+const press = (r: Rig, chord: string, init: KeyboardEventInit = {}) => {
+  const ctrlKey = chord.startsWith('Mod+');
+  const repeat = chord.endsWith('*');
+  const key = chord.slice(ctrlKey ? 4 : 0, repeat ? -1 : undefined);
+  return r.key(key, { ctrlKey, repeat, ...init });
+};
 
 /**
  * Type `text` in the field of the check at D2, and press Enter, which refuses the formula and

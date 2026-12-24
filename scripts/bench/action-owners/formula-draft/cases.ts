@@ -227,6 +227,9 @@ const GESTURES: readonly Row[] = [
   ),
 ];
 
+const hover = (editable: Expected, readOnly: Expected) =>
+  both('row-hover', 'row.hover', inMenu('pointermove'), editable, readOnly);
+
 /** The pointer over the marked text and over the function list. */
 const OVERLAYS: readonly Row[] = [
   other('text-hover', 'away.hover', inInk('pointermove'), { over: [null, '0'] }),
@@ -276,12 +279,8 @@ const OVERLAYS: readonly Row[] = [
     { reached: false, text: '=su', cell: 'D2', open: true, live: 1 },
     { reached: false, text: '', cell: 'D2', open: false, live: 0 }
   ),
-  // The pointer marks a row, and the keys keep the row that they chose. One check reads the place of
-  // the marked row, and the other its name.
-  ...both(
-    'row-hover',
-    'row.hover',
-    inMenu('pointermove'),
+  // The pointer marks a row. The keyboard keeps its choice. Check the index, name and example.
+  ...hover(
     {
       chosen: ['SUM', 'SUM', 'SUBSTITUTE', 'SUBSTITUTE', 'SUBSTITUTE'],
       hovered: [-1, 2, 2, 2, 0],
@@ -290,13 +289,15 @@ const OVERLAYS: readonly Row[] = [
     },
     { chosen: Array(5).fill(null), hovered: Array(5).fill(-1), open: false, cost: FREE }
   ),
-  ...both(
-    'row-hover',
-    'row.hover',
-    inMenu('pointermove'),
+  ...hover(
     { marked: [null, 'SUMIFS', 'SUMIFS', 'SUMIFS', 'SUM'], open: true },
     { marked: Array(5).fill(null), open: false }
   ).map((r) => ({ ...r, name: 'names' })),
+  // Moving over the same row after a key shows its example again.
+  ...hover(
+    { examples: ['SUM', 'SUMIFS', 'SUBSTITUTE', 'SUMIFS', 'SUM'], open: true },
+    { examples: Array(5).fill(null), open: false }
+  ).map((r) => ({ ...r, name: 'examples' })),
   // The mark stays while the pointer goes from a row to another part of the list, and clears when it
   // leaves the list. The choice of the keyboard stays: the arrow moves it, and Enter takes it.
   ...both(

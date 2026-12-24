@@ -3420,11 +3420,31 @@
 .xlsx-formula-menu-row[data-hover] {
   background: var(--doc-bg-hover);
 }
+/* A line under the name marks the pointer. The filled mark still shows the keyboard choice. */
+.xlsx-formula-menu-row[data-hover] .xlsx-formula-menu-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .xlsx-formula-menu-row[aria-selected='true'] {
   background: var(--doc-primary-light);
 }
 .xlsx-formula-menu-row[aria-selected='true']::before {
   background: var(--doc-primary);
+}
+/* Reserve the key on every row. Moving the selection must not wrap the arguments again. */
+.xlsx-formula-menu-tab {
+  visibility: hidden;
+  margin-inline-start: auto;
+  flex: none;
+  width: 22px;
+  height: 18px;
+  border: 1px solid var(--doc-border);
+  border-radius: 4px;
+  fill: currentColor;
+  background: var(--doc-bg);
+}
+.xlsx-formula-menu-row[data-insert] .xlsx-formula-menu-tab {
+  visibility: inherit;
 }
 /* The rows below this text only guess what the user means. The text aligns with their names. */
 .xlsx-formula-menu-advice {
@@ -3735,6 +3755,7 @@
 }
 /* With no keyboard keys to press, only the button stays. */
 @media (hover: none) and (pointer: coarse) {
+  .xlsx-formula-menu-tab,
   .xlsx-formula-help-key {
     display: none;
   }
@@ -3756,6 +3777,11 @@
   .xlsx-formula-menu-row[aria-selected='true']
     :is(.xlsx-formula-menu-text, .xlsx-formula-menu-name) {
     color: HighlightText;
+  }
+  .xlsx-formula-menu-row[aria-selected='true'] .xlsx-formula-menu-tab {
+    fill: HighlightText;
+    background: Highlight;
+    border-color: HighlightText;
   }
   .xlsx-formula-menu-row[aria-selected='true']::before {
     background: HighlightText;

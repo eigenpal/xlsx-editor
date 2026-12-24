@@ -482,16 +482,16 @@ export function App() {
   /**
    * Asks for the file and writes `save`, or downloads it where the browser has no picker. The
    * picker opens in the task of the call. With no picker, each save starts a download at once, so
-   * the repeat guard drops a repeat of the same revision, as a double click gives.
+   * the guard ignores a double click on Save for the same file and revision.
    */
   const writeSave = async (save: ReadySave) => {
     readySave.current = null;
     savingRevision.current = save.revision;
     const picker = savePicker();
+    const options = saveOptions(save.label, save.chosen, save.kind);
     const write = async () => {
       // Inside the guard: a dropped repeat keeps the message of the save before it.
       clearMessages();
-      const options = saveOptions(save.label, save.chosen, save.kind);
       const outcome = await saveFile(picker, save.bytes, options, hasUnsavedEdits());
       if (outcome.late) readySave.current = save;
       wroteFile.current = outcome.written;
@@ -503,7 +503,12 @@ export function App() {
       return outcome.error === null;
     };
     if (picker) await write();
-    else await downloadOnce(save.revision, write);
+    else {
+      await downloadOnce(
+        { load: save.loadAt, revision: save.revision, name: options.suggestedName },
+        write
+      );
+    }
   };
 
   /** Prepares the saved bytes for the file, and writes them. */

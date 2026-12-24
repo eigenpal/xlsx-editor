@@ -52,7 +52,7 @@ export class FormulaOffers extends OfferedChoices {
     const surface = actions.surface();
     const dragging = actions.dragging();
     const rows = this.follow(draft, dragging, this.#edits);
-    if (!field || !at || !draft) return this.#menu.clear();
+    if (!field || !at || !draft || this.dismissed) return this.#menu.clear();
     if (!rows.length && !dragging && this.closing.show(field, at, surface)) return;
     const range = !rows.length && !dragging && this.#nearby.forDraft(this.#edits, draft);
     showChoices(this.#menu, field, draft, rows, this.#edits.host.t, {

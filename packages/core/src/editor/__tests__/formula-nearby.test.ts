@@ -25,7 +25,7 @@ import {
 afterEach(destroyEditors);
 
 const styles = {
-  cellXfs: [14, 10, 2].map(
+  cellXfs: [14, 10, 2, 49, 18].map(
     (n) =>
       '<xf fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" numFmtId="' + n + '"/>'
   ),
@@ -53,6 +53,17 @@ describe('the numbers above an empty cell', () => {
     });
     expect(pair(row(1, [c('B1', 0)]) + row(2, [c('B2', -2.5)]), {}, 3)?.ref).toBe('B1:B2');
     expect(pair(paid(2, 3) + paid(3, 3))?.ref).toBe('B2:B3');
+  });
+  test('checks the number format that a new total would use', () => {
+    for (const s of [1, 2, 4, 5]) {
+      const cols = '<cols><col min="2" max="2" style="' + s + '"/></cols>';
+      expect(pair(input + row(4, [c('B4', undefined, { s })]))).toBeNull();
+      expect(pair(input + row(4, [], 'customFormat="1" s="' + s + '"'))).toBeNull();
+      expect(pair(input, { cols })).toBeNull();
+      expect(pair(input + row(4, [], 'customFormat="1" s="3"'), { cols })?.ref).toBe('B2:B3');
+      expect(pair(input + row(4, [c('B4', undefined, { s: 3 })]), { cols })?.ref).toBe('B2:B3');
+    }
+    expect(pair(input + row(4, [], 's="1"'))?.ref).toBe('B2:B3');
   });
   test('rejects the last line of a larger group when the limit would cut the group', () => {
     const many = Array.from({ length: 64 }, (_, i) => paid(i + 1)).join('');
@@ -155,6 +166,30 @@ for (const where of ['cell', 'bar'] as const)
       else m.editor.commitEdit('down');
       expect(revision(m)).toBe(rev + 1);
       expect(content(m, 'B4')).toBe('=SUM(B2:B3)');
+    });
+    for (const name of ['min', 'MAX', 'Count']) {
+      test(name + ' can take the same column without changing the function', async () => {
+        const start = '=' + name + '(';
+        const m = await begin(start);
+        const rev = revision(m);
+        expect(button(m)?.textContent).toContain('B2:B3');
+        expect(preview(m)).not.toBeNull();
+        const take = show(m);
+        if (where === 'bar') take.click();
+        else key(m.field, 'Tab');
+        expect(draft(m)).toBe(start + 'B2:B3)');
+        expect(preview(m)).toBeNull();
+        key(m.field, 'z', { ctrlKey: true });
+        expect([draft(m), revision(m)]).toEqual([start, rev]);
+      });
+    }
+    test('conditional counts, nested calls and later arguments need a manual choice', async () => {
+      for (const text of ['=COUNTIF(', '=COUNTA(', '=COUNT(B2,', '=MAX(2,', '=ABS(MIN(']) {
+        const m = await begin(text);
+        expect(button(m)).toBeNull();
+        expect(preview(m)).toBeNull();
+        expect(draft(m)).toBe(text);
+      }
     });
     test('a press keeps focus and does not write the file. F1 removes the proposal', async () => {
       const m = await begin('=average(');

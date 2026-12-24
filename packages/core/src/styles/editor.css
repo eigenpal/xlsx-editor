@@ -3390,10 +3390,6 @@
 .xlsx-formula-menu[data-away] {
   visibility: hidden;
 }
-/* A range pick can start beneath the argument help. The list still accepts pointer input. */
-.xlsx-formula-menu[data-hint] {
-  pointer-events: none;
-}
 .xlsx-formula-menu-list {
   position: relative;
   /* Eight full rows at the standard size. Long signatures can wrap. */

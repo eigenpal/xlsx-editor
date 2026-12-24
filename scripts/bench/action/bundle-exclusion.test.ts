@@ -95,6 +95,7 @@ describe('the action diagnostics stay out of shipped code', () => {
       'histories',
       'testGrowth',
       'testLimit',
+      'testReuse',
     ]);
   });
 

@@ -114,7 +114,7 @@ for (const where of ['cell', 'bar'] as const)
       caretTo(m, 7, 9);
       key(m.field, 'F2');
       expect(key(m.field, 'ArrowLeft').defaultPrevented).toBe(true);
-      expect([draft(m), code(m)]).toEqual(['=ROUND(C1)', null]);
+      expect([draft(m), code(m)]).toEqual(['=ROUND(A6)', null]);
     });
 
     test('an arrow key still fills a missing operand and moves the pick', async () => {

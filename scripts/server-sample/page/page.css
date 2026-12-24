@@ -1,0 +1,233 @@
+/* The parts of the sample that the demo shell (`examples/vite/src/demo.css`) does not have: the
+   strip with the quantities and the state of the sheet. Its colors are the tokens of the shell. */
+
+/* The name and the mode are not controls here, so they show no hover. */
+.sample .demo-file__name:hover {
+  background: none;
+}
+.sample .demo-pill,
+.sample .demo-pill:hover {
+  border-color: var(--demo-line);
+  color: var(--demo-ink-2);
+  cursor: default;
+}
+/* This bar has fewer controls than the demo, so the download keeps its label down to a phone. */
+@media (min-width: 601px) {
+  /* The sample has a fixed name. Let the menu bar shrink before the extension
+     touches the name. */
+  .sample .demo-file {
+    flex: none;
+  }
+  .sample .demo-topbar__actions .demo-btn__label {
+    display: inline;
+  }
+}
+
+.sample-strip {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 8px 6px 14px;
+  border-radius: var(--demo-r-lg);
+  background: var(--demo-surface);
+  box-shadow: var(--demo-shadow-1);
+}
+.sample-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sample-label {
+  font-weight: 550;
+  white-space: nowrap;
+}
+.sample-choices {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--demo-line-2);
+  border-radius: var(--demo-r);
+  background: var(--demo-surface-2);
+}
+.sample-choices button {
+  flex: 1 1 0;
+  min-width: 34px;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--demo-r-sm);
+  background: none;
+  color: var(--demo-ink-2);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.sample-choices button:hover {
+  background: var(--demo-hover);
+}
+.sample-choices button[aria-pressed='true'] {
+  background: var(--demo-primary);
+  color: var(--demo-primary-ink);
+}
+.sample-choices button[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+.sample-choices button:focus-visible {
+  outline: 2px solid var(--demo-focus);
+  outline-offset: 2px;
+}
+.sample-reset {
+  border: 1px solid var(--demo-line-2);
+}
+.sample-state {
+  display: flex;
+  flex: 1 1 24rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: var(--demo-r);
+  background: var(--demo-surface-2);
+  line-height: 1.4;
+}
+.sample-state strong {
+  font-variant-numeric: tabular-nums;
+}
+.sample-tag {
+  padding: 0 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.sample-message {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.sample-state[data-state='current'] {
+  background: var(--doc-success-bg);
+}
+.sample-state[data-state='busy'] {
+  background: var(--doc-warning-bg);
+  color: var(--doc-warning-text);
+}
+.sample-state[data-state='failed'] {
+  background: var(--doc-error-bg);
+  color: var(--doc-error);
+}
+
+/* The longest usual message takes two lines here. Keep that room, so the grid does not move. */
+@media (max-width: 1180px) {
+  .sample-state {
+    min-height: 46px;
+  }
+}
+@media (max-width: 600px) {
+  .sample .demo-workspace {
+    gap: 8px;
+  }
+  .sample-strip {
+    padding: 6px 8px;
+  }
+}
+/* A phone: the label and the reset, the quantities, then the state, each at the full width. */
+@media (max-width: 480px) {
+  .sample-strip {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .sample-group {
+    display: contents;
+  }
+  .sample-reset {
+    grid-area: 1 / 2;
+  }
+  .sample-choices,
+  .sample-state {
+    grid-column: 1 / -1;
+  }
+  .sample-choices button {
+    min-width: 0;
+  }
+  .sample-state {
+    min-height: 68px;
+  }
+}
+/* In short windows, the sheet controls and the messages share the last row.
+   A message takes no space from the grid and covers no cell. */
+@media (max-width: 480px) and (max-height: 500px), (max-height: 420px) {
+  .sample .demo-canvas {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) 34px / minmax(102px, max-content) minmax(0, 1fr);
+  }
+  .sample .xlsx-formula-bar,
+  .sample .xlsx-canvas {
+    grid-column: 1 / -1;
+  }
+  .sample .xlsx-footer {
+    grid-area: 3 / 1;
+  }
+  .sample .xlsx-canvas ~ .xlsx-status-strip {
+    grid-area: 3 / 2;
+    height: 34px;
+    border-top-color: var(--doc-border);
+  }
+  .sample
+    .xlsx-canvas
+    ~ .xlsx-status-strip:not([data-open])
+    > :is(.xlsx-refusal, .xlsx-notice):not(:empty) {
+    align-content: center;
+    line-height: 16px;
+    padding: 0 6px;
+  }
+}
+/* These windows cannot fit a second footer row or three amounts beside the
+   message. Keep the selection totals available to screen readers. */
+@media (max-width: 660px) and (max-height: 540px) {
+  .sample .xlsx-footer .xlsx-selection-totals {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+/* Keep the reset beside the last quantity just above the phone break point. */
+@media (min-width: 481px) and (max-width: 540px) {
+  .sample .sample-strip,
+  .sample .sample-group {
+    column-gap: 4px;
+  }
+  .sample .sample-reset {
+    padding-inline: 6px;
+  }
+}
+
+/* A short window: the grid gets the height. */
+@media (max-height: 420px) {
+  .sample .demo-workspace {
+    gap: 6px;
+  }
+  .sample-strip {
+    gap: 4px 8px;
+    padding-block: 4px;
+  }
+}
+@media (pointer: coarse) {
+  .sample-choices button,
+  .sample-strip .demo-btn {
+    height: 40px;
+  }
+}
+@media (forced-colors: active) {
+  .sample-choices button[aria-pressed='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

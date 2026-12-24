@@ -47,6 +47,7 @@ Read these in order before you change anything:
 | `reference/quick-ref/` | Short SpreadsheetML and theme color summaries, written for this project |
 | `openspec/changes/` | Active OpenSpec changes. The production authority is `typed-ooxml-workbook-editor` |
 | `scripts/` | The repository gates and generators (see "Scripts") |
+| `scripts/server-sample/` | [Try server calculation](../scripts/server-sample/README.md) on fixed quantities. The page sends one choice and receives a new workbook. The route in `api/calculation.mjs` serves this example on preview builds. |
 | `docs/api/` | The API Extractor reports, one for each published entry point (`<pkg-slug>/<entry>.api.md`, for example `core/store.api.md`). `bun run api:check` fails when the public API drifts from them |
 | `.github/` | CI, CLA, label sync, Dependabot, issue forms, and the pull request template |
 | `.changeset/` | Changesets configuration and pending release notes |

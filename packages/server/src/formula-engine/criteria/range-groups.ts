@@ -459,7 +459,9 @@ export class RangeGroups {
   /** The groups of one text without ASCII case. */
   #refreshText(list: MatchList, counter: RunCounter): void {
     this.#classify(counter);
-    // A number is never equal to a text with no wildcard (18.17.2.2), so no number is a candidate.
+    // A number cannot equal plain text (18.17.2.2). For a separated label
+    // keep the same conversion refusal as a direct comparison (18.17.2.6).
+    if (list.criterion.textOnly) this.#refreshNumbers(list, counter);
     const text = operandText(list.criterion);
     if (!isAsciiText(text)) {
       this.#addCrowd(list, this.#all, counter);

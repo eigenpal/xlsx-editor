@@ -2,6 +2,7 @@
 // the host interface, and the history of a run. Split from `cell-editing.ts`, which re-exports
 // them, so that each file stays within its line limit.
 
+import type { FormulaCautions } from './formula-caution.ts';
 import type { GridPoint, GridSelection } from '../contracts/index.ts';
 import type {
   HistorySelection,
@@ -22,6 +23,7 @@ import type { WaitingWrites } from './shown-cells.ts';
 
 /** The workbook and the shown sheet that an edit applies to. */
 export interface EditTarget {
+  readonly cautions: FormulaCautions;
   readonly store: WorkbookDocumentStore;
   readonly pkg: XlsxPackage;
   readonly index: WorkbookIndex;

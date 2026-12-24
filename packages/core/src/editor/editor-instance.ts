@@ -626,7 +626,9 @@ export interface XlsxEditorInstance {
    * cell takes the number format of a typed form such as `12%`, and other cell formats are kept.
    * On a sheet whose protection does not allow formatting cells, or with a full styles part, the
    * paste stores the numbers and keeps the cell formats. Quotes have no meaning, so a quoted
-   * value with a line break splits into rows. Else `html` refuses the paste with `paste-html`;
+   * value with a line break splits into rows. One copied cell, or a `text` of one cell, fills each
+   * shown cell of a larger selection, and each copied formula moves by the offset of its own cell.
+   * A pending cut of one cell moves only that cell. Else `html` refuses the paste with `paste-html`;
    * the HTML is never read. Rich text and stored error values of a copy paste as text
    * (approximation `pasted-values`). Refused with:
    *
@@ -634,6 +636,10 @@ export interface XlsxEditorInstance {
    * - `paste-reference-outside` when a moved reference would leave the sheet.
    * - `range-too-large` for more than `MAX_FORMAT_NEW_CELLS` cells.
    * - `merged-range` when the range meets a merged range.
+   * - `paste-formula-fill` when `text` of one cell is a formula and more than one selected cell
+   *   shows: the text has no source cell to move its references from.
+   * - `paste-fill-too-long` when the length of one copied formula times the cells that it fills
+   *   is more than 4,194,304 characters.
    * - `paste-unreadable-formula`, with the source cell as the subject, when a formula of the copy
    *   cannot be read to move it. Also when it fails the check of typed formula input (such as
    *   `1+` or `A1:S!B2`, also in a cut on the same sheet), or holds a sheet range that reads two

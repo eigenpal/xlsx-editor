@@ -7,6 +7,7 @@ import { readXlsxSteps, WorkbookDocumentStore, type XlsxPackage } from '../store
 import { workbookIndex, type WorkbookIndex } from '../store/workbook/workbook-index.ts';
 import { partNamesOf } from '../store/structure/blockers.ts';
 import { editorSheets } from './editor-sheets.ts';
+import { FormulaCautions } from './formula-caution.ts';
 import { FormulaReplacements } from './formula-replacement.ts';
 import { pivotNoticeFacts } from './pivot-feedback.ts';
 import type { Opened } from './opened-workbook.ts';
@@ -73,7 +74,10 @@ export type WorkbookRead =
       readonly sheets: EditorSheet[];
       readonly first: number;
       /** What the editor keeps of the package as the session opened it. */
-      readonly facts: Pick<Opened, 'openedParts' | 'openedPackage' | 'hasReports' | 'replacements'>;
+      readonly facts: Pick<
+        Opened,
+        'openedParts' | 'openedPackage' | 'hasReports' | 'replacements' | 'cautions'
+      >;
     }
   | { readonly ok: false; readonly failure: EditorFailure };
 
@@ -104,6 +108,7 @@ export async function readWorkbookForLoad(
     openedParts: partNamesOf(read.pkg),
     ...pivotNoticeFacts(read.pkg),
     replacements: new FormulaReplacements(),
+    cautions: new FormulaCautions(),
   };
   return { ok: true, pkg: read.pkg, index, sheets, first, facts };
 }

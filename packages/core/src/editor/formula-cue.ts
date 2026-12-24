@@ -12,6 +12,10 @@
 // selection, after the pointer goes up, and stays while the field has the keyboard. So the text does
 // not move under a pointer that selects it.
 //
+// While one change writes repeated references (`formula-repeats.ts`), the cue says how many, and that
+// Escape stops it, or that F2 comes first where the arrow keys move the caret. When the user asked for
+// them and there are none, it says why, until the text or the caret changes.
+//
 // THE VOICE: the live region of the grid says each reference that a key or a press wrote, each step
 // of the undo, and each F2, once. These words are true only for the text that they were said for.
 // When the text changes, the region drops them, unless another message took their place.
@@ -23,6 +27,7 @@
 import type { EditingHost } from './editing-host.ts';
 import type { Draft, HistoryKind, LiveReference } from './formula-draft-history.ts';
 import type { FormulaReference } from './formula-point.ts';
+import { MAX_REPEATS, type NoRepeats, type RepeatsShown } from './formula-repeats.ts';
 import { isElementNode } from './host-realm.ts';
 
 /** What an arrow key does: pick a cell, move the caret in the text, or commit the edit and move. */
@@ -51,6 +56,13 @@ const BRIEF = {
   caret: 'formulaBar.arrowsShort.caret',
   commit: 'formulaBar.arrowsShort.commit',
 } as const satisfies Record<ArrowUse, string>;
+
+/** Why no repeated references change together: the complete words, and the two short lines. */
+const NO_REPEATS = {
+  choose: ['formulaBar.repeats.choose', 'formulaBar.repeats.chooseShort'],
+  none: ['formulaBar.repeats.none', 'formulaBar.repeats.noneShort'],
+  many: ['formulaBar.repeats.many', 'formulaBar.repeats.manyShort'],
+} as const satisfies Record<NoRepeats, readonly [string, string]>;
 
 /** Whether an event is on the cue. A press there keeps the caret, which the cue is about. */
 export const onFormulaCue = (target: EventTarget | null): boolean =>
@@ -93,13 +105,14 @@ export class FormulaCue {
   /**
    * Follow the edit: `shown` is its text, the field that shows a stored formula with no open edit, or
    * null. `uses` is null where the arrow keys have another use, such as in the list of names, and
-   * where no field takes the keys.
+   * where no field takes the keys. `repeats` is what shows of the repeated references.
    */
   show(
     bars: Iterable<HTMLTextAreaElement>,
     input: HTMLTextAreaElement | null,
     shown: string | HTMLTextAreaElement | null,
-    uses: ArrowUses | null
+    uses: ArrowUses | null,
+    repeats: RepeatsShown = null
   ): void {
     const said = this.#said;
     const stored = typeof shown === 'string' ? null : shown;
@@ -118,28 +131,48 @@ export class FormulaCue {
       const room =
         formula && (!stored || (bar === stored && (roomy || (!!uses && !bar.matches(':active')))));
       if (roomy !== room) cue.toggleAttribute('data-open', room);
-      this.#fill(cue, room ? uses : null);
+      this.#fill(cue, room ? this.#words(uses, repeats) : null);
+      // Another width shows these words too: the user asked for them.
+      cue.toggleAttribute('data-repeats', room && repeats !== null);
       if (stored && room && !roomy) this.#narrowed(bar);
     }
     const next = formula && !stored ? input : null;
     if (this.#described !== next) this.#described?.removeAttribute('aria-description');
     this.#described = next;
     // The same words for the whole edit: a description that changes can be read at each key.
-    const hint = this.#host.t('formulaBar.arrowsHint');
+    const { t } = this.#host;
+    const hint = `${t('formulaBar.arrowsHint')} ${t('formulaBar.repeatsHint')}`;
     if (next && next.getAttribute('aria-description') !== hint)
       next.setAttribute('aria-description', hint);
   }
 
-  #fill(cue: Element, uses: ArrowUses | null): void {
-    if (!uses) {
+  /** The complete words of the cue, and the lines of its narrow form. */
+  #words(uses: ArrowUses | null, repeats: RepeatsShown): readonly string[] | null {
+    const { t } = this.#host;
+    if (typeof repeats === 'string') {
+      const [full, brief] = NO_REPEATS[repeats];
+      return [t(full, { max: MAX_REPEATS }), t(brief)];
+    }
+    if (repeats !== null) {
+      const back = uses && uses.now !== 'pick' && uses.afterF2 === 'pick';
+      const then = back ? t(AFTER_F2.pick) : t('formulaBar.repeats.stop');
+      const count = { count: repeats };
+      const full = `${t('formulaBar.repeats.active', count)} ${then}`;
+      return [full, t('formulaBar.repeats.activeShort', count), then];
+    }
+    if (!uses) return null;
+    const { now, afterF2 } = uses;
+    const next = now === afterF2 ? [] : [t(AFTER_F2[afterF2])];
+    return [[t(NOW[now]), ...next].join(' '), t(BRIEF[now]), ...next];
+  }
+
+  #fill(cue: Element, words: readonly string[] | null): void {
+    if (!words) {
       if (cue.firstChild) cue.replaceChildren();
       cue.removeAttribute('title');
       return;
     }
-    const { now, afterF2 } = uses;
-    const { t } = this.#host;
-    const next = now === afterF2 ? [] : [t(AFTER_F2[afterF2])];
-    const text = [t(NOW[now]), ...next].join(' ');
+    const [text = '', ...brief] = words;
     if (cue.getAttribute('title') === text) return;
     const part = (name: 'full' | 'brief', lines: readonly string[]): HTMLElement => {
       const span = cue.ownerDocument.createElement('span');
@@ -152,7 +185,7 @@ export class FormulaCue {
       return span;
     };
     // The narrow form has one line for each part, so F2 shows in the same width.
-    cue.replaceChildren(part('full', [text]), part('brief', [t(BRIEF[now]), ...next]));
+    cue.replaceChildren(part('full', [text]), part('brief', brief));
     // The narrow form and a long translation can show less than the complete text.
     cue.setAttribute('title', text);
   }
@@ -168,6 +201,23 @@ export class FormulaCue {
   /** Say what the arrow keys do after F2. */
   switched(text: string, uses: ArrowUses | null): void {
     if (uses) this.tell(text, this.#host.t(NOW[uses.now]), uses.now);
+  }
+
+  /** Say how many repeated references change together, or why none do. */
+  repeats(text: string, repeats: RepeatsShown): void {
+    const { t } = this.#host;
+    // Two keys can have the same words: each one is a new message.
+    this.#said = null;
+    if (typeof repeats === 'string')
+      this.tell(text, t(NO_REPEATS[repeats][0], { max: MAX_REPEATS }));
+    else if (repeats !== null) this.tell(text, t('formulaBar.repeats.started', { count: repeats }));
+    else this.tell(text, t('formulaBar.repeats.stopped'));
+  }
+
+  /** Say `reference`, which a pick or F4 wrote, with the number of places when there are more. */
+  wrote(text: string, reference: string, repeats: RepeatsShown): void {
+    const many = typeof repeats === 'number' && { reference, count: repeats };
+    this.tell(text, many ? this.#host.t('formulaBar.repeats.written', many) : reference);
   }
 
   /** Say a step of the undo or the redo, with the reference that the draft is at after it. */

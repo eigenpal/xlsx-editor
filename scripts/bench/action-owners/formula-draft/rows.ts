@@ -64,3 +64,59 @@ export const other = (
   ...edits(subject, body, watched, { ...expected, ...AWAY }, arg),
   name: 'other-sheet',
 });
+
+/** F1 hides the help of the active function and shows it again. The list and the draft stay. */
+export const HELP_KEY: readonly Row[] = both(
+  'f1',
+  'key.help',
+  inField('keydown'),
+  {
+    taken: true,
+    reached: false,
+    text: '=su',
+    chosen: 'SUM',
+    help: [true, false, true],
+    cost: FREE,
+  },
+  {
+    taken: false,
+    reached: true,
+    text: '',
+    chosen: null,
+    help: [false, false, false],
+    cost: FREE,
+  }
+);
+
+/** The same key as a guard of the draft. `swap` types a formula with no popup, so F1 has no use. */
+export const HELP_GUARD = {
+  subject: 'draft-guards',
+  name: 'f1-help',
+  body: 'draft.help',
+  arg: '=su',
+  watched: inField('keydown'),
+  cut: 'help',
+  expected: {
+    sent: [
+      [true, '=su'],
+      [true, '=su'],
+    ],
+    help: [true, false, true],
+    writes: 0,
+  },
+} as const;
+
+/** A stored formula keeps its marks after blur. Canceling a new formula clears them. */
+export function textMovement(arg: 'scroll' | 'resize'): Omit<Row, 'state'>[] {
+  const moved = ['translate(0px, 0px)', 'translate(-30px, 0px)'];
+  const common = {
+    subject: 'text-follow',
+    arg,
+    watched: inInk(arg),
+    faults: ['deaf', 'keep'] as const,
+  };
+  return [
+    { ...common, name: arg, body: 'text.scroll', expected: { moved, live: [1, 0] } },
+    { ...common, name: 'stored-' + arg, body: 'text.stored', expected: { moved, live: [1, 1, 0] } },
+  ];
+}

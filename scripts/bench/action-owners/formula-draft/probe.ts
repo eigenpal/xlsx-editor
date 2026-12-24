@@ -22,14 +22,17 @@ if (cuts) Bun.plugin(cuts.plugin);
 // The engine and the adapters load after the DOM is there.
 const { hostChecks } = await import('./cases.ts');
 const { BODIES, createRig, named, settle } = await import('./bodies.ts');
+const { OFFER_BODIES } = await import('./offer-bodies.ts');
 const { installPage } = await import('./page.ts');
 const { mount } = await import('./mount.ts');
 type Check = ReturnType<typeof hostChecks>[number];
 type Fault = Check['faults'][number];
 
-/** The mode that the check mounts: a check of the function list needs a list first. */
+const ALL_BODIES = { ...BODIES, ...OFFER_BODIES };
+
+/** The mode that the check mounts: the function list and the offer each need an edit first. */
 const modeOf = (check: Check, fault: Fault | null) =>
-  check.state === 'read-only' && fault !== 'swap' && !check.body.startsWith('row.')
+  check.state === 'read-only' && fault !== 'swap' && !/^(?:row|offer)\./.test(check.body)
     ? 'view'
     : 'edit';
 
@@ -47,7 +50,7 @@ async function runCheck(check: Check, fault: Fault | null): Promise<unknown> {
     for (let i = 0; i < 4000 && !ready(); i += 1) await Bun.sleep(5);
     if (!ready()) return undefined;
     await settle();
-    return named(check, await BODIES[check.body]!(createRig(m, page, check, fault)));
+    return named(check, await ALL_BODIES[check.body]!(createRig(m, page, check, fault)));
   } catch (error) {
     if (process.env.FORMULA_DRAFT_PROBE_DEBUG) console.error(check.check, fault, error);
     return undefined;

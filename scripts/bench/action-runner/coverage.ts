@@ -235,6 +235,13 @@ export async function inspectReads(root: string, options: Options) {
     const formulaCommandChecks = await formulaCommands(head, browser);
     evidence.push(...formulaCommandChecks.records);
     errors.push(...formulaCommandChecks.errors);
+    // The height of the formula bar's content field: the Escape listener of a drag runs on every
+    // call, and the control and the keys of the field in each adapter only with `browser`, each
+    // host in a child process with its own DOM and no layout.
+    const { runChecks: formulaHeight } = await import('../action-owners/formula-height/index.ts');
+    const formulaHeightChecks = await formulaHeight(head, browser);
+    evidence.push(...formulaHeightChecks.records);
+    errors.push(...formulaHeightChecks.errors);
   }
   if (browser) {
     const { browserEvidence } = await import('./browser-evidence.ts');

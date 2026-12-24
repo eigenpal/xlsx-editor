@@ -33,7 +33,8 @@ const passing = (): DraftRow[] =>
   }));
 const bind = (rows: DraftRow[], inv = head) => bindRows(inv, rows, 'input');
 /** The handler that holds the key binding `id`. */
-const siteOf = (id: string) => id.slice('dynamic:'.length).replace(/:unresolved-.*$/, '');
+const siteOf = (id: string) =>
+  id.slice('dynamic:'.length).replace(/(?:@typed)?:unresolved-.*$/, '');
 
 describe('runChecks', () => {
   test('without a browser, runs the core checks only', async () => {
@@ -123,14 +124,36 @@ describe('the checks', () => {
         'undo-pick',
         'cell-pick',
         'refused-up',
+        'f1-help',
         'f4-reference',
         'other-sheet',
         'f4-unseen',
+        'stop-repeats',
       ],
+    ]);
+    expect([site('formula-keys'), names('formula-keys')]).toEqual([
+      'FormulaDraft.#formulaKey@typed:unresolved-key-binding:1',
+      ['choose', 'switch', 'visit'],
+    ]);
+    expect([site('escape-guards'), names('escape-guards')]).toEqual([
+      'FormulaDraft.#escapePick:unresolved-key-binding:1',
+      ['released', 'stop-repeats'],
     ]);
     expect([site('cell-arrow'), names('cell-arrow')]).toEqual([
       'CellEditor.#onKey:unresolved-key-binding:2',
       ['arrow-commits'],
+    ]);
+    expect([site('offer-fix'), names('offer-fix')]).toEqual([
+      'ClosingOffer.#key:unresolved-key-binding:1',
+      ['two-marks', 'one-mark'],
+    ]);
+    expect([site('offer-stop'), names('offer-stop')]).toEqual([
+      'ClosingOffer.listen@typed:unresolved-key-binding:1',
+      ['no-commit', 'no-cancel-bar', 'no-cancel-cell'],
+    ]);
+    expect([site('offer-key'), names('offer-key')]).toEqual([
+      'ClosingOffer.listen@typed:unresolved-key-binding:2',
+      ['composing-bar', 'composing-cell'],
     ]);
   });
 
@@ -213,9 +236,21 @@ describe('bindRows', () => {
       'cell-arrow',
       'cell-guards',
       'draft-guards',
+      'escape-guards',
+      'formula-keys',
+      'offer-fix',
+      'offer-stop',
+      'offer-key',
     ]);
     for (const s of pinned) {
-      const other = head.dynamic.find((d) => d.id !== s.id && d.site === siteOf(s.id))!;
+      // The key handler of the offer has one such binding, so its other one is in the listener.
+      const site =
+        s.key === 'formula-keys' || s.key === 'escape-guards'
+          ? siteOf(subjectOf('draft-guards')!.id)
+          : s.key === 'offer-fix'
+            ? siteOf(subjectOf('offer-key')!.id)
+            : siteOf(s.id);
+      const other = head.dynamic.find((d) => d.id !== s.id && d.site === site)!;
       const moved = {
         ...head,
         dynamic: head.dynamic.map((d) =>

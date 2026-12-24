@@ -2,6 +2,7 @@
 
 import type { SubstituteFontFailure } from './substitute-fonts.ts';
 import type { PasteBelowTable } from './paste-below-table.ts';
+import type { FormulaCaution } from './formula-caution.ts';
 import type { FormulaReplacement } from './formula-replacement.ts';
 import { pivotNotice, type PivotNotice, type PivotNoticeSource } from './pivot-feedback.ts';
 import {
@@ -56,7 +57,7 @@ import {
   type EditRefusal,
   type EditorTranslate,
 } from './cell-input.ts';
-import { cellContent } from './cell-content.ts';
+import { shownContent } from './cell-content.ts';
 import type { SelectionTotals } from './selection-totals.ts';
 import { isWholeSheet } from '../automation/index.ts';
 import { selectionRanges } from '../automation/structure-commands.ts';
@@ -68,7 +69,6 @@ import {
   shownClearRefusals,
   shownFormatRefusal,
   type ShownTest,
-  rangeRef,
   unionCover,
 } from './selection-ranges.ts';
 import { hiddenMergeRefusal } from './hidden-refusals.ts';
@@ -87,7 +87,7 @@ import {
 } from './decimal-selection.ts';
 
 export type { EditorTranslate } from './cell-input.ts';
-export { cellContent } from './cell-content.ts';
+export { cellContent, hidesContent, shownContent } from './cell-content.ts';
 
 /**
  * One sheet of the workbook, in tab order.
@@ -325,6 +325,11 @@ export interface EditorSnapshot {
    */
   readonly activeCellLocked: boolean;
   /**
+   * Whether the active cell has content that its protected sheet hides: `activeCell.content` is
+   * then empty. The grid still shows the value. False for an empty cell.
+   */
+  readonly activeCellContentHidden: boolean;
+  /**
    * Whether the sheet is protected and clearing the contents of the selection would change a
    * locked cell: the active cell of a one-cell selection, or a cell of the range that exists
    * and holds content. Clear contents and Clear all are then refused with `locked`. False on a
@@ -455,6 +460,12 @@ export interface EditorSnapshot {
    * sheet, or null. The next change, an undo, and another workbook clear it. A redo restores it.
    */
   readonly formulaReplacement: FormulaReplacement | null;
+  /**
+   * A new reference to the cell itself or an unknown name in the last formula entered on this sheet,
+   * or null (ECMA-376 Part 1, 18.2.2 and 18.17.2.5). The editor stores the formula as entered.
+   * The next change ends the caution. Undo of that change shows it again.
+   */
+  readonly formulaCaution: FormulaCaution | null;
   /** The table that holds the active cell, or null. Compare its fields, not its identity. */
   readonly activeTable: ActiveTable | null;
   /**
@@ -601,6 +612,7 @@ export const EMPTY_SNAPSHOT: EditorSnapshot = Object.freeze({
   clearValuesRefusal: null,
   protection: null,
   activeCellLocked: false,
+  activeCellContentHidden: false,
   selectionContentLocked: false,
   selectionContentBlocked: null,
   selectionFormulaRangeBlocked: null,
@@ -622,6 +634,7 @@ export const EMPTY_SNAPSHOT: EditorSnapshot = Object.freeze({
   pivotNotice: null,
   pasteBelowTable: null,
   formulaReplacement: null,
+  formulaCaution: null,
   ...NO_TABLE_STATE,
 });
 
@@ -632,10 +645,7 @@ export function openingSheet(sheets: readonly EditorSheet[], activeTab: number):
   return sheets.findIndex(ok);
 }
 
-/** The A1 reference of the range that holds the active cell: one cell, or `start:end`. */
-export function selectionRef(sel: GridSelection): string {
-  return rangeRef(sel.range);
-}
+export { selectionRef } from './selection-ranges.ts';
 
 /**
  * The font of a cell's format, without conditional formatting (the cell editor shows the cell
@@ -742,6 +752,7 @@ export type SheetState = Pick<
   | 'clearValuesRefusal'
   | 'protection'
   | 'activeCellLocked'
+  | 'activeCellContentHidden'
   | 'selectionContentLocked'
   | 'selectionContentBlocked'
   | 'selectionFormulaRangeBlocked'
@@ -771,6 +782,7 @@ export const NO_SHEET_STATE: SheetState = Object.freeze({
   clearValuesRefusal: null,
   protection: null,
   activeCellLocked: false,
+  activeCellContentHidden: false,
   selectionContentLocked: false,
   selectionContentBlocked: null,
   selectionFormulaRangeBlocked: null,
@@ -804,6 +816,7 @@ export function sheetState(
   const part = xmlPartOf(pkg, partName);
   const cells = part && sheetIndex(part);
   const protection = part ? readSheetProtection(part.root) : null;
+  const content = shownContent(pkg, index, partName, at, locale);
   const format = resolvedFormatAt(pkg, index, entry.partName, at);
   // Merge, decimal and structure commands refuse several ranges without reading any cell.
   const multi = isMultiRange(selection);
@@ -826,10 +839,8 @@ export function sheetState(
     !isOneCell(selection) &&
     firstValueLost(part, boxOf(selection), edit ?? undefined);
   return {
-    activeCell: {
-      ref: formatCellRef(at),
-      content: cellContent(pkg, index, entry.partName, at, locale),
-    },
+    activeCell: { ref: formatCellRef(at), content: content.text },
+    activeCellContentHidden: content.hidden,
     activeFormat: activeFormatOf(format, locale),
     decimalSteps: multi
       ? NO_DECIMAL_STEPS

@@ -140,6 +140,8 @@ To edit a cell, select it and type, press F2, or double-click it. A double-click
 
 If the editor cannot store an edit, it keeps your text and shows the reason in the status message of the editor. For typed values, the formula bar, and the name box, see [Edit cells](https://github.com/eigenpal/xlsx-editor/blob/main/packages/react/docs/editing-cells.md). For the toolbar and each key, see [Toolbar and keyboard](https://github.com/eigenpal/xlsx-editor/blob/main/packages/react/docs/toolbar-and-keyboard.md).
 
+Put text in a formula in double quotes, as in `=SUMIF(C5:C24,"Kitchen",D5:D24)`. Without the quotes, `Kitchen` is a name that the workbook can define later. The editor stores the formula as you typed it, and the status message names the word and shows how to correct it. The notice goes away with the next change of the workbook.
+
 ## Handle a workbook that does not open
 
 If a workbook does not open, the editor shows the reason. To read the reason in code, read the snapshot of each change: `onChange` in React, the `change` event in Vue. When the open fails, its `status` is `failed`, and `failure.code` is `package`, `read`, `fonts`, or `no-worksheet`. The code `read` means that the browser could not read a file that the user picked in File > Open. `failure.detail` gives the reason of the engine for your logs. Do not show the detail to users.

@@ -139,6 +139,24 @@ for (const where of ['cell', 'bar'] as const) {
       });
     }
 
+    test('move to a later function without hiding the first worksheets', async () => {
+      const m = await open(where, '=s', { sheets });
+      const before = revision(m);
+      const list = rows(m);
+      expect(list.slice(0, 8)).toContain('Sum Worksheet');
+      expect(list.slice(0, 8)).toContain('Summary Worksheet');
+      const at = list.findIndex((label) => label.startsWith('SEARCH('));
+      expect(at).toBeGreaterThan(7);
+      for (let i = 0; i < at; i++) key(m.field, 'ArrowDown');
+      expect(chosen(m)).toBe('SEARCH');
+      expect(m.field.getAttribute('aria-activedescendant')).toBe(options(m)[at]!.id);
+      expect(key(m.field, 'Tab').defaultPrevented).toBe(true);
+      expect(draft(m)).toBe('=SEARCH(');
+      expect(revision(m)).toBe(before);
+      key(m.field, 'z', { ctrlKey: true });
+      expect(draft(m)).toBe('=s');
+    });
+
     test('a part of a name keeps the functions before the worksheets', async () => {
       const m = await open(where, '=Mont', { sheets });
       expect(rows(m)).toEqual([expect.stringMatching(/^MONTH\(/), 'Month Worksheet']);

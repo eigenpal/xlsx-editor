@@ -452,6 +452,10 @@ export function listener(
   };
 }
 
+/** Whether an event is on the grid, not on the cell editor or a popup in the stage. */
+export const isOnGrid = (els: SurfaceElements | undefined, { target }: Event): boolean =>
+  !!els && (target === els.stage || els.grid.contains(target as Node | null));
+
 /** Keep the events of a pointer that is down on `stage`, also outside it. */
 export function capturePointer(stage: HTMLElement, pointerId: number): void {
   try {

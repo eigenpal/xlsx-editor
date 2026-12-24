@@ -1,4 +1,6 @@
-// The formula bar stands in for the cell editor while an open formula shows another sheet.
+// The formula bar can show an edit that a scroll cannot bring back into the window.
+// This includes a grid where a frozen pane fills the window (x:pane, CT_Pane, ECMA-376
+// Part 1, 18.3.1.66). See `fieldRoom` and the frozen rows in formula-stand-in.test.ts.
 //
 // An edit that started in the grid keeps the keyboard in the cell editor (`cell-editor.ts`). When
 // the user shows another sheet to take its cells (`formula-binding.ts`), the edited cell is not on
@@ -21,7 +23,7 @@
 import { formatCellRef } from '../store/index.ts';
 import type { CellEditing } from './cell-editing.ts';
 import { describeField, showCaretLine } from './formula-field.ts';
-import type { FormulaInk } from './formula-ink.ts';
+import type { FormulaInk, StrongMarks } from './formula-ink.ts';
 
 /** The attribute of a formula bar field that shows the caret of the cell editor (`editor.css`). */
 const STANDS_IN = 'data-stands-in';
@@ -35,17 +37,29 @@ export class FormulaStandIn {
   #words: HTMLElement | null = null;
   /** The text and the selected range that the bar scrolled to last. */
   #scrolled = '';
+  #covered = false;
+
+  /** A resize can change the field that shows the edit without changing the draft. */
+  roomChanged(edits: CellEditing): boolean {
+    return this.#covered !== !!edits.field?.covered;
+  }
+
+  /** The list stands at a bar while this unseen field keeps its keyboard. */
+  shows(field: HTMLTextAreaElement): boolean {
+    return this.#cell === field;
+  }
 
   /**
    * The field that shows the draft of `typed`, the field with the keyboard: a formula bar field
-   * while `typed` is the cell editor and another sheet shows, else `typed` itself.
+   * when the grid cannot show the edit, else `typed` itself.
    */
   follow(
     typed: HTMLTextAreaElement | null,
     edits: CellEditing,
     bars: Iterable<HTMLTextAreaElement>
   ): HTMLTextAreaElement | null {
-    const away = typed !== null && typed === edits.input && edits.visiting;
+    this.#covered = !!edits.field?.covered;
+    const away = typed !== null && typed === edits.input && (edits.visiting || this.#covered);
     const bar = away ? ([...bars].find((b) => b.isConnected && !b.readOnly) ?? null) : null;
     if (bar !== this.#bar || (bar && typed !== this.#cell)) this.clear();
     if (!bar || !typed) return typed;
@@ -64,7 +78,7 @@ export class FormulaStandIn {
     ink: FormulaInk,
     marked: HTMLTextAreaElement | null,
     references: Parameters<FormulaInk['show']>[1],
-    active: number | null
+    active: StrongMarks
   ): void {
     const [bar, cell] = [this.#bar, this.#cell];
     if (!bar || !cell) return marked ? ink.show(marked, references, active) : ink.clear();

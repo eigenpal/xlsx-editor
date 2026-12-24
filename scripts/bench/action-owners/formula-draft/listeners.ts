@@ -4,10 +4,14 @@
 
 import type { Fault } from './cases.ts';
 
-/** A kind of listener: its event, and the source file whose code adds it. */
+/**
+ * A kind of listener: its event, and the source file whose code adds it. With `on`, only a listener
+ * on an element of that class counts, when the file adds one for the same event elsewhere too.
+ */
 export interface Watched {
   readonly type: string;
   readonly from: string;
+  readonly on?: string;
 }
 
 /** The files that add a listener for another module, which is then the one that counts. */
@@ -21,6 +25,10 @@ function caller(): string {
   }
   return '';
 }
+
+/** Whether `target` can have a listener of the watched kind. */
+const isOn = (target: EventTarget, { on }: Watched): boolean =>
+  on === undefined || (target as Partial<Element>).classList?.contains(on) === true;
 
 type Run = EventListenerOrEventListenerObject;
 type Listen = (this: EventTarget, type: string, run: Run, options?: unknown) => void;
@@ -45,7 +53,7 @@ export function watchListeners(doc: Document, watched: Watched, fault: Fault | n
     const methods: Methods = {
       addEventListener(type, run, options) {
         const target = this ?? view;
-        if (type !== watched.type || caller() !== watched.from)
+        if (type !== watched.type || !isOn(target, watched) || caller() !== watched.from)
           return add.call(target, type, run, options);
         if (fault === 'deaf') return;
         const runs = held.get(target) ?? new Map<Run, Run>();

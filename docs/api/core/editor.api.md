@@ -94,6 +94,9 @@ export const AUTO_COLOR = "auto";
 export function bindFormulaField(editor: object | null | undefined, last: HTMLTextAreaElement | null, next: HTMLTextAreaElement | null): void;
 
 // @internal
+export function bindFormulaHeight(editor: object | null | undefined, last: HTMLElement | null, next: HTMLElement | null): void;
+
+// @internal
 export function blockNextClick(from: Node): void;
 
 // @public
@@ -1042,6 +1045,9 @@ export interface DeniedMessage {
     readonly kind: 'denied';
 }
 
+// @internal
+export function describeFormulaHeight(control: HTMLElement | null, words: (rows: number) => string): void;
+
 // @public
 export type DestinationWrite = {
     readonly ok: true;
@@ -1071,7 +1077,7 @@ export interface DocumentChange {
 }
 
 // @public
-export const EDIT_REFUSAL_CODES: readonly ['unknown-sheet', 'bad-reference', 'bad-value', 'text-too-long', 'bad-size', 'merge-one-cell', 'merge-overlap', 'merge-drops-values', 'bad-position', 'invalid-sheet', 'shared-formula', 'unreadable-formula', 'formula-syntax', 'r1c1-formula', 'unsupported-function', 'unknown-formula-reference', 'invalid-character', 'unsupported-package', 'cell-alternate-content', 'bad-format', 'unreadable-number-format', 'range-too-large', 'clear-too-large', 'decimals-too-large', 'decimals-unchanged', 'style-limit', 'invalid-part', 'locked', 'structure-blocked', 'sheet-range-blocked', 'grid-full', 'stale-revision', 'history-limit', 'save-failed', 'open-failed', 'sheet-name-invalid', 'sheet-name-too-long', 'sheet-name-taken', 'sheet-name-ambiguous', 'last-sheet', 'nothing-to-undo', 'nothing-to-redo', 'not-editable', 'whole-sheet', 'multiple-ranges', 'too-many-ranges', 'merged-range', 'paste-html', 'clipboard-read', 'clipboard-write', 'copy-too-large', 'copy-conditional-limit', 'copy-array-formula', 'copy-unreadable-formula', 'copy-wrapped-formula', 'paste-unreadable-formula', 'paste-name-scope', 'cut-wrapped-value', 'cut-expired', 'copy-expired', 'paste-reference-outside', 'too-many-rows', 'resize-anchor', 'view-mode', 'composing', 'edit-pending', 'edit-dropped', 'formula-reference', 'unfinished-name', 'loading', 'go-to-reference', 'go-to-name', 'go-to-sheet', 'table-name-invalid', 'table-name-taken', 'table-headers-invalid', 'table-header', 'table-overlap', 'table-range-invalid', 'table-unknown', 'table-unverified', 'table-reference', 'table-destructive', 'unsupported-op', 'hidden-cells', 'hidden-ranges', 'hidden-delete', 'hidden-merge', 'hidden-entry'];
+export const EDIT_REFUSAL_CODES: readonly ['unknown-sheet', 'bad-reference', 'bad-value', 'text-too-long', 'bad-size', 'merge-one-cell', 'merge-overlap', 'merge-drops-values', 'bad-position', 'invalid-sheet', 'shared-formula', 'unreadable-formula', 'formula-syntax', 'r1c1-formula', 'unsupported-function', 'unknown-formula-reference', 'invalid-character', 'unsupported-package', 'cell-alternate-content', 'bad-format', 'unreadable-number-format', 'range-too-large', 'clear-too-large', 'decimals-too-large', 'decimals-unchanged', 'style-limit', 'invalid-part', 'locked', 'structure-blocked', 'sheet-range-blocked', 'grid-full', 'stale-revision', 'history-limit', 'save-failed', 'open-failed', 'sheet-name-invalid', 'sheet-name-too-long', 'sheet-name-taken', 'sheet-name-ambiguous', 'last-sheet', 'nothing-to-undo', 'nothing-to-redo', 'not-editable', 'whole-sheet', 'multiple-ranges', 'too-many-ranges', 'merged-range', 'paste-html', 'paste-formula-fill', 'paste-fill-too-long', 'clipboard-read', 'clipboard-write', 'copy-too-large', 'copy-conditional-limit', 'copy-array-formula', 'copy-unreadable-formula', 'copy-wrapped-formula', 'paste-unreadable-formula', 'paste-name-scope', 'cut-wrapped-value', 'cut-expired', 'copy-expired', 'paste-reference-outside', 'too-many-rows', 'resize-anchor', 'view-mode', 'composing', 'edit-pending', 'edit-dropped', 'formula-reference', 'unfinished-name', 'loading', 'go-to-reference', 'go-to-name', 'go-to-sheet', 'table-name-invalid', 'table-name-taken', 'table-headers-invalid', 'table-header', 'table-overlap', 'table-range-invalid', 'table-unknown', 'table-unverified', 'table-reference', 'table-destructive', 'unsupported-op', 'hidden-cells', 'hidden-ranges', 'hidden-delete', 'hidden-merge', 'hidden-entry'];
 
 // @public
 export type EditMove = 'down' | 'up' | 'right' | 'left';
@@ -1230,6 +1236,7 @@ export interface EditorSnapshot {
         readonly ref: string;
         readonly content: string;
     } | null;
+    readonly activeCellContentHidden: boolean;
     readonly activeCellLocked: boolean;
     readonly activeFormat: ActiveCellFormat | null;
     readonly activeSheet: number;
@@ -1257,6 +1264,7 @@ export interface EditorSnapshot {
     readonly failure: EditorFailure | null;
     readonly filterNotice: FilterNotice | null;
     readonly formatRefusal: EditRefusal | null;
+    readonly formulaCaution: FormulaCaution | null;
     readonly formulaHistory?: {
         readonly canUndo: boolean;
         readonly canRedo: boolean;
@@ -1322,7 +1330,7 @@ export interface EditRefusal {
         readonly character?: string;
         readonly replacement?: string;
     };
-    readonly formulaCorrection?: 'close-parenthesis' | 'close-parentheses' | 'extra-parenthesis' | 'close-string' | 'comma-separator';
+    readonly formulaCorrection?: 'close-parenthesis' | 'close-parentheses' | 'extra-parenthesis' | 'close-string' | 'comma-separator' | 'quote-criterion';
     readonly lock?: 'cell' | 'format' | 'structure' | 'size' | 'workbook' | 'merge';
     readonly masterCell?: string;
     readonly missingArgument?: {
@@ -1507,6 +1515,30 @@ export interface FormatPatch {
 export type FormatToggle = 'bold' | 'italic' | 'underline';
 
 // @public
+export interface FormulaCaution {
+    readonly kind: 'text' | 'multiply' | 'join' | 'name' | 'self';
+    readonly name: string;
+    readonly others: number;
+    readonly ref: string;
+}
+
+// @internal
+export interface FormulaHeightKey {
+    // (undocumented)
+    readonly altKey: boolean;
+    // (undocumented)
+    readonly ctrlKey: boolean;
+    // (undocumented)
+    readonly key: string;
+    // (undocumented)
+    readonly metaKey: boolean;
+    // (undocumented)
+    preventDefault(): void;
+    // (undocumented)
+    readonly shiftKey: boolean;
+}
+
+// @public
 export interface FormulaReplacement {
     readonly canUndo: boolean;
     readonly column: string;
@@ -1520,6 +1552,7 @@ export const formulaSlice: (s: EditorSnapshot) => {
     ref: string | null;
     editedSheet: string | null;
     text: string;
+    hidden: boolean;
     editing: boolean;
     view: boolean;
     refusal: EditRefusal | null;
@@ -2747,7 +2780,7 @@ export interface StatusNotice {
     // (undocumented)
     readonly brief: string;
     // (undocumented)
-    readonly id: 'connection' | 'pasteBelowTable' | 'formulaReplaced' | 'textEntry' | 'stale' | 'pivot' | 'filter' | 'protected' | 'conditionalHidden' | 'pastLimit' | 'viewWaits';
+    readonly id: 'connection' | 'pasteBelowTable' | 'formulaReplaced' | 'formulaCaution' | 'textEntry' | 'stale' | 'pivot' | 'filter' | 'protected' | 'conditionalHidden' | 'pastLimit' | 'viewWaits';
     // (undocumented)
     readonly on: boolean;
     readonly pinned?: boolean;
@@ -2774,6 +2807,7 @@ export const statusSlice: (s: EditorSnapshot) => {
     resultsWithheld: boolean | undefined;
     connectionNotice: ConnectionNotice | undefined;
     pasteBelowTable: PasteBelowTable | null;
+    formulaCaution: FormulaCaution | null;
     textEntry: TextEntryNotice | null | undefined;
     pivotKind: "missing" | "stale" | "stored" | "unavailable" | null;
     pivotName: string;
@@ -2812,6 +2846,9 @@ export function statusView(snap: ReturnType<typeof statusSlice>, modeWaits: bool
 
 // @internal
 export function stepFieldHistory(e: FieldHistoryKey, editor: Pick<XlsxEditorInstance, 'undo' | 'redo'>, typing: boolean): boolean;
+
+// @internal
+export function stepFormulaHeight(e: FormulaHeightKey, control: HTMLElement | null): boolean;
 
 // @public
 export const STRUCTURE_SUBJECT_KINDS: readonly ['cell', 'wrapped-formula', 'cell-content', 'row', 'merged-range', 'columns', 'hyperlink', 'sheet-view', 'conditional-formatting', 'data-validation', 'filter', 'table-filter', 'outline-group', 'table', 'comment', 'drawing', 'linked-drawing', 'linked-content', 'unchecked-link', 'control', 'chart', 'pivot-table', 'other-sheet', 'not-worksheet', 'defined-name', 'sheet-content', 'workbook-content', 'macros'];

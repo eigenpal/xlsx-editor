@@ -3,16 +3,31 @@
 // caret, the insert of a typed line break, and the history keys of a field with no typing of its
 // own. Moved from the React adapter's `FormulaBar.tsx`, so the React and Vue formula bars act
 // the same. Adapter support, not a stable API. The formula help shares `describeField`.
+//
+// The user can make the field taller (`formula-height.ts`). A tall field wraps its text and scrolls
+// by rows, so it scrolls only as far as it must to show the row of the caret, and only when the
+// text, the caret, or the size changed: a scroll of the user stays.
 
 import { onFormulaCue } from './formula-cue.ts';
 import { listener } from './grid-surface.ts';
 import { windowScale } from './host-frame.ts';
+import { isElementNode } from './host-realm.ts';
 import { fieldHistoryKey, type FieldKeys } from './field-keys.ts';
+import type { CellEditing } from './cell-editing.ts';
+import type { Draft, EnterText } from './formula-draft-history.ts';
 import type { XlsxEditorInstance } from './xlsx-editor.ts';
 
 /** Whether `el` has the keyboard, also inside a shadow root. */
 export const focused = (el: HTMLElement): boolean =>
   (el.getRootNode() as Document | ShadowRoot).activeElement === el;
+
+/** The class of the control that sets the height of the field (`formula-height.ts`). */
+export const HEIGHT_CLASS = 'xlsx-formula-height';
+/** The attribute of the box of a field that shows more than one row (`editor.css`). */
+export const TALL = 'data-tall';
+
+/** Whether the field `el` shows more than one row, with its text wrapped. */
+export const isTall = (el: HTMLElement): boolean => el.parentElement?.hasAttribute(TALL) === true;
 
 /** The end of the line that the one-row field `el` shows, as an offset in its text. */
 function shownLineEnd(el: HTMLTextAreaElement): number {
@@ -38,13 +53,16 @@ export interface FieldBoxPress {
  * A press on the box of the field `el` outside its text area, such as on the line count or the
  * gap beside the text, puts the caret at the end of the line that the field shows. With Shift,
  * on a field that has the keyboard, it extends the selection from its anchor to there, as a
- * press with Shift in the text does. A press on the cue of the arrow keys only keeps the caret.
+ * press with Shift in the text does. A press on the cue of the arrow keys, or on the control of
+ * the height, only keeps the caret. A field that shows several rows only takes the keyboard.
  * @internal
  */
 export function pressFieldBox(el: HTMLTextAreaElement | null, e: FieldBoxPress): void {
   if (!el || e.target === el || e.button !== 0) return;
   e.preventDefault();
   if (onFormulaCue(e.target)) return;
+  if (isElementNode(e.target) && e.target.closest(`.${HEIGHT_CLASS}`)) return;
+  if (isTall(el)) return el.focus({ preventScroll: true });
   // The shown line is read first: a focus scrolls the field to its old caret.
   const at = shownLineEnd(el);
   const forward = el.selectionDirection !== 'backward';
@@ -84,12 +102,16 @@ export function showCaretLine(
   reveal = false,
   typed: HTMLTextAreaElement | null = el
 ): void {
-  if (!el || !typed || !focused(typed)) return;
+  if (el && typed && focused(typed)) showCaret(el, typed, reveal);
+}
+
+/** As `showCaretLine`, also for a field that gave the keyboard to the control of its height. */
+export function showCaret(el: HTMLTextAreaElement, typed: HTMLTextAreaElement, reveal: boolean) {
+  if (isTall(el)) return showCaretRow(el, typed);
   const style = el.ownerDocument.defaultView?.getComputedStyle(el);
   const line = parseFloat(style?.lineHeight ?? '');
   if (!style || !(line > 0)) return;
-  // The caret is the end that moves: the start of a backward selection, else its end.
-  const caret = typed.selectionDirection === 'backward' ? typed.selectionStart : typed.selectionEnd;
+  const caret = movingEnd(typed);
   const index = el.value.slice(0, caret).split('\n').length - 1;
   el.scrollTop = index * line;
   // The field keeps the horizontal scroll of a longer line: it scrolls back to the start
@@ -117,12 +139,86 @@ export function showCaretLine(
   if (reveal) el.scrollLeft = style.direction === 'rtl' ? -past : past;
 }
 
+/** The end of the selection that moves: the start of a backward selection, else its end. */
+const movingEnd = (el: HTMLTextAreaElement): number =>
+  el.selectionDirection === 'backward' ? el.selectionStart : el.selectionEnd;
+
+/** What a tall field showed the caret for last. */
+interface ShownCaret {
+  readonly text: string;
+  readonly caret: number;
+  readonly width: number;
+  readonly height: number;
+}
+const shownCarets = new WeakMap<HTMLTextAreaElement, ShownCaret>();
+
+/** Whether the tall field `el` has a caret, a text, or a size that it did not show yet. */
+function newCaret(el: HTMLTextAreaElement, typed: HTMLTextAreaElement): boolean {
+  const next: ShownCaret = {
+    text: el.value,
+    caret: movingEnd(typed),
+    width: el.clientWidth,
+    height: el.clientHeight,
+  };
+  const last = shownCarets.get(el);
+  shownCarets.set(el, next);
+  return (
+    last?.caret !== next.caret ||
+    last.width !== next.width ||
+    last.height !== next.height ||
+    last.text !== next.text
+  );
+}
+
+/** Keep the scroll of the tall field `el` until its caret, text, or size changes. */
+export const keepScroll = (el: HTMLTextAreaElement): void => void newCaret(el, el);
+
+/** Scroll the tall field `el` as far as it must to show the whole row of the caret of `typed`. */
+function showCaretRow(el: HTMLTextAreaElement, typed: HTMLTextAreaElement): void {
+  if (!newCaret(el, typed) || el.scrollHeight <= el.clientHeight) return;
+  const style = el.ownerDocument.defaultView?.getComputedStyle(el);
+  const line = parseFloat(style?.lineHeight ?? '');
+  if (!style || !(line > 0)) return;
+  const top = rowTop(el, style, movingEnd(typed));
+  const pad = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+  if (top < el.scrollTop) el.scrollTop = top;
+  else el.scrollTop = Math.max(el.scrollTop, top + line + pad - el.clientHeight);
+}
+
+/**
+ * The top of the row that holds the offset `at` of the wrapped text of `el`, from the first row.
+ * Only layout gives the wraps, so the text up to the end of the word at `at` is laid out in a hidden
+ * copy.
+ */
+function rowTop(el: HTMLTextAreaElement, style: CSSStyleDeclaration, at: number): number {
+  const copy = textCopy(el, style);
+  const mark = copy.ownerDocument.createElement('span');
+  const pad = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+  const fraction = el.getBoundingClientRect().width / windowScale(el).x - el.offsetWidth;
+  const look = copy.style;
+  look.boxSizing = 'content-box';
+  look.width = `${el.clientWidth + fraction - pad}px`;
+  look.lineHeight = style.lineHeight;
+  look.whiteSpace = style.whiteSpace;
+  look.overflowWrap = style.overflowWrap;
+  look.direction = style.direction;
+  const { value } = el;
+  mark.textContent = /^\S*/.exec(value.slice(at))![0] || '\u200b';
+  copy.append(value.slice(0, at), mark);
+  el.parentElement?.append(copy);
+  const top = mark.getClientRects()[0]?.top ?? 0;
+  const from = copy.getBoundingClientRect().top;
+  copy.remove();
+  const line = parseFloat(style.lineHeight);
+  return Math.floor((top - from) / windowScale(el).y / line) * line;
+}
+
 /**
  * Scroll the one-row field `el` to the end of its selection when that is past the end of the field,
  * such as after the field got narrower. Else the text stays where it is.
  */
 export function showSelectionEnd(el: HTMLTextAreaElement): void {
-  if (el.scrollWidth <= el.clientWidth) return;
+  if (isTall(el) || el.scrollWidth <= el.clientWidth) return;
   const style = el.ownerDocument.defaultView?.getComputedStyle(el);
   if (!style) return;
   const { value, selectionEnd: end } = el;
@@ -143,6 +239,18 @@ function lineWidth(el: HTMLElement, style: CSSStyleDeclaration, text: string): n
   if (!text.includes('\t')) return textWidth(el, style, text);
   const host = el.parentElement;
   if (!host) return Number.POSITIVE_INFINITY;
+  const copy = textCopy(el, style);
+  copy.textContent = text;
+  host.appendChild(copy);
+  const width = copy.getBoundingClientRect().width;
+  copy.remove();
+  // The box is in screen pixels, after any transform of an ancestor; the scroll of the field
+  // is in layout pixels. The field's own scale converts one to the other.
+  return width / windowScale(el).x;
+}
+
+/** An empty hidden box with the text style of the field `el`. */
+function textCopy(el: HTMLElement, style: CSSStyleDeclaration): HTMLElement {
   const copy = el.ownerDocument.createElement('div');
   copy.setAttribute('aria-hidden', 'true');
   const look = copy.style;
@@ -169,13 +277,7 @@ function lineWidth(el: HTMLElement, style: CSSStyleDeclaration, text: string): n
   look.textTransform = style.textTransform;
   look.textIndent = '0';
   look.setProperty('tab-size', style.getPropertyValue('tab-size') || '8');
-  copy.textContent = text;
-  host.appendChild(copy);
-  const width = copy.getBoundingClientRect().width;
-  copy.remove();
-  // The box is in screen pixels, after any transform of an ancestor; the scroll of the field
-  // is in layout pixels. The field's own scale converts one to the other.
-  return width / windowScale(el).x;
+  return copy;
 }
 
 /** One measuring context for each document, made when a field first needs it. */
@@ -230,6 +332,35 @@ export function stepFieldHistory(
 export function take(e: Event): void {
   e.preventDefault();
   e.stopImmediatePropagation();
+}
+
+/**
+ * Put `next` in `field` and in the open edit, as `FormulaDraft` asks. True when the field's own undo
+ * list follows the text, false when it does not, or null when the cell cannot be edited: the field
+ * then keeps its text and its selection.
+ */
+export function putDraft(
+  edits: Pick<CellEditing, 'draft' | 'input' | 'typeInBar'>,
+  field: HTMLTextAreaElement,
+  next: Draft,
+  enter: EnterText | 'place' | null
+): boolean | null {
+  const { value: was, selectionStart, selectionEnd } = field;
+  const place = enter === 'place';
+  const entered = !place && !!enter && focused(field) && enter(field, next.text);
+  if (!place && (edits.draft !== next.text || field.value !== next.text)) {
+    // A formula bar field first: a framework that renders the text then finds it there, and
+    // keeps the caret. The cell editor takes its text from the edit, which counts the change.
+    if (field !== edits.input) field.value = next.text;
+    if (!edits.typeInBar(next.text, false).ok) {
+      if (field.value !== was) field.value = was;
+      field.setSelectionRange(selectionStart, selectionEnd);
+      return null;
+    }
+  }
+  field.setSelectionRange(next.start, next.end);
+  showCaretLine(field, true);
+  return entered;
 }
 
 /** Events of the cell editor and the formula bar that can change a draft or its focus. */

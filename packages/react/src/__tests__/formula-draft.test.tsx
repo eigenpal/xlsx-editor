@@ -1,14 +1,15 @@
 /** @jsxImportSource react */
-// Pick a reference, press F4 and choose a function in the formula bar.
+// Pick or resize a reference, press F4 and choose a function in the formula bar.
 // After each render, check the caret and the text after the reference.
 
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { strFromU8, unzipSync } from 'fflate';
 import { buildXlsx, c, row } from '../../../../scripts/fixtures/builder.ts';
 import { XlsxEditor, type FontSource, type XlsxEditorInstance } from '../index.ts';
+import { installFormulaGrid, pointer } from './formula-grid.ts';
 
 const fontsDir = join(
   dirname(
@@ -28,27 +29,7 @@ const FONTS: FontSource[] = [
 
 afterEach(cleanup);
 
-// happy-dom lays nothing out, so the grid has this size.
-const SIZE = { clientWidth: 900, clientHeight: 400 };
-const dimensions = new Map<string, PropertyDescriptor | undefined>();
-beforeAll(() => {
-  for (const [key, size] of Object.entries(SIZE)) {
-    dimensions.set(key, Object.getOwnPropertyDescriptor(HTMLElement.prototype, key));
-    Object.defineProperty(HTMLElement.prototype, key, {
-      configurable: true,
-      get(this: HTMLElement) {
-        return this.classList.contains('xlsx-scroller') ? size : 0;
-      },
-    });
-  }
-});
-afterAll(() => {
-  for (const [key, descriptor] of dimensions) {
-    if (descriptor) Object.defineProperty(HTMLElement.prototype, key, descriptor);
-    else Reflect.deleteProperty(HTMLElement.prototype, key);
-  }
-  dimensions.clear();
-});
+installFormulaGrid();
 
 /** `execCommand('insertText')` as a browser runs it: happy-dom has none. */
 function insertText(command: string, _ui: boolean, text: string): boolean {
@@ -68,36 +49,6 @@ afterEach(() => {
   if (originalCommand) Object.defineProperty(page, 'execCommand', originalCommand);
   else delete page.execCommand;
 });
-
-/** A pointer event at the middle of a cell of the painted grid. */
-function pointer(
-  root: Element,
-  type: string,
-  col: number,
-  line: number,
-  buttons: number,
-  init: PointerEventInit = {}
-): void {
-  const n = (el: Element | null, side: 'left' | 'top' | 'width' | 'height') =>
-    Number.parseFloat((el as HTMLElement).style[side]);
-  const heads = root.querySelector('.xlsx-column-heads')!;
-  const lines = root.querySelector('.xlsx-row-heads')!;
-  const colHead = heads.querySelector(`[data-col="${col}"]`);
-  const rowHead = lines.querySelector(`[data-row="${line}"]`);
-  root.querySelector('.xlsx-stage')!.dispatchEvent(
-    new PointerEvent(type, {
-      bubbles: true,
-      cancelable: true,
-      pointerId: 1,
-      pointerType: 'mouse',
-      button: type === 'pointermove' ? -1 : 0,
-      buttons,
-      clientX: n(heads, 'left') + n(colHead, 'left') + n(colHead, 'width') / 2,
-      clientY: n(lines, 'top') + n(rowHead, 'top') + n(rowHead, 'height') / 2,
-      ...init,
-    })
-  );
-}
 
 const FORMULA = '=SUM(B1:B2)*2';
 const workbook = buildXlsx({
@@ -140,7 +91,35 @@ async function open(onSave?: (bytes: Uint8Array) => void) {
   return { ed, field, send, view };
 }
 
-test('a stored formula shows its references while the field has the keyboard', async () => {
+test('a suggested function waits for the choice of the user', async () => {
+  const { ed, field } = await open();
+  page.execCommand = insertText;
+  const type = async (text: string) => {
+    act(() => field.setSelectionRange(0, field.value.length));
+    await act(async () => void insertText('insertText', false, text));
+  };
+  const press = (key: string) => act(async () => void fireEvent.keyDown(field, { key }));
+  const row = () => document.querySelector('.xlsx-formula-menu-group [role="option"]');
+  await type('=IF(B1>0,AVERGE');
+  expect(document.querySelector('.xlsx-formula-menu-advice')?.textContent).toBe(
+    'Did you mean? To choose, press Down Arrow, then Enter.'
+  );
+  expect(row()?.getAttribute('aria-selected')).toBe('false');
+  expect(field.hasAttribute('aria-activedescendant')).toBe(false);
+  await press('ArrowDown');
+  expect(field.getAttribute('aria-activedescendant')).toBe(row()!.id);
+  await press('Enter');
+  expect(field.value).toBe('=IF(B1>0,AVERAGE(');
+  // With no choice, Enter keeps the text of the user.
+  await type('=total');
+  expect(row()?.textContent).toStartWith('SUM(');
+  await press('Enter');
+  expect(ed.snapshot().editing).toBe(false);
+  await act(async () => void ed.select({ row: 0, col: 3 }));
+  expect(field.value).toBe('=total');
+});
+
+test('a stored formula shows its references with and without the keyboard in the field', async () => {
   const { ed, field, view } = await open();
   const shown = () =>
     ['ink-mark', 'outline'].map(
@@ -153,7 +132,13 @@ test('a stored formula shows its references while the field has the keyboard', a
   await act(async () => void ed.select({ row: 0, col: 3 }));
   await waitFor(() => expect(shown()).toEqual([1, 1]));
   await act(async () => field.blur());
+  expect(shown()).toEqual([1, 1]);
+  // The keyboard is not in the field: each selected formula still gets its marks.
+  await act(async () => void ed.select({ row: 0, col: 1 }));
   expect(shown()).toEqual([0, 0]);
+  await act(async () => void ed.select({ row: 0, col: 3 }));
+  await waitFor(() => expect(shown()).toEqual([1, 1]));
+  expect(ed.snapshot().editing).toBe(false);
   expect(ed.snapshot().canUndo).toBe(false);
 });
 
@@ -228,6 +213,25 @@ test('Left and Right in the open function list move the caret and keep the formu
   }
 });
 
+test('F1 hides the function help of the cell and of the field, and keeps the formula', async () => {
+  const { ed, field, view } = await open();
+  await act(async () => void ed.select({ row: 1, col: 3 }));
+  const cell = view.container.querySelector('.xlsx-cell-editor') as HTMLTextAreaElement;
+  const notes = () => document.querySelectorAll('.xlsx-formula-help-note').length;
+  for (const input of [cell, field]) {
+    if (input === cell) await act(async () => void ed.beginEdit('', 'enter'));
+    act(() => input.focus());
+    await typeText(input, '=SUMIF(', 7);
+    expect(notes()).toBe(1);
+    for (const shown of [0, 1]) {
+      await act(async () => void fireEvent.keyDown(input, { key: 'F1' }));
+      expect([notes(), input.value, ed.snapshot().canUndo]).toEqual([shown, '=SUMIF(', false]);
+    }
+    expect(document.activeElement).toBe(input);
+    await act(async () => void ed.cancelEdit());
+  }
+});
+
 test('after Enter refuses a call with no digits, Left moves the caret to add them', async () => {
   const { ed, field, view } = await open();
   await act(async () => void ed.select({ row: 1, col: 3 }));
@@ -285,6 +289,37 @@ test('the field shows what the arrow keys do, and a press on the cue keeps the c
   expect(document.activeElement).toBe(field);
   await act(async () => void ed.cancelEdit());
   expect([cue.textContent, cue.hasAttribute('data-open')]).toEqual(['', false]);
+});
+
+test('one pick changes the matching references that the user asked for, with no function key', async () => {
+  const { ed, field, send, view } = await open();
+  const press = (key: string, init = {}) =>
+    act(async () => void fireEvent.keyDown(field, { key, ...init }));
+  const cue = view.container.querySelector('.xlsx-cell-content-keys') as HTMLElement;
+  await act(async () => void ed.select({ row: 1, col: 3 }));
+  await typeText(field, '=B1+B1*C1&"B1"', 14);
+  act(() => field.setSelectionRange(1, 3));
+  await act(async () => void field.dispatchEvent(new Event('select')));
+  await press('E', { ctrlKey: true, shiftKey: true });
+  expect(cue.hasAttribute('data-repeats')).toBe(true);
+  await press('e', { ctrlKey: true });
+  expect(cue.title).toBe('2 matches change together. F2: pick cells');
+  await press('e', { ctrlKey: true });
+  expect(cue.title).toBe('2 matches change together. Esc: stop');
+  await send('pointerdown', 1, 2, 1);
+  await send('pointermove', 2, 3, 1);
+  await send('pointerup', 2, 3, 0);
+  expect([field.value, ed.snapshot().editText]).toEqual(Array(2).fill('=B3:C4+B3:C4*C1&"B1"'));
+  await press('z', { ctrlKey: true });
+  expect([field.value, field.selectionStart, field.selectionEnd]).toEqual(['=B1+B1*C1&"B1"', 1, 3]);
+  await press('Escape');
+  expect([cue.hasAttribute('data-repeats'), ed.snapshot().editing]).toEqual([false, true]);
+  await send('pointerdown', 1, 2, 1);
+  await send('pointerup', 1, 2, 0);
+  expect(field.value).toBe('=B3+B1*C1&"B1"');
+  const ids = field.getAttribute('aria-describedby')!.split(' ');
+  const hint = ids.map((id) => document.getElementById(id)?.textContent).join(' ');
+  expect(hint).toContain('Control+E does the same as F2.');
 });
 
 test('a selected reference of an unchanged formula shows what F2 does, and opens no edit', async () => {
@@ -905,3 +940,27 @@ for (const typing of [true, false])
       expect([field.selectionStart, document.activeElement === field]).toEqual([5, true]);
     });
   });
+
+test('a drag of the lower edge of a reference resizes it, and Undo and Escape put it back', async () => {
+  const { ed, field, send, view } = await open();
+  page.execCommand = insertText;
+  await typeText(field, '=SUM(B1:B2)*3', 13);
+  const stage = view.container.querySelector<HTMLElement>('.xlsx-stage')!;
+  const line = view.container.querySelector<HTMLElement>('.xlsx-row-heads [data-row="1"]')!;
+  const heads = view.container.querySelector<HTMLElement>('.xlsx-row-heads')!;
+  const n = Number.parseFloat;
+  const edge = { clientY: n(heads.style.top) + n(line.style.top) + n(line.style.height) };
+  await send('pointermove', 1, 1, 0, edge);
+  expect(stage.dataset.formulaEdge).toBe('row');
+  expect(stage.querySelectorAll('.xlsx-formula-edge').length).toBe(1);
+  await send('pointerdown', 1, 1, 1, edge);
+  await send('pointermove', 1, 4, 1);
+  await send('pointerup', 1, 4, 0);
+  expect([field.value, ed.snapshot().editText]).toEqual(['=SUM(B1:B5)*3', '=SUM(B1:B5)*3']);
+  expect(field.selectionStart).toBe(13);
+  expect([document.activeElement === field, ed.snapshot().canUndo]).toEqual([true, false]);
+  await act(async () => void fireEvent.keyDown(field, { key: 'z', ctrlKey: true }));
+  expect(field.value).toBe('=SUM(B1:B2)*3');
+  await act(async () => void fireEvent.keyDown(field, { key: 'Escape' }));
+  expect([ed.snapshot().editing, ed.snapshot().activeCell?.content]).toEqual([false, FORMULA]);
+});

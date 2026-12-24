@@ -140,6 +140,15 @@ export function coverMerges(range: GridRange, merges: Merges): GridRange {
   return r;
 }
 
+/**
+ * The range of a drag from `anchor` to `to`, with each merged range that it meets. Both points
+ * already name the first cell of any merge that contains them.
+ */
+export function pickedRange(anchor: GridPoint, to: GridPoint, merges: Merges): GridRange {
+  if (sameCell(to, anchor)) return { start: anchor, end: anchor };
+  return coverMerges(rangeOf(anchor, to), merges);
+}
+
 /** Select one cell (or the merged range that holds it). */
 export function selectCell(sheetIndex: number, at: GridPoint, merges: Merges): GridSelection {
   const p = clampPoint(at);

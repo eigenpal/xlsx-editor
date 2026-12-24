@@ -38,10 +38,10 @@ test('an entry fills the live notice, a correction empties it, and an undo or a 
   await waitFor(() => expect(ref.viewer?.snapshot().status).toBe('ready'), { timeout: 5000 });
   await nextTick();
   const viewer = ref.viewer!;
-  // The notices of a paste below a table and of a replaced formula come first in the strip.
+  // The notices of a paste below a table, a replaced formula, and an unknown name come first.
   const node = view.container.querySelectorAll<HTMLElement>(
     '.xlsx-status-strip > .xlsx-notice'
-  )[2]!;
+  )[3]!;
   const full = () => node.querySelector('.xlsx-notice-full')?.textContent ?? '';
   expect(node.getAttribute('role')).toBe('status');
   expect(full()).toBe('');

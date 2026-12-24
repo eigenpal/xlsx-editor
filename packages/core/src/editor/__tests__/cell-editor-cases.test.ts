@@ -18,6 +18,7 @@ import {
 } from '../index.ts';
 import { flushEditor } from './flush-editor.ts';
 import { CellEditing, type EditingHost } from '../cell-editing.ts';
+import { FormulaCautions } from '../formula-caution.ts';
 import type { FontSource } from '../../layout/index.ts';
 import { EN_US } from '../../cascade/index.ts';
 import {
@@ -386,10 +387,12 @@ describe('a double press, a closed surface, and a sheet without a part', () => {
     if (!pkg.ok) throw new Error('read');
     const index = workbookIndex(pkg.pkg)!;
     const store = new WorkbookDocumentStore(pkg.pkg);
+    const cautions = new FormulaCautions();
     const host: EditingHost = {
       viewing: () => false,
       loading: () => false,
       target: () => ({
+        cautions,
         store,
         pkg: pkg.pkg,
         index,

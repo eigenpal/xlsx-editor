@@ -35,7 +35,7 @@ import {
 import type { CellEditMode } from './cell-editor.ts';
 import type { EditorTranslate } from './cell-input.ts';
 import { clipboardHandlers, type ClipboardEventHost } from './clipboard-events.ts';
-import { formulaDraftOf } from './formula-binding.ts';
+import { formulaDraftOf, pickNextSheet } from './formula-binding.ts';
 import type { GridPointer } from './grid-pointer.ts';
 import type { LiveAnnouncer } from './live-announcer.ts';
 import { handleGridKey, type GridKeyHost } from './grid-keys.ts';
@@ -316,7 +316,10 @@ export function bindSurface(cleanups: (() => void)[], els: SurfaceElements, s: S
   // First, so a press that writes a formula reference never reaches the listeners below. Its
   // listeners are not commands (`formula-draft.ts`).
   const formula = formulaDraftOf(s.editor);
-  if (formula) cleanups.push(formula.attach(els, s.pointer, s.editor));
+  if (formula)
+    cleanups.push(
+      formula.attach(els, s.pointer, s.editor, (direction) => pickNextSheet(s.editor, direction))
+    );
   // Each event is one command of the editor: its listeners hear after the handler returns.
   const on = listener(cleanups, (run) => editorCommand(s.editor, run));
   on(els.scroller, 'scroll', () => s.onScroll());

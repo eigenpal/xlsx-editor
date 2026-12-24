@@ -269,6 +269,24 @@ export function cellLocked(
   return lock.locked(formatAt(sheetIndex(part), row, col, lock.count));
 }
 
+/**
+ * Whether the content of that cell is hidden from the formula bar: the sheet has protection
+ * (`@sheet`, 18.3.1.85) and the cell format hides its content (`@hidden`, `CT_CellProtection`,
+ * 18.8.33). That applies to "all types of cell content, including formula, text, or numbers". The
+ * grid still shows the value. The one reader of this rule.
+ */
+export function cellContentHidden(
+  pkg: XlsxPackage,
+  index: WorkbookIndex,
+  part: XmlPart,
+  row: number,
+  col: number
+): boolean {
+  if (!readSheetProtection(part.root)) return false;
+  const lock = lockReader(pkg, index);
+  return lock.hidden(formatAt(sheetIndex(part), row, col, lock.count));
+}
+
 /** The locks of a protected worksheet, for a caller that reads many of its cells. */
 export interface SheetLocks {
   /** Whether the cell at 0-based `row` and `col` is locked, as `cellLocked` gives it. */

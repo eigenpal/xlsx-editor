@@ -37,6 +37,10 @@ Formulas that refer to the cut cells keep the old address. Hyperlinks, comments,
 
 Rich text pastes as plain text, and an error value such as `#N/A` pastes as text. Text from another program pastes as typed input, one cell for each tab-separated value and one row for each line. A tab or a line break inside a copied cell becomes a space in the text that other programs paste.
 
+To fill a range with one cell, copy the cell, select the range, and paste. Each cell that shows in the range gets the value or the formula and the cell format. References in the formula move as in any copy. For example, `=$C20*(1+D$19)` from `D20` becomes `=$C23*(1+F$19)` in `F23`. The fill is one undo step, and the range stays selected. Hidden cells do not change, and the live region says so. If one cell of the range refuses the paste, no cell changes. A copied cell inside the range keeps its content, such as rich text. If you cut the cell, the paste moves it to one cell and does not fill the range.
+
+One value from another program fills the range in the same way. Formula text from another program has no source cell, so the editor cannot adjust its references. It refuses that text for more than one cell with the reason `paste-formula-fill`. Paste the formula in one cell, copy that cell, then paste it over the range. A copy of several cells pastes once, also when the selected range is larger.
+
 A copied date gives other programs and other editors its ISO 8601 text, such as `2026-12-05`, or `2026-12-05 18:00` with a time. So the date keeps its day in a cell with another date format, and with another number locale. A date that the cell shows with a four-digit year first, such as `2026/12/5`, keeps its shown text when that text has the whole value.
 
 A copied time keeps its shown text when that text reads as the same time, such as `13:45`, `1:45 PM`, or `36:00`. Other times give hours, minutes, and seconds. For example, `05:30` in an `mm:ss` cell is 5 minutes 30 seconds, but typed text reads it as 5 hours 30 minutes. So the copy gives `0:05:30`.
@@ -74,6 +78,8 @@ Text from another program does not say which number is the day. A date such as `
 The editor refuses these copies and pastes:
 
 - A paste of HTML only.
+- A fill of a range with more than 16,384 cells that show, such as a whole column, with the reason `range-too-large`.
+- A fill of a long formula in too many cells, with the reason `paste-fill-too-long`. The limit is 4,194,304 characters: the length of the formula times the number of cells. Select fewer cells.
 - A copy or a paste that meets a merged range.
 - A copy of more than 16,384 cells, of an array formula, or of a data table. The master of the array formula or data table can be inside `mc:AlternateContent`.
 - A copy or a cut of a range with more conditional formatting than one copy can check, with the reason `copy-conditional-limit`.

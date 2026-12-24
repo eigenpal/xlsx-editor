@@ -53,7 +53,7 @@ import {
   type EditResult,
   type EditorTranslate,
 } from './cell-input.ts';
-import { cellContent, resolvedFormatAt } from './editor-model.ts';
+import { cellContent, hidesContent, resolvedFormatAt, shownContent } from './editor-model.ts';
 import { selectionClearOps, selectionFormatOps } from './selection-ranges.ts';
 import { cellEntryOps } from './cell-entry.ts';
 import { hiddenMergeRefusal, structureSelectionRefusal } from './hidden-refusals.ts';
@@ -237,7 +237,8 @@ export class CellEditing {
   }
 
   /** The field of the open edit, for the room that the window gives it, or null. */
-  get field(): (EditField & Pick<CellEditor, 'mode' | 'keepCaret'>) | null {
+  get field():
+    (EditField & Pick<CellEditor, 'mode' | 'keepCaret' | 'correctText' | 'covered'>) | null {
     return this.#editor?.isOpen ? this.#editor : null;
   }
 
@@ -412,12 +413,9 @@ export class CellEditing {
     return this.#write(text, at);
   }
 
-  #write(
-    text: string,
-    at?: GridPoint,
-    locale = this.#host.locale(),
-    command?: 'commit'
-  ): EditResult {
+  /** `open` is the open edit that the text commits. A plain entry gives none. */
+  #write(text: string, at?: GridPoint, open?: OpenEdit, command?: 'commit'): EditResult {
+    const locale = open?.locale ?? this.#host.locale();
     if (this.#host.viewing()) return this.#refuse({ code: 'view-mode' });
     const target = this.#host.target();
     if (!target?.entry.partName) return this.#refuse({ code: 'not-editable' });
@@ -436,6 +434,8 @@ export class CellEditing {
     const own =
       !at || (at.row === target.selection.active.row && at.col === target.selection.active.col);
     noteEntries(ops, part, cell.row, [{ at: cell, text, entry }], locale);
+    if (open && entry.value.type === 'formula')
+      target.cautions.note(ops, target, part, cell, text, this.#openedWith);
     return this.#transact(target, ops, command, own);
   }
 
@@ -746,11 +746,11 @@ export class CellEditing {
     this.#editing = { part: target.entry.partName, cell, locale, revision: target.revision };
     // The open publishes the whole snapshot: the first key compares with no draft.
     this.#draftHolds = null;
-    const current = cellContent(target.pkg, target.index, target.entry.partName, cell, locale);
-    this.#openedWith = current;
+    const shown = shownContent(target.pkg, target.index, target.entry.partName, cell, locale);
+    this.#openedWith = shown.text;
     this.#typed = text !== undefined && mode === 'enter';
     this.#host.reveal(cell, true);
-    this.#editor.open(text ?? current, mode, focus);
+    this.#editor.open(text ?? shown.text, mode, focus);
     // An earlier refusal is not a refusal of this edit, so it clears, as a new selection clears
     // it. A dropped edit stays announced until the next command.
     if (!this.#dropped) this.#refusal = null;
@@ -864,6 +864,8 @@ export class CellEditing {
   #writeOpenEdit(editing: OpenEdit, text: string, command?: 'commit'): EditResult {
     const target = this.#host.target();
     if (target?.entry.partName !== editing.part) return this.#refuse({ code: 'stale-revision' });
+    // The user never saw hidden content (18.8.33), so a blank edit keeps it. A clear empties it.
+    if (text === '' && hidesContent(target, editing)) return { ok: true };
     // A receipt can change x:c (CT_Cell, ECMA-376 Part 1, 18.3.1.4) and
     // x:v (ST_Xstring, 18.3.1.96) before disconnect. Never write the old
     // value from an untouched editor, even after its route has gone.
@@ -871,7 +873,7 @@ export class CellEditing {
     const opened = this.#openedWith;
     const unfinished = unfinishedName(this, text, opened) ?? shortCall(this, text, opened);
     if (unfinished) return this.#refuse(unfinished, 'commit');
-    return this.#write(text, editing.cell, editing.locale, command);
+    return this.#write(text, editing.cell, editing, command);
   }
 
   #close(): void {

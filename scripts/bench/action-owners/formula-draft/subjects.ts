@@ -3,7 +3,8 @@
 // over the function list (`FormulaMenu`), the listeners of the three and of the two fields
 // (`followFormulaField`), the subscription of the draft, the caret listener of the Vue formula bar,
 // the sheet change that keeps a started reference, the keys of the cell editor that name no key in
-// the source, and the read of the stored cells for a pick at the edge of the data.
+// the source, the read of the stored cells for a pick at the edge of the data, and the keys, the
+// buttons and the listeners of the offer to add missing `)` characters (`ClosingOffer`).
 //
 // The routes of `core/editor` run under both adapters, so each host needs its own records. A
 // subject that the inventory drops, or holds as another kind or with other adapters or states, is
@@ -40,6 +41,7 @@ const PICK = 'packages/core/src/editor/formula-arrows.ts#FormulaArrows.#pick';
 const FIELD = 'packages/core/src/editor/formula-field.ts#followFormulaField';
 const INK = 'packages/core/src/editor/formula-ink.ts#FormulaInk';
 const MENU = 'packages/core/src/editor/formula-menu.ts#FormulaMenu';
+const OFFER = 'packages/core/src/editor/formula-closing-offer.ts#ClosingOffer';
 
 const route = (key: string, id: string): DraftSubject => ({
   key,
@@ -54,6 +56,8 @@ const panel = (key: string, event: string, handler: string): DraftSubject =>
   route(key, `pointer:core/FormulaMenu.#listen:${event}@panel>${handler}`);
 const press = (key: string, chord: string, call: string): DraftSubject =>
   route(key, `key:core/FormulaDraft.#key:${chord}>${call}`);
+const formulaKey = (key: string, chord: string): DraftSubject =>
+  route(key, `key:core/FormulaDraft.#formulaKey@typed:${chord}>take(_)`);
 const dynamic = (key: string, id: string): DraftSubject => ({
   key,
   kind: 'dynamic',
@@ -72,10 +76,15 @@ const reader = (key: string, id: string): DraftSubject => ({
   runtimes: ['core'],
   states: ['active'],
 });
-const listener = (key: string, id: string, runtime: Runtime = 'core'): DraftSubject => ({
+const listener = (
+  key: string,
+  id: string,
+  runtime: Runtime = 'core',
+  ordinal = 1
+): DraftSubject => ({
   key,
   kind: 'consumer',
-  id: `consumer:${id}:1`,
+  id: `consumer:${id}:${ordinal}`,
   runtimes: [runtime],
   states: ['active', 'inactive', 'reopened', 'disposed'],
 });
@@ -100,6 +109,10 @@ export const DRAFT_SUBJECTS: readonly DraftSubject[] = [
   press('arrow-down-step', 'ArrowDown', 'this.#menu.step(_)'),
   press('arrow-up-take', 'ArrowUp', 'take(_)'),
   press('arrow-up-step', 'ArrowUp', 'this.#menu.step(_)'),
+  press('page-down-take', 'PageDown', 'take(_)'),
+  press('page-down-step', 'PageDown', 'this.#menu.step(_)'),
+  press('page-up-take', 'PageUp', 'take(_)'),
+  press('page-up-step', 'PageUp', 'this.#menu.step(_)'),
   press('enter-take', 'Enter', 'take(_)'),
   press('enter-accept', 'Enter', 'this.#accept(_)'),
   press('tab-take', 'Tab', 'take(_)'),
@@ -110,8 +123,18 @@ export const DRAFT_SUBJECTS: readonly DraftSubject[] = [
   press('escape-held', 'Escape?expr&repeat', 'take(_)'),
   press('escape-drag-take', 'Escape?expr', 'take(_)'),
   press('escape-drag-back', 'Escape?expr', 'this.#cancel()'),
+  press('f1', 'F1?this.#menu.toggleHelp()', 'take(_)'),
   press('f4', 'F4?this.#toggle()', 'take(_)'),
   press('pick-keys', 'F2?this.#arrows.act()', 'take(_)'),
+  route('repeats-stop', 'key:core/FormulaDraft.#escapePick:Escape>take(_)'),
+  formulaKey('repeats-f2', 'Shift+F2'),
+  formulaKey('repeats-e', 'Ctrl+Shift+E'),
+  formulaKey('switch-e', 'Ctrl+E'),
+  route('cell-f2', `key:core/CellEditor.#onKey:F2>this.#switchMode(_)`),
+  route(
+    'cell-e',
+    `key:core/CellEditor.#onKey:Ctrl+E?this.input.value.startsWith()>this.#switchMode(_)`
+  ),
   // Any key after a pick with the edited cell out of the window: `this.#showPicked(_)`.
   keyGuard(
     'shown-pick',
@@ -137,19 +160,32 @@ export const DRAFT_SUBJECTS: readonly DraftSubject[] = [
     `${CELL}.#onKey:unresolved-key-binding:2`,
     'aa15c1d66b24cfe4a7461e04ad7ef11846a413bfc5cc0ce11c8458015f7c7f3d'
   ),
-  // The calls in the guards of the cell editor: the commit of F6, `#commits` and `#arrowCommit`.
+  // The calls in the guards of the cell editor: the commit of F6, `#commits`, the test for a formula
+  // of Control+E, and `#arrowCommit`.
   keyGuard(
     'cell-guards',
     `${CELL}.#onKey:unresolved-key-binding:3`,
-    '0d5f72514d8ac09296b4b86386c6d109fc22696f6e6cf4d711ae1324167be3df'
+    '8a871aacf3c21f80750213e7ab27ff01f743fdca55ad2684489ce8ee63191f7a'
   ),
-  // The calls in the guards of the draft: `#stepHistory`, `#arrows.act`, the editor out of the
-  // window, the suggestions and the refused text (`#refusal.stops`) that keep the caret keys, the
-  // complete name, and `#toggle`.
+  // The calls in the guards of the draft: `#stepHistory`, `#formulaKey`, `#arrows.act`, the editor
+  // out of the window, `#escapePick`, the suggestions and the refused text (`#refusal.stops`) that keep the caret keys, the
+  // complete name, `#menu.toggleHelp`, and `#toggle`.
   keyGuard(
     'draft-guards',
     `${DRAFT}.#key:unresolved-key-binding:3`,
-    '9d930d850b4ab0b0ba8cfbbfd0aafdc886a8b0840c4f627bd87bfc4738ad9420'
+    'b21b24225be55c935f46bd8e8031cb2a009aa31a3cffd8ac5c41aa081712f727'
+  ),
+  // A repeated reference and a released range each have their own way to restore a draft.
+  keyGuard(
+    'escape-guards',
+    `${DRAFT}.#escapePick:unresolved-key-binding:1`,
+    '56b44542b380bef7a5167d850f74dda18432a7acb461bb471a77640159b1319d'
+  ),
+  // An open formula can change the viewed sheet, select repeats, or change the arrow key action.
+  keyGuard(
+    'formula-keys',
+    `${DRAFT}.#formulaKey@typed:unresolved-key-binding:1`,
+    '4c9ba338e27f9ffbdb2b8068dccacb7e5f9738b16632a8fcbdffb2f2dcec86c0'
   ),
   // The stored cells that Control with an arrow key reads: `dataEdge(sheetFacts(sheetIndex(part)))`.
   reader('edge-facts', `${PICK}:editor.sheetFacts`),
@@ -173,6 +209,33 @@ export const DRAFT_SUBJECTS: readonly DraftSubject[] = [
     runtimes: ['core'],
     states: ['editable'],
   },
+  // The offer to add missing `)` characters: its two keys and its two buttons.
+  route('offer-escape', 'key:core/ClosingOffer.#key:Escape>this.#dismiss()'),
+  route('offer-enter', 'key:core/ClosingOffer.#key:Mod+Enter?fix>this.#take(_)'),
+  route('offer-hide', 'pointer:core/FormulaMenu.#showCard:click@close>this.#card.offer.dismiss()'),
+  route('offer-take', 'pointer:core/FormulaMenu.#showCard:click@take>this.#card.offer.take()'),
+  // The offer of the refused text, which the key reads again: `this.#fix()`.
+  keyGuard(
+    'offer-fix',
+    `${OFFER}.#key:unresolved-key-binding:1`,
+    '06faec8e171d7bea5506762dac44a19b6146bee74ebcaa6af971f7ebf95aee8e'
+  ),
+  // The key that the offer used goes no further: `take(e)`.
+  keyGuard(
+    'offer-stop',
+    `${OFFER}.listen@typed:unresolved-key-binding:1`,
+    '193067c10f3c7a6f77c9f0b6546bed2c9e3d887da7c321513f0f21b309a332d7'
+  ),
+  // The call in the guard, for a key that no input method composes: `this.#key(e)`.
+  keyGuard(
+    'offer-key',
+    `${OFFER}.listen@typed:unresolved-key-binding:2`,
+    '771a0e40d274668fd44c787592dd47092843c97df53c3892902911959336c35f'
+  ),
+  listener('offer-listen', `${OFFER}.listen:adapter.addEventListener`),
+  // The source adds the listener of the offer first, and then the one of the cross.
+  listener('offer-take-click', `${MENU}.#showCard:adapter.addEventListener`),
+  listener('offer-hide-click', `${MENU}.#showCard:adapter.addEventListener`, 'core', 2),
 ];
 
 export const subjectOf = (key: string): DraftSubject | undefined =>

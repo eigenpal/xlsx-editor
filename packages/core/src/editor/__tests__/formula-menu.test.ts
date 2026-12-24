@@ -116,6 +116,80 @@ describe('the list of functions', () => {
     expect(menu.active()).toBeNull();
   });
 
+  test('page keys keep one visible choice across wrapped rows and stop at the ends', () => {
+    const { input, menu, all, $ } = page();
+    expect(menu.step('PageDown')).toBe(false);
+    const choices = Array.from({ length: 9 }, (_, i) => ({ name: 'F' + i, signature: '(a)' }));
+    menu.show(input, choices, null, 'Functions', none);
+    const list = $('[role="listbox"]')!;
+    const rows = all('[role="option"]');
+    const heights = [20, 40, 20, 20, 40, 40, 20, 20, 20];
+    Object.defineProperty(list, 'clientHeight', { value: 80 });
+    let top = 0;
+    rows.forEach((row, i) => {
+      Object.defineProperty(row, 'offsetTop', { value: top });
+      Object.defineProperty(row, 'offsetHeight', { value: heights[i] });
+      top += heights[i]!;
+    });
+    const down = () => (menu.step('PageDown'), menu.active());
+    const up = () => (menu.step('PageUp'), menu.active());
+    expect([up(), down(), down(), down()]).toEqual([0, 2, 4, 5]);
+    expect([down(), down(), down()]).toEqual([7, 8, 8]);
+    expect([up(), up(), up(), up(), up()]).toEqual([6, 5, 4, 2, 0]);
+    expect(rows[2]!.getAttribute('aria-posinset')).toBe('3');
+    expect(rows[2]!.getAttribute('aria-setsize')).toBe('9');
+    expect(input.getAttribute('aria-activedescendant')).toBe(rows[0]!.id);
+  });
+
+  test('rows with advice stand under it, and none is active before a step', async () => {
+    const { input, menu, $, all, frame } = page();
+    const advice = 'Did you mean?';
+    const guesses = [
+      { name: 'RATE', signature: 'RATE(number)', advice },
+      { name: 'RANK', signature: 'RANK(number)', advice },
+    ];
+    input.value = '=RANE';
+    const show = (choices: Parameters<FormulaMenu['show']>[1] = guesses) =>
+      menu.show(input, choices, null, 'Functions', none);
+    show();
+    const group = $('[role="listbox"] > [role="group"]')!;
+    const title = $(`#${group.getAttribute('aria-labelledby')}`)!;
+    expect(title.textContent).toBe(advice);
+    expect(group.firstElementChild).toBe(title);
+    expect(group.querySelectorAll('[role="option"]')).toHaveLength(2);
+    const selected = () => all('[role="option"]').map((row) => row.getAttribute('aria-selected'));
+    expect([menu.active(), selected()]).toEqual([-1, ['false', 'false']]);
+    expect(input.hasAttribute('aria-activedescendant')).toBe(false);
+    expect(input.getAttribute('aria-controls')).toBe($('[role="listbox"]')!.id);
+    await frame();
+    expect($('[role="status"]')!.textContent).toBe('Did you mean? RATE, RANK');
+
+    menu.step(-1);
+    expect(menu.active()).toBe(1);
+    expect(input.getAttribute('aria-activedescendant')).toBe(all('[role="option"]')[1]!.id);
+    // The same text keeps the move and says nothing again. New text ends the move.
+    show();
+    expect(menu.active()).toBe(1);
+    expect($('[role="status"]')!.textContent).toBe('Did you mean? RATE, RANK');
+    input.value = '=RAME';
+    show();
+    expect(menu.active()).toBe(-1);
+    expect(input.hasAttribute('aria-activedescendant')).toBe(false);
+    menu.step(1);
+    expect(menu.active()).toBe(0);
+
+    // After a row that completes the text, that row is active, and the status is silent.
+    show([{ name: 'Rates', signature: 'Worksheet' }, ...guesses]);
+    expect(menu.active()).toBe(0);
+    expect($('[role="listbox"]')!.firstElementChild!.getAttribute('role')).toBe('option');
+    expect($('[role="group"]')!.querySelectorAll('[role="option"]')).toHaveLength(2);
+    await frame();
+    expect($('[role="status"]')!.textContent).toBe('');
+    show(CHOICES);
+    expect($('[role="group"]')).toBeNull();
+    expect(menu.active()).toBe(0);
+  });
+
   test('keeps its elements and the active row for equal content, and resets for new names', () => {
     const { input, menu, all } = page();
     menu.show(input, CHOICES, null, 'Functions', none);
@@ -386,6 +460,25 @@ describe('the place', () => {
     expect(placed(all, 'above')).toEqual(formulaMenuPlacement(around));
   });
 
+  test('a popup as wide as the window goes past the picked cells next to the edited cell', () => {
+    const cell = (top: number, bottom: number) => ({ left: 100, top, right: 160, bottom });
+    const placed = (anchor: ReturnType<typeof cell>, clear: ReturnType<typeof cell>) =>
+      formulaMenuPlacement({
+        anchor,
+        area: { left: 0, top: 0, right: 390, bottom: 560 },
+        width: 374,
+        height: 58,
+        rtl: false,
+        position: 'cell',
+        clear,
+      });
+    // The edited cell is in the last row of the window, and the picked cells are above it.
+    expect(placed(cell(530, 550), cell(470, 530))).toMatchObject({ side: 'over', top: 408 });
+    expect(placed(cell(530, 550), cell(450, 530))).toMatchObject({ side: 'over', top: 388 });
+    // The edited cell is in the first row, and the picked cells are below it.
+    expect(placed(cell(10, 30), cell(30, 90))).toMatchObject({ side: 'under', top: 94 });
+  });
+
   test('argument help of the bar stands in the free end of the field', () => {
     const at = (used?: number, rtl = false, width = 200) =>
       formulaMenuPlacement({
@@ -447,6 +540,46 @@ describe('the place', () => {
     p.input.style.left = '140px';
     await p.frame();
     expect([panel.style.left, panel.style.top]).toEqual(['140px', '74px']);
+  });
+
+  test('a long formula leaves the headings clear and gives the strip back to messages', async () => {
+    const p = page();
+    const canvas = p.doc.createElement('div');
+    canvas.className = 'xlsx-canvas';
+    const grid = p.doc.createElement('div');
+    canvas.append(grid);
+    const strip = p.doc.createElement('div');
+    strip.className = 'xlsx-status-strip';
+    const message = p.doc.createElement('div');
+    message.className = 'xlsx-notice';
+    strip.append(message);
+    p.editor.append(canvas, strip);
+    grid.getBoundingClientRect = () => box(12, 145, 376, 310);
+    strip.getBoundingClientRect = () => box(12, 455, 376, 30);
+    p.input.className = 'xlsx-cell-content';
+    const show = () => p.menu.show(p.input, [], HINT, 'Functions', none, grid);
+    show();
+    const field = { at: box(16, 115, 210, 24) };
+    const panel = layOut(p, field, [260, 20]);
+    show();
+    expect([panel.style.left, panel.style.top]).toEqual(['70px', '460px']);
+    message.textContent = 'Check this entry';
+    await p.frame();
+    expect(panel.style.top).toBe('143px');
+    message.textContent = '';
+    await p.frame();
+    expect(panel.style.top).toBe('460px');
+    field.at = box(16, 115, 320, 24);
+    show();
+    expect(panel.style.top).toBe('117px');
+    field.at = box(16, 115, 210, 24);
+    strip.getBoundingClientRect = () => box(12, 590, 376, 30);
+    show();
+    expect(panel.style.top).toBe('143px');
+    p.menu.clear();
+    message.textContent = 'Saved';
+    await p.frame();
+    expect(p.$('.xlsx-formula-menu')).toBeNull();
   });
 
   test('keeps the sheet tabs clear for the cell and the formula bar', () => {

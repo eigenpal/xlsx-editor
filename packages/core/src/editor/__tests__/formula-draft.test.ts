@@ -273,7 +273,10 @@ describe('the formula bar with no open edit', () => {
     m.bar.readOnly = true;
     m.bar.dispatchEvent(new (win(m.bar).Event)('select'));
     expect(shown().slice(0, 2)).toEqual([1, 1]);
+    // Without the keyboard, the selected formula keeps its marks (`formula-inspection.ts`).
     m.bar.blur();
+    expect(shown()).toEqual([1, 1, 0]);
+    m.editor.select({ row: 0, col: 1 });
     expect(shown()).toEqual([0, 0, 0]);
   });
 
@@ -581,7 +584,10 @@ describe('a sheet or a defined name in the formula list', () => {
       const rows = options(m).map((row) => row.textContent);
       expect(rows.some((row) => row?.startsWith('SUM('))).toBe(true);
       expect(rows.some((row) => row?.includes('Supply Workbook name'))).toBe(true);
-      expect(rows.length).toBeLessThanOrEqual(8);
+      expect(rows).toHaveLength(9);
+      expect(rows[6]).toContain('Supply Workbook name');
+      expect(rows[7]).toContain('SupplyPrice Workbook name');
+      expect(rows[8]?.startsWith('SUBSTITUTE(')).toBe(true);
       type(m.field, 'pply');
       expect(chosen(m)).toBe('Supply');
       const tab = key(m.field, 'Tab');

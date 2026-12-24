@@ -91,13 +91,17 @@ describe('refusalText', () => {
     ).toBe(refusalText({ ...refusal, command: 'paste' }, english));
   });
 
-  test('a function name with one letter typed twice gets the one name that fits', () => {
+  test('a wrong function name gets the one name that fits', () => {
     const advise = (draft: string, subject: string) =>
       withFormulaCorrection({ code: 'unsupported-function', subject }, { draft, target });
     for (const [draft, subject, name] of [
       ['=SUMM(L11:L12)', 'SUMM', 'SUM'],
       ['=summ(L11:L12)+SUMM(1)', 'summ', 'SUM'],
       ['=ROUND(AVERRAGE(Rate,"SUMM(1)"),2)', 'AVERRAGE', 'AVERAGE'],
+      ['=ROUND(AVERGE(L11:L12),2)', 'AVERGE', 'AVERAGE'],
+      ['=conut(L11:L12)', 'conut', 'COUNT'],
+      ['=TOTAL(L11:L12)', 'TOTAL', 'SUM'],
+      ['=IF(L11>0,add(L11,L12),0)', 'add', 'SUM'],
     ] as const) {
       const result = advise(draft, subject);
       expect(result).toEqual({ code: 'unsupported-function', subject, suggestedFunction: name });
@@ -128,6 +132,8 @@ describe('refusalText', () => {
       // Functions that the catalog does not have, and names of other languages.
       ...['IFS', 'DAYS', 'SORT', 'XOR', 'IFNA', 'LET', 'XLOOKUP', 'CONCAT', 'STDEV.P', 'COMBINA'],
       ...['SUMME', 'SUMA', 'SOMME', 'WENN', '_xlfn.SUMM', 'SUMMM', 'SMU', 'FOO', '\u017Fumm'],
+      // More than one function fits, or a word means another function in another language.
+      ...['STDEVS', 'MEDIA', 'LARGO', 'AVG'],
       // A name that the workbook holds, in any case.
       'MAXX',
     ].map((name) => [`=${name}(1)`, name] as const)) {
@@ -434,7 +440,7 @@ describe('refusalText', () => {
   test('a refused press on a formula says where a reference can go, for each place of the caret', () => {
     const text = refusalText({ code: 'formula-reference' }, english);
     expect(text).toBe(
-      'The formula was not changed: this press cannot add a reference here. Put the caret where a value is missing, such as after a comma or an operator. Then press a cell with no modifier key.'
+      'The formula did not change. Select a complete reference or one end of a range. You can also put the caret after a comma or an operator. Then click a cell without a modifier key.'
     );
     // After a name or a number, a press on a cell replaces nothing.
     expect(text).not.toContain('replace');

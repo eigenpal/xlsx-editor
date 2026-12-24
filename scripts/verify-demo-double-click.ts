@@ -619,6 +619,22 @@ async function verifyFormulaPresses(page: Page): Promise<void> {
         const got = await content.inputValue();
         if (got !== text) throw new Error(`${when}, ${what} gave "${got}", not "${text}"`);
       };
+      // A press on the argument hint must not select a cell behind it. Use its screen position
+      // so the test also catches a popup that passes pointer input through to the grid.
+      await open('=AVERAGE(');
+      const hint = page.locator('.xlsx-formula-menu-signature:visible');
+      const box = await hint.boundingBox();
+      if (!box) throw new Error(`${when}, the argument hint did not open`);
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await paint(page);
+      await drafted('=AVERAGE(', 'a press on the argument hint');
+      await page.keyboard.press('Escape');
+      await paint(page);
+      if (await hint.isVisible()) throw new Error(`${when}, Escape kept the argument hint open`);
+      await drafted('=AVERAGE(', 'Escape in the argument hint');
+      await page.keyboard.type('1)');
+      await drafted('=AVERAGE(1)', 'typing after the hint closed');
+
       await refused('=SUM(');
       const [from, to] = [await middleOf(page, a10), await middleOf(page, b10)];
       await page.mouse.move(from.x, from.y);
@@ -701,6 +717,12 @@ async function verifyTaps(page: Page): Promise<void> {
   const kept = await editorText(page);
   if (kept !== '=ROUND(10122') throw new Error(`after refused taps, the draft is "${kept}"`);
   await page.keyboard.press('Escape');
+  await paint(page);
+  if ((await editorText(page)) !== kept)
+    throw new Error('closing the argument hint discarded the draft after the taps');
+  await page.keyboard.press('Escape');
+  await paint(page);
+  if ((await editorText(page)) !== null) throw new Error('the second Escape kept the edit open');
   // After an operator, the taps pick the cell. The first one takes the message of the refusal away.
   await draft(page, 'B3', '=1+');
   await page.keyboard.press('Enter');

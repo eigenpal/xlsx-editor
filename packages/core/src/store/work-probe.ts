@@ -152,11 +152,12 @@ const work = {
   rowAxisReferencesCopied: 0,
   /**
    * The history of the store (`store/store/history-charge.ts`, task 4.3): the nodes and the list
-   * slots that the charge of each new or moved entry reads, in both directions, and the entries
-   * that the history limits dropped.
+   * slots that the charge of each new or moved entry reads, in both directions, the moved entries
+   * that reused a charge and read none, and the entries that the history limits dropped.
    */
   historyChargeNodes: 0,
   historyChargeSlots: 0,
+  historyChargeReuses: 0,
   historyEvictions: 0,
 };
 

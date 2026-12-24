@@ -366,9 +366,10 @@ describe('the cue of a stored formula that the bar shows, with no open edit', ()
         expect([uses(m)!.now, said(m)]).toEqual(['pick', NOW.pick]);
         expect(state(m)).toEqual(before);
         expect(key(m.bar, k).defaultPrevented).toBe(true);
-        // The cell on the left of D2 is C2: a pick of the same cell changes nothing.
-        const same = ref === 'C2' && k === 'ArrowLeft';
-        expect([m.editor.snapshot().editing, m.bar.value === '=B2*C2']).toEqual([!same, same]);
+        const next = ref === 'B2' ? ['B1', 'A2', 'C2', 'B3'] : ['C1', 'B2', 'D2', 'C3'];
+        const to = next[['ArrowUp', 'ArrowLeft', 'ArrowRight', 'ArrowDown'].indexOf(k)]!;
+        expect(m.editor.snapshot().editing).toBe(true);
+        expect(m.bar.value).toBe('=B2*C2'.replace(ref, to));
         expect(said(m)).not.toContain('Arrow keys');
         m.editor.cancelEdit();
         expect(state(m).revision).toBe(before.revision);

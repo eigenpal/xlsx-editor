@@ -35,7 +35,7 @@
 import { describeField, isTall } from './formula-field.ts';
 import { FormulaHelpPane, type FormulaMenuHelp } from './formula-menu-help.ts';
 import { isWholeName, MAX_NAME_CHOICES } from './formula-names.ts';
-import { MAX_SUGGESTIONS } from './formula-suggest.ts';
+import { MAX_SUGGESTIONS, type FormulaHint as FormulaSignature } from './formula-suggest.ts';
 import { visibleArea, windowScale, type VisibleArea } from './host-frame.ts';
 import { hostWindowOf, isElementNode } from './host-realm.ts';
 
@@ -45,13 +45,6 @@ interface FormulaChoice {
   readonly signature: string;
   /** What the rows with this text are, when they do not complete the typed text. */
   readonly advice?: string;
-}
-
-/** The function around the caret, and the 0-based argument that the caret is in. */
-interface FormulaSignature {
-  readonly name: string;
-  readonly args: readonly string[];
-  readonly active: number;
 }
 
 /** A correction that the user can take or hide (`formula-closing-offer.ts`), in shown words. */
@@ -418,6 +411,11 @@ export class FormulaMenu {
         list.scrollTop = bottom - list.clientHeight;
     }
     return true;
+  }
+
+  /** Whether a press on Escape can close the argument hint. */
+  get showsHint(): boolean {
+    return this.#open !== null && !this.#away && this.#signature !== null;
   }
 
   /** The index of the active choice, -1 when the user must choose one first, or null with no list. */

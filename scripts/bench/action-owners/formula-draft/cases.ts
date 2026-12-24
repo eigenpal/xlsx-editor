@@ -339,6 +339,9 @@ const DISMISSED = {
   writes: 0,
 };
 const CUT_DISMISS = { cut: 'dismiss', faults: ['deaf', 'swap', 'cut'] } as const;
+const TO_BAR = { taken: true, reached: false, focus: 'bar' };
+const TO_GRID = { taken: true, reached: false, focus: 'grid' };
+const KEPT = { shown: true, open: false, text: '=SUM(', editing: true, taken: true, cost: FREE };
 const NO_LIST = { options: 0, chosen: null, text: '' };
 const KEYS: readonly Row[] = [
   ...(
@@ -429,12 +432,7 @@ const KEYS: readonly Row[] = [
     { text: '=SUM(', caret: [5, 5], options: 0, editing: true, cell: 'D2', cost: painted(1) },
     { ...NO_LIST, editing: false, cell: 'E2', cost: FREE }
   ),
-  ...listKey(
-    'escape-list-take',
-    'Escape',
-    { taken: true, reached: false, focus: 'bar' },
-    { taken: true, reached: false, focus: 'grid' }
-  ),
+  ...listKey('escape-list-take', 'Escape', TO_BAR, TO_GRID),
   ...listKey(
     'escape-list-close',
     'Escape',
@@ -455,6 +453,7 @@ const KEYS: readonly Row[] = [
     ...other('escape-list-dismiss', 'dismiss.away', inField('keydown'), DISMISSED),
     ...CUT_DISMISS,
   },
+  edits('escape-list-close', 'key.hint', inField('keydown'), KEPT),
   {
     ...edits(
       'tab-accept',
@@ -472,12 +471,13 @@ const KEYS: readonly Row[] = [
     { taken: true, reached: false, text: '=su', editing: true, focus: 'bar' },
     { taken: false, reached: true, text: '', editing: false, focus: 'grid' }
   ),
+  ...listKey('escape-drag-take', 'Escape', TO_BAR, TO_GRID, 'key.drag'),
   ...listKey(
-    'escape-drag-take',
+    'escape-drag-hint',
     'Escape',
-    { taken: true, reached: false, focus: 'bar' },
-    { taken: true, reached: false, focus: 'grid' },
-    'key.drag'
+    { during: '=SUM(B2:C4', text: '=SUM(', open: false, editing: true },
+    { cell: 'B2:C4', editing: false },
+    'key.resume'
   ),
   ...listKey(
     'escape-drag-back',

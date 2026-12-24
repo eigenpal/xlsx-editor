@@ -122,6 +122,7 @@ export const DRAFT_SUBJECTS: readonly DraftSubject[] = [
   press('escape-list-dismiss', 'Escape', 'this.#choices.dismiss(_)'),
   press('escape-held', 'Escape?expr&repeat', 'take(_)'),
   press('escape-drag-take', 'Escape?expr', 'take(_)'),
+  press('escape-drag-hint', 'Escape?expr', 'this.#choices.dismiss(_)'),
   press('escape-drag-back', 'Escape?expr', 'this.#cancel()'),
   press('f1', 'F1?this.#menu.toggleHelp()', 'take(_)'),
   press('f4', 'F4?this.#toggle()', 'take(_)'),
@@ -168,18 +169,18 @@ export const DRAFT_SUBJECTS: readonly DraftSubject[] = [
     '8a871aacf3c21f80750213e7ab27ff01f743fdca55ad2684489ce8ee63191f7a'
   ),
   // The calls in the guards of the draft: `#stepHistory`, `#formulaKey`, `#arrows.act`, the editor
-  // out of the window, `#escapePick`, the suggestions and the refused text (`#refusal.stops`) that keep the caret keys, the
-  // complete name, `#menu.toggleHelp`, and `#toggle`.
+  // out of the window, `#escapePick`, the list and `#refusal.stops` that keep the caret keys,
+  // the complete name, the visible hint, `#menu.toggleHelp`, and `#toggle`.
   keyGuard(
     'draft-guards',
     `${DRAFT}.#key:unresolved-key-binding:3`,
-    'b21b24225be55c935f46bd8e8031cb2a009aa31a3cffd8ac5c41aa081712f727'
+    'e811a05b75952e55fb356189320ece888482c20d12e839734b25dca3afd69b9e'
   ),
   // A repeated reference and a released range each have their own way to restore a draft.
   keyGuard(
     'escape-guards',
     `${DRAFT}.#escapePick:unresolved-key-binding:1`,
-    '56b44542b380bef7a5167d850f74dda18432a7acb461bb471a77640159b1319d'
+    'fede2a1761dc5a226324a661e7f636a0524e0041123d8b5fb60613750fa6f966'
   ),
   // An open formula can change the viewed sheet, select repeats, or change the arrow key action.
   keyGuard(

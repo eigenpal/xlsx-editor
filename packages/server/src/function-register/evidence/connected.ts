@@ -16,7 +16,7 @@ export const CONNECTED_EVIDENCE: readonly EvidenceRecord[] = ['INDIRECT', 'OFFSE
   test: {
     file: 'packages/server/src/workbook-calculation/__tests__/connected.test.ts',
     title: 'a range of unresolved formulas grows as one scheduling dependency',
-    sha256: 'eb174f0f8276f7ec048fc433ba7bd1b0469b1b950d3f4e9c8f49707a9fdbf4ee',
+    sha256: '274615d297d367eb5d05d27dad90b1251c1deaa1243ed1b3e8e59cdb219d5327',
   },
 }));
 export const RESTRICTION_EVIDENCE: readonly EvidenceRecord[] = [

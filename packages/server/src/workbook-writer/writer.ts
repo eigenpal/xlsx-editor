@@ -47,6 +47,7 @@ import {
 } from '../workbook-source/snapshot';
 import { copyEdit } from './allowlist';
 import { HistorySequences } from './history';
+import { recordInput } from './input-write';
 import type {
   ChangeCounts,
   CommitResult,
@@ -401,6 +402,7 @@ function makeWriter(
     const p = pending;
     const s = store!;
     const from = revision;
+    const before = view?.snapshot;
     if (p.accepted) {
       revision = (revision + 1) as WriterRevision;
       storeRevision = s.revision as StoreRevision;
@@ -425,6 +427,8 @@ function makeWriter(
     if (p.history === 'moved') c.historyMoves += 1;
     if (p.history === 'cleared') c.historyClears += 1;
     if (p.change) {
+      if (before && view?.snapshot && before !== view.snapshot)
+        recordInput(before, view.snapshot, p.change);
       const released: WriterChange = Object.freeze({
         owner,
         fromRevision: from,

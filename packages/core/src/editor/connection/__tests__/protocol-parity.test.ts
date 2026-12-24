@@ -150,6 +150,19 @@ describe('the controller', () => {
     expect(h.c.status()).toMatchObject({ calculation: 'stale', calculationReason: null });
   });
 
+  test('an open keeps a known reason and refuses an unknown one', () => {
+    const h = online();
+    const limited = { ...opened(5, 0), calculation: 'current', calculationReason: 'limits' };
+    h.c.channelDown();
+    h.c.channelUp();
+    h.c.receive({ ...limited, calculationReason: '<b>limits</b>' });
+    expect(h.c.status()).toMatchObject({ phase: 'connecting', calculationReason: null });
+    h.c.receive(limited);
+    expect(h.c.status()).toMatchObject({ phase: 'online', calculationReason: 'limits' });
+    h.c.receive({ ...calculation(1, 'failed'), reason: 'work-limit' });
+    expect(h.c.status()).toMatchObject({ calculation: 'current', calculationReason: 'limits' });
+  });
+
   test('stored pages carry the latest announced run: they publish, and an older run is late', () => {
     const h = online();
     h.c.receive(calculation(3, 'calculating'));

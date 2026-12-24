@@ -187,6 +187,8 @@ export interface OpenedMessage {
   readonly oldestRequestId: number;
   readonly receipts: readonly BridgeReceipt[];
   readonly calculation: BridgeCalculationState;
+  /** The reason of that state, as the last calculation message carried it. */
+  readonly calculationReason?: CalculationReason;
 }
 
 export interface ReceiptMessage {
@@ -212,7 +214,7 @@ export interface InvalidatedMessage {
   readonly invalidation: BridgeInvalidation;
 }
 
-/** Why a calculation did not give a result. */
+/** Why a calculation gave no result, or `limits` when it gave only the results that fit. */
 export type CalculationReason = 'forbidden' | 'busy' | 'limits' | 'unavailable';
 
 export interface CalculationMessage {

@@ -43,7 +43,7 @@ import {
   type Unsupported,
 } from '../formula/formula-values';
 import type { RunCounter } from './engine-limits';
-import type { Reference, ReferenceNode, ReferenceReader, StackValue } from './evaluate';
+import type { AreaReader, Reference, ReferenceNode, ReferenceReader, StackValue } from './evaluate';
 import { subjectText } from './reasons';
 import type { CellArea, CellRef, CellSource, SheetId, SourceCell } from './source';
 
@@ -89,10 +89,16 @@ export interface RangeReadOptions {
     cell: FormulaSourceCell,
     subject: string
   ) => OperandValue | Unsupported;
+  /**
+   * The value that `input` gives, or undefined for none, with no record of the read. A shared
+   * scan reads cells before the call knows which one stops it. Without it, a scan asks `input`.
+   */
+  readonly peek?: (ref: CellRef, cell: FormulaSourceCell) => OperandValue | Unsupported | undefined;
 }
 
 /** The reference side of one evaluation, with the reads that functions use. */
 export interface RangeReader extends ReferenceReader {
+  readonly areas: AreaReader;
   readonly work: ReadWork;
   /** The sheet of a prefix, or the formula sheet with none; else its error or reason. */
   sheetOf(prefix: SheetPrefix | undefined): SheetId | OperandValue | Unsupported;
@@ -311,6 +317,65 @@ export function rangeReader(options: RangeReadOptions): RangeReader {
     return typeof sheet === 'string' ? errorValue('#REF!') : sheet;
   };
 
+  /** The input of a stopped read: from the start of `area` through one cell, with its gaps. */
+  const observeThrough = (
+    sheet: SheetId,
+    area: Reference['areas'][number],
+    row: number,
+    col: number
+  ) =>
+    options.observe?.({
+      sheet,
+      areas:
+        col === area.right
+          ? [{ ...area, bottom: row }]
+          : [
+              ...(row > area.top ? [{ ...area, bottom: row - 1 }] : []),
+              { ...area, top: row, bottom: row, right: col },
+            ],
+      start: 0,
+    });
+
+  const areas: AreaReader = {
+    scan(sheet, area, visit) {
+      counter.step();
+      work.areas += 1;
+      for (const position of source.cells(sheet, area)) {
+        const { row, col } = position;
+        counter.step(1 + (source.pendingCodeUnits?.(sheet, row, col) ?? 0));
+        work.positions += 1;
+        const cell = position.input;
+        const value =
+          cell.kind === 'formula' && options.peek
+            ? options.peek({ sheet, row, col }, cell)
+            : inputOf(sheet, row, col, cell, area.prefix);
+        if (value !== undefined && value.kind !== 'unsupported') {
+          if (visit(row, col, value, true) === false) return;
+          continue;
+        }
+        const waits = cell.kind === 'formula' && options.pending?.({ sheet, row, col }) === true;
+        if (visit(row, col, undefined, !waits) === false) return;
+      }
+    },
+    observe(sheet, area, row = area.bottom, col = area.right) {
+      if (row === area.bottom && col === area.right)
+        options.observe?.({ sheet, areas: [area], start: 0 });
+      else observeThrough(sheet, area, row, col);
+    },
+    refuse(sheet, area, row, col) {
+      counter.step(1 + (source.pendingCodeUnits?.(sheet, row, col) ?? 0));
+      const cell = source.cell(sheet, row, col);
+      const value = inputOf(sheet, row, col, cell, area.prefix);
+      // As in `values`: a missing prerequisite schedules the whole area.
+      if (cell.kind === 'formula' && options.pending?.({ sheet, row, col }))
+        options.observe?.({ sheet, areas: [area], start: 0 });
+      else observeThrough(sheet, area, row, col);
+      return value.kind === 'unsupported'
+        ? value
+        : unsupported('unknown-input', subject(sheet, row, col, area.prefix));
+    },
+  };
+
   const values = (
     value: StackValue,
     visit: (value: OperandValue, row: number, col: number) => unknown
@@ -353,16 +418,7 @@ export function rangeReader(options: RangeReadOptions): RangeReader {
           // An exact lookup can stop early (18.17.7.204 and 18.17.7.343).
           // Include gaps before the match. A later formula cannot create
           // a cycle through a key that the search never read.
-          if (options.observe) {
-            const areas =
-              col === area.right
-                ? [{ ...area, bottom: row }]
-                : [
-                    ...(row > area.top ? [{ ...area, bottom: row - 1 }] : []),
-                    { ...area, top: row, bottom: row, right: col },
-                  ];
-            options.observe({ sheet: value.sheet, areas, start: 0 });
-          }
+          observeThrough(value.sheet, area, row, col);
           return v.kind === 'unsupported' ? v : undefined;
         }
       }
@@ -371,6 +427,16 @@ export function rangeReader(options: RangeReadOptions): RangeReader {
     return undefined;
   };
 
-  const reader: RangeReader = { work, node, scalar, sheetError, sheetOf, subject, read, values };
+  const reader: RangeReader = {
+    work,
+    node,
+    scalar,
+    sheetError,
+    sheetOf,
+    subject,
+    read,
+    values,
+    areas,
+  };
   return reader;
 }

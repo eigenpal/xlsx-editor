@@ -39,6 +39,7 @@ import type {
   SourceCell,
 } from '../formula-engine/source';
 import { finishScan } from './steps';
+import { isInputWrite } from '../workbook-writer/input-write';
 import { sharedMasterOf, snapshotCellSource } from './sheet-reader';
 import {
   reportAt,
@@ -90,8 +91,107 @@ export type ProofLayerResult =
   | { readonly ok: true; readonly layer: ProofLayer }
   | { readonly ok: false; readonly refusal: ProofRefusal };
 
-/** The layers that `proofLayer` made. A layer that a host builds is refused. */
-const layers = new WeakSet<ProofLayer>();
+// Dense offsets identify only existing results. A value edit copies the
+// directory and the affected groups and pages. There is no chain of
+// snapshots and no periodic scan after many edits to distinct cells.
+const WIDTH = 64;
+const GROUP = WIDTH * WIDTH;
+type Pages = CalculatedValue[][][];
+interface Values {
+  positions: ReadonlyMap<SheetId, ReadonlyMap<number, number>>;
+  pages: Pages;
+}
+const layers = new WeakMap<ProofLayer, Values>();
+const MAX_REPLACEMENTS = 256;
+
+function read(pages: Pages, index: number) {
+  return pages[Math.floor(index / GROUP)]![Math.floor(index / WIDTH) % WIDTH]![index % WIDTH]!;
+}
+
+function* copy<T>(items: T[]) {
+  const result: T[] = [];
+  for (const item of items) {
+    yield;
+    result.push(item);
+  }
+  return result;
+}
+
+function issued(
+  snapshot: WorkbookSnapshot,
+  generation: number,
+  size: number,
+  values: Values
+): ProofLayer {
+  const layer: ProofLayer = Object.freeze({
+    snapshot,
+    revision: snapshot.revision,
+    generation,
+    size,
+    get: (sheet: SheetId, row: number, col: number) => {
+      if (!inGrid(row, MAX_ROWS) || !inGrid(col, MAX_COLS)) return;
+      const offset = values.positions.get(sheet)?.get(cellKey(row, col));
+      return offset === undefined ? undefined : read(values.pages, offset);
+    },
+  });
+  layers.set(layer, values);
+  return layer;
+}
+
+/** A larger change uses the ordinary full scan, including its text and work limits. */
+export function canReplaceProof(
+  previous: ProofLayer,
+  next: WorkbookSnapshot,
+  count: number,
+  step?: () => void
+): boolean {
+  const values = layers.get(previous);
+  return (
+    !!values &&
+    Number.isSafeInteger(count) &&
+    count >= 0 &&
+    count <= MAX_REPLACEMENTS &&
+    isInputWrite(previous.snapshot, next, step)
+  );
+}
+
+/** Only replace positions checked in both layers. The writer separately
+ * verifies dirty coverage and the ledger checks the exact predecessor.
+ * A stored x:v is never an input (ST_Xstring, Part 1, 18.3.1.96). */
+export function* replaceProofSteps(
+  previous: ProofLayer,
+  changes: ProofLayer
+): Generator<void, ProofLayer | undefined> {
+  const known = layers.get(previous),
+    fresh = layers.get(changes);
+  if (
+    !known ||
+    !fresh ||
+    changes.generation !== previous.generation + 1 ||
+    !canReplaceProof(previous, changes.snapshot, changes.size)
+  )
+    return;
+  const pages = changes.size ? yield* copy(known.pages) : known.pages;
+  for (const [sheet, cells] of fresh.positions) {
+    yield;
+    for (const [key, index] of cells) {
+      yield;
+      const offset = known.positions.get(sheet)?.get(key);
+      if (offset === undefined) return;
+      const group = Math.floor(offset / GROUP),
+        slot = Math.floor(offset / WIDTH) % WIDTH;
+      const original = known.pages[group]!;
+      if (pages[group] === original) pages[group] = yield* copy(original);
+      const target = pages[group]!;
+      if (target[slot] === original[slot]) target[slot] = yield* copy(original[slot]!);
+      target[slot]![offset % WIDTH] = read(fresh.pages, index);
+    }
+  }
+  return issued(changes.snapshot, changes.generation, previous.size, {
+    positions: known.positions,
+    pages,
+  });
+}
 
 const inGrid = (n: unknown, max: number): n is number =>
   typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < max;
@@ -179,7 +279,8 @@ export function* proofLayerSteps(
     return { ok: false, refusal: 'bad-generation' };
   const rules = cellRules(snapshot, state, base);
   const sheets = new Set(state.ids);
-  const values = new Map<SheetId, Map<number, CalculatedValue>>();
+  const values = new Map<SheetId, Map<number, number>>();
+  const pages: Pages = [];
   let size = 0;
   for (const entry of entries) {
     yield;
@@ -198,21 +299,14 @@ export function* proofLayerSteps(
     if (!sheet) values.set(id, (sheet = new Map()));
     const key = cellKey(row, col);
     if (sheet.has(key)) return { ok: false, refusal: 'duplicate-cell' };
-    sheet.set(key, value);
+    sheet.set(key, size);
+    if (size % GROUP === 0) pages.push([]);
+    const group = pages[pages.length - 1]!;
+    if (size % WIDTH === 0) group.push([]);
+    group[group.length - 1]!.push(value);
     size += 1;
   }
-  const layer: ProofLayer = Object.freeze({
-    snapshot,
-    revision: snapshot.revision,
-    generation,
-    size,
-    get: (sheet: SheetId, row: number, col: number) =>
-      inGrid(row, MAX_ROWS) && inGrid(col, MAX_COLS)
-        ? values.get(sheet)?.get(cellKey(row, col))
-        : undefined,
-  });
-  layers.add(layer);
-  return { ok: true, layer };
+  return { ok: true, layer: issued(snapshot, generation, size, { positions: values, pages }) };
 }
 
 /** Why a proof layer cannot serve a snapshot, or undefined when it can. */

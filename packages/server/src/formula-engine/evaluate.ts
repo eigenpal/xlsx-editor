@@ -53,6 +53,7 @@ import {
 } from './functions';
 import { joinText } from './functions/text';
 import { ARRAY_OPERATION, isMultiValue, type ParameterKind } from './range-reads';
+import type { SharedRanges } from './criteria/shared-ranges';
 import type { CellArea, SheetId } from './source';
 
 /** A reference value: the areas of one sheet that a reference or a reference operator names. */
@@ -90,6 +91,8 @@ export type ReferenceNode = Extract<
  * counts its own steps on the counter of the evaluation.
  */
 export interface ReferenceReader {
+  /** The reads of a function that shares the scan of an area with the other calls of a pass. */
+  readonly areas?: AreaReader;
   node(node: ReferenceNode, operands: readonly StackValue[]): StackValue;
   /**
    * Visit each value of a value: each existing cell of a reference in sheet order, each item of
@@ -105,6 +108,27 @@ export interface ReferenceReader {
   sheetError(node: Extract<FormulaNode, { kind: 'error' }>): OperandValue | Unsupported;
 }
 
+/**
+ * The reads of one area, for a scan that several calls share. A scan reports no input of the
+ * formula. Each call then reports the part of the area that its own result depends on.
+ */
+export interface AreaReader {
+  /**
+   * Visit each existing cell of an area in sheet order, one step each, and one for the area. The
+   * value is undefined for a cell with no result. `settled` is false when a later step of the
+   * same pass can still give that result. A visit that gives `false` stops the walk.
+   */
+  scan(
+    sheet: SheetId,
+    area: Reference['areas'][number],
+    visit: (row: number, col: number, value: OperandValue | undefined, settled: boolean) => unknown
+  ): void;
+  /** Report the area as an input, through one cell when the call stopped there. */
+  observe(sheet: SheetId, area: Reference['areas'][number], row?: number, col?: number): void;
+  /** Read the cell with no result that stops this call, and report the input through it. */
+  refuse(sheet: SheetId, area: Reference['areas'][number], row: number, col: number): Unsupported;
+}
+
 /** What one evaluation reads: the formula cell, the counter of the run, and the reference side. */
 export interface EvalContext {
   readonly functions?: ReadonlyMap<string, FunctionEntry>;
@@ -117,6 +141,8 @@ export interface EvalContext {
   readonly dynamicRanges?: Uint8Array | undefined;
   /** The now of the run, a serial date-time (18.17.4.1), as the caller gives it (design D1). */
   readonly now?: number;
+  /** The scans that the conditional calls of one pass share. */
+  readonly shared?: SharedRanges;
 }
 
 /** Whether a node is a value operator of two operands: it reads one value of each, in order. */
@@ -363,6 +389,7 @@ export function evaluateValue(
         values: (value, visit) => references.values(value, visit),
         kind: argument,
         ...(context.now === undefined ? {} : { now: context.now }),
+        ...(context.shared === undefined ? {} : { shared: context.shared }),
       };
       const call = entry.start(node.args.length, functionContext);
       frames.push({

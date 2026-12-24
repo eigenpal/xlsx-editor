@@ -10,27 +10,45 @@ import type { CellRef } from '../formula-engine/source';
 import { GraphStopped, type GraphBudget } from './budget';
 import type { GraphView, Released } from './committed-ops';
 import type { FunctionEntry } from '../formula-engine/functions';
+import type { ClockTrait } from './dependency-index';
 import { DYNAMIC } from './dynamic';
 import { execute, type RunScope, type Evaluation } from './execute';
 import { RevisionGraph, type GraphRevision } from './revision';
+import type { Tried } from './work-allowance';
+
+/** The serial date-time of a run, or undefined when the workbook cannot represent it. */
+type Clock = { readonly now: number | undefined };
 
 export interface Candidate extends Evaluation {
   readonly frame: GraphRevision;
   readonly excluded: ReadonlySet<number>;
+  /** The results that belong to an earlier time. This run did not calculate them again. */
+  readonly expired: Set<number>;
+  readonly clock: Clock;
   readonly deferred?: RunScope['deferred'];
   /** All publishable results, including untouched results from earlier runs. */
   entries(): Iterable<readonly [number, FormulaResult]>;
 }
 
 // A scoped refresh can change a volatile input while excluding a reader.
-// Leave that reader dirty, even if it had a proof before the request.
-function* omitted(frame: GraphRevision, evaluated: Evaluation, budget: GraphBudget) {
+// Leave that reader dirty, even if it had a proof before the request. The
+// same applies to the readers of a formula that has its first result now.
+function* omitted(
+  frame: GraphRevision,
+  evaluated: Evaluation,
+  budget: GraphBudget,
+  prior: ReadonlyMap<number, FormulaResult> | undefined
+) {
   const pending = new Set<number>();
   const excluded = new Set<number>();
   let checkpoint = budget.visits;
-  for (const id of evaluated.results.keys()) {
+  for (const [id, result] of evaluated.results) {
     budget.step();
-    if (frame.index.formula(id).volatile) pending.add(id);
+    if (
+      frame.index.formula(id).volatile ||
+      (result.kind !== 'unsupported' && prior?.get(id)?.kind === 'unsupported')
+    )
+      pending.add(id);
     if (budget.visits - checkpoint >= 2048) {
       yield;
       budget.check();
@@ -49,6 +67,60 @@ function* omitted(frame: GraphRevision, evaluated: Evaluation, budget: GraphBudg
   }
   return excluded;
 }
+
+/** The functions that give another value at the time `b` than at the time `a`. */
+function expiring(a: Clock, b: Clock): readonly ClockTrait[] {
+  if (Object.is(a.now, b.now)) return [];
+  const day = ({ now }: Clock) => Math.floor(now ?? Number.NaN);
+  return Object.is(day(a), day(b)) ? ['now'] : ['today', 'now'];
+}
+
+// One publication never mixes the results of two times. NOW and TODAY (ECMA-376 Part 1,
+// 18.17.7.234 and 18.17.7.326) are the only functions that read the clock. A partial request at
+// another time can omit such a formula or a reader of it, also when it calculates no volatile
+// formula itself. Withdraw these results until a later run calculates them. The formulas do not
+// become dirty: no input changed, and a dirty formula would take the turn of a refused one.
+// A result with a refusal claims no value, so it keeps its reason.
+function* withdrawn(
+  { index, dirty }: GraphRevision,
+  { results }: Evaluation,
+  excluded: ReadonlySet<number>,
+  prior: ReadonlyMap<number, FormulaResult>,
+  earlier: ReadonlySet<number>,
+  traits: readonly ClockTrait[],
+  budget: GraphBudget
+) {
+  const expired = new Set<number>();
+  const readers = new Set<number>();
+  let checkpoint = budget.visits;
+  function* pause() {
+    budget.step();
+    if (budget.visits - checkpoint < 2048) return;
+    yield;
+    budget.check();
+    checkpoint = budget.visits;
+  }
+  const hold = (id: number) => {
+    if (!results.has(id) && !excluded.has(id) && !dirty.has(id)) expired.add(id);
+  };
+  for (const id of earlier) {
+    hold(id);
+    yield* pause();
+  }
+  for (const trait of traits)
+    for (const id of index.members(trait, budget)) {
+      readers.add(id);
+      yield* pause();
+    }
+  for (const id of readers) {
+    const known = prior.get(id);
+    if (known && known.kind !== 'unsupported') hold(id);
+    index.readers(index.formula(id).ref, budget, (reader) => readers.add(reader));
+    yield* pause();
+  }
+  return expired;
+}
+
 export class ConnectedCalculation {
   readonly #graph = new RevisionGraph();
   readonly #functions = new Map<string, FunctionEntry>(DYNAMIC);
@@ -59,16 +131,35 @@ export class ConnectedCalculation {
       for (const [name, entry] of functions) this.#functions.set(name, Object.freeze({ ...entry }));
   }
   readonly #proof = new Map<number, FormulaResult>();
+  /** The formulas that a work limit refused, and the record of each one. */
+  readonly #limited = new Map<number, Tried>();
+  /** Whether the volatile formulas go before the refused ones in the next run. */
+  #owed = false;
+  /** The proofs that belong to an earlier time than the last run. No reader can see them. */
+  #expired = new Set<number>();
+  /** The time of each other proof that depends on the clock. */
+  #clock: Clock | undefined;
   #pending: Candidate | undefined;
   #busy = false;
   get current() {
     return this.#graph.current;
   }
+  /** Whether an explicit request can try a refused formula again. */
+  get unfinished() {
+    return this.#limited.size > 0;
+  }
+  #forget() {
+    this.#proof.clear();
+    this.#limited.clear();
+    this.#owed = false;
+    this.#expired.clear();
+    this.#clock = undefined;
+  }
   outcome(at: CellRef): FormulaResult | undefined {
     const frame = this.current;
     if (!frame || this.#busy) return;
     const id = frame.index.at(at);
-    if (id === undefined || frame.dirty.has(id)) return;
+    if (id === undefined || frame.dirty.has(id) || this.#expired.has(id)) return;
     return this.#proof.get(id);
   }
 
@@ -85,12 +176,17 @@ export class ConnectedCalculation {
     try {
       const frame = yield* this.#graph.synchronize(view, changes, budget, rebuild);
       if (frame !== last) {
-        if (frame.route !== 'patch') this.#proof.clear();
-        else for (const id of frame.retired) this.#proof.delete(id);
+        if (frame.route !== 'patch') this.#forget();
+        else
+          for (const id of frame.retired) {
+            this.#proof.delete(id);
+            this.#limited.delete(id);
+            this.#expired.delete(id);
+          }
       }
       return frame;
     } finally {
-      if (!this.current) this.#proof.clear();
+      if (!this.current) this.#forget();
       this.#busy = false;
     }
   }
@@ -101,8 +197,17 @@ export class ConnectedCalculation {
     this.#pending = undefined;
     try {
       const prior = this.#proof;
-      const run = yield* execute(frame, scope, prior, budget, this.#functions);
-      const excluded = yield* omitted(frame, run, budget);
+      const run = yield* execute(
+        frame,
+        scope,
+        prior,
+        budget,
+        this.#functions,
+        this.#limited,
+        this.#owed
+      );
+      const partial = scope.targets !== undefined || scope.dirtySheet !== undefined;
+      const excluded = yield* omitted(frame, run, budget, partial ? prior : undefined);
       if (scope.deferred) {
         let checkpoint = budget.visits;
         for (const id of scope.deferred) {
@@ -115,11 +220,23 @@ export class ConnectedCalculation {
           }
         }
       }
+      const clock: Clock = { now: scope.now };
+      const expired = yield* withdrawn(
+        frame,
+        run,
+        excluded,
+        prior,
+        this.#expired,
+        partial && this.#clock ? expiring(this.#clock, clock) : [],
+        budget
+      );
       const self = this;
       const candidate: Candidate = {
         ...run,
         frame,
         excluded,
+        expired,
+        clock,
         deferred: scope.targets || scope.dirtySheet !== undefined ? undefined : scope.deferred,
         *entries() {
           const check = () => {
@@ -127,7 +244,12 @@ export class ConnectedCalculation {
           };
           check();
           for (const [id, value] of prior) {
-            if (!run.results.has(id) && !excluded.has(id) && !frame.dirty.has(id)) {
+            if (
+              !run.results.has(id) &&
+              !excluded.has(id) &&
+              !expired.has(id) &&
+              !frame.dirty.has(id)
+            ) {
               yield [id, value] as const;
               check();
             }
@@ -185,6 +307,15 @@ export class ConnectedCalculation {
       for (const [id, result] of candidate.results) {
         budget.step();
         touched = true;
+        // Read this before the formula loses its dirty state. A total that reads another refused
+        // one names that input. Keep its record, so no later run repeats work that cannot fit.
+        if (
+          result.kind === 'unsupported' &&
+          (result.reason === 'work-limit' ||
+            (result.reason === 'input-not-calculated' && candidate.refused(id)))
+        )
+          this.#limited.set(id, candidate.tried(id));
+        else this.#limited.delete(id);
         this.#graph.acknowledge(frame, [id]);
         this.#proof.set(id, result);
         if (++transferred % 2048 === 0) {
@@ -195,12 +326,15 @@ export class ConnectedCalculation {
       budget.check();
       if (this.#pending !== candidate || !publish()) return false;
       frame.index.tableReaders.confirm(frame.revision, candidate.deferred);
+      this.#owed = candidate.owed;
+      this.#expired = candidate.expired;
+      this.#clock = candidate.clock;
       done = true;
       return true;
     } finally {
       if (!done && touched) {
         this.#graph.discard(frame);
-        this.#proof.clear();
+        this.#forget();
       }
       this.#pending = undefined;
       this.#busy = false;

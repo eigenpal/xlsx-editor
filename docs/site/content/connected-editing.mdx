@@ -40,25 +40,182 @@ That clear also removes an entry that still waits for confirmation. While an und
 
 A pending notice means the editor has sent an edit or queued it for confirmation. After confirmation, calculate to update the results. The status strip distinguishes calculation from receipt of the results for the selected view.
 
-The editor confirms the sheet only when a matching view covers all its formulas. A partial view can show confirmed values without confirming other cells. The [totals of a selection](/docs/customization/layout#show-the-totals-of-a-selection) need each selected result, so they show a reason when the view does not cover a selected formula. A formula error in the view has a separate notice. After cancellation or a failed calculation, check the inputs and calculate again.
+The editor confirms the sheet only when a matching view covers all its formulas. A partial view can show confirmed values without confirming other cells. The [totals of a selection](/docs/customization/layout#show-the-totals-of-a-selection) need each selected result, so they show a reason when the view does not cover a selected formula. A formula error in the view has a separate notice. After cancellation or a failed calculation, check the inputs and calculate again. A work limit has two notices of its own. See [Keep a calculation within its limit](#keep-a-calculation-within-its-limit).
 
-Both adapters use the `status.connection` messages in the locale catalog. Supply the full and short messages together. The status strip shows the short message when another notice takes space. The messages for a failed calculation, an offline editor, lost access and a required reconnection come before the other notices and always show in full. A screen reader receives the full message.
+Both adapters use the `status.connection` messages in the locale catalog. Supply the full and short messages together. The status strip shows the short message when another notice takes space. The messages for a failed calculation, a calculation that reached a server limit, an offline editor, lost access and a required reconnection come before the other notices and always show in full. A screen reader receives the full message.
 
 ### Calculate and save
 
 Call `connection.calculate()` for a workbook calculation. Check the returned admission status and then wait for the calculation state. An accepted edit can make earlier results stale. A calculation can also leave individual formulas unresolved. Read each cell state before displaying its text. A stored result can be out of date.
 
+For `=SUMIF(A2:A4,1,B2)`, the condition covers three rows. The sum therefore uses `B2:B4`. If you enter a value in the empty cell `B4`, calculate again before displaying the sum. For `=ROWS(A2:A4)`, the result depends only on the size of the range.
+
 Provide a `save` callback that requests a copy from the writer at the specified generation and revision. Keep the bytes private until `connection.save()` returns `ok: true` and `outcome: "saved"`. If the outcome is `calculation-required`, calculate before saving again.
 
 This outcome can also follow a confirmed calculation without an edit. The server holds calculated results in memory and drops them when a session stays idle or its worker restarts. It keeps the edits. The editor then stops showing the earlier results as current. Calculate the full workbook. If you calculate only one sheet, the saved copy can lack earlier results from other sheets. The server marks that copy as incomplete.
 
-Warn the user when the writer reports an incomplete calculation. The saved file can contain old values.
+A result that uses `TODAY` is current for one date, and a result that uses `NOW` for one instant. The server uses the date and time in UTC. If you calculate only some cells on a later date, the server calculates `TODAY` for those cells. The other results that use `TODAY` are then out of date, on each sheet. The server marks a saved copy as incomplete until you calculate the full workbook. The server reads the time only when it calculates. Before you save a workbook that you calculated on an earlier date, calculate it again.
+
+If the writer reports `incomplete: true`, warn the user before you deliver the copy. Check this flag even when `caches: "current"`. The latter identifies the calculation run. Some results can still be out of date. Do not use an incomplete copy for final totals.
+
+If a formula is unsupported or a condition is ambiguous, the copy retains the last available result. A previous calculation can have changed that result since the workbook opened. If the server dropped that result, the copy retains the stored value. See [the supported functions](#supported-functions).
+
+### Keep a calculation within its limit
+
+A calculation has 200,000 steps for each group of up to 12,500 formulas. Each cell that a formula reads takes at least one step. Comparing a cell with a condition and adding its value take more.
+
+The server calculates small formulas first. That includes totals over a range from `OFFSET` or `INDIRECT`. The following functions then share the remaining steps when they read a large range:
+
+- Lookups: `HLOOKUP`, `LOOKUP`, `MATCH` and `VLOOKUP`.
+- Totals and lists: `AND`, `AVERAGE`, `COUNT`, `COUNTA`, `GCD`, `LCM`, `MAX`, `MIN`, `MULTINOMIAL`, `OR`, `SERIESSUM` and `SUM`.
+- All the functions in the **Conditions** group.
+
+A formula that needs more steps than the calculation has left gets no result. A formula that refers to it also gets no result. The other formulas keep theirs. The status strip shows that some formulas need too much work when the view contains a formula with no result. This notice is about the whole workbook. A result in the view can also be missing for another reason, such as [an unsupported function](#supported-functions). The saved copy keeps the stored value of each formula with no result and reports an incomplete calculation.
+
+The following examples show the limit for a workbook with few other formulas.
+
+| Formulas | Result |
+| --- | --- |
+| One `SUMIF` with a text condition over 50,000 rows | The formula gets a result. |
+| One `SUMIF` with a text condition over 65,000 rows | The formula is over the limit in each calculation. |
+| 400 `SUMIF` formulas over the same 5,000 rows | All the formulas get a result. |
+| 400 `SUMIF` formulas over about 5,000 rows, each with a different first row | Some of the formulas are over the limit. Later calculations give more results. |
+| Four `SUMIF` formulas over about 48,000 rows, each with a different first row | The first calculation gives no result. Each later one gives at least one. |
+| 400 `LOOKUP` formulas over the same 500 sorted keys | All the formulas get a result. |
+| 400 `VLOOKUP` formulas with an approximate match over 500 sorted keys | More than 350 formulas get a result. The next calculation gives the others. |
+
+#### Get the missing results
+
+Finish your edits first. An edit makes the results that depend on it out of date, and the server must calculate them again. Then calculate again. The server keeps the current results and uses its steps for the formulas with no result. If it drops the results because the session stays idle or its worker restarts, the next calculation starts again. Each calculation has the same limit. The server never starts one by itself. A saved copy doesn't record which formulas are over the limit, so the first calculation after you open it starts again.
+
+One calculation can have steps for only one large formula, so a workbook with many of them needs many calculations. A calculation can also give no new result when it finds that a formula needs too many steps. This can happen for each such formula. Later calculations can try other formulas first. If several calculations in a row give no new result, change the formulas.
+
+Another calculation doesn't help in these cases:
+
+- **A formula needs more steps than one calculation has.** Start with the formula that reads the most cells. A smaller formula with no result can still be waiting for its turn.
+- **A formula changes without an edit.** The server calculates a formula with a function such as `TODAY`, `NOW`, `OFFSET` or `INDIRECT` again each time, and so each formula that refers to it. The results of such formulas don't add up over several calculations. Together they must fit in one calculation. They can leave too few steps for a formula that keeps its result. A later calculation then calculates that formula first, and a formula that changes without an edit can have no result in that calculation. Calculate again to get it back. With several formulas over the limit, this can happen about once for each of them. When the formulas that change without an edit fit together in one calculation, a result that they had isn't missing in two calculations in a row, unless the first one gave another formula its result. An edit of the cells that the formulas over the limit read can start this again.
+- **A formula is part of a circular reference, or refers to one.** It has no result until you change the formulas that refer to each other. After the server finds the circular reference, later calculations use their steps for the other formulas. If one of the formulas also changes without an edit, the server calculates the circular reference again each time. The other formulas can usually still get their results. If several large formulas refer to each other, the server can need too many steps to find the circular reference. It then tries again in each calculation, and another large formula can stay without a result. Change the circular reference in this case.
+
+Make these changes to the formulas that need too many steps:
+
+- Use smaller ranges. Include only the rows that hold data for the total.
+- Start the ranges of conditional functions on the same row. The server then reads each cell of the same columns once. For example, `SUMIF` formulas over `A1:A100` and `A1:A200` share the first 100 rows. A range that starts above the range of an earlier formula is read again.
+- Calculate a total that many formulas need in one cell. Then refer to that cell.
+- Give `LOOKUP` formulas the same range of sorted keys. The server then reads the keys once. It reads keys that aren't sorted in each formula, and those formulas get no result. The other lookups read their keys in each formula.
+- Put a date from `TODAY` in a cell as a value when it doesn't have to change each day. The server then keeps the results that use it.
+
+The order of the formulas can change how many of them get a result in one calculation. It doesn't change the results.
+
+If the small formulas alone need more steps than the calculation has, or if the workbook has too many formulas and references, the calculation stops and gives no results. The status strip then shows that the calculation reached a server limit. Calculate again, because a busy server can also cause this notice. If the calculation stops again, use fewer formulas or shorter texts.
+
+In your own interface, read `calculation` and `calculationReason` from `connection.state().connection`. The reason `limits` with the state `current` means that some formulas are over the limit. Let the user call `connection.calculate()` again. Don't call it in a loop, because a formula can be over the limit in each calculation. When the workbook has a circular reference, the state `current` doesn't give the reason `limits`, and the status strip doesn't show its notice. Read the state of each cell to find a missing result. With the state `failed`, the calculation gave no results. A condition with no single meaning never gives this reason.
 
 ### Follow cells outside the view
 
 Use `createWatchClient` with a separate authorized audit channel, the session generation and a watch transport. Pass the host greeting and subsequent replies to the watch client. Subscribe with `watch({ sheet, range })`. Keep the returned key for `read`, `cell`, `replace` and `remove`. On channel loss call `channelDown()`. A new greeting restores the subscriptions. Display a watched calculation only when its revision and run match the current view. A current delivery can contain stale cells. Check the individual cell state too.
 
 Unsubscribe listeners, dispose the watch client and call `connection.disconnect()` before releasing the host session.
+
+## Supported functions
+
+A session calculates only the functions in this table. Some arguments leave a formula unresolved. A formula that needs [too much work](#keep-a-calculation-within-its-limit) also stays unresolved. The saved copy keeps the last available value of each unresolved formula, if any. It reports an incomplete calculation.
+
+| Group | Functions |
+| --- | --- |
+| Totals, logic and text | `ABS`, `AND`, `AVERAGE`, `CONCATENATE`, `COUNT`, `COUNTA`, `IF`, `IFERROR`, `LEFT`, `LEN`, `LOWER`, `MAX`, `MID`, `MIN`, `NOT`, `OR`, `RIGHT`, `ROUND`, `SUM`, `TRIM`, `UPPER` |
+| Date and time | `NOW`, `TODAY` |
+| Conditions | `AVERAGEIF`, `AVERAGEIFS`, `COUNTIF`, `COUNTIFS`, `SUMIF`, `SUMIFS` |
+| Lookups and references | `ADDRESS`, `AREAS`, `CHOOSE`, `COLUMN`, `COLUMNS`, `HLOOKUP`, `INDEX`, `INDIRECT`, `LOOKUP`, `MATCH`, `OFFSET`, `ROW`, `ROWS`, `VLOOKUP` |
+| Cell information | `ERROR.TYPE`, `FALSE`, `ISBLANK`, `ISERR`, `ISERROR`, `ISEVEN`, `ISLOGICAL`, `ISNA`, `ISNONTEXT`, `ISNUMBER`, `ISODD`, `ISREF`, `ISTEXT`, `N`, `NA`, `TRUE`, `TYPE` |
+| Rounding | `CEILING`, `ECMA.CEILING`, `EVEN`, `FLOOR`, `INT`, `ISO.CEILING`, `MROUND`, `ODD`, `ROUNDDOWN`, `ROUNDUP`, `TRUNC` |
+| Division and integers | `COMBIN`, `FACT`, `FACTDOUBLE`, `GCD`, `LCM`, `MOD`, `MULTINOMIAL`, `QUOTIENT` |
+| Powers and logarithms | `EXP`, `LN`, `LOG`, `LOG10`, `POWER`, `SERIESSUM`, `SQRT`, `SQRTPI` |
+| Trigonometry | `ACOS`, `ACOSH`, `ASIN`, `ASINH`, `ATAN`, `ATAN2`, `ATANH`, `COS`, `COSH`, `DEGREES`, `PI`, `RADIANS`, `SIN`, `SINH`, `TAN`, `TANH` |
+| Sign and Roman numerals | `ROMAN`, `SIGN` |
+
+Other functions, such as `MAXIFS`, `MINIFS`, `RAND`, `RANDBETWEEN` and `XLOOKUP`, stay unresolved.
+
+### Write a condition
+
+Use these conditions for supported inputs.
+
+- A number, such as `5` or `1.5`.
+- A comparison with a whole number, such as `">0"` or `"<=4"`.
+- A text with no digits, such as `"Paid"`. Letter case does not matter for ASCII text.
+- A pattern, such as `"INV-2024*"` or `"Al?"`. Put `~` before a literal `*`, `?` or `~`.
+- `TRUE` or `FALSE` over a range of logical values.
+
+The following conditions stay unresolved. Change the condition or the range to get a result.
+
+| Condition | Alternative |
+| --- | --- |
+| A comparison with a decimal in text, such as `">1.5"` | Compare in a helper column, such as `=A2>1.5`. Then use `TRUE` as the condition on that column. Round a calculated number first, such as `=ROUND(A2,2)>1.5`. |
+| A number or a comparison over calculated decimals, when their precision can change the result, such as `0.3` over `=0.1+0.2` | Use `ROUND` in the cells of the condition range, such as `=ROUND(0.1+0.2,2)`. See [Use calculated decimals](#use-calculated-decimals). |
+| A text with a digit and no wildcard, such as `"INV-2024-01"` | Compare each code in a helper column, such as `=A2="INV-2024-01"`. Count the `TRUE` results. |
+| `">5"` or `"<>5"` over a range that includes a text heading | Start the range below the heading. |
+| A number, such as `5`, over a range that includes a text with a digit, such as the heading `Q1` | Start the range below the heading. |
+| A text, such as `"Paid"`, over a range that includes a text with a character outside ASCII, such as `José` | Put an ASCII code for each row in a helper column. Then use that code as the condition. |
+| `"="` or `"<>"` with no value after the operator | Use `ISBLANK` in a helper column. |
+| `"<>Al*"` or another operator with a wildcard, except `=` | Count the matches and subtract them from the total. |
+| `TRUE` over a range that also holds the number `1`, or `1` over a range that also holds `TRUE` | Keep logical values and numbers in separate ranges. |
+| A pattern such as `"*"` over a range that also holds numbers | Use `ISTEXT` in a helper column. |
+| An error value as the condition or in the condition range | Correct the error, or use `ISERROR` in a helper column. |
+
+A sum or an average also stays unresolved when the condition selects a text in the range to add. For example, `SUMIF(B1:B4,"Paid",H1:H4)` stays unresolved when `B1` is `Paid` and `H1` is a heading. Start both ranges below the heading.
+
+In `COUNTIFS`, `SUMIFS` and `AVERAGEIFS`, give every range the same number of rows and columns. `SUMIF` and `AVERAGEIF` resize the last range to match the first.
+
+### Check empty cells in a condition
+
+The result for an empty cell depends on the function.
+
+| Function | Empty cell in the condition range |
+| --- | --- |
+| `COUNTIFS`, `AVERAGEIFS` | It is `0`. `COUNTIFS(C2:C5,"<5")` counts it, and `"<>0"` excludes it. |
+| `AVERAGEIF` | It is ignored. |
+| `COUNTIF`, `SUMIF`, `SUMIFS` | No single meaning applies. `"<5"`, `"<>0"`, `"<>2"` and `""` stay unresolved when the empty cell can change the result. `">0"` excludes it. |
+
+Enter `0` in the empty cells, or use a range without them, to give each function the same input. `AVERAGEIF` and `AVERAGEIFS` return `#DIV/0!` when no number matches.
+
+### Check lookups and arithmetic
+
+`HLOOKUP`, `LOOKUP`, `MATCH` and `VLOOKUP` need sorted keys of one type for an approximate match. Other keys stay unresolved. Use an exact match for keys in any order.
+
+Arithmetic functions return `#NUM!` for a number outside their domain, such as `SQRT(-1)`. `MOD` and `QUOTIENT` return `#DIV/0!` for a zero divisor.
+
+The following calls stay unresolved.
+
+| Call | Alternative |
+| --- | --- |
+| `ADDRESS` with a sheet name of `""` or an empty cell | Omit the sheet name. |
+| `TYPE` of a range of several cells | Use a reference to one cell. |
+| `ISEVEN` or `ISODD` of an empty cell, a text or a logical value | Enter a number in the cell. |
+| `GCD`, `LCM` or `MULTINOMIAL` with no number in its arguments | Include at least one number. |
+| `LCM` of a reference to one empty cell | Enter a number in the cell. |
+| `CEILING`, `FLOOR` or `MROUND` with a step of `0` | Use a step other than `0`. |
+| `ROMAN` with form `1`, `2` or `3`, for some numbers, such as `ROMAN(99,2)` | Use form `0` or `4`. |
+
+`N` of a range converts the first cell of the range.
+
+### Use calculated decimals
+
+A calculated decimal can be slightly above or below the number that you expect. For example, the stored result of `4.35*100` is `434.99999999999994`, and `0.1+0.2` is stored as `0.30000000000000004`. The following functions stay unresolved when that difference can change their result.
+
+| Function | Check |
+| --- | --- |
+| `AVERAGEIF`, `AVERAGEIFS`, `COUNTIF`, `COUNTIFS`, `SUMIF`, `SUMIFS` | The comparison of a number in the range with the condition |
+| `HLOOKUP`, `LOOKUP` | The comparison of a key with the lookup value or with the next key |
+| `ADDRESS`, `CHOOSE`, `HLOOKUP` | The integer part of a position |
+| Functions that round, divide or truncate to an integer, except `ROUND` | The multiple or the integer part |
+
+Round the number first. For example, use `TRUNC(ROUND(A2*B2,2))` instead of `TRUNC(A2*B2)`. For a condition or a lookup, round the numbers in the range, and round a calculated condition or lookup value too.
+
+Other functions use the stored number without this check, so they can return a result where the functions in the table stay unresolved.
+
+- The operators `=`, `<>`, `<`, `<=`, `>` and `>=`, and the keys of `MATCH` and `VLOOKUP`, compare the stored numbers. `=0.1+0.2=0.3` is `FALSE`, and `VLOOKUP(0.3,A1:B9,2,FALSE)` does not find the key `=0.1+0.2`.
+- `INDEX`, `LEFT`, `MID`, `OFFSET`, `RIGHT` and `VLOOKUP` truncate the stored number of a position or a length. `INDEX(A1:A9,(0.7+0.1)*10)` returns row 7, not row 8.
+
+A subtraction can leave a small number instead of `0`. For example, `0.1+0.2-0.3` is not `0`, and `"<>0"` counts it. Use `ROUND` on the subtraction before you compare it with `0`.
 
 ## Try a local session
 

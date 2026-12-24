@@ -201,6 +201,10 @@ const enJson: {
                 text: string;
                 short: string;
             };
+            limited: {
+                text: string;
+                short: string;
+            };
             error: {
                 text: string;
                 short: string;
@@ -210,6 +214,10 @@ const enJson: {
                 short: string;
             };
             failed: {
+                text: string;
+                short: string;
+            };
+            limitReached: {
                 text: string;
                 short: string;
             };

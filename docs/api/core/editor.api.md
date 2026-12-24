@@ -893,7 +893,7 @@ export type ConnectionInvalidation = {
 };
 
 // @internal
-export type ConnectionNotice = 'waiting' | 'stale' | 'calculating' | 'receiving' | 'unconfirmed' | 'visible' | 'current' | 'incomplete' | 'error' | 'cancelled' | 'failed' | 'offline' | 'unauthorized' | 'retry';
+export type ConnectionNotice = 'waiting' | 'stale' | 'calculating' | 'receiving' | 'unconfirmed' | 'visible' | 'current' | 'incomplete' | 'limited' | 'error' | 'cancelled' | 'failed' | 'limitReached' | 'offline' | 'unauthorized' | 'retry';
 
 // @public
 export type ConnectionOp = {
@@ -2179,6 +2179,7 @@ export function observeToolbar(el: HTMLElement, measure: () => void): () => void
 export interface OpenedMessage {
     // (undocumented)
     readonly calculation: CalculationState;
+    readonly calculationReason?: CalculationReason;
     // (undocumented)
     readonly generation: string;
     // (undocumented)

@@ -490,7 +490,7 @@ export class ConnectionController {
     this.#generation = m.generation;
     this.#revision = m.revision;
     this.#lastRequestId = m.lastRequestId;
-    this.#setCalculation(m.calculation);
+    this.#setCalculation(m.calculation, m.calculationReason ?? null);
     this.#phase = 'online';
     this.#trace.note('online', { revision: m.revision });
     const flying = this.#inputs.inFlight;

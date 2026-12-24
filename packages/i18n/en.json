@@ -284,6 +284,10 @@
         "text": "Some formula results are unavailable in this view.",
         "short": "Incomplete results"
       },
+      "limited": {
+        "text": "Some formulas in this workbook need too much work for one calculation. Calculate again. If results are still missing, use smaller ranges in those formulas. A result can also be missing for another reason.",
+        "short": "Some formulas over limit"
+      },
       "error": {
         "text": "A formula in this view returned an error. Check its inputs.",
         "short": "Formula error"
@@ -295,6 +299,10 @@
       "failed": {
         "text": "Calculation failed. The editor cannot confirm the results.",
         "short": "Calculation failed"
+      },
+      "limitReached": {
+        "text": "Calculation reached a server limit and gave no results. Calculate again. If it stops again, use smaller ranges or fewer formulas.",
+        "short": "Calculation limit reached"
       },
       "offline": {
         "text": "The editor is offline. Review unconfirmed edits when it reconnects.",

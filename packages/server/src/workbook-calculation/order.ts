@@ -21,10 +21,14 @@ export interface OrderRequest {
   readonly deferred?: ReadonlySet<number>;
   /** Scope the starting wave, never its prerequisites. */
   readonly dirtySheet?: string;
+  /** Formulas that a work limit refused. Calculate them and their readers again. */
+  readonly retry?: Iterable<number>;
   /** Force the requested cells only. Valid prerequisites can still supply proof. */
   readonly forceTargets?: boolean;
-  /** Only a successful result with unchanged dependencies can supply proof. */
+  /** Only a result with unchanged dependencies can supply proof. */
   readonly verified?: (id: number) => boolean;
+  /** A proven circular reference. The first result of one of its inputs cannot end it. */
+  readonly circular?: (id: number) => boolean;
   /** A tentative set of reads during dynamic discovery. */
   readonly reads?: (
     id: number
@@ -40,6 +44,10 @@ export interface CalculationOrder {
   readonly required: ReadonlySet<number>;
   /** Possible reads. The executor checks selected branches and dynamic targets. */
   readonly steps: readonly CalculationStep[];
+  /** The volatile formulas and all their readers, unless the request names every formula. */
+  readonly volatile?: ReadonlySet<number>;
+  /** The `retry` formulas that no volatile formula is known to start again. */
+  readonly lasting: ReadonlySet<number>;
 }
 
 interface Component {
@@ -142,22 +150,45 @@ function* components(nodes: Map<number, Vertex>, ready: Ready): Generator<void, 
 
 function* plan(
   { index, dirty }: Frame,
-  { full, targets, verified, reads: discover, deferred, forceTargets, dirtySheet }: OrderRequest,
+  request: OrderRequest,
   budget: GraphBudget
 ): Generator<void, CalculationOrder> {
+  const {
+    circular,
+    full,
+    targets,
+    verified,
+    reads: discover,
+    deferred,
+    forceTargets,
+    dirtySheet,
+  } = request;
   const required = new Set<number>();
+  /** These can have a new result without an edit. */
   const volatile = new Set<number>();
+  let unedited: ReadonlySet<number> | undefined;
+  const retried: number[] = [];
   // A scoped request can omit unrelated readers. Their proofs cannot be
   // used to cut a path from a volatile input to a requested cell.
   function* collectVolatile() {
     if (dirty.size === index.size) return;
     const add = (id: number) => {
-      volatile.add(id);
+      if (!unedited || !circular?.(id)) volatile.add(id);
     };
     index.matching('volatile', budget, add);
     for (const id of volatile) {
       yield;
       index.readers(index.formula(id).ref, budget, add);
+    }
+    unedited = new Set(volatile);
+    for (const id of request.retry ?? []) {
+      yield;
+      retried.push(id);
+      add(id);
+    }
+    for (const id of volatile) {
+      yield;
+      if (!unedited.has(id)) index.readers(index.formula(id).ref, budget, add);
     }
   }
 
@@ -224,6 +255,22 @@ function* plan(
     } else index.prerequisites(id, budget, include);
     nodes.set(id, { id, inputs, rank: -1, low: -1 });
   }
+  // A possible read of a refused call is no input here. It can name a volatile formula that the
+  // call never reads.
+  const lasting = new Set<number>();
+  if (!unedited?.size) retried.length = 0;
+  for (const id of retried) {
+    yield;
+    const inputs = nodes.get(id)?.inputs;
+    if (!inputs || index.formula(id).volatile) continue;
+    lasting.add(id);
+    for (const input of inputs) {
+      yield;
+      if (!unedited?.has(input)) continue;
+      lasting.delete(id);
+      break;
+    }
+  }
   const ready = new Ready((a, b) => {
     budget.step();
     return index.compare(a, b) < 0;
@@ -259,7 +306,7 @@ function* plan(
     }
   }
   if (steps.length !== groups.length) throw new GraphStopped('invalid-source');
-  return { required, steps };
+  return { required, steps, volatile: unedited, lasting };
 }
 
 /** One meter for the entire job, including sparse lookups, comparisons and repeated passes. */

@@ -54,6 +54,7 @@ import {
   type GraphFormula,
   type FormulaInput,
 } from './graph';
+import type { SharedRanges } from './criteria/shared-ranges';
 import { nameResolver } from './names';
 import { rangeReader, type FormulaSourceCell } from './range-reads';
 import type { FunctionEntry } from './functions';
@@ -194,6 +195,8 @@ export function evaluateCell(
     readonly functions: ReadonlyMap<string, FunctionEntry>;
     readonly observe?: ((input: FormulaInput) => void) | undefined;
     readonly pending?: (input: CellRef) => boolean;
+    /** One store for each pass, never for two: a later pass can change a formula input. */
+    readonly shared?: SharedRanges | undefined;
   }
 ): FormulaResult {
   if (!formula.available) return unsupported('outside-subset', 'unreached-sheet');
@@ -212,6 +215,7 @@ export function evaluateCell(
     name: names.resolve,
     ...(connected?.observe ? { observe: connected.observe } : {}),
     ...(connected?.pending ? { pending: connected.pending } : {}),
+    peek: (ref, cell) => read(ref, cell, ''),
     input: (ref, cell, subject) => {
       const value = read(ref, cell, subject);
       if (value !== undefined) return value;
@@ -228,6 +232,7 @@ export function evaluateCell(
     references: reader,
     ...(connected ? { functions: connected.functions } : { dynamicRanges: formula.dynamicRanges }),
     ...(now === undefined ? {} : { now }),
+    ...(connected?.shared ? { shared: connected.shared } : {}),
   });
   if ('status' in result) throw new CapReached(result.cap);
   return first === undefined ? result : unsupported('input-not-calculated', first);

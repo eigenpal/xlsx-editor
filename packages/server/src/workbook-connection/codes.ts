@@ -131,6 +131,14 @@ export function calculationReasonOf(code: string | undefined): CalculationReason
   if (code === undefined) return undefined;
   if (FORBIDDEN.has(code) || DENIED.has(code)) return 'forbidden';
   if (code === 'busy' || code === 'document-busy' || code === 'capacity') return 'busy';
-  if (TRANSIENT.has(code) || code === 'limit-exceeded') return 'limits';
+  if (TRANSIENT.has(code) || code === 'limit-exceeded' || code === 'work-limit') return 'limits';
   return 'unavailable';
+}
+
+/**
+ * The reason that a published calculation left formulas without a result, from the diagnostic of
+ * the run. Only a work limit has one. An unknown code gives none: the result itself stays valid.
+ */
+export function partialReasonOf(code: unknown): CalculationReason | undefined {
+  return code === 'work-limit' ? 'limits' : undefined;
 }

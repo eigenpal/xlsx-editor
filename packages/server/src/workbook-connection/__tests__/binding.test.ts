@@ -162,6 +162,28 @@ describe('the explicit calculation of the binding', () => {
     }
   });
 
+  test('a work limit has its own reason, on a stopped run and on a partial result', async () => {
+    const stopped = bound([
+      { ...fail('calculation-failed'), calculation: 'work-limit' } as CalculationAccessResult,
+    ]);
+    await stopped.calculate();
+    expect(stopped.states().at(-1)).toBe('failed:limits');
+    const other = bound([
+      { ...fail('calculation-failed'), calculation: 'invalid-source' } as CalculationAccessResult,
+    ]);
+    await other.calculate();
+    expect(other.states().at(-1)).toBe('failed:unavailable');
+    const partial = bound([{ ok: true, value: delivered({ diagnostic: 'work-limit' }) }]);
+    await partial.calculate();
+    expect(partial.states().at(-1)).toBe('current:limits');
+    // Another diagnostic, also an unknown one, adds no reason and never hides the result.
+    for (const diagnostic of ['unsupported-formula', '<b>work-limit</b>', 7, null]) {
+      const b = bound([{ ok: true, value: delivered({ diagnostic: diagnostic as never }) }]);
+      await b.calculate();
+      expect(b.states().at(-1)).toBe('current');
+    }
+  });
+
   test('an edit cancels the run: the abort reaches the facade call and ends a retry wait', async () => {
     let signal: AbortSignal | undefined;
     const b = bound([

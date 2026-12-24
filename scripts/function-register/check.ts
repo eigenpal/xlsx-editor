@@ -24,6 +24,7 @@ import { join, normalize } from 'node:path';
 import { observe, titles } from './observe';
 import { syntaxProblems } from './syntax';
 import { DYNAMIC } from '../../packages/server/src/workbook-calculation/dynamic';
+import { WRITER_FUNCTIONS } from '../../packages/server/src/workbook-calculation/writer-functions';
 import { FUNCTIONS } from '../../packages/server/src/formula-engine/functions/index';
 import {
   FUNCTION_REGISTER,
@@ -234,7 +235,10 @@ export function allProblems(read: (file: string) => string | null): string[] {
       inapplicable: INAPPLICABLE,
     }),
     ...syntaxProblems(FUNCTION_REGISTER),
-    ...engineProblems(FUNCTIONS.keys(), FUNCTION_REGISTER, EVIDENCE, DYNAMIC.keys()),
+    ...engineProblems(FUNCTIONS.keys(), FUNCTION_REGISTER, EVIDENCE, [
+      ...DYNAMIC.keys(),
+      ...WRITER_FUNCTIONS.keys(),
+    ]),
     ...evidenceProblems(EVIDENCE, read),
   ];
 }

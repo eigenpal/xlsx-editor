@@ -8,7 +8,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // references. Changing its master's formula text can change the child, but
 // the master's calculated value is not a prerequisite of that translation.
 import type { FormulaTree } from '../formula/parser';
-import { referenceBinder, type GraphFormula } from '../formula-engine/graph';
+import { referenceBinder, type FormulaInput, type GraphFormula } from '../formula-engine/graph';
 import type { SheetSpan } from '../formula-engine/graph-areas';
 import type { CellRef, CellSource, FormulaCell, SheetId } from '../formula-engine/source';
 import { provenCellSource } from '../workbook-source/proven-source';
@@ -67,12 +67,23 @@ export interface NameUse {
   readonly scope: SheetId | null;
 }
 
+/** An input that a published trace adds to the edges of a formula. */
+export interface TracedInput extends FormulaInput {
+  /** A refused call did not finish this range. An edit there matters, but it gives no order. */
+  readonly possible?: true;
+}
+
 export interface Binding extends GraphFormula {
+  readonly inputs: readonly TracedInput[];
   readonly names: readonly NameUse[];
   readonly master: CellRef | undefined;
   readonly spans: readonly SheetSpan[];
   readonly anywhere: boolean;
   readonly volatile: boolean;
+  /** Whether the formula calls TODAY, so its result belongs to one date. */
+  readonly today: boolean;
+  /** Whether the formula calls NOW, so its result belongs to one instant. */
+  readonly now: boolean;
   readonly selective: boolean;
   readonly structure: boolean;
   readonly format: boolean;
@@ -106,6 +117,18 @@ const SELECTIVE = new Set([
   'MATCH',
   'XMATCH',
   'XLOOKUP',
+  // Reference metadata needs no cell value (ECMA-376 Part 1, 18.17.7.10,
+  // 18.17.7.42, 18.17.7.43, 18.17.7.185, 18.17.7.281 and 18.17.7.282).
+  'AREAS',
+  'COLUMN',
+  'COLUMNS',
+  'ISREF',
+  'ROW',
+  'ROWS',
+  // The criteria range determines the target extent. Track the actual
+  // rectangle, including absent cells (18.17.7.20 and 18.17.7.307).
+  'AVERAGEIF',
+  'SUMIF',
 ]);
 const VOLATILE = new Set([
   'NOW',
@@ -173,6 +196,8 @@ export function bindings(inputs: FormulaInputs, templates: FormulaTemplates, bud
     names = [];
     let selective = false;
     let volatile = false,
+      today = false,
+      now = false,
       structure = false,
       format = false,
       visibility = false;
@@ -183,6 +208,8 @@ export function bindings(inputs: FormulaInputs, templates: FormulaTemplates, bud
         if (node.kind !== 'call') continue;
         if (SELECTIVE.has(node.name)) selective = true;
         if (VOLATILE.has(node.name)) volatile = true;
+        if (node.name === 'TODAY') today = true;
+        if (node.name === 'NOW') now = true;
         if (STRUCTURAL.has(node.name)) structure = true;
         if (node.name === 'CELL') format = true;
         if (node.name === 'SUBTOTAL' || node.name === 'AGGREGATE') visibility = true;
@@ -201,6 +228,8 @@ export function bindings(inputs: FormulaInputs, templates: FormulaTemplates, bud
       names,
       master,
       volatile,
+      today,
+      now,
       selective,
       structure,
       format,

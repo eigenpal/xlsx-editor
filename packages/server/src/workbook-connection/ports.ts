@@ -108,6 +108,8 @@ export type BridgeCalculationResult =
       readonly revision: number;
       readonly generation: number;
       readonly writerToken: number;
+      /** The diagnostic of the run, mapped to a client reason. Never shown as text. */
+      readonly code?: string;
     }
   | {
       readonly ok: false;

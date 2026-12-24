@@ -281,6 +281,25 @@ describe('connected formula inputs', () => {
     expect(budget.visits).toBeLessThan(12_000);
   });
 
+  // x:f (CT_CellFormula, ECMA-376 Part 1, 18.3.1.40).
+  test('a possible read keeps its readers, but it is no prerequisite', () => {
+    const { index, readers, before } = fixture([
+      { name: 'S', cells: { A1: { f: 'SUM(C1:D9)' }, C2: { f: '1' }, D2: { f: 'A1' } } },
+    ]);
+    expect(before('S!A1')).toEqual(['S!C2', 'S!D2']);
+    const id = index.at(ref('S!A1'))!;
+    const area = (left: number, right: number) => [{ top: 0, left, bottom: 8, right }];
+    const reads = [
+      { sheet: 'S', areas: area(2, 2), start: 0 },
+      { sheet: 'S', areas: area(2, 3), start: 0, possible: true as const },
+    ];
+    for (const _ of index.replaceReads(new Map([[id, reads]]), new GraphBudget()));
+    expect(before('S!A1')).toEqual(['S!C2']);
+    // An edit of either column still reaches the formula.
+    expect(readers('S!C5')).toEqual(['S!A1']);
+    expect(readers('S!D5')).toEqual(['S!A1']);
+  });
+
   test('build work and cancellation precede publication', () => {
     const cells = Object.fromEntries(
       Array.from({ length: 500 }, (_, i) => ['B' + (i + 1), { f: 'A' + (i + 1) + '*2+1' }])

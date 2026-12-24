@@ -254,6 +254,112 @@ describe('result order', () => {
   });
 });
 
+describe('the reason of a partial result', () => {
+  const limited = { ...ok(5, 10), code: 'work-limit' };
+  const reasons = (h: Setup) => h.of('calculation').map((m) => [m.state, m.reason]);
+
+  test('it returns with the next hello and ends with the next edit', async () => {
+    const h = setup({ calculate: async () => limited });
+    await h.send(calculate(1));
+    expect(reasons(h).at(-1)).toEqual(['current', 'limits']);
+    h.bridge.channelDown();
+    h.bridge.channelUp();
+    await h.send(hello());
+    expect(h.of('opened').at(-1)).toMatchObject({
+      calculation: 'current',
+      calculationReason: 'limits',
+    });
+    await h.send(edit(1, 1));
+    await h.send(hello());
+    const last = h.of('opened').at(-1)!;
+    expect(last.calculation).toBe('stale');
+    expect('calculationReason' in last).toBe(false);
+  });
+
+  test('a read that reveals the result first does not lose the reason', async () => {
+    const r = runs();
+    const h = setup({ calculate: r.port });
+    await h.send(calculate(1));
+    h.bridge.observe({ revision: 1, generation: 5, writerToken: 10 });
+    await h.bridge.settled();
+    expect(reasons(h).at(-1)).toEqual(['current', undefined]);
+    r.ends[0]!(limited);
+    await h.bridge.settled();
+    expect(reasons(h).at(-1)).toEqual(['current', 'limits']);
+    const count = h.of('calculation').length;
+    h.bridge.observe({ revision: 1, generation: 5, writerToken: 10 });
+    await h.bridge.settled();
+    expect(h.of('calculation')).toHaveLength(count);
+  });
+
+  test('a run that restores a lost result keeps its reason, also on the next channel', async () => {
+    const h = setup({ calculate: async () => limited });
+    await h.send(calculate(1));
+    h.bridge.observe({ revision: 1, generation: 0 });
+    await h.bridge.settled();
+    await h.send(hello());
+    const lost = h.of('opened').at(-1)!;
+    expect(lost.calculation).toBe('stale');
+    expect('calculationReason' in lost).toBe(false);
+    h.clear();
+    // The writer still holds the result: the new run names the same one.
+    await h.send(calculate(1));
+    expect(reasons(h)).toEqual([
+      ['queued', undefined],
+      ['current', 'limits'],
+    ]);
+    h.bridge.channelDown();
+    h.bridge.channelUp();
+    await h.send(hello());
+    expect(h.of('opened').at(-1)).toMatchObject({
+      calculation: 'current',
+      calculationReason: 'limits',
+    });
+    await h.send(view(1, 1));
+    expect(h.access.reads.at(-1)).toMatchObject({ generation: 5, writerToken: 10 });
+  });
+
+  for (const known of ['an earlier run', 'an observation', 'a run lost before'])
+    test(`a loss during the run gives no current result and no reason, known from ${known}`, async () => {
+      const r = runs();
+      const h = setup({ calculate: r.port });
+      if (known !== 'an observation') {
+        await h.send(calculate(1));
+        r.ends.shift()!(limited);
+        await h.bridge.settled();
+      }
+      if (known === 'a run lost before') h.bridge.observe({ revision: 1, generation: 0 });
+      await h.send(calculate(1));
+      if (known === 'an observation') {
+        h.bridge.observe({ revision: 1, generation: 5, writerToken: 10 });
+        await h.bridge.settled();
+      }
+      h.bridge.observe({ revision: 1, generation: 0 });
+      await h.bridge.settled();
+      h.clear();
+      r.ends.shift()!(limited);
+      await h.bridge.settled();
+      expect(reasons(h)).not.toContainEqual(['current', 'limits']);
+      await h.send(hello());
+      const last = h.of('opened').at(-1)!;
+      expect(last.calculation).toBe('stale');
+      expect('calculationReason' in last).toBe(false);
+      // A run that starts after the loss gives the result and its reason again.
+      await h.send(calculate(1));
+      r.ends.shift()!(limited);
+      await h.bridge.settled();
+      expect(reasons(h).at(-1)).toEqual(['current', 'limits']);
+    });
+
+  test('an unknown code adds no reason', async () => {
+    for (const code of ['other', '__proto__', '']) {
+      const h = setup({ calculate: async () => ({ ...ok(5, 10), code }) });
+      await h.send(calculate(1));
+      expect(reasons(h).at(-1)).toEqual(['current', undefined]);
+    }
+  });
+});
+
 describe('an ended channel', () => {
   for (const reopened of [false, true])
     test(`a view sent before it ended starts no read and no timer (reopened: ${reopened})`, async () => {

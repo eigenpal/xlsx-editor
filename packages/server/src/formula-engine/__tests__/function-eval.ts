@@ -54,6 +54,7 @@ export function evalAt(
     ...at,
     counter,
     name: names.resolve,
+    peek: () => undefined,
     input: (_ref, _cell, subject) => {
       events.push(subject);
       return unsupported('input-not-calculated', subject);

@@ -334,6 +334,8 @@ describe('the notice of a paste beside a connection notice', () => {
   };
   const RECOVERY = {
     failed: 'Calculation failed. The editor cannot confirm the results.',
+    limitReached:
+      'Calculation reached a server limit and gave no results. Calculate again. If it stops again, use smaller ranges or fewer formulas.',
     offline: 'The editor is offline. Review unconfirmed edits when it reconnects.',
     retry: 'The editor cannot confirm the workbook revision. Reconnect before you save.',
     unauthorized: 'The session lost access to this workbook. Keep your unconfirmed edits.',
@@ -376,6 +378,25 @@ describe('the notice of a paste beside a connection notice', () => {
     ]);
   });
 
+  test('a calculation that reached its limit shows its instructions in full after a paste', async () => {
+    const { connection, viewer, paste, land, notice } = await connect();
+    paste(3, 'Plums\t4');
+    land();
+    connection.receive({
+      kind: 'calculation',
+      generation: GEN,
+      revision: 2,
+      runId: 1,
+      state: 'failed',
+      reason: 'limits',
+    });
+    expect(notice()).toEqual(FRUIT);
+    expect(drawn(statusSlice(viewer.snapshot()))).toEqual([
+      { id: 'connection', short: false, text: RECOVERY.limitReached },
+      SHORT_PASTE,
+    ]);
+  });
+
   test('the instructions stay in full beside every other message, and only they do', async () => {
     const { viewer, paste, land } = await connect();
     paste(3, 'Plums\t4');
@@ -408,7 +429,14 @@ describe('the notice of a paste beside a connection notice', () => {
     paste(3, 'Plums\t4');
     land();
     const slice = { ...statusSlice(viewer.snapshot()), stale: true, resultsWithheld: false };
-    for (const code of ['waiting', 'stale', 'calculating', 'current', 'incomplete'] as const)
+    for (const code of [
+      'waiting',
+      'stale',
+      'calculating',
+      'current',
+      'incomplete',
+      'limited',
+    ] as const)
       expect(drawn({ ...slice, connectionNotice: code }).map((n) => [n.id, n.short])).toEqual([
         ['connection', true],
         ['pasteBelowTable', false],

@@ -419,6 +419,7 @@ function noticeTone(key: NonNullable<EditorSnapshot['connectionNotice']>): Statu
     case 'visible':
       return 'info';
     case 'failed':
+    case 'limitReached':
     case 'error':
     case 'unauthorized':
       return 'error';
@@ -441,6 +442,7 @@ const warns = (key: EditorSnapshot['connectionNotice']): boolean => {
  */
 const RECOVERY_NOTICES: ReadonlySet<EditorSnapshot['connectionNotice']> = new Set([
   'failed',
+  'limitReached',
   'offline',
   'retry',
   'unauthorized',

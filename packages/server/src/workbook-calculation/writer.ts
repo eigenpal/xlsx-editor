@@ -10,9 +10,11 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // formula as its result identity. Saving preserves its own x:f element
 // (CT_CellFormula, 18.3.1.40).
 import { CapReached } from '../formula-engine/engine-limits';
+import { WRITER_FUNCTIONS } from './writer-functions';
 import type { WorkbookWriter, WriterView } from '../workbook-writer/writer';
 import type { WriterChange } from '../workbook-writer/types';
 import type { ResultLedger } from '../workbook-results/ledger';
+import { prepareRefresh, refreshFor } from '../workbook-results/refresh';
 import type { ResultGeneration, SuppliedResult } from '../workbook-results/types';
 import {
   calculationFailureOfStop,
@@ -47,6 +49,7 @@ function* supply(
   ticket: Parameters<ResultLedger['stage']>[0]
 ) {
   const { frame, results } = candidate;
+  const refresh = refreshFor(ticket);
   const batch: SuppliedResult[] = [];
   let errors = 0,
     participants = 0,
@@ -60,7 +63,7 @@ function* supply(
       throw new GraphStopped(staged.code === 'too-many-results' ? 'formulas' : 'invalid-source');
     batch.length = 0;
   }
-  for (const [id, result] of candidate.entries()) {
+  for (const [id, result] of refresh ? results : candidate.entries()) {
     if (steps++ === CHUNK) {
       flush();
       yield;
@@ -76,6 +79,8 @@ function* supply(
     }
     if (result.kind === 'unsupported') {
       if (result.reason === 'circular-reference') participants++;
+      // The user can act on a work limit, so another unresolved formula never hides it.
+      if (result.reason === 'work-limit') unsupported = 'work-limit';
       unsupported ??=
         result.reason === 'input-not-calculated' ? 'input-not-calculated' : 'unsupported-formula';
     } else {
@@ -85,7 +90,12 @@ function* supply(
     batch.push({ ...ref, formula: cell.text, result });
   }
   flush();
-  return { errors, participants, reused, unsupported };
+  return {
+    errors: refresh?.errors ?? errors,
+    participants,
+    reused: refresh?.reused ?? reused,
+    unsupported,
+  };
 }
 
 // This is a bounded list of already released changes, never pending edits
@@ -95,7 +105,7 @@ const MAX_CHANGES = 256;
 const MAX_INPUTS = 4096;
 
 export class WriterCalculation {
-  readonly #engine = new ConnectedCalculation();
+  readonly #engine = new ConnectedCalculation(WRITER_FUNCTIONS);
   #changes: WriterChange[] = [];
   #cost = 0;
   #reset = false;
@@ -109,7 +119,6 @@ export class WriterCalculation {
     private readonly ledger: ResultLedger
   ) {
     this.#stop = writer.subscribe((change) => {
-      this.#last = undefined;
       const view = writer.view();
       if (view) this.ledger.observe(view);
       if (this.#reset) return;
@@ -168,9 +177,13 @@ export class WriterCalculation {
     if (
       request.scope.kind === 'workbook' &&
       policy.plan.evaluate === 'dirty' &&
+      !this.#engine.unfinished &&
       last &&
       last.result === this.ledger.published() &&
       last.result.snapshot === view.snapshot &&
+      Number(last.result.identity.revision) === view.revision &&
+      !this.#reset &&
+      this.#changes.length === 0 &&
       frame &&
       !frame.dirty.size &&
       frame.index.members('volatile', budget).next().done
@@ -215,6 +228,16 @@ export class WriterCalculation {
         return refuse(attempt.code === 'revision-changed' ? 'revision-mismatch' : attempt.code);
       candidate = attempt.candidate;
       if (!this.#live(view)) return refuse('revision-mismatch');
+      if (
+        request.scope.kind === 'workbook' &&
+        attempt.plan.evaluate === 'dirty' &&
+        last &&
+        last.result === this.ledger.published() &&
+        last.result.snapshot === frame?.snapshot &&
+        !this.#reset &&
+        this.#changes.length === 1
+      )
+        prepareRefresh(ticket, last.result, last.counts.errors, candidate, budget);
       this.#changes = [];
       this.#cost = 0;
       this.#reset = false;
@@ -286,7 +309,7 @@ export class WriterCalculation {
         visits: budget.visits,
         invalidated: frame === candidate.frame ? 0 : candidate.frame.invalidated.size,
         reused,
-        held: candidate.excluded.size,
+        held: candidate.excluded.size + candidate.expired.size,
       };
       return (this.#last = { ok: true, result, diagnostic, run, counts });
     } catch (error) {

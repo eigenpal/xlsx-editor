@@ -115,6 +115,27 @@ The server SHALL honor calculation mode, save policy, precision, iteration and a
 - **THEN** the server stops the run with `work-limit` before it resolves a cell format, and publishes no result
 - **AND** a later run checks that entry again
 
+#### Scenario: A request for some cells at a later date
+
+- **GIVEN** a workbook calculation gave 12 totals that use `TODAY`, with readers on two worksheets
+- **WHEN** the user requests only one of the totals after midnight
+- **THEN** that total has the value of the new date
+- **AND** the other 11 totals and their readers are stale until a later request calculates them
+- **AND** a saved copy keeps their last calculated values and records incomplete calculation
+- **AND** results that do not depend on the time stay current
+
+#### Scenario: A request that reads no clock at a later date
+
+- **WHEN** the user requests a cell that does not depend on the time, after midnight
+- **THEN** each earlier result that depends on `TODAY` is stale, and a formula over the work limit keeps its reason
+- **AND** the request does not change the order in which formulas over the limit have their turn
+
+#### Scenario: A request for some cells on the same date
+
+- **WHEN** the user requests one cell at a later time of the same date
+- **THEN** a result that depends only on `TODAY` stays current when the request did not calculate its inputs
+- **AND** a result that depends on `NOW` is stale unless the request calculated it
+
 ### Requirement: Formula entry and calculation coverage
 
 The editor SHALL distinguish preservation, input syntax and calculation support. The writer SHALL recheck submitted formula text. A recognized name alone SHALL NOT authorize execution.
@@ -132,12 +153,23 @@ The editor SHALL distinguish preservation, input syntax and calculation support.
 
 ### Requirement: Function and array behavior
 
-The server SHALL account for each entry in the function inventory and preserve unsupported expressions. It SHALL distinguish cell errors from unsupported results and enforce resource limits before materializing outputs.
+The server SHALL account for each entry in the function inventory and preserve unsupported expressions. It SHALL distinguish cell errors from unsupported results and enforce resource limits before materializing outputs. A conditional function, `HLOOKUP` or `LOOKUP` SHALL give an unsupported result when two numbers differ as doubles, are equal at 15 significant digits, and the difference can change the result.
 
 #### Scenario: Inert functions
 
 - **WHEN** evaluation encounters an external request or a call to embedded code
 - **THEN** the server preserves the expression, reports the restriction and performs no external action
+
+#### Scenario: A condition over a calculated decimal
+
+- **WHEN** `A1` holds `=0.1+0.2`, `A2` holds 0.3 and a formula calls `SUMIF(A1:A2,0.3,B1:B2)`
+- **THEN** the server reports an unsupported result and keeps the stored value of that formula
+- **AND** the formula calculates after `A1` changes to `=ROUND(0.1+0.2,2)`
+
+#### Scenario: A calculated decimal that cannot change the result
+
+- **WHEN** `C1` holds `=4.35*100`, `C2` holds 435 and a formula calls `COUNTIF(C1:C2,"<=435")`
+- **THEN** the server returns 2
 
 #### Scenario: Blocked spill
 
@@ -150,6 +182,100 @@ The server SHALL account for each entry in the function inventory and preserve u
 - **WHEN** iteration is disabled or fails to converge within limits
 - **THEN** the server identifies the cycle and blocked readers without publishing an unverified value
 - **AND** unrelated components remain eligible for calculation
+
+### Requirement: Separate reason for a work limit
+
+The server SHALL give a formula that needs more work than its calculation allows an unsupported result with the reason `work-limit`. It SHALL NOT use that reason for an argument that a function cannot use. It SHALL keep the results of the other formulas unless the small formulas reach the limit in the first pass or the dependency graph reaches a limit of its own. The client SHALL refuse a calculation reason outside the fixed list.
+
+#### Scenario: One formula is over the limit
+
+- **WHEN** a workbook holds a `SUMIF` that needs more than 200,000 steps, a `SUMIF` with the condition `"="`, and `=SUM(D1:D3)`
+- **THEN** the first formula has the reason `work-limit`, the second has `function-not-calculated`, and the third has its result
+- **AND** the client receives the state `current` with the reason `limits`
+- **AND** a saved copy keeps the stored value of both unresolved formulas and records incomplete calculation
+
+#### Scenario: Totals that need a second pass
+
+- **WHEN** 12 totals `=SUM(OFFSET(Orders!C1,0,0,n,1))` come before their formula inputs, and a `SUMIF` reads 65,000 rows
+- **THEN** the first calculation gives each total and refuses only the `SUMIF`
+- **AND** the same applies after an edit, and after a saved copy is opened and calculated
+
+#### Scenario: Shared lookup keys
+
+- **WHEN** 400 `LOOKUP` formulas search the same 500 sorted keys
+- **THEN** each one has its result after the first calculation
+- **AND** an edit of any key calculates each formula again
+
+#### Scenario: Shared reads
+
+- **WHEN** 400 `SUMIF` formulas use ranges with the same columns and first row, and different last rows
+- **THEN** each formula has the same result as a formula that is calculated alone
+- **AND** the shared rows are read once in a pass
+
+#### Scenario: The whole calculation stops
+
+- **WHEN** the small formulas reach the limit in the first pass of a calculation
+- **THEN** the server publishes no result of that calculation
+- **AND** the client receives the state `failed` with the reason `limits`
+
+#### Scenario: A client connects again
+
+- **WHEN** a client opens its session again at a revision whose calculation left formulas over the limit
+- **THEN** the reply gives the state `current` with the reason `limits`
+- **AND** an accepted edit removes that reason
+
+### Requirement: Another try for a formula over the work limit
+
+An explicit calculation SHALL try each formula with the reason `work-limit` again, with its readers and the same limit. The server SHALL NOT start another calculation by itself.
+
+#### Scenario: Another explicit calculation
+
+- **WHEN** a calculation gave 385 of 400 lookups, and the user calculates again without an edit or after an unrelated edit
+- **THEN** the server calculates the other 15 and their readers, and does not repeat the 385
+- **AND** the workbook has no reason `limits`
+
+#### Scenario: A formula that never fits
+
+- **WHEN** a workbook holds `=SUM(B1:B120000)/SUM(C1:C120000)` and one `SUMIF` over 45,000 rows, and the user calculates twice
+- **THEN** the `SUMIF` has its result, and the ratio has the reason `work-limit`
+- **AND** an edit of a cell that both read does not change this in the next calculation
+
+#### Scenario: Formulas that fit only one at a time
+
+- **WHEN** a workbook holds four `SUMIF` formulas over 48,000 rows with different first rows
+- **THEN** each explicit calculation after the first gives at least one more result, until all four are current
+
+#### Scenario: A total that changes without an edit
+
+- **WHEN** a workbook holds a `SUMIFS` that `TODAY` starts again in each calculation and an unrelated `COUNTIFS`, and each one needs more than half of the steps
+- **THEN** both are current after three calculations
+- **AND** an edit of an input of the `COUNTIFS`, or an undo, and three more calculations give both again
+
+#### Scenario: Totals that change without an edit and do not fit together
+
+- **WHEN** a workbook holds two such `SUMIFS` formulas and two unrelated `COUNTIFS` formulas
+- **THEN** both `COUNTIFS` formulas and one `SUMIFS` are current after five calculations
+- **AND** the other `SUMIFS` has the reason `work-limit`
+
+#### Scenario: Many formulas that never fit beside a total that changes without an edit
+
+- **WHEN** a workbook holds a small `SUMIFS` that `TODAY` starts again in each calculation, and several formulas that are over the limit in each calculation
+- **THEN** after its first result, the `SUMIFS` is missing in two calculations in a row only when the first one gave another formula its result
+- **AND** it is current in each calculation after every other formula had its turn, until an edit changes one of them
+- **AND** a formula that fits only without the `SUMIFS` still gets its result
+- **AND** a cancelled calculation or a saved copy does not change the order of the turns
+
+#### Scenario: A circular reference that changes without an edit
+
+- **WHEN** a circular reference through `INDIRECT` holds a `SUMIF`, with an unrelated `COUNTIFS`, and each one needs more than half of the steps
+- **THEN** each calculation reports the circular reference
+- **AND** the `COUNTIFS` is current after three calculations
+
+#### Scenario: A finished total with an input that never fits
+
+- **WHEN** a formula finished its own total, and another input of it is over the limit in each calculation
+- **THEN** a later calculation does not repeat that total while the input has no result
+- **AND** an unrelated formula that fits in one calculation gets its result, also after an edit or an undo
 
 ### Requirement: Consistent client feedback
 

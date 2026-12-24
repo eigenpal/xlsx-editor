@@ -5245,7 +5245,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/xlsx-editor.ts#Editor.loadBytes:editor.subscribe:1"
       },
-      "fingerprint": "51deefb63636d7492d62784934987ff2ca176ea4a4c63b9c0c114f7b7b16eebe",
+      "fingerprint": "2d23dd074f9dc347344e32ad72c51fe998dfaab0b26c2c0d910a7299e21e0793",
       "check": "files.load.store.active",
       "adapter": "core",
       "state": "active",
@@ -5258,7 +5258,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/xlsx-editor.ts#Editor.loadBytes:editor.subscribe:1"
       },
-      "fingerprint": "51deefb63636d7492d62784934987ff2ca176ea4a4c63b9c0c114f7b7b16eebe",
+      "fingerprint": "2d23dd074f9dc347344e32ad72c51fe998dfaab0b26c2c0d910a7299e21e0793",
       "check": "files.load.store.inactive",
       "adapter": "core",
       "state": "inactive",
@@ -5271,7 +5271,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/xlsx-editor.ts#Editor.loadBytes:editor.subscribe:1"
       },
-      "fingerprint": "51deefb63636d7492d62784934987ff2ca176ea4a4c63b9c0c114f7b7b16eebe",
+      "fingerprint": "2d23dd074f9dc347344e32ad72c51fe998dfaab0b26c2c0d910a7299e21e0793",
       "check": "files.load.store.reopened",
       "adapter": "core",
       "state": "reopened",
@@ -5284,7 +5284,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/xlsx-editor.ts#Editor.loadBytes:editor.subscribe:1"
       },
-      "fingerprint": "51deefb63636d7492d62784934987ff2ca176ea4a4c63b9c0c114f7b7b16eebe",
+      "fingerprint": "2d23dd074f9dc347344e32ad72c51fe998dfaab0b26c2c0d910a7299e21e0793",
       "check": "files.load.store.disposed",
       "adapter": "core",
       "state": "disposed",
@@ -7936,7 +7936,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/xlsx-editor.ts#Editor.loadBytes:editor.subscribe:1"
       },
-      "fingerprint": "51deefb63636d7492d62784934987ff2ca176ea4a4c63b9c0c114f7b7b16eebe",
+      "fingerprint": "2d23dd074f9dc347344e32ad72c51fe998dfaab0b26c2c0d910a7299e21e0793",
       "check": "reports.editor.subscribe-active",
       "adapter": "core",
       "state": "active",
@@ -7949,7 +7949,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/xlsx-editor.ts#Editor.loadBytes:editor.subscribe:1"
       },
-      "fingerprint": "51deefb63636d7492d62784934987ff2ca176ea4a4c63b9c0c114f7b7b16eebe",
+      "fingerprint": "2d23dd074f9dc347344e32ad72c51fe998dfaab0b26c2c0d910a7299e21e0793",
       "check": "reports.editor.wrapped-active",
       "adapter": "core",
       "state": "active",
@@ -7962,7 +7962,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/xlsx-editor.ts#Editor.loadBytes:editor.subscribe:1"
       },
-      "fingerprint": "51deefb63636d7492d62784934987ff2ca176ea4a4c63b9c0c114f7b7b16eebe",
+      "fingerprint": "2d23dd074f9dc347344e32ad72c51fe998dfaab0b26c2c0d910a7299e21e0793",
       "check": "reports.editor.subscribe-inactive",
       "adapter": "core",
       "state": "inactive",
@@ -7975,7 +7975,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/xlsx-editor.ts#Editor.loadBytes:editor.subscribe:1"
       },
-      "fingerprint": "51deefb63636d7492d62784934987ff2ca176ea4a4c63b9c0c114f7b7b16eebe",
+      "fingerprint": "2d23dd074f9dc347344e32ad72c51fe998dfaab0b26c2c0d910a7299e21e0793",
       "check": "reports.editor.subscribe-reopened",
       "adapter": "core",
       "state": "reopened",
@@ -7988,7 +7988,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/xlsx-editor.ts#Editor.loadBytes:editor.subscribe:1"
       },
-      "fingerprint": "51deefb63636d7492d62784934987ff2ca176ea4a4c63b9c0c114f7b7b16eebe",
+      "fingerprint": "2d23dd074f9dc347344e32ad72c51fe998dfaab0b26c2c0d910a7299e21e0793",
       "check": "reports.editor.subscribe-disposed",
       "adapter": "core",
       "state": "disposed",
@@ -26799,7 +26799,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:close>Editor.close"
       },
-      "fingerprint": "3eb74a9a86f2b930175f28fa5353ae68ce954d89ab5494da353efc3e2674fb20",
+      "fingerprint": "d7b351b60a6f00c6655ebb882a3e175dc68fb4080a8033887510c1b9b142df92",
       "check": "connection-lifecycle.react.editor.release.active",
       "adapter": "react",
       "state": "active",
@@ -26890,7 +26890,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:close>Editor.close"
       },
-      "fingerprint": "3eb74a9a86f2b930175f28fa5353ae68ce954d89ab5494da353efc3e2674fb20",
+      "fingerprint": "d7b351b60a6f00c6655ebb882a3e175dc68fb4080a8033887510c1b9b142df92",
       "check": "connection-lifecycle.react.editor.release.disposed",
       "adapter": "react",
       "state": "disposed",
@@ -26968,7 +26968,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:close>Editor.close"
       },
-      "fingerprint": "3eb74a9a86f2b930175f28fa5353ae68ce954d89ab5494da353efc3e2674fb20",
+      "fingerprint": "d7b351b60a6f00c6655ebb882a3e175dc68fb4080a8033887510c1b9b142df92",
       "check": "connection-lifecycle.vue.editor.release.active",
       "adapter": "vue",
       "state": "active",
@@ -27059,7 +27059,7 @@
         "kind": "route",
         "id": "lifecycle:core/Editor:close>Editor.close"
       },
-      "fingerprint": "3eb74a9a86f2b930175f28fa5353ae68ce954d89ab5494da353efc3e2674fb20",
+      "fingerprint": "d7b351b60a6f00c6655ebb882a3e175dc68fb4080a8033887510c1b9b142df92",
       "check": "connection-lifecycle.vue.editor.release.disposed",
       "adapter": "vue",
       "state": "disposed",

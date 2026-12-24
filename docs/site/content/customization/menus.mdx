@@ -6,6 +6,11 @@ category: 'Customization'
 
 The menu bar shows File, Edit, View, Insert, Format, and Data above the toolbar. Each packaged row is a chrome slot, so it takes its label, icon, enabled state, and command from the same source as the toolbar control for that command. A row for a command that the editor does not run is not in the menus.
 
+## Open a workbook
+
+If the grid has focus when you choose **File > Open**, you can type in the new workbook immediately.
+If you select another field while the file opens, that field keeps focus.
+
 ## Show or hide the menu bar
 
 The packaged `XlsxEditor` shows the menu bar by default. Set `menu` to `false` to remove it, or pass an object of menu bar props. Those props win over `onSave`, `onSaveStart`, and `opening`, which the editor passes to the menu bar.

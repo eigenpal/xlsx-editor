@@ -43,7 +43,7 @@ import { goTo } from './go-to.ts';
 import { saveInSlices, saveNow } from './editor-save.ts';
 import { LivePreviews, type SheetPreviewOptions } from './sheet-preview.ts';
 import { openedStore, readError, readWorkbookForLoad, registerPickedLoad } from './load-steps.ts';
-import type { LoadRequest, LoadSource } from './load-steps.ts';
+import { FileOpening, type LoadRequest, type LoadSource } from './load-steps.ts';
 import { readHeadings, sheetOpening } from './sheet-opening.ts';
 import { CellEditing, registerEditing, type EditTarget } from './cell-editing.ts';
 import { LiveAnnouncer } from './live-announcer.ts';
@@ -119,7 +119,7 @@ export class Editor implements XlsxEditorInstance {
     },
   });
   private loadToken = 0;
-  private settled: Partial<EditorSnapshot> | null = null; // The state before the running load.
+  private readonly opening = new FileOpening();
   private resize: ResizeObserver | null = null;
   private offPictures: (() => void) | null = null;
   private readonly pointer: GridPointer;
@@ -191,7 +191,7 @@ export class Editor implements XlsxEditorInstance {
       conditionalCut: this.conditionalCut,
     });
     registerEditing(this, this.edits);
-    registerPickedLoad(this, (bytes, request) => this.loadBytes(bytes, request ?? { store: null }));
+    registerPickedLoad(this, (bytes, request) => this.loadBytes(bytes, request));
     this.pointer = new GridPointer({
       painted: () => paintedGrid(this.els, this.box, this.layout, this.view(), this.part()),
       scene: () => [this.view(), this.view()?.zoom, this.measurer, this.numberLocale],
@@ -289,13 +289,11 @@ export class Editor implements XlsxEditorInstance {
     return this.loadBytes(source, null);
   }
 
-  /** With `keep` (`openPickedWorkbook`), a failed file keeps the workbook and its open edit. */
-  private async loadBytes(source: LoadSource, keep: LoadRequest | null) {
+  private async loadBytes(source: LoadSource, request?: LoadRequest | null) {
     if (this.destroyed) return Promise.resolve().then(() => this.state); // After the release.
     const token = (this.loadToken += 1);
-    const { status, failure } = this.state;
-    if (status !== 'loading') this.settled = { status, failure };
-    const kept = keep && this.opened ? this.settled : null;
+    const { keep, previous } = this.opening.begin(request, this.state, this.els?.scroller);
+    const kept = keep && this.opened ? previous : null;
     // A new workbook drops the open edit at once, and the old announcement goes.
     this.live.clear();
     if (!kept) this.edits.drop();
@@ -899,6 +897,7 @@ export class Editor implements XlsxEditorInstance {
     this.edits.place(entry.partName, map, box);
     this.pointer.keepPaint();
     this.edits.route?.viewport?.(entry.name, layout.panes);
+    if (this.opening.needsFocus(els.scroller, this.state)) this.focus();
   }
 
   /** Scroll so a cell shows. With no cell, a reveal that waits for the next render goes. */

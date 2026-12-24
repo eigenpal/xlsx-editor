@@ -118,6 +118,39 @@ export interface LoadRequest {
   store: WorkbookDocumentStore | null;
 }
 
+/** State that a failed pick keeps, and keyboard focus during File > Open.
+ * The packaged picker omits the request. A file session supplies its own
+ * request, and a direct load passes null. Both hosts manage their own focus. */
+export class FileOpening {
+  #settled: Partial<EditorSnapshot> | null = null;
+  // One pick belongs to one surface. Do not retain a detached grid or
+  // transfer focus to a replacement surface that never received the key.
+  #restore: WeakSet<HTMLElement> | null = null;
+
+  begin(request: LoadRequest | null | undefined, state: EditorSnapshot, grid?: HTMLElement) {
+    const { status, failure } = state;
+    if (status !== 'loading') this.#settled = { status, failure };
+    this.#restore =
+      request === undefined && grid && grid.contains(grid.ownerDocument.activeElement)
+        ? new WeakSet([grid])
+        : null;
+    const keep = request === undefined ? { store: null } : request;
+    return { keep, previous: this.#settled };
+  }
+
+  // A paint while the file loads can hide the grid and move focus to the
+  // document body. The worksheet selection (x:selection, CT_Selection,
+  // ECMA-376 Part 1, 18.3.1.78) is already in place. Only restore the
+  // keyboard if no field or other editor has taken it in the meantime.
+  needsFocus(grid: HTMLElement, state: EditorSnapshot) {
+    if (!this.#restore || state.status !== 'ready') return false;
+    const original = this.#restore.has(grid);
+    this.#restore = null;
+    const doc = grid.ownerDocument;
+    return original && doc.activeElement === doc.body;
+  }
+}
+
 /** What a load reads: bytes, or the read of a picked file. @internal */
 export type LoadSource = Uint8Array | ArrayBuffer | Promise<Uint8Array>;
 

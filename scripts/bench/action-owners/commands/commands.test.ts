@@ -389,6 +389,10 @@ describe.skipIf(!BROWSER)('the browser checks', () => {
       for (const r of runs) expect(outcomeOf(r.spec, r.seen)).toBe(r.spec.expected);
     }
     expect(both.runs).toEqual([...vue.runs, ...react.runs, ...vue.runs]);
+    const opened = both.runs.filter((r) =>
+      r.spec.check.endsWith('.file.open.menubar.opens-picked')
+    );
+    expect(opened.map((r) => r.seen?.focusInGrid)).toEqual([true, true, true]);
   }, 300_000);
 
   test('a stub of either read fails the check of that read', async () => {

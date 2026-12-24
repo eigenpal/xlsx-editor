@@ -34,8 +34,7 @@ afterEach(() => {
   viewers = [];
 });
 
-async function open(bytes?: Uint8Array) {
-  const win = new Window();
+async function open(bytes?: Uint8Array, win = new Window()) {
   const doc = win.document as unknown as Document;
   const host = doc.createElement('div');
   doc.body.appendChild(host);
@@ -50,6 +49,39 @@ async function open(bytes?: Uint8Array) {
 }
 
 describe('packaged File > Open', () => {
+  // A browser moves focus to the document body if the grid is hidden
+  // while the file is loading. Reproduce that blur before the new paint.
+  for (const next of ['grid', 'other editor', 'host load', 'unfocused', 'new surface'] as const) {
+    test('the first key after picking a file belongs to the right target: ' + next, async () => {
+      const win = new Window();
+      const viewer = await open(undefined, win);
+      const other = await open(undefined, win);
+      const doc = win.document as unknown as Document;
+      const [grid, second] = doc.querySelectorAll<HTMLElement>('.xlsx-scroller');
+      if (next !== 'unfocused') viewer.focus();
+      const bytes = buildXlsx({ sheets: [{ name: 'Count', rows: row(1, [c('A1', 5)]) }] });
+      const picked = openPickedWorkbook(viewer, new Blob([bytes.slice().buffer]));
+      expect(viewer.snapshot().status).toBe('loading');
+      grid!.blur();
+      flushEditor(viewer);
+      if (next === 'other editor') other.focus();
+      if (next === 'host load') await viewer.load(bytes);
+      if (next === 'new surface') {
+        viewer.detach();
+        viewer.attach(doc.body.appendChild(doc.createElement('div')));
+      }
+      await picked;
+      flushEditor(viewer);
+      expect(viewer.snapshot().activeCell?.content).toBe('5');
+      const target = next === 'grid' ? grid : next === 'other editor' ? second : doc.body;
+      expect(doc.activeElement === target).toBe(true);
+      // Repainting does not take focus back from an intentional blur.
+      grid!.blur();
+      flushEditor(viewer);
+      expect(doc.activeElement === grid).toBe(false);
+    });
+  }
+
   test('a failed pick on a dirty workbook fires no change, and keeps its revision', async () => {
     const viewer = await open();
     expect(viewer.beginEdit('dirty').ok).toBe(true);

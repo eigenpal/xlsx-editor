@@ -4,4 +4,4 @@
 '@xlsx-editor.dev/vue': patch
 ---
 
-After a toolbar press or a second press on a menu button, typing resumes in the active cell or at the caret if the edit stays open.
+After a toolbar press, a second press on a menu button or a file pick, typing resumes in the active cell or at the caret if the edit stays open.

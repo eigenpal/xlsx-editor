@@ -29,6 +29,14 @@ A number locale change takes effect when the header next updates. The client sti
 
 A session accepts cell values, formulas, clears, undo and redo. If you resize, insert or delete a row or column from its heading, the editor refuses the command and shows the reason. The workbook does not change.
 
+If the server refuses an edit for its size, the page shows the edit as refused and keeps its input. The session stays online. Enter fewer cells at a time or a shorter text, or dismiss the local copy. If a short entry in one cell or a clear does not fit, the session is full. A refusal makes the total stale. Select **Calculate** again before **Save copy**. The copy holds only the confirmed edits.
+
+This example starts each new session with the original workbook. It has no file picker. To continue with the saved copy, open it in an editor that accepts files.
+
+If the server does not answer, the page shows the edit as unconfirmed. Select **Retry** to check it. You can also select **End session** while the page waits.
+
+The page shows one edit at a time. When another edit is refused or the connection stops, the edit in view stays and the count changes. Select **Next** to see the other edits. When the edit in view leaves the list, the page shows the edit after it, or the last one. **Dismiss** removes only the edit in view. The question names its action and its cells. Select **Cancel** to keep every edit. **Previous** and **Next** keep the keyboard focus at each end of the list. If the page stops the editor for a moment, the focus returns to it, unless you moved the focus first.
+
 The editor does not evaluate formulas when it opens a workbook. A supported formula can depend on an unresolved formula. In that case the example hides the total and warns before an incomplete save. Save the incomplete copy separately. The original workbook can still contain an older stored value.
 
 For the transport and display checks without a live worker, run `bun test ./scripts/server-connected`.

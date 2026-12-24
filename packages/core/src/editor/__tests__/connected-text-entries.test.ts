@@ -5,6 +5,8 @@
 
 import { afterEach, describe, expect, test } from 'bun:test';
 import { GEN, ManualScheduler, opened, receipt } from '../connection/__tests__/harness.ts';
+import { statusSlice, statusView } from '../chrome-status.ts';
+import { englishText } from '../english.ts';
 import { openPickedWorkbook } from '../file-open.ts';
 import { connectEditor, type ClientMessage, type XlsxEditorInstance } from '../index.ts';
 import { mountConnected } from './connected-mount.ts';
@@ -56,7 +58,18 @@ describe('the notice in a connected editor', () => {
     };
     const type = (cell: string, text: string) =>
       expect(viewer.enterValue(text, at(cell))).toEqual({ ok: true });
-    return { viewer, land, refuse, ref, named, type, waits };
+    /** The notices that show, as `[id, short]`, in their order. */
+    const strip = () => {
+      const view = statusView(statusSlice(viewer.snapshot()), false, englishText);
+      if (view.kind !== 'strip') throw new Error('no strip');
+      return view.notices.filter((n) => n.on).map((n) => [n.id, n.short]);
+    };
+    /** The first refused cell and the number of refused cells. */
+    const refused = () => {
+      const o = viewer.snapshot().editOutcomes?.refused;
+      return o ? `${o.first?.ref} ${o.cells}` : null;
+    };
+    return { viewer, land, refuse, ref, named, type, waits, strip, refused };
   }
 
   test('comes with the receipt, and never when the entry is refused', async () => {
@@ -236,5 +249,44 @@ describe('the notice in a connected editor', () => {
     viewer.redo();
     land();
     expect(ref()).toBeNull();
+  });
+
+  test('a refused date and a refused text come before the notice of a confirmed text', async () => {
+    const { land, refuse, named, refused, strip, type, waits } = await connect();
+    type('B3', '1,2');
+    land();
+    expect(strip()).toEqual([['textEntry', false]]);
+    // One edit is a date, and the other is text that looks like a number. Both wait.
+    type('A3', '2026-12-23');
+    type('D3', '0,4');
+    expect([named(), refused()]).toEqual(['B3 +0', null]);
+    expect(strip()).toEqual([
+      ['connection', true],
+      ['textEntry', false],
+    ]);
+    refuse();
+    expect([named(), refused()]).toEqual(['B3 +0', 'A3 1']);
+    expect(strip()).toEqual([
+      ['refused', false],
+      ['connection', true],
+      ['textEntry', true],
+    ]);
+    refuse();
+    expect([waits(), named(), refused()]).toEqual([0, 'B3 +0', 'A3 2']);
+    expect(strip()).toEqual([
+      ['refused', false],
+      ['textEntry', true],
+    ]);
+    // Each confirmed value ends its own part: the text of D3 then has the other notice.
+    type('D3', '0,4');
+    land();
+    expect([named(), refused()]).toEqual(['D3 +1', 'A3 1']);
+    type('A3', '2026-12-23');
+    land();
+    expect(refused()).toBeNull();
+    expect(strip()).toEqual([['textEntry', false]]);
+    // The confirmed text again sends nothing and brings no refusal back.
+    type('D3', '0,4');
+    expect([waits(), refused()]).toEqual([0, null]);
   });
 });

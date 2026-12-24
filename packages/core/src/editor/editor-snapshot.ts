@@ -80,6 +80,7 @@ export function editorSnapshot(
     ...conditionalCut.apply(sheet, o?.store, o?.index.sheets[active]?.partName),
     ...calculation,
     connectionNotice,
+    editOutcomes: edits.route?.outcomes?.(),
     // A disconnected editor must not inherit the previous route's status through ...state.
     resultsWithheld: edits.route
       ? edits.route.waiting() || !edits.route.useStoredValues()

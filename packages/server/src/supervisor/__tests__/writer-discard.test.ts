@@ -115,7 +115,7 @@ describe('a planned discard after a verified prepare is not a worker loss', () =
       for (let i = 0; i < 3; i++) {
         // The journal payload cap of these limits is 936 bytes: this record is larger.
         const out = await host.write(edit(2, 2, 'x'.repeat(800)), generation);
-        expect(out).toEqual({ ok: false, reason: 'write-capacity' });
+        expect(out).toEqual({ ok: false, reason: 'write-capacity', revision: 2 });
         await expectRecovered(host, generation);
       }
       expect(tally(host)).toMatchObject({ discards: 3, losses: 0, retiredDiscard: 3 });

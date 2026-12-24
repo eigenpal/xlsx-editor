@@ -5,6 +5,7 @@
 
 import { displayName, groupDigits, refusalText, type EditorTranslate } from './cell-input.ts';
 import type { ChromeSlotId } from './chrome-controls.ts';
+import { outcomeText } from './connected-outcomes.ts';
 import type { EditorFailure, EditorSnapshot, PartPastLimit } from './editor-model.ts';
 import {
   disabledReasonText,
@@ -41,6 +42,9 @@ export const statusSlice = (s: EditorSnapshot) => ({
   stale: s.stale,
   resultsWithheld: s.resultsWithheld,
   connectionNotice: s.connectionNotice,
+  // One object for each outcome, so it changes only with its text.
+  refusedEdits: s.editOutcomes?.refused ?? null,
+  unknownEdits: s.editOutcomes?.unknown ?? null,
   // One object for each paste, so it changes only with the notice.
   pasteBelowTable: s.pasteBelowTable,
   // One object until the next change or entry.
@@ -382,6 +386,8 @@ export function slotWords(
 export interface StatusNotice {
   readonly tone?: 'info' | 'success' | 'error';
   readonly id:
+    | 'refused'
+    | 'unknown'
     | 'connection'
     | 'pasteBelowTable'
     | 'formulaReplaced'
@@ -485,7 +491,8 @@ const staleText = (withheld: boolean | undefined) =>
  * to view mode waits for the open cell edit. While a workbook is ready, the strip shows every
  * notice, empty when it is off, so a screen reader announces each one when its text arrives.
  * When more than one message shows, a notice shows its short text, except a connection notice
- * that tells how to recover (`RECOVERY_NOTICES`). Without a grid, a refusal shows under the
+ * that tells how to recover (`RECOVERY_NOTICES`). The edits without a confirmed value come first,
+ * and their short text still names the cell. Without a grid, a refusal shows under the
  * message: a refused save, or an open edit that a load or `close()` dropped.
  * @internal
  */
@@ -543,11 +550,16 @@ export function statusView(
         : null;
     const connection = snap.connectionNotice;
     const recovery = RECOVERY_NOTICES.has(connection);
+    // A session that must reconnect, or lost access, takes no edit: its notice says what to do.
+    const next = connection !== 'retry' && connection !== 'unauthorized';
+    const refused = snap.refusedEdits && outcomeText('refused', snap.refusedEdits, next, t);
+    const unknown = snap.unknownEdits && outcomeText('unknown', snap.unknownEdits, next, t);
     // A connection warning cannot replace a warning about stored values still on screen.
     const stale = snap.stale && (!connection || !snap.resultsWithheld);
     const staleNotice = staleText(snap.resultsWithheld);
     const shown = [
-      refusal !== null,
+      // The input of an edit without a confirmed value is in no cell, so it comes first.
+      refusal !== null || !!refused || !!unknown,
       // The results of the last command come before the states of the sheet. The paste and the
       // replaced formula are first: their notices end at the next change, and the notice of the
       // text then shows in full.
@@ -641,15 +653,32 @@ export function statusView(
     ];
     if (snap.resultsWithheld !== undefined) {
       // Keep the live region mounted between messages in a connected editor.
-      notices.unshift({
-        id: 'connection',
-        on: !!connection,
-        short: before(4) && !recovery,
-        pinned: warns(connection),
-        text: connection ? t(`status.connection.${connection}.text`) : '',
-        brief: connection ? t(`status.connection.${connection}.short`) : '',
-        tone: connection && noticeTone(connection),
-      });
+      notices.unshift(
+        {
+          id: 'refused',
+          on: !!refused,
+          short: refusal !== null || recovery,
+          text: refused?.text ?? '',
+          brief: refused?.brief ?? '',
+          tone: 'error',
+        },
+        {
+          id: 'unknown',
+          on: !!unknown,
+          short: refusal !== null || !!refused || recovery,
+          text: unknown?.text ?? '',
+          brief: unknown?.brief ?? '',
+        },
+        {
+          id: 'connection',
+          on: !!connection,
+          short: before(4) && !recovery,
+          pinned: warns(connection),
+          text: connection ? t(`status.connection.${connection}.text`) : '',
+          brief: connection ? t(`status.connection.${connection}.short`) : '',
+          tone: connection && noticeTone(connection),
+        }
+      );
     }
     return { kind: 'strip', refusal, notices };
   }

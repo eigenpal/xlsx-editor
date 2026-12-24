@@ -7,7 +7,8 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * Save a single pinned edit revision (server design, section 5). Only the worker
  * can inspect x:calcPr (CT_CalcPr, ECMA-376 Part 1, 18.2.2) or x:sheetCalcPr
  * (CT_SheetCalcPr, 18.3.1.79). The supervisor checks the writer lease and the
- * completed file before the host can read any bytes.
+ * completed file before the host can read any bytes. A journal without room for
+ * another command still gives its last durable revision, under the same checks.
  */
 import type { AdmissionController } from '../admission/controller';
 import type { SaveLease } from '../residency/manager-types';
@@ -223,11 +224,10 @@ export class SaveCoordinator {
     });
     if (!live()) return aborted;
     if (!storage || storage.replayInfo().generation !== input.generation) return lost;
-    if (storage.replayOnly) return { ok: false, reason: 'save-capacity' };
     const current = () => {
-      if (!live() || resident.summary !== summary || !storage.writable()) return false;
-      const state = storage.journal.state;
-      return !state.closed && state.writerToken === resident.launch && state.revision === revision;
+      if (!live() || resident.summary !== summary) return false;
+      // A save writes only to its own slot. A full journal can still give its last revision.
+      return storage.readableBy(resident.launch) && storage.journal.state.revision === revision;
     };
     if (!current()) return lost;
     const grant = await this.#acquire(input, limits.admission.queueExpiryMs);

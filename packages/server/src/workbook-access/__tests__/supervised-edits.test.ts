@@ -412,7 +412,7 @@ describe('attachWorkbookEdits', () => {
     const handle = await s.opened();
     const cases: [WriteResult, string][] = [
       [{ ok: false, reason: 'uncertain' }, 'uncertain'],
-      [{ ok: false, reason: 'write-capacity' }, 'write-capacity'],
+      [{ ok: false, reason: 'write-capacity', revision: 1 }, 'write-capacity'],
       [{ ok: false, reason: 'write-failed' }, 'backend-failed'],
       [{ ok: false, reason: 'cpu-limit' }, 'cpu-limit'],
       [{ ok: false, reason: 'memory-limit' }, 'memory-limit'],

@@ -17,6 +17,7 @@ import { openWriter } from '../../workbook-writer/writer';
 import type { SaveRequest, SaveResult } from '../save-types';
 import {
   WRITER_KEY,
+  WRITER_LIMITS,
   type WriterHost,
   type WriterKey,
   writerHost,
@@ -372,3 +373,132 @@ for (const stop of ['normal', 'return', 'release', 'timeout'] as const) {
     await closed(host);
   });
 }
+
+/**
+ * A session with one durable edit (A1 = 17) and no room for a command. The restart after a
+ * refusal makes its journal replay-only: it accepts no write and gets no fence of the new launch.
+ */
+async function full(bytes = writerBook()) {
+  const host = writerHost({
+    limits: {
+      ...WRITER_LIMITS,
+      residency: { ...WRITER_LIMITS.residency, activeStorageBytes: 10_240, idleStorageBytes: 3850 },
+    },
+  });
+  const w = await open(host, bytes);
+  expect((await w.write(17)).ok).toBe(true);
+  const refuse = async () => {
+    expect(await w.write(99, 2, 2)).toEqual({ ok: false, reason: 'write-capacity', revision: 2 });
+    await host.advance(100);
+    expect(await host.open()).toMatchObject({ ok: true, value: { workbook: { revision: 2 } } });
+  };
+  // A refusal ends the worker, and the restart needs room for its fence and one more command.
+  await refuse();
+  return { host, w, refuse };
+}
+
+test('a full journal gives the same confirmed copy after each refusal and writes nothing', async () => {
+  const { host, w, refuse } = await full();
+  const stored = () => host.supervisor.counters().residency;
+  const first = await download(await w.save({ revision: 2 }));
+  expect(xml(first)).toContain('<v>17</v>');
+  expect(xml(first)).not.toContain('99');
+  for (let i = 0; i < 6; i++) {
+    await refuse();
+    expect(await download(await w.save({ revision: 2 }))).toEqual(first);
+  }
+  expect(stored().savesReleased).toBe(stored().savesGranted);
+  // The receipt of the durable edit still answers, and the copy opens as a workbook.
+  expect(await w.write(17)).toMatchObject({ ok: true, answer: { kind: 'duplicate' } });
+  expect(cellsOf((await host.view(2)).page)).toEqual({ A1: 17, B2: 2 });
+  await closed(host);
+  const again = writerHost();
+  await open(again, first);
+  expect(cellsOf((await again.view(1)).page)).toEqual({ A1: 17, B2: 2 });
+  await closed(again);
+});
+
+test('a full journal keeps every check of a save', async () => {
+  const { host, w } = await full();
+  const denied = () => false;
+  expect(await w.save({ revision: 1 })).toEqual({ ok: false, reason: 'stale-revision' });
+  expect(await w.save({ revision: 3 })).toEqual({ ok: false, reason: 'stale-revision' });
+  for (const wrong of [{ generation: 'f'.repeat(32) }, { tenant: 8 }, { workbook: 71 }])
+    expect(await w.save({ revision: 2, ...wrong })).toEqual({ ok: false, reason: 'key-mismatch' });
+  expect(await w.save({ revision: 2, maxOutputBytes: 4097 })).toEqual({
+    ok: false,
+    reason: 'too-large',
+  });
+  expect(host.supervisor.counters().residency.savesGranted).toBe(0);
+  expect(await w.save({ revision: 2, checkExecution: denied })).toEqual({
+    ok: false,
+    reason: 'execution-denied',
+  });
+  expect(await w.save({ revision: 2, checkPublication: denied })).toEqual({
+    ok: false,
+    reason: 'aborted',
+  });
+  await expect(download(await w.save({ revision: 2, checkDelivery: denied }))).rejects.toThrow(
+    'revoked'
+  );
+  expect(await w.save({ revision: 2, maxOutputBytes: 1 })).toMatchObject({
+    ok: false,
+    reason: 'too-large',
+  });
+  expect(xml(await download(await w.save({ revision: 2 })))).toContain('<v>17</v>');
+  await closed(host);
+});
+
+for (const fault of ['sync', 'loss'] as const)
+  test(
+    'a full journal reports a failed save and saves again after a storage ' + fault,
+    async () => {
+      const { host, w } = await full();
+      if (fault === 'sync') host.store.failNextSync = true;
+      else {
+        const sync = host.store.sync.bind(host.store);
+        host.store.sync = async () => {
+          host.store.sync = sync;
+          await sync();
+          host.exec.workers.at(-1)!.crash();
+        };
+      }
+      const refused = await w.save({ revision: 2 });
+      expect(refused.ok).toBe(false);
+      expect(refused).not.toMatchObject({ reason: 'save-capacity' });
+      expect(host.supervisor.counters().residency.savesReleased).toBe(1);
+      if (fault === 'loss') expect(await host.open()).toMatchObject({ ok: true });
+      const bytes = await download(await w.save({ revision: 2 }));
+      expect(xml(bytes)).toContain('<v>17</v>');
+      await closed(host);
+    }
+  );
+
+test('a full journal still asks before it saves old results', async () => {
+  const { host, w } = await full(
+    buildXlsx({
+      sheets: [{ name: 'S', rows: row(1, [c('A1', 1), c('B1', 2, { f: 'A1*2' })]) }],
+      calcPr: 'calcMode="manual" calcOnSave="1"',
+    })
+  );
+  expect(await w.save({ revision: 2 })).toMatchObject({
+    ok: false,
+    reason: 'calculation-required',
+    offers: ['calculate-and-save', 'stale-save'],
+  });
+  expect(await w.save({ revision: 2, kind: 'stale-save', unattended: true })).toEqual({
+    ok: false,
+    reason: 'unattended-stale',
+  });
+  expect(await w.save({ revision: 2, kind: 'calculate-and-save' })).toMatchObject({
+    ok: false,
+    reason: 'calculation-unavailable',
+  });
+  const copy = successful(await w.save({ revision: 2, kind: 'stale-save' }));
+  expect(copy.header).toMatchObject({ revision: 2, caches: 'kept', incomplete: true });
+  const bytes = await download(copy);
+  expect(xml(bytes)).toContain('<v>17</v>');
+  expect(xml(bytes)).toContain('<f>A1*2</f><v>2</v>');
+  expect(xml(bytes, '/xl/workbook.xml')).toContain('fullCalcOnLoad="1"');
+  await closed(host);
+});

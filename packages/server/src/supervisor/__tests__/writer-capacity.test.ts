@@ -103,7 +103,7 @@ for (const phase of ['denied', 'discard'] as const) {
           expect(denied.ok).toBe(false);
           continue;
         }
-        expect(await write(2)).toEqual({ ok: false, reason: 'write-capacity' });
+        expect(await write(2)).toEqual({ ok: false, reason: 'write-capacity', revision: 2 });
         await host.advance(100);
         expect(await host.open()).toMatchObject({ ok: true, value: { workbook: { revision: 2 } } });
         expect(await write(1)).toMatchObject({

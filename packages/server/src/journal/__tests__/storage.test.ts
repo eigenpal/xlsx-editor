@@ -432,3 +432,48 @@ describe('limits', () => {
     expect(upload().declaredBytes).toBe(UPLOAD.byteLength);
   });
 });
+
+describe('reading the last revision for a save', () => {
+  test('a writable journal answers only to the launch of its fence', async () => {
+    const f = await created();
+    expect([0, 1, 2].map((launch) => f.storage.readableBy(launch))).toEqual([false, true, false]);
+    expect((await f.storage.journal.fence(2)).kind).toBe('durable');
+    expect([1, 2, 3].map((launch) => f.storage.readableBy(launch))).toEqual([false, true, false]);
+    // A checkpoint seals it for eviction, and a revoked lease proves nothing.
+    expect((await f.storage.checkpointOutcome(PROFILE.idleStorageBytes)).kind).toBe('durable');
+    expect(f.storage.readableBy(2)).toBe(false);
+    expect((await f.storage.rebind(f.first)).ok).toBe(true);
+    expect(f.storage.readableBy(2)).toBe(true);
+    f.ledger.revoke(f.first);
+    expect(f.storage.readableBy(2)).toBe(false);
+  });
+
+  test('a replay-only journal answers to a later launch, and accepts no write', async () => {
+    const f = ledgerFixture();
+    const first = f.lease();
+    // Room for the open frame and the upload, and for no command after them.
+    const probe = storageOf(await createJournalStorage(f.ledger, first, L, init()));
+    const tight = limitsFor(probe.replayInfo().durableBytes + 8);
+    f.ledger.revoke(first);
+    probe.unbind();
+    const lease = f.lease();
+    const storage = storageOf(await openJournalStorage(f.ledger, lease, tight));
+    expect(storage.readableBy(2)).toBe(false);
+    expect(storage.keepForReplay()).toBe(true);
+    const before = storage.replayInfo();
+    expect([0, 1, 2, 3].map((launch) => storage.readableBy(launch))).toEqual([
+      false,
+      false,
+      true,
+      true,
+    ]);
+    expect(await storage.journal.fence(2)).toEqual({ kind: 'refused', reason: 'unbound' });
+    expect(await storage.journal.commit(command(1, 2))).toEqual({
+      kind: 'refused',
+      reason: 'unbound',
+    });
+    expect(storage.replayInfo()).toEqual(before);
+    f.ledger.revoke(lease);
+    expect(storage.readableBy(2)).toBe(false);
+  });
+});

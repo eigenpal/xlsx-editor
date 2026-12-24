@@ -30,6 +30,8 @@ export interface RouteCase {
   readonly chrome?: RouteChrome;
   /** The workbook that the page opens: `first` when absent (`evidence.ts`). */
   readonly book?: 'first' | 'pair' | 'frozen';
+  /** Let the browser paint the loading state before this picked file resolves. */
+  readonly paintWhileOpening?: boolean;
   readonly steps: readonly RouteStep[];
   readonly want: Observation;
 }

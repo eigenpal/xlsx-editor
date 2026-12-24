@@ -297,6 +297,28 @@ const enJson: {
                 text: string;
                 short: string;
             };
+            refused: {
+                text: string;
+                short: string;
+                many: string;
+                manyShort: string;
+                steps: string;
+                stepsShort: string;
+                stepsAgain: string;
+                stepsFull: string;
+                again: string;
+                fewer: string;
+                full: string;
+            };
+            unknown: {
+                text: string;
+                short: string;
+                many: string;
+                manyShort: string;
+                steps: string;
+                stepsShort: string;
+                check: string;
+            };
             stale: {
                 text: string;
                 short: string;

@@ -457,7 +457,7 @@ export class WriterCoordinator {
       // summaries can represent only positive 32-bit revisions.
       if (storage.replayOnly || !isRevision(receipt.revision)) {
         discard = true;
-        return { ok: false, reason: 'write-capacity' };
+        return { ok: false, reason: 'write-capacity', revision: summary.revision };
       }
       if (!storage.writable()) return failed;
       // The host treats a failure after checkCommit as a possible durable write. A
@@ -467,7 +467,7 @@ export class WriterCoordinator {
       if (admission === 'closed') return failed;
       if (admission !== 'ok' || !writerReplayRoom(port.maintenance(resident), storage, bytes)) {
         discard = true;
-        return { ok: false, reason: 'write-capacity' };
+        return { ok: false, reason: 'write-capacity', revision: summary.revision };
       }
       if (!active() || !gateAllows(input.checkCommit) || !active()) {
         discard = true;
@@ -520,7 +520,9 @@ export class WriterCoordinator {
       if (commit.kind === 'refused') {
         // The journal refuses capacity before the first byte: nothing was written.
         discard = commit.reason === 'capacity' || commit.reason === 'too-large';
-        return discard ? { ok: false, reason: 'write-capacity' } : failed;
+        return discard
+          ? { ok: false, reason: 'write-capacity', revision: summary.revision }
+          : failed;
       }
       if (commit.kind !== 'durable' || commit.revision !== receipt.revision || !live())
         return uncertain;

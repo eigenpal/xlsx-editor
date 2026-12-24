@@ -88,7 +88,7 @@ export type WriteReply<Answer, Summary> =
       readonly answer: Answer;
       readonly summary: Summary;
     }
-  | { readonly ok: false; readonly failure: AccessFailure };
+  | { readonly ok: false; readonly failure: AccessFailure; readonly revision?: number };
 
 /** The two edit codes pass through. Every other failure maps as for an open or a read. */
 function editFailure(failure: unknown): AccessFailure {
@@ -103,7 +103,11 @@ export function writeReply<Answer, Summary>(reply: unknown): WriteReply<Answer, 
     if (typeof reply !== 'object' || reply === null) return malformed;
     const fields = reply as Record<string, unknown>;
     const ok = fields.ok;
-    if (ok === false) return { ok: false, failure: editFailure(fields.failure) };
+    if (ok === false) {
+      const failure = editFailure(fields.failure);
+      const at = failure === 'write-capacity' ? fields.revision : undefined;
+      return isCount(at) ? { ok: false, failure, revision: at } : { ok: false, failure };
+    }
     const epoch = fields.epoch;
     const revision = fields.revision;
     if (ok !== true || !isCount(epoch) || (revision !== null && !isCount(revision))) {

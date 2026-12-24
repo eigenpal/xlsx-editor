@@ -419,7 +419,15 @@ export type BackendWriteResult<Answer, Summary> =
       readonly answer: Answer;
       readonly summary: Summary;
     }
-  | { readonly ok: false; readonly failure: EditBackendFailure };
+  | {
+      readonly ok: false;
+      readonly failure: EditBackendFailure;
+      /**
+       * With `write-capacity` only: the durable revision at which the worker found no receipt of
+       * the command. It settles an earlier `uncertain` write of the session at that revision.
+       */
+      readonly revision?: number;
+    };
 
 /**
  * A backend for editable sessions. The facade calls `write` for one write at a time per session,

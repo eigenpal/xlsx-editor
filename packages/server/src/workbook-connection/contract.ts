@@ -109,6 +109,7 @@ export type BridgeRefusalCode =
   | 'busy'
   | 'closed'
   | 'store-refused'
+  | 'write-capacity'
   | 'forbidden';
 
 export interface BridgeCell {

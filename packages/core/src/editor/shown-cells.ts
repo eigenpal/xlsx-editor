@@ -433,6 +433,8 @@ export interface ClearSession {
   /** The most ops of one command: the session refuses more. */
   readonly maxOps?: number;
   waitingWrites?(sheet: string): WaitingWrites | null;
+  /** The cells of a worksheet that the notice of a refused or unknown edit counts. */
+  noticed?(sheet: string): readonly GridPoint[];
 }
 
 /** The refusal that a connected session gives for more than `maxOps` ops. */

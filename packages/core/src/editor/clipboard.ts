@@ -927,10 +927,7 @@ export class WorkbookClipboard {
   }
 }
 
-/**
- * Use the current sheet name. Omit the source if the sheet is gone or a row or column
- * edit could have moved the cell. A refusal must name the cell that supplied the value.
- */
+/** Name the source on its current sheet only if no row or column edit could have moved it. */
 function sourceCells(target: EditTarget, snap: Snapshot, place: Place): PastedCells['sourceOf'] {
   return (at) => {
     const home = target.index.sheets.find((s) => s.partName === snap.partName);

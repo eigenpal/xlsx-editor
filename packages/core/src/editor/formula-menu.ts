@@ -281,6 +281,11 @@ export class FormulaMenu {
     return true;
   }
 
+  /** Whether a press on Escape can close the argument hint. */
+  get showsHint(): boolean {
+    return this.#open !== null && !this.#away && this.#signature !== null;
+  }
+
   /** The index of the active choice, or null when no list shows. */
   active(): number | null {
     return this.#open && !this.#away && this.#rows.length > 0 ? this.#active : null;

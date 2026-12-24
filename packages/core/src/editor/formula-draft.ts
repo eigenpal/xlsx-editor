@@ -79,10 +79,7 @@ export class FormulaDraft {
   readonly #menu = new FormulaMenu();
   readonly #outlines = new FormulaOutlines();
   readonly #standIn = new FormulaStandIn();
-  readonly #ink = new FormulaInk((index) => {
-    this.#inkReference = index;
-    this.#draw();
-  });
+  readonly #ink = new FormulaInk(() => this.#draw());
   /** The mounted formula bar fields, each with the removal of its listeners. */
   readonly #bars = new Map<HTMLTextAreaElement, () => void>();
   #surface: {
@@ -122,8 +119,6 @@ export class FormulaDraft {
   #caretReference: number | null = null;
   /** The field did not show the text of now yet: the next paint looks once more. */
   #late = false;
-  /** The reference whose text is under the pointer: its outline is the strong one. */
-  #inkReference: number | null = null;
 
   constructor(edits: CellEditing) {
     this.#edits = edits;
@@ -152,8 +147,6 @@ export class FormulaDraft {
       },
     });
   }
-
-  // ------------------------------------------------------------------ lifecycle
 
   /** Listen on a mounted surface, before the grid pointer does. Returns the removal. */
   attach(
@@ -301,7 +294,13 @@ export class FormulaDraft {
     return this.dragging || this.#picked;
   }
 
-  // ------------------------------------------------------------------ the draft
+  /** Opening a full message also closes the list or hint (`__tests__/strip-details.test.ts`). */
+  dismissHelp(): void {
+    if (!this.#menu.showsHint && this.#menu.active() === null) return;
+    const text = this.#field()?.value;
+    if (text) this.#choices.dismiss(text);
+    this.#refresh();
+  }
 
   /** The field with the keyboard, also a read-only one, or null. */
   #focused(): HTMLTextAreaElement | null {
@@ -419,8 +418,6 @@ export class FormulaDraft {
     this.#edits.host.publishDraft();
     this.#refresh();
   }
-
-  // ------------------------------------------------------------------ the pointer
 
   /** Whether an event is on the grid, not on the cell editor or a popup in the stage. */
   #onGrid(e: Event): boolean {
@@ -741,8 +738,6 @@ export class FormulaDraft {
     return range;
   }
 
-  // ------------------------------------------------------------------ the keys
-
   #key(field: HTMLTextAreaElement, e: KeyboardEvent): void {
     if (composesKey(e, this.#edits.composing)) return;
     const history = historyShortcutOf(e);
@@ -766,12 +761,24 @@ export class FormulaDraft {
     if (e.key === 'Escape' && this.#drag) {
       take(e);
       this.#escaped = true;
+      this.#choices.dismiss(this.#drag.before.text);
       return this.#cancel();
     }
     if (e.shiftKey || unseen) return;
     if (e.key === 'F4') {
       if (this.#toggle(field)) take(e);
       return;
+    }
+    if (e.key === 'Escape') {
+      if (at === null) {
+        const draft = this.#menu.showsHint && this.#draftIn(field);
+        // Escape on another sheet gives the user back the original cell.
+        if (!draft || this.#edits.visiting || this.#liveIn(draft)) return;
+      }
+      take(e);
+      this.#escaped = true;
+      this.#choices.dismiss(field.value);
+      return this.#refresh();
     }
     if (at === null) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -782,11 +789,6 @@ export class FormulaDraft {
       if (isWhole(rows[at])) return;
       take(e);
       this.#accept(at);
-    } else if (e.key === 'Escape') {
-      take(e);
-      this.#escaped = true;
-      this.#choices.dismiss(field.value);
-      this.#refresh();
     }
   }
 
@@ -835,13 +837,10 @@ export class FormulaDraft {
     return true;
   }
 
-  /**
-   * A key after a pick, with the edited cell out of the window: show the cell first. The cell
-   * editor holds a key that commits while its text is not seen (`cell-editor.ts`), but the user
-   * scrolled to pick these cells and sees the outline. A held Enter would leave the edit open, and
-   * the next digits would go into the reference.
-   */
+  /** A key ends a hover. After a pick, reveal the cell before Enter so the next digits start
+   * another edit. Otherwise `cell-editor.ts` holds the commit while the cell is out of view. */
   #showPicked(field: HTMLTextAreaElement): void {
+    this.#ink.useCaret();
     if (field !== this.#edits.input || !field.hasAttribute('data-offscreen')) return;
     if (this.#edits.visiting) return;
     const draft = this.#draftIn(field);
@@ -960,7 +959,7 @@ export class FormulaDraft {
   /** Show the list or the argument help. `at`: the field that they stand at (`#standIn`). */
   #suggest(field: HTMLTextAreaElement | null, draft: Draft | null, at = field): void {
     const rows = this.#choices.follow(draft, this.#drag !== null, this.#edits);
-    if (!field || !at || !draft) return this.#menu.clear();
+    if (!field || !at || !draft || this.#choices.dismissed) return this.#menu.clear();
     // The hint never covers the cell that an arrow key picked (`LiveReference.focus`).
     const clear = this.#liveIn(draft)?.focus && (() => this.#outlines.active);
     showChoices(this.#menu, field, draft, rows, this.#edits.host.t, {
@@ -975,7 +974,7 @@ export class FormulaDraft {
   #draw(): void {
     const grid = this.#surface?.pointer.seen;
     if (!grid) return;
-    const strong = this.#inkReference ?? this.#caretReference;
+    const strong = this.#ink.hovered ?? this.#caretReference;
     this.#outlines.show(grid, this.#references, this.#hover, strong);
   }
 

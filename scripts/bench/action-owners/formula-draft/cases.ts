@@ -333,6 +333,7 @@ const DISMISSED = {
   writes: 0,
 };
 const CUT_DISMISS = { cut: 'dismiss', faults: ['deaf', 'swap', 'cut'] } as const;
+const KEPT = { shown: true, open: false, text: '=SUM(', editing: true, taken: true, cost: FREE };
 const NO_LIST = { options: 0, chosen: null, text: '' };
 const KEYS: readonly Row[] = [
   ...(
@@ -447,6 +448,7 @@ const KEYS: readonly Row[] = [
     ...other('escape-list-dismiss', 'dismiss.away', inField('keydown'), DISMISSED),
     ...CUT_DISMISS,
   },
+  edits('escape-list-close', 'key.hint', inField('keydown'), KEPT),
   {
     ...edits(
       'tab-accept',
@@ -470,6 +472,13 @@ const KEYS: readonly Row[] = [
     { taken: true, reached: false, focus: 'bar' },
     { taken: true, reached: false, focus: 'grid' },
     'key.drag'
+  ),
+  ...listKey(
+    'escape-drag-hint',
+    'Escape',
+    { during: '=SUM(B2:C4', text: '=SUM(', open: false, editing: true },
+    { cell: 'B2:C4', editing: false },
+    'key.resume'
   ),
   ...listKey(
     'escape-drag-back',

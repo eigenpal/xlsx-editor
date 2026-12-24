@@ -680,6 +680,23 @@ describe('the function list', () => {
     });
   }
 
+  for (const where of ['cell', 'bar'] as const)
+    test(`${where} Escape hides argument help and keeps the formula for a range pick`, async () => {
+      const m = await open(where, '=AVERAGE(');
+      const hint = () => m.doc.querySelector('.xlsx-formula-menu-signature');
+      expect(hint()?.textContent).toContain('AVERAGE');
+      const before = revision(m);
+      expect(key(m.field, 'Escape').defaultPrevented).toBe(true);
+      expect(hint()).toBeNull();
+      key(m.field, 'Escape', { repeat: true });
+      expect(draft(m)).toBe('=AVERAGE(');
+      expect(m.doc.activeElement).toBe(m.field);
+      click(m, 'B3');
+      expect(draft(m)).toBe('=AVERAGE(B3');
+      expect(hint()).not.toBeNull();
+      expect(revision(m)).toBe(before);
+    });
+
   test('Escape closes the list first, and then the edit', async () => {
     const m = await open('cell', '=su');
     key(m.field, 'Escape');

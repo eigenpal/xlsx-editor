@@ -5,4 +5,4 @@
 '@xlsx-editor.dev/vue': patch
 ---
 
-Use the arrow keys to pick or extend references and F2 to move within formula text.
+Use the arrow keys to move a selected reference, F2 to edit the text and Escape to hide argument help.

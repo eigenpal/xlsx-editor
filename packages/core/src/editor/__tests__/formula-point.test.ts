@@ -8,6 +8,7 @@ import {
   completeFormula,
   formulaReferences,
   pointFormula,
+  selectedCellAt,
   toggleFormulaReference,
   waitsForReference,
 } from '../formula-point.ts';
@@ -34,6 +35,16 @@ function marked(draft: string): [string, number, number] {
 const show = (edit: ReturnType<typeof toggleFormulaReference>): string | null =>
   edit &&
   `${edit.text.slice(0, edit.start)}|${edit.text.slice(edit.start, edit.end)}|${edit.text.slice(edit.end)}`;
+
+test('a correction starts from the selected end only on the sheet of that reference', () => {
+  const on = (draft: string, sheet: string) => selectedCellAt(...marked(draft), sheet, 'Payroll');
+  expect(on('=|C3|', 'Payroll')).toEqual(C3.start);
+  expect(on('=|C3|', 'Pay Rates')).toBeUndefined();
+  const rates = "=SUM('Pay Rates'!C3:|$D$5|)";
+  expect(on(rates, 'PAY RATES')).toEqual(C3D5.end);
+  expect(on(rates, 'Payroll')).toBeUndefined();
+  expect(on("=|'Pay Rates'!C3|", 'Pay Rates')).toEqual(C3.start);
+});
 
 const point = (draft: string, range = C3, sheet = 'Data'): string | null =>
   show(pointFormula(...marked(draft), range, sheet));

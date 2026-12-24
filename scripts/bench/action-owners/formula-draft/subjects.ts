@@ -109,6 +109,7 @@ export const DRAFT_SUBJECTS: readonly DraftSubject[] = [
   press('escape-list-dismiss', 'Escape', 'this.#choices.dismiss(_)'),
   press('escape-held', 'Escape?expr&repeat', 'take(_)'),
   press('escape-drag-take', 'Escape?expr', 'take(_)'),
+  press('escape-drag-hint', 'Escape?expr', 'this.#choices.dismiss(_)'),
   press('escape-drag-back', 'Escape?expr', 'this.#cancel()'),
   press('f4', 'F4?this.#toggle()', 'take(_)'),
   press('pick-keys', 'F2?this.#arrows.act()', 'take(_)'),
@@ -145,11 +146,11 @@ export const DRAFT_SUBJECTS: readonly DraftSubject[] = [
   ),
   // The calls in the guards of the draft: `#stepHistory`, `#arrows.act`, the editor out of the
   // window, the suggestions and the refused text (`#refusal.stops`) that keep the caret keys, the
-  // complete name, and `#toggle`.
+  // complete name, the hint after a pick, and `#toggle`.
   keyGuard(
     'draft-guards',
     `${DRAFT}.#key:unresolved-key-binding:3`,
-    '9d930d850b4ab0b0ba8cfbbfd0aafdc886a8b0840c4f627bd87bfc4738ad9420'
+    '0593df6c9946f96495e96a2e81e0c3173d02230cf8fd089cb543e224cc4a9573'
   ),
   // The stored cells that Control with an arrow key reads: `dataEdge(sheetFacts(sheetIndex(part)))`.
   reader('edge-facts', `${PICK}:editor.sheetFacts`),

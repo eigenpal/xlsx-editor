@@ -448,6 +448,29 @@ export function pointFormula(
 }
 
 /**
+ * Where to start moving a selected reference with the arrow keys. A selected end of a range
+ * starts at that end, including the second end. A whole row or column has no starting cell.
+ * On a different sheet the current selection supplies the start (18.17.2.3).
+ * A1-reference, ECMA-376 Part 1, 18.17.2.3.1. See `__tests__/formula-arrows-edit.test.ts`.
+ */
+export function selectedCellAt(
+  text: string,
+  start: number,
+  end: number,
+  sheetName: string,
+  homeName = sheetName
+): GridPoint | undefined {
+  if (start === end || !editable(text, start, end)) return;
+  const tokens = readDraft(text.slice(1))?.tokens ?? [];
+  const old = referenceAt(tokens, start - 1, end - 1);
+  const one = old ? undefined : selectedEnd(tokens, start - 1, end - 1);
+  const token = old ?? one?.range;
+  if (!token || !onSheet(token, shownSheet(sheetName, homeName))) return;
+  const cell = one?.old ?? token.from;
+  if (cell?.col && cell.row) return { col: cell.col.index, row: cell.row.index };
+}
+
+/**
  * The first cell of the reference that is selected from `start` to `end`, or that the caret there
  * touches, as it is written: `D14` in `D14:D5`. It is the one that stays while `extendFormula` moves
  * the other end. `'lines'` for whole columns or rows, which have no first cell to extend from

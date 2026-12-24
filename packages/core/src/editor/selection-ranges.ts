@@ -36,6 +36,7 @@ import {
   shownOf,
   type ClearSession,
   type ShownOps,
+  type ShownPlace,
 } from './shown-cells.ts';
 import {
   MAX_SELECTION_RANGES,
@@ -44,6 +45,7 @@ import {
   clampPoint,
   extendTo,
   rangeOf,
+  selectBand,
   selectCell,
   type Merges,
 } from './selection.ts';
@@ -245,15 +247,29 @@ export function rangeOps(
 }
 
 /**
- * The selection of `selectRanges`: each range from its `anchor` to its `focus`, grown to cover
- * the merged ranges that it meets, added in order (`addRange`), and the focus corner of the last
- * one. Null for an empty list, more than `MAX_SELECTION_RANGES` ranges, or a coordinate that is
- * not a finite number.
+ * A range for `rangesSelection`. With `band`, it is the whole rows or columns from `anchor` to
+ * `focus`, as a heading press selects them: a reference such as `2:2` names a row (`A1-row`, ECMA-376
+ * Part 1, 18.17.2.3.1), so the range does not grow over the merged ranges that it meets.
+ */
+export interface RangeInput extends SelectionRangeInput {
+  readonly band?: 'columns' | 'rows';
+}
+
+/**
+ * The selection of `selectRanges`: each range from its `anchor` to its `focus`, grown to cover the
+ * merged ranges that it meets, added in order (`addRange`), and the focus corner of the last one.
+ * Null for an empty list, more than `MAX_SELECTION_RANGES` ranges, or a coordinate that is not a
+ * finite number. With `place`, for a reference that the user typed, the first cell that shows in
+ * the last range is the active cell, so an entry goes there. The anchor stays at the typed corner,
+ * so Shift and an arrow extend the range that the user typed. A range that shows no cell, such as
+ * one hidden cell, keeps its first cell, and an entry there is refused (`entryRefusal`). The active
+ * cell of whole rows or columns (`band`) is placed later, by `shownSelection`.
  */
 export function rangesSelection(
   sheet: number,
-  ranges: readonly SelectionRangeInput[],
-  merges: Merges
+  ranges: readonly RangeInput[],
+  merges: Merges,
+  place?: ShownPlace
 ): { readonly selection: GridSelection; readonly focus: GridPoint } | null {
   // A caller without types can pass any value: what is not a list of ranges, each with an
   // `anchor` point, is refused. `focus` can be null: it reads as absent.
@@ -273,11 +289,19 @@ export function rangesSelection(
   let selection: GridSelection | null = null;
   for (const r of ranges) {
     let one = selectCell(sheet, r.anchor, merges);
-    if (r.focus) one = extendTo(one, r.focus, merges);
+    if (r.focus && r.band) {
+      const [from, to] =
+        r.band === 'columns' ? [r.anchor.col, r.focus.col] : [r.anchor.row, r.focus.row];
+      one = selectBand(sheet, r.band, from, to);
+    } else if (r.focus) one = extendTo(one, r.focus, merges);
     selection = selection ? addRange(selection, one.range, one.active) : one;
   }
   const last = ranges[ranges.length - 1]!;
-  return { selection: selection!, focus: last.focus ? clampPoint(last.focus) : selection!.active };
+  const focus = last.focus ? clampPoint(last.focus) : selection!.active;
+  const seen = last.band ? undefined : place?.(selection!.active, selection!.range);
+  // A merged range takes the entry in its top-left cell.
+  if (seen) selection = { ...selection!, active: selectCell(sheet, seen, merges).active };
+  return { selection: selection!, focus };
 }
 
 /** The sheet that a command edits: its package, its sheet entry, and its selection. */

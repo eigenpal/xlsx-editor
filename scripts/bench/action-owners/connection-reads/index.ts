@@ -21,6 +21,8 @@ function contract(site: Site) {
       return { variants: ['disconnect', 'replace'], controls: ['retain', 'wake'] };
     case 'height':
       return { variants: ['grow', 'shrink'], controls: ['walk', 'reused-view'] };
+    case 'held':
+      return { variants: ['kept', 'released'], controls: ['extra-read', 'untyped'] };
     default:
       return { variants: ['first', 'alternate'], controls: ['extra-read', 'wrong-input'] };
   }
@@ -114,9 +116,15 @@ export function bind(head: Inventory, probes: readonly Probe[]) {
 
 export async function collect(): Promise<Probe[]> {
   const { readCases } = await import('./reads.ts');
+  const { heldCases } = await import('./held.ts');
   const { heightCases } = await import('./height.ts');
   const { lifecycleCases } = await import('./lifecycle.ts');
-  return [...(await readCases()), ...(await heightCases()), ...(await lifecycleCases())];
+  return [
+    ...(await readCases()),
+    ...(await heldCases()),
+    ...(await heightCases()),
+    ...(await lifecycleCases()),
+  ];
 }
 
 export async function runChecks(

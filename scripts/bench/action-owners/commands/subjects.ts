@@ -58,6 +58,8 @@ const route = (id: string, adapters: readonly Adapter[], states: readonly Subjec
 const menu = (id: string, slot: string) => route(`menu:CHROME_MENUS/${id}:${slot}`, BOTH, EDIT);
 /** A slot in a toolbar, in both adapters and both modes. */
 const toolbarRoute = (slot: string) => route(`toolbar:${slot}`, BOTH, EDIT);
+/** A named key of the key table of the grid, in both adapters and both modes. */
+const gridKey = (binding: string) => route(`key:core/handleGridKey:${binding}`, BOTH, EDIT);
 const coreConsumer = (path: string, states: readonly SubjectState[]) =>
   ({
     kind: 'consumer',
@@ -123,6 +125,10 @@ const ROUTES = {
   // The save of the instance: a listener hears the save once, after its commit.
   apiSave: route('editor-api:XlsxEditorInstance#save', CORE, ['editable']),
   apiSaveInTasks: route('editor-api:XlsxEditorInstance#saveInTasks', CORE, ['editable']),
+  // The members of the instance that a refused entry and a hidden row or column changed.
+  apiDismissRefusal: route('editor-api:XlsxEditorInstance#dismissRefusal', CORE, ['editable']),
+  apiSelectAll: route('editor-api:XlsxEditorInstance#selectAll', CORE, ['editable']),
+  apiSelectRanges: route('editor-api:XlsxEditorInstance#selectRanges', CORE, ['editable']),
   // A DOM event of the grid surface: one event, one command.
   gridListener: coreConsumer('grid-surface.ts#listener:adapter.addEventListener:1', CONSUMER),
   gridDynamic: {
@@ -137,6 +143,15 @@ const ROUTES = {
   // and the reads of the editor through the host of the table (such as the last cell of Mod+End).
   gridEnd: route('key:core/handleGridKey:End>goTo(_,_,_)', BOTH, EDIT),
   gridStart: route('key:core/handleGridKey:Mod+Home>goToStart(_,_)', BOTH, EDIT),
+  // Enter and Tab (`move-cases.ts`): the next cell of a selection, the step to another cell, the
+  // column of a Tab run, and the Tab that leaves the grid.
+  gridEnterNext: gridKey('Enter?next>host.setSelection(_,_,_)'),
+  gridTabNext: gridKey('Tab?next>host.setSelection(_,_,_)'),
+  gridEnterSelect: gridKey('Enter>host.select(_)'),
+  gridTabSelect: gridKey('Tab>host.select(_)'),
+  gridEnterRun: gridKey('Enter>host.tabReturn.moved(_,_,_,_,_,_)'),
+  gridTabRun: gridKey('Tab>host.tabReturn.moved(_,_,_,_,_,_)'),
+  gridTabLeave: gridKey('Tab>host.tabReturn.end()'),
   gridKeyMove: gridKeySite(3),
   gridKeyHost: gridKeySite(4),
   // The cells with content that the grid keys read, in core.

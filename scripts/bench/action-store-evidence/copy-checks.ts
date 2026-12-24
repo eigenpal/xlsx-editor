@@ -51,6 +51,7 @@ export function clipboardOf(store: WorkbookDocumentStore) {
     surface: () => null,
     cellFont: () => ({ family: 'Carlito', sizePt: 11 }),
     say: noop,
+    holds: () => true,
     silence: noop,
     publish: noop,
     publishDraft: noop,

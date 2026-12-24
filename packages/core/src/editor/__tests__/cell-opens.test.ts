@@ -82,6 +82,7 @@ function mount(target: EditTarget | null, { viewing = false, attached = true } =
     t: (key) => key,
     surface: () => null,
     say: note('say'),
+    holds: () => true,
     silence: note('silence'),
     merges: () => [],
     cellFont: () => ({ family: 'Carlito', sizePt: 11 }),
@@ -103,6 +104,7 @@ function mount(target: EditTarget | null, { viewing = false, attached = true } =
     opened: edits.opened,
     changed: edits.changed,
     refusal: edits.refusal,
+    held: edits.held,
     refusedBy: edits.refusedBy,
     open: edits.field !== null,
     revision: now.target?.store.revision,
@@ -146,6 +148,16 @@ describe('the answer before an edit opens', () => {
     expect(edits.editing).toBe(code === null);
     expect(edits.refusal?.code ?? null).toBe(code);
     expect(calls).toEqual(code ? ['say', 'publish'] : ['reveal', 'publish', 'render']);
+  });
+
+  test('checking the formula cue leaves a refused entry in the locked cell', () => {
+    const { edits, opens } = mount(targetOf(PROTECTED, 'A1'));
+    expect(edits.begin('8').ok).toBe(false);
+    const held = edits.held;
+    expect(held).toMatchObject({ code: 'locked', subject: 'A1' });
+    expect(opens()).toBe(false);
+    expect(edits.held).toBe(held);
+    expect(edits.commitMoving('down')).toMatchObject({ ok: false, refusal: { code: 'locked' } });
   });
 
   test('view mode, no workbook, and no mounted grid open none', () => {

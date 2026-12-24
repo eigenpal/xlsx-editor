@@ -64,6 +64,15 @@ export class LiveAnnouncer {
   }
 
   /**
+   * Whether the region still holds `text`, as `say` put it there. True with no region: nothing can
+   * be said again there. A refusal that repeats is said again only when this is false.
+   */
+  holds(text: string): boolean {
+    const now = this.region()?.textContent;
+    return now === undefined || now === text || now === `${text}${REANNOUNCE}`;
+  }
+
+  /**
    * Say the selection after it changed, after its sheet when `sheetChanged`. Nothing is said
    * while the editor is detached.
    *

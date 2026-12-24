@@ -16,7 +16,7 @@ beforeAll(async () => {
 }, 30_000);
 
 test('every positive observation and each independent control matches its own fixed target', () => {
-  expect(probes.length).toBe(34);
+  expect(probes.length).toBe(36);
   for (const p of probes) {
     expect(p.actual).toStrictEqual(p.expected);
     expect(p.controls.length).toBe(2);
@@ -27,7 +27,7 @@ test('every positive observation and each independent control matches its own fi
   }
 });
 
-test('the inventory supplies all 14 callers and 17 required states with distinct outcomes', async () => {
+test('the inventory supplies all 15 callers and 18 required states with distinct outcomes', async () => {
   expect(inventory.complete).toBe(true);
   const a = bind(inventory, probes);
   expect(a.errors).toEqual([]);
@@ -37,8 +37,9 @@ test('the inventory supplies all 14 callers and 17 required states with distinct
     ok: true,
     records: a.records,
   });
-  expect(new Set(a.records.map((r) => r.check)).size).toBe(34);
-  expect(sites.length).toBe(14);
+  expect(new Set(a.records.map((r) => r.check)).size).toBe(36);
+  expect(sites.length).toBe(15);
+  expect(new Set(sites.map(siteId)).size).toBe(15);
   for (const site of sites)
     for (const state of states(site)) {
       const id = siteId(site);
@@ -90,5 +91,41 @@ test('an omitted or changed consumer, extra owner state or incomplete inventory 
     const result = bind(tree, probes);
     expect(result.errors.length).toBeGreaterThan(0);
     expect(result.records).toEqual([]);
+  }
+});
+
+test('the open of an edit and the key after a refused entry each need their own checks', () => {
+  const { records } = bind(inventory, probes);
+  for (const [site, id, variants] of [
+    [
+      'begin',
+      'consumer:packages/core/src/editor/cell-editing.ts#CellEditing.begin:store.sheetIndex:1',
+      ['first', 'alternate'],
+    ],
+    [
+      'held',
+      'consumer:packages/core/src/editor/held-entry.ts#heldEntry:store.sheetIndex:1',
+      ['kept', 'released'],
+    ],
+  ] as const) {
+    const own = records.filter((r) => r.subject.id === id);
+    expect(own.map((r) => r.check)).toEqual(
+      variants.map((variant) => `connection-reads.${site}.active.${variant}`)
+    );
+    // The checks of one caller do not stand for the other caller.
+    const without = bind(
+      inventory,
+      probes.filter((p) => p.site !== site)
+    );
+    expect(without.records).toEqual([]);
+    expect(without.errors).toEqual([
+      ...variants.map((v) => `connection-reads.${site}.active.${v}.missing-or-duplicate`),
+      `connection-reads.${site}.active.no-contrast`,
+    ]);
+    // Neither do checks bound to a reader that moved.
+    const moved = inventory.consumers.map((c) => (c.id === id ? { ...c, id: id + '-moved' } : c));
+    const drifted = bind({ ...inventory, consumers: moved }, probes);
+    expect(drifted.records).toEqual([]);
+    expect(drifted.errors).toEqual([`connection-reads.${site}.drift`, 'connection-reads.unbound']);
   }
 });

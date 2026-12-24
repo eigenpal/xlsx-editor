@@ -85,8 +85,8 @@ export {
   sheetDrawings,
   type UnsupportedDrawing,
 } from './drawings.ts';
+export type { AxisEntry } from './pane-lines.ts';
 export {
-  type AxisEntry,
   type CellBox,
   type CellTextBox,
   layoutSheet,

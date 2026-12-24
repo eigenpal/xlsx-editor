@@ -4,6 +4,9 @@
 // check, and the record binding. Each core fault wraps a real editor in this test only. No source
 // file changes.
 //
+// The Enter and Tab cases (`move-cases.ts`) also run here on the core editor in a DOM window, with
+// their fault controls. This checks each expected state without a browser and gives no record.
+//
 // The adapter cases need a browser. They run when `XLSX_COMMAND_CHECKS_BROWSER=1`, with fault
 // controls of two kinds: a stub of one read in the page (`fault`), and a case that leaves out or
 // adds one step. Each fault must fail the check that it targets.
@@ -21,9 +24,16 @@ import { createXlsxEditor } from '../../../../packages/core/src/editor/create-ed
 import type { XlsxEditorInstance } from '../../../../packages/core/src/editor/editor-instance.ts';
 import { COMMAND_CASES, type CommandCase } from './cases.ts';
 import { CORE_CASES } from './core-cases.ts';
-import { runCases, type MakeEditor } from './core-rig.ts';
+import { runCases, withMounted, type MakeEditor } from './core-rig.ts';
+import { MOVE_CASES } from './move-cases.ts';
 import type { RouteCase } from './route-cases.ts';
-import { bindRecords, inputDigest, outcomeOf, type CaseSpec } from './evidence.ts';
+import {
+  bindRecords,
+  inputDigest,
+  outcomeOf,
+  type CaseSpec,
+  type Observation,
+} from './evidence.ts';
 import { evidenceOf, runChecks } from './index.ts';
 import { ANCHORS, COMMANDS_SOURCE, anchorErrors, instrument } from './instrument.ts';
 import { COMMAND_SUBJECTS, S, isCore, subjectsOf, type PageAdapter } from './subjects.ts';
@@ -75,7 +85,7 @@ async function outcomes(make: MakeEditor, ...checks: string[]) {
 describe('the subject list', () => {
   test('each listed subject is in the working inventory with the listed adapters and states', () => {
     const now = inventorySubjects(head());
-    expect(COMMAND_SUBJECTS).toHaveLength(68);
+    expect(COMMAND_SUBJECTS).toHaveLength(78);
     for (const s of COMMAND_SUBJECTS) {
       const found = now.get(s.id);
       expect(found?.kind).toBe(s.kind);
@@ -258,6 +268,151 @@ describe('core fault controls', () => {
   });
 });
 
+/** Run the steps of an Enter or Tab case on the core editor, and read what the page reads. */
+function moveInCore(c: RouteCase): Promise<Observation> {
+  return withMounted(createXlsxEditor, c.book!, ({ e, host, scroller }) => {
+    e.setMode(c.mode);
+    const grid = scroller()!;
+    const { KeyboardEvent } = grid.ownerDocument.defaultView as unknown as typeof globalThis;
+    const seen: Record<string, Observation[string]> = {};
+    let prevented: boolean | null = null;
+    let revision = 0;
+    for (const { as, ...step } of c.steps) {
+      let out = 'done';
+      if (step.k === 'focusGrid') {
+        e.focus();
+        out = String(host.contains(host.ownerDocument.activeElement));
+      } else if (step.k === 'refer') out = String(e.selectReference(step.ref).ok);
+      else if (step.k === 'reset') {
+        prevented = null;
+        revision = e.snapshot().revision;
+      } else if (step.k === 'press') {
+        const event = new KeyboardEvent('keydown', {
+          key: step.key.replace('Shift+', ''),
+          shiftKey: step.key.startsWith('Shift+'),
+          bubbles: true,
+          cancelable: true,
+        });
+        prevented = !grid.dispatchEvent(event);
+      } else throw new Error('step');
+      if (as) seen[as] = out;
+    }
+    const s = e.snapshot();
+    return {
+      ...seen,
+      active: s.activeCell?.ref ?? null,
+      selectionRef: s.selectionRef,
+      prevented,
+      refusal: s.refusal?.code ?? null,
+      editing: s.editing,
+      edits: s.revision - revision,
+    };
+  });
+}
+
+const move = (name: string): RouteCase => MOVE_CASES.find((c) => c.name === `keys.${name}`)!;
+/** `c` without the first or the last step that presses `key`. */
+function without(c: RouteCase, key: string, last = false): RouteCase {
+  const at = c.steps.map((s) => s.k === 'press' && s.key === key);
+  const drop = last ? at.lastIndexOf(true) : at.indexOf(true);
+  if (drop < 0) throw new Error('no such key');
+  return { ...c, steps: c.steps.filter((_, i) => i !== drop) };
+}
+/** Enter and Tab cases with one key changed: each must fail its check. */
+const moveFaults = (): RouteCase[] => [
+  // No typed text: nothing was refused, so the key moves.
+  ...['enter-refused-range-stays', 'tab-refused-range-stays'].map((n) => without(move(n), '7')),
+  ...['enter-refused-cell-stays', 'tab-refused-cell-stays'].map((n) => without(move(n), '7')),
+  // Typed text that the cell refused: the key stays in the cell.
+  ...(['enter-next-in-range', 'tab-next-in-range', 'enter-steps', 'tab-steps'].map((n) => {
+    const c = move(n);
+    return { ...c, steps: [...c.steps.slice(0, 2), { k: 'press', key: '7' }, ...c.steps.slice(2)] };
+  }) as RouteCase[]),
+  // One range in place of three, and one cell in place of a range.
+  ...['enter-next-range', 'tab-next-range', 'enter-next-in-range', 'tab-next-in-range'].map(
+    (n) => ({
+      ...move(n),
+      steps: move(n).steps.map((s) => (s.k === 'refer' ? { ...s, ref: 'C3' } : s)),
+    })
+  ),
+  // An arrow in place of the first Tab: the run starts one column later. And one Enter fewer.
+  {
+    ...move('tab-run-returns'),
+    steps: move('tab-run-returns').steps.map((s, i, all) =>
+      i === all.findIndex((x) => x.k === 'press') ? { k: 'press', key: 'ArrowRight' } : s
+    ),
+  },
+  without(move('enter-starts-no-run'), 'Enter'),
+  // The arrow does not end the run.
+  without(move('tab-run-arrow-ends'), 'ArrowRight'),
+  without(move('enter-after-arrow'), 'ArrowDown'),
+  // The key is inside the grid, so the browser does not take it; and the run goes on.
+  without(move('tab-leaves-grid'), 'Shift+Tab'),
+  without(move('tab-leave-ends-run'), 'Shift+Tab', true),
+];
+
+describe('the Enter and Tab cases', () => {
+  test('each case gives its expected state on the core editor', async () => {
+    for (const c of MOVE_CASES)
+      expect([c.name, outcomeOf(c, await moveInCore(c))]).toEqual([c.name, c.expected]);
+  }, 60_000);
+
+  test('each key has a positive case in both modes and a control with another outcome', () => {
+    for (const [key, s] of Object.entries(S)) {
+      if (!/#?handleGridKey:(Enter|Tab)/.test(s.id)) continue;
+      const own = MOVE_CASES.filter((c) => c.subjects.react === key && c.subjects.vue === key);
+      const positive = own.filter((c) => c.role === 'positive');
+      expect(new Set(positive.map((c) => c.state))).toEqual(new Set(s.states));
+      const other = own.filter((c) => c.role === 'control').map((c) => c.expected);
+      expect(other.length).toBeGreaterThan(0);
+      for (const c of positive) expect(other).not.toContain(c.expected);
+    }
+  });
+
+  test('a case with one key left out or added, or another selection, fails', async () => {
+    const got: string[] = [];
+    for (const c of moveFaults()) {
+      const outcome = outcomeOf(c, await moveInCore(c));
+      expect([c.name, outcome]).toEqual([c.name, expect.stringMatching(/^mismatch\./)]);
+      got.push(outcome);
+    }
+    expect(got).toHaveLength(18);
+  }, 60_000);
+
+  test('a dismissal or a selection that does nothing fails its check', async () => {
+    const checks = [
+      'commands.core.dismiss.entry-lets-move',
+      'commands.core.select-all.whole-sheet',
+      'commands.core.select-ranges.last-active',
+    ];
+    const inert = await outcomes(
+      faulty(() => ({
+        dismissRefusal: () => undefined,
+        selectAll: () => undefined,
+        selectRanges: () => false,
+      })),
+      ...checks
+    );
+    for (const check of checks) expect(inert[check]).toMatch(/^mismatch\./);
+    // The fault: each member acts where the control needs silence.
+    const eager = await outcomes(
+      faulty((e) => ({
+        dismissRefusal: () => void e.select({ row: 2, col: 2 }),
+        selectAll: () => {
+          e.cancelEdit();
+          e.selectAll();
+        },
+        selectRanges: (ranges) =>
+          e.selectRanges(ranges.length > 0 ? [{ anchor: { row: 2, col: 2 } }] : []),
+      })),
+      'commands.core.dismiss.nothing-silent',
+      'commands.core.select-all.composing-stays',
+      'commands.core.select-ranges.invalid-stays'
+    );
+    for (const outcome of Object.values(eager)) expect(outcome).toMatch(/^mismatch\./);
+  }, 60_000);
+});
+
 describe('the read counters', () => {
   test('each anchor occurs once in the command module, and the served text wraps each', () => {
     const source = readFileSync(COMMANDS_SOURCE, 'utf8');
@@ -306,7 +461,7 @@ describe('the record binding', () => {
     const passing = specs.map((spec) => ({ spec, seen: { ...spec.want } }));
     const ok = evidenceOf(head(), passing, true);
     expect(ok.errors).toEqual([]);
-    expect(new Set(ok.records.map((r) => r.subject.id)).size).toBe(68);
+    expect(new Set(ok.records.map((r) => r.subject.id)).size).toBe(78);
     expect(JSON.stringify(ok.records)).not.toContain('/home');
     const [first, ...rest] = passing;
     const failed = evidenceOf(head(), [{ spec: first!.spec, seen: null }, ...rest], true);
@@ -318,7 +473,7 @@ describe('the record binding', () => {
       passing.filter((r) => !['active', 'editable'].includes(r.spec.state)),
       true
     );
-    expect(missing.errors.filter((e) => e.endsWith('unverified'))).toHaveLength(68);
+    expect(missing.errors.filter((e) => e.endsWith('unverified'))).toHaveLength(78);
   });
 
   test('a subject that is missing or changed its states gives an error and no record', async () => {
@@ -363,7 +518,7 @@ describe.skipIf(!BROWSER)('the browser checks', () => {
     );
     const out = evidenceOf(head(), [...(await runCases(CORE_CASES)), ...runs], true);
     expect(out.errors).toEqual([]);
-    expect(new Set(out.records.map((r) => r.subject.id)).size).toBe(68);
+    expect(new Set(out.records.map((r) => r.subject.id)).size).toBe(78);
   }, 600_000);
 
   test('a stub of either read fails the check of that read', async () => {
@@ -472,6 +627,15 @@ describe.skipIf(!BROWSER)('the browser checks', () => {
     const { runs, errors } = await runCommandCases([], ADAPTERS, 'none', faults);
     expect(errors).toEqual([]);
     expect(runs).toHaveLength(6);
+    for (const r of runs) expect(outcomeOf(r.spec, r.seen)).toMatch(/^mismatch\./);
+  }, 300_000);
+
+  test('an Enter or Tab case with one key left out or added fails', async () => {
+    const { runCommandCases } = await import('./browser-checks.ts');
+    const faults = moveFaults();
+    const { runs, errors } = await runCommandCases([], ADAPTERS, 'none', faults);
+    expect(errors).toEqual([]);
+    expect(runs).toHaveLength(2 * faults.length);
     for (const r of runs) expect(outcomeOf(r.spec, r.seen)).toMatch(/^mismatch\./);
   }, 300_000);
 });

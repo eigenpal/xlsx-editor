@@ -22,7 +22,8 @@ import { flushEditor } from './flush-editor.ts';
 import { formulaSlice } from '../chrome-status.ts';
 import { readSqref, unionCover } from '../selection-ranges.ts';
 import { historyGridSelection, openingSelection } from '../selection.ts';
-import { cycleSelection } from '../grid-keys.ts';
+import { cycleSelection } from '../range-cycle.ts';
+import { linesOf } from './lines-of.ts';
 import {
   WorkbookDocumentStore,
   attr,
@@ -416,7 +417,7 @@ describe('keys on a selection of several ranges', () => {
   });
 
   test('cycleSelection skips a hidden cell of the next range', () => {
-    const hidden = { row: (i: number) => i === 4, col: () => false };
+    const hidden = linesOf({ row: (i) => i === 4 });
     const sel = {
       sheetIndex: 0,
       active: { row: 0, col: 0 },
@@ -426,8 +427,8 @@ describe('keys on a selection of several ranges', () => {
       activeRange: 0,
     };
     const next = cycleSelection(sel, sel.active, false, 1, hidden, []);
-    expect(next.active).toEqual({ row: 5, col: 1 });
-    expect(next.activeRange).toBe(1);
+    expect(next?.active).toEqual({ row: 5, col: 1 });
+    expect(next?.activeRange).toBe(1);
   });
 });
 

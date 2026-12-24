@@ -166,7 +166,8 @@ export interface XlsxEditorInstance {
   focus(): void;
   /**
    * Forget the refusal that the snapshot shows: chrome ended the command that it explains, for
-   * example Escape ended a sheet rename whose name was refused. Changes no cell.
+   * example Escape ended a sheet rename whose name was refused. Changes no cell. When a refused save
+   * replaced the refusal of a typed entry (`commitEdit`), that refusal shows again.
    */
   dismissRefusal(): void;
   /**
@@ -210,9 +211,9 @@ export interface XlsxEditorInstance {
    * table range, or a shared master that cannot unshare, refuses with `shared-formula`, as a
    * clear of that cell does. A shared master whose child formula would move out of the grid opens
    * an editor, and its commit is refused with `shared-formula`. An active cell in a hidden row or
-   * column refuses with `hidden-entry` and the cell as the subject, because the user does not see
-   * the value that the entry would replace. An edit that opens clears an earlier refusal, except
-   * `edit-dropped`.
+   * column, or under a merged range that does not start at it, refuses with `hidden-entry` and the
+   * cell as the subject, because the user does not see the value that the entry would replace. An
+   * edit that opens clears an earlier refusal, except `edit-dropped`.
    */
   beginEdit(text?: string, mode?: CellEditMode): EditResult;
   /**
@@ -230,7 +231,11 @@ export interface XlsxEditorInstance {
    * edit, only the active cell moves, and the grid takes the keyboard. So a field such as the
    * formula bar maps each of these keys to one call, with or without an open edit. A `move`
    * that is not an `EditMove` throws a `TypeError` before anything changes. With no open edit
-   * and no workbook ready, it is refused with `loading` or `not-editable`.
+   * and no workbook ready, it is refused with `loading` or `not-editable`. While the refusal
+   * `hidden-entry`, `locked`, `shared-formula`, or `cell-alternate-content` of a typed entry that
+   * opened no editor holds, a `move` is refused with it and the active cell stays, so the next
+   * value of the user replaces no other cell. A save, done or refused, does not end that. An open
+   * with no text (`beginEdit()`) is no typed entry, except in a hidden cell.
    */
   commitEdit(move?: EditMove): EditResult;
   /**
@@ -261,7 +266,8 @@ export interface XlsxEditorInstance {
    * sheet. A defined name (`x:definedName`) goes to its range when its text is one such
    * reference with a sheet name. A name that the shown sheet scopes (`@localSheetId`) comes
    * before a workbook name, and a sheet prefix (`Data!Rates`) reads the name that that sheet
-   * scopes. The active cell is the top-left cell of the range, and the view scrolls to it.
+   * scopes. The active cell is the first cell of the range that shows, and the view scrolls to
+   * it. A range that shows no cell, such as one hidden cell, keeps its top-left cell active.
    * Several cell or range references, space delimited as `snapshot().selectionRef` writes them
    * (`B2:C4 E5`), select those ranges on the shown sheet, as `selectRanges` does; each one must
    * read. An open cell edit commits first, as `select` states.
@@ -300,8 +306,8 @@ export interface XlsxEditorInstance {
    * omitted or is the cell of that edit, so its text is not lost; a refused commit refuses the
    * write. Another `at` leaves the open edit open. A write to the active cell keeps the selection
    * in its undo step, so undo and redo select it again. A write to another cell through `at`
-   * keeps none: undo and redo of it leave the selection as it is. A cell in a hidden row or column
-   * takes the value too: a caller names its cell, and only a typed entry is refused with
+   * keeps none: undo and redo of it leave the selection as it is. A cell in a hidden row or column,
+   * or under a merged range, takes the value too: only a typed entry is refused with
    * `hidden-entry`. While an input method composes, it is refused with `composing`.
    */
   enterValue(text: string, at?: GridPoint): EditResult;

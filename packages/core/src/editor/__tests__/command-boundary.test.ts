@@ -499,6 +499,7 @@ describe('an open edit commits only to its own sheet', () => {
       t: (k) => k,
       surface: () => null,
       say: () => {},
+      holds: () => true,
       silence: () => {},
       merges: () => [],
       cellFont: () => ({ family: 'sans-serif', sizePt: 11 }),

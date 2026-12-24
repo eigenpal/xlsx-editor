@@ -445,7 +445,7 @@
       "decimals-unchanged": "The decimal places were not changed: no selected cell has a number format whose decimal places can change.",
       "style-limit": "The edit was not applied: the workbook holds too many cell formats.",
       "invalid-part": "The edit was not applied: it would leave the workbook invalid.",
-      "locked": "The edit was not applied: the sheet is protected, and the cell is locked.",
+      "locked": "The edit was not applied: the sheet is protected, and {subject} is locked. To go on, press an arrow key in the grid or select an unlocked cell. Escape leaves the formula bar.",
       "structure-blocked": "The edit was not applied: {subject} can refer to content that the edit changes, and the editor cannot update that reference.",
       "sheet-range-blocked": "The editor blocked this edit because {subject} refers to a range of sheets that the edit can change. Change that reference first.",
       "grid-full": "The edit was not applied: {subject} would move past the last row or column of the sheet.",
@@ -506,7 +506,7 @@
       "hidden-ranges": "The command did not run: hidden rows or columns split the selection, and the command cannot change its parts together. Select fewer rows or columns, then try again.",
       "hidden-delete": "Nothing was deleted: the selection has hidden rows or columns, and a delete would remove them too. Select rows or columns with no hidden ones between them, then try again.",
       "hidden-merge": "The cells were not merged: the hidden cell {subject} holds a value that the merge would remove. Select a range without that cell, then try again.",
-      "hidden-entry": "Nothing was entered: the active cell {subject} is in a hidden row or column. Select a cell that shows in the grid, then try again."
+      "hidden-entry": "Nothing was entered: the active cell {subject} is in a hidden row or column, or under a merged cell. To go on, press an arrow key in the grid. Escape leaves the formula bar."
     },
     "refusedUnnamed": {
       "shared-formula": "The edit was not applied: it would change a formula range that the editor cannot rewrite or remove. Edit another cell.",
@@ -532,7 +532,8 @@
       "go-to-sheet": "Nothing was selected: no visible worksheet has that name. Type the name of a worksheet tab before the exclamation mark.",
       "merge-overlap": "The cells were not merged: the selection overlaps a merged range. Unmerge it first, or select another range.",
       "hidden-merge": "The cells were not merged: a hidden cell holds a value that the merge would remove. Select a range without hidden cells, then try again.",
-      "hidden-entry": "Nothing was entered: the active cell is in a hidden row or column. Select a cell that shows in the grid, then try again."
+      "hidden-entry": "Nothing was entered: the active cell is in a hidden row or column, or under a merged cell. To go on, press an arrow key in the grid. Escape leaves the formula bar.",
+      "locked": "The edit was not applied: the sheet is protected, and the cell is locked. To go on, press an arrow key in the grid or select an unlocked cell. Escape leaves the formula bar."
     },
     "cutRefused": {
       "hidden-cells": "The cells were not cut: they are in hidden rows or columns. Select cells that show in the grid, then try again.",

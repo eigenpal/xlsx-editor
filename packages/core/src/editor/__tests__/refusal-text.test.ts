@@ -229,7 +229,7 @@ describe('refusalText', () => {
       'The command was not applied: a cell edit is still open. Press Enter to finish it or Escape to cancel it, then try again.',
       'The command was not applied: a workbook is loading.',
       'The edit was not applied: no workbook is open for editing.',
-      'The edit was not applied: the sheet is protected, and the cell is locked.',
+      'The edit was not applied: the sheet is protected, and the cell is locked. To go on, press an arrow key in the grid or select an unlocked cell. Escape leaves the formula bar.',
       'The format was not applied: the sheet is protected, and formatting cells is not allowed.',
       'The formats were not cleared: the sheet is protected, and formatting cells is not allowed.',
       'The cells were not cleared: the sheet is protected, and a cell in the selection is locked.',
@@ -240,6 +240,41 @@ describe('refusalText', () => {
     for (const text of texts)
       for (const sentence of text.split(/(?<=\.) /))
         expect(sentence.split(' ').length).toBeLessThanOrEqual(20);
+  });
+
+  test('an entry in a locked or a hidden cell names the cell and the keys that go on', () => {
+    const leave = 'Escape leaves the formula bar.';
+    const locked = `To go on, press an arrow key in the grid or select an unlocked cell. ${leave}`;
+    const hidden = `To go on, press an arrow key in the grid. ${leave}`;
+    const cases = [
+      [
+        { code: 'locked', lock: 'cell', subject: 'C5' },
+        `The edit was not applied: the sheet is protected, and C5 is locked. ${locked}`,
+      ],
+      [
+        { code: 'locked', lock: 'cell' },
+        `The edit was not applied: the sheet is protected, and the cell is locked. ${locked}`,
+      ],
+      [
+        { code: 'hidden-entry', subject: 'C5' },
+        `Nothing was entered: the active cell C5 is in a hidden row or column, or under a merged cell. ${hidden}`,
+      ],
+      [
+        { code: 'hidden-entry' },
+        `Nothing was entered: the active cell is in a hidden row or column, or under a merged cell. ${hidden}`,
+      ],
+    ] as const;
+    for (const [refusal, text] of cases) {
+      expect(refusalText(refusal, english)).toBe(text);
+      for (const sentence of text.split(/(?<=\.) /))
+        expect(sentence.split(' ').length).toBeLessThanOrEqual(20);
+    }
+    // A command keeps its own words, whatever the refusal names.
+    expect(
+      refusalText({ code: 'locked', lock: 'cell', command: 'clear', subject: 'C5' }, english)
+    ).toBe(
+      'The cells were not cleared: the sheet is protected, and a cell in the selection is locked.'
+    );
   });
 
   test('a shared master refused for the formula of one cell names both cells', () => {

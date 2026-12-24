@@ -116,7 +116,7 @@ export function textMovement(arg: 'scroll' | 'resize'): Omit<Row, 'state'>[] {
     faults: ['deaf', 'keep'] as const,
   };
   return [
-    { ...common, name: arg, body: 'text.scroll', expected: { moved, live: [1, 0] } },
+    { ...common, name: arg, body: 'text.scroll', expected: { moved, live: [2, 0] } },
     { ...common, name: 'stored-' + arg, body: 'text.stored', expected: { moved, live: [1, 1, 0] } },
   ];
 }

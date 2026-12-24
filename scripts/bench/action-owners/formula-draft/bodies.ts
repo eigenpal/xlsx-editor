@@ -280,7 +280,9 @@ async function dismiss(r: Rig, field: HTMLTextAreaElement) {
 }
 
 function scrollMarks(r: Rig) {
-  const at = () => r.all('.xlsx-formula-ink-text')[0]?.style.transform ?? null;
+  const at = () =>
+    r.bar().nextElementSibling?.querySelector<HTMLElement>('.xlsx-formula-ink-text')?.style
+      .transform ?? null;
   const moved = [at()];
   r.bar().scrollLeft = 30;
   (r.check.arg === 'resize' ? window : r.bar()).dispatchEvent(new Event(r.check.arg));

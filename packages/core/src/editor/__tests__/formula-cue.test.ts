@@ -45,6 +45,7 @@ const NEXT: Readonly<Record<Use, string>> = {
   commit: 'F2: arrows finish',
 };
 
+const brackets = (m: Open) => m.doc.querySelectorAll('.xlsx-formula-ink-point');
 const cueOf = (m: Open) => m.doc.querySelector('.xlsx-cell-content-keys') as HTMLElement;
 const full = (m: Open) => cueOf(m).querySelector('.xlsx-cell-content-keys-full')?.textContent ?? '';
 const said = (m: Open) =>
@@ -221,6 +222,8 @@ for (const where of WHERE)
         test(`${name}: names what ${k} does`, async () => {
           const m = await start(where);
           const now = uses(m)!.now;
+          const caret = m.field.selectionStart === m.field.selectionEnd;
+          expect(brackets(m).length).toBe(now === 'pick' && caret ? 1 : 0);
           expect(pressed(m, k)).toBe(now);
         });
 
@@ -232,6 +235,8 @@ for (const where of WHERE)
           // At once, and still after the key goes up.
           expect(uses(m)!.now).toBe(next);
           expect(said(m)).toBe(NOW[next]);
+          const caret = m.field.selectionStart === m.field.selectionEnd;
+          expect(brackets(m).length).toBe(next === 'pick' && caret ? 1 : 0);
           m.field.dispatchEvent(new (win(m.field).KeyboardEvent)('keyup', { key: 'F2' }));
           expect(uses(m)!.now).toBe(next);
         }
@@ -258,6 +263,23 @@ for (const where of WHERE)
       expect(said(m)).toBe('');
     });
 
+    test('only the caret that can pick a cell has a bracket', async () => {
+      const m = await started(where, '=SUM(');
+      expect(brackets(m).length).toBe(1);
+      const point = brackets(m)[0]!;
+      expect(point.closest('[aria-hidden="true"]')).not.toBeNull();
+      expect(point.previousSibling?.textContent).toBe('=SUM(');
+      key(m.field, 'F2');
+      expect(brackets(m).length).toBe(0);
+      key(m.field, 'F2');
+      expect(brackets(m).length).toBe(1);
+      type(m.field, 'SU');
+      expect(options(m).length).toBeGreaterThan(0);
+      expect(brackets(m).length).toBe(0);
+      m.editor.cancelEdit();
+      expect(brackets(m).length).toBe(0);
+    });
+
     test('an open list has no cue, and keeps its room', async () => {
       const m = await started(where, '=SU');
       expect(options(m).length).toBeGreaterThan(0);
@@ -280,6 +302,7 @@ for (const where of WHERE)
       const other = m.doc.createElement('input');
       m.doc.body.append(other);
       other.focus();
+      expect(brackets(m).length).toBe(0);
       expect(full(m)).toBe('');
       m.field.focus();
       expect(uses(m)!.now).toBe('pick');
@@ -299,6 +322,7 @@ for (const where of WHERE)
       const m = await started(where, '=SUM(');
       m.field.setAttribute('data-offscreen', '');
       moved(m);
+      expect(brackets(m).length).toBe(0);
       expect(full(m)).toBe('');
       m.field.removeAttribute('data-offscreen');
       key(m.field, 'ArrowLeft');
@@ -312,6 +336,7 @@ for (const where of WHERE)
       if (where === 'cell') m.input.dispatchEvent(new (win(m.input).Event)('compositionstart'));
       else m.editor.setEditText(m.bar.value, { composing: true });
       moved(m);
+      expect(brackets(m).length).toBe(0);
       expect(full(m)).toBe('');
     });
   });

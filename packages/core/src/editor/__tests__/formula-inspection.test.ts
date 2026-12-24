@@ -214,7 +214,7 @@ describe('an edit and the gestures of the grid go first', () => {
     expect([
       ...counts(m),
       m.host.querySelectorAll('.xlsx-formula-outlines--stored').length,
-    ]).toEqual([1, 1, 0]);
+    ]).toEqual([2, 1, 0]);
     key(m.input, 'Escape');
     flushEditor(m.editor);
     expect(marks(m).map((el) => el.textContent)).toEqual(['D2:D3']);

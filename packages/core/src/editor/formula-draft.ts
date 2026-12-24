@@ -32,7 +32,6 @@ import { beginEdge, beginPick, nextPick, pickAt } from './formula-drag-pick.ts';
 import { nudged } from './formula-edge.ts';
 import { followFormulaField, focused, putDraft, showSelectionEnd, take } from './formula-field.ts';
 import { FormulaHover } from './formula-hover.ts';
-import { FormulaInk } from './formula-ink.ts';
 import { FormulaInspection } from './formula-inspection.ts';
 import { FormulaMenu } from './formula-menu.ts';
 import { FormulaOutlines } from './formula-outlines.ts';
@@ -64,12 +63,8 @@ export class FormulaDraft {
   readonly #edits: CellEditing;
   readonly #menu = new FormulaMenu(() => this.#draw());
   readonly #outlines = new FormulaOutlines();
-  readonly #standIn = new FormulaStandIn();
+  readonly #standIn = new FormulaStandIn(() => this.#draw());
   readonly #inspection: FormulaInspection;
-  readonly #ink = new FormulaInk((index) => {
-    this.#inkReference = index;
-    this.#draw();
-  });
   /** The mounted formula bar fields, each with the removal of its listeners. */
   readonly #bars = new Map<HTMLTextAreaElement, () => void>();
   #surface: {
@@ -134,8 +129,6 @@ export class FormulaDraft {
   readonly #references = new ShownReferences();
   /** The field did not show the text of now yet: the next paint looks once more. */
   #late = false;
-  /** The reference whose text is under the pointer: its outline is the strong one. */
-  #inkReference: number | null = null;
 
   constructor(edits: CellEditing) {
     this.#edits = edits;
@@ -919,13 +912,14 @@ export class FormulaDraft {
     const at = this.#standIn.follow(shown, this.#edits, this.#bars.keys());
     const formula = sheet !== undefined && isFormula(text);
     // A framework can render the text of a new active cell, or of the cell editor, after this call.
-    if ((at !== shown || (formula && open === null)) && at?.value !== text && !this.#late) {
+    const waiting = (at !== shown || (formula && open === null)) && at?.value !== text;
+    if (!this.#late && (waiting || (formula && this.#standIn.pending(text)))) {
       this.#late = true;
       this.#edits.host.schedule();
     }
     if (!formula) {
       this.#clear();
-      return this.#standIn.show(this.#ink, null, [], null);
+      return this.#standIn.show(null, [], null);
     }
     const home = this.#edits.home?.name;
     this.#references.read(text, sheet, home);
@@ -938,17 +932,23 @@ export class FormulaDraft {
     this.#references.mark(here, now ? (this.#liveIn(now) ?? now).also : []);
     this.#hover.read();
     this.#draw();
-    // The marks of an unchanged text stay as they are, so a caret move repaints none of them.
-    this.#standIn.show(this.#ink, marked, this.#references.list, this.#references.strong);
     // Selecting an argument in a stored formula can show its meaning before the first change.
     // An unselected field still leaves the keyboard with the user and opens no list.
     this.#choices.show(field, now, at);
-    this.#showKeys();
+    this.#showKeys(undefined, marked);
     if (left && open !== null) this.#cue.repeats(text, null);
   }
 
   /** Show what the arrow keys do at the caret, beside each formula bar field. */
-  #showKeys(uses = this.#arrows.uses(this.#field())): void {
+  #showKeys(uses = this.#arrows.uses(this.#field()), marked?: HTMLTextAreaElement | null): void {
+    // The open list takes the arrow keys before a range (x:f, CT_CellFormula, ECMA-376
+    // Part 1, 18.3.1.40 and 18.17.2.3.1). See formula-cue.test.ts for the key actions.
+    this.#standIn.show(
+      marked,
+      this.#references.list,
+      this.#references.strong,
+      uses?.now === 'pick'
+    );
     const { input, draft } = this.#edits;
     // With no open edit, the field with the keyboard shows the stored formula.
     const stored = draft === null && this.#references.open ? this.#field() : null;
@@ -957,7 +957,7 @@ export class FormulaDraft {
 
   /** The index of the reference with the strong outline, or null. */
   get #strong(): number | null {
-    return this.#drag?.edge?.index ?? this.#inkReference ?? this.#references.atCaret;
+    return this.#drag?.edge?.index ?? this.#standIn.hovered ?? this.#references.atCaret;
   }
 
   /** Outline the references while the edit is open, on the grid that the user sees. */
@@ -978,7 +978,7 @@ export class FormulaDraft {
   #clear(): void {
     this.#surface?.pointer.picks.reset();
     // The marks first: the end of their hover draws the outlines once more.
-    this.#ink.clear();
+    this.#standIn.clearMarks();
     this.#outlines.clear();
     this.#choices.reset();
     this.#references.clear();

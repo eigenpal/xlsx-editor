@@ -47,7 +47,10 @@ const cueOf = (m: Open) => m.doc.querySelector('.xlsx-cell-content-keys') as HTM
 const said = (m: Open) =>
   m.host.querySelector('[aria-live="polite"]')!.textContent!.replace(/\u00a0|\u200b/g, '');
 /** The references that stand out in the text of the field. */
-const strong = (m: Open) => m.doc.querySelectorAll('.xlsx-formula-ink-mark--active').length;
+const strong = (m: Open) =>
+  [...m.doc.querySelectorAll('.xlsx-formula-ink')].map(
+    (layer) => layer.querySelectorAll('.xlsx-formula-ink-mark--active').length
+  );
 const undo = (m: Open) => runToolbarCommand(m.editor, 'history.undo');
 const redo = (m: Open) => runToolbarCommand(m.editor, 'history.redo');
 
@@ -261,9 +264,9 @@ for (const where of WHERE)
 
     test('the cue, the marks and the voice say how many, and how to stop', async () => {
       const m = await started(where, '=|B2|+B2*B2');
-      expect(strong(m)).toBe(1);
+      expect(strong(m)).toEqual([1, 1]);
       key(m.field, 'F2', { shiftKey: true });
-      expect(strong(m)).toBe(3);
+      expect(strong(m)).toEqual([3, 3]);
       expect(cueOf(m).title).toMatch(/^3 matches change together\. (Esc: stop|F2: pick cells)$/);
       expect(said(m)).toBe('3 matching references change together. Escape stops this.');
       click(m, 'C5');
@@ -271,9 +274,9 @@ for (const where of WHERE)
       expect(said(m)).toBe('C5 in 3 places');
       key(m.field, 'F2', { shiftKey: true });
       expect(said(m)).toBe('3 matching references change together. Escape stops this.');
-      expect([draft(m), strong(m)]).toEqual(['=C5+C5*C5', 3]);
+      expect([draft(m), strong(m)]).toEqual(['=C5+C5*C5', [3, 3]]);
       key(m.field, 'Escape');
-      expect(strong(m)).toBe(1);
+      expect(strong(m)).toEqual([1, 1]);
     });
 
     test.each([

@@ -102,8 +102,10 @@ interface Mark {
   readonly className: string;
 }
 
-/** The caret of another field that the layer draws, or its selected range. */
+/** The range cue at the caret, or the caret and selection of a field outside the view. */
 interface ShownCaret {
+  readonly mirror: boolean;
+  readonly pick: boolean;
   readonly start: number;
   readonly end: number;
 }
@@ -228,6 +230,11 @@ export class FormulaInk {
     this.#onHover = onHover;
   }
 
+  /** The reference under the pointer, in the same list as the marks. */
+  get hovered(): number | null {
+    return this.#over?.index ?? null;
+  }
+
   /**
    * Mark `references` in the text that `input` holds now, and the parentheses at its caret, and
    * remove the previous marks. Give the references in text order, with offsets in `input.value`.
@@ -241,7 +248,8 @@ export class FormulaInk {
     input: HTMLTextAreaElement,
     references: readonly InkReference[],
     active: StrongMarks,
-    typed: HTMLTextAreaElement = input
+    typed: HTMLTextAreaElement = input,
+    pick = false
   ): void {
     const text = input.value;
     if (typed.value !== text) {
@@ -254,7 +262,11 @@ export class FormulaInk {
     const marks = usable ? marksOf(references, active, text.length) : [];
     const parentheses = usable ? this.#parenthesesIn(typed, text, marks) : [];
     const { selectionStart: start, selectionEnd: end } = typed;
-    const caret = usable && typed !== input ? { start, end } : null;
+    const mirror = typed !== input;
+    // The bracket and the words in the formula bar follow the same key action. A selected
+    // reference has an outline instead. Never put a bracket on a second copy of the text.
+    const point = pick && caretOf(typed) !== null;
+    const caret = usable && (mirror || point) ? { start, end, mirror, pick: point } : null;
     if (marks.length === 0 && parentheses.length === 0 && !caret) {
       this.clear();
       return;
@@ -266,7 +278,9 @@ export class FormulaInk {
       sameMarks(marks, this.#marks) &&
       sameParentheses(parentheses, this.#parentheses) &&
       caret?.start === this.#caret?.start &&
-      caret?.end === this.#caret?.end;
+      caret?.end === this.#caret?.end &&
+      caret?.pick === this.#caret?.pick &&
+      caret?.mirror === this.#caret?.mirror;
     if (same && !this.#stale) return;
     const changed = text !== this.#text;
     const open = this.#open ?? this.#mount(input);
@@ -454,7 +468,7 @@ export class FormulaInk {
     this.#parentheses = parentheses;
   }
 
-  /** Draw the caret of another field, or its selected text. A new caret starts to blink again. */
+  /** Keep the bracket separate from the text marks. It must not blink with a mirrored caret. */
   #drawCaret(open: OpenInk, text: string, caret: ShownCaret | null): void {
     open.caret?.remove();
     [open.caret, this.#caret] = [null, caret];
@@ -462,10 +476,17 @@ export class FormulaInk {
     const doc = open.input.ownerDocument;
     const { start, end } = caret;
     const at = doc.createElement('span');
-    at.className = `xlsx-formula-ink-${start === end ? 'caret' : 'selection'}`;
+    if (caret.mirror) at.className = `xlsx-formula-ink-${start === end ? 'caret' : 'selection'}`;
+    if (caret.pick) {
+      at.classList.add('xlsx-formula-ink-point');
+      // At the end of a long line the caret can reach the edge of the field.
+      // Put the bracket on the side with text. Keep it after a new line.
+      if (start > 0 && text[start - 1] !== '\n' && (end === text.length || text[end] === '\n'))
+        at.classList.add('xlsx-formula-ink-point--end');
+    }
     at.textContent = text.slice(start, end);
     open.caret = doc.createElement('div');
-    open.caret.className = 'xlsx-formula-ink-over';
+    open.caret.className = caret.mirror ? 'xlsx-formula-ink-over' : 'xlsx-formula-ink-key';
     open.caret.append(text.slice(0, start), at, `${text.slice(end)}\n`);
     open.copy.append(open.caret);
   }
@@ -583,6 +604,7 @@ export class FormulaInk {
     setStyle(open, anchor, 'z-index', zIndex);
     setStyle(open, view, 'width', px(clientWidth + fraction));
     setStyle(open, view, 'height', px(clientHeight));
+    open.caret?.toggleAttribute('data-overflow', scrollWidth > clientWidth);
     for (const [name, value] of looks) setStyle(open, copy, name, value);
     this.#scroll();
     place();

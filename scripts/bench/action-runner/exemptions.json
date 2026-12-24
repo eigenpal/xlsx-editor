@@ -16,6 +16,22 @@
       "owner": "Editor maintainers",
       "reviewBy": "2027-01-13",
       "fingerprint": "94f409f58875c0e6be8a74ff59f13dda7b5e7b759e542d69c2d5dc22629f6b61"
+    },
+    {
+      "scope": "consumer:packages/core/src/editor/formula-ink.ts#FormulaInk.#listen:adapter.addEventListener:1",
+      "allows": "changed-expectation",
+      "reason": "Each field follows its own scroll and size while both show the formula. Closing removes both listeners.",
+      "owner": "Editor maintainers",
+      "reviewBy": "2027-01-14",
+      "fingerprint": "210224bbd8aaa6ebc1e17ae0c2cf931fae9718ba56663ebc009394e754fe7715"
+    },
+    {
+      "scope": "dynamic:packages/core/src/editor/formula-ink.ts#FormulaInk.#listen:unresolved-event-binding:1",
+      "allows": "changed-expectation",
+      "reason": "Each field follows its own scroll and size while both show the formula. Closing removes both listeners.",
+      "owner": "Editor maintainers",
+      "reviewBy": "2027-01-14",
+      "fingerprint": "88d58333d813b6599c22237f027e2ddf0ac9c4b07f457c10abc45182d6bf4695"
     }
   ]
 }

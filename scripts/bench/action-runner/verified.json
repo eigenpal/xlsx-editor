@@ -20403,7 +20403,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-calculation/writer.ts#WriterCalculation.constructor:editor.subscribe:1"
       },
-      "fingerprint": "40ab85b7f5345740b04add04206b388cc88abcd2a593166e7041578a2c393611",
+      "fingerprint": "e965413ba2e10c53626e9afab53c0f65d88c4696e7faf11483f72da883ccf91a",
       "check": "workbook-write.calculation.active.change",
       "adapter": "server",
       "state": "active",
@@ -20416,7 +20416,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-calculation/writer.ts#WriterCalculation.constructor:editor.subscribe:1"
       },
-      "fingerprint": "40ab85b7f5345740b04add04206b388cc88abcd2a593166e7041578a2c393611",
+      "fingerprint": "e965413ba2e10c53626e9afab53c0f65d88c4696e7faf11483f72da883ccf91a",
       "check": "workbook-write.calculation.inactive.noop",
       "adapter": "server",
       "state": "inactive",
@@ -20429,7 +20429,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-calculation/writer.ts#WriterCalculation.constructor:editor.subscribe:1"
       },
-      "fingerprint": "40ab85b7f5345740b04add04206b388cc88abcd2a593166e7041578a2c393611",
+      "fingerprint": "e965413ba2e10c53626e9afab53c0f65d88c4696e7faf11483f72da883ccf91a",
       "check": "workbook-write.calculation.reopened.resume",
       "adapter": "server",
       "state": "reopened",
@@ -20442,7 +20442,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-calculation/writer.ts#WriterCalculation.constructor:editor.subscribe:1"
       },
-      "fingerprint": "40ab85b7f5345740b04add04206b388cc88abcd2a593166e7041578a2c393611",
+      "fingerprint": "e965413ba2e10c53626e9afab53c0f65d88c4696e7faf11483f72da883ccf91a",
       "check": "workbook-write.calculation.disposed.detached",
       "adapter": "server",
       "state": "disposed",
@@ -20455,7 +20455,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-calculation/writer.ts#WriterCalculation.constructor:editor.subscribe:1"
       },
-      "fingerprint": "40ab85b7f5345740b04add04206b388cc88abcd2a593166e7041578a2c393611",
+      "fingerprint": "e965413ba2e10c53626e9afab53c0f65d88c4696e7faf11483f72da883ccf91a",
       "check": "workbook-write.calculation.active.cancel",
       "adapter": "server",
       "state": "active",

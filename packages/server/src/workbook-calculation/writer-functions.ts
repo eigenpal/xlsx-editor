@@ -10,6 +10,11 @@ import { criteriaFunctions } from '../formula-engine/criteria/conditional';
 import { entries as additional } from '../formula-engine/families/additional-math';
 import { entries as engineering } from '../formula-engine/families/engineering';
 import { entries as arithmetic } from '../formula-engine/families/arithmetic';
+import { entries as calendarFunctions } from '../formula-engine/families/calendar';
+import { entries as dateExtensions, profileOf } from '../formula-engine/families/extra-dates';
+import { entries as text, type TextLocale } from '../formula-engine/families/text';
+import { entries as strings, type ArrayTextProfile } from '../formula-engine/families/extra-text';
+import { entries as money } from '../formula-engine/families/thai-currency';
 import { entries as database } from '../formula-engine/families/database';
 import { listEntries } from '../formula-engine/families/reductions/lists';
 import { positionEntries } from '../formula-engine/families/reductions/positions';
@@ -29,12 +34,35 @@ const criteria = criteriaFunctions({ readsBeyondReference: true });
 // ECMA-376 Part 1, 18.17.5.3 defines numeric tokens, not regional settings.
 export interface WriterRegion {
   readonly decimal?: '.' | ',';
+  readonly locale?: TextLocale;
+  readonly arrayText?: ArrayTextProfile;
 }
 
-export function writerFunctions(region: WriterRegion): ReadonlyMap<string, FunctionEntry> {
+// Match x:workbookPr (CT_WorkbookPr, ECMA-376 Part 1, 18.2.28) and
+// the base dates for Transitional workbooks in Part 4, 15.3.4.
+// Both date parsing and TEXT use the same validated workbook setting.
+function writerFunctions(
+  region: WriterRegion,
+  date1904: boolean
+): ReadonlyMap<string, FunctionEntry> {
+  const dateSystem = date1904 ? '1904' : '1900';
+  const calendar = { dateSystem, conformance: 'transitional' } as const;
+  const extra = dateExtensions({ calendar, profile: profileOf(['DAYS', 'ISOWEEKNUM']) });
+  const locale = region.locale ? { locale: region.locale } : {};
+  if (region.locale && region.decimal && region.decimal !== region.locale.decimal)
+    throw new TypeError('Inconsistent decimal separator');
   const entries: ReadonlyMap<string, FunctionEntry> = new Map([
+    ...calendarFunctions({ calendar }),
+    ['DAYS', extra.get('DAYS')!],
+    ['ISOWEEKNUM', extra.get('ISOWEEKNUM')!],
+    ...text({ dateSystem, ...locale }),
+    ...strings({ ...locale, ...(region.arrayText ? { arrayText: region.arrayText } : {}) }),
+    ...money(),
     ...additional(),
-    ...engineering({ extensions: true, decimalCoefficients: region.decimal === '.' }),
+    ...engineering({
+      extensions: true,
+      decimalCoefficients: (region.locale?.decimal ?? region.decimal) === '.',
+    }),
     ...deterministic,
     ...database(),
     ...listEntries(),
@@ -52,4 +80,14 @@ export function writerFunctions(region: WriterRegion): ReadonlyMap<string, Funct
   return withAllowances(entries, Object.values(expensive).flat());
 }
 
-export const WRITER_FUNCTIONS = writerFunctions({});
+// Capture bounded copies of the region once per writer. The default maps
+// contain no host settings. Never consult the server's regional defaults.
+function profiles(region: WriterRegion) {
+  return { '1900': writerFunctions(region, false), '1904': writerFunctions(region, true) };
+}
+const defaults = profiles({});
+export const WRITER_FUNCTIONS = defaults['1900'];
+
+export function writerProfiles(region?: WriterRegion) {
+  return region ? profiles(region) : defaults;
+}

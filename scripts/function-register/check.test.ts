@@ -326,6 +326,6 @@ describe('evidence faults', () => {
 
   test('the committed evidence names real tests with current digests', () => {
     expect(evidenceProblems(EVIDENCE, repoReader())).toEqual([]);
-    expect(new Set(EVIDENCE.map((r) => r.test.file)).size).toBe(24);
+    expect(new Set(EVIDENCE.map((r) => r.test.file)).size).toBe(30);
   });
 });

@@ -45,6 +45,40 @@ export const CONNECTION_FEATURES: readonly SupportFeature[] = [
     },
   },
   {
+    id: 'editing.connected-dates',
+    name: 'Dates, times and working days in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates date parts, date differences, working days, week numbers and times on the server. Text dates need year, month and day in that order. Text times need 24 hours. Other text forms stay unresolved. In the 1900 date system, serial numbers from 2 to 60 stay unresolved.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [
+        `${CALCULATION}/writer-date-text.test.ts`,
+        `${CALCULATION}/writer-regional-dates.test.ts`,
+        `${CALCULATION}/writer-regional-time.test.ts`,
+        `${CALCULATION}/writer-regional-conventions.test.ts`,
+      ],
+    },
+  },
+  {
+    id: 'editing.connected-text',
+    name: 'Text functions in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation searches, replaces, joins, splits and converts text on the server. A session has no setting for regional conventions. `DOLLAR` and `ARRAYTOTEXT` therefore stay unresolved. `TEXT` with a decimal point or a month name also stays unresolved. `SEARCH` and `PROPER` stay unresolved for text outside ASCII.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [
+        `${CALCULATION}/writer-regional-text.test.ts`,
+        `${CALCULATION}/writer-regional-strings.test.ts`,
+        `${CALCULATION}/writer-regional-extensions.test.ts`,
+        `${CALCULATION}/writer-regional-conventions.test.ts`,
+      ],
+    },
+  },
+  {
     id: 'editing.connected-conditions',
     name: 'Conditional counts, sums and averages',
     category: 'editing',

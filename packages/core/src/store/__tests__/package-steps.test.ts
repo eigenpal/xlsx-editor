@@ -41,6 +41,32 @@ const part = (xml: string): XmlPart => {
 };
 
 describe('parseXmlPartSteps', () => {
+  test('short child lists retain order, ids and separate identities on read and save', () => {
+    const name = '/xl/worksheets/sheet1.xml';
+    const xml =
+      '<worksheet xmlns="' +
+      NS +
+      '"><sheetData><row r="1">  <c r="A1"/><c r="B1"/>' +
+      '<c r="C1"><f>A1+B1</f><v>3</v></c><c r="D1"><v>4</v></c></row>' +
+      '<row r="2"><c r="A2"/><c r="B2"/><c r="C2"/><c r="D2"/><c r="E2"/></row>' +
+      '</sheetData></worksheet>';
+    const parsed = parseXmlPart(name, xml);
+    if (!parsed.ok) throw new Error(parsed.reason);
+    const { value } = drain(parseXmlPartSteps(name, xml));
+    expect(value).toEqual(parsed);
+    const data = parsed.part.root.children[0]!;
+    if (data.type !== 'element') throw new Error('sheetData');
+    const [first, second] = data.children;
+    if (first?.type !== 'element' || second?.type !== 'element') throw new Error('row');
+    expect(first.children.map((c) => c.id)).toEqual(['n4', 'n5', 'n6', 'n11']);
+    expect(second.children).toHaveLength(5);
+    const [a, b] = first.children;
+    if (a?.type !== 'element' || b?.type !== 'element') throw new Error('cell');
+    expect(a.children).not.toBe(b.children);
+    expect(a.nsDecls).not.toBe(b.nsDecls);
+    expect(parseXmlPart(name, serializeXmlPart(parsed.part))).toEqual(parsed);
+  });
+
   test('a long part gives the tree and node ids of the one-pass read, and it yields', () => {
     const xml = longTable();
     expect(xml.length).toBeGreaterThan(2_000_000);

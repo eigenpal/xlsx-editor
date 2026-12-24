@@ -41,14 +41,16 @@ const workbook = (rowHeight: string, protect: readonly [boolean, boolean] = [fal
   });
 
 describe('a corpus schema message', () => {
-  test('keeps the element, the attribute, and the type, and drops the value', () => {
-    expect(
-      schemaMessage(
-        `element row: Schemas validity error : Element '${X}row', attribute 'r': 'O'Brien Secret' is not a valid value of the atomic type 'xs:unsignedInt'.`
-      )
-    ).toBe(
-      `Element '${X}row', attribute 'r': '<value>' is not a valid value of the atomic type 'xs:unsignedInt'.`
-    );
+  test('keeps declared names and removes the value with each message prefix', () => {
+    const message = `Element '${X}row', attribute 'r': 'O'Brien Secret' is not a valid value of the atomic type 'xs:unsignedInt'.`;
+    for (const prefix of [
+      '',
+      'Schemas validity error : ',
+      'element row: Schemas validity error : ',
+    ])
+      expect(schemaMessage(prefix + message)).toBe(
+        `Element '${X}row', attribute 'r': '<value>' is not a valid value of the atomic type 'xs:unsignedInt'.`
+      );
   });
 
   test('keeps a type name with its namespace', () => {

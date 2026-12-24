@@ -697,6 +697,7 @@ const MATCH_CALL = eager(
  * table of one row takes it as the column number (`IndexOneRow`).
  */
 const INDEX: FunctionEntry = {
+  arrayInput: 'item',
   ...eager(
     1,
     4,
@@ -730,6 +731,11 @@ const INDEX: FunctionEntry = {
       if (typeof r !== 'number') return r;
       let c = col === null ? 0 : positionArg(col, context.counter);
       if (typeof c !== 'number') return c;
+      // A direct array argument can supply just the requested position (18.17.7.166).
+      if (value.kind === 'array' && value.selectedAt) {
+        const { row, col } = value.selectedAt;
+        return r === row && c === col ? value.items[0]! : notCalculated('INDEX');
+      }
       if (args.length === 2 && table.rows === 1) [r, c] = [0, r];
       if (r > table.rows || c > table.cols) return errorValue('#REF!');
       return partOf(table, r, c, context.counter);

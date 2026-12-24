@@ -38,6 +38,7 @@ import {
   type Rectangle,
 } from './kernels';
 import { notCalculated, readMatrix, shapeOf } from './read';
+import { oneResult } from './one-result';
 
 /** The value of a kernel failure, by the standard: #VALUE!, not calculated, or #NUM!. */
 function failure(name: string, reason: MatrixFailure): Stop {
@@ -88,6 +89,8 @@ function mmult(args: readonly FunctionArg[], context: FunctionContext): StackVal
   const two = shapeOf(args[1]!, 'MMULT');
   if ('kind' in two) return two;
   if (one.cols !== two.rows) return errorValue('#VALUE!');
+  const reduced = oneResult(args, one, two, context);
+  if (reduced !== undefined) return reduced;
   const left = readMatrix(args[0]!, one, context, 'MMULT');
   if ('kind' in left) return left;
   const right = readMatrix(args[1]!, two, context, 'MMULT');
@@ -116,6 +119,6 @@ export function entries(): ReadonlyMap<string, FunctionEntry> {
   return new Map<string, FunctionEntry>([
     ['MDETERM', eager(1, 1, MANY, mdeterm)],
     ['MINVERSE', arrayEntry('MINVERSE', 1, minverse)],
-    ['MMULT', arrayEntry('MMULT', 2, mmult)],
+    ['MMULT', { ...arrayEntry('MMULT', 2, mmult), canProject: true }],
   ]);
 }

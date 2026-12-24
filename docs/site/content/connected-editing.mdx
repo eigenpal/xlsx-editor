@@ -362,6 +362,13 @@ A pair with only one number stays unresolved in functions such as `CORREL`. A pa
 
 `MMULT`, `MINVERSE` and `TRANSPOSE` stay unresolved when they are the whole formula in one cell. Pass the matrix to `INDEX` or `SUM`. For example, `=INDEX(MMULT(A2:B3,A4:B5),1,1)` returns the first value of the product.
 
+`SUM(MMULT(A2:A513,B1:SS1))` totals 512 quantities at 512 prices.
+For large products of two ranges, the server can calculate just the total or one item.
+Use positive row and column numbers in `INDEX`, such as `INDEX(MMULT(A2:A513,B1:SS1),512,512)`.
+This calculation checks both ranges and needs whole numbers that give exact sums and products.
+For example, use prices in cents and divide the result by 100.
+The usual calculation limits still apply.
+
 Every cell of a matrix must hold a number. `MINVERSE` stays unresolved for a matrix that has no inverse. `MDETERM` returns `#VALUE!` when the rows and columns differ in number.
 
 A blank cell in the input to `TRANSPOSE` leaves the result unresolved. Check the source data before you calculate sample statistics.

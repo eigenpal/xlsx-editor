@@ -8,6 +8,43 @@ const GAP = 4;
 /** Room for the next characters between the formula and its help. */
 const TYPING_ROOM = 24;
 
+/** Arrow keys wrap. A page move keeps one row of context even if signatures wrap. */
+export function nextChoice(
+  rows: readonly HTMLElement[],
+  active: number,
+  by: 1 | -1 | 'PageUp' | 'PageDown',
+  list: HTMLElement
+): number {
+  if (!rows.length) return -1;
+  if (typeof by === 'number') {
+    const from = active < 0 && by < 0 ? 0 : active;
+    return (from + by + rows.length) % rows.length;
+  }
+  const direction = by === 'PageUp' ? -1 : 1;
+  if (active < 0) return direction < 0 ? rows.length - 1 : 0;
+  const origin = rows[active]!;
+  const edge = direction > 0 ? origin.offsetTop : origin.offsetTop + origin.offsetHeight;
+  let index = active;
+  for (let i = active + direction; i >= 0 && i < rows.length; i += direction) {
+    const next = rows[i]!;
+    const end = direction > 0 ? next.offsetTop + next.offsetHeight : next.offsetTop;
+    if (index !== active && Math.abs(end - edge) > list.clientHeight) break;
+    index = i;
+  }
+  return index;
+}
+
+/** Scroll only the list. If a whole signature is too tall, show the function name. */
+export function revealChoice(list: HTMLElement, row: HTMLElement | undefined): void {
+  if (!row) return;
+  const room = list.clientHeight;
+  if (!room) return;
+  const top = row.offsetTop;
+  const height = row.offsetHeight;
+  if (top < list.scrollTop || height > room) list.scrollTop = top;
+  else if (top + height > list.scrollTop + room) list.scrollTop = top + height - room;
+}
+
 /**
  * Let a short total wrap beside the numbers that it adds. On a very short
  * screen keep a full line if possible. See __tests__/formula-menu.test.ts.

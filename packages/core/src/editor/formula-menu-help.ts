@@ -19,6 +19,7 @@ import type { FormulaHelp } from './formula-help.ts';
 
 /** The words of the keys and of the change that F1 makes. */
 export interface FormulaHelpWords {
+  readonly example: string;
   readonly choose: string;
   readonly insert: string;
   readonly close: string;
@@ -74,6 +75,17 @@ export class FormulaHelpPane {
     return !!this.#given && !this.hidden && !this.#given.picking;
   }
 
+  /** The details share one grid cell, so its size accounts for every choice. */
+  get examplesFit(): boolean {
+    const body = this.#body;
+    return (
+      !!body &&
+      body.clientHeight > 0 &&
+      body.scrollHeight <= body.clientHeight &&
+      body.scrollWidth <= body.clientWidth
+    );
+  }
+
   /**
    * Show the help of `rows` rows before `end`, or with `rows` null the help of the signature.
    * Returns the note of the argument, or no text. The elements stay while the words are the same.
@@ -123,7 +135,10 @@ export class FormulaHelpPane {
       if (picking && !list) return detail;
       detail.append(make('div', '-about', about));
       if (!example) return detail;
-      const line = make('div', '-example');
+      // A fixed example has no link to a cell in this workbook. A suggested argument
+      // uses real references (ECMA-376 Part 1, 18.17.2.4). Neither writes x:f
+      // (CT_CellFormula, 18.3.1.40). See __tests__/formula-nearby.test.ts.
+      const line = make('div', '-example', nearby ? '' : words.example + ' ');
       const code = make('code', '-formula');
       // Formula text reads from left to right in every chrome.
       code.dir = 'ltr';

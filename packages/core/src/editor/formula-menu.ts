@@ -39,6 +39,8 @@ import {
   formulaMenuPlacement,
   hintStrip,
   MARGIN,
+  nextChoice,
+  revealChoice,
   shared,
   stripPlace,
   totalWidth,
@@ -157,6 +159,8 @@ export class FormulaMenu {
   #argument = '';
   /** The index of the active row, or -1 for none. */
   #active = 0;
+  #listWidth = 0;
+  #listHeight = 0;
   /** The text of the field at the last call that showed the list. */
   #text = '';
   #away = false;
@@ -195,6 +199,16 @@ export class FormulaMenu {
       this.clear();
       return;
     }
+    // A covered cell can show the same function call in the bar (x:f, CT_CellFormula,
+    // ECMA-376 Part 1, 18.3.1.40 and 18.17.2.4). Only the popup changes its anchor.
+    const from = this.#open;
+    const chosen =
+      from?.typed === typed &&
+      from.input !== input &&
+      from.grid === grid &&
+      this.#text === typed.value
+        ? this.#choices[this.#active]
+        : undefined;
     const open = this.#mount(input, typed, grid);
     this.#dropCard(open);
     this.#choose = choose;
@@ -203,7 +217,7 @@ export class FormulaMenu {
     const rows = choices.length > 0 ? Math.min(choices.length, FORMULA_MENU_ROWS) : null;
     const note = this.#help.show(open.status, help, rows);
     open.panel.toggleAttribute('data-hint', rows === null);
-    if (rows !== null) this.#showList(open, choices, label);
+    if (rows !== null) this.#showList(open, choices, label, chosen);
     else if (hint) this.#showSignature(open, hint, label, note);
     this.#place();
   }
@@ -234,37 +248,10 @@ export class FormulaMenu {
 
   /** Arrows wrap. Page keys stop at each end and keep one row of context. */
   step(by: 1 | -1 | 'PageUp' | 'PageDown'): boolean {
-    const count = this.#rows.length;
     const list = this.#list;
     if (!list || this.active() === null) return false;
-    if (typeof by === 'number') {
-      const from = this.#active < 0 && by < 0 ? 0 : this.#active;
-      this.#activate((from + by + count) % count);
-    } else {
-      const direction = by === 'PageUp' ? -1 : 1;
-      let index = this.#active;
-      if (index < 0) index = direction < 0 ? count - 1 : 0;
-      else {
-        // Long signatures wrap. Stop before the next row would span more than the list.
-        const origin = this.#rows[index]!;
-        const edge = direction > 0 ? origin.offsetTop : origin.offsetTop + origin.offsetHeight;
-        for (let i = index + direction; i >= 0 && i < count; i += direction) {
-          const next = this.#rows[i]!;
-          const end = direction > 0 ? next.offsetTop + next.offsetHeight : next.offsetTop;
-          if (index !== this.#active && Math.abs(end - edge) > list.clientHeight) break;
-          index = i;
-        }
-      }
-      this.#activate(index);
-    }
-    const row = this.#rows[this.#active];
-    if (row) {
-      // Not `scrollIntoView`, which can also scroll the page of the host.
-      const bottom = row.offsetTop + row.offsetHeight;
-      if (row.offsetTop < list.scrollTop) list.scrollTop = row.offsetTop;
-      else if (bottom > list.scrollTop + list.clientHeight)
-        list.scrollTop = bottom - list.clientHeight;
-    }
+    this.#activate(nextChoice(this.#rows, this.#active, by, list));
+    revealChoice(list, this.#rows[this.#active]);
     return true;
   }
 
@@ -449,7 +436,9 @@ export class FormulaMenu {
     on(panel, 'pointerleave', () => this.#hover(null));
     // A scroll event does not leave its shadow root, so each root around the text area listens.
     const soon = (event: Event): void => {
-      if (event.target === this.#list) this.#hover(null);
+      // Scrolling the choices leaves the anchor in place. Measuring a short list can
+      // clamp its scroll offset, then restore it and send another scroll event.
+      if (event.target === this.#list) return this.#hover(null);
       this.#soon(open);
     };
     const passive = { capture: true, passive: true };
@@ -493,7 +482,12 @@ export class FormulaMenu {
     return isElementNode(target) ? this.#rows.findIndex((row) => row.contains(target)) : -1;
   }
 
-  #showList(open: OpenMenu, given: readonly FormulaChoice[], label: string): void {
+  #showList(
+    open: OpenMenu,
+    given: readonly FormulaChoice[],
+    label: string,
+    chosen: FormulaChoice | undefined
+  ): void {
     const choices = given.slice(0, FORMULA_MENU_ROWS);
     this.#dropSignature(open);
     this.#argument = '';
@@ -556,6 +550,13 @@ export class FormulaMenu {
     if (!sameNames || whole || guessed) {
       this.#active = first?.advice === undefined ? 0 : -1;
       list.scrollTop = 0;
+    }
+    if (chosen) {
+      const sameRow = choices.findIndex(
+        ({ name, signature, advice }) =>
+          name === chosen.name && signature === chosen.signature && advice === chosen.advice
+      );
+      if (sameRow >= 0) this.#active = sameRow;
     }
     claim(open, 'aria-autocomplete', 'list');
     claim(open, 'aria-haspopup', 'listbox');
@@ -707,6 +708,7 @@ export class FormulaMenu {
   #dropList(open: OpenMenu): void {
     this.#list?.remove();
     this.#list = null;
+    this.#listWidth = this.#listHeight = 0;
     this.#rows = [];
     this.#choices = [];
     this.#active = 0;
@@ -796,10 +798,12 @@ export class FormulaMenu {
     const low = position === 'bar-hint' && !this.#help.tall;
     panel.toggleAttribute('data-bar', low);
     panel.toggleAttribute('data-low', !this.#list && !this.#help.tall);
+    // Measure the scroll before the list changes columns. A taller list can clamp its offset.
+    const list = this.#list;
+    const scrollTop = list?.scrollTop ?? 0;
     panel.removeAttribute('data-short');
     this.#help.showToggle(false);
     panel.removeAttribute('data-columns');
-    const scrollTop = this.#list?.scrollTop ?? 0;
     const { style } = panel;
     // Measure at the origin with no height limit. A host zoom scales the lengths of the popup,
     // and a host transform moves its origin when it is not in the top layer.
@@ -877,6 +881,11 @@ export class FormulaMenu {
       ) {
         panel.setAttribute('data-columns', '');
         style.maxWidth = `${Math.min(room, COLUMNS_WIDTH)}px`;
+        // In a second column, an example of a function call (ECMA-376 Part 1, 18.17.2.4)
+        // takes no room from the list. Show it only if every choice fits without scrolling.
+        style.maxHeight = `${at.maxHeight / scale.y}px`;
+        panel.removeAttribute('data-short');
+        if (!this.#help.examplesFit) panel.setAttribute('data-short', 'example');
       } else {
         panel.setAttribute('data-short', short);
         if (short === 'signature') this.#help.showToggle(true);
@@ -894,7 +903,16 @@ export class FormulaMenu {
     style.left = `${(at.left - own.left) / scale.x}px`;
     style.top = `${(at.top - own.top) / scale.y}px`;
     style.maxHeight = `${at.maxHeight / scale.y}px`;
-    if (this.#list && this.#list.scrollTop !== scrollTop) this.#list.scrollTop = scrollTop;
+    if (list) {
+      if (list.scrollTop !== scrollTop) list.scrollTop = scrollTop;
+      // Keep a manual scroll until the list changes size or the user moves the choice.
+      const { clientWidth, clientHeight } = list;
+      if (clientWidth !== this.#listWidth || clientHeight !== this.#listHeight) {
+        this.#listWidth = clientWidth;
+        this.#listHeight = clientHeight;
+        revealChoice(list, this.#rows[this.#active]);
+      }
+    }
   }
 
   /** The window px from the start edge of the text area to the end of its longest line. */

@@ -31,6 +31,7 @@ const CALL: FormulaHelp = {
   note: 'What to match.',
 };
 const WORDS = {
+  example: 'Sample',
   choose: 'choose',
   insert: 'insert',
   close: 'close',
@@ -89,12 +90,64 @@ function page(root: 'document' | 'shadow' = 'document') {
 }
 
 describe('the help of the list', () => {
+  test('a shorter list reveals the keyboard choice without undoing a manual scroll', () => {
+    const p = page();
+    p.list();
+    const list = p.$('[role="listbox"]')!;
+    const row = p.all('[role="option"]')[1]!;
+    let height = 88;
+    let top = 44;
+    Object.defineProperties(list, {
+      clientHeight: { get: () => height },
+      clientWidth: { get: () => (top === 44 ? 300 : 240) },
+    });
+    Object.defineProperties(row, {
+      offsetTop: { get: () => top },
+      offsetHeight: { get: () => 44 },
+    });
+    p.list();
+    p.menu.step(1);
+    expect(list.scrollTop).toBe(0);
+    height = 64;
+    p.list();
+    expect(list.scrollTop).toBe(24);
+    list.scrollTop = 0;
+    p.list();
+    expect(list.scrollTop).toBe(0);
+    top = 56;
+    p.menu.toggleHelp();
+    expect(list.scrollTop).toBe(36);
+    expect(p.menu.active()).toBe(1);
+  });
+
+  test('moving the popup to the bar for the same cell keeps the function', () => {
+    const p = page();
+    const bar = p.doc.createElement('textarea');
+    p.editor.append(bar);
+    p.input.value = '=SU';
+    p.list();
+    p.menu.step(1);
+    const show = () =>
+      p.menu.show(bar, CHOICES, null, 'Functions', none, undefined, undefined, p.input);
+    show();
+    expect(p.menu.active()).toBe(1);
+    expect(p.input.getAttribute('aria-activedescendant')).toBe(p.all('[role="option"]')[1]!.id);
+    p.list();
+    expect(p.menu.active()).toBe(1);
+    p.input.value = '=SUM';
+    show();
+    expect(p.menu.active()).toBe(0);
+    p.menu.step(1);
+    p.menu.show(bar, CHOICES, null, 'Functions', none);
+    expect(p.menu.active()).toBe(0);
+  });
+
   test('has the words of each row, and shows those of the active one', () => {
     const p = page();
     p.list();
     expect(p.text('.xlsx-formula-help-about')).toEqual(['Adds numbers.', 'No description.']);
     // A function with no example has no empty line.
-    expect(p.text('.xlsx-formula-help-example')).toEqual(['=SUM(D2:D20) Total cost']);
+    expect(p.text('.xlsx-formula-help-example')).toEqual(['Sample =SUM(D2:D20) Total cost']);
     const [first, second] = p.all('.xlsx-formula-help-detail');
     const [sum, sumif] = p.all('[role="option"]');
     expect(first!.hasAttribute('data-active')).toBe(true);
@@ -142,6 +195,24 @@ describe('the help of the list', () => {
     expect(shown()).toBe(second!);
     p.send(p.$('[role="listbox"]')!, 'scroll');
     expect(shown()).toBe(first!);
+  });
+
+  test('scrolling only the list does not measure and scroll it again', async () => {
+    const p = page();
+    p.list();
+    await p.frames();
+    let visits = 0;
+    const box = p.input.getBoundingClientRect.bind(p.input);
+    p.input.getBoundingClientRect = () => {
+      visits += 1;
+      return box();
+    };
+    p.send(p.$('[role="listbox"]')!, 'scroll', { bubbles: false });
+    await p.frames();
+    expect(visits).toBe(0);
+    p.send(p.editor, 'scroll', { bubbles: false });
+    await p.frames();
+    expect(visits).toBeGreaterThan(0);
   });
 
   test('a touch and a new edit leave no preview on the old row', () => {
@@ -225,6 +296,7 @@ describe('the help of a call', () => {
     const formula = p.$('.xlsx-formula-help-formula')!;
     expect(formula.textContent).toBe('=SUMIF(B2:B20,"<b>Travel</b>",D2:D20)');
     expect(formula.dir).toBe('ltr');
+    expect(formula.parentElement?.textContent).toStartWith('Sample =SUMIF(');
     expect(p.text('.xlsx-formula-help-key')).toEqual([]);
     await p.frames();
     expect(p.$('[role="status"]')!.textContent).toBe('SUMIF: condition. What to match.');
@@ -441,11 +513,26 @@ describe('the place of the help', () => {
     Object.defineProperty(panel, 'offsetHeight', { get: height });
     panel.getBoundingClientRect = () =>
       box(parseFloat(panel.style.left) || 0, parseFloat(panel.style.top) || 0, width(), height());
+    const help = p.$('.xlsx-formula-help')!;
+    let content = 101;
+    Object.defineProperties(help, {
+      clientHeight: { get: () => 100 },
+      scrollHeight: { get: () => content },
+    });
     show();
     expect(side()).toBe(true);
     expect(panel.getAttribute('data-short')).toBe('example');
+    // A wider column lets every example fit. Keep the keyboard choice when space changes.
+    content = 100;
+    show();
+    expect(side()).toBe(true);
+    expect(panel.hasAttribute('data-short')).toBe(false);
     expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(bottom);
     p.menu.step(1);
+    expect(p.menu.active()).toBe(1);
+    content = 121;
+    show();
+    expect(panel.getAttribute('data-short')).toBe('example');
     expect(p.menu.active()).toBe(1);
     p.menu.toggleHelp();
     expect(side()).toBe(false);

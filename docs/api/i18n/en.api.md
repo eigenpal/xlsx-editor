@@ -202,6 +202,7 @@ const enJson: {
             periodsPerYear: string;
         };
         help: {
+            exampleLabel: string;
             choose: string;
             insert: string;
             insertRange: string;

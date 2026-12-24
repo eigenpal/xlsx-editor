@@ -190,6 +190,7 @@
       "periodsPerYear": "periods per year"
     },
     "help": {
+      "exampleLabel": "Example",
       "choose": "↑↓: choose",
       "insert": "Tab: insert",
       "insertRange": "Tab to insert {range}",

@@ -43322,7 +43322,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/formula-menu.ts#FormulaMenu.#listen:adapter.addEventListener:1"
       },
-      "fingerprint": "48b549a7459f5e0bc23c7b75248c8a4d54689147b3934a04b9a81579a943f8ff",
+      "fingerprint": "d28d3ca0d503424fff3421590df4984e3d970dd77ec2458330a45bd409dea9df",
       "check": "formula-draft.core.list.active.follows",
       "adapter": "core",
       "state": "active",
@@ -43335,7 +43335,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/formula-menu.ts#FormulaMenu.#listen:adapter.addEventListener:1"
       },
-      "fingerprint": "48b549a7459f5e0bc23c7b75248c8a4d54689147b3934a04b9a81579a943f8ff",
+      "fingerprint": "d28d3ca0d503424fff3421590df4984e3d970dd77ec2458330a45bd409dea9df",
       "check": "formula-draft.core.list.inactive.value",
       "adapter": "core",
       "state": "inactive",
@@ -43348,7 +43348,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/formula-menu.ts#FormulaMenu.#listen:adapter.addEventListener:1"
       },
-      "fingerprint": "48b549a7459f5e0bc23c7b75248c8a4d54689147b3934a04b9a81579a943f8ff",
+      "fingerprint": "d28d3ca0d503424fff3421590df4984e3d970dd77ec2458330a45bd409dea9df",
       "check": "formula-draft.core.list.reopened.edit",
       "adapter": "core",
       "state": "reopened",
@@ -43361,7 +43361,7 @@
         "kind": "consumer",
         "id": "consumer:packages/core/src/editor/formula-menu.ts#FormulaMenu.#listen:adapter.addEventListener:1"
       },
-      "fingerprint": "48b549a7459f5e0bc23c7b75248c8a4d54689147b3934a04b9a81579a943f8ff",
+      "fingerprint": "d28d3ca0d503424fff3421590df4984e3d970dd77ec2458330a45bd409dea9df",
       "check": "formula-draft.core.list.disposed.editor",
       "adapter": "core",
       "state": "disposed",

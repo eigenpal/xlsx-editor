@@ -11,6 +11,7 @@ import {
   type OpRejection,
   type StructureSubject,
 } from '../store/index.ts';
+import { missingArgumentLabels } from './formula-labels.ts';
 import type { ChromeDisabledReason } from './toolbar-commands.ts';
 import { DECIMAL_REASON_KEYS, MAX_DECIMAL_STEP_CELLS, groupDigits } from './decimal-reasons.ts';
 import { MAX_SELECTION_RANGES } from './selection.ts';
@@ -126,6 +127,10 @@ export function readCellEntry(
  * a clear of a cell with a formula inside `mc:AlternateContent`, a formula range master or a
  * wrapped shared child too, is refused with `cell-alternate-content` instead.
  *
+ * `unfinished-name` refuses only the commit of an open cell edit: the last name that the user typed
+ * in the formula, such as `su` in `=su`, starts the name of a function, has no `(`, and is not a
+ * name of the workbook. `enterValue` takes such a formula.
+ *
  * @public
  */
 export const EDIT_REFUSAL_CODES = [
@@ -196,6 +201,8 @@ export const EDIT_REFUSAL_CODES = [
   'composing',
   'edit-pending',
   'edit-dropped',
+  'formula-reference',
+  'unfinished-name',
   'loading',
   'go-to-reference',
   'go-to-name',
@@ -232,13 +239,51 @@ export type EditRefusalCode = (typeof EDIT_REFUSAL_CODES)[number];
  */
 export interface EditRefusal {
   readonly code: EditRefusalCode;
+  /**
+   * A delimiter to check in a refused formula, or `comma-separator` when a semicolon stands where a
+   * comma separates arguments. The editor leaves the text for the user to correct.
+   */
+  readonly formulaCorrection?:
+    | 'close-parenthesis'
+    | 'close-parentheses'
+    | 'extra-parenthesis'
+    | 'close-string'
+    | 'comma-separator';
+  /**
+   * The first character of an `unreadable-formula` refusal that can only be in quoted text, such as
+   * `×` in `=D5×E5`. `position` counts the characters of the draft from 1, with its `=`. `character`
+   * is absent when the character does not show, such as a no-break space. `replacement` is the
+   * formula notation for it, such as `*`, when there is one. The editor never writes it to the draft.
+   */
+  readonly formulaCharacter?: {
+    readonly position: number;
+    readonly character?: string;
+    readonly replacement?: string;
+  };
+  /**
+   * The predefined function that an `unsupported-function` refusal of a cell edit suggests, such as
+   * `SUM` for `SUMM`. Absent when no single name fits. The editor never writes it to the draft.
+   */
+  readonly suggestedFunction?: string;
+  /**
+   * The required argument that a call in the refused formula does not have, such as `number-digits`
+   * for `=ROUND(F20)`. It is on a `formula-syntax` refusal of the commit of an open cell edit, and on
+   * an `unreadable-formula` refusal when a closing parenthesis is missing too. `signature` is the
+   * call in formula notation, with `[ ]` around an option: `ROUND(x, number-digits)`. `refusalText`
+   * shows both in the words of the argument hint.
+   */
+  readonly missingArgument?: {
+    readonly function: string;
+    readonly argument: string;
+    readonly signature: string;
+  };
   /** The engine's detail for logs. It is never shown as user text, and its words can change. */
   readonly detail?: string;
   /**
    * What the refusal names, as the file or the typed text names it: an element and its part, a
-   * part, a cell (`Data!B5`), a range (`B2:C3`), a sheet name, or the function that
-   * `unsupported-function` refuses. A merge names a cell or a range of the shown sheet, with no
-   * sheet name.
+   * part, a cell (`Data!B5`), a range (`B2:C3`), a sheet name, the function that
+   * `unsupported-function` refuses, or the typed name that `unfinished-name` refuses. A merge names
+   * a cell or a range of the shown sheet, with no sheet name.
    * When the refusal has no `about`, `refusalText` shows it where the message has `{subject}`,
    * with bidirectional controls removed and cut to 64 characters; else `about` stands in its
    * place and this is for logs. A message whose refusal names nothing has a subject-free text. A
@@ -400,8 +445,9 @@ export function subjectText(about: RefusalSubject, t: EditorTranslate): string {
 }
 
 /**
- * The codes that a save can return: a load, no open workbook, a composition, and the codes
- * that refuse the commit of the open cell edit. Each has a whole-sentence message at
+ * The codes that a save can return: a load, no open workbook, a composition, an open formula
+ * that shows another sheet than its own (`edit-pending`), and the codes that refuse the commit
+ * of the open cell edit. Each has a whole-sentence message at
  * `editing.saveRefused.<code>`; a save with another code shows `editing.saveRefused.other`.
  *
  * @public
@@ -410,6 +456,7 @@ export const SAVE_REFUSAL_CODES = [
   'loading',
   'not-editable',
   'composing',
+  'edit-pending',
   'view-mode',
   'unknown-sheet',
   'bad-reference',
@@ -422,6 +469,7 @@ export const SAVE_REFUSAL_CODES = [
   'r1c1-formula',
   'unsupported-function',
   'unknown-formula-reference',
+  'unfinished-name',
   'invalid-character',
   'unsupported-package',
   'cell-alternate-content',
@@ -479,6 +527,7 @@ const CUT_CODES: ReadonlySet<EditRefusalCode> = new Set(CUT_REFUSAL_CODES);
 /** The codes whose message names a `{subject}`: each has a subject-free message too. */
 const NAMES_SUBJECT: ReadonlySet<EditRefusalCode> = new Set([
   'unsupported-function',
+  'unfinished-name',
   'cell-alternate-content',
   'merge-drops-values',
   'merge-overlap',
@@ -668,7 +717,62 @@ export function refusalText(
     : refusal.subject === undefined
       ? undefined
       : displayName(refusal.subject);
-  const { code, command } = refusal;
+  const { code, command, suggestedFunction: suggestion } = refusal;
+  const ofEntry = !command || command === 'commit' || command === 'save';
+  if (code === 'unsupported-function' && ofEntry && subject !== undefined && suggestion) {
+    const names = { subject, suggestion: displayName(suggestion) };
+    return command === 'save'
+      ? t('editing.formulaCorrection.saveFunctionName', names)
+      : t('editing.formulaCorrection.functionName', names);
+  }
+  const { missingArgument: missing } = refusal;
+  if (missing && ofEntry && (code === 'formula-syntax' || code === 'unreadable-formula')) {
+    const names = missingArgumentLabels(missing, t);
+    if (code === 'formula-syntax')
+      return command === 'save'
+        ? t('editing.formulaCorrection.saveArgument', names)
+        : t('editing.formulaCorrection.argument', names);
+    return command === 'save'
+      ? t('editing.formulaCorrection.saveArgumentAndParenthesis', names)
+      : t('editing.formulaCorrection.argumentAndParenthesis', names);
+  }
+  const { formulaCharacter: wrong } = refusal;
+  if (wrong && ofEntry && code === 'unreadable-formula') {
+    const { position, character, replacement } = wrong;
+    if (character === undefined)
+      return command === 'save'
+        ? t('editing.formulaCorrection.saveHiddenCharacter', { position })
+        : t('editing.formulaCorrection.hiddenCharacter', { position });
+    if (replacement === undefined)
+      return command === 'save'
+        ? t('editing.formulaCorrection.saveCharacter', { character })
+        : t('editing.formulaCorrection.character', { character });
+    return command === 'save'
+      ? t('editing.formulaCorrection.saveReplaceCharacter', { character, replacement })
+      : t('editing.formulaCorrection.replaceCharacter', { character, replacement });
+  }
+  if (code === 'unreadable-formula' && ofEntry) {
+    if (refusal.formulaCorrection === 'close-parenthesis')
+      return command === 'save'
+        ? t('editing.formulaCorrection.saveParenthesis')
+        : t('editing.formulaCorrection.parenthesis');
+    if (refusal.formulaCorrection === 'close-parentheses')
+      return command === 'save'
+        ? t('editing.formulaCorrection.saveParentheses')
+        : t('editing.formulaCorrection.parentheses');
+    if (refusal.formulaCorrection === 'extra-parenthesis')
+      return command === 'save'
+        ? t('editing.formulaCorrection.saveExtraParenthesis')
+        : t('editing.formulaCorrection.extraParenthesis');
+    if (refusal.formulaCorrection === 'close-string')
+      return command === 'save'
+        ? t('editing.formulaCorrection.saveQuote')
+        : t('editing.formulaCorrection.quote');
+    if (refusal.formulaCorrection === 'comma-separator')
+      return command === 'save'
+        ? t('editing.formulaCorrection.saveCommaSeparator')
+        : t('editing.formulaCorrection.commaSeparator');
+  }
   if (code === 'not-editable') {
     switch (refusal.detail) {
       case 'connected-unsupported':

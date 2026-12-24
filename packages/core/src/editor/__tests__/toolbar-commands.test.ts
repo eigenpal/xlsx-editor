@@ -109,6 +109,8 @@ const readySnapshot = (): EditorSnapshot => ({
   headings: true,
   stale: false,
   editing: false,
+  editSheet: null,
+  editRef: null,
   editText: null,
   editChanged: false,
   composing: false,

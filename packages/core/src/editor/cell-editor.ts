@@ -8,15 +8,21 @@
 // Keys: Enter commits and moves down (Shift+Enter up), Tab commits and moves right (Shift+Tab
 // left), Escape cancels, Alt+Enter adds a line break. An edit that started by typing commits and
 // moves on an arrow key; an edit that started with F2 moves the caret, and F2 switches between
-// the two. While an input method composes, no key commits or cancels. The history keys
-// (`historyShortcutOf`) belong to the input's own undo: they never reach the store history, and
-// never cancel or close the edit. A first character that the editor sets has no undo step.
+// the two. In a formula that waits for a reference, the arrow key of a typed edit picks a cell first,
+// and that of an F2 edit does so after a typed operator (`formula-arrows.ts`). In an open list of
+// functions and names, Left and Right move the caret, and no arrow key commits before the text changes
+// (`keepCaret`). After a commit refused the text of a formula, an arrow key that picks no cell also
+// moves the caret until the text changes. While an input method composes, no key commits or cancels.
+// The history keys (`historyShortcutOf`) belong to the input's own undo: they never reach the store
+// history, and never cancel or close the edit. A first character that the editor sets has no undo step.
 //
 // The editor covers the whole edited cell, also when the cell is partly out of the window. When
 // the cell scrolls out of the window, the editor stays focused with its text but is not seen
 // (`data-offscreen`). The next key in it scrolls the cell back into view first; a key that
 // would commit does only that, so an edit never commits to a cell that the user cannot see.
-// A window too small to show any part of the cell lets the key act.
+// A window too small to show any part of the cell lets the key act. So does another sheet, which
+// shows while the user picks its cells for a formula: a formula bar then shows the text and the
+// caret (`formula-stand-in.ts`), and the commit shows the sheet of the cell first.
 //
 // The field never passes the end of the window: the caret would leave it, and the browser would
 // scroll the stage to it, away from the headings. Text that needs more room asks for it
@@ -29,6 +35,7 @@ import { focusCutMessage } from './chrome-focus.ts';
 import { historyShortcutOf } from './history-shortcut.ts';
 import { afterCommand } from './command-boundary.ts';
 import { showCaretLine } from './formula-field.ts';
+import { MODIFIERS } from './grid-exit.ts';
 import type { StageBox } from './grid-surface.ts';
 import { rangeRect, type ViewState } from './view-map.ts';
 import { fieldRoom, type EditField } from './window-keep.ts';
@@ -193,7 +200,8 @@ export function editorBox(
   };
 }
 
-const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
+/** The row and column step of each arrow key. Read it with `Object.hasOwn`. */
+export const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowUp: [-1, 0],
   ArrowDown: [1, 0],
   ArrowLeft: [0, -1],
@@ -206,6 +214,8 @@ export class CellEditor implements EditField {
   #reason: HTMLSpanElement | undefined;
   readonly input: HTMLTextAreaElement;
   #mode: CellEditMode = 'enter';
+  /** The text in which the arrow keys move the caret for now (`keepCaret`), or null. */
+  #caretIn: string | null = null;
   #composing = false;
   #open = false;
   #offscreen = false;
@@ -247,7 +257,7 @@ export class CellEditor implements EditField {
     };
     on('keydown', (e) => this.#onKey(e));
     on('input', () => {
-      this.#clearReason();
+      this.clearReason();
       this.#changes += 1;
       this.#textTyped();
     });
@@ -283,7 +293,8 @@ export class CellEditor implements EditField {
     this.input.setAttribute('aria-describedby', this.#reason.id);
   }
 
-  #clearReason(): void {
+  /** The refusal does not show any more, or the text changed: the field has no reason. */
+  clearReason(): void {
     if (!this.#reason) return;
     this.input.removeAttribute('aria-invalid');
     this.input.removeAttribute('aria-describedby');
@@ -296,7 +307,16 @@ export class CellEditor implements EditField {
   }
 
   get mode(): CellEditMode {
-    return this.#mode;
+    return this.#caretIn === this.input.value ? 'edit' : this.#mode;
+  }
+
+  /**
+   * Let the arrow keys move the caret, as after F2, until the text changes or F2. The user walks
+   * through the text from an open list, so the key that leaves the list does not commit the edit, or
+   * corrects a formula that a commit refused.
+   */
+  keepCaret(): void {
+    this.#caretIn = this.input.value;
   }
 
   get value(): string {
@@ -333,6 +353,7 @@ export class CellEditor implements EditField {
     this.#changes += 1;
     this.#open = true;
     this.#mode = mode;
+    this.#caretIn = null;
     this.#composing = false;
     this.#box = undefined;
     this.#grown = { x: false, y: false };
@@ -351,7 +372,8 @@ export class CellEditor implements EditField {
     if (!this.#open) return;
     if (composed || this.input.value !== text) this.#changes += 1;
     if (this.input.value !== text) {
-      this.#clearReason();
+      this.clearReason();
+      this.#caretIn = null;
       this.input.value = text;
     }
   }
@@ -393,6 +415,13 @@ export class CellEditor implements EditField {
     if (!was) this.#askRoom();
   }
 
+  /** Another sheet shows: the editor keeps the keyboard and its text, and its next place is new. */
+  unseen(): void {
+    this.#offscreen = true;
+    this.#grown = { x: false, y: false };
+    this.input.toggleAttribute('data-offscreen', true);
+  }
+
   /** The pixels of the text that a field at the limit of its box hides on one axis. */
   #hidden(axis: 'x' | 'y'): number {
     const el = this.input;
@@ -431,6 +460,7 @@ export class CellEditor implements EditField {
 
   /** The user typed: ask for room before the listeners change the page, then tell them. */
   #textTyped(): void {
+    this.#caretIn = null;
     this.#askRoom();
     this.#hooks.change(true);
   }
@@ -441,12 +471,13 @@ export class CellEditor implements EditField {
    * that command returns (`afterCommand`), and only when no later edit opened it again.
    */
   close(): void {
-    this.#clearReason();
+    this.clearReason();
     const { owner } = this.#hooks;
     this.#changes += 1;
     this.#open = false;
     this.#composing = false;
     this.#offscreen = false;
+    this.#caretIn = null;
     this.input.removeAttribute('data-offscreen');
     this.input.value = '';
     const root = this.input.getRootNode() as Document | ShadowRoot;
@@ -462,7 +493,7 @@ export class CellEditor implements EditField {
 
   dispose(): void {
     for (const off of this.#off.splice(0)) off();
-    this.#clearReason();
+    this.clearReason();
     this.input.remove();
   }
 
@@ -479,8 +510,9 @@ export class CellEditor implements EditField {
     e.stopPropagation();
     if (!this.#open) return;
     // An unseen editor first brings its cell back into view; a key that commits does no more.
-    // A window with no room for the cell cannot show it, and does not hold the key back.
-    if (this.#offscreen) {
+    // A window with no room for the cell cannot show it, and does not hold the key back. A modifier
+    // key alone scrolls nothing: the user holds it for a press on the cells that show.
+    if (this.#offscreen && !MODIFIERS.has(e.key)) {
       this.#hooks.reveal();
       if (!this.#offscreen && !e.isComposing && !this.#composing && this.#commits(e)) {
         e.preventDefault();
@@ -511,7 +543,8 @@ export class CellEditor implements EditField {
         return;
       case 'F2':
         e.preventDefault();
-        this.#mode = this.#mode === 'enter' ? 'edit' : 'enter';
+        this.#mode = this.mode === 'enter' ? 'edit' : 'enter';
+        this.#caretIn = null;
         return;
     }
     const arrow = this.#arrowCommit(e);
@@ -524,9 +557,7 @@ export class CellEditor implements EditField {
   /** The move of an arrow key that commits (an edit that started by typing), or null. */
   #arrowCommit(e: KeyboardEvent): readonly [number, number] | null {
     const arrow = Object.hasOwn(ARROWS, e.key) ? ARROWS[e.key]! : null;
-    return arrow && this.#mode === 'enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey
-      ? arrow
-      : null;
+    return arrow && this.mode === 'enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey ? arrow : null;
   }
 
   /**

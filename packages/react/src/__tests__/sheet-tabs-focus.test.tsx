@@ -426,14 +426,24 @@ describe('a rename and a refused cell edit', () => {
 
   test('a right press on another tab opens no menu; the edit and its reason stay', async () => {
     const { view, viewer } = await open();
-    expect(viewer.beginEdit('=1+').ok).toBe(true);
+    expect(viewer.beginEdit('=NOSUCH(1)').ok).toBe(true);
     expect(viewer.commitEdit().ok).toBe(false);
     const tab = view.getAllByRole('tab')[2]!;
     fireEvent.mouseDown(tab, { button: 2, detail: 1 });
     fireEvent.contextMenu(tab, { clientX: 40 });
     expect(view.queryByRole('menu')).toBeNull();
     expect(viewer.snapshot().activeSheet).toBe(0);
-    expect(viewer.snapshot().refusal?.code).toBe('formula-syntax');
+    expect(viewer.snapshot().refusal?.code).toBe('unsupported-function');
+  });
+
+  test('a right press on another tab opens no menu over a formula that takes its cells', async () => {
+    const { view, viewer } = await open();
+    expect(viewer.beginEdit('=1+').ok).toBe(true);
+    const tab = view.getAllByRole('tab')[2]!;
+    fireEvent.mouseDown(tab, { button: 2, detail: 1 });
+    fireEvent.contextMenu(tab, { clientX: 40 });
+    expect(view.queryByRole('menu')).toBeNull();
+    expect(viewer.snapshot()).toMatchObject({ activeSheet: 2, editSheet: 0, editText: '=1+' });
   });
 
   test('Escape clears only a reason that the rename made', async () => {

@@ -10,6 +10,7 @@
 
 import { contentTypeOf, xmlPartOf, type XlsxPackage } from '../package/package.ts';
 import { attr, child, children } from '../package/query.ts';
+import { isAlternateContent, wrappedDefinedNames } from '../structure/wrapped-formulas.ts';
 import { workbookIndex } from '../workbook/workbook-index.ts';
 import { tablePartNames } from '../workbook/table-definition.ts';
 import { tableContentTypeTest } from '../workbook/table-types.ts';
@@ -30,6 +31,8 @@ export interface FormulaScope {
   readonly tables: ReadonlySet<string>;
   /** The defined names of the workbook (`x:definedName/@name`, `CT_DefinedName`, sml.xsd). */
   readonly names: ReadonlySet<string>;
+  /** The defined names that only some readers see (`mc:AlternateContent`, Part 3, 7.5). */
+  readonly wrapped?: ReadonlySet<string>;
 }
 
 /** The most words before a sheet prefix that can be one unquoted sheet name. */
@@ -66,11 +69,16 @@ export function formulaScope(pkg: XlsxPackage): FormulaScope {
     if (isTable(contentTypeOf(pkg, name)))
       for (const t of tableNames(pkg, name)) tables.add(fold(t));
   const names = new Set<string>();
-  for (const d of children(child(root, 'x:definedNames'), 'x:definedName')) {
+  const list = child(root, 'x:definedNames');
+  for (const d of children(list, 'x:definedName')) {
     const name = attr(d, 'name');
     if (name) names.add(fold(name));
   }
-  const scope = { sheets, externals, tables, names };
+  const wrapped = new Set<string>();
+  for (const node of [...(root?.children ?? []), ...(list?.children ?? [])])
+    if (isAlternateContent(node))
+      for (const d of wrappedDefinedNames(node)) wrapped.add(fold(attr(d, 'name') ?? ''));
+  const scope = { sheets, externals, tables, names, wrapped };
   scopeCache.set(pkg, scope);
   return scope;
 }

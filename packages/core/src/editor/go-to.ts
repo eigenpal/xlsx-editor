@@ -33,8 +33,9 @@ import {
 } from '../store/index.ts';
 import type { EditRefusal, EditResult } from './cell-input.ts';
 import type { CellEditing } from './cell-editing.ts';
+import { commitForSheet } from './formula-binding.ts';
 import type { EditorSheet } from './editor-model.ts';
-import type { SelectionRangeInput, XlsxEditorInstance } from './editor-instance.ts';
+import type { SelectionRangeInput } from './editor-instance.ts';
 
 /** Where a name box reference goes: the sheet position, and the corners of the range. */
 export interface GoToTarget {
@@ -175,7 +176,8 @@ export function goTo(
     readonly sheets: readonly EditorSheet[];
     readonly active: number;
   } | null,
-  editor: Pick<XlsxEditorInstance, 'setActiveSheet'> & {
+  editor: {
+    setActiveSheet(index: number, opens: boolean): boolean;
     selectRanges(ranges: readonly SelectionRangeInput[], reveal?: GridPoint): boolean;
     select(anchor: GridPoint, focus: GridPoint, reveal: GridPoint): boolean;
     setSelection(selection: GridSelection, focus: GridPoint, reveal?: GridPoint): void;
@@ -184,6 +186,8 @@ export function goTo(
   if (!shown) return edits.refuse({ code: 'not-editable' });
   // The composed text of an open edit belongs to the input method: nothing is read until it ends.
   if (edits.composing) return edits.refuse({ code: 'composing' });
+  // A typed reference is no pick: it never moves the view of a formula that takes references.
+  if (edits.visiting) return edits.commitOpenEdit();
   // Several references, space delimited, as `ST_Sqref` (ECMA-376 Part 1, 18.18.76) and
   // `snapshot().selectionRef` write them, select those ranges on the shown sheet; the last one
   // holds the active cell. Each one reads as one reference of the name box does: a cell, a range,
@@ -212,7 +216,12 @@ export function goTo(
   const to = readGoTo(text, shown.pkg, shown.index, shown.sheets, shown.active);
   if ('code' in to) return edits.refuse(to);
   // The view scrolls to the active cell, the top-left cell of the range, not to its far corner.
-  const shows = editor.setActiveSheet(to.sheet);
+  if (edits.editing && to.sheet !== shown.active) {
+    const committed = commitForSheet(edits);
+    if (!committed.ok) return committed;
+  }
+  // The user goes to cells, so no selected text in the formula bar opens an edit.
+  const shows = editor.setActiveSheet(to.sheet, false);
   if (shows && to.band) {
     // Whole columns or rows select the band, as a heading press does. The open edit, which
     // `setActiveSheet` committed on another sheet, commits here on the same sheet.

@@ -297,6 +297,26 @@ describe('the content field', () => {
     expect(strip(view)).not.toBe('');
   });
 
+  test('a misspelled function and a semicolon show what to correct', async () => {
+    const { view, viewer, content, cellEditor } = await open();
+    for (const field of [content, cellEditor])
+      for (const [text, advice] of [
+        ['=SUMM(A1:B1)', 'Did you mean SUM?'],
+        ['=SUM(A1;B1)', 'Use a comma, such as SUM(A1,B1).'],
+      ] as const) {
+        viewer.beginEdit();
+        field.focus();
+        await typeIn(field, text);
+        fireEvent.keyDown(field, { key: 'Enter' });
+        await nextTick();
+        expect(strip(view)).toContain(advice);
+        expect([content.value, cellEditor.value]).toEqual([text, text]);
+        expect(content.getAttribute('aria-invalid')).toBe('true');
+        viewer.cancelEdit();
+        await nextTick();
+      }
+  });
+
   test('the invalid field names its reason, and is valid again once its text changes', async () => {
     const { content } = await open();
     content.focus();

@@ -85,6 +85,24 @@ export class DoublePress {
     if (press?.result && !(selection && sameTarget(press.result, selection))) press.result = null;
   }
 
+  /** The result of the last press, or null (`pick-press.ts`). */
+  get last(): GridSelection | null {
+    return this.#second?.result ?? null;
+  }
+
+  /**
+   * The last press is the second one of a double-click whose first press pointed at another place
+   * of the grid: that cell, and the grid as the user saw it then, or null. The last press then
+   * counts as one on that cell, also for a third one at the same place.
+   */
+  again(): { readonly cell: GridSelection; readonly seen: SeenGrid } | null {
+    const [a, b] = [this.#first, this.#second];
+    const cell = b?.result ? this.target(b.result) : null;
+    if (!a?.seen || !b?.result || !cell || (b.cell && sameTarget(cell, b.result))) return null;
+    this.#second = { at: b.at, seen: a.seen, result: cell, cell: true };
+    return { cell, seen: a.seen };
+  }
+
   /** The user moves the cells, or a change moves their addresses: no press keeps its grid. */
   forgetSeen(): void {
     for (const press of [this.#first, this.#second]) if (press) press.seen = null;

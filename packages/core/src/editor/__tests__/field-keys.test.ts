@@ -51,10 +51,20 @@ describe('field keys', () => {
     for (const code of ['go-to-reference', 'go-to-name', 'go-to-sheet'] as const) {
       expect([refusesReference(code), refusesEditText(code)]).toEqual([true, false]);
     }
-    for (const code of ['composing', 'edit-pending', 'edit-dropped'] as const) {
+    for (const code of [
+      'composing',
+      'edit-pending',
+      'edit-dropped',
+      'formula-reference',
+    ] as const) {
       expect([refusesReference(code), refusesEditText(code)]).toEqual([false, false]);
     }
-    for (const code of ['formula-syntax', 'locked', 'unsupported-function'] as const) {
+    for (const code of [
+      'formula-syntax',
+      'locked',
+      'unsupported-function',
+      'unfinished-name',
+    ] as const) {
       expect([refusesReference(code), refusesEditText(code)]).toEqual([false, true]);
     }
   });

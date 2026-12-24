@@ -47,14 +47,20 @@ async function page(sheets: readonly FixtureSheet[] = [DATA], size = WIDE, shado
   const win = new Window();
   const frames = new Map<number, () => void>();
   let ids = 0;
-  let observer: (() => void) | null = null;
+  // The grid has an observer, and so do the marks in the text of an open formula.
+  const observers = new Set<() => void>();
   Object.assign(win, {
     ResizeObserver: class {
+      readonly #run: () => void;
       constructor(run: () => void) {
-        observer = run;
+        this.#run = run;
       }
-      observe() {}
-      disconnect() {}
+      observe() {
+        observers.add(this.#run);
+      }
+      disconnect() {
+        observers.delete(this.#run);
+      }
     },
     requestAnimationFrame: (run: () => void) => (frames.set(++ids, run), ids),
     cancelAnimationFrame: (id: number) => frames.delete(id),
@@ -130,7 +136,7 @@ async function page(sheets: readonly FixtureSheet[] = [DATA], size = WIDE, shado
     },
     resize: (to: { width: number; height: number }) => {
       Object.assign(now, to);
-      observer!();
+      for (const run of [...observers]) run();
       return settle();
     },
     key: (el: HTMLElement, k: string) =>

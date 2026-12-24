@@ -53,6 +53,7 @@ import { opNameRejection } from './op-names.ts';
 import { applyTableOp, isTableOp } from '../table-edit/apply.ts';
 import { applyWorksheetFilterOp } from '../table-edit/worksheet-filter.ts';
 import { isWorksheetFilterOp, type WorksheetFilterOp } from '../table-edit/worksheet-filter-ops.ts';
+import type { FilterRejectionCode } from '../structure/filter-records.ts';
 import type { OpenedFacts, TableOp, TableRejectionCode } from '../table-edit/table-op-types.ts';
 import { restoreRows } from './restore-rows.ts';
 import { applyAxisSize, applyColumnWidths, applyFittedRowHeights } from './axis-size.ts';
@@ -167,17 +168,15 @@ export type WorkbookOp =
       readonly index: number;
     }
   /**
-   * Insert or delete whole rows or columns of a worksheet: `start` is the 1-based
-   * number of the first row or column (`A` is 1), and `count` how many, at most the size of the
-   * grid. Every reference of the workbook moves with them, or the op is refused with a reason
-   * that names what holds the reference (`structure-blocked`) or the content that would leave
-   * the grid (`grid-full`). It is refused with `sheet-name-ambiguous`, with the other sheet as
-   * the subject, when a file gives the name of the sheet to another sheet too, in any case,
-   * and with `sheet-name-too-long`, with that name as the subject, when a stored sheet name has
-   * more than 31 characters. A hyperlink relationship target that is a fragment (`#Data!A5`)
-   * moves with the cells that it names. A formula or a defined name inside
-   * `mc:AlternateContent` whose text the edit would change refuses it with `structure-blocked`,
-   * because the editor does not rewrite each branch.
+   * Insert or delete whole rows or columns of a worksheet: `start` is the 1-based number of the
+   * first row or column (`A` is 1), and `count` how many, at most the size of the grid. Every
+   * reference of the workbook moves with them, or the op is refused with a reason that names what
+   * holds the reference (`structure-blocked`) or the content that would leave the grid
+   * (`grid-full`). A row edit inside a sheet filter can also give a {@link FilterRejectionCode}.
+   * `sheet-name-ambiguous` names another sheet with the same name in any case, and
+   * `sheet-name-too-long` a stored sheet name of more than 31 characters. A hyperlink target that
+   * is a fragment (`#Data!A5`) moves with the cells that it names. A formula or a defined name in
+   * `mc:AlternateContent` that the edit would change refuses it with `structure-blocked`.
    */
   | StructuralOps
   | TableOp
@@ -493,18 +492,19 @@ export interface OpRejection {
     /** A sheet delete that would leave the workbook with no visible sheet. */
     | 'last-sheet'
     /** A refusal of a table op, or of an op name that no op has (`table-edit/`, `op-names.ts`). */
-    | TableRejectionCode;
+    | TableRejectionCode
+    | FilterRejectionCode;
   readonly detail: string;
   /**
-   * What the refusal names, as the file names it: an element and its part
-   * (`x:conditionalFormatting (/xl/worksheets/sheet1.xml)`), a part, a cell (`Data!B5`), or a
-   * range (`B2:C3`). A merge names a cell or a range of its sheet, with no sheet name.
+   * What the refusal names, as the file names it: an element and its part, a part, a cell
+   * (`Data!B5`), or a range (`B2:C3`). A merge gives a cell or a range with no sheet name.
    */
   readonly subject?: string;
   /**
    * The cell, with its sheet (`Data!A2`), whose formula the editor cannot rewrite, on a
    * `shared-formula` refusal of a shared formula master: a child inside `mc:AlternateContent`, a
-   * child whose formula would move out of the grid, or a master whose text cannot be read.
+   * child whose formula would move out of the grid, or a master whose text cannot be read. On a
+   * `filter-record-used` refusal, a cell of the deleted record that holds amounts of others.
    */
   readonly causeCell?: string;
   /**
@@ -512,7 +512,7 @@ export interface OpRejection {
    * `resize-anchor` refusal, true when the drawing part of the sheet cannot be read (the reader
    * keeps it as bytes, or it is not a `xdr:wsDr`), so the resize cannot be checked. On a
    * `sheet-range-blocked` refusal of a chart, true when the chart part cannot be read as text, so
-   * no range across sheets in it is known.
+   * no range across sheets in it is known. On a refusal of a filter, true past the step limit.
    */
   readonly causeUnreadable?: true;
   /**
@@ -521,13 +521,12 @@ export interface OpRejection {
    */
   readonly masterCell?: string;
   /**
-   * What a `structure-blocked` or `grid-full` refusal names, as a kind and a display name. A
-   * `sheet-range-blocked` refusal has it for content that the op does not rewrite, such as
-   * conditional formatting, and for a formula inside `mc:AlternateContent` (kind
-   * `wrapped-formula`), which the user cannot edit. A formula, a defined name, or a hyperlink
-   * that the op rewrites gives a `sheet-range-blocked` refusal with no `about`.
+   * What a `structure-blocked`, `grid-full`, or filter refusal names, as a kind and a display name.
+   * A `sheet-range-blocked` refusal has it only for content that the op does not rewrite.
    */
   readonly about?: StructureSubject;
+  /** On a filter refusal: the new row is below the last record, where the filter leaves it out. */
+  readonly belowFilter?: true;
   /**
    * The protection rule of a `locked` refusal: a locked `cell` that a value edit changes, or a
    * cell whose `@locked` or `@hidden` protection a new cell format index changes; `format` when
@@ -546,6 +545,7 @@ export interface OpRejection {
  */
 export const STRUCTURE_SUBJECT_KINDS = [
   'cell',
+  'unclear-balance',
   'wrapped-formula',
   'cell-content',
   'row',

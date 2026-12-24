@@ -47,7 +47,7 @@ import { decodeXstring, encodeXstring } from '../workbook/xstring.ts';
 import { wrappedFormulas } from '../workbook/cell-formula.ts';
 import { formulaHoldsElement, sharedIndexKey } from '../workbook/shared-index.ts';
 import { carrierReadings } from '../table-edit/carrier-text.ts';
-import { wrappedTextProblem } from './wrapped-formulas.ts';
+import { wrappedTextProblem, type WrappedProblem } from './wrapped-formulas.ts';
 import { countMoveWork } from './move-work.ts';
 // Defined as `true` in the package build, so each work probe below is dead code there
 // (`move-work.ts`).
@@ -70,6 +70,24 @@ export const blocked = (subject: string, detail: string, about: StructureSubject
 /** A refusal that a cell holds, such as the formula of `Data!B5`. */
 const cellBlocked = (ref: string, detail: string): OpRejection =>
   blocked(ref, detail, { kind: 'cell', name: ref });
+
+/**
+ * The refusal of formula text that cannot move: the code of the filter record that the text would
+ * lose or leave out (`record-watch.ts`), else `structure-blocked`.
+ */
+export const textBlocked = (
+  subject: string,
+  why: WrappedProblem,
+  about: StructureSubject = { kind: 'cell', name: subject }
+): OpRejection => ({
+  ...blocked(subject, why.reason, about),
+  ...(why.record && { code: why.record }),
+  ...(why.cause && { causeCell: why.cause }),
+});
+
+/** A refusal for the text of a formula that a cell keeps inside `mc:AlternateContent`. */
+const wrappedTextBlocked = (ref: string, problem: WrappedProblem): OpRejection =>
+  problem.record ? textBlocked(ref, problem) : wrappedBlocked(ref, problem.reason);
 
 /** A refusal for a formula that a cell keeps inside `mc:AlternateContent`. */
 const wrappedBlocked = (ref: string, detail: string): OpRejection =>
@@ -153,19 +171,29 @@ function rewriteFormula(
  * from it (`carrierReadings`) whose references the edit moves or cannot read, or more readings
  * than the limit. Undefined when every reading stays as it is.
  */
-function heldTextProblem(f: Element, ctx: ReferenceContext): string | undefined {
+function heldTextProblem(f: Element, ctx: ReferenceContext): WrappedProblem | undefined {
   const readings = carrierReadings(f);
   if (!readings)
-    return 'a formula holds markup compatibility content with more readings than the edit reads';
+    return {
+      reason: 'a formula holds markup compatibility content with more readings than the edit reads',
+    };
   for (const stored of readings) {
     const text = decodeXstring(stored);
     if (text === '') continue;
     const m = moveReferences(text, ctx);
+    if (!m.ok && m.record)
+      return { reason: m.reason, record: m.record, ...(m.cause && { cause: m.cause }) };
     if (!m.ok || m.changed)
-      return 'the edit changes a formula whose text is inside markup compatibility content';
+      return {
+        reason: 'the edit changes a formula whose text is inside markup compatibility content',
+      };
   }
   return undefined;
 }
+
+/** The context of the text of one cell: the checks of a new record read its position. */
+const inCell = (ctx: ReferenceContext, cell: CellEntry): ReferenceContext =>
+  ctx.watch ? { ...ctx, cell } : ctx;
 
 /** The worksheet part after the edit, or the refusal. `target` is the edited sheet. */
 export function moveSheetCells(
@@ -187,6 +215,8 @@ export function moveSheetCells(
     const q = movePosition(e, rows ? row : col);
     return q === null ? null : rows ? { row: q, col } : { row, col: q };
   };
+  // A formula that the edit deletes goes with its record, so it loses no reference.
+  const deleted: ReferenceContext = { ...ctx, record: undefined };
   // New `x:f` elements by the cell element that holds them.
   const formulas = new Map<Element, Element>();
   const masters = new Map<string, CellEntry>();
@@ -219,8 +249,8 @@ export function moveSheetCells(
     }
     const held = formulaHoldsElement(f);
     if (held) {
-      const problem = heldTextProblem(f, ctx);
-      if (problem) return cellBlocked(at(entry), problem);
+      const problem = heldTextProblem(f, inCell(ctx, entry));
+      if (problem) return textBlocked(at(entry), problem);
     }
     const text = held ? '' : decodeXstring(textOf(f));
     let ref: string | undefined;
@@ -237,8 +267,9 @@ export function moveSheetCells(
       if (next && boxRef(next) !== fRef) ref = boxRef(next);
     }
     if (text === '' && ref === undefined) continue;
-    const m = text === '' ? { ok: true as const, text, changed: false } : moveReferences(text, ctx);
-    if (!m.ok) return cellBlocked(at(entry), m.reason);
+    const own = ctx.record && moved(entry.row, entry.col) === null ? deleted : inCell(ctx, entry);
+    const m = text === '' ? { ok: true as const, text, changed: false } : moveReferences(text, own);
+    if (!m.ok) return textBlocked(at(entry), m);
     if (m.changed || ref !== undefined)
       formulas.set(
         entry.el,
@@ -251,6 +282,24 @@ export function moveSheetCells(
     const r = moveShared(ids, ctx, name, master, shared.get(si) ?? [], moved, target);
     if ('code' in r) return r;
     for (const [cell, f] of r) formulas.set(cell, f);
+  }
+  // A range that ends next to a new record can be right only beside its neighbors, so the last
+  // check of a new record waits until every formula of the sheet is read.
+  const late = ctx.watch?.finish();
+  // No formula is at fault here, so the refusal names the filter. Its sheet can be another one.
+  if (late === 'links') {
+    const why =
+      'the links between the formulas of the records take more steps than the store checks';
+    const { sheet } = ctx.watch!;
+    return {
+      ...blocked(sheet, why, { kind: 'filter', name: sheet }),
+      causeUnreadable: true,
+    };
+  }
+  if (late) {
+    const name = at(late.host);
+    const why = { reason: late.problem.reason, record: late.problem.code };
+    return textBlocked(name, why, { kind: late.unclear ? 'unclear-balance' : 'cell', name });
   }
   if (!target && formulas.size === 0) return part;
   return rewriteRows(part, ids, sheetData, formulas, ctx, target, name);
@@ -275,7 +324,10 @@ function wrappedBlocker(
     const to = moved(entry.row, entry.col);
     return to !== null && to.row === entry.row && to.col === entry.col;
   };
-  const move: MoveText = (text) => moveReferences(text, ctx);
+  const moveIn =
+    (entry: CellEntry): MoveText =>
+    (text) =>
+      moveReferences(text, inCell(ctx, entry));
   // The cells of each shared formula with a wrapped member, and its wrapped master copies, by
   // `@si`. The loop reads each wrapped formula one time, so a cell with copies in many groups
   // costs no more than its copies.
@@ -326,8 +378,10 @@ function wrappedBlocker(
             `the edit changes the range ${fRef} of a formula inside mc:AlternateContent`
           );
       }
-      const problem = gone ? undefined : wrappedTextProblem(decodeXstring(textOf(f)), move);
-      if (problem) return wrappedBlocked(at(entry), problem.reason);
+      const problem = gone
+        ? undefined
+        : wrappedTextProblem(decodeXstring(textOf(f)), moveIn(entry));
+      if (problem) return wrappedTextBlocked(at(entry), problem);
     }
   }
   for (const [si, list] of groups) {
@@ -339,8 +393,8 @@ function wrappedBlocker(
         at(list[0]!),
         `the edit moves a cell of shared formula ${si}, which has a member inside mc:AlternateContent`
       );
-    const problem = sharedGroupProblem(si, master, direct, list, copies.get(si) ?? [], move);
-    if (problem) return wrappedBlocked(at(problem.entry), problem.reason);
+    const problem = sharedGroupProblem(si, master, direct, list, copies.get(si) ?? [], moveIn);
+    if (problem) return wrappedTextBlocked(at(problem.entry), problem);
   }
   return undefined;
 }
@@ -374,8 +428,8 @@ function sharedGroupProblem(
   direct: readonly CellEntry[],
   wrapped: readonly CellEntry[],
   copies: readonly MasterCopy[],
-  move: MoveText
-): { readonly entry: CellEntry; readonly reason: string } | undefined {
+  moveIn: (entry: CellEntry) => MoveText
+): (WrappedProblem & { readonly entry: CellEntry }) | undefined {
   let origin = master;
   const texts = new Set<string>();
   if (master) texts.add(decodeXstring(textOf(child(master.el, 'x:f')!)));
@@ -405,8 +459,14 @@ function sharedGroupProblem(
         cols: entry.col - origin.col,
       });
       if (!own.ok) return { entry, reason: `the formula of ${group} moves out of the grid` };
-      const r = move(own.text);
-      if (!r.ok) return { entry, reason: `the formula of ${group} (${r.reason})` };
+      const r = moveIn(entry)(own.text);
+      if (!r.ok)
+        return {
+          entry,
+          reason: `the formula of ${group} (${r.reason})`,
+          ...(r.record && { record: r.record }),
+          ...(r.cause && { cause: r.cause }),
+        };
       if (r.changed) return { entry, reason: `the edit changes the formula of ${group}` };
     }
   }
@@ -454,11 +514,13 @@ function moveShared(
   const read = tokenizeFormula(text);
   if (!read.ok)
     return cellBlocked(at(master), `the shared formula text cannot be read (${read.problem})`);
-  const m = moveTokens(text, read.tokens, ctx);
-  if (!m.ok) return cellBlocked(at(master), m.reason);
+  const masterTo = moved(master.row, master.col);
+  // A deleted master goes with its record: only its text is moved, for the children.
+  const own = masterTo ? inCell(ctx, master) : { ...ctx, record: undefined };
+  const m = moveTokens(text, read.tokens, own);
+  if (!m.ok) return textBlocked(at(master), m);
   const masterNorm = normalizeFormula(m.text);
   if (!masterNorm.ok) return cellBlocked(at(master), 'the moved shared formula cannot be read');
-  const masterTo = moved(master.row, master.col);
   let kept = 0;
   for (const entry of children) {
     const to = moved(entry.row, entry.col);
@@ -468,8 +530,8 @@ function moveShared(
       cols: entry.col - master.col,
     });
     if (!own.ok) return cellBlocked(at(entry), 'the shared formula moves out of the grid');
-    const ownMoved = moveReferences(own.text, ctx);
-    if (!ownMoved.ok) return cellBlocked(at(entry), ownMoved.reason);
+    const ownMoved = moveReferences(own.text, inCell(ctx, entry));
+    if (!ownMoved.ok) return textBlocked(at(entry), ownMoved);
     if (masterTo) {
       const derived = moveFormula(masterNorm.text, {
         rows: to.row - masterTo.row,

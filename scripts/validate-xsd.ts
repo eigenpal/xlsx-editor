@@ -11,11 +11,11 @@
 // workbook (`examples/vite/public/sample.xlsx`), original, saved, and edited.
 //
 // The structural session is its own transaction. A fixture whose content refuses it
-// (`structure-blocked`, design D4) keeps the edits before it and reports the refusal; any other
-// refusal, or a refusal of the `structure` fixture, fails the gate. A generated fixture names
-// its protected sheets (`GeneratedFixture.protectedSheets`): there the session and the
-// structural session must each be refused with `locked`, and the edited copy holds the
-// fixture's own edit of an unlocked cell.
+// (`structure-blocked`, or a filter code when the session meets the records of a sheet filter,
+// design D4) keeps the edits before it and reports the refusal; any other refusal, or a refusal
+// of the `structure` fixture, fails the gate. A generated fixture names its protected sheets
+// (`GeneratedFixture.protectedSheets`): there the session and the structural session must each
+// be refused with `locked`, and the edited copy holds the fixture's own edit of an unlocked cell.
 //
 // Before validation each part goes through Markup Compatibility preprocessing (ECMA-376
 // Part 3): ignorable namespaces are dropped and `mc:AlternateContent` keeps its Fallback. The
@@ -36,7 +36,8 @@
 // - The edit session is the one of the fixtures, and each op is its own transaction, so one
 //   refused op does not skip the others. It edits the first worksheet that takes at least one
 //   op. A workbook with no such worksheet fails: a skipped edit check is a gap, never a pass.
-//   As in the fixture gate, a structural session may be refused only with `structure-blocked`.
+//   As in the fixture gate, a structural session may be refused only for the content of the
+//   sheet (`CONTENT_REFUSALS`).
 // - The output (`local/corpus/xsd/` by default) holds ids, counts, and up to five new messages
 //   for each workbook, without values, and with `(name)` for each name that the schemas do
 //   not declare (`schemaMessage`).
@@ -284,6 +285,19 @@ export function sessionOps(sheet: string): WorkbookOp[] {
   ];
 }
 
+/**
+ * The refusals that the content of a sheet can give the structural session: a part or element
+ * that the store cannot move, or the records of a sheet filter (`x:autoFilter`, ECMA-376 Part 1,
+ * 18.3.1.2), which change one row at a time.
+ */
+export const CONTENT_REFUSALS: ReadonlySet<string> = new Set([
+  'structure-blocked',
+  'filter-header',
+  'filter-last-record',
+  'filter-hidden-record',
+  'filter-row-count',
+]);
+
 /** The structural session: rows and columns inserted and deleted. */
 export function structuralOps(sheet: string): WorkbookOp[] {
   return [
@@ -367,7 +381,7 @@ function validateFixtures(): boolean {
       const structural = locked ? ({ ok: true } as const) : store.transact(structuralOps(sheet));
       if (!structural.ok) {
         const allowed =
-          structural.rejection.code === 'structure-blocked' &&
+          CONTENT_REFUSALS.has(structural.rejection.code) &&
           fixture.name !== 'structure' &&
           fixture.name !== CALC_FIXTURE;
         console[allowed ? 'log' : 'error'](
@@ -629,7 +643,7 @@ export function corpusProblem(r: CorpusXsdLine): string | undefined {
   if (!r.parts) return 'no part was validated';
   if (r.saved === 'unreadable' || r.edited === 'unreadable') return 'a saved copy does not reopen';
   if (r.edited === 'skipped') return 'the edit check was skipped: no worksheet takes the edits';
-  if (r.structure !== 'ok' && r.structure !== 'structure-blocked')
+  if (r.structure !== 'ok' && !CONTENT_REFUSALS.has(r.structure ?? 'none'))
     return `the structural session is refused (${r.structure})`;
   if (typeof r.saved !== 'number' || typeof r.edited !== 'number')
     return 'the line is not a result of the task';

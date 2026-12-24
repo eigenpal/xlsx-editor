@@ -238,6 +238,9 @@ export function columnLetters(column: number): string;
 export function columnNumber(letters: string): number;
 
 // @public
+export function columnStructureBlocker(pkg: XlsxPackage, sheet: string): OpRejection | undefined;
+
+// @public
 export const COMPOUND_SCAN_BYTES: number;
 
 // @public
@@ -340,6 +343,30 @@ export type FilterRead<T> = {
     readonly ok: false;
     readonly rejection: OpRejection;
 };
+
+// @public
+export type FilterRejectionCode =
+/** A delete of the header row of the filter. */
+'filter-header'
+/** A delete that would leave the filter with no record. */
+| 'filter-last-record'
+/** A delete of a record in a hidden row. */
+| 'filter-hidden-record'
+/** An insert or a delete of more than one row inside the filtered range. */
+| 'filter-row-count'
+/** An insert or a delete of a record on a protected sheet that allows other row edits. */
+| 'filter-protected'
+/** An insert: a range starts directly below the new record, so it would leave it out. */
+| 'filter-range-start'
+/** An insert: a range ends directly above the new record, so it would leave it out. */
+| 'filter-range-end'
+/** An insert: a formula reads single records next to the new one, so it would skip it. */
+| 'filter-record-chain'
+/**
+* A delete: a formula or a defined name has a reference that names only the record, or a range
+* that takes the total of other records from it. `causeCell` then names the cell of that total.
+*/
+| 'filter-record-used';
 
 // @public
 export function find(el: Element_2 | undefined, name: string | QName, maxDepth?: number): Element_2 | undefined;
@@ -743,6 +770,7 @@ export const NS: Readonly<{
 // @public
 export interface OpRejection {
     readonly about?: StructureSubject;
+    readonly belowFilter?: true;
     readonly causeCell?: string;
     readonly causeUnreadable?: true;
     // (undocumented)
@@ -866,7 +894,7 @@ export interface OpRejection {
     /** A sheet delete that would leave the workbook with no visible sheet. */
     | 'last-sheet'
     /** A refusal of a table op, or of an op name that no op has (`table-edit/`, `op-names.ts`). */
-    | TableRejectionCode;
+    | TableRejectionCode | FilterRejectionCode;
     // (undocumented)
     readonly detail: string;
     readonly lock?: 'cell' | 'format' | 'structure' | 'size' | 'workbook' | 'merge';
@@ -1515,7 +1543,7 @@ type StructuralOps = {
 export const STRUCTURE_PERMIT: Readonly<Record<StructuralOpName, keyof SheetProtection>>;
 
 // @public
-export const STRUCTURE_SUBJECT_KINDS: readonly ['cell', 'wrapped-formula', 'cell-content', 'row', 'merged-range', 'columns', 'hyperlink', 'sheet-view', 'conditional-formatting', 'data-validation', 'filter', 'table-filter', 'outline-group', 'table', 'comment', 'drawing', 'linked-drawing', 'linked-content', 'unchecked-link', 'control', 'chart', 'pivot-table', 'other-sheet', 'not-worksheet', 'defined-name', 'sheet-content', 'workbook-content', 'macros'];
+export const STRUCTURE_SUBJECT_KINDS: readonly ['cell', 'unclear-balance', 'wrapped-formula', 'cell-content', 'row', 'merged-range', 'columns', 'hyperlink', 'sheet-view', 'conditional-formatting', 'data-validation', 'filter', 'table-filter', 'outline-group', 'table', 'comment', 'drawing', 'linked-drawing', 'linked-content', 'unchecked-link', 'control', 'chart', 'pivot-table', 'other-sheet', 'not-worksheet', 'defined-name', 'sheet-content', 'workbook-content', 'macros'];
 
 // @public
 export function structureBlocker(pkg: XlsxPackage, sheet: string): OpRejection | undefined;
@@ -2076,17 +2104,15 @@ export type WorkbookOp = {
     readonly index: number;
 }
 /**
-* Insert or delete whole rows or columns of a worksheet: `start` is the 1-based
-* number of the first row or column (`A` is 1), and `count` how many, at most the size of the
-* grid. Every reference of the workbook moves with them, or the op is refused with a reason
-* that names what holds the reference (`structure-blocked`) or the content that would leave
-* the grid (`grid-full`). It is refused with `sheet-name-ambiguous`, with the other sheet as
-* the subject, when a file gives the name of the sheet to another sheet too, in any case,
-* and with `sheet-name-too-long`, with that name as the subject, when a stored sheet name has
-* more than 31 characters. A hyperlink relationship target that is a fragment (`#Data!A5`)
-* moves with the cells that it names. A formula or a defined name inside
-* `mc:AlternateContent` whose text the edit would change refuses it with `structure-blocked`,
-* because the editor does not rewrite each branch.
+* Insert or delete whole rows or columns of a worksheet: `start` is the 1-based number of the
+* first row or column (`A` is 1), and `count` how many, at most the size of the grid. Every
+* reference of the workbook moves with them, or the op is refused with a reason that names what
+* holds the reference (`structure-blocked`) or the content that would leave the grid
+* (`grid-full`). A row edit inside a sheet filter can also give a {@link FilterRejectionCode}.
+* `sheet-name-ambiguous` names another sheet with the same name in any case, and
+* `sheet-name-too-long` a stored sheet name of more than 31 characters. A hyperlink target that
+* is a fragment (`#Data!A5`) moves with the cells that it names. A formula or a defined name in
+* `mc:AlternateContent` that the edit would change refuses it with `structure-blocked`.
 */
 | StructuralOps | TableOp | WorksheetFilterOp
 /**

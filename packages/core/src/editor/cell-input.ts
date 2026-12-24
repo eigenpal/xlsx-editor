@@ -160,6 +160,15 @@ export const EDIT_REFUSAL_CODES = [
   'structure-blocked',
   'sheet-range-blocked',
   'grid-full',
+  'filter-header',
+  'filter-last-record',
+  'filter-hidden-record',
+  'filter-row-count',
+  'filter-protected',
+  'filter-range-start',
+  'filter-range-end',
+  'filter-record-chain',
+  'filter-record-used',
   'stale-revision',
   'history-limit',
   'save-failed',
@@ -216,6 +225,7 @@ export const EDIT_REFUSAL_CODES = [
   'hidden-delete',
   'hidden-merge',
   'hidden-entry',
+  'filter-formula-missing',
 ] as const;
 
 /**
@@ -224,6 +234,32 @@ export const EDIT_REFUSAL_CODES = [
  * @public
  */
 export type EditRefusalCode = (typeof EDIT_REFUSAL_CODES)[number];
+
+/**
+ * How a worksheet filter takes a new record. A row goes in above the last record when no field is
+ * present, and at most one is.
+ *
+ * @public
+ */
+export interface RecordGuide {
+  /**
+   * Why the list takes no new record at any row that the user can select, so do not ask for a row.
+   * The code is `view-mode`, `not-editable` in a connected editor, or `filter-protected`. Else it
+   * is the one of `structureRefusal`, or `structure-blocked` for merged cells or for a sheet that
+   * hides its unused rows.
+   */
+  readonly refusal?: EditRefusal;
+  /**
+   * The grid does not show the last record, so the user cannot select its row. A new row can go
+   * above another record.
+   */
+  readonly lastHidden?: true;
+  /**
+   * The number of the row above which the new row can go, when merged cells stop a row above the
+   * last record that the grid shows.
+   */
+  readonly insertAbove?: number;
+}
 
 /**
  * A refused edit: the code, and the fields that the code fills.
@@ -250,16 +286,67 @@ export interface EditRefusal {
    * `shared-formula` refusal of a shared formula master: a child inside `mc:AlternateContent`, a
    * child whose formula would move out of the grid, or a master whose text cannot be read. The
    * message names it beside `masterCell` (`editing.formulaCellRefused.<command>`, with `edit`
-   * for a cell edit).
+   * for a cell edit). On a `filter-record-used` refusal, the cell of the deleted record that holds
+   * amounts of other records (`editing.recordTotalRefused`). With `unchangeable` `hidden-target` or
+   * `merged-target`, the cell of the new record that needs a value. With `unclear-total`, the cell
+   * whose formula the editor cannot check.
    */
   readonly causeCell?: string;
   /**
    * True when the formula of `causeCell` cannot be read: the message then says so
    * (`editing.formulaUnreadableRefused.<command>`). On a `resize-anchor` refusal, true when the
    * drawing part of the sheet cannot be read: the message then says so
-   * (`editing.resizeUnreadDrawing`).
+   * (`editing.resizeUnreadDrawing`). On a `structure-blocked` refusal of a filter, true when its
+   * formulas have too many links to check (`editing.uncheckedFilterRefused`).
    */
   readonly causeUnreadable?: true;
+  /**
+   * True for a refused row below the last record of a filter, which would leave the row out. The
+   * message then says where a record goes (`editing.belowFilterRefused`).
+   */
+  readonly belowFilter?: true;
+  /** With `belowFilter`: how the list takes a record. Absent when it goes above the last one. */
+  readonly record?: RecordGuide;
+  /**
+   * On a refusal of a filter record that `about` names a formula or a defined name for: why the user
+   * cannot change it here. `locked` is a locked cell on a protected sheet, `hidden-cell` a cell in a
+   * hidden row or column, `merged-cell` a cell that merged cells cover, and `hidden-sheet` a cell on
+   * a hidden sheet. `defined-name` is a defined name, which the editor does not edit, and `formula` a
+   * cell that the editor cannot clear. When `causeCell` names the total of a deleted record, the
+   * reason is about that cell. `hidden-target` and `merged-target` are for a new record: the formula
+   * needs a value in `causeCell`, and the user cannot enter one there. With `unclear-total`, a new
+   * record can be missing in the total, because the editor cannot check which records the formula of
+   * `causeCell` takes. The message then gives the reason (`editing.unchangeable.<value>`) and no step
+   * for the formula.
+   */
+  readonly unchangeable?:
+    | 'locked'
+    | 'hidden-cell'
+    | 'merged-cell'
+    | 'hidden-sheet'
+    | 'defined-name'
+    | 'formula'
+    | 'hidden-target'
+    | 'merged-target'
+    | 'unclear-total';
+  /**
+   * On a `filter-record-chain` refusal: a formula with the same result that takes each new row, for the
+   * cell that `about` names. It is one range from the header row, such as `=SUM(F$1:F5)`. The new row
+   * then needs its own amount in `cell`, such as `Bank!F2`. Present only when the named formula adds
+   * each record of the list one time.
+   */
+  readonly headerTotal?: { readonly formula: string; readonly cell: string };
+  /**
+   * On a `filter-record-used` refusal with `causeCell`: the total of that cell cannot go to another
+   * record as it is, because its formula refers to the deleted row `row` alone. `cell` and `formula`
+   * give an empty cell of the same group and the formula for it, when they are certain. Absent when
+   * the same formula is right in another record.
+   */
+  readonly moveTotal?: {
+    readonly row: number;
+    readonly cell?: string;
+    readonly formula?: string;
+  };
   /**
    * The shared formula master, with its sheet (`Data!A1`), that the refused command would
    * change, beside `causeCell`. It is inside the edited, cleared, cut, or pasted cells, so the
@@ -342,6 +429,7 @@ export function refusalOf(rejection: OpRejection): EditRefusal {
     ...(rejection.subject !== undefined ? { subject: rejection.subject } : {}),
     ...(rejection.causeCell !== undefined ? { causeCell: rejection.causeCell } : {}),
     ...(rejection.causeUnreadable ? { causeUnreadable: true as const } : {}),
+    ...(rejection.belowFilter ? { belowFilter: true as const } : {}),
     ...(rejection.masterCell !== undefined ? { masterCell: rejection.masterCell } : {}),
     ...(rejection.about !== undefined ? { about: rejection.about } : {}),
   };
@@ -397,6 +485,52 @@ export function subjectText(about: RefusalSubject, t: EditorTranslate): string {
   return about.range === undefined
     ? subject
     : t('editing.subjectRange', { subject, range: displayName(about.range) });
+}
+
+/** The `detail` of the refusal of a sheet that hides the rows with no record. */
+export const HIDDEN_ROWS = 'hidden-default-rows';
+
+/** Why a filtered list takes no new record (`RecordGuide.refusal`), as one or two sentences. */
+export function noRecordText(refusal: EditRefusal, t: EditorTranslate): string {
+  const { code, about, detail } = refusal;
+  if (code === 'filter-protected') return t('status.rowsBelowFilter.protected');
+  if (code === 'not-editable') return refusalText(refusal, t);
+  if (detail === HIDDEN_ROWS) return t('status.rowsBelowFilter.unusedHidden');
+  // The rows of this filter can move, so the reason is a sort range in it or beside it.
+  if (about?.kind === 'filter') return t('status.rowsBelowFilter.sorted');
+  if (code !== 'structure-blocked') return t('disabledReason.structureUnavailable');
+  return about
+    ? t('status.rowsBelowFilter.blocked', { subject: subjectText(about, t) })
+    : t('disabledReason.structureBlockedUnnamed');
+}
+
+/**
+ * The message of a refused row below the last record, with the place of a record in the list. When
+ * the list can have no such place, it says how the record stays below the list, as the notice does:
+ * the named formula then changes first, or the message says why it cannot.
+ */
+function belowFilterText(about: RefusalSubject, refusal: EditRefusal, t: EditorTranslate): string {
+  const subject = subjectText(about, t);
+  const { unchangeable: why, record = {} } = refusal;
+  const { refusal: none, insertAbove: above } = record;
+  if (none) {
+    // The file hides a new row of a sheet that hides its unused rows too.
+    const step =
+      none.detail === HIDDEN_ROWS
+        ? 'belowFilterUnusedRows'
+        : why
+          ? `unchangeable.${why}`
+          : 'belowFilterKeep';
+    const kept = t('editing.belowFilterKeptRefused', { subject });
+    return `${kept} ${noRecordText(none, t)} ${t(`editing.${step}`)}`;
+  }
+  if (above !== undefined) return t('editing.belowFilterMergedRefused', { subject, above });
+  const place = t('editing.belowFilterRefused', { subject });
+  // A search for a record that shows would read each hidden one, so the message gives both cases.
+  if (!record.lastHidden) return place;
+  return why
+    ? `${place} ${t('editing.belowFilterNoneShownKept')} ${t(`editing.unchangeable.${why}`)}`
+    : `${place} ${t('editing.belowFilterNoneShown')}`;
 }
 
 /**
@@ -484,6 +618,10 @@ const NAMES_SUBJECT: ReadonlySet<EditRefusalCode> = new Set([
   'merge-overlap',
   'structure-blocked',
   'grid-full',
+  'filter-range-start',
+  'filter-range-end',
+  'filter-record-chain',
+  'filter-record-used',
   'sheet-range-blocked',
   'sheet-name-too-long',
   'sheet-name-taken',
@@ -501,6 +639,7 @@ const NAMES_SUBJECT: ReadonlySet<EditRefusalCode> = new Set([
   'go-to-sheet',
   'hidden-merge',
   'hidden-entry',
+  'filter-formula-missing',
 ]);
 
 export { groupDigits } from './decimal-reasons.ts';
@@ -569,8 +708,8 @@ function formulaRangeKey(command: EditRefusal['command'], unnamed: boolean): str
 
 /**
  * The key in `editing.formulaCellRefused` and `editing.formulaUnreadableRefused` of a command: a
- * cell edit has `edit`. No format or structure command gives a `causeCell`; a refusal of one that
- * did would show the cell edit text.
+ * cell edit has `edit`. No format or structure command gives a `shared-formula` refusal a
+ * `causeCell`; one that did would show the cell edit text.
  */
 function formulaCellKey(command: EditRefusal['command']): string {
   switch (command) {
@@ -650,7 +789,13 @@ function lockedKey(refusal: EditRefusal): string {
  * `structure-blocked` or `sheet-range-blocked` refusal whose `about` kind is `wrapped-formula`
  * shows `editing.wrappedFormulaRefused`. Such a refusal whose `about` kind is `unchecked-link`
  * shows `editing.uncheckedLinkRefused`, for every command, and one whose `about` kind is `chart`
- * with `causeUnreadable` shows `editing.uncheckedChartRefused`. A `resize-anchor`
+ * with `causeUnreadable` shows `editing.uncheckedChartRefused`. A `structure-blocked` refusal whose
+ * `about` kind is `filter`, with `causeUnreadable`, shows `editing.uncheckedFilterRefused`. A
+ * refusal whose `about` kind is `unclear-balance` shows `editing.unclearBalanceRefused`. A refusal
+ * with `unchangeable` gives the reason in place of the steps for the formula. A
+ * `filter-record-used` refusal with a `causeCell` shows `editing.recordTotalRefused`, which names the
+ * total that goes with the record. With `moveTotal`, it shows `editing.recordTotalMoveRefused` or
+ * `editing.recordTotalChangeRefused`, which ask for a changed formula. A `resize-anchor`
  * refusal with `causeUnreadable` shows `editing.resizeUnreadDrawing`. `{limit}` is grouped
  * with the separator of `locale`, US English by default. Chrome and the live region show refusals
  * through this one function.
@@ -767,6 +912,37 @@ export function refusalText(
     refusal.causeUnreadable
   )
     return t('editing.uncheckedChartRefused');
+  // Below the last record, new formulas would not help: the filter still leaves the row out.
+  if (refusal.belowFilter && refusal.about) return belowFilterText(refusal.about, refusal, t);
+  // The deleted record holds a total of other records, so a new place for that total helps.
+  const total = code === 'filter-record-used' && causeCell !== undefined;
+  const cell = displayName(causeCell ?? '');
+  if (total && refusal.about && !refusal.unchangeable) {
+    const { row, cell: to, formula } = refusal.moveTotal ?? {};
+    if (row === undefined) return t('editing.recordTotalRefused', { ...p, cell });
+    return to !== undefined && formula !== undefined && displayName(formula) === formula
+      ? t('editing.recordTotalMoveRefused', { ...p, cell, formula, to: displayName(to) })
+      : t('editing.recordTotalChangeRefused', { ...p, cell, row });
+  }
+  // The usual step for the formula would be refused too, so the message says why.
+  if (refusal.unchangeable && refusal.about) {
+    const used = total ? 'recordTotalKeptRefused' : 'recordUsedRefused';
+    const key = code === 'filter-record-used' ? used : 'recordLeftOutRefused';
+    const why = t(`editing.unchangeable.${refusal.unchangeable}`, { cell });
+    return `${t(`editing.${key}`, { ...p, cell })} ${why}`;
+  }
+  if (code === 'filter-record-chain' && refusal.about && refusal.headerTotal) {
+    const { formula, cell: own } = refusal.headerTotal;
+    if (displayName(formula) === formula)
+      return t('editing.recordRangeRefused', { ...p, formula, cell: displayName(own) });
+  }
+  // The file does not show whether the balance needs the new record, so the message gives both cases.
+  if (refusal.about?.kind === 'unclear-balance' && refusal.about.name !== undefined)
+    return t('editing.unclearBalanceRefused', { name: displayName(refusal.about.name) });
+  // The formulas of a filtered list have more links than the store checks: no reference is known to
+  // stop the insert, so the message names none.
+  if (code === 'structure-blocked' && refusal.about?.kind === 'filter' && refusal.causeUnreadable)
+    return t('editing.uncheckedFilterRefused');
   // A formula inside `mc:AlternateContent`: its message says why the editor cannot update it.
   if (
     (code === 'structure-blocked' || code === 'sheet-range-blocked') &&

@@ -156,6 +156,12 @@ export async function inspectReads(root: string, options: Options) {
     const tableDialogChecks = await tableDialog(head, browser);
     evidence.push(...tableDialogChecks.records);
     errors.push(...tableDialogChecks.errors);
+    // The close button of a status notice. Its core checks run on every call, and its page checks
+    // only with `browser`, on the same page servers, one at a time.
+    const { runChecks: noticeClose } = await import('../action-owners/notice-close/index.ts');
+    const noticeChecks = await noticeClose(head, browser);
+    evidence.push(...noticeChecks.records);
+    errors.push(...noticeChecks.errors);
     const { runChecks: saveKeys } = await import('../action-owners/save-keys/index.ts');
     const keyChecks = await saveKeys(head, browser);
     evidence.push(...keyChecks.records);
@@ -190,6 +196,11 @@ export async function inspectReads(root: string, options: Options) {
     const hiddenCellChecks = await hiddenCells(head, browser);
     evidence.push(...hiddenCellChecks.records);
     errors.push(...hiddenCellChecks.errors);
+    // The reads of the notices about new rows of a filtered list: core checks only.
+    const { runChecks: filterRows } = await import('../action-owners/filter-rows/index.ts');
+    const filterRowChecks = await filterRows(head, browser);
+    evidence.push(...filterRowChecks.records);
+    errors.push(...filterRowChecks.errors);
     // The submenus of the menu bar. A group of its own: the listeners of the panel placement run on
     // every call, and its adapter hosts only with `browser`, each in child processes of its own.
     const { runChecks: submenu } = await import('../action-owners/submenu/index.ts');

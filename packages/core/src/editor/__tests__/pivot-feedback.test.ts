@@ -699,6 +699,8 @@ describe('the notice text and the status strip', () => {
       'conditionalHidden',
       'pastLimit',
       'viewWaits',
+      'insertSteps',
+      'rowsBelowFilter',
     ]);
     const pivot = view.notices[4]!;
     expect(pivot).toMatchObject({

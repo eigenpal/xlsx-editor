@@ -8,7 +8,8 @@
 // defined names of the workbook. A formula or a defined name inside `mc:AlternateContent` that
 // the edit would change refuses it (`wrapped-formulas.ts`). A hyperlink relationship target that
 // is a fragment (`#Sheet1!A1`) moves as a hyperlink location does, and a hyperlink that a
-// deletion removes takes its relationship with it (`hyperlink-rels.ts`).
+// deletion removes takes its relationship with it (`hyperlink-rels.ts`). A row edit inside the
+// range of the sheet filter adds or deletes one record (`filter-records.ts`).
 //
 // Undo: a structural edit rewrites references across the workbook, so its inverse puts back
 // each part that it changed (`restoreParts`), as the inverse of a format edit puts back the
@@ -16,6 +17,7 @@
 // designs D3 and D5 (the stale flag and the dropped calculation chain) are not in the inverse:
 // `applyOps` adds them again, so undo never brings the stale chain back or clears the flag.
 
+import { asciiFold } from '@eigenpal/ooxml-core';
 import type { Node, XmlPart } from '../package/tree.ts';
 import { attr, textOf } from '../package/query.ts';
 import { xmlPartOf, type PackagePart, type XlsxPackage } from '../package/package.ts';
@@ -31,15 +33,35 @@ import {
   type WorkbookOp,
 } from '../store/ops.ts';
 import { axisLimit, type AxisEdit } from './axis.ts';
-import { moveReferences, type ReferenceContext } from './references.ts';
-import { blocked, moveSheetCells } from './sheet-cells.ts';
+import { linksOf, moveReferences, readsOf, type ReferenceContext } from './references.ts';
+import { moveSheetCells, textBlocked } from './sheet-cells.ts';
 import { moveSheetElements } from './sheet-elements.ts';
 import { drawingBlocker, moveDrawing } from './drawing.ts';
 import { moveHyperlinkTargets, withoutDeletedHyperlinks } from './hyperlink-rels.ts';
 import { longSheetNameBlocker, sheetMentions, workbookBlocker } from './blockers.ts';
+import {
+  ownRowRead,
+  rangeEnds,
+  RecordCells,
+  recordReads,
+  type RecordScope,
+} from './record-cells.ts';
+import { amountUses } from './amount-uses.ts';
+import { DeletedTotals } from './record-lost.ts';
+import { keysDiffer, typedKey } from './typed-keys.ts';
+import { RecordWatch } from './record-watch.ts';
+import {
+  filterColumnBlocker,
+  filterRecordEdit,
+  withNewRecord,
+  type RecordEdit,
+} from './filter-records.ts';
 import { sheetVerdict, type CheckNeedles } from './sheet-verdicts.ts';
 import { linkedScans } from './drawing-links.ts';
-import { sheetIndex } from '../workbook/sheet-index.ts';
+import { cellKey, sheetIndex, type CellEntry } from '../workbook/sheet-index.ts';
+import { wrappedFormulas } from '../workbook/cell-formula.ts';
+import { decodeXstring } from '../workbook/xstring.ts';
+import { sharedFormulaText } from '../store/shared-formulas.ts';
 import { isAlternateContent, wrappedDefinedNames, wrappedTextProblem } from './wrapped-formulas.ts';
 import { countWork } from '../work-probe.ts';
 // Defined as `true` in the package build, so each work probe below is dead code there
@@ -80,6 +102,11 @@ function axisEditOf(op: StructuralOp): AxisEdit | OpRejection {
   return { axis, kind, at: start - 1, count };
 }
 
+/** The start of each built-in name (`CT_DefinedName`, 18.2.5), with folded case. */
+const BUILT_IN = asciiFold('_xlnm.');
+/** The built-in name of the filtered range. */
+const FILTER_NAME = asciiFold('_xlnm._FilterDatabase');
+
 /** The workbook part with the references of its defined names moved, or the refusal. */
 function moveDefinedNames(
   part: XmlPart,
@@ -89,14 +116,20 @@ function moveDefinedNames(
   const children: Node[] = [];
   let changed = false;
   // A defined name has no host sheet: a reference without a sheet is not certain.
-  const move = (text: string) => moveReferences(text, { ...ctx, host: undefined });
+  const named: ReferenceContext = { ...ctx, host: undefined };
+  const move = (text: string) => moveReferences(text, named);
+  // A built-in name, such as a print area, takes no amount.
+  const builtIn: ReferenceContext = {
+    ...named,
+    record: ctx.record && { ...ctx.record, lostBy: undefined },
+  };
   /** The refusal for a defined name in the branches of a wrapper, or undefined. */
   const wrappedRefusal = (wrapper: Node): OpRejection | undefined => {
     if (!isAlternateContent(wrapper)) return undefined;
     for (const name of wrappedDefinedNames(wrapper)) {
       const problem = wrappedTextProblem(textOf(name), move, 'a defined name');
       if (problem)
-        return blocked(`x:definedName ${attr(name, 'name') ?? ''}`, problem.reason, {
+        return textBlocked(`x:definedName ${attr(name, 'name') ?? ''}`, problem, {
           kind: 'defined-name',
           name: attr(name, 'name') ?? '',
         });
@@ -120,9 +153,14 @@ function moveDefinedNames(
         names.push(el);
         continue;
       }
-      const m = move(text);
+      // The built-in name of the filtered range (18.2.5) is no total: it moves with its cells, also
+      // when it holds the range of an earlier filter. The user does not see it to correct it.
+      const name = asciiFold(attr(el, 'name') ?? '');
+      const m = !name.startsWith(BUILT_IN)
+        ? move(text)
+        : moveReferences(text, name === FILTER_NAME ? { ...builtIn, watch: undefined } : builtIn);
       if (!m.ok)
-        return blocked(`x:definedName ${attr(el, 'name') ?? ''}`, m.reason, {
+        return textBlocked(`x:definedName ${attr(el, 'name') ?? ''}`, m, {
           kind: 'defined-name',
           name: attr(el, 'name') ?? '',
         });
@@ -147,7 +185,8 @@ function moveDefinedNames(
  * refuse it (`moveHyperlinkTargets`): a fragment target with a `%` escape, or a hyperlink with
  * both `@r:id` and `@location`, refuses only an edit that changes the place it names, so it
  * depends on the rows or columns and is not part of this check. `applyStructure` runs the same
- * check first.
+ * check first. A sheet filter refuses only the column edits ({@link columnStructureBlocker}), and a
+ * row edit by its rows (`filter-records.ts`).
  */
 export function structureBlocker(pkg: XlsxPackage, sheet: string): OpRejection | undefined {
   if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('structureChecks');
@@ -193,6 +232,89 @@ export function structureBlocker(pkg: XlsxPackage, sheet: string): OpRejection |
 }
 
 /**
+ * Why every insert and delete of columns of the worksheet `sheet` is refused when
+ * {@link structureBlocker} gives no refusal, or undefined: the sheet has a filter (`x:autoFilter`,
+ * `CT_AutoFilter`, ECMA-376 Part 1, 18.3.1.2), whose columns the store does not move.
+ */
+export function columnStructureBlocker(pkg: XlsxPackage, sheet: string): OpRejection | undefined {
+  const target = sheetTarget(pkg, sheet);
+  return 'code' in target ? target : filterColumnBlocker(target.part, sheet);
+}
+
+/**
+ * What a deleted record holds. `amounts` are the columns whose cell takes an amount of the record:
+ * through single cells of the record, such as `F3=C3-D3`, or through a cumulative range, such as
+ * `F3=SUM(C$1:C3)`. A cell whose neighbor record takes the next cell of another sheet holds a value
+ * of its record too: `F3=Report!C3` with `F4=Report!C4`. The pass reads the formulas of that row,
+ * and for a range or a link to another sheet the cell above and the cell below each one. `lostBy`
+ * finds the ranges that lose amounts of other records with it (`record-lost.ts`), and reads nothing
+ * before the first range.
+ */
+function deletedAmounts(
+  pkg: XlsxPackage,
+  part: XmlPart,
+  { deleted = [], beside = [], list, index }: RecordEdit,
+  ctx: ReferenceContext,
+  sheet: string
+): Pick<RecordScope, 'amounts' | 'lostBy'> {
+  const { at } = ctx.edit;
+  const cells = new RecordCells(at, list);
+  // A wrapped formula has a copy for each kind of reader, so each copy counts.
+  const textsOf = (entry: CellEntry) =>
+    [undefined, ...wrappedFormulas(entry.el)].flatMap((f) => {
+      const text = sharedFormulaText(part, entry, f);
+      return text === undefined ? [] : [decodeXstring(text)];
+    });
+  const readsOfCell = (entry: CellEntry) =>
+    textsOf(entry).flatMap((text) => recordReads(readsOf(text, ctx), entry.row));
+  const linksOfCell = (entry: CellEntry) =>
+    textsOf(entry).flatMap((text) => linksOf(text, entry.row, ctx));
+  const near = new Map<number, CellEntry[]>();
+  for (const entry of beside.flat()) {
+    if (entry.row < list.top || entry.row > list.bottom) continue;
+    near.set(entry.col, [...(near.get(entry.col) ?? []), entry]);
+  }
+  for (const entry of deleted) {
+    const reads = readsOfCell(entry);
+    const links = linksOfCell(entry);
+    if (reads.length === 0 && links.length === 0) continue;
+    let ends: ReadonlySet<string> | undefined;
+    const nearEnds = () =>
+      (ends ??= new Set(
+        near.get(entry.col)?.flatMap((next) => rangeEnds(readsOfCell(next), next.row))
+      ));
+    const own = reads.flatMap((r) => ownRowRead(r, at, nearEnds) ?? []);
+    // A value of the record from another sheet counts as a read of the record itself.
+    if (links.length > 0) {
+      const others = new Set(near.get(entry.col)?.flatMap(linksOfCell));
+      const { left, right } = list;
+      if (links.some((link) => others.has(link))) own.push({ top: at, bottom: at, left, right });
+    }
+    cells.add(entry, [...reads, ...own], cells.fixedValues(reads, entry));
+  }
+  const keyAt = (row: number, col: number) => {
+    const entry = index?.cells.get(cellKey(row, col));
+    return entry && typedKey(pkg, entry);
+  };
+  const totals =
+    index &&
+    new DeletedTotals({
+      index,
+      scope: list,
+      at,
+      sheet,
+      usesOf: (entry) => textsOf(entry).map((text) => amountUses(text, ctx, entry)),
+      fixedOf: (reads, host) => cells.fixedValues(reads, host),
+      differs: (row, col) => {
+        const own = keyAt(at, col);
+        const other = own === undefined ? undefined : keyAt(row, col);
+        return own !== undefined && other !== undefined && keysDiffer(own, other);
+      },
+    });
+  return { amounts: cells.amountColumns(at), lostBy: totals?.lostBy };
+}
+
+/**
  * Apply one structural op. A refusal writes nothing; `applyOps` counts it for the metadata
  * movement checks (`move-work.ts`).
  */
@@ -203,23 +325,51 @@ export function applyStructure(pkg: XlsxPackage, op: StructuralOp): OpResult {
   if (isRefusal(edit)) return { ok: false, rejection: edit };
   const blocker = structureBlocker(pkg, op.sheet);
   if (blocker) return { ok: false, rejection: blocker };
+  const columns = edit.axis === 'cols' ? columnStructureBlocker(pkg, op.sheet) : undefined;
+  if (columns) return { ok: false, rejection: columns };
+  const record = filterRecordEdit(target.part, op.sheet, edit);
+  if (isRefusal(record)) return { ok: false, rejection: record };
   const index = target.index;
   const entry = index.sheets.find((s) => s.partName === target.part.partName)!;
   const order = new Map<string, number>();
   for (const s of index.sheets)
     if (!order.has(sheetNameKey(s.name))) order.set(sheetNameKey(s.name), s.index);
-  const base = { edit, sheet: sheetNameKey(entry.name), order };
+  const list = record?.outside ? undefined : record?.list;
+  const edited = { edit, sheet: sheetNameKey(entry.name), order };
+  const lost =
+    list && record?.deleted
+      ? deletedAmounts(pkg, target.part, record, { ...edited, host: edited.sheet }, op.sheet)
+      : undefined;
+  const base = { ...edited, record: list && { ...list, ...lost } };
+  // The checks of a new record: one for each sheet, and one for the defined names. They share the
+  // formulas of the records, so the edited sheet comes first.
+  const known =
+    record && edit.kind === 'insert' ? new RecordCells(edit.at, record.list) : undefined;
+  const watch = (own: boolean) => known && new RecordWatch(edit.at, known, own, op.sheet);
+  const visits = known ? [entry, ...index.sheets.filter((s) => s !== entry)] : index.sheets;
+  // Below the last record, a refusal says that the filter leaves the row out too.
+  const refusedText = (r: OpRejection): OpResult => {
+    const below = record?.outside && r.code.startsWith('filter-');
+    return { ok: false, rejection: below ? { ...r, belowFilter: true } : r };
+  };
   const parts = new Map(pkg.parts);
-  for (const sheet of index.sheets) {
+  for (const sheet of visits) {
     const part = sheet.kind === 'worksheet' ? xmlPartOf(pkg, sheet.partName) : undefined;
     if (!part) continue;
     const isTarget = part.partName === target.part.partName;
-    const ctx: ReferenceContext = { ...base, host: sheetNameKey(sheet.name) };
-    const cells = moveSheetCells(part, sheet.name, ctx, isTarget);
-    if (isRefusal(cells)) return { ok: false, rejection: cells };
-    const elements = moveSheetElements(cells, sheet.name, ctx, isTarget);
+    const ctx: ReferenceContext = {
+      ...base,
+      host: sheetNameKey(sheet.name),
+      watch: watch(isTarget),
+    };
+    const moves = moveSheetCells(part, sheet.name, ctx, isTarget);
+    if (isRefusal(moves)) return refusedText(moves);
+    const cells = isTarget && record ? withNewRecord(moves, part, edit.at, record) : moves;
+    // A hyperlink place is no dependent of a record, so it moves by the general rule.
+    const place: ReferenceContext = { ...ctx, record: undefined, watch: undefined };
+    const elements = moveSheetElements(cells, sheet.name, place, isTarget);
     if (isRefusal(elements)) return { ok: false, rejection: elements };
-    const links = moveHyperlinkTargets(pkg, elements, sheet.name, (t) => moveReferences(t, ctx));
+    const links = moveHyperlinkTargets(pkg, elements, sheet.name, (t) => moveReferences(t, place));
     if (isRefusal(links)) return { ok: false, rejection: links };
     const moved = links.part;
     if (moved !== part)
@@ -240,8 +390,8 @@ export function applyStructure(pkg: XlsxPackage, op: StructuralOp): OpResult {
   }
   const main = xmlPartOf(pkg, index.mainPart);
   if (main) {
-    const names = moveDefinedNames(main, base);
-    if (isRefusal(names)) return { ok: false, rejection: names };
+    const names = moveDefinedNames(main, { ...base, watch: watch(false) });
+    if (isRefusal(names)) return refusedText(names);
     if (names !== main)
       parts.set(main.partName, { kind: 'xml', partName: main.partName, xml: names });
   }

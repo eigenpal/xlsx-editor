@@ -131,7 +131,8 @@ export {
   type CachedResultsWrite,
   type CachedSheet,
 } from './store/cached-results.ts';
-export { structureBlocker } from './structure/structure.ts';
+export { columnStructureBlocker, structureBlocker } from './structure/structure.ts';
+export type { FilterRejectionCode } from './structure/filter-records.ts';
 export { workbookPartBlocker } from './structure/blockers.ts';
 export { sheetPrefixText } from './structure/sheet-refs.ts';
 export * from './package-write/save.ts';

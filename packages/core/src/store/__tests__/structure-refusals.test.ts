@@ -46,7 +46,11 @@ describe('content that refuses a structural edit', () => {
       },
       `x:dataValidations (${sheet1})`,
     ],
-    ['an auto filter', { beforeMerges: '<autoFilter ref="A1:A3"/>' }, `x:autoFilter (${sheet1})`],
+    [
+      'an auto filter with a sort state',
+      { beforeMerges: '<autoFilter ref="A1:A3"><sortState ref="A2:A3"/></autoFilter>' },
+      `x:autoFilter (${sheet1})`,
+    ],
     [
       'protected ranges',
       { beforeMerges: '<protectedRanges><protectedRange sqref="A1" name="p"/></protectedRanges>' },

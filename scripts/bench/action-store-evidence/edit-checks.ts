@@ -50,6 +50,10 @@ const MOVE_ROWS = consumerId(
   2
 );
 
+const RECORDS = 'store/structure/filter-records.ts';
+const RECORD_EDIT = consumerId(RECORDS, 'filterRecordEdit', 'store.sheetIndex', 1);
+const NEW_RECORD = consumerId(RECORDS, 'withNewRecord', 'store.sheetIndex', 1);
+
 const VALUE_CALLS = ['applyOps', 'sheetIndexBuilds'];
 
 /** The consumer IDs of the edits, each with the calls that every record must show. */
@@ -65,6 +69,8 @@ export const EDIT_CONSUMERS: Readonly<Record<string, readonly string[]>> = {
   [UNSHARE_CELLS]: VALUE_CALLS,
   [MOVE_CELLS]: VALUE_CALLS,
   [MOVE_ROWS]: VALUE_CALLS,
+  [RECORD_EDIT]: VALUE_CALLS,
+  [NEW_RECORD]: VALUE_CALLS,
 };
 
 /**
@@ -83,6 +89,25 @@ const editBook = (farRef: boolean): FixtureWorkbook => ({
   ],
   styles: { cellXfs: ['<xf numFmtId="2" fontId="0" fillId="0" borderId="0" xfId="0"/>'] },
 });
+
+/**
+ * A sheet filter over A1:A4 (`x:autoFilter`, 18.3.1.2, `CT_AutoFilter`). The record A3 is hidden,
+ * and only the record A2 has a cell format.
+ */
+const filterBook: FixtureWorkbook = {
+  ...editBook(false),
+  sheets: [
+    {
+      ...sheet(
+        'S',
+        '<row r="1"><c r="A1"><v>1</v></c></row><row r="2"><c r="A2" s="1"><v>2</v></c></row>' +
+          '<row r="3" hidden="1"><c r="A3"><v>3</v></c></row><row r="4"><c r="A4"><v>4</v></c></row>'
+      ),
+      beforeMerges: '<autoFilter ref="A1:A4"/>',
+    },
+  ],
+};
+const FILTER_WORK = { sheetIndexBuilds: 1, structureSheetVisits: 1 };
 
 const MC = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
 
@@ -277,5 +302,56 @@ export const EDIT_CASES: readonly StoreCase[] = [
       work: { sheetIndexBuilds: 1, structureSheetVisits: 1, childNodesCopied: 4 },
     },
     run: run([{ op: 'insertRows', sheet: 'S', start: 3, count: 1 }]),
+  },
+  // The hidden flag of the record decides the delete, and the row above the new record gives its
+  // cell format. A filter edit builds the index one time, as an edit of a sheet with no filter.
+  {
+    check: 'store.edit.filter.delete-shown-record',
+    ids: [RECORD_EDIT],
+    books: [filterBook],
+    expected: {
+      result: {
+        cells: ['A1|||1', 'A2|||3', 'A3|||4'],
+        inverse: 1,
+        effects: [],
+      },
+      work: FILTER_WORK,
+    },
+    run: run([{ op: 'deleteRows', sheet: 'S', start: 2, count: 1 }]),
+  },
+  {
+    check: 'store.edit.filter.delete-hidden-record',
+    ids: [RECORD_EDIT],
+    books: [filterBook],
+    expected: { result: { refused: 'filter-hidden-record' }, work: FILTER_WORK },
+    run: run([{ op: 'deleteRows', sheet: 'S', start: 3, count: 1 }]),
+  },
+  {
+    check: 'store.edit.filter.insert-below-a-format',
+    ids: [NEW_RECORD],
+    books: [filterBook],
+    expected: {
+      result: {
+        cells: ['A1|||1', 'A2|1||2', 'A3|1||', 'A4|||3', 'A5|||4'],
+        inverse: 1,
+        effects: [],
+      },
+      work: FILTER_WORK,
+    },
+    run: run([{ op: 'insertRows', sheet: 'S', start: 3, count: 1 }]),
+  },
+  {
+    check: 'store.edit.filter.insert-below-no-format',
+    ids: [NEW_RECORD],
+    books: [filterBook],
+    expected: {
+      result: {
+        cells: ['A1|||1', 'A2|1||2', 'A3|||3', 'A5|||4'],
+        inverse: 1,
+        effects: [],
+      },
+      work: FILTER_WORK,
+    },
+    run: run([{ op: 'insertRows', sheet: 'S', start: 4, count: 1 }]),
   },
 ];

@@ -15,6 +15,8 @@ import type { XlsxPackage } from '../store/package/package.ts';
 import { attr, child, textOf } from '../store/package/query.ts';
 import { cellMayHoldFormula, wrappedValue } from '../store/workbook/cell-formula.ts';
 import { sharedStringItems, type WorkbookIndex } from '../store/workbook/workbook-index.ts';
+import { decimalIndex, parseDouble } from '../store/workbook/cell-numbers.ts';
+export { parseDouble };
 import { decodeXstring } from '../store/workbook/xstring.ts';
 export { stringItemHidesText } from '../store/workbook/string-item-content.ts';
 import type { CascadeProblem } from './problems.ts';
@@ -206,47 +208,6 @@ export function cellStringItem(
   return i === undefined ? undefined : sharedStringItems(pkg, index)[i];
 }
 
-const isDigit = (c: number): boolean => c >= 48 && c <= 57;
-
-/**
- * A finite `xsd:double` (XML Schema), as in `x:c/x:v` of a number cell (`CT_Cell`; the schema
- * types `x:v` as `ST_Xstring`): an optional sign, digits with an optional point, and an optional
- * exponent. Refuses hex, binary, and octal literals, surrounding spaces,
- * `INF`, and `NaN`. One pass, no regular expression.
- */
-export function parseDouble(raw: string): number | undefined {
-  const n = raw.length;
-  if (n === 0 || n > 64) return undefined;
-  let i = 0;
-  if (raw[i] === '+' || raw[i] === '-') i++;
-  let digits = 0;
-  while (i < n && isDigit(raw.charCodeAt(i))) {
-    i++;
-    digits++;
-  }
-  if (raw[i] === '.') {
-    i++;
-    while (i < n && isDigit(raw.charCodeAt(i))) {
-      i++;
-      digits++;
-    }
-  }
-  if (digits === 0) return undefined;
-  if (raw[i] === 'e' || raw[i] === 'E') {
-    i++;
-    if (raw[i] === '+' || raw[i] === '-') i++;
-    let expDigits = 0;
-    while (i < n && isDigit(raw.charCodeAt(i))) {
-      i++;
-      expDigits++;
-    }
-    if (expDigits === 0) return undefined;
-  }
-  if (i !== n) return undefined;
-  const value = Number(raw);
-  return Number.isFinite(value) ? value : undefined;
-}
-
 /**
  * The shared string index that a cell names, as {@link cellValue} reads it, or undefined when the
  * cell stores no valid index. Layout keeps it to see whether the item of a cell is the same.
@@ -261,16 +222,4 @@ function storedText(cell: Element, formula: boolean): string | undefined {
   // A wrapped formula keeps its cached value in a wrapper branch when the cell has none.
   const v = child(cell, 'x:v') ?? (formula && !child(cell, 'x:f') ? wrappedValue(cell) : undefined);
   return v ? textOf(v) : undefined;
-}
-
-/** A shared string index: decimal digits only, at most 9, no sign and no spaces. */
-function decimalIndex(raw: string): number | undefined {
-  if (raw.length === 0 || raw.length > 9) return undefined;
-  let value = 0;
-  for (let k = 0; k < raw.length; k++) {
-    const c = raw.charCodeAt(k);
-    if (!isDigit(c)) return undefined;
-    value = value * 10 + (c - 48);
-  }
-  return value;
 }

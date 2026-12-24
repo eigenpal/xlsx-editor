@@ -37,7 +37,7 @@ import {
 } from '../../../../../scripts/fixtures/builder.ts';
 import { readXlsx, relationshipsOf, xmlPartOf, type XlsxPackage } from '../package/package.ts';
 import { serializeXmlPart } from '../package-write/serialize.ts';
-import { child, textOf } from '../package/query.ts';
+import { attr, child, textOf } from '../package/query.ts';
 import { NS } from '../package/namespaces.ts';
 import type { Element } from '../package/tree.ts';
 import { WorkbookDocumentStore } from '../store/document-store.ts';
@@ -213,6 +213,8 @@ export interface MetadataKind {
   readonly other?: string;
   /** The expected outcome of a structural op. */
   readonly structural: Expected;
+  /** For a kind that moves with some structural ops only, the refusal of each other one. */
+  readonly refuses?: (name: StructuralOpName, place: Place) => Expected | undefined;
   /**
    * For a kind that moves, its reading after an edit, and the reading that `MOVED_RANGE` or
    * `MOVED_ANCHOR` gives for a movement.
@@ -230,6 +232,31 @@ const refused = (subject: string): Expected => ({
   code: 'structure-blocked',
   subject,
 });
+
+/** The expected outcome of a structural op at a place. */
+export const structuralOutcome = (
+  kind: MetadataKind,
+  name: StructuralOpName,
+  place: Place
+): Expected => kind.refuses?.(name, place) ?? kind.structural;
+
+/**
+ * The refusals of the sheet filter C3:E5, whose header is row 3 and whose records are rows 4 and
+ * 5: every column edit, and a row edit that takes the header, both records, or two rows.
+ */
+function filterRefuses(name: StructuralOpName, place: Place): Expected | undefined {
+  if (!rowsOp(name)) return refused(`x:autoFilter (${SHEET1})`);
+  const code = {
+    insertRows: { inside: 'filter-row-count' },
+    deleteRows: {
+      'crosses-start': 'filter-header',
+      'crosses-end': 'filter-last-record',
+      covers: 'filter-header',
+      wider: 'filter-header',
+    },
+  }[name as 'insertRows' | 'deleteRows'] as Partial<Record<Place, OpRejection['code']>>;
+  return code[place] && { kind: 'refused', code: code[place], subject: 'Data!C3:E5' };
+}
 
 const absolute = (box: string) => box.replace(/([A-Z]+)(\d+)/g, '$$$1$$$2');
 const boxRead =
@@ -367,7 +394,8 @@ export const METADATA: readonly MetadataKind[] = [
     references: 2,
     moves: (name, place) => MOVED_CORNERS[opKind(name)][place]!,
   },
-  // Kinds that refuse every structural op of their sheet (`blockers.ts`).
+  // Kinds that refuse every structural op of their sheet (`blockers.ts`), and the sheet filter,
+  // which moves with some row edits only (`filter-records.ts`).
   {
     id: 'table',
     sheet: {
@@ -383,7 +411,12 @@ export const METADATA: readonly MetadataKind[] = [
   {
     id: 'sheet filter',
     sheet: { beforeMerges: '<autoFilter ref="C3:E5"/>' },
-    structural: refused(`x:autoFilter (${SHEET1})`),
+    structural: { kind: 'moves' },
+    refuses: filterRefuses,
+    read: (pkg) => attr(child(sheetRoot(pkg, 'Data'), 'x:autoFilter'), 'ref') ?? 'gone',
+    expect: boxExpect,
+    references: 1,
+    moves: boxMoves,
   },
   {
     id: 'sort state',
@@ -523,7 +556,7 @@ export const KIND_ITEMS: Readonly<
     owner: 'part:/xl/drawings/drawing1.xml',
   },
   table: { items: ['sheet:tableParts', 'rel:rIdT', 'part:/xl/tables/table1.xml'] },
-  'sheet filter': { items: ['sheet:autoFilter'] },
+  'sheet filter': { items: ['sheet:autoFilter'], owner: 'sheet:autoFilter' },
   'sort state': { items: ['sheet:sortState'] },
   'conditional formatting': { items: ['sheet:conditionalFormatting'] },
   'data validation': { items: ['sheet:dataValidations'] },

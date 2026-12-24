@@ -9,6 +9,8 @@ import type { ShownGeneralText } from './decimal-selection.ts';
 import { NO_SHEET_STATE, sheetState, type EditorSnapshot } from './editor-model.ts';
 import type { Opened } from './opened-workbook.ts';
 import { pasteBelowTable } from './paste-below-table.ts';
+import { guideRowsBelow } from './filter-row-guide.ts';
+import { filterRowNotices } from './filter-row-notices.ts';
 import { selectionSqref } from './selection-ranges.ts';
 import { selectionTotals } from './selection-totals.ts';
 import { textEntryNotice } from './text-entries.ts';
@@ -49,16 +51,18 @@ export function editorSnapshot(
   const connectionNotice = entry
     ? edits.route?.notice?.(entry.name, calculation !== null)
     : undefined;
+  const viewing = (patch.mode ?? state.mode) === 'view';
   // Whether one undo restores the last change now. An undo first cancels an open edit with changed
   // text, and a connected session must send it at once (`EditRoute.takesStepNow`).
   const undoes =
     history.canUndo &&
-    (patch.mode ?? state.mode) !== 'view' &&
+    !viewing &&
     !edits.changed &&
     !edits.composing &&
     (edits.route?.takesStepNow?.() ?? true);
   // Also while a load runs: a receipt can change the workbook that a failed pick keeps.
   const textEntry = textEntryNotice(edits, o, entry?.partName, numberLocale);
+  const rows = filterRowNotices(loading ? undefined : o?.store, entry?.partName);
   return {
     ...state,
     sheets: o?.sheets ?? [],
@@ -92,6 +96,12 @@ export function editorSnapshot(
     revision: o?.store.revision ?? 0,
     ...(o ? workbookState(o.pkg, o.index) : NO_WORKBOOK_STATE),
     pasteBelowTable: loading ? null : pasteBelowTable(edits, o?.store, entry?.partName),
+    // No edit follows the steps in view mode.
+    insertSteps: viewing ? null : rows.insertSteps,
+    rowsBelowFilter: guideRowsBelow(rows.rowsBelowFilter, o?.pkg, entry, {
+      viewing,
+      connected: !!edits.route,
+    }),
     refusal: edits.refusal,
     editDropped: edits.dropped,
     numberLocale: numberLocale,

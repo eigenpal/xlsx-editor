@@ -9,7 +9,16 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Window } from 'happy-dom';
 import { buildXlsx, c, row } from '../../../../../scripts/fixtures/builder.ts';
-import { createXlsxEditor, MAX_COLS, MAX_ROWS, type XlsxEditorInstance } from '../index.ts';
+import {
+  createXlsxEditor,
+  MAX_COLS,
+  MAX_ROWS,
+  refusalText,
+  toolbarCommandState,
+  type XlsxEditorInstance,
+} from '../index.ts';
+import en from '../../../../i18n/en.json';
+import { englishText } from '../english.ts';
 import { flushEditor } from './flush-editor.ts';
 import type { FontSource } from '../../layout/index.ts';
 
@@ -211,5 +220,205 @@ describe('keys and headings', () => {
     expect(live.textContent?.trim()).toBe('editing.refused.whole-sheet');
     expect(viewer.snapshot().canUndo).toBe(false);
     expect(content(viewer, 0, 0)).toBe('1');
+  });
+});
+
+describe('row commands on a sheet with a filter', () => {
+  // `x:autoFilter` (`CT_AutoFilter`, ECMA-376 Part 1, 18.3.1.2) over a header and three payments.
+  const payments = () =>
+    buildXlsx({
+      sheets: [
+        {
+          name: 'Bank',
+          rows:
+            row(1, [c('A1', 'Payment'), c('B1', 'Amount')]) +
+            row(2, [c('A2', 'P-1'), c('B2', 150)]) +
+            row(3, [c('A3', 'P-2'), c('B3', 40)]) +
+            row(4, [c('A4', 'P-3'), c('B4', 81)]),
+          beforeMerges: '<autoFilter ref="A1:B4"/>',
+        },
+      ],
+    });
+  const english = (code: string) => (en.editing.refused as Record<string, string>)[code]!;
+
+  test('the row controls stay enabled, and the column controls name the filter', async () => {
+    const { viewer } = await mount(payments());
+    viewer.select({ row: 2, col: 0 });
+    const state = (id: Parameters<typeof toolbarCommandState>[1]) =>
+      toolbarCommandState(viewer.snapshot(), id);
+    for (const id of ['cells.insertRows', 'cells.deleteRows'] as const)
+      expect(state(id).enabled).toBe(true);
+    for (const id of ['cells.insertColumns', 'cells.deleteColumns'] as const)
+      expect(state(id)).toMatchObject({
+        enabled: false,
+        disabledReason: { key: 'disabledReason.columnsFiltered' },
+      });
+    const { structureRefusal, columnStructureRefusal } = viewer.snapshot();
+    expect(structureRefusal).toBeNull();
+    expect(columnStructureRefusal?.about).toEqual({ kind: 'filter', name: 'Bank' });
+    const column = viewer.insertColumns();
+    expect(column.ok ? null : column.refusal).toEqual(columnStructureRefusal!);
+  });
+
+  test('a clerk adds a payment inside the list, and one undo step removes the row', async () => {
+    const { viewer } = await mount(payments());
+    viewer.select({ row: 2, col: 1 });
+    expect(viewer.insertRows().ok).toBe(true);
+    expect([content(viewer, 2, 0), content(viewer, 3, 0)]).toEqual(['', 'P-2']);
+    viewer.select({ row: 4, col: 0 });
+    expect(viewer.deleteRows().ok).toBe(true);
+    expect(content(viewer, 4, 0)).toBe('');
+    expect(viewer.undo().ok).toBe(true);
+    expect(viewer.undo().ok).toBe(true);
+    expect([content(viewer, 2, 0), viewer.snapshot().canUndo]).toEqual(['P-2', false]);
+  });
+
+  test('a refused command says what to select, and changes nothing', async () => {
+    const { viewer, live } = await mount(payments());
+    const cases = [
+      [0, 0, 'deleteRows', 'filter-header'],
+      [1, 3, 'deleteRows', 'filter-last-record'],
+      [1, 2, 'deleteRows', 'filter-row-count'],
+      [1, 2, 'insertRows', 'filter-row-count'],
+    ] as const;
+    for (const [from, to, command, code] of cases) {
+      wholeRows(viewer, from, to);
+      const r = viewer[command]();
+      expect(r.ok ? null : r.refusal.code).toBe(code);
+      expect(live.textContent).toContain(`editing.refused.${code}`);
+      if (!r.ok) expect(refusalText(r.refusal, (k) => k)).toBe(`editing.refused.${code}`);
+      expect(english(code)).not.toContain('{');
+      expect(viewer.snapshot().canUndo).toBe(false);
+    }
+  });
+
+  test('a refusal for a formula names it, gives the reason, and says what to do next', async () => {
+    const bank = (total: string, balance: (r: number) => string, protection = '') =>
+      buildXlsx({
+        sheets: [
+          {
+            name: 'Bank',
+            rows:
+              row(1, [c('A1', 'Amount'), c('B1', 'Balance')]) +
+              [2, 3, 4]
+                .map((r) => row(r, [c(`A${r}`, r), c(`B${r}`, r, { f: balance(r) })]))
+                .join(''),
+            beforeMerges: `${protection}<autoFilter ref="A1:B4"/>`,
+          },
+          { name: 'Report', rows: row(1, [c('A1', 9, { f: total })]) },
+        ],
+      });
+    const said = async (bytes: Uint8Array, at: number, command: 'insertRows' | 'deleteRows') => {
+      const { viewer } = await mount(bytes);
+      viewer.select({ row: at - 1, col: 0 });
+      const r = viewer[command]();
+      expect(viewer.snapshot().canUndo).toBe(r.ok);
+      return r.ok ? 'ok' : refusalText(r.refusal, englishText);
+    };
+    const own = (r: number) => `A${r}*2`;
+    const chain = (r: number) => (r === 2 ? 'A2' : `B${r - 1}+A${r}`);
+    const skip =
+      'reads single rows and would skip it. In the list, sum from the header row. Or note that formula, clear its cell, and insert again.';
+    expect(await said(bank('SUM(Bank!A2:A4)', own), 2, 'insertRows')).toBe(
+      'No row was inserted: the formula in Report!A1 would leave it out. Note that formula, clear its cell, and insert again. The editor then shows what to enter.'
+    );
+    expect(await said(bank('SUM(Bank!A2:A3)', own), 4, 'insertRows')).toBe(
+      'No row was inserted: the formula in Report!A1 would leave it out. Note that formula, clear its cell, and insert again. The editor then shows what to enter.'
+    );
+    expect(await said(bank('SUM(Bank!A1:A4)', chain), 3, 'insertRows')).toBe(
+      `No row was inserted: the formula in Bank!B3 ${skip}`
+    );
+    // A total of one record, and the usage of a meter, get the same reason.
+    expect(await said(bank('SUM(Bank!A3:A3)', own), 3, 'insertRows')).toBe(
+      `No row was inserted: the formula in Report!A1 ${skip}`
+    );
+    const usage = (r: number) => (r === 2 ? '0' : `A${r}-A${r - 1}`);
+    expect(await said(bank('SUM(Bank!A1:A4)', usage), 3, 'insertRows')).toBe(
+      `No row was inserted: the formula in Bank!B3 ${skip}`
+    );
+    expect(await said(bank('SUM(Bank!A1:A4)', chain), 3, 'deleteRows')).toBe(
+      'Nothing was deleted: the formula in Bank!B4 refers directly to this record. Change that reference first, then try again.'
+    );
+    const locks = '<sheetProtection sheet="1" insertRows="0" deleteRows="0"/>';
+    expect(await said(bank('SUM(Bank!A1:A4)', own, locks), 3, 'insertRows')).toBe(
+      'The rows were not changed: a protected sheet keeps the records of its filter. Remove the sheet protection in another application, then try again.'
+    );
+    // The next step of each message works. The store tests check the sums that it gives.
+    expect(await said(bank('SUM(Bank!A2:A4)', own), 3, 'insertRows')).toBe('ok');
+    expect(await said(bank('SUM(Bank!A2:A3)', own), 3, 'insertRows')).toBe('ok');
+    const range = (r: number) => `SUM(A$1:A${r})`;
+    for (const at of [2, 3, 4])
+      expect(await said(bank('SUM(Bank!A1:A4)', range), at, 'insertRows')).toBe('ok');
+    // No message tells the user to move the start of a total up, into another group.
+    for (const text of [english('filter-range-start'), english('filter-record-chain')])
+      expect(text).not.toContain('higher');
+  });
+
+  test('the steps of a refusal work from the grid: note the text, clear, insert, enter', async () => {
+    const balance = (r: number, last: number) => `SUM(A$1:A$${last})-SUM(A$1:A${r - 1})`;
+    const { viewer } = await mount(
+      buildXlsx({
+        sheets: [
+          {
+            name: 'Bank',
+            rows:
+              row(1, [c('A1', 'Amount'), c('B1', 'Balance')]) +
+              [2, 3, 4]
+                .map((r) => row(r, [c(`A${r}`, r), c(`B${r}`, 9, { f: balance(r, 4) })]))
+                .join(''),
+            beforeMerges: '<autoFilter ref="A1:B4"/>',
+          },
+        ],
+      })
+    );
+    viewer.select({ row: 2, col: 0 });
+    const r = viewer.insertRows();
+    expect(r.ok ? 'ok' : refusalText(r.refusal, englishText)).toBe(
+      'No row was inserted: the formula in Bank!B3 would leave it out. Note that formula, clear its cell, and insert again. The editor then shows what to enter.'
+    );
+    // The refusal keeps the formula, so its text is still in the cell to note.
+    expect(content(viewer, 2, 1)).toBe(`=${balance(3, 4)}`);
+    expect(viewer.clearValues().ok).toBe(true);
+    viewer.select({ row: 2, col: 0 });
+    expect(viewer.insertRows().ok).toBe(true);
+    viewer.select({ row: 3, col: 1 });
+    expect(viewer.enterValue(`=${balance(4, 5)}`).ok).toBe(true);
+    expect([1, 3, 4].map((at) => content(viewer, at, 1))).toEqual([
+      `=${balance(2, 5)}`,
+      `=${balance(4, 5)}`,
+      `=${balance(5, 5)}`,
+    ]);
+    // Each step can be undone, so the noted text is never the only copy.
+    for (let k = 0; k < 3; k += 1) expect(viewer.undo().ok).toBe(true);
+    expect([1, 2, 3].map((at) => content(viewer, at, 1))).toEqual(
+      [2, 3, 4].map((at) => `=${balance(at, 4)}`)
+    );
+  });
+
+  test('a row between the list and its total is refused, and one undo step removes a good one', async () => {
+    const { viewer } = await mount(
+      buildXlsx({
+        sheets: [
+          {
+            name: 'Bank',
+            rows:
+              row(1, [c('A1', 'Amount')]) +
+              [2, 3, 4].map((r) => row(r, [c(`A${r}`, r)])).join('') +
+              row(5, [c('A5', 9, { f: 'SUM(A2:A4)' })]),
+            beforeMerges: '<autoFilter ref="A1:A4"/>',
+          },
+        ],
+      })
+    );
+    viewer.select({ row: 4, col: 0 });
+    const r = viewer.insertRows();
+    expect(r.ok ? 'ok' : refusalText(r.refusal, englishText)).toBe(
+      'No row was inserted: the filter ends above it, and the formula in Bank!A5 would leave it out. To add a record, insert a row above the last record that the grid shows.'
+    );
+    expect(viewer.snapshot().canUndo).toBe(false);
+    viewer.select({ row: 3, col: 0 });
+    expect(viewer.insertRows().ok).toBe(true);
+    expect(viewer.undo().ok).toBe(true);
+    expect([content(viewer, 3, 0), viewer.snapshot().canUndo]).toEqual(['4', false]);
   });
 });

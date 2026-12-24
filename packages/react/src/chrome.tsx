@@ -27,7 +27,7 @@ import {
   useEditorState,
   useXlsxEditor,
 } from './context.ts';
-import { ExpandIcon, ZoomInIcon, ZoomOutIcon } from './icons.tsx';
+import { CloseIcon, ExpandIcon, ZoomInIcon, ZoomOutIcon } from './icons.tsx';
 import { useChromeDir, withChromeTranslate } from './locale.tsx';
 
 /** Props for `XlsxEditor.ZoomControl`. @public */
@@ -175,6 +175,9 @@ function Notice(props: {
   sentences?: readonly string[];
   brief: string;
   tone?: string;
+  /** The label and the action of the close button, for a notice that the user can close. */
+  close?: string;
+  onClose?: () => void;
 }) {
   const { on, short, text, sentences, brief } = props;
   return (
@@ -195,6 +198,18 @@ function Notice(props: {
           <span className="xlsx-notice-brief" aria-hidden="true">
             {brief}
           </span>
+          {props.close === undefined ? null : (
+            <button
+              type="button"
+              className="xlsx-notice-close"
+              aria-label={props.close}
+              title={props.close}
+              onMouseDown={keepGridFocus}
+              onClick={props.onClose}
+            >
+              <CloseIcon />
+            </button>
+          )}
         </>
       ) : null}
     </div>
@@ -218,6 +233,7 @@ function Refusal({ text }: { text: string }) {
 function StatusMessagePart() {
   const { t } = useTranslation();
   const dir = useChromeDir();
+  const editor = useXlsxEditor();
   const snap = useEditorState(statusSlice, sameSlice);
   const modeWaits = useContext(ModeWaitsContext);
   useLayoutPart('statusMessages');
@@ -238,7 +254,7 @@ function StatusMessagePart() {
     return (
       <div key="strip" className="xlsx-status-strip" dir={dir}>
         {view.refusal ? <Refusal text={view.refusal} /> : null}
-        {view.notices.map((n) => (
+        {view.notices.map(({ close, ...n }) => (
           <Notice
             key={n.id}
             on={n.on}
@@ -248,6 +264,12 @@ function StatusMessagePart() {
             sentences={n.sentences}
             brief={n.brief}
             tone={n.tone}
+            close={close?.label}
+            onClose={() => {
+              if (close) editor?.dismissRowNotice(close.notice);
+              // The button goes with its notice, so the keyboard goes to the grid.
+              editor?.focus();
+            }}
           />
         ))}
         <button

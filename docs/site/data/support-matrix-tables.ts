@@ -15,7 +15,7 @@ export const TABLE_FEATURES: readonly SupportFeature[] = [
     category: 'save',
     status: 'partial',
     notes:
-      'The editor preserves table parts, relationships, unknown extensions and worksheet filters. It shows stored values for calculated columns and totals. The grid omits table styles and filter buttons. The status strip shows a message while a filter on the sheet has criteria, or a table or a worksheet list has hidden records. The editor refuses structural edits on worksheets with a table or filter.',
+      'The editor preserves table parts, relationships, unknown extensions and worksheet filters. It shows stored values for calculated columns and totals. The grid omits table styles and filter buttons. The status strip shows a message while a filter on the sheet has criteria, or a table or a worksheet list has hidden records. The editor refuses to insert or delete rows and columns on a worksheet with a table. On a worksheet with a filter it refuses columns, and it changes rows one record at a time.',
     evidence: {
       saveVerified: ['table-preview'],
       tests: [
@@ -28,6 +28,7 @@ export const TABLE_FEATURES: readonly SupportFeature[] = [
         `${CORE}/cascade/__tests__/table-preview-review.test.ts`,
         'scripts/bench/action-store-evidence/table-checks.test.ts',
         `${CORE}/store/__tests__/structure-refusals.test.ts`,
+        `${CORE}/store/__tests__/structure-filter.test.ts`,
       ],
     },
   },

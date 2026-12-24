@@ -12,6 +12,7 @@ export type {
   WorksheetFilterOp,
   WorksheetSortKey,
 } from '../store/table-edit/worksheet-filter-ops.ts';
+export type { FilterRejectionCode } from '../store/structure/filter-records.ts';
 export {
   clearOps,
   formatOps,

@@ -349,8 +349,8 @@ export class DeletedTotals {
           const adds = (t: Take) => t.sure && take.sign !== undefined && t.sign === take.sign;
           const repeats = (t: Take) => copy && t.id === take.id;
           const windowed = (t: Take) => repeats(t) || (take.sure && adds(t));
-          const window = reads.find((t) => windowed(t) && isWindow(take.read, t.read, row - at));
-          if (window && heldBy(other, window, window.read)[0] === window.read) {
+          const span = reads.find((t) => windowed(t) && isWindow(take.read, t.read, row - at));
+          if (span && heldBy(other, span, span.read)[0] === span.read) {
             done.push({ ...part, [side]: row });
             return [];
           }

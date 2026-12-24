@@ -34,6 +34,12 @@ export const BUTTON_SITES = {
   click: { id: 'pointer:core/bindStripDetails:click@box>inline', states: STATES },
   mousedown: { id: 'pointer:core/bindStripDetails:mousedown@box>inline', states: STATES },
   f6: { id: 'key:core/cycleRegion:F6?bar&expr>focusCutMessage(_)', states: STATES },
+  grid: { id: 'key:core/cycleRegion:F6?loop&region.matches()>editor.focus()', states: STATES },
+  entry: { id: 'key:core/cycleRegion:F6?loop>entry.focus()', states: STATES },
+  pending: {
+    id: 'dynamic:packages/core/src/editor/chrome-focus.ts#cycleRegion:unresolved-key-binding:1',
+    states: ['active'],
+  },
   close: { id: 'lifecycle:core/StripDetails:close>StripDetails.close', states: LIFE },
   dispose: { id: 'lifecycle:core/StripDetails:dispose>StripDetails.dispose', states: LIFE },
   // The key handler closes the texts for every key but a few, so it has no key of its own.
@@ -48,9 +54,10 @@ export type ButtonSite = keyof typeof BUTTON_SITES;
  * - `grid`: A1 is selected, the grid has the keyboard, and the second message is cut.
  * - `view`: the same in view mode.
  * - `draft`: the same with a refused formula in the open cell editor, which has the keyboard.
+ * - `start`: only an equals sign in the cell editor, before a commit.
  * - `fits`: a refused formula in a workbook with no other message, so no message is cut.
  */
-export type Setup = 'grid' | 'view' | 'draft' | 'fits';
+export type Setup = 'grid' | 'view' | 'draft' | 'start' | 'fits';
 /**
  * - `button`, `strip`, `message`: a mouse press on the button, on the strip beside its messages, and
  *   on the text of a message.
@@ -150,7 +157,50 @@ const presses = {
   faultWant: [at(opened(GRID), 'button'), at(opened(GRID), 'page'), at(opened(GRID), 'page')],
 } as const;
 
+// Keep a draft in the bar. Without an edit, F6 visits the grid, then the cut message.
+const START = at(EDIT, 'bar', { draft: '=' });
+// The refusal listens for a scroll until the draft closes. A second F6 reuses the listener.
+const HELD = { ...START, listeners: 1 };
+const REASON = at(HELD, 'button');
+const BAR = at(GRID, 'bar');
+const regions = (state: (typeof STATES)[number]): ButtonCase[] => {
+  const setup = state === 'editable' ? 'grid' : 'view';
+  return [
+    {
+      site: 'grid',
+      name: 'from-bar',
+      state,
+      setup,
+      steps: ['bar', 'F6'],
+      want: [BAR, GRID],
+      fault: 'key-lost',
+      faultWant: [BAR, BAR],
+    },
+    {
+      site: 'entry',
+      name: 'from-grid',
+      state,
+      setup,
+      steps: ['bar', 'F6', 'F6'],
+      want: [BAR, GRID, at(GRID, 'button')],
+      fault: 'key-lost',
+      faultWant: [BAR, BAR, BAR],
+    },
+  ];
+};
+
 export const BUTTON_CASES: readonly ButtonCase[] = [
+  ...STATES.flatMap(regions),
+  {
+    site: 'pending',
+    name: 'formula-start',
+    state: 'active',
+    setup: 'start',
+    steps: ['bar', 'F6', 'bar', 'F6', 'bar', 'Escape'],
+    want: [START, REASON, HELD, REASON, HELD, GRID],
+    fault: 'key-lost',
+    faultWant: [START, START, START, START, START, START],
+  },
   {
     site: 'click',
     name: 'draft',

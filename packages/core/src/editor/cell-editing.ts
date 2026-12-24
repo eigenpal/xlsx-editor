@@ -368,12 +368,7 @@ export class CellEditing {
     return this.#refuse({ code: 'loading' });
   }
 
-  /**
-   * Refuse a save: keep `reason` (the refusal of the open edit's commit), or `not-editable`
-   * when no workbook is open, or `loading` while a workbook loads, as a refusal with
-   * `command: 'save'`, which `refusalText` reads as a save that did not happen, and announce
-   * it. Returns null, the bytes of no save.
-   */
+  /** Announce that the save failed and keep the reason for the refusal. */
   refuseSave(reason: EditRefusal | null): null {
     this.#refuse({ ...(reason ?? { code: 'not-editable' }), command: 'save' });
     return null;
@@ -706,9 +701,9 @@ export class CellEditing {
   }
 
   /** Apply an open edit before a command unless a pick has taken us to another sheet. */
-  commitOpenEdit(): EditResult {
+  commitOpenEdit(intent?: 'apply'): EditResult {
     if (this.visiting) return refuseVisiting(this);
-    return commitHeld(this, () => this.commitAndMove(null));
+    return commitHeld(this, () => this.commitAndMove(null, false, intent));
   }
 
   /** Whether an edit of the active cell is open, or can open. It changes nothing. */
@@ -762,10 +757,7 @@ export class CellEditing {
   /** Commit the open editor. A refused commit keeps the editor open with its text. */
   commit(before?: 'sheet'): EditResult {
     if (!this.composing) this.#goHome();
-    // Keep a started reference (18.17.2.3) in the draft. A sheet tab must not store "=" as text.
-    if (before === 'sheet' && this.draft === '=' && this.changed && !this.composing)
-      return this.#refuse({ code: 'formula-syntax' }, 'commit');
-    return this.commitOpenEdit();
+    return this.commitOpenEdit(before === 'sheet' ? undefined : 'apply');
   }
 
   /**
@@ -789,13 +781,7 @@ export class CellEditing {
     return { ok: true };
   }
 
-  /**
-   * Commit the open edit, then move the active cell one step in the direction `edit`, inside a
-   * multi-cell selection, as Enter and Tab do in the cell editor. With no open edit, only move
-   * it. The grid takes the keyboard when the commit applies; a refused commit keeps the edit
-   * open with its text. A value that is not an `EditMove` throws a `TypeError` before anything
-   * changes.
-   */
+  /** Enter and Tab move within the selection only after a successful commit. */
   commitMoving(edit: EditMove): EditResult {
     const move = editMoveStep(edit);
     if (this.composing) return this.#refuse({ code: 'composing' });
@@ -824,7 +810,11 @@ export class CellEditing {
   }
 
   /** Commit the open editor and move the active cell; false when the store refused. */
-  commitAndMove(move: readonly [number, number] | null, inRange = false): boolean {
+  commitAndMove(
+    move: readonly [number, number] | null,
+    inRange = false,
+    intent?: 'apply'
+  ): boolean {
     const editing = this.#editing;
     if (!editing || !this.#editor) return true;
     // The composed text belongs to the input method: no command commits it until it ends.
@@ -833,7 +823,9 @@ export class CellEditing {
       return false;
     }
     this.#goHome();
-    const r = this.#writeOpenEdit(editing, this.#editor.value, 'commit');
+    // Enter moves by row within the selection. Tab moves by column.
+    const action = inRange && move?.[0] ? 'apply' : (intent ?? 'commit');
+    const r = this.#writeOpenEdit(editing, this.#editor.value, action);
     if (!r.ok) {
       focusCellAfterRefusal(this.#editor.input, this.#host.surface()?.grid);
       return false;
@@ -861,7 +853,7 @@ export class CellEditing {
   }
 
   /** Write the open edit `editing`, only to its own sheet. A refused write keeps it open. */
-  #writeOpenEdit(editing: OpenEdit, text: string, command?: 'commit'): EditResult {
+  #writeOpenEdit(editing: OpenEdit, text: string, command?: 'commit' | 'apply'): EditResult {
     const target = this.#host.target();
     if (target?.entry.partName !== editing.part) return this.#refuse({ code: 'stale-revision' });
     // The user never saw hidden content (18.8.33), so a blank edit keeps it. A clear empties it.
@@ -870,10 +862,14 @@ export class CellEditing {
     // x:v (ST_Xstring, 18.3.1.96) before disconnect. Never write the old
     // value from an untouched editor, even after its route has gone.
     if (!this.changed && (this.route || target.revision !== editing.revision)) return { ok: true };
+    // Only Enter or an explicit commit can replace x:f (CT_CellFormula, ECMA-376
+    // Part 1, 18.3.1.40) with a literal sign in x:c (CT_Cell, 18.3.1.4).
+    if (command !== 'apply' && text === '=' && this.changed)
+      return this.#refuse({ code: 'formula-syntax', subject: '=' }, 'commit');
     const opened = this.#openedWith;
     const unfinished = unfinishedName(this, text, opened) ?? shortCall(this, text, opened);
     if (unfinished) return this.#refuse(unfinished, 'commit');
-    return this.#write(text, editing.cell, editing, command);
+    return this.#write(text, editing.cell, editing, command && 'commit');
   }
 
   #close(): void {

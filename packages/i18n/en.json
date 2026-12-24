@@ -1578,6 +1578,8 @@
       "commit": "The edit was not applied: it would change a formula range that the editor cannot rewrite or remove. Cancel the cell edit."
     },
     "formulaCorrection": {
+      "start": "Type a formula or select a cell. Press Enter to keep = as text. Escape cancels the edit.",
+      "saveStart": "The workbook was not saved. Finish the formula or press Enter to keep = as text. Escape cancels the edit.",
       "parenthesis": "Add the closing parenthesis to the formula, then try again.",
       "parentheses": "Add the missing closing parentheses in the formula, then try again.",
       "extraParenthesis": "Check for an extra closing parenthesis in the formula, then try again.",

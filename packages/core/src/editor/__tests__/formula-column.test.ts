@@ -122,6 +122,105 @@ for (const where of ['cell', 'bar'] as const)
       flushEditor(m.editor);
       return { ...m, field };
     }
+    function tab(m: Mounted, field: HTMLElement, init: KeyboardEventInit = {}) {
+      const event = key(field, 'Tab', init);
+      // The bar sends unhandled keys to the same command as the input.
+      if (field === m.bar && !event.defaultPrevented)
+        m.editor.commitEdit(init.shiftKey ? 'left' : 'right');
+    }
+
+    test('a pending formula stops a download, a format command and a move', async () => {
+      const m = await mount({ sheets: [{ name: 'Pay', headings: true, rows }] });
+      m.editor.selectReference('C3');
+      flushEditor(m.editor);
+      const rev = revision(m);
+      const field = where === 'bar' ? m.bar : m.input;
+      if (where === 'cell') m.editor.beginEdit('', 'enter');
+      else {
+        field.focus();
+        field.select();
+      }
+      type(field, '=');
+      flushEditor(m.editor);
+      expect(m.editor.save()).toBeNull();
+      expect(await m.editor.saveInTasks()).toBeNull();
+      expect(m.editor.snapshot().refusal?.command).toBe('save');
+      flushEditor(m.editor);
+      expect(m.host.textContent).toContain('Escape cancels the edit.');
+      expect(m.editor.toggleFormat('bold').ok).toBe(false);
+      expect(m.editor.selectReference('A1').ok).toBe(false);
+      expect([draft(m), revision(m), content(m, 'C3')]).toEqual(['=', rev, '=A3*B3*$A$1']);
+      m.editor.cancelEdit();
+      expect(m.editor.save()).not.toBeNull();
+    });
+
+    test('Tab with no suggestion keeps the first sign and the stored formula', async () => {
+      const m = await mount({ sheets: [{ name: 'Pay', headings: true, rows }] });
+      m.editor.selectReference('C3');
+      flushEditor(m.editor);
+      const rev = revision(m);
+      const field = where === 'bar' ? m.bar : m.input;
+      if (where === 'cell') m.editor.beginEdit('', 'enter');
+      else {
+        field.focus();
+        field.select();
+      }
+      type(field, '=');
+      flushEditor(m.editor);
+      expect(button(m)).toBeNull();
+      for (const init of [{}, { repeat: true }, { shiftKey: true }]) {
+        tab(m, field, init);
+        flushEditor(m.editor);
+        expect([draft(m), revision(m), caret(field)]).toEqual(['=', rev, [1, 1]]);
+        expect(m.doc.activeElement).toBe(field);
+        expect(m.editor.snapshot().refusal?.code).toBe('formula-syntax');
+      }
+      expect(m.host.textContent).toContain('Enter to keep = as text');
+      expect(m.host.textContent).toContain('Escape cancels the edit.');
+      m.editor.cancelEdit();
+      expect([content(m, 'C3'), revision(m)]).toEqual(['=A3*B3*$A$1', rev]);
+    });
+
+    test('Tab after dismissal still lets a click add a cell. Enter can store the sign', async () => {
+      const m = await begin();
+      show(m);
+      key(m.field, 'Escape');
+      tab(m, m.field);
+      flushEditor(m.editor);
+      expect(draft(m)).toBe('=');
+      expect(button(m)).toBeNull();
+      click(m, 'B2');
+      expect(draft(m)).toBe('=B2');
+      m.editor.cancelEdit();
+
+      const literal = await begin();
+      key(literal.field, 'Escape');
+      tab(literal, literal.field);
+      if (where === 'cell') key(literal.field, 'Enter');
+      else literal.editor.commitEdit('down');
+      expect(content(literal, 'C4')).toBe('=');
+    });
+
+    test('Tab leaves an unchanged equals sign and explicit text alone', async () => {
+      const m = await mount({ sheets: [{ name: 'Pay', rows: row(1, [c('A1', '=')]) }] });
+      const rev = revision(m);
+      const field = where === 'bar' ? m.bar : m.input;
+      if (where === 'cell') m.editor.beginEdit();
+      else field.focus();
+      expect(key(field, 'Tab').defaultPrevented).toBe(where === 'cell');
+      if (where === 'bar') m.editor.commitEdit('right');
+      expect([draft(m), revision(m)]).toEqual([null, rev]);
+      if (where === 'cell') m.editor.beginEdit('', 'enter');
+      else {
+        field.focus();
+        field.select();
+      }
+      type(field, "'=");
+      key(field, 'Tab');
+      if (where === 'bar') m.editor.commitEdit('right');
+      expect(content(m, 'B1')).toBe('=');
+    });
+
     test('Tab inserts only the draft. Undo restores the equals sign. Enter commits once', async () => {
       const m = await begin();
       const rev = revision(m);

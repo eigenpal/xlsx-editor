@@ -71,6 +71,7 @@ async function start(editor: XlsxEditorInstance, setup: Setup): Promise<void> {
   if (setup !== 'fits' && !(editor.beginEdit('5').ok && editor.commitEdit().ok))
     throw new Error('edit');
   if (setup === 'view' && !editor.setMode('view')) throw new Error('view');
+  if (setup === 'start' && !editor.beginEdit('=').ok) throw new Error('formula start');
   if (setup === 'draft' || setup === 'fits') {
     if (!editor.beginEdit(DRAFT).ok || editor.commitEdit().ok) throw new Error('draft');
   }

@@ -192,6 +192,8 @@
     "help": {
       "choose": "↑↓: choose",
       "insert": "Tab: insert",
+      "insertRange": "Tab to insert {range}",
+      "numbersAbove": "{count} numbers above",
       "close": "Esc: close",
       "hide": "F1: hide help",
       "show": "F1: show help",

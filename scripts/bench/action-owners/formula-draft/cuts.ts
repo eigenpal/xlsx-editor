@@ -47,6 +47,8 @@ export const CUTS = {
     'stepHistory',
     // The arrow keys pick no cell.
     'pickArrow',
+    // Tab does not insert the range above the active cell.
+    'insertRange',
     // F1 hides no help.
     'help',
     // F4 changes no marker.
@@ -119,6 +121,10 @@ const SOURCES: Readonly<Record<string, readonly Patch[]>> = {
     ],
   ],
   'packages/core/src/editor/formula-draft.ts': [
+    [
+      "if (e.key === 'Tab' && this.#rangeTab(field, e.repeat)) take(e);",
+      "if (!cut('insertRange') && e.key === 'Tab' && this.#rangeTab(field, e.repeat)) take(e);",
+    ],
     [
       'if (history && this.#stepHistory(field, history))',
       `if (!cut('stepHistory') && history && this.#stepHistory(field, history))`,

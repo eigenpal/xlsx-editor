@@ -28,7 +28,8 @@ const { mount } = await import('./mount.ts');
 type Check = ReturnType<typeof hostChecks>[number];
 type Fault = Check['faults'][number];
 
-const ALL_BODIES = { ...BODIES, ...OFFER_BODIES };
+const { RANGE_BODIES } = await import('./range-bodies.ts');
+const ALL_BODIES: typeof BODIES = { ...BODIES, ...OFFER_BODIES, ...RANGE_BODIES };
 
 /** The mode that the check mounts: the function list and the offer each need an edit first. */
 const modeOf = (check: Check, fault: Fault | null) =>

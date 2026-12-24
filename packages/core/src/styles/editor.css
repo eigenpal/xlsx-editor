@@ -465,7 +465,9 @@
   position: sticky;
   top: 0;
   left: 0;
-  overflow: hidden;
+  /* Only the sheet scroller may move the grid. The focused text box can be outside the
+     window while the formula bar shows its text. Keep its caret from moving the headers. */
+  overflow: clip;
   /* A touch pans the sheet; a tap selects on release (`grid-pointer.ts`). A two-finger pinch
      does not zoom the grid: the zoom control does (`wheel-zoom.ts`). */
   touch-action: pan-x pan-y;
@@ -3557,6 +3559,23 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.xlsx-formula-help-range {
+  pointer-events: auto;
+  margin: 0;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: var(--doc-radius-control, 6px);
+  color: var(--doc-primary);
+  background: var(--doc-bg-hover);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.xlsx-formula-help-range:hover {
+  text-decoration: underline;
+}
 .xlsx-formula-help-key[data-off] {
   visibility: hidden;
 }
@@ -3702,6 +3721,7 @@
   .xlsx-formula-menu-hide {
     flex-basis: 40px;
   }
+  .xlsx-formula-help-range,
   .xlsx-formula-menu:not([data-bar]) .xlsx-formula-help-toggle {
     min-height: 32px;
     padding-inline: 8px;

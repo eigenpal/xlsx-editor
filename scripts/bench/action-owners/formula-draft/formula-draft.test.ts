@@ -129,6 +129,7 @@ describe('the checks', () => {
         'other-sheet',
         'f4-unseen',
         'stop-repeats',
+        'range-tab',
       ],
     ]);
     expect([site('formula-keys'), names('formula-keys')]).toEqual([
@@ -266,7 +267,7 @@ describe('bindRows', () => {
   });
 
   test('a read of the stored cells that the pick lost, or shares, gets no record', () => {
-    for (const key of ['edge-facts', 'edge-index']) {
+    for (const key of ['edge-facts', 'edge-index', 'range-lines', 'range-index']) {
       const { id } = subjectOf(key)!;
       const gone = { ...head, consumers: head.consumers.filter((c) => c.id !== id) };
       const bound = bind(passing(), gone);

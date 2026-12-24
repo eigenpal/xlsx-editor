@@ -204,6 +204,8 @@ const enJson: {
         help: {
             choose: string;
             insert: string;
+            insertRange: string;
+            numbersAbove: string;
             close: string;
             hide: string;
             show: string;

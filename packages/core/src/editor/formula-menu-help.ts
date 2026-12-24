@@ -13,6 +13,7 @@
 //
 // All words reach the page as text only, never as HTML.
 
+import type { GridRange } from '../contracts/index.ts';
 import type { FormulaHelp } from './formula-help.ts';
 
 /** The words of the keys and of the change that F1 makes. */
@@ -35,6 +36,8 @@ export interface FormulaMenuHelp {
   /** Whether the last key or press picked cells. */
   readonly picking: boolean;
   readonly words: FormulaHelpWords;
+  /** A proposed reference for the first argument. Taking it only changes the draft. */
+  readonly nearby?: { readonly range: GridRange; readonly label: string; take(): void } | undefined;
 }
 
 /** A formula that can go on to the next line after each comma, not inside an argument. */
@@ -53,6 +56,7 @@ export class FormulaHelpPane {
   #position: HTMLElement | null = null;
   #insert: HTMLElement | null = null;
   #toggle: HTMLElement | null = null;
+  #nearby: HTMLElement | null = null;
   #key = '';
 
   constructor(id: string) {
@@ -80,14 +84,15 @@ export class FormulaHelpPane {
     }
     const { words, picking } = given;
     const help = this.hidden ? [] : Array.from({ length: rows ?? 1 }, (_, i) => given.of(i));
-    const key = JSON.stringify([rows === null, picking, this.hidden, words, help]);
+    const nearby = !this.hidden && !picking && rows === null ? given.nearby?.label : undefined;
+    const key = JSON.stringify([rows === null, picking, this.hidden, words, help, nearby]);
     if (key !== this.#key || this.#foot?.nextSibling !== end) {
       this.clear();
       this.#given = given;
       this.#key = key;
-      this.#build(end, words, help, rows !== null, picking);
+      this.#build(end, words, help, rows !== null, picking, nearby);
     }
-    return help[0]?.note ?? '';
+    return [help[0]?.note, nearby].filter(Boolean).join(' ');
   }
 
   #build(
@@ -95,7 +100,8 @@ export class FormulaHelpPane {
     words: FormulaHelpWords,
     help: readonly FormulaHelp[],
     list: boolean,
-    picking: boolean
+    picking: boolean,
+    nearby?: string
   ): void {
     const doc = end.ownerDocument;
     const make = (tag: string, name: string, text = ''): HTMLElement => {
@@ -144,6 +150,14 @@ export class FormulaHelpPane {
         make('span', '-key', words.close)
       );
     }
+    if (nearby) {
+      const insert = make('button', '-range', nearby);
+      insert.setAttribute('type', 'button');
+      insert.tabIndex = -1;
+      insert.setAttribute('aria-keyshortcuts', 'Tab');
+      this.#nearby = insert;
+      foot.append(insert);
+    }
     const toggle = make('button', '-toggle', this.hidden ? words.show : words.hide);
     toggle.setAttribute('type', 'button');
     // The keyboard stays in the text area, where F1 does the same.
@@ -181,7 +195,14 @@ export class FormulaHelpPane {
     return !!this.#toggle && event.composedPath().includes(this.#toggle);
   }
 
+  /** A click must hit the current button. Tab must see its full label. */
+  range(event?: Event): HTMLElement | null {
+    const button = this.#nearby;
+    return button && (!event || event.composedPath().includes(button)) ? button : null;
+  }
+
   clear(): void {
+    this.#nearby = null;
     this.#body?.remove();
     this.#foot?.remove();
     this.#body = this.#foot = this.#insert = this.#toggle = this.#position = null;

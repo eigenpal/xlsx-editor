@@ -203,6 +203,14 @@ The editor SHALL turn every cell edit into typed store ops, with one undo step f
 - **AND** a run of arrow keys is one Undo step of the draft, which restores the text and the caret before its first key
 - **AND** the picked cell scrolls into view, and the argument hint does not cover it when there is another place
 
+#### Scenario: Pick a reference when a frozen pane covers the cell
+
+- **WHEN** frozen rows or columns leave no room for the edited cell at any scroll position
+- **AND** the formula bar shows the draft with its caret after an opening parenthesis
+- **THEN** an arrow key picks a reference, and Shift with an arrow key extends the range
+- **AND** the headings stay in place and the keys leave the formula open
+- **AND** one Undo step restores the draft before the first arrow key
+
 #### Scenario: An arrow key that picks no reference
 
 - **WHEN** the formula needs no operand at the caret, such as after a typed reference or the last `)`
@@ -410,6 +418,15 @@ The editor SHALL turn every cell edit into typed store ops, with one undo step f
 - **AND** the worksheet is the next row of the list, and Down and then Tab or Enter write `=Index!`
 - **AND** after an apostrophe or before a `!`, only the worksheet is offered (ECMA-376 Part 1, 18.17.2.3), and a name with its `(` stays a call (18.17.2.4)
 - **AND** a complete defined name comes before both, and Tab or Enter commits it as typed
+
+#### Scenario: Offer the numbers above a blank cell
+
+- **GIVEN** an empty B5 below three visible numeric inputs of the same style in B2:B4
+- **WHEN** a user types `=SUM(` in B5 or in its formula bar
+- **THEN** the editor MAY suggest B2:B4 (ECMA-376 Part 1, 18.17.2.3) as an argument of SUM (18.17.7.306) or AVERAGE (18.17.7.18)
+- **AND** the offer shows the address, the number of inputs and a dashed outline before a choice
+- **AND** a press on the offer or Tab inserts the range and the closing parenthesis in one draft step. It commits no change.
+- **AND** a manual pick takes priority. The editor never proposes a partial run at the work limit, cells across hidden rows or a range inferred from adjacent columns.
 
 #### Scenario: Reach later functions from a short prefix
 

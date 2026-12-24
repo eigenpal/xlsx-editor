@@ -52,6 +52,7 @@ import type { ProofLayer } from '../workbook-source/proven-source';
 import { provenCellSource } from '../workbook-source/proven-source';
 import { snapshotCellSource } from '../workbook-source/sheet-reader';
 import type { WorkbookSnapshot } from '../workbook-source/snapshot';
+import { keepsPriorFormulas } from '../workbook-writer/input-write';
 import type { WriterView } from '../workbook-writer/writer';
 import { calcSettings } from './calc-settings';
 import { checkedResult } from './checked-results';
@@ -244,6 +245,7 @@ function makeLedger(
   // An incremental publication proves every retained value at the same
   // sequence. Delay recording that age until a full merge needs it.
   let priorSequence = 0;
+  let priorFormulasKept: boolean | undefined;
   let memo: {
     snapshot: WorkbookSnapshot;
     text: (s: SheetId, r: number, c: number) => string | null;
@@ -321,6 +323,13 @@ function makeLedger(
     const entry = prior.get(sheet)?.get(cellKey(row, col));
     const snapshot = committed.snapshot;
     if (!entry || !snapshot) return null;
+    // Publication checked each retained x:f (CT_CellFormula, ECMA-376 Part 1,
+    // 18.3.1.40). After one input edit, check the changed cell or restored row
+    // once. Opening a new formula source here would visit every row before the
+    // graph can reuse its index. This value remains previous until publication.
+    if (published?.snapshot === snapshot) return entry;
+    if (published && (priorFormulasKept ??= keepsPriorFormulas(published.snapshot, snapshot)))
+      return entry;
     return formulaOf(snapshot, sheet, row, col) === entry.formula ? entry : null;
   }
 
@@ -632,6 +641,7 @@ function makeLedger(
       }
       if (!(revision > committed.revision)) return refuse('revision-order');
       committed = { revision, snapshot: view.snapshot };
+      priorFormulasKept = undefined;
       // An explicit request that has not published covers the later edits too: the next run
       // takes the union of the unpublished invalidations (spec "A later edit overtakes calculation").
       if (requested !== null) requested = revision;

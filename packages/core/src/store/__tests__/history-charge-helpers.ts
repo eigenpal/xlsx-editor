@@ -163,11 +163,21 @@ export function boundOf(inverse: readonly HistoryOp[], after: XlsxPackage): numb
 /**
  * Commits `ops` on a free store, then moves the entry four times. Each move leaves the history
  * holding the charge of the entry after that move: `redo` after the first undo, `redoAgain`
- * after the second, and `again` after each redo. The label and the reference edit are charged the same after each move; the store rounds
- * them up with the content, so each byte count can differ from the content charge by 1.
+ * after the second, and `again` after each redo. The label and the reference edit are charged the
+ * same after each move; the store rounds them up with the content, so each byte count can differ
+ * from the content charge by 1. The store can reuse the charge of the commit, so the same moves
+ * outside a store charge the entry again after each one.
  */
 export function movesOf(pkg: XlsxPackage, ops: WorkbookOp[]): void {
   const { charge, redo, again, redoAgain } = chargeOf(pkg, ops);
+  const expected = [redo, again, redoAgain, again];
+  let at = applyOps(pkg, ops);
+  const fresh = expected.map(() => {
+    if (at.ok) at = applyOps(at.pkg, at.inverse, true);
+    if (!at.ok) throw new Error(`refused: ${at.rejection.code}`);
+    return inverseCharge(at.inverse, at.pkg).undo;
+  });
+  expect({ ops, fresh }).toEqual({ ops, fresh: expected });
   const store = new WorkbookDocumentStore(pkg);
   expect(store.transact(ops, { label: 'step' }).ok).toBe(true);
   const meta = history.of(store).bytes - charge;
@@ -181,7 +191,6 @@ export function movesOf(pkg: XlsxPackage, ops: WorkbookOp[]): void {
     });
     bytes.push(history.of(store).bytes - meta);
   }
-  const expected = [redo, again, redoAgain, again];
   const off = bytes.map((b, i) => Math.abs(b - expected[i]!) > 1);
   expect({ ops, bytes, expected, off }).toEqual({
     ops,

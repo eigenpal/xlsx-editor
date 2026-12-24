@@ -252,6 +252,10 @@ export function referenceBinder(
   source: Pick<CellSource, 'name' | 'sheet'>,
   counter: Pick<BuildCounter, 'charge'>
 ) {
+  // A reference token gives the same rectangle on each sheet (18.17.2.3).
+  // Reuse just its coordinates. Resolve the sheet again for each formula.
+  // Cap the temporary index even when each cell has a different formula.
+  const rectangles = new Map<FormulaNode, readonly InputArea[]>();
   /**
    * The sheet of a prefix: its id, `undefined` for a prefix that names no sheet of the workbook,
    * or null for an external workbook, a sheet range, or an unavailable sheet.
@@ -469,16 +473,17 @@ export function referenceBinder(
       switch (node.kind) {
         case 'reference': {
           const at = sheetOf(node.sheet, sheet);
-          const area = areaOf(node);
-          values.push(
-            at === null
-              ? VALUE
-              : {
-                  kind: 'ref',
-                  sheet: at,
-                  areas: [node.sheet ? { ...area, prefix: node.sheet.raw } : area],
-                }
-          );
+          if (at === null) {
+            values.push(VALUE);
+            break;
+          }
+          let areas = rectangles.get(node);
+          if (!areas) {
+            const area = areaOf(node);
+            areas = [node.sheet ? { ...area, prefix: node.sheet.raw } : area];
+            if (rectangles.size < 16_384) rectangles.set(node, areas);
+          }
+          values.push({ kind: 'ref', sheet: at, areas });
           break;
         }
         case 'name':

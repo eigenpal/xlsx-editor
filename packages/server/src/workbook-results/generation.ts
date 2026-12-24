@@ -90,20 +90,22 @@ export function otherSheetsMayHoldFormulas(snapshot: WorkbookSnapshot): boolean 
   return snapshot.sheets.some((s) => !s.worksheet && otherSheetMayHoldFormula(snapshot, s.ordinal));
 }
 
-interface Placed {
-  readonly sheet: SheetId;
-  readonly row: number;
-  readonly col: number;
+// A cell key retains the row and column of x:c/@r (CT_Cell, ST_CellRef,
+// ECMA-376 Part 1, 18.3.1.4 and 18.18.7). Store a sheet ID only once.
+interface Positions {
+  readonly size: number;
+  readonly groups: readonly { sheet: SheetId; keys: readonly number[] }[];
 }
 
 // Keep only the ordered positions, never the earlier generation or its snapshot.
-const orderOf = new WeakMap<ResultGeneration, readonly Placed[]>();
+const orderOf = new WeakMap<ResultGeneration, Positions>();
 
 function fromProof(
   identity: ResultIdentity,
   proof: ProofLayer,
-  ordered: readonly Placed[],
-  sheets: readonly SheetCompletion[]
+  positions: Positions,
+  sheets: readonly SheetCompletion[],
+  scanned = 0
 ): ResultGeneration {
   function outcome(sheet: SheetId, row: number, col: number): CellOutcome | undefined {
     const value = proof.get(sheet, row, col);
@@ -117,14 +119,18 @@ function fromProof(
     complete: true,
     scanLimited: false,
     sheets,
-    counts: Object.freeze({ current: proof.size, unsupported: 0, missing: 0, scanned: 0 }),
+    counts: Object.freeze({ current: proof.size, unsupported: 0, missing: 0, scanned }),
     outcome,
     *outcomes() {
-      for (const { sheet, row, col } of ordered)
-        yield Object.freeze({ sheet, row, col, outcome: outcome(sheet, row, col)! });
+      for (const { sheet, keys } of positions.groups) {
+        for (const key of keys) {
+          const { row, col } = keyAddress(key);
+          yield Object.freeze({ sheet, row, col, outcome: outcome(sheet, row, col)! });
+        }
+      }
     },
   });
-  orderOf.set(generation, ordered);
+  orderOf.set(generation, positions);
   return generation;
 }
 
@@ -143,8 +149,8 @@ export function* updatedGeneration(
   if (
     !positions ||
     !previous.complete ||
-    previous.proof.size !== positions.length ||
-    previous.counts.current !== positions.length
+    previous.proof.size !== positions.size ||
+    previous.counts.current !== positions.size
   )
     return refused;
   const entries: ProofEntry[] = [];
@@ -201,6 +207,7 @@ export function* generationSteps(
   }
   const made = yield* proofLayerSteps(snapshot, sequence, entries);
   if (!made.ok) return { ok: false, code: 'proof-refused' };
+  entries.length = 0;
 
   // The completion scan: every formula cell of the snapshot, in the order of the source.
   const base = snapshotCellSource(snapshot);
@@ -247,7 +254,8 @@ export function* generationSteps(
   const counts: GenerationCounts = Object.freeze({ current, unsupported, missing, scanned });
 
   // The outcomes in sheet order, then row, then column: a cell key orders rows first.
-  const placed: Placed[] = [];
+  const groups: { sheet: SheetId; keys: readonly number[] }[] = [];
+  let size = 0;
   for (const s of snapshot.sheets) {
     yield;
     const cells = staged.get(s.id);
@@ -259,12 +267,16 @@ export function* generationSteps(
       if (keys.length && key < keys[keys.length - 1]!) sorted = false;
       keys.push(key);
     }
-    for (const key of sorted ? keys : yield* ordered(keys, (a, b) => a - b)) {
-      yield;
-      placed.push(Object.freeze({ sheet: s.id, ...keyAddress(key) }));
-    }
+    const sortedKeys = sorted ? keys : yield* ordered(keys, (a, b) => a - b);
+    groups.push({ sheet: s.id, keys: sortedKeys });
+    size += sortedKeys.length;
   }
-  Object.freeze(placed);
+  // Keep only one set of verified values after a complete scan. A partial
+  // run still needs its diagnostics, which the proof deliberately omits.
+  if (!scanLimited && incomplete.size === 0 && size === current && made.layer.size === size) {
+    const generation = fromProof(identity, made.layer, { size, groups }, sheets, scanned);
+    return { ok: true, generation, scanned };
+  }
 
   const generation: ResultGeneration = Object.freeze({
     identity,
@@ -280,12 +292,13 @@ export function* generationSteps(
         ? staged.get(sheet)?.get(cellKey(row, col))
         : undefined,
     *outcomes() {
-      for (const position of placed) {
-        const { sheet, row, col } = position;
-        yield Object.freeze({ ...position, outcome: staged.get(sheet)!.get(cellKey(row, col))! });
+      for (const { sheet, keys } of groups) {
+        for (const key of keys) {
+          const { row, col } = keyAddress(key);
+          yield Object.freeze({ sheet, row, col, outcome: staged.get(sheet)!.get(key)! });
+        }
       }
     },
   });
-  if (generation.complete) orderOf.set(generation, placed);
   return { ok: true, generation, scanned };
 }

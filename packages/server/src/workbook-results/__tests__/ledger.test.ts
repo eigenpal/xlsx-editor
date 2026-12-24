@@ -9,6 +9,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // no evaluator runs. The cached `x:v` of a formula cell (ECMA-376 Part 1, 18.3.1.96) is the
 // imported cache.
 import { describe, expect, test } from 'bun:test';
+import { buildXlsx, row } from '../../../../../scripts/fixtures/builder.ts';
 import { provenCellSource } from '../../workbook-source/proven-source';
 import { readStoredPage } from '../../workbook-source/read-pages';
 import type { SessionGeneration } from '../../workbook-command/types';
@@ -69,6 +70,65 @@ describe('stored values at open', () => {
 });
 
 describe('an explicit run and its publication', () => {
+  test('a complete run reads its proof in sheet and cell order, including the last row', () => {
+    const bytes = buildXlsx({
+      sheets: [
+        {
+          name: 'Sales',
+          rows:
+            row(1, ['<c r="A1"><f>1</f></c>']) +
+            row(1048576, ['<c r="A1048576"><f>2</f></c>', '<c r="XFD1048576"><f>3</f></c>']),
+        },
+        { name: 'Inputs', rows: '' },
+        { name: 'Costs', rows: row(1, ['<c r="A1"><f>4</f></c>']) },
+      ],
+    });
+    const cells: [string, number, number, number][] = [
+      ['Sales', 0, 0, 1],
+      ['Sales', 1048575, 0, 2],
+      ['Sales', 1048575, 16383, 3],
+      ['Costs', 0, 0, 4],
+    ];
+    const results: SuppliedResult[] = cells.map(([sheet, row, col, value]) => ({
+      sheet,
+      row,
+      col,
+      formula: String(value),
+      result: { kind: 'number', value },
+    }));
+    const writer = writerOf(bytes);
+    const ledger = ledgerOf(writer);
+    const complete = calculate(ledger, results.reverse());
+    expect(complete.complete).toBe(true);
+    expect(complete.counts).toEqual({ current: 4, unsupported: 0, missing: 0, scanned: 4 });
+    expect(complete.outcome('Sales', 0, 1)).toBeUndefined();
+    expect(complete.outcome('Sales', 1048576, 0)).toBeUndefined();
+    edit(writer, 'A1', four);
+    ledger.observe(writer.view()!);
+    const partial = calculate(ledger, [
+      results[0]!,
+      { ...results[1]!, result: { kind: 'unsupported', reason: 'input-not-calculated' } },
+      results[3]!,
+    ]);
+    expect([...partial.outcomes()].map((c) => [c.sheet, c.row, c.col, c.outcome.kind])).toEqual([
+      ['Sales', 0, 0, 'current'],
+      ['Sales', 1048575, 16383, 'unsupported'],
+      ['Costs', 0, 0, 'current'],
+    ]);
+    for (const [sheet, r, col] of cells) {
+      const read = complete.outcome(sheet, r, col);
+      expect(read?.kind === 'current' && read.value).toBe(complete.proof.get(sheet, r, col)!);
+    }
+    expect(
+      [...complete.outcomes()].map(({ sheet, row, col, outcome }) => [
+        sheet,
+        row,
+        col,
+        outcome.kind === 'current' && outcome.value.kind === 'number' && outcome.value.value,
+      ])
+    ).toEqual(cells);
+  });
+
   test('the generation is pinned, typed, complete and immutable', () => {
     const { w, ledger } = edited();
     const snapshot = w.view()!.snapshot!;

@@ -119,6 +119,28 @@ function includeRefused(
   return all;
 }
 
+// A lookup in x:f (CT_CellFormula, ECMA-376 Part 1, 18.3.1.40) often
+// reads the key column and one price. Keep short lists compact. After a
+// coordinate match, share the prior trace only if its offsets also match.
+function shortReads(
+  trace: readonly FormulaInput[],
+  match: readonly FormulaInput[] | undefined
+): readonly FormulaInput[] {
+  if (trace.length === 0 || trace.length > 2) return trace;
+  if (
+    match &&
+    match.length === trace.length &&
+    trace.every(
+      (entry, i) =>
+        entry.start === match[i]!.start &&
+        entry.areas.length === 1 &&
+        entry.areas[0]!.prefix === match[i]!.areas[0]!.prefix
+    )
+  )
+    return match;
+  return trace.length === 2 ? [trace[0]!, trace[1]!] : [trace[0]!];
+}
+
 /** The reads that an earlier run traced, or the static ones, without the possible reads. */
 function knownReads({ inputs }: Binding, budget: GraphBudget): readonly FormulaInput[] {
   // The possible reads are always the last ones.
@@ -575,7 +597,10 @@ export function* execute(
               changes.set(id, count);
               changed = true;
             } else if (longer) changed = true;
-            const reads = stands || (trace.length < prior.length && prefix) ? prior : trace;
+            const reads =
+              stands || (trace.length < prior.length && prefix)
+                ? prior
+                : shortReads(trace, prefix && !refused ? prior : undefined);
             observed.set(id, reads);
             finalReads.set(id, refused ? includeRefused(reads, refused, budget) : reads);
           }

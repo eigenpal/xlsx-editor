@@ -34,9 +34,21 @@ function axis(value: RefAxis | undefined, origin: number): number | string | nul
   return value.absolute ? `$${value.index}` : value.index - origin;
 }
 
+// Calls with references in x:f (CT_CellFormula, ECMA-376 Part 1,
+// 18.3.1.40 and 18.17.2.1) can differ only in their integer arguments.
+// These unsigned decimal digits always give an exact finite number. The
+// parser keeps the sign separately. An array stores its numbers inside
+// one node, so keep every literal of a formula with an array in the key.
+const integer = (token: FormulaToken) =>
+  token.kind === 'number' && /^[0-9]{1,15}$/.test(token.text);
+
 /** Fixed fields per token kind. Quoted text and sheet prefixes cannot introduce fields. */
 function keyOf(tokens: readonly FormulaToken[], row: number, col: number): string {
   const fields: (string | number | null)[] = [];
+  const varying =
+    tokens.some((t) => t.kind === 'function') &&
+    tokens.some((t) => t.kind === 'reference') &&
+    !tokens.some((t) => t.kind === 'arrayOpen');
   for (const token of tokens) {
     fields.push(token.kind);
     if (token.kind === 'reference') {
@@ -48,7 +60,7 @@ function keyOf(tokens: readonly FormulaToken[], row: number, col: number): strin
         axis(token.to?.row, row),
         axis(token.to?.col, col)
       );
-    } else fields.push(token.text);
+    } else fields.push(varying && integer(token) ? null : token.text);
   }
   return JSON.stringify(fields);
 }
@@ -83,6 +95,9 @@ function bind({ tree, positions }: Template, tokens: readonly FormulaToken[]): F
         from: token.from,
         ...(token.to ? { to: token.to } : {}),
       };
+    } else if (node.kind === 'number' && integer(token) && node.value !== Number(token.text)) {
+      nodes ??= tree.nodes.slice();
+      nodes[i] = { kind: 'number', value: Number(token.text), start: token.start };
     } else if (node.start !== token.start) {
       nodes ??= tree.nodes.slice();
       nodes[i] = { ...node, start: token.start };

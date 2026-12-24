@@ -193,8 +193,27 @@ test('400 LOOKUP formulas read their 500 keys once and are complete with the tot
   }
 }, 120_000);
 
-test('many lookups that share no keys keep the totals of the first request', () => {
+test('400 vertical lookups with the same 500 keys finish with the first totals', () => {
   const report = Array.from({ length: 400 }, (_, i) => `VLOOKUP(${i + 1},Ledger!C1:C500,1,TRUE)`);
+  const book: Report = { totals: 60, orders: 500, report, ledger: 500 };
+  const at = open(book);
+  try {
+    const run = request(at);
+    checkTotals(at, book);
+    expect(run.diagnostic).toBeNull();
+    expect(run.result.complete).toBe(true);
+    expect(current(at, 400, (i) => i)).toBe(400);
+  } finally {
+    at.dispose();
+  }
+}, 120_000);
+
+test('lookups with distinct key ranges keep the totals of the first request', () => {
+  // Keep the 500 keys. Vary the empty tail so each range needs its own scan.
+  const report = Array.from(
+    { length: 400 },
+    (_, i) => `VLOOKUP(${i + 1},Ledger!C1:C${500 + i},1,TRUE)`
+  );
   const book: Report = { totals: 60, orders: 500, report, ledger: 500 };
   const at = open(book);
   try {
@@ -210,7 +229,7 @@ test('many lookups that share no keys keep the totals of the first request', () 
   }
 }, 120_000);
 
-// 400 prices over 500 keys. One run has steps for about 385 of them.
+// Each order reads 500 keys and a different empty tail. One run has steps for about 385 scans.
 const COUNT = 400;
 function prices() {
   const at = session(
@@ -219,7 +238,7 @@ function prices() {
         name: 'Orders',
         rows: rows(COUNT, (i) => [
           c('A' + i, i),
-          f('B' + i, `VLOOKUP(A${i},Rates!A1:B500,2,TRUE)`),
+          f('B' + i, `VLOOKUP(A${i},Rates!A1:B${499 + i},2,TRUE)`),
           ...(i === 1 ? [c('D1', 12), f('E1', 'D1*7'), f('F1', `SUM(B1:B${COUNT})`)] : []),
           ...(i === 2 ? [f('F2', `B${COUNT}*D1`)] : []),
         ]),

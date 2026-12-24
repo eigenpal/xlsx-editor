@@ -161,8 +161,16 @@ const STRUCTURAL = new Set([
 // Keep short lists compact without sharing any mutable formula state.
 const NO_USES: readonly never[] = Object.freeze([]);
 
+// The text of x:f (CT_CellFormula, ECMA-376 Part 1, 18.3.1.40) can repeat
+// across worksheets. Share only the immutable syntax of identical text.
+// Each cell still resolves its own references and names (18.17.2.3, 18.17.2.5).
+// Drop this index at the end of the batch, including a cancelled build.
+const MAX_SHARED_TEXTS = 16_384;
+const MAX_SHARED_LENGTH = 128;
+
 export function bindings(inputs: FormulaInputs, templates: FormulaTemplates, budget: GraphBudget) {
   const { source } = inputs;
+  const syntax = new Map<string, FormulaTree>();
   let names: NameUse[] = [];
   const binder = referenceBinder(
     {
@@ -193,6 +201,11 @@ export function bindings(inputs: FormulaInputs, templates: FormulaTemplates, bud
     if (cell?.kind === 'formula') {
       budget.charge('build-code-units', cell.text.length);
       tree = templates.read(cell.text, row, col);
+      if (tree && cell.text.length <= MAX_SHARED_LENGTH) {
+        const prior = syntax.get(cell.text);
+        if (prior) tree = prior;
+        else if (syntax.size < MAX_SHARED_TEXTS) syntax.set(cell.text, tree);
+      }
     }
     // The link in x:f survives even if shifting its text would leave the grid
     // (CT_CellFormula, ECMA-376 Part 1, 18.3.1.40). Never infer a value from the link.
@@ -229,6 +242,8 @@ export function bindings(inputs: FormulaInputs, templates: FormulaTemplates, bud
       available,
       type,
       tree,
+      // Compact the lists without dropping other reference data for this x:f
+      // (CT_CellFormula, ECMA-376 Part 1, 18.3.1.40).
       ...bound,
       inputs: bound.inputs.length === 1 ? [bound.inputs[0]!] : bound.inputs,
       spans: bound.spans.length ? bound.spans : NO_USES,

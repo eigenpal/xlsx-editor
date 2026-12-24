@@ -58,6 +58,7 @@ import {
   type Stop,
   type Unsupported,
 } from '../../formula/formula-values';
+import { lowerBound } from '../criteria/shared-ranges';
 import type { RunCounter } from '../engine-limits';
 import type { ArrayValue, Reference, StackValue } from '../evaluate';
 import {
@@ -543,7 +544,8 @@ function approximateIndex(
   across: boolean,
   descending: boolean,
   context: FunctionContext,
-  check?: NumberCheck
+  check?: NumberCheck,
+  collect?: (key: number, row: number) => void
 ): number | Stop {
   const counter = context.counter;
   if (lookup.kind === 'boolean') return unsupported('unsorted-lookup');
@@ -592,6 +594,7 @@ function approximateIndex(
       if (stop) return false;
       if (descending ? side >= 0 : side <= 0) found = at;
     }
+    if (value.kind === 'number') collect?.(value.value, at);
     previous = value;
     last = at;
     return true;
@@ -617,6 +620,76 @@ export function topRowIndex(
   return approximate
     ? approximateIndex(lookup, table, true, false, context, check)
     : exactIndex(lookup, table, true, context, check);
+}
+
+interface OrderedColumn {
+  readonly keys: readonly number[];
+  readonly rows: ReadonlyMap<number, number>;
+  readonly first: number;
+}
+
+// A missing number in an evenly spaced column usually falls in the
+// interval at its proportional position. Check both neighbors before using
+// it. Rounding, unequal spacing and overflow can only send us to the
+// same binary search as before. Exact keys use the row map instead.
+function betweenKeys(column: OrderedColumn, value: number, counter: RunCounter) {
+  const { keys, first } = column;
+  const last = keys.length - 1;
+  if (value < keys[0]!) return -1;
+  if (value > keys[last]!) return first + last;
+  counter.step();
+  const index = Math.floor(((value - keys[0]!) / (keys[last]! - keys[0]!)) * last);
+  if (index >= 0 && index < last && keys[index]! < value && value < keys[index + 1]!) {
+    return first + index;
+  }
+  return first + lowerBound(keys, value, counter) - 1;
+}
+
+// VLOOKUP and ascending MATCH in x:f (CT_CellFormula, ECMA-376 Part 1,
+// 18.3.1.40, 18.17.7.343 and 18.17.7.204) need the same ordered column.
+// Keep only a complete, strictly increasing sequence of numbers for this
+// pass. Each reader depends on every key, including gaps at either end.
+// VLOOKUP reads its result cell separately, even on a hit.
+function verticalIndex(
+  lookup: OperandValue,
+  table: Table,
+  context: FunctionContext
+): number | Stop {
+  const { counter, shared } = context;
+  const reader = context.references?.areas;
+  if (
+    lookup.kind !== 'number' ||
+    table.kind !== 'reference' ||
+    !reader ||
+    !shared ||
+    table.ref.sheet.length > 128
+  ) {
+    return approximateIndex(lookup, table, false, false, context);
+  }
+  const { sheet, areas } = table.ref;
+  const area = areas[0]!;
+  const { top, left, bottom } = area;
+  const id = `VLOOKUP ${top},${left},${bottom},${sheet}`;
+  shared.begin();
+  const known = shared.result(id) as OrderedColumn | undefined;
+  if (known) {
+    counter.step();
+    const row = known.rows.get(lookup.value) ?? betweenKeys(known, lookup.value, counter);
+    reader.observe(sheet, { ...area, right: left });
+    return row;
+  }
+  // readKeys charges one step per existing cell. Never size an index from the rectangle.
+  const keys: number[] = [];
+  const rows = new Map<number, number>();
+  const at = approximateIndex(lookup, table, false, false, context, undefined, (key, row) => {
+    keys.push(key);
+    rows.set(key, row);
+  });
+  if (typeof at === 'number' && keys.length) {
+    shared.keep(id, { first: rows.get(keys[0]!)!, keys, rows });
+    shared.retain(keys.length * 3);
+  }
+  return at;
 }
 
 /**
@@ -645,7 +718,7 @@ const VLOOKUP_CALL = eager(
     const approximate = flag === undefined ? true : toLogical(flag as OperandValue);
     if (typeof approximate !== 'boolean') return approximate;
     const at = approximate
-      ? approximateIndex(lookup as OperandValue, table, false, false, context)
+      ? verticalIndex(lookup as OperandValue, table, context)
       : exactIndex(lookup as OperandValue, table, false, context);
     if (typeof at !== 'number') return at;
     return at < 0 ? errorValue('#N/A') : valueAt(table, at, c - 1, context);
@@ -683,7 +756,9 @@ const MATCH_CALL = eager(
     const at =
       t === 0
         ? exactIndex(lookup as OperandValue, table, across, context)
-        : approximateIndex(lookup as OperandValue, table, across, t === -1, context);
+        : !across && t === 1
+          ? verticalIndex(lookup as OperandValue, table, context)
+          : approximateIndex(lookup as OperandValue, table, across, t === -1, context);
     if (typeof at !== 'number') return at;
     return at < 0 ? errorValue('#N/A') : numberResult(at + 1);
   }

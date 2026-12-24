@@ -631,6 +631,10 @@ async function verifyFormulaPresses(page: Page): Promise<void> {
       await paint(page);
       await page.mouse.up();
       await drafted('=SUM(A10:B10', 'a drag to the side');
+      // Escape removes the dragged range. The next Escape in open cancels the edit.
+      await page.keyboard.press('Escape');
+      await paint(page);
+      await drafted('=SUM(', 'Escape after a drag');
       await refused('=SUM(');
       await doubleClick(page, b10);
       await drafted('=SUM(B10', 'a double-click');

@@ -19,8 +19,8 @@
 // - in a formula bar field, in a formula that the user started there or in the cell. The first key
 //   picks only at the place of the last change, so a caret that moves through the text goes on.
 // F2 gives the arrow keys back to the caret, and F2 again picks. F2 with a reference selected always
-// picks first. When it picks the cell that the reference already names, no text changes: no edit opens
-// and no undo step starts, but the next key moves the pick.
+// picks first. The first arrow moves from the selected cell, or the selected end of a range.
+// A whole range starts at its first cell as written.
 //
 // An edit of a stored formula starts with the caret. There, and after F2, the keys pick only at a
 // place that the user just typed up to, such as after a new operator, and at a pick. A place that a
@@ -50,7 +50,12 @@ import {
   type LiveReference,
   type PickedDrag,
 } from './formula-draft-history.ts';
-import { formulaReferences, pointFormula, waitsForReference } from './formula-point.ts';
+import {
+  formulaReferences,
+  pointFormula,
+  selectedCellAt,
+  waitsForReference,
+} from './formula-point.ts';
 import { pointDraft, toggleDraft } from './formula-repeats.ts';
 import { coverMerges, rangeOf, sameCell, selectCell, step, type Merges } from './selection.ts';
 import { dataEdge, hiddenLinesOf, sheetFacts } from './sheet-facts.ts';
@@ -202,7 +207,9 @@ export interface ArrowHost {
    * The open formula in `field`, or null: another field, no formula, or an open list. Selected text
    * of a stored formula in a formula bar field is one too: a pick then opens the edit.
    */
-  open(field: HTMLTextAreaElement): OpenFormula | null;
+  open(field: HTMLTextAreaElement, atCaret?: boolean): OpenFormula | null;
+  /** The marked reference at this position, on the visible sheet. */
+  reference(at: number): Pick<Draft, 'start' | 'end'> | undefined;
   /** The formula bar shows this cell editor while its own cell is out of view. */
   shownInBar(field: HTMLTextAreaElement): boolean;
   /** End a drag that still runs, and keep its reference. */
@@ -336,12 +343,12 @@ export class FormulaArrows {
   /**
    * What an arrow key with no modifier does in the open formula in `field`, now and after F2. Null
    * where the key does not reach these rules: in an open list, under an input method, or with the
-   * edited cell out of the window, which a key first shows again. With no open edit, F2 acts only on
-   * a selected or picked reference of a stored formula, so null for other text, and in a cell that
+   * edited cell out of the window, which a key first shows again. With no open edit, F2 needs a
+   * selected, picked or marked reference. Other text has no cue, nor does a cell that
    * opens no edit. The answer opens no edit.
    */
   uses(field: HTMLTextAreaElement | null): ArrowUses | null {
-    const open = field && this.#host.open(field);
+    const open = field && this.#host.open(field, true);
     if (!field || !open) return null;
     const { draft, live, held, stops, stored } = open;
     const mode = this.#mode(field, stored);
@@ -367,7 +374,21 @@ export class FormulaArrows {
     );
   }
 
+  /**
+   * F2 can select the marked A1 reference in a stored formula (x:f, CT_CellFormula,
+   * ECMA-376 Part 1, 18.3.1.40 and 18.17.2.3.1). A caret alone still lets clicks
+   * select cells. The cue and the key use the same test. See formula-cue.test.ts.
+   */
+  #atCaret({ draft, stored }: OpenFormula): Draft | null {
+    const ref = this.#host.reference(draft.start);
+    if (!ref || draft.text !== stored) return null;
+    const selected = { ...draft, start: ref.start, end: ref.end };
+    return this.#replaces(selected) && this.#edits.opens ? selected : null;
+  }
+
   #usesIn(field: HTMLTextAreaElement, open: OpenFormula, mode: ArrowMode): ArrowUses | null {
+    if (!this.#edits.editing && !open.live && open.draft.start === open.draft.end)
+      return this.#atCaret(open) ? { now: 'caret', afterF2: 'pick' } : null;
     const { editing } = this.#edits;
     if (!editing && !(this.#takes(open) && this.#edits.opens)) return null;
     const now = this.#useIn(field, open, mode);
@@ -381,10 +402,19 @@ export class FormulaArrows {
   }
 
   /** Act on a key in `field`. True: the key picked, or it found no cell. */
-  act(field: HTMLTextAreaElement, key: PickKey): boolean {
-    const open = this.#host.open(field);
+  act(field: HTMLTextAreaElement, key: PickKey, repeat = false): boolean {
+    const open = this.#host.open(field, key === 'switch');
     if (!open) return false;
-    if (key === 'switch') return this.#switch(field, open);
+    if (key === 'switch') {
+      if (!this.#edits.editing && !open.live && open.draft.start === open.draft.end) {
+        const draft = this.#atCaret(open);
+        if (!draft || repeat) return false;
+        field.setSelectionRange(draft.start, draft.end);
+        this.#at = null;
+        return this.#switch(field, { ...open, draft });
+      }
+      return (repeat && field !== this.#edits.input) || this.#switch(field, open);
+    }
     const pick = this.#pick(key, field, open, this.#mode(field, open.stored));
     if (!pick || pick === 'stay') return pick !== null;
     this.#host.end();
@@ -483,7 +513,11 @@ export class FormulaArrows {
       const place: ReturnType<typeof waitsForReference> =
         this.#waits(draft) ?? (this.#replaces(draft) ? {} : null);
       if (!place) return null;
-      from = place.from ?? target.selection.active;
+      // A correction follows the selected reference. A new operand starts at the edited cell.
+      from =
+        place.from ??
+        selectedCellAt(draft.text, draft.start, draft.end, sheet, home) ??
+        target.selection.active;
     }
     const hidden = hiddenLinesOf(target.pkg, target.entry.partName);
     const part = jumps ? xmlPartOf(target.pkg, target.entry.partName) : undefined;

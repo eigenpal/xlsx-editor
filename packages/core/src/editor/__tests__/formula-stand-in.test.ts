@@ -378,6 +378,14 @@ describe('the edited cell', () => {
     expect(caret(m.input)).toEqual([7, 7]);
     resize(32);
     expect(shownCaret(m)).toBe('=SUMIF(|');
+    expect(menu(m)?.hasAttribute('data-hint')).toBe(true);
+    pressKey(m, 'Escape');
+    expect([standsIn(m), shownCaret(m), menu(m), revision(m)]).toEqual([
+      true,
+      '=SUMIF(|',
+      null,
+      before,
+    ]);
     pressKey(m, 'Escape');
     expect([standsIn(m), draft(m), revision(m)]).toEqual([false, null, before]);
   });

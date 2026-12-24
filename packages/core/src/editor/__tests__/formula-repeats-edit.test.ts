@@ -377,6 +377,25 @@ describe('a stored formula in the bar', () => {
     return m;
   }
 
+  for (const mode of ['stored', 'draft'] as const)
+    test(`a new count checks the selected text once in a narrow bar, ${mode}`, async () => {
+      const m = mode === 'stored' ? await shown() : await started('bar', '=B2*C2+|B2|');
+      select(m, 7, 9);
+      const seen: number[] = [];
+      Object.defineProperty(m.bar, 'scrollWidth', {
+        get() {
+          if (cueOf(m).hasAttribute('data-repeats')) seen.push(m.bar.selectionEnd);
+          return 0;
+        },
+      });
+      const before = revision(m);
+      key(m.field, 'F2', { shiftKey: true });
+      expect(seen).toEqual([9]);
+      flushEditor(m.editor);
+      expect(seen).toEqual([9]);
+      expect([m.bar.value, ...caret(m.bar), revision(m)]).toEqual(['=B2*C2+B2', 7, 9, before]);
+    });
+
   test('Shift+F2 opens no edit, and the first pick changes each of them', async () => {
     const m = await shown();
     const before = revision(m);

@@ -55,6 +55,12 @@ export class FormulaStandIn {
     return this.#ink.hovered ?? this.#otherInk.hovered;
   }
 
+  /** The keyboard takes the emphasis in both copies until the pointer moves. */
+  useCaret(): void {
+    this.#ink.useCaret();
+    this.#otherInk.useCaret();
+  }
+
   /** The adapter can show the new text after it hears about the edit. */
   pending(text: string): boolean {
     return this.#other !== null && this.#other.value !== text;

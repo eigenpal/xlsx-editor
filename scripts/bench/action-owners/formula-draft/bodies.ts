@@ -588,6 +588,13 @@ export const BODIES: Readonly<Record<string, Body>> = {
     await r.type(r.cell(), 'su');
     return dismiss(r, r.cell());
   },
+  async 'key.hint'(r) {
+    await r.typed('D2', '=SUM(');
+    const shown = panels(r);
+    const cost = r.meter();
+    const sent = await r.key('Escape');
+    return { ...r.seen(), ...sent, shown, open: panels(r), cost: cost() };
+  },
   async 'key.name'(r) {
     const whole = r.check.arg === 'Enter' && r.fault !== 'swap';
     await r.typed('D2', whole ? '=Unit' : '=Uni');
@@ -595,6 +602,14 @@ export const BODIES: Readonly<Record<string, Body>> = {
     const cost = r.meter();
     await r.key(r.check.arg);
     return { ...r.seen(), chosen, writes: cost().writes };
+  },
+  async 'key.resume'(r) {
+    await r.typed('D2', '=SUM(');
+    await r.drag('B2', 'C4');
+    const during = r.bar().value;
+    if (r.bar().readOnly) r.bar().focus();
+    await r.key('Escape');
+    return { ...r.seen(), during, open: panels(r) };
   },
   async 'key.drag'(r) {
     await r.stored('D1', 5, 10);
@@ -709,6 +724,17 @@ export const BODIES: Readonly<Record<string, Body>> = {
     const cost = r.meter();
     const held = { ctrlKey: r.fault !== 'swap' };
     return { sent: await r.keys(['z', held], ['y', held]), picked, writes: cost().writes };
+  },
+  async 'draft.reference'(r) {
+    const at = r.fault === 'swap' ? 3 : 6;
+    await r.stored('D1', at, at);
+    const cost = r.meter();
+    // F2 selects text. Only the arrow opens an edit, so the first two drafts are null.
+    const sent = await r.keys(['F2'], ['F2', { repeat: true }]);
+    const field = r.bar();
+    const selected = field.value.slice(field.selectionStart, field.selectionEnd);
+    const last = await r.keys(['ArrowRight']);
+    return { ...r.seen(), sent: [...sent, ...last], selected, writes: cost().writes };
   },
   async 'draft.pick'(r) {
     await r.typedInCell('D2', r.fault === 'swap' ? '=B1' : r.check.arg);

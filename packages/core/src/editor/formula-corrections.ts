@@ -7,9 +7,10 @@
 // for a wrong name, so the limits here are rules of this editor, and
 // `__tests__/formula-corrections.test.ts` holds them:
 // - one letter typed twice (`SUMM`): this reading wins alone;
+// - for a three-letter name, only two adjacent letters in reverse order (`SMU` for `SUM`);
 // - else one slip in a name of four or more letters: one letter missing, added or wrong, or two
 //   adjacent letters in the wrong order. A digit or a full stop is never the slip: `LOG1` is no
-//   `LOG10`. A shorter name is one slip away from too many words;
+//   `LOG10`. Adding or replacing a letter in a short name would match too many words;
 // - or a common word for one function (`MEANINGS`).
 //
 // Work: one pass over the names of the catalog, with at most one comparison of a short name each.
@@ -81,6 +82,14 @@ export function functionCorrections(typed: string, open = false): readonly strin
   const names = [...PREDEFINED_FUNCTIONS];
   if (open && names.some((name) => name.startsWith(key))) return [];
   const double = withoutDouble(key);
-  if (double.length > 0 || key.length < MIN_NAME) return double;
+  if (double.length > 0) return double;
+  // Try both swaps, with no insertion or substitution. Never choose between two functions.
+  if (/^[A-Z]{3}$/.test(key)) {
+    const left = key[1]! + key[0]! + key[2]!;
+    const right = key[0]! + key[2]! + key[1]!;
+    const matches = [left, right].filter((name) => PREDEFINED_FUNCTIONS.has(name));
+    return matches.length === 1 ? matches : [];
+  }
+  if (key.length < MIN_NAME) return [];
   return names.filter((name) => name.length >= MIN_NAME && oneSlip(key, name));
 }

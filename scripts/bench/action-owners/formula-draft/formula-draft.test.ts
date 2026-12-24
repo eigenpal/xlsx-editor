@@ -129,6 +129,7 @@ describe('the checks', () => {
         'other-sheet',
         'f4-unseen',
         'stop-repeats',
+        'stored-caret',
         'range-tab',
       ],
     ]);

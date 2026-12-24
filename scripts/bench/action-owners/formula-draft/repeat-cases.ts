@@ -129,6 +129,25 @@ export const REPEAT_GUARDS: readonly Row[] = (
       cut: 'escapePick',
       expected: { picked: '=B3*C1+B3', taken: true, draft: TYPED, editing: true },
     },
+    // In the stored formula =SUM(B1:B2)*2, F2 marks B1:B2. Holding F2 keeps it.
+    // The arrow starts at B1. `swap` puts the caret in the name SUM.
+    {
+      subject: 'draft-guards',
+      name: 'stored-caret',
+      body: 'draft.reference',
+      watched: inField('keydown'),
+      cut: 'pickArrow',
+      expected: {
+        sent: [
+          [true, null],
+          [true, null],
+          [true, '=SUM(C1)*2'],
+        ],
+        selected: 'B1:B2',
+        cell: 'D1',
+        writes: 0,
+      },
+    },
     {
       subject: 'escape-guards',
       name: 'released',

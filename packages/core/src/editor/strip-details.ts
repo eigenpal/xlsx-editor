@@ -105,7 +105,8 @@ class StripDetails {
     readonly strip: HTMLElement,
     private readonly canvas: HTMLElement,
     private readonly scroller: HTMLElement,
-    private readonly input: () => HTMLTextAreaElement | null
+    private readonly input: () => HTMLTextAreaElement | null,
+    private readonly onOpen?: () => void
   ) {
     const { MutationObserver: Changes } = hostWindowOf(strip);
     this.#changes = typeof Changes === 'function' ? new Changes(() => this.check()) : null;
@@ -160,6 +161,7 @@ class StripDetails {
   }
 
   #open(): void {
+    this.onOpen?.();
     const { strip } = this;
     const doc = hostDocumentOf(strip);
     const inside = (node: EventTarget | null) => isElementNode(node) && strip.contains(node);
@@ -240,7 +242,8 @@ export function bindStripDetails(
   on: ReturnType<typeof listener>,
   cleanups: (() => void)[],
   scroller: HTMLElement,
-  input: () => HTMLTextAreaElement | null
+  input: () => HTMLTextAreaElement | null,
+  onOpen?: () => void
 ): void {
   const canvas = scroller.closest<HTMLElement>('.xlsx-canvas');
   const box = canvas?.parentElement;
@@ -252,7 +255,7 @@ export function bindStripDetails(
     const strip = [...box.children].find((el) => el.matches(KEPT)) as HTMLElement | undefined;
     if (details?.strip === strip) return;
     details?.dispose();
-    details = strip ? new StripDetails(strip, canvas, scroller, input) : null;
+    details = strip ? new StripDetails(strip, canvas, scroller, input, onOpen) : null;
   };
   const win = hostWindowOf(canvas);
   const siblings =

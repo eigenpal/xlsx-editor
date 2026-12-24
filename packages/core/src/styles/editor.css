@@ -3390,10 +3390,6 @@
 .xlsx-formula-menu[data-away] {
   visibility: hidden;
 }
-/* A range pick can start beneath the argument help. The list still accepts pointer input. */
-.xlsx-formula-menu[data-hint] {
-  pointer-events: none;
-}
 .xlsx-formula-menu-list {
   position: relative;
   /* Eight full rows at the standard size. Long signatures can wrap. */
@@ -3636,9 +3632,13 @@
 .xlsx-formula-menu[data-columns] .xlsx-formula-help-keys {
   grid-column: 1 / -1;
 }
-/* Too little space above and below the field: the example goes first. Then only the note, the
-   signature, and the rows stay. */
-.xlsx-formula-menu[data-short] .xlsx-formula-help-example,
+/* For a proposed range, keep the count and the insert button in a short window.
+   For a fixed example, keep the description first. */
+.xlsx-formula-menu[data-short]
+  .xlsx-formula-help-detail:not([data-range])
+  .xlsx-formula-help-example,
+.xlsx-formula-menu[data-short] .xlsx-formula-help-detail[data-range] .xlsx-formula-help-about,
+.xlsx-formula-menu[data-short='all'] .xlsx-formula-help-detail[data-range] .xlsx-formula-help-note,
 .xlsx-formula-menu[data-short='all'] :is(.xlsx-formula-help-about, .xlsx-formula-menu-list + *),
 .xlsx-formula-menu[data-short='all'] .xlsx-formula-menu-list ~ * .xlsx-formula-help-toggle {
   display: none;

@@ -2,4 +2,4 @@
 '@xlsx-editor.dev/core': patch
 ---
 
-Follow formula references in both fields and see a bracket when the arrow keys pick cells.
+Follow marked references in both formula fields and press F2 in the formula bar to select the reference at the caret.

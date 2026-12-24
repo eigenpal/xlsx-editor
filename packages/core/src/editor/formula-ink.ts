@@ -230,11 +230,6 @@ export class FormulaInk {
     this.#onHover = onHover;
   }
 
-  /** The reference under the pointer, in the same list as the marks. */
-  get hovered(): number | null {
-    return this.#over?.index ?? null;
-  }
-
   /**
    * Mark `references` in the text that `input` holds now, and the parentheses at its caret, and
    * remove the previous marks. Give the references in text order, with offsets in `input.value`.
@@ -529,6 +524,16 @@ export class FormulaInk {
     // A reference that wraps has a box on each of its lines.
     const i = open.spans.findIndex((span) => [...span.getClientRects()].some(holds));
     return this.#marks[i] ?? null;
+  }
+
+  /** The reference whose text is under the pointer. */
+  get hovered(): number | null {
+    return this.#over?.index ?? null;
+  }
+
+  /** A key puts the caret in control until the pointer moves over the text again. */
+  useCaret(): void {
+    if (this.#at) this.#leave();
   }
 
   /** No pointer is over the text area. `win`: the window of a layer that is closed already. */

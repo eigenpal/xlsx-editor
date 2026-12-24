@@ -168,17 +168,79 @@ const CLEANUP_ROWS: Readonly<Record<'active' | 'disposed', readonly Row[]>> = {
   ],
 };
 
+/** The key that the user types after a move of the caret. */
+export const TYPED = '7';
+
+/**
+ * The `selectionchange` listener of the document, in each state of the bar: the live listeners, the
+ * calls for one change of the selection, and the scroll of the field right after it. Then the user
+ * types a key, and `lines` holds the length of each line of the open cell edit. A field that
+ * follows its caret shows the line that this key edits.
+ * - `arrow-key`: Arrow down moves the caret to line 2, and the browser leaves the scroll at line 1.
+ * - `extend-up`: Shift and Arrow up select line 1 from line 2. The key replaces that line.
+ * - `grid-key`: the grid has the keyboard. The field keeps its scroll, and the key replaces the
+ *   text of the cell.
+ * - `host-key`: a field of the host has the keyboard and takes the key. No edit opens.
+ * - `new-field`: the bar goes and comes back. One listener follows the new field, not the old one.
+ * - `same-edit`: as `new-field`, during an edit. The new field goes on with the edit.
+ * - `open-edit`: the bar goes during an edit. The document calls nothing, and the key goes on with
+ *   the edit in the cell editor.
+ * - `no-edit`: the bar goes with no edit. The key replaces the text of the cell, in the grid.
+ */
+const LISTENER_ROWS: Readonly<
+  Record<'active' | 'inactive' | 'reopened' | 'disposed', readonly Row[]>
+> = {
+  active: [
+    ['arrow-key', { listening: 1, heard: 1, top: LINE, editing: true, lines: [2, 25] }, ['deaf']],
+    ['extend-up', { listening: 1, heard: 1, top: 0, editing: true, lines: [25, 0] }, ['deaf']],
+  ],
+  inactive: [
+    [
+      'grid-key',
+      { listening: 1, heard: 1, top: BETWEEN, editing: true, lines: [1, 0] },
+      ['deaf', 'swap'],
+    ],
+    [
+      'host-key',
+      { listening: 1, heard: 1, top: BETWEEN, editing: false, lines: [0, 0], host: 1 },
+      ['deaf', 'swap'],
+    ],
+  ],
+  reopened: [
+    [
+      'new-field',
+      { listening: 1, heard: 1, top: LINE, old: BETWEEN, editing: true, lines: [2, 25] },
+      ['deaf', 'keep'],
+    ],
+    [
+      'same-edit',
+      { listening: 1, heard: 1, top: LINE, old: BETWEEN, editing: true, lines: [3, 25] },
+      ['deaf', 'keep'],
+    ],
+  ],
+  disposed: [
+    [
+      'open-edit',
+      { listening: 0, heard: 0, top: BETWEEN, editing: true, lines: [2, 26] },
+      ['keep'],
+    ],
+    ['no-edit', { listening: 0, heard: 0, top: BETWEEN, editing: true, lines: [1, 0] }, ['keep']],
+  ],
+};
+
+/** The rows of `part` in `state`. */
+function rowsOf(part: Part, state: SubjectState): readonly Row[] {
+  if (part === 'press') return pressRows(state === 'read-only');
+  if (part === 'release') return releaseRows(state === 'read-only');
+  if (part === 'cleanup') return CLEANUP_ROWS[state as keyof typeof CLEANUP_ROWS];
+  return LISTENER_ROWS[state as keyof typeof LISTENER_ROWS];
+}
+
 /** The checks of every subject in each of its states. */
 export function fieldCaretChecks(): FieldCaretCheck[] {
   return FIELD_CARET_SUBJECTS.flatMap((s) =>
-    s.states.flatMap((state) => {
-      const rows =
-        s.part === 'press'
-          ? pressRows(state === 'read-only')
-          : s.part === 'release'
-            ? releaseRows(state === 'read-only')
-            : CLEANUP_ROWS[state as 'active' | 'disposed'];
-      return rows.map(([name, expected, faults]) => ({
+    s.states.flatMap((state) =>
+      rowsOf(s.part, state).map(([name, expected, faults]) => ({
         check: `field-caret.${s.host}.${s.part}.${state}.${name}`,
         host: s.host,
         subject: s.id,
@@ -187,8 +249,8 @@ export function fieldCaretChecks(): FieldCaretCheck[] {
         name,
         expected,
         faults,
-      }));
-    })
+      }))
+    )
   );
 }
 

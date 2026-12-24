@@ -25,6 +25,13 @@ import type { Host } from '../submenu/subjects.ts';
  * - `bothClose`: one Escape closes the list and the panel that holds it.
  * - `keepListeners`: the listeners of a popup stay after its close.
  * - `earlyStop`: the listeners of a popup stop at once.
+ * - `keepLast`: the cleanup of a menu leaves its last listener.
+ * - `menuKeepsFocus`: a press closes a menu and does not give the keyboard to the grid.
+ * - `triggerKeepsFocus`: a press on the button of a popup closes it and moves no focus.
+ * - `barKeepsFocus`: a press on a bar leaves the keyboard on a button of the bars.
+ * - `barTakesPopup`: a press on a bar takes the keyboard from an open popup too.
+ * - `menuButtonKeepsFocus`: a press on the button of an open menu closes it and moves no focus.
+ * - `noFollow`: a press or a hover on another menu of the bar moves no focus.
  * - `noRestore`: a dialog closes and moves no focus.
  * - `frameEarly`: a dialog cleans up at once.
  * - `anyStart`: a start of the dialog holds in each state of its slot. `noStart`: in none.
@@ -50,6 +57,13 @@ export const SOURCE_FAULTS = [
   'bothClose',
   'keepListeners',
   'earlyStop',
+  'keepLast',
+  'menuKeepsFocus',
+  'triggerKeepsFocus',
+  'barKeepsFocus',
+  'barTakesPopup',
+  'menuButtonKeepsFocus',
+  'noFollow',
   'noRestore',
   'frameEarly',
   'anyStart',
@@ -82,6 +96,30 @@ const CORE: Files = {
       `if (fault('noOutside')) return;
     const nodes = path.length > 0 ? path : [event.target];`,
     ],
+    [
+      'if (!root || !active || !root.querySelector',
+      `if (fault('triggerKeepsFocus')) return;
+  if (!root || !active || !root.querySelector`,
+    ],
+  ],
+  'packages/core/src/editor/chrome-focus.ts': [
+    [
+      'if (!active?.matches(BAR_BUTTONS)',
+      `if (fault('barKeepsFocus')) return;
+  if (!active?.matches(BAR_BUTTONS)`,
+    ],
+    [
+      `if (active.closest('[data-popup]') ||`,
+      `if (fault('barTakesPopup')) return focusGrid();
+  if (active.closest('[data-popup]') ||`,
+    ],
+  ],
+  'packages/core/src/editor/popup-keys.ts': [
+    [
+      'if (focusGrid) focusGrid();\n  else trigger.focus();',
+      `if (focusGrid) fault('menuButtonKeepsFocus') || focusGrid();
+  else if (!fault('noFollow')) trigger.focus();`,
+    ],
   ],
   'packages/core/src/editor/number-format-entry.ts': [
     [
@@ -95,13 +133,37 @@ const CORE: Files = {
 /** The return of the keyboard to the grid, the same text in both adapters but for the editor. */
 const slotPatches = (editor: string): readonly Patch[] => [
   [
-    `closePanel?.();\n      ${editor}?.focus();`,
-    `if (!fault('keepPanel')) closePanel?.();\n      if (!fault('keepFocus')) ${editor}?.focus();`,
+    `closePanel?.();\n      focusOpenEdit(${editor});`,
+    `if (!fault('keepPanel')) closePanel?.();\n      if (!fault('keepFocus')) focusOpenEdit(${editor});`,
+  ],
+];
+
+/** The cleanup of an open menu, and its return of the keyboard, but for the editor. */
+const menuPatches = (
+  editor: string,
+  cleanup: string,
+  patched: (stop: string) => string
+): readonly Patch[] => [
+  [
+    `focusGrid: () => focusOpenEdit(${editor})`,
+    `focusGrid: () => fault('menuKeepsFocus') || focusOpenEdit(${editor})`,
+  ],
+  [
+    cleanup,
+    `const stopAll = () =>
+      (fault('keepLast') ? stops.slice(0, -1) : stops).forEach((stop) => stop());
+    if (fault('earlyStop')) stopAll();
+    ${patched('stopAll')}`,
   ],
 ];
 
 const HOST: Readonly<Record<Host, Files>> = {
   react: {
+    'packages/react/src/menu/Menu.tsx': menuPatches(
+      'editor',
+      'return () => stops.forEach((stop) => stop());',
+      (stop) => `return fault('keepListeners') ? undefined : ${stop};`
+    ),
     'packages/react/src/toolbar/slot.tsx': slotPatches('editor'),
     'packages/react/src/toolbar/parts.tsx': [
       [
@@ -150,6 +212,18 @@ const HOST: Readonly<Record<Host, Files>> = {
         `usePopup('[role="menuitem"]', { closed: !rows.isEnabled });`,
         `usePopup('[role="menuitem"]', { closed: !rows.isEnabled && !fault('anyState') });`,
       ],
+      [
+        'if (s.isEnabled) popup.toggle();\n      }}\n      {...popupTriggerKeys',
+        `if (s.isEnabled || fault('anyState')) popup.toggle();\n      }}\n      {...popupTriggerKeys`,
+      ],
+      [
+        'if (s.isEnabled) popup.toggle();\n        }}\n        onKeyDown',
+        `if (s.isEnabled || fault('anyState')) popup.toggle();\n        }}\n        onKeyDown`,
+      ],
+      [
+        'if (rows.isEnabled) popup.toggle();',
+        `if (rows.isEnabled || fault('anyState')) popup.toggle();`,
+      ],
     ],
     'packages/react/src/toolbar/useDropdownClose.ts': [
       [
@@ -187,6 +261,11 @@ const HOST: Readonly<Record<Host, Files>> = {
     ],
   },
   vue: {
+    'packages/vue/src/menu/Menu.tsx': menuPatches(
+      'editor.value',
+      'onCleanup(() => stops.forEach((stop) => stop()));',
+      (stop) => `if (!fault('keepListeners')) onCleanup(${stop});`
+    ),
     'packages/vue/src/toolbar/slot.tsx': slotPatches('editor.value'),
     'packages/vue/src/toolbar/parts.tsx': [
       [
@@ -243,6 +322,22 @@ const HOST: Readonly<Record<Host, Files>> = {
         `if (fault('noPress') || !s.isEnabled.value) return;\n            props.close();`,
       ],
       ['closed: () => !rows.', `closed: () => !fault('anyState') && !rows.`],
+      [
+        'if (s.isEnabled.value) popup.toggle();\n      }}\n      {...popupTriggerKeys',
+        `if (s.isEnabled.value || fault('anyState')) popup.toggle();
+      }}
+      {...popupTriggerKeys`,
+      ],
+      [
+        'if (s.isEnabled.value) popup.toggle();\n            }}\n            onKeydown',
+        `if (s.isEnabled.value || fault('anyState')) popup.toggle();
+            }}
+            onKeydown`,
+      ],
+      [
+        'rows.isEnabled.value && popup.toggle()',
+        `(rows.isEnabled.value || fault('anyState')) && popup.toggle()`,
+      ],
     ],
     'packages/vue/src/toolbar/useDropdownClose.ts': [
       [

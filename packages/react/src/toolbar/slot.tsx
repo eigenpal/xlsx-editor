@@ -8,6 +8,7 @@ import { createContext, useCallback, useContext, type ReactNode } from 'react';
 import {
   chromeControlForSlot,
   editorRowsSlice,
+  focusOpenEdit,
   slotWords,
   type ChromeControl,
   type ChromeSlotId,
@@ -39,8 +40,9 @@ export interface ToolbarSlot extends EditorCommandState {
    */
   readonly title: string;
   /**
-   * Give the keyboard back to the grid, and keep the selection. It closes the panel that holds
-   * the control: an open panel takes the next key from the grid (`listenForToolbarPopupKeys`).
+   * Give the keyboard back to the field of an open cell edit, else to the grid, and keep the
+   * selection. It closes the panel that holds the control: an open panel takes the next key from
+   * the grid (`listenForToolbarPopupKeys`).
    */
   focusGrid(): void;
 }
@@ -59,7 +61,7 @@ export function useToolbarSlot(slot: ChromeSlotId): ToolbarSlot {
     control,
     focusGrid: () => {
       closePanel?.();
-      editor?.focus();
+      focusOpenEdit(editor);
     },
   };
 }

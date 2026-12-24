@@ -36,6 +36,8 @@ import {
   TOOLBAR_PANEL_ITEMS,
   arrangeToolbar,
   chromeSlotId,
+  focusOpenEdit,
+  guardBarMousedown,
   guardToolbarMousedown,
   listenSaveKey,
   markChromeDirection,
@@ -275,7 +277,7 @@ const MorePanel = defineComponent({
             aria-label={text}
             title={text}
             onMousedown={guardToolbarMousedown}
-            onClick={() => popup.setOpen(!popup.open.value)}
+            onClick={() => popup.toggle()}
             {...popupTriggerKeys(popup, true)}
           >
             <ChromeIcon paths={ICON_MORE} />
@@ -456,8 +458,11 @@ const XlsxEditorToolbarRoot = defineComponent({
                 aria-label={t('formattingBar.label')}
                 class={['xlsx-toolbar', props.className, attrs.class]}
                 {...(measuring ? { 'data-overflow': '' } : {})}
-                // The bar guards every press on it, also between its controls.
-                onMousedown={guardToolbarMousedown}
+                // The bar guards every press on it, also between its controls. The grid takes the
+                // keyboard from a button that a keyboard close left it on.
+                onMousedown={(e: MouseEvent) =>
+                  guardBarMousedown(e, () => focusOpenEdit(editor.value))
+                }
                 onKeydown={moveBarFocus}
               >
                 {body}

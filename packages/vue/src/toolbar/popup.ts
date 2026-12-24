@@ -4,11 +4,14 @@
 
 import { shallowRef, useId, watch, type Ref } from 'vue';
 import {
+  focusOpenEdit,
   focusPopupItem,
   listenForToolbarPopupKeys,
   placePopup,
   popupTriggerAction,
+  releasePopupFocus,
 } from '@xlsx-editor.dev/core/editor';
+import { useXlsxEditor } from '../context.ts';
 import { useDropdownClose } from './useDropdownClose.ts';
 
 /** How a popup behaves. */
@@ -27,6 +30,8 @@ export interface Popup {
   setOpen(open: boolean): void;
   readonly root: Ref<HTMLDivElement | null>;
   readonly id: string;
+  /** The click on the trigger: open the popup, or close it and keep the keyboard of its items. */
+  toggle(): void;
   /** Open from the keyboard: focus the selected item, or the first. */
   openWithKeyboard(): void;
   /**
@@ -47,6 +52,7 @@ export function usePopup(selector: string, options: PopupOptions = {}): Popup {
   const root = shallowRef<HTMLDivElement | null>(null);
   let focusOnOpen = false;
   const id = useId();
+  const editor = useXlsxEditor();
   useDropdownClose(open, root, closed, nested);
   const focusIn = (): void => focusPopupItem(root.value, selector);
   // After the render that shows the popup. Placement: a popup that would run past the editor's
@@ -82,6 +88,10 @@ export function usePopup(selector: string, options: PopupOptions = {}): Popup {
     },
     root,
     id,
+    toggle: () => {
+      if (open.value) releasePopupFocus(root.value, () => focusOpenEdit(editor.value));
+      open.value = !open.value;
+    },
     openWithKeyboard: () => {
       focusOnOpen = true;
       open.value = true;

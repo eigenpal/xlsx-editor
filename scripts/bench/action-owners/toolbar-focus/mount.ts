@@ -1,6 +1,7 @@
 // The editor of the toolbar focus probe: the real root of each adapter with its toolbar and the
-// grid. The DOM of the probe has no layout, so the mount gives the boxes that the bar measures: a
-// `panel` bar holds no group, and all of them are in the "More" panel; a `bar` holds them all.
+// grid, and for the `menubar` layout its menu bar too. The DOM of the probe has no layout, so the
+// mount gives the boxes that the bar measures: a `panel` bar holds no group, and all of them are in
+// the "More" panel; the other layouts hold them all.
 
 import type { XlsxEditorInstance } from '../../../../packages/core/src/editor/editor-instance.ts';
 import { join } from 'node:path';
@@ -14,12 +15,17 @@ export interface MountOptions {
 }
 export interface Mounted {
   editor(): XlsxEditorInstance | null;
-  /** Remove the toolbar. The editor stays. */
+  /** Remove the toolbar and the menu bar. The editor stays. */
   removeBar(): Promise<void>;
   unmount(): void;
 }
 
-const WIDTHS: Readonly<Record<Layout, number>> = { bar: 5000, dialogButton: 5000, panel: 100 };
+const WIDTHS: Readonly<Record<Layout, number>> = {
+  bar: 5000,
+  dialogButton: 5000,
+  menubar: 5000,
+  panel: 100,
+};
 
 /** Give the bar its width, and each group ten pixels for each letter of its name. */
 function stubLayout(layout: Layout): () => void {
@@ -68,6 +74,7 @@ async function mountReact({ mode, layout }: MountOptions): Promise<Mounted> {
       h(
         XlsxEditor.Viewport,
         { style: { height: 400 } },
+        bar && layout === 'menubar' ? h(XlsxEditor.Menu) : null,
         bar ? h(Toolbar, { hidden: hiddenOf(layout) }, zoom) : null,
         h(XlsxEditor.Content),
         h(XlsxEditor.StatusMessage)
@@ -109,6 +116,7 @@ async function mountVue({ mode, layout }: MountOptions): Promise<Mounted> {
         { document: book, fonts: FONTS, mode, onReady: (e: XlsxEditorInstance) => (editor = e) },
         () =>
           h(vue.XlsxEditorViewport!, { style: { height: '400px' } }, () => [
+            bar.value && layout === 'menubar' ? h(vue.XlsxEditorMenu!) : null,
             bar.value ? h(vue.XlsxEditorToolbar!, { hidden: hiddenOf(layout) }, zoom) : null,
             h(vue.XlsxEditorContent!),
             h(vue.StatusMessage!),

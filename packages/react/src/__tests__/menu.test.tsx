@@ -10,7 +10,7 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import { type ReactNode } from 'react';
 import { CHROME_MENUS } from '@xlsx-editor.dev/core/editor';
 import { XlsxEditor, type XlsxEditorInstance } from '../index.ts';
-import { FONTS, stubLayout, workbook } from './toolbar-stubs.tsx';
+import { FONTS, pointerPress, stubLayout, workbook } from './toolbar-stubs.tsx';
 
 afterEach(cleanup);
 
@@ -519,6 +519,100 @@ describe('menu bar keys', () => {
     const { bar } = await open(<XlsxEditor.Menu />);
     const press = fireEvent.mouseDown(trigger(bar, 'file'));
     expect(press).toBe(false);
+  });
+
+  test('a press on Bold with the keyboard in a menu closes it, and the next key edits the cell', async () => {
+    const { bar, view, viewer } = await open(
+      <>
+        <XlsxEditor.Menu />
+        <XlsxEditor.Toolbar />
+      </>
+    );
+    const file = trigger(bar, 'file');
+    file.focus();
+    key(file, 'ArrowDown');
+    await waitFor(() => expect(panel(bar)?.contains(document.activeElement)).toBe(true));
+    const bold = view.getByRole('button', { name: /^Bold/ });
+    pointerPress(bold);
+    expect(panel(bar)).toBeNull();
+    expect(bold.getAttribute('aria-pressed')).toBe('true');
+    expect(document.activeElement).toBe(view.container.querySelector('.xlsx-scroller'));
+    key(document.activeElement!, '2');
+    expect(viewer.snapshot().editText).toBe('2');
+  });
+
+  test.each(['edit', 'format'])(
+    'a second press on the %s menu closes it, and the next key edits the cell',
+    async (id) => {
+      const { bar, view, viewer } = await open(<XlsxEditor.Menu />);
+      const grid = view.container.querySelector('.xlsx-scroller');
+      const menu = trigger(bar, id);
+      // The first row holds the focus, then the button itself, after Escape and a pointer press.
+      for (const from of ['row', 'button']) {
+        menu.focus();
+        key(menu, 'ArrowDown');
+        await waitFor(() => expect(panel(bar)?.contains(document.activeElement)).toBe(true));
+        if (from === 'button') {
+          key(document.activeElement!, 'Escape');
+          expect(document.activeElement).toBe(menu);
+          pointerPress(menu);
+          expect(document.activeElement).toBe(menu);
+        }
+        expect(panel(bar)).not.toBeNull();
+        pointerPress(menu);
+        expect(panel(bar)).toBeNull();
+        expect(document.activeElement).toBe(grid);
+        key(document.activeElement!, '5');
+        expect(viewer.snapshot().editText).toBe('5');
+        act(() => viewer.cancelEdit());
+      }
+    }
+  );
+
+  test('a hover on another menu keeps the keyboard in the bar, and a press gives it to the grid', async () => {
+    const { bar, view } = await open(<XlsxEditor.Menu />);
+    const [edit, format] = [trigger(bar, 'edit'), trigger(bar, 'format')];
+    edit.focus();
+    key(edit, 'ArrowDown');
+    await waitFor(() => expect(panel(bar)?.contains(document.activeElement)).toBe(true));
+    fireEvent.mouseEnter(format);
+    expect(format.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(format);
+    pointerPress(format);
+    expect(panel(bar)).toBeNull();
+    expect(document.activeElement).toBe(view.container.querySelector('.xlsx-scroller'));
+  });
+
+  test('a hover and a second press leave an open cell edit with the keyboard', async () => {
+    const { bar, viewer } = await open(<XlsxEditor.Menu />);
+    act(() => void viewer.beginEdit('12'));
+
+    const editor = document.activeElement;
+    pointerPress(trigger(bar, 'edit'));
+    fireEvent.mouseEnter(trigger(bar, 'format'));
+    pointerPress(trigger(bar, 'format'));
+    expect(panel(bar)).toBeNull();
+    expect(document.activeElement).toBe(editor);
+    expect(viewer.snapshot().editText).toBe('12');
+  });
+
+  test('Escape gives the focus to the menu button, and a press on Bold gives it to the grid', async () => {
+    const { bar, view, viewer } = await open(
+      <>
+        <XlsxEditor.Menu />
+        <XlsxEditor.Toolbar />
+      </>
+    );
+    const edit = trigger(bar, 'edit');
+    edit.focus();
+    key(edit, 'ArrowDown');
+    await waitFor(() => expect(panel(bar)?.contains(document.activeElement)).toBe(true));
+    key(document.activeElement!, 'Escape');
+    expect(document.activeElement).toBe(edit);
+    pointerPress(view.getByRole('button', { name: /^Bold/ }));
+    expect(document.activeElement).toBe(view.container.querySelector('.xlsx-scroller'));
+    key(document.activeElement!, '7');
+    expect(viewer.snapshot().editText).toBe('7');
   });
 });
 

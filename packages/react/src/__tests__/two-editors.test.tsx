@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { buildXlsx, c, row } from '../../../../scripts/fixtures/builder.ts';
 import { XlsxEditor, type FontSource } from '../index.ts';
+import { pointerPress } from './toolbar-stubs.tsx';
 
 const fontsDir = join(
   dirname(
@@ -76,5 +77,35 @@ describe('two editors on one page', () => {
     const ids = [...document.querySelectorAll('[id]')].map((el) => el.id);
     expect(ids.length).toBeGreaterThan(0);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  test('a press in the other editor takes no keyboard for the editor whose list closes', async () => {
+    const { grid, list } = await openTwo();
+    /** Open the format list of editor `a` with the keyboard in it. */
+    const openList = async () => {
+      const format = list('a', /^Number format/);
+      format.focus();
+      fireEvent.keyDown(format, { key: 'ArrowDown' });
+      await waitFor(() => expect(document.activeElement?.getAttribute('role')).toBe('option'));
+    };
+    let entries = 0;
+    for (const name of ['a', 'b']) grid(name).addEventListener('focus', () => (entries += 1));
+    await openList();
+    pointerPress(list('b', /^Bold/));
+    expect(document.querySelector('[data-popup]')).toBeNull();
+    expect(list('b', /^Bold/).getAttribute('aria-pressed')).toBe('true');
+    expect(entries).toBe(0);
+    await openList();
+    pointerPress(list('a', /^Bold/));
+    expect(document.activeElement).toBe(grid('a'));
+    // The list closed, and its button keeps the focus.
+    const format = list('a', /^Number format/);
+    format.focus();
+    entries = 0;
+    pointerPress(list('b', /^Bold/));
+    expect(document.activeElement).toBe(format);
+    expect(entries).toBe(0);
+    pointerPress(list('a', /^Bold/));
+    expect(document.activeElement).toBe(grid('a'));
   });
 });

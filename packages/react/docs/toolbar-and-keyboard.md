@@ -409,7 +409,13 @@ Inside a toolbar, `file.save` hands the bytes to the toolbar's `onSave`, also in
 | Escape or **Cancel** in the number format or table dialog opened with the keyboard | Return focus to the button that opened the dialog. If a resize removes the button, return focus to the grid |
 | Apply a number format, apply a filter, or sort the records | Close the dialog and the **More** panel. Return focus to the grid |
 
-A disabled control keeps the keyboard: pressing it does nothing. A menu button, such as **Insert and delete** or **Clear**, is disabled with the reason of its first item when every item of its menu is disabled. A control of your own that cannot take the focus, such as a hidden input or a disabled control, is not a stop. If a control of your own moves the focus on when it gets the focus, for example to a field of its own or to a popup, the focus stays where the control moved it.
+When a press elsewhere in the editor closes a list, a menu, or the **More** panel that holds the focus, focus moves to the grid, so the next key edits the active cell. A second press on the button that opened it does the same. A press on a field moves focus to that field. If the press stays in the **More** panel, the panel stays open and focus moves to the button of the closed list. A press on your page or in another editor does not move focus to the grid.
+
+Escape or **Cancel** can leave the focus on a toolbar button or a menu button after its list, menu, or dialog closes. The next pointer press on the toolbar moves the focus to the grid, also a press on a disabled control. A press on a menu does the same when the focus is on a toolbar button. A key, such as Enter on **Bold**, keeps the focus on the control. If the focus is in a field or on a control of your own in the toolbar, it stays there. To move it, call `focus()` on the editor.
+
+If a cell edit is open, these presses move the focus to the field that held the edit last: the cell editor or the formula bar. The field keeps its caret and its selection. The same is true for a choice that leaves the edit open, such as a zoom, or a format when the editor cannot store the edit. `focus()` on the editor always moves the focus to the cell editor. For a field of your own, see [Editing cells](editing-cells.md).
+
+A disabled control keeps the keyboard, and a press on it runs nothing. A menu button, such as **Insert and delete** or **Clear**, is disabled with the reason of its first item when every item of its menu is disabled. A control of your own that cannot take the focus, such as a hidden input or a disabled control, is not a stop. If a control of your own moves the focus on when it gets the focus, for example to a field of its own or to a popup, the focus stays where the control moved it.
 
 A field of your own in the toolbar keeps the keys that it needs:
 

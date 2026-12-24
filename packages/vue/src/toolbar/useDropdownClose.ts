@@ -8,11 +8,13 @@
 
 import { watch, type Ref } from 'vue';
 import {
+  focusOpenEdit,
   hasOpenNestedPopup,
   listenForOutsidePress,
   listenForPopupEscape,
   listenForPopupFocusLeave,
 } from '@xlsx-editor.dev/core/editor';
+import { useXlsxEditor } from '../context.ts';
 
 /**
  * Close a toolbar popup on an outside press, on Escape, or when focus moves outside it. This
@@ -25,8 +27,9 @@ import {
  * content or from another editor closes the popup and keeps going. A close from inside the
  * popup returns focus to its trigger; a close from the grid leaves the keyboard in the grid,
  * with the selection where it was. Focus that moves outside the popup and outside the grid
- * closes it too. A hidden slot closes its popup. `nested` leaves an Escape to a popup open
- * inside this one (a dropdown in the overflow panel).
+ * closes it too. A press outside the popup gives the keyboard that the popup held to the grid,
+ * when the press is in this editor. A hidden slot closes its popup. `nested` leaves an Escape
+ * to a popup open inside this one (a dropdown in the overflow panel).
  */
 export function useDropdownClose(
   open: Ref<boolean>,
@@ -34,6 +37,7 @@ export function useDropdownClose(
   hidden: () => boolean = () => false,
   nested = false
 ): void {
+  const editor = useXlsxEditor();
   watch(
     [open, hidden],
     ([isOpen, isHidden]) => {
@@ -61,7 +65,12 @@ export function useDropdownClose(
         },
       });
       const stopFocus = listenForPopupFocusLeave({ popup: root, contains, close });
-      const stopPress = listenForOutsidePress({ popup: root, contains, close });
+      const stopPress = listenForOutsidePress({
+        popup: root,
+        contains,
+        close,
+        focusGrid: () => focusOpenEdit(editor.value),
+      });
       onCleanup(() => {
         stopPress();
         stopEscape();

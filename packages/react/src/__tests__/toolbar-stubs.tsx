@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { expect } from 'bun:test';
-import { render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { buildXlsx, c, row } from '../../../../scripts/fixtures/builder.ts';
 import { XlsxEditor, type FontSource, type XlsxEditorInstance } from '../index.ts';
 import type { Translations } from '@xlsx-editor.dev/i18n';
@@ -105,4 +105,16 @@ export async function openNarrow(barWidth: number, locale?: Translations, file =
   const view = render(ui(locale));
   await waitFor(() => expect(view.getAllByRole('tab').length).toBe(1), { timeout: 5000 });
   return { view, viewer: viewer!, rerender: (l?: Translations) => view.rerender(ui(l)) };
+}
+
+/**
+ * Press `el` as a pointer does: the press comes before the click, and it moves the focus unless
+ * a control cancels it. A click alone misses the outside press rule of the panel.
+ */
+export function pointerPress(el: HTMLElement, at = { clientX: 0, clientY: 0 }) {
+  fireEvent.pointerDown(el, at);
+  if (fireEvent.mouseDown(el, at)) act(() => el.focus());
+  fireEvent.pointerUp(el, at);
+  fireEvent.mouseUp(el, at);
+  fireEvent.click(el, at);
 }

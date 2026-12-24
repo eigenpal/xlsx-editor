@@ -1,6 +1,6 @@
-// The submenus of the menu bar with real input and layout, in both demos (`examples/vite` and
-// `examples/vue`), each on a left-to-right and a right-to-left host page (`dir="rtl"` on the root
-// element), on pages of their own.
+// The submenus of the menu bar, and a press on the top bar around it, with real input and layout,
+// in both demos (`examples/vite` and `examples/vue`), each on a left-to-right and a right-to-left
+// host page (`dir="rtl"` on the root element), on pages of their own.
 //
 // - Mouse: hover opens Edit > Clear, the first press keeps it open, and the next press closes it.
 //   A pointer that moves 1 pixel at a time from the row to the panel and back keeps it open, also
@@ -19,6 +19,9 @@
 //   Clear contents then clears it, and Edit > Undo gives it back. A slow pointer crosses from the
 //   row to the submenu above or below it. An open submenu stays off its row through a resize and
 //   a scroll of its menu.
+// - Top bar: a press or a tap on its empty space leaves the keyboard in the open cell edit, the
+//   formula bar, and the grid, also in view only. The next key and Escape then act there. A press
+//   beside the workbook name still ends the edit of the name (`examples/vite/src/top-bar-press.ts`).
 //
 // The event rules in a simulated DOM are in `submenu.test.tsx` and `submenu.test.ts`.
 
@@ -183,6 +186,86 @@ async function verifyMouseAndKeys(page: Page, rtl: boolean): Promise<void> {
   );
   check(text === 'draftXY', `the cell edit holds "${text}", not "draftXY"`);
   await page.keyboard.press('Escape');
+}
+
+/** The middle of the widest empty space of the top bar, where no other element is. */
+async function emptyTopBar(page: Page): Promise<{ x: number; y: number }> {
+  const at = await page.locator('.demo-topbar').evaluate((bar) => {
+    const box = bar.getBoundingClientRect();
+    const y = Math.round(box.y + box.height / 2);
+    let best = { from: 0, width: 0 };
+    let from: number | null = null;
+    for (let x = Math.ceil(box.left); x <= box.right; x += 1) {
+      if (document.elementFromPoint(x, y) === bar) from ??= x;
+      else if (from !== null) {
+        if (x - from > best.width) best = { from, width: x - from };
+        from = null;
+      }
+    }
+    return { x: Math.round(best.from + best.width / 2), y, width: best.width };
+  });
+  check(at.width > 40, `the widest empty space of the top bar is ${at.width} pixels`);
+  return at;
+}
+
+/** A press on the empty space of the top bar leaves the keyboard where the user types. */
+async function verifyTopBarPress(page: Page, touch: boolean): Promise<void> {
+  const editor = page.locator('.xlsx-cell-editor');
+  const grid = page.locator('.xlsx-scroller').first();
+  const content = page.getByLabel('Cell content');
+  const name = page.getByLabel('Workbook name');
+  const viewOnly = page.getByRole('checkbox', { name: 'View only' });
+  const { x, y } = await emptyTopBar(page);
+  const press = async () => {
+    if (touch) await page.touchscreen.tap(x, y);
+    else await page.mouse.click(x, y);
+    // The mouse events that follow a tap have come after this time.
+    await page.waitForTimeout(touch ? 150 : 0);
+    await settle(page);
+  };
+  /** The grid has the keyboard after a press: ArrowDown goes to the next cell. */
+  const movesOn = async (when: string) => {
+    await selectCell(page);
+    await grid.focus();
+    await press();
+    await page.keyboard.press('ArrowDown');
+    const now = await nameBoxOf(page).inputValue();
+    check(now === NEXT_CELL, `${when}, after a top bar press, ArrowDown went to ${now}`);
+  };
+
+  await selectCell(page);
+  await grid.focus();
+  const was = await content.inputValue();
+  await page.keyboard.type('=SUM(L11');
+  await press();
+  check(await hasFocus(editor), 'a top bar press took the keyboard from the cell edit');
+  await page.keyboard.type(')');
+  const typed = await editor.inputValue();
+  check(typed === '=SUM(L11)', `after a top bar press, the cell edit holds "${typed}"`);
+  await press();
+  await page.keyboard.press('Escape');
+  check(!(await editor.isVisible()), 'after a top bar press, Escape left the cell edit open');
+  check((await content.inputValue()) === was, 'after a top bar press, Escape kept the typed text');
+  await movesOn('in the grid');
+
+  await selectCell(page);
+  await content.click();
+  await content.fill('=1+');
+  await press();
+  check(await hasFocus(content), 'a top bar press took the keyboard from the formula bar');
+  await page.keyboard.type('2');
+  const inBar = await content.inputValue();
+  check(inBar === '=1+2', `after a top bar press, the formula bar holds "${inBar}"`);
+  await page.keyboard.press('Escape');
+  check((await content.inputValue()) === was, 'Escape in the formula bar kept the typed text');
+
+  await viewOnly.check({ force: true });
+  await movesOn('in view only');
+  await viewOnly.uncheck({ force: true });
+
+  await name.click();
+  await press();
+  check(!(await hasFocus(name)), 'a top bar press left the keyboard in the workbook name');
 }
 
 /** A menu that scrolls on a short window: its submenu stands against the window. */
@@ -494,7 +577,7 @@ async function inBothDemos(
   }
 }
 
-/** The hover, key, and tap checks of the submenus. `url` is the first demo. */
+/** The top bar press, and the hover, key, and tap checks of the submenus. `url` is the first demo. */
 export async function verifySubmenus(
   browser: Browser,
   url: string,
@@ -504,6 +587,7 @@ export async function verifySubmenus(
   vuePort = 5298
 ): Promise<string> {
   await inBothDemos(browser, url, watch, adopt, sheet, vuePort, async (page, rtl, touch) => {
+    await verifyTopBarPress(page, touch);
     if (touch) return verifyTouch(page);
     await verifyMouseAndKeys(page, rtl);
     await verifyShortWindow(page);
@@ -511,7 +595,8 @@ export async function verifySubmenus(
   });
   return (
     'in both demos and both directions, a slow pointer crosses to a submenu, a press after hover ' +
-    'and a tap keep it open, and the keyboard stays in the menu when the pointer leaves'
+    'and a tap keep it open, the keyboard stays in the menu when the pointer leaves, and a press ' +
+    'on the empty top bar leaves the keyboard in the cell edit, the formula bar, and the grid'
   );
 }
 

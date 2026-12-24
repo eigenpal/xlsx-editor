@@ -44,6 +44,7 @@ import {
   contentFieldText,
   editMoveOf,
   formulaSlice,
+  holdEditField,
   insertFieldText,
   keepGridFocus,
   pressFieldBox,
@@ -214,6 +215,7 @@ function FormulaBarPart() {
           onBlur={(e) => endComposition(e.currentTarget.value)}
           onKeyDown={onKeyDown}
           onSelect={(e) => showCaretLine(e.currentTarget)}
+          onFocus={(e) => holdEditField(editor, e.currentTarget)}
         />
         {shortened ? (
           <span

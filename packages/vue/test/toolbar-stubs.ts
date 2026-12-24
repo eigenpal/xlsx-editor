@@ -2,6 +2,7 @@
 // layout, so a test gives the boxes that the toolbar reads. The Vue twin of the React adapter's
 // `toolbar-stubs.tsx`.
 
+import { fireEvent } from '@testing-library/react';
 import { h, nextTick, shallowReactive } from 'vue';
 import { buildXlsx, c, row } from '../../../scripts/fixtures/builder.ts';
 import { XlsxEditor, type XlsxEditorInstance } from '../src/index.ts';
@@ -94,4 +95,19 @@ export async function openNarrow(barWidth: number, locale?: Translations, file =
       await nextTick();
     },
   };
+}
+
+/**
+ * Press `el` as a pointer does: the press comes before the click, and it moves the focus unless
+ * a control cancels it. A click alone misses the outside press rule of the panel.
+ */
+export async function pointerPress(el: HTMLElement, at = { clientX: 0, clientY: 0 }) {
+  fireEvent.pointerDown(el, at);
+  await nextTick();
+  if (fireEvent.mouseDown(el, at)) el.focus();
+  await nextTick();
+  fireEvent.pointerUp(el, at);
+  fireEvent.mouseUp(el, at);
+  fireEvent.click(el, at);
+  await nextTick();
 }

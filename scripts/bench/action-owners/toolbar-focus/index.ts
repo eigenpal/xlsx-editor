@@ -1,10 +1,13 @@
 // Executed evidence for the keyboard return of the toolbar (`subjects.ts`): the presses of the
-// toolbar parts, the press, the key and the cleanup that close a popup, the cleanup of a dialog,
-// and the reads that open, close and apply the number format dialog. A group of its own: its check
-// IDs, workbook and records are its own, so no input of another owner changes.
+// toolbar parts and of the bars, the press and the hover on a menu of the menu bar, the press, the
+// key and the cleanup that close a popup, the cleanup of an open menu
+// of the menu bar, the cleanup of a dialog, and the reads that open, close and apply the number
+// format dialog. A group of its own: its check IDs, workbook and records are its own, so no input
+// of another owner changes.
 //
-// The core checks of the press listener run on every call, in this process, in a DOM window of
-// their own (`core-cases.ts`). The adapter checks run only with `browser`, in bounded child
+// The core checks run on every call, in this process, each in a DOM window of its own: the press
+// and the focus listener of a popup (`core-cases.ts`), and `setEditText` of a real editor
+// (`edit-text.ts`). The adapter checks run only with `browser`, in bounded child
 // processes with their own global DOM (`probe.ts`), one at a time. Without it, they give no
 // record. The rows bind and fail closed as the submenu rows do (`../submenu/index.ts`): a drifted
 // subject, a missing or another observation, and a fault that changes nothing are errors.

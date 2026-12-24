@@ -33,6 +33,7 @@ import {
   contentFieldText,
   editMoveOf,
   formulaSlice,
+  holdEditField,
   insertFieldText,
   keepGridFocus,
   pressFieldBox,
@@ -242,7 +243,10 @@ export const FormulaBar = defineComponent({
               onKeydown={onKeydown}
               onKeyup={showLine}
               onMouseup={showLine}
-              onFocus={showLine}
+              onFocus={(e: FocusEvent) => {
+                holdEditField(editor.value, e.currentTarget as HTMLTextAreaElement);
+                showLine(e);
+              }}
               onSelect={showLine}
             />
             {shortened ? (

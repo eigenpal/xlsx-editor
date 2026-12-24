@@ -42,7 +42,9 @@ import {
   arrangeMenuBar,
   enterMenuPanel,
   focusMenuPanelEdge,
-  guardToolbarMousedown,
+  focusOpenEdit,
+  followPressedTrigger,
+  guardBarMousedown,
   hostWindowOf,
   isApplePlatform,
   isElementNode,
@@ -304,7 +306,7 @@ function XlsxEditorMenuRoot({
       if (focus === 'trigger' && from?.isConnected) from.focus();
       else if ((focus === 'trigger' || (focus === 'origin' && openedInBar.current)) && was)
         triggerOf(was)?.focus();
-      else if (focus === 'grid') editor?.focus();
+      else if (focus === 'grid') focusOpenEdit(editor);
     },
     [openMenu, triggerOf, editor]
   );
@@ -314,13 +316,16 @@ function XlsxEditorMenuRoot({
       // The menu shows already, so no render follows: its row takes the focus now.
       if (id && edge && id === openNow.current)
         return focusMenuPanelEdge(menuPanelOf(triggerOf(id)), edge);
+      // A press or a hover on a trigger: the keyboard leaves the panel that goes.
+      const pressed = edge ? null : triggerOf(id ?? openNow.current ?? '');
+      if (pressed) followPressedTrigger(pressed, id ? undefined : () => focusOpenEdit(editor));
       if (id && openNow.current === null)
         openedInBar.current = !!el && el.contains(el.ownerDocument.activeElement);
       focusRequest.current = id && edge ? { id, edge } : null;
       setOpenMenu(id);
       if (id) setActiveMenu(id);
     },
-    [triggerOf]
+    [triggerOf, editor]
   );
 
   // The bar's order and direction, for the keys that a menu opened by a pointer press takes.
@@ -353,7 +358,7 @@ function XlsxEditorMenuRoot({
     };
     const stops = [
       listenForPointerPopupKeys({ popup: el, contains, enter }),
-      listenForOutsidePress({ popup: el, contains, close }),
+      listenForOutsidePress({ popup: el, contains, close, focusGrid: () => focusOpenEdit(editor) }),
       listenForPopupEscape({
         popup: el,
         contains,
@@ -367,7 +372,7 @@ function XlsxEditorMenuRoot({
       listenForPopupFocusLeave({ popup: el, contains, close }),
     ];
     return () => stops.forEach((stop) => stop());
-  }, [openMenu, triggerOf, open]);
+  }, [openMenu, triggerOf, open, editor]);
 
   // Control or Command and S runs File > Save, as the toolbar binds it: the shortcut text on
   // the row names a key that works. The first listener of the editor takes the key.
@@ -415,7 +420,7 @@ function XlsxEditorMenuRoot({
             ref={row}
             className={`xlsx-menubar${className ? ` ${className}` : ''}`}
             {...(measuring ? { 'data-overflow': '' } : {})}
-            onMouseDown={guardToolbarMousedown}
+            onMouseDown={(e) => guardBarMousedown(e, () => focusOpenEdit(editor))}
           >
             <div
               ref={barRef}

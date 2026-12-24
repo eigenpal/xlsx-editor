@@ -53,6 +53,7 @@ import {
 } from './window-keep.ts';
 import type { Merges } from './selection.ts';
 import { editorCommand } from './command-boundary.ts';
+import { releaseEditField } from './edit-field.ts';
 
 /** The view state of one sheet: zoom, scroll in points, and selection. */
 export interface SheetView {
@@ -322,6 +323,8 @@ export function bindSurface(cleanups: (() => void)[], els: SurfaceElements, s: S
   on(els.scroller, 'paste', clip.onPaste);
   on(els.scroller, 'focus', clip.onFocus);
   bindEntry(on, els, s);
+  // The grid or its cell editor has the keyboard now, not the formula bar (`edit-field.ts`).
+  on(els.scroller, 'focusin', () => releaseEditField(s.editor));
   on(els.scroller, 'pointerdown', clip.onPress);
   on(els.stage, 'pointermove', (e) => s.pointer.move(e));
   on(els.stage, 'pointercancel', (e) => s.pointer.cancel(e));

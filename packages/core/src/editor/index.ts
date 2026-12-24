@@ -223,6 +223,7 @@ export {
   listenForOutsidePress,
   listenForPopupEscape,
   listenForPopupFocusLeave,
+  releasePopupFocus,
   type OutsidePressOptions,
   type PopupEscapeOptions,
   type PopupFocusLeaveOptions,
@@ -284,11 +285,13 @@ export {
 } from './chrome-translate.ts';
 export {
   cycleRegion,
+  guardBarMousedown,
   guardToolbarMousedown,
   keepGridFocus,
   type ChromePress,
   type RegionKey,
 } from './chrome-focus.ts';
+export { focusOpenEdit, holdEditField } from './edit-field.ts';
 export {
   RENAME_COMMIT_EVENT,
   blockNextClick,

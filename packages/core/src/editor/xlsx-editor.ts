@@ -13,6 +13,7 @@ import { hostTimers, hostWindowOf, registerEditorHost, type HostTimers } from '.
 import { buildSurface, clearSurface, focusSurface } from './grid-surface.ts';
 import type { StageBox, SurfaceElements } from './grid-surface.ts';
 import { scrollViewToShow } from './view-map.ts';
+import { holdTypingField } from './edit-field.ts';
 import { bindSurface, layoutWindow, openingView, paintWindow } from './surface-render.ts';
 import type { SheetView } from './surface-render.ts';
 import { shownGeneralOf } from './decimal-selection.ts';
@@ -720,7 +721,9 @@ export class Editor implements XlsxEditorInstance {
   }
 
   setEditText(text: string, options?: EditTextOptions): EditResult {
-    return this.edits.typeInBar(text, options?.composing === true);
+    const result = this.edits.typeInBar(text, options?.composing === true);
+    if (result.ok) holdTypingField(this, text);
+    return result;
   }
 
   selectReference(reference: string): EditResult {

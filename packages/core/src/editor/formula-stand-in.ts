@@ -23,7 +23,7 @@
 import { formatCellRef } from '../store/index.ts';
 import type { CellEditing } from './cell-editing.ts';
 import { describeField, showCaretLine } from './formula-field.ts';
-import type { FormulaInk, StrongMarks } from './formula-ink.ts';
+import { FormulaInk, type StrongMarks } from './formula-ink.ts';
 
 /** The attribute of a formula bar field that shows the caret of the cell editor (`editor.css`). */
 const STANDS_IN = 'data-stands-in';
@@ -33,11 +33,46 @@ let wordsId = 0;
 /** The formula bar field that shows the edit of an unseen cell editor. */
 export class FormulaStandIn {
   #bar: HTMLTextAreaElement | null = null;
+  #marked: HTMLTextAreaElement | null = null;
+  #text = '';
+  #pick = false;
   #cell: HTMLTextAreaElement | null = null;
   #words: HTMLElement | null = null;
   /** The text and the selected range that the bar scrolled to last. */
   #scrolled = '';
   #covered = false;
+  #other: HTMLTextAreaElement | null = null;
+  readonly #ink: FormulaInk;
+  readonly #otherInk: FormulaInk;
+
+  constructor(draw: () => void) {
+    this.#ink = new FormulaInk(draw);
+    this.#otherInk = new FormulaInk(draw);
+  }
+
+  /** A pointer can emphasize a reference in either copy of the formula. */
+  get hovered(): number | null {
+    return this.#ink.hovered ?? this.#otherInk.hovered;
+  }
+
+  /** The keyboard takes the emphasis in both copies until the pointer moves. */
+  useCaret(): void {
+    this.#ink.useCaret();
+    this.#otherInk.useCaret();
+  }
+
+  /** The adapter can show the new text after it hears about the edit. */
+  pending(text: string): boolean {
+    return this.#other !== null && this.#other.value !== text;
+  }
+
+  clearMarks(): void {
+    this.#marked = null;
+    this.#text = '';
+    this.#pick = false;
+    this.#otherInk.clear();
+    this.#ink.clear();
+  }
 
   /** A resize can change the field that shows the edit without changing the draft. */
   roomChanged(edits: CellEditing): boolean {
@@ -59,9 +94,13 @@ export class FormulaStandIn {
     bars: Iterable<HTMLTextAreaElement>
   ): HTMLTextAreaElement | null {
     this.#covered = !!edits.field?.covered;
-    const away = typed !== null && typed === edits.input && (edits.visiting || this.#covered);
-    const bar = away ? ([...bars].find((b) => b.isConnected && !b.readOnly) ?? null) : null;
+    const input = edits.input;
+    const gridHidden = edits.visiting || this.#covered;
+    const fromCell = typed && typed === input;
+    const field = fromCell ? ([...bars].find((b) => b.isConnected && !b.readOnly) ?? null) : null;
+    const bar = gridHidden ? field : null;
     if (bar !== this.#bar || (bar && typed !== this.#cell)) this.clear();
+    this.#other = !typed || gridHidden ? null : fromCell ? field : input;
     if (!bar || !typed) return typed;
     [this.#bar, this.#cell] = [bar, typed];
     bar.toggleAttribute(STANDS_IN, true);
@@ -75,14 +114,31 @@ export class FormulaStandIn {
    * The bar scrolls to the caret once for each change of the text or the caret.
    */
   show(
-    ink: FormulaInk,
-    marked: HTMLTextAreaElement | null,
+    marked: HTMLTextAreaElement | null | undefined,
     references: Parameters<FormulaInk['show']>[1],
-    active: StrongMarks
+    active: StrongMarks,
+    pick = false
   ): void {
+    // F2 and a scroll can change the action of an arrow key without a text change.
+    // Reuse the field only while it still holds the formula that has these marks.
+    if (marked === undefined) {
+      if (pick === this.#pick || !this.#marked || this.#marked.value !== this.#text) return;
+      marked = this.#marked;
+    }
+    this.#marked = marked;
+    this.#text = marked?.value ?? '';
+    this.#pick = pick;
     const [bar, cell] = [this.#bar, this.#cell];
-    if (!bar || !cell) return marked ? ink.show(marked, references, active) : ink.clear();
-    ink.show(bar, marked ? references : [], active, cell);
+    // Both fields show the same A1 references in x:f (CT_CellFormula, ECMA-376
+    // Part 1, 18.3.1.40 and 18.17.2.3.1). Only the field in use shows a caret.
+    // Never put the references on top of older text or a composition in progress.
+    const other = this.#other;
+    if (marked && other && other.value === marked.value)
+      this.#otherInk.show(other, references, active);
+    else this.#otherInk.clear();
+    if (!bar || !cell)
+      return marked ? this.#ink.show(marked, references, active, marked, pick) : this.#ink.clear();
+    this.#ink.show(bar, marked ? references : [], active, cell, !!marked && pick);
     if (bar.value !== cell.value) return;
     const at = `${cell.selectionStart},${cell.selectionEnd},${cell.value}`;
     if (at === this.#scrolled) return;
@@ -92,6 +148,8 @@ export class FormulaStandIn {
 
   /** The cell editor shows its own text again, or the edit closed. */
   clear(): void {
+    this.#other = null;
+    this.clearMarks();
     this.#bar?.removeAttribute(STANDS_IN);
     if (this.#cell && this.#words) describeField(this.#cell, this.#words.id, false);
     this.#words?.remove();

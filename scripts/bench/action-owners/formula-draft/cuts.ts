@@ -130,8 +130,8 @@ const SOURCES: Readonly<Record<string, readonly Patch[]>> = {
       `if (!cut('stepHistory') && history && this.#stepHistory(field, history))`,
     ],
     [
-      'if (picks && this.#arrows.act(field, picks)) return take(e);',
-      `if (!cut('pickArrow') && picks && this.#arrows.act(field, picks)) return take(e);`,
+      'if (picks && this.#arrows.act(field, picks, e.repeat)) return take(e);',
+      `if (!cut('pickArrow') && picks && this.#arrows.act(field, picks, e.repeat)) return take(e);`,
     ],
     [
       'if (!MODIFIERS.has(e.key)) this.#showPicked(field);',

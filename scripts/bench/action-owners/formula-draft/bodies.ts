@@ -280,7 +280,9 @@ async function dismiss(r: Rig, field: HTMLTextAreaElement) {
 }
 
 function scrollMarks(r: Rig) {
-  const at = () => r.all('.xlsx-formula-ink-text')[0]?.style.transform ?? null;
+  const at = () =>
+    r.bar().nextElementSibling?.querySelector<HTMLElement>('.xlsx-formula-ink-text')?.style
+      .transform ?? null;
   const moved = [at()];
   r.bar().scrollLeft = 30;
   (r.check.arg === 'resize' ? window : r.bar()).dispatchEvent(new Event(r.check.arg));
@@ -722,6 +724,17 @@ export const BODIES: Readonly<Record<string, Body>> = {
     const cost = r.meter();
     const held = { ctrlKey: r.fault !== 'swap' };
     return { sent: await r.keys(['z', held], ['y', held]), picked, writes: cost().writes };
+  },
+  async 'draft.reference'(r) {
+    const at = r.fault === 'swap' ? 3 : 6;
+    await r.stored('D1', at, at);
+    const cost = r.meter();
+    // F2 selects text. Only the arrow opens an edit, so the first two drafts are null.
+    const sent = await r.keys(['F2'], ['F2', { repeat: true }]);
+    const field = r.bar();
+    const selected = field.value.slice(field.selectionStart, field.selectionEnd);
+    const last = await r.keys(['ArrowRight']);
+    return { ...r.seen(), sent: [...sent, ...last], selected, writes: cost().writes };
   },
   async 'draft.pick'(r) {
     await r.typedInCell('D2', r.fault === 'swap' ? '=B1' : r.check.arg);

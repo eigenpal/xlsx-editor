@@ -128,7 +128,7 @@ describe('the limits', () => {
 
 /** The marks that the page shows in the text of the field, as `marked` writes them. */
 function shown(m: Mounted & { field: HTMLTextAreaElement }): string {
-  const copy = m.doc.querySelector('.xlsx-formula-ink-text');
+  const copy = m.field.nextElementSibling?.querySelector('.xlsx-formula-ink-text');
   if (!copy) return '';
   const text = [...copy.childNodes].map((node) => {
     const name = (node as Partial<Element>).className ?? '';

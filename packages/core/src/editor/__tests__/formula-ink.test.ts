@@ -74,6 +74,28 @@ function page(text = TEXT) {
   return { win, doc, bar, input, note, ink, $, marks, run, send, seen, observers };
 }
 
+test('the bracket stays on the text side at a line end', () => {
+  const { ink, input, $, run } = page();
+  input.value = '=SUM(\nA1,';
+  input.focus();
+  for (const i of [5, 6, input.value.length]) {
+    input.setSelectionRange(i, i);
+    ink.show(input, [], null, input, true);
+    expect($('-point')?.classList.contains('xlsx-formula-ink-point--end')).toBe(i !== 6);
+  }
+  const layer = $('-point')!.parentElement!;
+  sizes(input, { clientWidth: 50, scrollWidth: 90 });
+  run('resize');
+  expect(layer.hasAttribute('data-overflow')).toBe(true);
+  sizes(input, { clientWidth: 100, scrollWidth: 100 });
+  run('resize');
+  expect(layer.hasAttribute('data-overflow')).toBe(false);
+  input.setSelectionRange(6, 8);
+  ink.show(input, [], null, input, true);
+  expect($('-point')).toBeNull();
+  expect(input.value).toBe('=SUM(\nA1,');
+});
+
 describe('the copy of the text', () => {
   test('marks each reference in its color, and holds the whole text', () => {
     const { ink, input, marks, $, seen } = page();

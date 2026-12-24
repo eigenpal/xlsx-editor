@@ -3865,6 +3865,7 @@
    (`formula-stand-in.ts`). The browser draws them only in the field with the keyboard. A second
    transparent copy of the text lies over the first one with the same text style, so the browser
    puts them in their place. The caret takes no width from the line. */
+.xlsx-formula-ink-key,
 .xlsx-formula-ink-over {
   all: unset;
   position: absolute;
@@ -3873,6 +3874,30 @@
   box-sizing: border-box;
   padding: inherit;
   unicode-bidi: inherit;
+}
+.xlsx-formula-ink-point {
+  position: relative;
+}
+/* A bracket at the insertion point leaves the text, its line breaks and the caret in place. */
+.xlsx-formula-ink-point::after {
+  --xlsx-formula-ink: var(--doc-text-muted);
+  content: '';
+  position: absolute;
+  inset-inline-start: 1px;
+  top: 0;
+  bottom: 0;
+  width: min(2px, 0.2em);
+  border-block: 1px solid var(--xlsx-formula-ink);
+  border-inline-start: 1px solid var(--xlsx-formula-ink);
+}
+/* A single line can scroll until the caret reaches the edge. Turn the tips inward there. */
+.xlsx-formula-ink-key[data-overflow] > .xlsx-formula-ink-point--end::after,
+.xlsx-formula-ink-over[data-overflow] > .xlsx-formula-ink-point--end::after {
+  inset-inline: auto 0;
+  top: -0.045em;
+  bottom: -0.045em;
+  border-inline-start: 0;
+  border-inline-end: 1px solid var(--xlsx-formula-ink);
 }
 .xlsx-formula-ink-caret {
   all: unset;
@@ -3895,6 +3920,9 @@
   }
 }
 @media (forced-colors: active) {
+  .xlsx-formula-ink-point::after {
+    --xlsx-formula-ink: CanvasText;
+  }
   .xlsx-formula-ink-caret {
     border-color: CanvasText;
   }

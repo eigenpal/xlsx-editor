@@ -87,6 +87,8 @@ The description of the highlighted function follows its name, and the hint annou
 
 ## Pick cells for a formula with the arrow keys
 
+A bracket beside the caret shows when the arrow keys pick cells. Press F2 to move in the text instead. While a list is open, the arrow keys move through the list and the bracket stays hidden.
+
 When a formula needs a reference, use Alt+Page Down or Alt+Page Up to change worksheets.
 The keys skip hidden sheets. Use the arrow keys to pick a cell. Hold Shift to extend the range.
 Press Enter to apply the formula in the original cell. A complete formula stays open when you change no reference.
@@ -103,7 +105,9 @@ Press F2 to move the caret with the arrow keys, and press F2 again to pick cells
 
 While you edit a formula, the end of the formula bar shows what the arrow keys do at the caret, and what they do after F2. For example, it shows "Arrow keys pick cells. F2: move in text". In a cell, "Arrow keys finish the edit" means that an arrow key applies the formula and moves to the next cell. An editor less than 1100 pixels wide shows a shorter text in two lines. Below 640 pixels, it shows none, except the answer to the keys for matching references. Each F2 has a polite announcement of the new use. A change that comes from typing has none.
 
-The formula bar shows the same text when you select a reference in a stored formula, before you change it. The selection and F2 start no edit.
+The formula bar also shows this hint when the caret touches a marked reference in a stored formula. Press F2 to select the reference. Pick a replacement with an arrow key, a click or a drag. For example, in `=B3+C3`, place the caret inside `B3`, press F2 and click H3. The draft becomes `=H3+C3`. Escape restores the original formula. Without F2 or a text selection, clicking a cell still moves to that cell.
+
+While you edit a formula, the cell and the formula bar underline each reference in the same color. Move the pointer over either copy to emphasize the cells on the grid. The keyboard stays in the field where you type.
 
 When you select the cell of a stored formula, the formula bar and the grid show its references in matching colors. Assistive technology does not get these colors: read the references in the text of the formula bar. To emphasize the outline of one reference without a pointer, put the caret on it in the formula bar.
 

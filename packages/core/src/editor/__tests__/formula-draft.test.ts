@@ -454,9 +454,10 @@ describe('the outlines', () => {
       const w = win(field);
       const strong = () =>
         [...m.host.querySelectorAll('.xlsx-formula-outline--active')].map((el) => el.className);
-      const spans = [...m.doc.querySelectorAll<HTMLElement>('.xlsx-formula-ink-mark')];
+      const layer = field.nextElementSibling!;
+      const spans = [...layer.querySelectorAll<HTMLElement>('.xlsx-formula-ink-mark')];
       const box = (left: number) => new w.DOMRect(left, 0, 40, 20);
-      m.doc.querySelector('.xlsx-formula-ink-view')!.getBoundingClientRect = () =>
+      layer.querySelector('.xlsx-formula-ink-view')!.getBoundingClientRect = () =>
         new w.DOMRect(0, 0, 400, 20);
       spans.forEach((el, i) => {
         el.getClientRects = () => [box(i * 100)] as unknown as DOMRectList;
@@ -521,9 +522,9 @@ describe('the marks in the text', () => {
   const marks = (m: Mounted) =>
     [...m.doc.querySelectorAll('.xlsx-formula-ink-mark')].map((el) => el.textContent);
 
-  test('stand in the field with the keyboard, in the colors of the grid', async () => {
+  test('match the colors of the grid in both fields', async () => {
     const m = await open('cell', '=B1+C1');
-    expect(marks(m)).toEqual(['B1', 'C1']);
+    expect(marks(m)).toEqual(['B1', 'C1', 'B1', 'C1']);
     const color = (el: Element | null) => /xlsx-formula-color-\d/.exec(el?.className ?? '')?.[0];
     expect(color(m.doc.querySelector('.xlsx-formula-ink-mark--active'))).toBe(
       color(m.doc.querySelector('.xlsx-formula-outline--active'))
@@ -536,7 +537,7 @@ describe('the marks in the text', () => {
     m.bar.focus();
     expect(
       [m.input, m.bar].map((f) => !!f.parentNode!.querySelector(':scope > .xlsx-formula-ink'))
-    ).toEqual([false, true]);
+    ).toEqual([true, true]);
     m.bar.blur();
     expect(marks(m)).toEqual([]);
     expect(outlines(m)).toBe(2);
@@ -550,7 +551,7 @@ describe('the marks in the text', () => {
     bindFormulaField(m.editor, m.bar, null);
     expect(marks(m)).toEqual([]);
     bindFormulaField(m.editor, null, m.bar);
-    expect(marks(m)).toEqual(['B1', 'C1']);
+    expect(marks(m)).toEqual(['B1', 'C1', 'B1', 'C1']);
     m.editor.destroy();
     expect(marks(m)).toEqual([]);
   });

@@ -177,7 +177,7 @@ export const DRAFT_SUBJECTS: readonly DraftSubject[] = [
   keyGuard(
     'draft-guards',
     `${DRAFT}.#key:unresolved-key-binding:3`,
-    '56002fc11ae8070aca1b491311a213f26423fc450703a07ab6849f6fa69b7bf0'
+    '0952784a8be2fe7c2b13d866a426700547a3d4931cba967a88ae0780fcbf7a8b'
   ),
   // A repeated reference and a released range each have their own way to restore a draft.
   keyGuard(

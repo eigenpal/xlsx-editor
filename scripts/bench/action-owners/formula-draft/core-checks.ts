@@ -181,7 +181,8 @@ function scrolled(r: Rig): number | null {
   r.bar.scrollLeft = 30;
   r.send(r.bar, 'scroll');
   const moved = /translate\((-?\d+)px/.exec(
-    r.find('.xlsx-formula-ink-text')?.style.transform ?? ''
+    r.bar.nextElementSibling?.querySelector<HTMLElement>('.xlsx-formula-ink-text')?.style
+      .transform ?? ''
   );
   return moved ? Number(moved[1]) : null;
 }

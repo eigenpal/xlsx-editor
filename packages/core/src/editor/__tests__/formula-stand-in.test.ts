@@ -165,9 +165,64 @@ describe('the function list of a grid edit that shows another sheet', () => {
 });
 
 describe('the caret and the colors in the formula bar', () => {
+  for (const where of ['cell', 'bar'] as const) {
+    test('both fields mark the references typed in the ' + where, async () => {
+      const m = await open(where, '=B1+B2*B1', { sheets });
+      const entries = (field: HTMLTextAreaElement) =>
+        [...(field.nextElementSibling?.querySelectorAll('.xlsx-formula-ink-mark') ?? [])].map(
+          (el) => [el.textContent, el.className]
+        );
+      expect(marks(m)).toEqual(['B1', 'B2', 'B1']);
+      expect(entries(m.input)).toEqual(entries(m.bar));
+      expect(shownCaret(m)).toBeNull();
+      expect(m.doc.activeElement).toBe(where === 'cell' ? m.input : m.bar);
+      expect(revision(m)).toBe(0);
+      m.editor.cancelEdit();
+      flushEditor(m.editor);
+      expect(m.doc.querySelector('.xlsx-formula-ink')).toBeNull();
+      expect(revision(m)).toBe(0);
+    });
+  }
+
+  test('each copy follows only its own scroll', async () => {
+    const m = await open('cell', '=B1+B2', { sheets });
+    const positions = () =>
+      [m.input, m.bar].map(
+        (el) =>
+          el.nextElementSibling?.querySelector<HTMLElement>('.xlsx-formula-ink-text')?.style
+            .transform
+      );
+    const scroll = (el: HTMLTextAreaElement, left: number) => {
+      el.scrollLeft = left;
+      el.dispatchEvent(new (win(el).Event)('scroll'));
+    };
+    scroll(m.input, 8);
+    expect(positions()).toEqual(['translate(-8px, 0px)', 'translate(0px, 0px)']);
+    scroll(m.bar, 13);
+    expect(positions()).toEqual(['translate(-8px, 0px)', 'translate(-13px, 0px)']);
+    m.editor.cancelEdit();
+    flushEditor(m.editor);
+    scroll(m.input, 12);
+    scroll(m.bar, 7);
+    expect(positions()).toEqual([undefined, undefined]);
+  });
+
+  test('an unmounted bar loses only its own marks', async () => {
+    const m = await open('cell', '=B1+B2', { sheets });
+    expect(marks(m)).toEqual(['B1', 'B2']);
+    bindFormulaField(m.editor, m.bar, null);
+    flushEditor(m.editor);
+    expect(layer(m)).toBeNull();
+    expect(m.host.querySelectorAll('.xlsx-formula-ink-mark')).toHaveLength(2);
+    bindFormulaField(m.editor, null, m.bar);
+    flushEditor(m.editor);
+    expect(marks(m)).toEqual(['B1', 'B2']);
+    expect(m.doc.activeElement).toBe(m.input);
+  });
+
   test('follow the typing, the picks, and the caret of the cell editor', async () => {
     const m = await open('cell', '=SUM(C2,', { sheets });
-    expect([standsIn(m), layer(m)]).toEqual([false, null]);
+    expect([standsIn(m), marks(m), shownCaret(m)]).toEqual([false, ['C2'], null]);
     pressTab(m, 1);
     expect([standsIn(m), shownCaret(m)]).toEqual([true, '=SUM(C2,|']);
     press(m, 'B1');

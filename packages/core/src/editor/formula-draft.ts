@@ -32,7 +32,6 @@ import { beginEdge, beginPick, nextPick, pickAt } from './formula-drag-pick.ts';
 import { nudged } from './formula-edge.ts';
 import { followFormulaField, focused, putDraft, showSelectionEnd, take } from './formula-field.ts';
 import { FormulaHover } from './formula-hover.ts';
-import { FormulaInk } from './formula-ink.ts';
 import { FormulaInspection } from './formula-inspection.ts';
 import { FormulaMenu } from './formula-menu.ts';
 import { FormulaOutlines } from './formula-outlines.ts';
@@ -64,9 +63,8 @@ export class FormulaDraft {
   readonly #edits: CellEditing;
   readonly #outlines = new FormulaOutlines();
   readonly #menu = new FormulaMenu(() => this.#draw(), this.#outlines);
-  readonly #standIn = new FormulaStandIn();
+  readonly #standIn = new FormulaStandIn(() => this.#draw());
   readonly #inspection: FormulaInspection;
-  readonly #ink = new FormulaInk(() => this.#draw());
   /** The mounted formula bar fields, each with the removal of its listeners. */
   readonly #bars = new Map<HTMLTextAreaElement, () => void>();
   #surface: {
@@ -145,13 +143,14 @@ export class FormulaDraft {
       avoid: (draft) => (this.#liveIn(draft) ? () => this.#outlines.active : undefined),
     });
     this.#arrows = new FormulaArrows(edits, this.#history, {
-      open: (field) => {
-        const draft = field === this.#field() ? this.#draftIn(field) : null;
+      open: (field, atCaret) => {
+        const draft = field === this.#field() ? this.#draftIn(field, atCaret) : null;
         if (!draft || this.#choices.rows.length > 0) return null;
         const [held, stops] = [this.#refusal.held()?.code ?? null, this.#refusal.stops(draft.text)];
         const stored = this.#surface?.snapshot().activeCell?.content ?? '';
         return { draft, live: this.#liveIn(draft), held, stops, stored };
       },
+      reference: (at) => this.#references.list.find((r) => r.start <= at && at <= r.end),
       shownInBar: (field) => this.#standIn.shows(field),
       // A drag that still runs is the step before the key.
       end: () => this.#end(),
@@ -373,14 +372,14 @@ export class FormulaDraft {
    * The formula in `field`, or null: no formula, text that is not the open edit, or text of an
    * input method. A formula bar field with no open edit shows the stored formula. Selected text
    * is a draft there, and so is the caret after a pick that changed no text. The caret alone is one
-   * only for a press (`pressed`), which `pressBase` limits.
+   * only for a press (`pressBase`) or F2 and its cue.
    */
-  #draftIn(field: HTMLTextAreaElement | null, pressed = false): Draft | null {
+  #draftIn(field: HTMLTextAreaElement | null, atCaret = false): Draft | null {
     if (!field || this.#edits.composing || !isFormula(field.value)) return null;
     const { value: text, selectionStart: start, selectionEnd: end } = field;
     const open = this.#edits.draft;
     const draft = this.#marked({ text, start, end });
-    const at = pressed || this.#liveIn(draft) !== null;
+    const at = atCaret || this.#liveIn(draft) !== null;
     const shown = at && this.#bars.has(field) && this.#surface?.snapshot().activeCell?.content;
     return (open ?? (start < end ? text : shown)) === text ? draft : null;
   }
@@ -484,10 +483,7 @@ export class FormulaDraft {
     return true;
   }
 
-  /**
-   * The browser counted the clicks of a press that the draft took. A repeated press on a grid that
-   * moved takes the cell of the first one (`pick-press.ts`).
-   */
+  /** After a grid move, a repeated press keeps the first target (`pick-press.ts`). */
   #counted(press: PointerEvent, count: number): void {
     const { picks } = this.#surface!.pointer;
     const field = this.#field();
@@ -606,10 +602,7 @@ export class FormulaDraft {
     this.#edits.host.schedule();
   }
 
-  /**
-   * One step of a drag with no pointer event. After a scroll of the user it takes the cell under the
-   * pointer, and does not scroll. With no cell to go to, it asks for no paint.
-   */
+  /** After a manual scroll, pick under the pointer without scrolling or repainting at rest. */
   #repeat(): void {
     this.#steps.stop();
     this.sync();
@@ -710,7 +703,7 @@ export class FormulaDraft {
     if (history && this.#stepHistory(field, history)) return e.preventDefault();
     if (this.#formulaKey(field, e)) return;
     const picks = pickKeyOf(e);
-    if (picks && this.#arrows.act(field, picks)) return take(e);
+    if (picks && this.#arrows.act(field, picks, e.repeat)) return take(e);
     // A modifier key alone waits for a press on the cells that show.
     if (!MODIFIERS.has(e.key)) this.#showPicked(field);
     if (e.key === 'Escape' && e.repeat && this.#escaped) return take(e);
@@ -841,7 +834,7 @@ export class FormulaDraft {
 
   /** Reveal the cell after scrolling to a pick, so Enter commits instead of extending the edit. */
   #showPicked(field: HTMLTextAreaElement): void {
-    this.#ink.useCaret();
+    this.#standIn.useCaret();
     const unseen = field === this.#edits.input && field.hasAttribute('data-offscreen');
     const draft = unseen && !this.#edits.visiting ? this.#draftIn(field) : null;
     const cell = this.#edits.target?.selection.active;
@@ -925,13 +918,14 @@ export class FormulaDraft {
     const at = this.#standIn.follow(shown, this.#edits, this.#bars.keys());
     const formula = sheet !== undefined && isFormula(text);
     // A framework can render the text of a new active cell, or of the cell editor, after this call.
-    if ((at !== shown || (formula && open === null)) && at?.value !== text && !this.#late) {
+    const waiting = (at !== shown || (formula && open === null)) && at?.value !== text;
+    if (!this.#late && (waiting || (formula && this.#standIn.pending(text)))) {
       this.#late = true;
       this.#edits.host.schedule();
     }
     if (!formula) {
       this.#clear();
-      return this.#standIn.show(this.#ink, null, [], null);
+      return this.#standIn.show(null, [], null);
     }
     const home = this.#edits.home?.name;
     this.#references.read(text, sheet, home);
@@ -944,17 +938,23 @@ export class FormulaDraft {
     this.#references.mark(here, now ? (this.#liveIn(now) ?? now).also : []);
     this.#hover.read();
     this.#draw();
-    // The marks of an unchanged text stay as they are, so a caret move repaints none of them.
-    this.#standIn.show(this.#ink, marked, this.#references.list, this.#references.strong);
     // Selecting an argument in a stored formula can show its meaning before the first change.
     // An unselected field still leaves the keyboard with the user and opens no list.
     this.#choices.show(field, now, at);
-    this.#showKeys();
+    this.#showKeys(undefined, marked);
     if (left && open !== null) this.#cue.repeats(text, null);
   }
 
   /** Show what the arrow keys do at the caret, beside each formula bar field. */
-  #showKeys(uses = this.#arrows.uses(this.#field())): void {
+  #showKeys(uses = this.#arrows.uses(this.#field()), marked?: HTMLTextAreaElement | null): void {
+    // The open list takes the arrow keys before a range (x:f, CT_CellFormula, ECMA-376
+    // Part 1, 18.3.1.40 and 18.17.2.3.1). See formula-cue.test.ts for the key actions.
+    this.#standIn.show(
+      marked,
+      this.#references.list,
+      this.#references.strong,
+      uses?.now === 'pick'
+    );
     const { input, draft } = this.#edits;
     // With no open edit, the field with the keyboard shows the stored formula.
     const stored = draft === null && this.#references.open ? this.#field() : null;
@@ -963,7 +963,7 @@ export class FormulaDraft {
 
   /** The index of the reference with the strong outline, or null. */
   get #strong(): number | null {
-    return this.#drag?.edge?.index ?? this.#ink.hovered ?? this.#references.atCaret;
+    return this.#drag?.edge?.index ?? this.#standIn.hovered ?? this.#references.atCaret;
   }
 
   /** Outline the references while the edit is open, on the grid that the user sees. */
@@ -984,7 +984,7 @@ export class FormulaDraft {
   #clear(): void {
     this.#surface?.pointer.picks.reset();
     // The marks first: the end of their hover draws the outlines once more.
-    this.#ink.clear();
+    this.#standIn.clearMarks();
     this.#outlines.clear();
     this.#choices.reset();
     this.#references.clear();

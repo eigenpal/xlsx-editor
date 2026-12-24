@@ -45,6 +45,7 @@ const NEXT: Readonly<Record<Use, string>> = {
   commit: 'F2: arrows finish',
 };
 
+const brackets = (m: Open) => m.doc.querySelectorAll('.xlsx-formula-ink-point');
 const cueOf = (m: Open) => m.doc.querySelector('.xlsx-cell-content-keys') as HTMLElement;
 const full = (m: Open) => cueOf(m).querySelector('.xlsx-cell-content-keys-full')?.textContent ?? '';
 const said = (m: Open) =>
@@ -221,6 +222,8 @@ for (const where of WHERE)
         test(`${name}: names what ${k} does`, async () => {
           const m = await start(where);
           const now = uses(m)!.now;
+          const caret = m.field.selectionStart === m.field.selectionEnd;
+          expect(brackets(m).length).toBe(now === 'pick' && caret ? 1 : 0);
           expect(pressed(m, k)).toBe(now);
         });
 
@@ -232,6 +235,8 @@ for (const where of WHERE)
           // At once, and still after the key goes up.
           expect(uses(m)!.now).toBe(next);
           expect(said(m)).toBe(NOW[next]);
+          const caret = m.field.selectionStart === m.field.selectionEnd;
+          expect(brackets(m).length).toBe(next === 'pick' && caret ? 1 : 0);
           m.field.dispatchEvent(new (win(m.field).KeyboardEvent)('keyup', { key: 'F2' }));
           expect(uses(m)!.now).toBe(next);
         }
@@ -258,6 +263,23 @@ for (const where of WHERE)
       expect(said(m)).toBe('');
     });
 
+    test('only the caret that can pick a cell has a bracket', async () => {
+      const m = await started(where, '=SUM(');
+      expect(brackets(m).length).toBe(1);
+      const point = brackets(m)[0]!;
+      expect(point.closest('[aria-hidden="true"]')).not.toBeNull();
+      expect(point.previousSibling?.textContent).toBe('=SUM(');
+      key(m.field, 'F2');
+      expect(brackets(m).length).toBe(0);
+      key(m.field, 'F2');
+      expect(brackets(m).length).toBe(1);
+      type(m.field, 'SU');
+      expect(options(m).length).toBeGreaterThan(0);
+      expect(brackets(m).length).toBe(0);
+      m.editor.cancelEdit();
+      expect(brackets(m).length).toBe(0);
+    });
+
     test('an open list has no cue, and keeps its room', async () => {
       const m = await started(where, '=SU');
       expect(options(m).length).toBeGreaterThan(0);
@@ -280,6 +302,7 @@ for (const where of WHERE)
       const other = m.doc.createElement('input');
       m.doc.body.append(other);
       other.focus();
+      expect(brackets(m).length).toBe(0);
       expect(full(m)).toBe('');
       m.field.focus();
       expect(uses(m)!.now).toBe('pick');
@@ -299,6 +322,7 @@ for (const where of WHERE)
       const m = await started(where, '=SUM(');
       m.field.setAttribute('data-offscreen', '');
       moved(m);
+      expect(brackets(m).length).toBe(0);
       expect(full(m)).toBe('');
       m.field.removeAttribute('data-offscreen');
       key(m.field, 'ArrowLeft');
@@ -312,6 +336,7 @@ for (const where of WHERE)
       if (where === 'cell') m.input.dispatchEvent(new (win(m.input).Event)('compositionstart'));
       else m.editor.setEditText(m.bar.value, { composing: true });
       moved(m);
+      expect(brackets(m).length).toBe(0);
       expect(full(m)).toBe('');
     });
   });
@@ -324,6 +349,8 @@ describe('the cue of a stored formula that the bar shows, with no open edit', ()
     m.editor.selectReference('D2');
     flushEditor(m.editor);
     m.bar.focus();
+    // Start at the equals sign. The default caret at the end can touch the last reference.
+    m.bar.setSelectionRange(0, 0);
     withCue(m);
     select(m, text);
     return m;
@@ -386,6 +413,76 @@ describe('the cue of a stored formula that the bar shows, with no open edit', ()
     expect(state(m)).toEqual(before);
   });
 
+  for (const place of [1, 2, 3])
+    test(`F2 selects the stored reference under the caret at ${place} for one pick`, async () => {
+      const m = await shown('*');
+      caretTo(m, place);
+      const before = state(m);
+      expect(uses(m)).toEqual({ now: 'caret', next: 'pick' });
+      expect(pressed(m, 'ArrowRight')).toBe('caret');
+      expect(key(m.bar, 'F2').defaultPrevented).toBe(true);
+      expect(state(m)).toEqual({ ...before, text: ['=B2*C2', 1, 3] });
+      expect(uses(m)).toEqual({ now: 'pick', next: 'caret' });
+      key(m.bar, 'F2', { repeat: true });
+      expect(pressed(m, 'ArrowDown')).toBe('pick');
+      expect(m.bar.value).toBe('=B3*C2');
+      m.editor.cancelEdit();
+      expect(state(m).revision).toBe(before.revision);
+    });
+
+  test('F2 lets a click replace a range without changing the rest of the stored formula', async () => {
+    const m = await shown('SUM', {
+      ...STORED,
+      rows: STORED.rows.replace('B2*C2', 'SUM($B$2:B5)+C2'),
+    });
+    caretTo(m, 3);
+    expect(key(m.bar, 'F2').defaultPrevented).toBe(false);
+    expect(uses(m)).toBeNull();
+    caretTo(m, 8);
+    const before = state(m);
+    expect(key(m.bar, 'F2').defaultPrevented).toBe(true);
+    expect(state(m).text).toEqual(['=SUM($B$2:B5)+C2', 5, 12]);
+    click(m, 'C5');
+    expect(m.bar.value).toBe('=SUM($C$5)+C2');
+    expect(active(m)).toEqual(before.active);
+    expect(m.editor.snapshot().editing).toBe(true);
+    m.editor.cancelEdit();
+    expect(state(m).revision).toBe(before.revision);
+  });
+
+  test('F2 at a caret in a protected formula opens no edit and selects no text', async () => {
+    const m = await shown('*', { ...STORED, beforeMerges: '<sheetProtection sheet="1"/>' });
+    caretTo(m, 2);
+    const before = state(m);
+    expect(uses(m)).toBeNull();
+    expect(key(m.bar, 'F2').defaultPrevented).toBe(false);
+    expect(state(m)).toEqual(before);
+  });
+
+  test('moving the caret after F2 leaves the arrow keys with the text until a new F2', async () => {
+    const m = await shown('*');
+    caretTo(m, m.bar.value.length);
+    expect(uses(m)).toEqual({ now: 'caret', next: 'pick' });
+    key(m.bar, 'F2');
+    expect(state(m).text).toEqual(['=B2*C2', 4, 6]);
+    caretTo(m, 5);
+    expect(pressed(m, 'ArrowLeft')).toBe('caret');
+    key(m.bar, 'F2');
+    expect(pressed(m, 'ArrowDown')).toBe('pick');
+    expect(m.bar.value).toBe('=B2*C3');
+  });
+
+  test('a caret in a read-only bar takes no reference', async () => {
+    const m = await shown('*');
+    m.editor.setMode('view');
+    m.bar.readOnly = true;
+    caretTo(m, 2);
+    const before = state(m);
+    expect(uses(m)).toBeNull();
+    expect(key(m.bar, 'F2').defaultPrevented).toBe(false);
+    expect(state(m)).toEqual(before);
+  });
+
   test('other text has no cue, and F2 does nothing there', async () => {
     for (const text of ['*', '2*C', '=B2*C2']) {
       const m = await shown(text);
@@ -399,6 +496,8 @@ describe('the cue of a stored formula that the bar shows, with no open edit', ()
     const m = await shown('C2');
     key(m.bar, 'F2');
     caretTo(m, 2);
+    expect([uses(m), said(m)]).toEqual([{ now: 'caret', next: 'pick' }, '']);
+    caretTo(m, 0);
     expect([full(m), said(m), cueOf(m).hasAttribute('data-open')]).toEqual(['', '', true]);
     expect(pressed(m, 'ArrowUp')).toBe('caret');
     select(m, 'B2');

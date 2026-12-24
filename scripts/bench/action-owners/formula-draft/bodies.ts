@@ -518,7 +518,13 @@ export const BODIES: Readonly<Record<string, Body>> = {
     const chosen: (string | null)[] = [];
     const hovered: number[] = [];
     const marked: (string | null)[] = [];
+    const examples: (string | null)[] = [];
     const note = () => {
+      const help = r
+        .rows()[0]
+        ?.closest('.xlsx-formula-menu')
+        ?.querySelector('.xlsx-formula-help-detail[data-active] code');
+      examples.push(help?.textContent?.match(/^=([A-Z]+)/)?.[1] ?? null);
       chosen.push(r.list().chosen);
       const at = r.rows().findIndex((item) => item.hasAttribute('data-hover'));
       hovered.push(at);
@@ -536,7 +542,7 @@ export const BODIES: Readonly<Record<string, Body>> = {
     note();
     move(row, 5);
     move(first, 6);
-    return { ...r.seen(), chosen, hovered, marked, open: panels(r), cost: cost() };
+    return { ...r.seen(), chosen, hovered, marked, examples, open: panels(r), cost: cost() };
   },
   async 'row.leave'(r) {
     const row = await openRow(r, 2);

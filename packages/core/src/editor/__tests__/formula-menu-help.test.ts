@@ -106,6 +106,66 @@ describe('the help of the list', () => {
     expect(sum!.hasAttribute('aria-describedby')).toBe(false);
   });
 
+  test('pointing compares functions without moving the caret, counter or keyboard choice', () => {
+    const p = page('shadow');
+    p.input.value = '=SU';
+    p.input.setSelectionRange(2, 3);
+    p.list({ of: (i) => (i ? CALL : ROWS[0]!) });
+    const [sum, sumif] = p.all('[role="option"]');
+    const [first, second] = p.all('.xlsx-formula-help-detail');
+    const shown = () => p.$('.xlsx-formula-help-detail[data-active]');
+    const compare = () =>
+      p.send(sumif!.firstElementChild!, 'pointermove', { pointerType: 'mouse' });
+    expect(shown()).toBe(first!);
+    compare();
+    expect(shown()).toBe(second!);
+    expect(p.input.getAttribute('aria-activedescendant')).toBe(sum!.id);
+    expect(p.$('[data-insert]')).toBe(sum!);
+    expect(sum!.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(sum!.getAttribute('aria-describedby')).toBe(first!.id);
+    expect(sumif!.hasAttribute('aria-describedby')).toBe(false);
+    expect(p.text('.xlsx-formula-help-position')).toEqual(['1 / 2']);
+    expect([p.menu.active(), p.input.value, p.input.selectionStart, p.input.selectionEnd]).toEqual([
+      0,
+      '=SU',
+      2,
+      3,
+    ]);
+    p.send(p.$('.xlsx-formula-menu')!, 'pointerleave');
+    expect(shown()).toBe(first!);
+    compare();
+    p.menu.step(1);
+    p.menu.step(1);
+    expect(shown()).toBe(first!);
+    // The pointer is still on the second row.
+    compare();
+    expect(shown()).toBe(second!);
+    p.send(p.$('[role="listbox"]')!, 'scroll');
+    expect(shown()).toBe(first!);
+  });
+
+  test('a touch and a new edit leave no preview on the old row', () => {
+    const p = page();
+    p.list();
+    const next = p.all('[role="option"]')[1]!;
+    const shown = () => p.text('.xlsx-formula-help-detail[data-active] .xlsx-formula-help-about');
+    p.send(next, 'pointermove', { pointerType: 'touch' });
+    expect(shown()).toEqual(['Adds numbers.']);
+    p.send(next, 'pointermove', { pointerType: 'pen' });
+    expect(shown()).toEqual(['No description.']);
+    p.send(next, 'pointermove', { pointerType: 'touch' });
+    expect(shown()).toEqual(['Adds numbers.']);
+    p.send(next, 'pointermove', { pointerType: 'mouse' });
+    p.input.value = '=SUM';
+    p.list();
+    expect(shown()).toEqual(['Adds numbers.']);
+    p.menu.toggleHelp();
+    p.send(next, 'pointermove', { pointerType: 'mouse' });
+    expect(shown()).toEqual([]);
+    p.menu.toggleHelp();
+    expect(shown()).toEqual(['Adds numbers.']);
+  });
+
   test('a step makes no element, so no row moves', () => {
     const p = page();
     p.list();
@@ -122,11 +182,13 @@ describe('the help of the list', () => {
     expect(p.text('.xlsx-formula-help-key')).toEqual(['choose', 'insert', 'close']);
     const insert = p.all('.xlsx-formula-help-key')[1]!;
     expect(insert.hasAttribute('data-off')).toBe(true);
+    expect(p.$('[data-insert]')).toBeNull();
     const position = p.all('.xlsx-formula-help-position')[0]!;
     expect(position.textContent).toBe('1 / 2');
     expect(position.getAttribute('aria-hidden')).toBe('true');
     p.menu.step(1);
     expect(insert.hasAttribute('data-off')).toBe(false);
+    expect(p.$('[data-insert]')).toBe(p.all('[role="option"]')[1]!);
     expect(position.textContent).toBe('2 / 2');
   });
 

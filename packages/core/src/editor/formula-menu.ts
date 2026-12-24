@@ -8,7 +8,7 @@
 // another text area than the one with the keyboard, which then shows the same text
 // (`formula-stand-in.ts`): the attributes go on the one with the keyboard.
 //
-// CHOICE: only `step` and a press choose a row. The pointer over a row only marks that row: the
+// CHOICE: only `step` and a press choose a row. The pointer previews a row and its help. The
 // active row, which the keys of the caller take, stays the same. The rows with `advice` only guess
 // what the user means: they stand together under it, and none is active before the user steps to it.
 //
@@ -87,6 +87,8 @@ export const FORMULA_MENU_ROWS = MAX_SUGGESTIONS + MAX_NAME_CHOICES;
 export const FORMULA_MENU_ARGS = 12;
 
 const MAX_WIDTH = 420;
+// The list keeps room for the Tab key (22px) and its gap (6px).
+const LIST_WIDTH = MAX_WIDTH + 28;
 // A short window can fit two columns of text and two rows of choices plus the keys.
 const COLUMNS_WIDTH = 600;
 const MIN_COLUMNS_WIDTH = 520;
@@ -117,6 +119,8 @@ const sameChoices = (
 ): boolean => a.length === b.length && a.every((choice, i) => choice[key] === b[i]![key]);
 
 const SVG = 'http://www.w3.org/2000/svg';
+const TAB_PATH =
+  'M760-200v-560h80v560h-80ZM520-280l-56-57 102-103H120v-80h446L464-623l56-57 200 200-200 200Z';
 const CLOSE_PATH =
   'm256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z';
 
@@ -434,12 +438,15 @@ export class FormulaMenu {
       this.#choose(index);
     });
     on(panel, 'pointermove', (event) => {
-      if ((event as PointerEvent).pointerType === 'touch') return;
+      if ((event as PointerEvent).pointerType === 'touch') return this.#hover(null);
       this.#hover(this.#rows[this.#rowAt(event)] ?? null);
     });
     on(panel, 'pointerleave', () => this.#hover(null));
     // A scroll event does not leave its shadow root, so each root around the text area listens.
-    const soon = (): void => this.#soon(open);
+    const soon = (event: Event): void => {
+      if (event.target === this.#list) this.#hover(null);
+      this.#soon(open);
+    };
     const passive = { capture: true, passive: true };
     for (let node: Node | null = input; node;) {
       const root: Node = node.getRootNode();
@@ -525,7 +532,9 @@ export class FormulaMenu {
         const repeats = choice.signature.startsWith(`${choice.name}(`);
         const rest = repeats ? choice.signature.slice(choice.name.length) : ` ${choice.signature}`;
         text.append(name, rest);
-        row.append(text);
+        const tab = menuIcon(doc, TAB_PATH);
+        tab.setAttribute('class', 'xlsx-formula-menu-tab');
+        row.append(text, tab);
         return row;
       });
       const sure = choices.filter(({ advice }) => advice === undefined).length;
@@ -581,11 +590,14 @@ export class FormulaMenu {
     else release(this.#open, 'aria-activedescendant');
   }
 
-  /** Mark the row under the pointer, or none. */
+  /** After a key, the next move can preview even the same row. Never move the keyboard choice. */
   #hover(row: HTMLElement | null): void {
-    if (row === this.#hovered) return;
-    this.#hovered = row;
-    this.#activate(this.#active);
+    if (row !== this.#hovered) {
+      this.#hovered?.removeAttribute('data-hover');
+      this.#hovered = row;
+      row?.toggleAttribute('data-hover', row !== this.#rows[this.#active]);
+    }
+    if (this.#list) this.#help.describe(row ? this.#rows.indexOf(row) : this.#active);
   }
 
   #showSignature(open: OpenMenu, hint: FormulaSignature, label: string, note: string): void {
@@ -659,7 +671,7 @@ export class FormulaMenu {
       const take = button('take', words, ' ', formula, ' ', part('kbd', 'keys', keys));
       take.id = `${this.#id}-take`;
       take.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter');
-      const close = button('hide', closeIcon(doc));
+      const close = button('hide', menuIcon(doc, CLOSE_PATH));
       close.setAttribute('aria-label', hide);
       close.setAttribute('aria-keyshortcuts', 'Escape');
       close.title = hide;
@@ -789,7 +801,7 @@ export class FormulaMenu {
     style.top = '0px';
     const scale = windowScale(panel);
     const room = Math.max(0, (area.right - area.left - MARGIN * 2) / scale.x);
-    style.maxWidth = `${low ? room : Math.min(MAX_WIDTH, room)}px`;
+    style.maxWidth = `${low ? room : Math.min(this.#list ? LIST_WIDTH : MAX_WIDTH, room)}px`;
     let own = panel.getBoundingClientRect();
     const anchor = laidOut ? seen : box;
     let fromRight = rtl;
@@ -858,13 +870,13 @@ export class FormulaMenu {
   }
 }
 
-/** A cross (Material Symbol path), in the color of its button. */
-function closeIcon(doc: Document): SVGElement {
+/** The Tab key or a cross, in the color of the control. */
+function menuIcon(doc: Document, shape: string): SVGElement {
   const svg = doc.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', '0 -960 960 960');
   svg.setAttribute('aria-hidden', 'true');
   const path = doc.createElementNS(SVG, 'path');
-  path.setAttribute('d', CLOSE_PATH);
+  path.setAttribute('d', shape);
   svg.append(path);
   return svg;
 }

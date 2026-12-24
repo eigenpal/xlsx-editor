@@ -3,8 +3,9 @@
 // words, and the popup gives the place.
 //
 // STABLE ROWS: the help of every row of the list takes its room from the start, in one grid cell,
-// and only the help of the active row shows. So the popup keeps its size, and no row moves, while
-// the user steps through the list.
+// and only one description shows. Comparing functions with the pointer changes neither the
+// keyboard choice nor its accessible description. It never changes x:f (CT_CellFormula,
+// ECMA-376 Part 1, 18.3.1.40). See formula-menu-help.test.ts for the interaction.
 //
 // QUIET: while the user picks cells, only the note of the argument stays, with no key and no
 // button, so the popup covers few cells and takes no press. The user can hide the help with F1 or
@@ -52,6 +53,7 @@ export class FormulaHelpPane {
   #given: FormulaMenuHelp | null = null;
   #body: HTMLElement | null = null;
   #details: HTMLElement[] = [];
+  #shown: HTMLElement | undefined;
   #foot: HTMLElement | null = null;
   #position: HTMLElement | null = null;
   #insert: HTMLElement | null = null;
@@ -169,15 +171,26 @@ export class FormulaHelpPane {
     this.#foot = foot;
     this.#toggle = toggle;
     end.before(body, foot);
-    if (!list) this.#details[0]?.toggleAttribute('data-active', true);
+    if (!list) this.describe(0);
+  }
+
+  /** Show another example in the same space. Leave the list and the keyboard hints alone. */
+  describe(index: number): void {
+    // Use the first spelling suggestion until the user chooses one.
+    const next = this.#details[Math.max(0, index)];
+    if (next === this.#shown) return;
+    this.#shown?.removeAttribute('data-active');
+    next?.toggleAttribute('data-active', true);
+    this.#shown = next;
   }
 
   /** Show the help of the active row `index`, which `row` then names as its description. */
   activate(rows: readonly HTMLElement[], index: number): void {
+    this.describe(index);
+    const insert = !!this.#given && index >= 0 && !this.#given.whole(index);
     rows.forEach((row, i) => {
+      row.toggleAttribute('data-insert', insert && i === index);
       const detail = this.#details[i];
-      // Preview the first spelling suggestion until the user chooses a row.
-      detail?.toggleAttribute('data-active', i === Math.max(0, index));
       if (detail && i === index) row.setAttribute('aria-describedby', detail.id);
       else row.removeAttribute('aria-describedby');
     });
@@ -187,7 +200,7 @@ export class FormulaHelpPane {
       this.#position.hidden = text === '';
     }
     // The room of the key stays, so the next keys do not move.
-    this.#insert?.toggleAttribute('data-off', index < 0 || !!this.#given?.whole(index));
+    this.#insert?.toggleAttribute('data-off', !insert);
   }
 
   /** Whether an event is on the button that hides and shows the help. */
@@ -207,6 +220,7 @@ export class FormulaHelpPane {
     this.#foot?.remove();
     this.#body = this.#foot = this.#insert = this.#toggle = this.#position = null;
     this.#details = [];
+    this.#shown = undefined;
     this.#given = null;
     this.#key = '';
   }

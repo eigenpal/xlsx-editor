@@ -172,7 +172,9 @@ export class WriterCalculation {
     const props = runProperties(view.snapshot, utcMillis);
     if (!props.ok) return props;
     if (!this.ledger.observe(view).ok) return refuse('revision-mismatch');
-    const frame = this.#engine.current;
+    // A rebuild discards the old edges of x:f (CT_CellFormula,
+    // ECMA-376 Part 1, 18.3.1.40). Retain only the published result.
+    const frame = policy.plan.edges === 'discard' ? undefined : this.#engine.current;
     const last = this.#last;
     if (
       request.scope.kind === 'workbook' &&

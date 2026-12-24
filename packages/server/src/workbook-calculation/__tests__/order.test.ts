@@ -406,3 +406,15 @@ test('a retried formula lasts when no volatile formula is a known input', () => 
   const follows = (key: string) => g.index.follows(g.id(key), at, new GraphBudget());
   expect(['S!D1', 'S!E1'].map(follows)).toEqual([true, false]);
 });
+
+test('plan independent amounts in sheet order even after a reverse request', () => {
+  const addresses = Array.from({ length: 512 }, (_, i) => 'B' + (i + 1));
+  const g = graph([
+    { name: 'Ledger', cells: Object.fromEntries(addresses.map((at) => [at, { f: '2*3' }])) },
+  ]);
+  const order = addresses.map((at) => 'Ledger!' + at);
+  const budget = new GraphBudget();
+  expect(g.steps({ full: true }, budget)).toEqual(order);
+  expect(budget.visits).toBeLessThan(512 * 12);
+  expect(g.steps({ targets: order.map(g.id).reverse() })).toEqual(order);
+});

@@ -145,6 +145,27 @@ const CRITERIA: readonly Criterion[] = [
 ];
 const NAMES = [...CRITERIA_SPECS.keys()];
 
+test('an extended scan keeps the text matches and notices the first number or logical value', () => {
+  const cells = { A1: 'AP-101', A2: 'ap-101', A3: '1 to 30', A5: 46390, A6: true };
+  const book = pass(cells);
+  for (const label of ['AP-101', '1 to 30', 'May-24']) {
+    for (const [top, bottom] of [
+      [1, 4],
+      [1, 5],
+      [1, 4],
+      [2, 6],
+      [6, 6],
+      [1, 6],
+    ] as const) {
+      const range = { cols: 'A', top, bottom };
+      const formula = `COUNTIF(${refOf(range)},"${label}")`;
+      const expected = direct(cells, 'COUNTIF', null, [{ range, criterion: text(label) }]);
+      expect(book.run(formula).value).toEqual(expected);
+      expect(book.alone(formula).value).toEqual(expected);
+    }
+  }
+});
+
 /** The formulas of one pass, and their results in the pass, alone, and by direct comparison. */
 function compare(seed: number, kind: 'mixed' | 'labels' | 'numbers', formulas: number) {
   const s = sequence(seed);

@@ -30,6 +30,48 @@ const orders = [
   },
 ];
 
+const stock = [
+  {
+    name: 'Stock',
+    rows:
+      row(1, [c('A1', '0012'), c('B1', 8)]) +
+      row(2, [c('A2', 'B12'), c('B2', 5)]) +
+      row(3, [c('A3', 'b12'), c('B3', 3)]) +
+      row(4, [c('A4', 'B012'), c('B4', 12)]) +
+      row(5, [c('A5', 'B12')]),
+  },
+];
+
+// ECMA-376 Part 1, 18.17.7.55.
+test('COUNTIF matches complete text codes without case', () => {
+  check('COUNTIF(Stock!A1:A4,"B12")', 2, stock);
+});
+
+// ECMA-376 Part 1, 18.17.7.56.
+test('COUNTIFS matches codes with an explicit equality sign', () => {
+  check('COUNTIFS(Stock!A1:A4,"=B12",Stock!B1:B4,">3")', 1, stock);
+});
+
+// ECMA-376 Part 1, 18.17.7.307.
+test('SUMIF reads the code from a cell', () => {
+  check('SUMIF(Stock!A1:A4,Stock!A5,Stock!B1:B4)', 8, stock);
+});
+
+// ECMA-376 Part 1, 18.17.7.308.
+test('SUMIFS keeps zeros in a text code', () => {
+  check('SUMIFS(Stock!B1:B4,Stock!A1:A4,"B012")', 12, stock);
+});
+
+// ECMA-376 Part 1, 18.17.7.20.
+test('AVERAGEIF selects only matching codes', () => {
+  check('AVERAGEIF(Stock!A1:A4,"b12",Stock!B1:B4)', 4, stock);
+});
+
+// ECMA-376 Part 1, 18.17.7.21.
+test('AVERAGEIFS uses the same code for both rows', () => {
+  check('AVERAGEIFS(Stock!B1:B4,Stock!A1:A4,"B12")', 4, stock);
+});
+
 // ECMA-376 Part 1, 18.17.7.55.
 test('COUNTIF counts a literal asterisk on another sheet', () => {
   check('COUNTIF(Inputs!A2:A7,"AL~*")', 1);
@@ -323,12 +365,52 @@ test('SUMIF sums the rows that a helper formula marks', () => {
   check('SUMIF(Weights!B1:B3,TRUE,Weights!C1:C3)', 12, weights);
 });
 
-// ECMA-376 Part 1, 18.17.7.55. A text with a digit and no wildcard can be a number or a date.
+// ECMA-376 Part 1, 18.17.7.55. Separators can also occur in a date or a number.
 test('COUNTIF selects one code with a wildcard in place of a digit', () => {
   check('COUNTIF(Orders!A2:A5,"INV-2024-?1")', 1, orders);
 });
-test('COUNTIF refuses a code with a digit and no wildcard', () => {
-  refuse('COUNTIF(Orders!A2:A5,"INV-2024-01")', 'text-conversion', orders);
+test('COUNTIF matches a complete invoice code in a text column', () => {
+  check('COUNTIF(Orders!A2:A5,"INV-2024-01")', 1, orders);
+});
+
+// ECMA-376 Part 1, 18.17.7.307 and 18.17.7.308. The same invoice can
+// have several transfers. Pay attention to the last day of the period.
+const payments = [
+  {
+    name: 'Transfers',
+    rows:
+      row(1, [c('A1', 'AP-101'), c('B1', 10), c('C1', 75), c('D1', '1 to 30')]) +
+      row(2, [c('A2', 'ap-101'), c('B2', 15), c('C2', 25), c('D2', '31 to 60')]) +
+      row(3, [c('A3', 'AP-0101'), c('B3', 14), c('C3', 99), c('D3', '1 to 30')]) +
+      row(4, [c('A4', 'AP-101'), c('B4', 16), c('C4', 10), c('D4', '61 plus')]),
+  },
+];
+test('SUMIFS totals transfers for an invoice through the closing day', () => {
+  check(
+    'SUMIFS(Transfers!C1:C4,Transfers!A1:A4,Transfers!A1,Transfers!B1:B4,"<="&Transfers!B2)',
+    100,
+    payments
+  );
+});
+test('SUMIF matches the whole age label and keeps its numbers', () => {
+  check('SUMIF(Transfers!D1:D4,"=1 TO 30",Transfers!C1:C4)', 174, payments);
+  check('SUMIF(Transfers!D1:D4,"61 plus",Transfers!C1:C4)', 10, payments);
+});
+test('COUNTIFS matches an invoice and an age label on the same row', () => {
+  check('COUNTIFS(Transfers!A1:A4,"=AP-101",Transfers!D1:D4,"1 to 30")', 1, payments);
+});
+test('AVERAGEIF includes both amounts for the same age label', () => {
+  check('AVERAGEIF(Transfers!D1:D4,Transfers!D1,Transfers!C1:C4)', 87, payments);
+});
+test('AVERAGEIFS excludes transfers after the closing day', () => {
+  check(
+    'AVERAGEIFS(Transfers!C1:C4,Transfers!A1:A4,"ap-101",Transfers!B1:B4,"<=15")',
+    50,
+    payments
+  );
+});
+test('a separated code cannot decide a comparison against a number', () => {
+  refuse('COUNTIF(Transfers!A1:B4,"AP-101")', 'text-conversion', payments);
 });
 
 // ECMA-376 Part 1, 18.17.7.307. An empty balance is not above zero under any reading.

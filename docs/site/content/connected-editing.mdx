@@ -142,6 +142,8 @@ Use these conditions for supported inputs.
 - A number, such as `5` or `1.5`.
 - A comparison with a whole number, such as `">0"` or `"<=4"`.
 - A text with no digits, such as `"Paid"`. Letter case does not matter for ASCII text.
+- An exact code that starts with an ASCII letter and contains only ASCII letters and digits. For example, `COUNTIF(A2:A9,"B12")` counts `B12` and `b12`. It skips `B012` and `B120`. Use `"B12"`, `"=B12"` or a cell with the code.
+- An exact code with spaces or hyphens in a text column, such as `"INV-2024-01"`. Keep the separators and all zeros. A label can also start with digits followed by a space and a word. For example, `SUMIF(A2:A9,"1 to 30",B2:B9)` adds amounts for that age group. Use ASCII letters and digits in each part.
 - A pattern, such as `"INV-2024*"` or `"Al?"`. Put `~` before a literal `*`, `?` or `~`.
 - `TRUE` or `FALSE` over a range of logical values.
 
@@ -151,7 +153,7 @@ The following conditions stay unresolved. Change the condition or the range to g
 | --- | --- |
 | A comparison with a decimal in text, such as `">1.5"` | Compare in a helper column, such as `=A2>1.5`. Then use `TRUE` as the condition on that column. Round a calculated number first, such as `=ROUND(A2,2)>1.5`. |
 | A number or a comparison over calculated decimals, when their precision can change the result, such as `0.3` over `=0.1+0.2` | Use `ROUND` in the cells of the condition range, such as `=ROUND(0.1+0.2,2)`. See [Use calculated decimals](#use-calculated-decimals). |
-| A text with a digit and no wildcard, such as `"INV-2024-01"` | Compare each code in a helper column, such as `=A2="INV-2024-01"`. Count the `TRUE` results. |
+| A code with spaces or hyphens over numbers or logical values, a comparison such as `">B12"`, or a date such as `"2025-05-07"` | Compare each code in a helper column, such as `=A2="INV-2024-01"`. Count the `TRUE` results. |
 | `">5"` or `"<>5"` over a range that includes a text heading | Start the range below the heading. |
 | A number, such as `5`, over a range that includes a text with a digit, such as the heading `Q1` | Start the range below the heading. |
 | A text, such as `"Paid"`, over a range that includes a text with a character outside ASCII, such as `José` | Put an ASCII code for each row in a helper column. Then use that code as the condition. |

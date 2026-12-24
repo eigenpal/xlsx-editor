@@ -159,7 +159,8 @@ describe('criteria', () => {
     const cells = { A1: 'INV-2024-01', A2: 'inv-2024-02', A3: 'INV-2023-09', A4: 5 };
     expect(valueOf('COUNTIF(A1:A4,"INV-2024*")', cells)).toBe('2');
     expect(valueOf('COUNTIF(A1:A3,"=*0?")', cells)).toBe('3');
-    expect(valueOf('COUNTIF(A1:A3,"INV-2024-01")', cells)).toBe('text-conversion');
+    expect(valueOf('COUNTIF(A1:A3,"INV-2024-01")', cells)).toBe('1');
+    expect(valueOf('COUNTIF(A1:A4,"INV-2024-01")', cells)).toBe('text-conversion');
   });
 
   test('a pattern is open on a number or a logical value whose text it can match', () => {
@@ -197,12 +198,70 @@ describe('criteria', () => {
     expect(valueOf('COUNTIF(A1:A2,">a")', { A1: 'a', A2: 'a-b' })).toBe('text-locale');
   });
 
+  test('an equality condition compares the whole text code and preserves its zeros', () => {
+    const cells = {
+      A1: '0012',
+      A2: 'B12',
+      A3: 'b12',
+      A4: 'B012',
+      A5: 'B120',
+      A6: 'B12a',
+      A7: 'B12',
+    };
+    expect(valueOf('COUNTIF(A1:A6,"B12")', cells)).toBe('2');
+    expect(valueOf('COUNTIF(A1:A6,"=b12")', cells)).toBe('2');
+    expect(valueOf('COUNTIF(A1:A6,A7)', cells)).toBe('2');
+    expect(valueOf('COUNTIF(A1:A6,"b012")', cells)).toBe('1');
+    expect(valueOf('COUNTIF(A1:A6,"B12A")', cells)).toBe('1');
+    expect(valueOf('COUNTIF(A1:A6,"B12*")', cells)).toBe('4');
+    expect(valueOf('COUNTIF(A1:A6,"B13")', cells)).toBe('0');
+  });
+
+  test('separated labels match exact text, including case variants, across empty positions', () => {
+    const labels = {
+      A1: 'AP-101',
+      A2: 'ap-101',
+      A4: 'AP-0101',
+      A5: 'AP101',
+      A6: 'AP-1010',
+      A7: 'AP 101',
+      A8: '1 to 30',
+      A9: '61 plus',
+    };
+    expect(valueOf('COUNTIF(A1:A9,"AP-101")', labels)).toBe('2');
+    expect(valueOf('COUNTIF(A1:A9,"=AP 101")', labels)).toBe('1');
+    expect(valueOf('COUNTIF(A1:A9,"=1 to 30")', labels)).toBe('1');
+    expect(valueOf('COUNTIF(A1:A9,A9)', labels)).toBe('1');
+    expect(valueOf('COUNTIF(A1:A9,"AP-01")', labels)).toBe('0');
+  });
+
+  test('the text code rule does not choose an order, a number format or a date', () => {
+    for (const text of [
+      '>B12',
+      '<>B12',
+      '<>A-7',
+      '>AP-20',
+      '1E-3',
+      '1e+3',
+      '1/2',
+      '1.5',
+      '1,5',
+      '1E3',
+      '2025-05-07',
+      'May-24',
+      'A 1',
+      'Å7',
+    ]) {
+      expect(valueOf(`COUNTIF(A1:A2,"${text}")`, { A1: 'B12', A2: 1 })).toBe('text-conversion');
+    }
+  });
+
   test('a criterion text converts to a number by design D3 only', () => {
     const cells = { A1: 1, A2: 15 };
     expect(valueOf('COUNTIF(A1:A2,">+10")', cells)).toBe('1');
     expect(valueOf('COUNTIF(A1:A2,"<-1")', cells)).toBe('0');
     expect(valueOf('COUNTIF(A1:A2,">1.5")', cells)).toBe('text-conversion');
-    expect(valueOf('COUNTIF(A1:A2,"item1")', cells)).toBe('text-conversion');
+    expect(valueOf('COUNTIF(A1:A2,"item1")', cells)).toBe('0');
     expect(valueOf('COUNTIF(A1:A2,"true")', cells)).toBe(refused('COUNTIF', 'criterion-text'));
     expect(valueOf('COUNTIF(A1:A2,"#N/A")', cells)).toBe(refused('COUNTIF', 'criterion-text'));
     expect(valueOf('COUNTIF(A1:A2,"<")', cells)).toBe(refused('COUNTIF', 'criterion-text'));

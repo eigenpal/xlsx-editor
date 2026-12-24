@@ -14,6 +14,10 @@ import { entries as calendarFunctions } from '../formula-engine/families/calenda
 import { entries as dateExtensions, profileOf } from '../formula-engine/families/extra-dates';
 import { entries as text, type TextLocale } from '../formula-engine/families/text';
 import { entries as strings, type ArrayTextProfile } from '../formula-engine/families/extra-text';
+import { entries as statistics } from '../formula-engine/families/regression';
+import { entries as sampleStatistics } from '../formula-engine/families/extra-moments';
+import { entries as matrices } from '../formula-engine/families/matrix';
+import { entries as transposition } from '../formula-engine/families/transpose';
 import { entries as money } from '../formula-engine/families/thai-currency';
 import { entries as database } from '../formula-engine/families/database';
 import { listEntries } from '../formula-engine/families/reductions/lists';
@@ -58,6 +62,10 @@ function writerFunctions(
     ...text({ dateSystem, ...locale }),
     ...strings({ ...locale, ...(region.arrayText ? { arrayText: region.arrayText } : {}) }),
     ...money(),
+    ...statistics(),
+    ...sampleStatistics(),
+    ...matrices(),
+    ...transposition(),
     ...additional(),
     ...engineering({
       extensions: true,

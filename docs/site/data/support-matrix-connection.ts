@@ -79,6 +79,38 @@ export const CONNECTION_FEATURES: readonly SupportFeature[] = [
     },
   },
   {
+    id: 'editing.connected-samples',
+    name: 'Sample statistics and linear trends in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates spread, shape, correlation, frequency and linear or exponential trends on the server. Trend functions accept one input variable. A single cell receives the first value of a longer result. A pair with only one number stays unresolved.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [
+        `${CALCULATION}/writer-moments.test.ts`,
+        `${CALCULATION}/writer-regression.test.ts`,
+        `${CALCULATION}/writer-statistics.test.ts`,
+        `${CALCULATION}/writer-sample-limits.test.ts`,
+      ],
+    },
+  },
+  {
+    id: 'editing.connected-matrices',
+    name: 'Matrix calculations in a session',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'An explicit calculation evaluates `MDETERM`, `MINVERSE`, `MMULT` and `TRANSPOSE` on the server. A matrix result needs a function that reads it, such as `INDEX` or `SUM`. The session does not write a matrix to several cells. An empty cell or text in a numeric matrix, or a matrix with no inverse, stays unresolved.',
+    docsLink: '/docs/connected-editing',
+    evidence: {
+      tests: [
+        `${CALCULATION}/writer-matrix.test.ts`,
+        `${ENGINE}/families/transpose/__tests__/connected.test.ts`,
+      ],
+    },
+  },
+  {
     id: 'editing.connected-conditions',
     name: 'Conditional counts, sums and averages',
     category: 'editing',

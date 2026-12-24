@@ -118,6 +118,10 @@ export function* prepareCalculation(
     plan.dataTables === 'exclude' ? yield* excludeDataTables(frame, budget) : undefined;
   // Only a request of a person or a save tries a refused formula again, so no loop can start.
   const retry = request.job !== 'automatic';
-  const candidate = yield* engine.prepare(frame, { ...selection, retry, deferred, now }, budget);
+  const candidate = yield* engine.prepare(
+    frame,
+    { ...selection, retry, deferred, now, balancePasses: true },
+    budget
+  );
   return { ok: true, plan, candidate };
 }

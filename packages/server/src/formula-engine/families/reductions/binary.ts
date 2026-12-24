@@ -51,7 +51,7 @@ export function ratio(n: bigint, d: bigint): number {
 }
 
 /** Round a square root directly. Squaring the result first can underflow or overflow. */
-function deviation(n: bigint, divisor: bigint): number {
+export function deviation(n: bigint, divisor: bigint): number {
   if (n === 0n) return 0;
   const bits = Math.max(0, Math.floor(power(n, divisor) / 2) - 52);
   const d = divisor << BigInt(bits * 2);

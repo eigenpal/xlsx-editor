@@ -14,6 +14,8 @@ import { WRITER_ARITHMETIC } from './writer-arithmetic';
 import { WRITER_RECORDS } from './writer-records';
 import { WRITER_ENGINEERING } from './writer-engineering';
 import { WRITER_REGIONAL } from './writer-regional';
+import { WRITER_MATRIX } from './writer-matrix';
+import { WRITER_STATISTICS } from './writer-statistics';
 import { WRITER_FUNCTIONS } from './writer-functions';
 
 export const EVIDENCE: readonly EvidenceRecord[] = Object.freeze([
@@ -24,6 +26,8 @@ export const EVIDENCE: readonly EvidenceRecord[] = Object.freeze([
   ...WRITER_RECORDS,
   ...WRITER_ENGINEERING,
   ...WRITER_REGIONAL,
+  ...WRITER_MATRIX,
+  ...WRITER_STATISTICS,
   ...RESTRICTION_EVIDENCE,
 ]);
 

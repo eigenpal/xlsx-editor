@@ -16,7 +16,7 @@ import type { FormulaInput } from '../formula-engine/graph';
 import { SharedRanges } from '../formula-engine/criteria/shared-ranges';
 import { evaluateCell } from '../formula-engine/run';
 import type { FunctionEntry } from '../formula-engine/functions';
-import { GraphStopped, type GraphBudget } from './budget';
+import { GRAPH_PASSES, GraphStopped, type GraphBudget } from './budget';
 import type { Binding, TracedInput } from './bindings';
 import { DYNAMIC } from './dynamic';
 import { LateWork } from './late-work';
@@ -41,6 +41,8 @@ export interface RunScope {
   readonly retry?: boolean;
   readonly deferred?: DeferredTables;
   readonly now?: number;
+  /** Spread large writer jobs across the resident passes before any formula runs. */
+  readonly balancePasses?: boolean;
   readonly limits?: Partial<Pick<EngineLimits, 'maxRunSteps' | 'maxTextCodeUnits'>>;
 }
 export interface Evaluation {
@@ -226,6 +228,10 @@ export function* execute(
     index.size > MAX_FORMULA_CELLS && scope.limits?.maxRunSteps === undefined
       ? new Map<number, WorkMeter>()
       : undefined;
+  // Equal counts make the last pass useful even for a formula with many
+  // operations. Pick the partition once. A full pass still stops the
+  // entire request, without borrowing work or repeating a formula.
+  const passSize = scope.balancePasses ? Math.ceil(index.size / GRAPH_PASSES) : MAX_FORMULA_CELLS;
   const late = new LateWork(frame, budget, scope.limits?.maxRunSteps === undefined, limited, owed);
   const table = new StagedFunctions(functions);
   let active = late.meter(limits);
@@ -236,7 +242,7 @@ export function* execute(
     const known = buckets.get(id);
     if (known) return known;
     if (buckets.size >= budget.limits.formulas) throw new GraphStopped('formulas');
-    if (buckets.size && buckets.size % MAX_FORMULA_CELLS === 0) active = late.meter(limits);
+    if (buckets.size && buckets.size % passSize === 0) active = late.meter(limits);
     buckets.set(id, active);
     return active;
   }

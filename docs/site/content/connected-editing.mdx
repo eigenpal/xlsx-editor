@@ -146,6 +146,11 @@ A session calculates only the functions in this table. Some arguments leave a fo
 | Text parts and joins | `CONCAT`, `LEFTB`, `LENB`, `MIDB`, `REPT`, `RIGHTB`, `TEXTAFTER`, `TEXTBEFORE`, `TEXTJOIN`, `TEXTSPLIT` |
 | Characters and letter case | `ASC`, `CHAR`, `CLEAN`, `CODE`, `JIS`, `PROPER`, `UNICHAR`, `UNICODE` |
 | Numbers and text | `BAHTTEXT`, `FIXED`, `NUMBERVALUE`, `T`, `TEXT`, `USDOLLAR`, `VALUE`, `VALUETOTEXT` |
+| Spread and shape of samples | `AVEDEV`, `DEVSQ`, `KURT`, `SKEW`, `SKEW.P`, `STDEV`, `STDEV.P`, `STDEV.S`, `STDEVA`, `STDEVP`, `STDEVPA`, `VAR`, `VAR.P`, `VAR.S`, `VARA`, `VARP`, `VARPA` |
+| Means and standardized values | `FISHER`, `FISHERINV`, `GEOMEAN`, `HARMEAN`, `STANDARDIZE`, `TRIMMEAN` |
+| Paired samples and trends | `CORREL`, `COVAR`, `COVARIANCE.P`, `COVARIANCE.S`, `FORECAST`, `FORECAST.LINEAR`, `GROWTH`, `INTERCEPT`, `LINEST`, `LOGEST`, `PEARSON`, `RSQ`, `SLOPE`, `STEYX`, `TREND` |
+| Frequency and probability | `FREQUENCY`, `PERMUT`, `PROB` |
+| Matrices | `MDETERM`, `MINVERSE`, `MMULT`, `TRANSPOSE` |
 
 Other functions, such as `MAXIFS`, `MINIFS`, `RAND`, `RANDBETWEEN` and `XLOOKUP`, stay unresolved.
 
@@ -310,6 +315,44 @@ A session has no setting for regional conventions. These limits follow from that
 - `CONCAT` and `TEXTJOIN` stay unresolved for decimal numbers and logical values. Convert a decimal number with `FIXED` first.
 
 `SEARCH`, `PROPER`, `LENB` and `FINDB` stay unresolved for text outside ASCII. `FIND` accepts that text and distinguishes letter case. `TEXTSPLIT` can return several values, so pass its result to a function such as `INDEX`.
+
+### Fit a line to paired values
+
+Put the known results in one range and the known inputs in another. Give both ranges the same size.
+
+| | A | B |
+| --- | --- | --- |
+| 1 | Month | Sales |
+| 2 | 1 | 10 |
+| 3 | 2 | 20 |
+| 4 | 3 | 30 |
+| 5 | 4 | 45 |
+
+| Formula | Result |
+| --- | --- |
+| `=SLOPE(B2:B5,A2:A5)` | `11.5` |
+| `=INTERCEPT(B2:B5,A2:A5)` | `-2.5` |
+| `=FORECAST(5,B2:B5,A2:A5)` | `55` |
+| `=INDEX(LINEST(B2:B5,A2:A5),1,2)` | `-2.5` |
+
+`LINEST`, `LOGEST`, `TREND` and `GROWTH` accept one input variable. In a single cell, these functions and `FREQUENCY` give their first value. Use `INDEX` to read another value.
+
+A pair with only one number stays unresolved in functions such as `CORREL`. A pair with two empty cells is ignored.
+
+### Calculate with matrices
+
+`MMULT`, `MINVERSE` and `TRANSPOSE` stay unresolved when they are the whole formula in one cell. Pass the matrix to `INDEX` or `SUM`. For example, `=INDEX(MMULT(A2:B3,A4:B5),1,1)` returns the first value of the product.
+
+Every cell of a matrix must hold a number. `MINVERSE` stays unresolved for a matrix that has no inverse. `MDETERM` returns `#VALUE!` when the rows and columns differ in number.
+
+A blank cell in the input to `TRANSPOSE` leaves the result unresolved. Check the source data before you calculate sample statistics.
+
+- `STDEV`, `STDEVP`, `VAR` and `VARP` ignore errors in ranges. Their `.S` and `.P` forms leave the result unresolved for these errors.
+- `STDEVA`, `STDEVPA`, `VARA` and `VARPA` leave a range with text unresolved.
+- For `LOGEST`, use positive results. For correlation, use two sets of equal size with variation in each set.
+- For `TRIMMEAN` or `PERMUT`, use `ROUND` to give a calculated percentage or count a clear precision.
+
+A matrix close to singular can have a very large inverse. A line close to an exact fit can give a very large F statistic. For an exact fit, the statistics from `LINEST` stay unresolved.
 
 ## Try a local session
 

@@ -35,3 +35,47 @@ export const RECORD_CALLS: readonly string[] = [
   'DVAR',
   'DVARP',
 ];
+
+/** Sample statistics and fitted lines, such as ECMA-376 Part 1, 18.17.7.299 and 18.17.7.195. */
+export const SAMPLE_CALLS: readonly string[] = [
+  'AVEDEV',
+  'CORREL',
+  'COVAR',
+  'COVARIANCE.P',
+  'COVARIANCE.S',
+  'DEVSQ',
+  'FORECAST',
+  'FORECAST.LINEAR',
+  'FREQUENCY',
+  'GEOMEAN',
+  'GROWTH',
+  'HARMEAN',
+  'INTERCEPT',
+  'KURT',
+  'LINEST',
+  'LOGEST',
+  'PEARSON',
+  'PROB',
+  'RSQ',
+  'SKEW',
+  'SKEW.P',
+  'SLOPE',
+  'STDEV',
+  'STDEV.P',
+  'STDEV.S',
+  'STDEVA',
+  'STDEVP',
+  'STDEVPA',
+  'STEYX',
+  'TREND',
+  'TRIMMEAN',
+  'VAR',
+  'VAR.P',
+  'VAR.S',
+  'VARA',
+  'VARP',
+  'VARPA',
+];
+
+/** ECMA-376 Part 1, 18.17.7.207, 18.17.7.215, 18.17.7.217 and 18.17.7.327. */
+export const MATRIX_CALLS: readonly string[] = ['MDETERM', 'MINVERSE', 'MMULT', 'TRANSPOSE'];

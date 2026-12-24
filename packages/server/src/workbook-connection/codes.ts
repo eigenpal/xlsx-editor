@@ -9,7 +9,13 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * host or a file passes. A code that a map does not know gives the safe answer: a definite
  * refusal that keeps the input (`closed`), never a retry loop and never a value.
  */
-import type { BridgeRefusalCode, CalculationReason, ViewRefusalCode } from './contract';
+import type {
+  BridgeCalculationState,
+  BridgeRefusalCode,
+  CalculationReason,
+  ViewRefusalCode,
+} from './contract';
+import type { BridgeCalculationResult } from './ports';
 
 /** Authority codes after which the grant of the session is gone: the client stops sending. */
 const DENIED: ReadonlyMap<string, 'unauthorized' | 'revoked' | 'expired'> = new Map<
@@ -127,7 +133,7 @@ export function viewRefusalOf(failure: string): ViewRefusalCode {
 }
 
 /** The reason of a calculation that gave no result, from the host's code. */
-export function calculationReasonOf(code: string | undefined): CalculationReason | undefined {
+function calculationReasonOf(code: string | undefined): CalculationReason | undefined {
   if (code === undefined) return undefined;
   if (FORBIDDEN.has(code) || DENIED.has(code)) return 'forbidden';
   if (code === 'busy' || code === 'document-busy' || code === 'capacity') return 'busy';
@@ -137,8 +143,32 @@ export function calculationReasonOf(code: string | undefined): CalculationReason
 
 /**
  * The reason that a published calculation left formulas without a result, from the diagnostic of
- * the run. Only a work limit has one. An unknown code gives none: the result itself stays valid.
+ * the run. Ignore unknown codes and keep the published results.
  */
 export function partialReasonOf(code: unknown): CalculationReason | undefined {
-  return code === 'work-limit' ? 'limits' : undefined;
+  if (code === 'work-limit') return 'limits';
+  return code === 'text-conversion' ? code : undefined;
+}
+
+/** No publication. Keep the failure state when known. Drop any unrecognized data. */
+export function calculationFailureOf(result: BridgeCalculationResult): {
+  state: BridgeCalculationState;
+  reason: CalculationReason | undefined;
+} {
+  if (result?.ok !== false) return { state: 'failed', reason: undefined };
+  const state = (['unsupported', 'cancelled', 'failed', 'stale'] as const).includes(result.state)
+    ? result.state
+    : 'failed';
+  return {
+    state,
+    reason: calculationReasonOf(typeof result.code === 'string' ? result.code : undefined),
+  };
+}
+
+/** Earlier clients reject the whole message for an unknown reason. Keep their results. */
+export function clientReasonOf(
+  reason: CalculationReason | undefined,
+  acceptsTextConversion: boolean
+): CalculationReason | undefined {
+  return reason === 'text-conversion' && !acceptsTextConversion ? undefined : reason;
 }

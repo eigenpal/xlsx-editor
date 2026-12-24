@@ -277,7 +277,9 @@ export function bindWorkbookConnection(options: WorkbookConnectionOptions): Work
       generation: value.resultSequence,
       writerToken,
     } as const;
-    return value.diagnostic === 'work-limit' ? { ...publication, code: 'work-limit' } : publication;
+    return value.diagnostic === 'work-limit' || value.diagnostic === 'text-conversion'
+      ? { ...publication, code: value.diagnostic }
+      : publication;
   }
 
   const bridge = createConnectionBridge({

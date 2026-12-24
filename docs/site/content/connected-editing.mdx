@@ -110,6 +110,20 @@ If the small formulas alone need more steps than the calculation has, or if the 
 
 In your own interface, read `calculation` and `calculationReason` from `connection.state().connection`. The reason `limits` with the state `current` means that some formulas are over the limit. Let the user call `connection.calculate()` again. Don't call it in a loop, because a formula can be over the limit in each calculation. When the workbook has a circular reference, the state `current` doesn't give the reason `limits`, and the status strip doesn't show its notice. Read the state of each cell to find a missing result. With the state `failed`, the calculation gave no results. A condition with no single meaning never gives this reason.
 
+### Check a date or amount stored as text
+
+When a formula cannot convert a value to or from text, the reason is `text-conversion` with the state `current`.
+This reason applies to the workbook. Other formulas can have current results.
+The editor asks for this reason when it connects. Earlier clients still receive results and the general notice.
+A circular reference or a work limit takes priority over this reason.
+
+For example, `=SUMIF(A2:A3,A2,B2:B3)` can leave a total blank when A2 holds a date as text.
+Check the type of the condition and the values in the first range.
+If you meant to enter dates, enter each as a date. Keep identifiers as text.
+Also check functions that need text. For example, `CONCATENATE` cannot convert a decimal fraction to text.
+Calculate again and check the total before you save.
+A copy saved with missing results can contain old values.
+
 ### Follow cells outside the view
 
 Use `createWatchClient` with a separate authorized audit channel, the session generation and a watch transport. Pass the host greeting and subsequent replies to the watch client. Subscribe with `watch({ sheet, range })`. Keep the returned key for `read`, `cell`, `replace` and `remove`. On channel loss call `channelDown()`. A new greeting restores the subscriptions. Display a watched calculation only when its revision and run match the current view. A current delivery can contain stale cells. Check the individual cell state too.

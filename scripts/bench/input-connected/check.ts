@@ -141,10 +141,11 @@ function actions(report: ActionReport, trace: JoinedTrace) {
     'late delivery'
   );
   assert.equal(report.work.length, 49, 'unexpected work');
+  // The opening message includes ,"textConversion":true once (22 bytes).
   const wireBytes = {
-    'connected.near': [8423, 4030],
-    'connected.sparse': [8426, 4036],
-    'connected.edge': [8431, 4045],
+    'connected.near': [8423, 4052],
+    'connected.sparse': [8426, 4058],
+    'connected.edge': [8431, 4067],
   } as const;
   const fixture = report.run.fixture.id;
   assert(Object.hasOwn(wireBytes, fixture), 'wrong fixture');

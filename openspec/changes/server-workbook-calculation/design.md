@@ -215,6 +215,8 @@ Share the reads of conditional functions within one pass. Ranges on one sheet wi
 
 Name `work-limit` as the diagnostic of the run when at least one formula has it, unless the run has a cycle. Send the client the fixed reason `limits` with the state `current`. Send the same reason with the state `failed` when the run stopped. Repeat the reason when a client connects again. The file has no field for it.
 
+If no cycle or work limit takes priority, give `text-conversion` when a formula needs an unsupported conversion to or from text. Append the diagnostic to the list of codes. Keep older codes in place. Send this reason only for a published run. Send it only after the client sets `textConversion` to `true` in its `hello` message. A client that does not know the new reason would discard the whole message. Clear this choice at the end of the channel. The client can suggest a check of text values without receiving any cell address, value or formula in the reason. The reason describes the workbook. A view with all its results keeps its normal status.
+
 Only trusted configuration can lower these ceilings. Never accept limits from workbook settings. Start with the existing bounded workbook reader.
 
 Apply lower limits through `resolveLimits`. Check actual expanded bytes and element counts incrementally. Never trust archive size declarations.

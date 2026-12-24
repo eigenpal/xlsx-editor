@@ -94,7 +94,12 @@ test('explicit resync after exhaustion allows exactly four more sends of the sam
       error: 'retry-exhausted',
     });
     controller.resync();
-    expect(messages.at(-1)).toEqual({ kind: 'hello', generation, lastRequestId: 0 });
+    expect(messages.at(-1)).toEqual({
+      kind: 'hello',
+      generation,
+      lastRequestId: 0,
+      textConversion: true,
+    });
     expect(clock.pending.size).toBe(0);
     controller.receive(opened);
     expect(commands()).toHaveLength(5);

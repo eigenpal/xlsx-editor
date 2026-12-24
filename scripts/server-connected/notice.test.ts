@@ -31,6 +31,17 @@ const status = (
   viewRefusal: ViewRefusalCode | null = null
 ) => ({ calculation, calculationReason, viewRefusal });
 
+test('the message names a text input and retains the warning for a saved copy', () => {
+  const text = 'Check the inputs. A saved copy can contain old results.';
+  const partial = status('current', 'text-conversion');
+  expect(priorityNotice(0, partial, true)).toBe(text);
+  expect(priorityNotice(0, { ...partial, viewRefusal: 'too-large' }, false)).toBe(
+    TOO_LARGE + ' A text conversion failed. ' + text
+  );
+  expect(priorityNotice(1, partial, true)).toBe('Waiting for confirmation…');
+  expect(priorityNotice(0, status('current'), false)).toBeNull();
+});
+
 test('a pending edit comes before a refused view and a work limit', () => {
   for (const s of [
     status('current', 'limits'),

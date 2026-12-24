@@ -475,8 +475,10 @@ class ConnectedSession implements EditRoute, EditorConnection {
         if (!result?.current) return 'receiving';
         if (result.sheet !== sheet) return 'unconfirmed';
         if (this.#results?.formulaError) return 'error';
-        if (result.unresolved)
+        if (result.unresolved) {
+          if (status.calculationReason === 'text-conversion') return 'textConversion';
           return status.calculationReason === 'limits' ? 'limited' : 'incomplete';
+        }
         return result.complete ? 'current' : 'visible';
       }
     }

@@ -150,6 +150,21 @@ describe('the controller', () => {
     expect(h.c.status()).toMatchObject({ calculation: 'stale', calculationReason: null });
   });
 
+  test('only a published run can report a missing conversion from text', () => {
+    const reason = 'text-conversion';
+    const current = calculation(1, 'current', reason);
+    const connected = {
+      ...opened(5, 0),
+      calculation: 'current',
+      calculationReason: reason,
+    } as const;
+    expect(hostMessage(current)).toEqual(current);
+    expect(hostMessage(connected)).toEqual(connected);
+    expect(hostMessage({ ...connected, calculation: 'stored' })).toBeNull();
+    expect(hostMessage({ ...current, state: 'failed' })).toBeNull();
+    expect(hostMessage({ ...current, reason: reason + ' A2' })).toBeNull();
+  });
+
   test('an open keeps a known reason and refuses an unknown one', () => {
     const h = online();
     const limited = { ...opened(5, 0), calculation: 'current', calculationReason: 'limits' };

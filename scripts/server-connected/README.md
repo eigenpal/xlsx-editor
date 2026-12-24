@@ -29,7 +29,7 @@ A number locale change takes effect when the header next updates. The client sti
 
 A session accepts cell values, formulas, clears, undo and redo. If you resize, insert or delete a row or column from its heading, the editor refuses the command and shows the reason. The workbook does not change.
 
-The editor does not evaluate formulas when it opens a workbook. A supported formula can depend on an unresolved formula. In that case the example hides the total and warns before an incomplete save. Save the incomplete copy separately. The original workbook can still contain an older stored value.
+The editor does not evaluate formulas when it opens a workbook. A supported formula can depend on an unresolved formula. In that case the example hides the total and warns before an incomplete save. For a text conversion, check dates and amounts stored as text. Also check functions that need text arguments. Correct the input and calculate again. Save the incomplete copy separately. The original workbook can still contain an older stored value.
 
 For the transport and display checks without a live worker, run `bun test ./scripts/server-connected`.
 

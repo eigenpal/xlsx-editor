@@ -172,6 +172,10 @@ const enJson: {
                 text: string;
                 short: string;
             };
+            textConversion: {
+                text: string;
+                short: string;
+            };
             limited: {
                 text: string;
                 short: string;

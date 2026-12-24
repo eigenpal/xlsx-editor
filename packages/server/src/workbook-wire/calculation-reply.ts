@@ -70,7 +70,8 @@ export type CalculationRunKind = (typeof CALCULATION_RUN_KINDS)[number];
 
 /**
  * Why a formula in the scope of a successful run has no current value: a cycle, then a work
- * limit, then the first other reason. Append only: the wire carries the position.
+ * limit, then text conversion, then the first other reason. Append new codes at the end.
+ * The wire carries the position.
  * An incomplete sheet may hold formulas outside the cell index. Report this
  * separately when all the indexed formulas have results.
  *
@@ -82,6 +83,7 @@ export type CalculationRunKind = (typeof CALCULATION_RUN_KINDS)[number];
  * - `incomplete-snapshot`: indexed cells are current but the worksheet coverage is incomplete.
  * - `work-limit`: at least one formula needs more work than the run can give it. The other
  *   formulas have their results. The failure of the same name publishes nothing.
+ * - `text-conversion`: a formula cannot convert a value to or from text.
  */
 export const CALCULATION_DIAGNOSTICS = [
   'circular-reference',
@@ -91,6 +93,7 @@ export const CALCULATION_DIAGNOSTICS = [
   'excluded-by-mode',
   'incomplete-snapshot',
   'work-limit',
+  'text-conversion',
 ] as const;
 export type CalculationDiagnostic = (typeof CALCULATION_DIAGNOSTICS)[number];
 
@@ -299,7 +302,7 @@ function checkCounts(value: unknown): CalculationCounts | null {
 function diagnosticFits(diagnostic: CalculationDiagnostic | null, c: CalculationCounts): boolean {
   if (diagnostic === 'incomplete-snapshot')
     return c.unsupported === 0 && c.missing === 0 && c.participants === 0;
-  if (diagnostic === 'work-limit') return c.unsupported > 0;
+  if (diagnostic === 'work-limit' || diagnostic === 'text-conversion') return c.unsupported > 0;
   if ((diagnostic === null) !== (c.unsupported === 0 && c.missing === 0)) return false;
   // A cycle diagnostic needs a cycle.
   if (diagnostic === 'circular-reference' || diagnostic === 'iteration-unverified') {

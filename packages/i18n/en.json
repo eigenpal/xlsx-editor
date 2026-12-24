@@ -160,6 +160,10 @@
         "text": "Some formula results are unavailable in this view.",
         "short": "Incomplete results"
       },
+      "textConversion": {
+        "text": "A formula cannot convert a value to or from text. Check dates and amounts stored as text.",
+        "short": "Check text values"
+      },
       "limited": {
         "text": "Some formulas in this workbook need too much work for one calculation. Calculate again. If results are still missing, use smaller ranges in those formulas. A result can also be missing for another reason.",
         "short": "Some formulas over limit"

@@ -126,7 +126,7 @@ export interface CalculationMessage {
 }
 
 // @public
-export type CalculationReason = 'forbidden' | 'busy' | 'limits' | 'unavailable';
+export type CalculationReason = 'forbidden' | 'busy' | 'limits' | 'unavailable' | 'text-conversion';
 
 // @public
 export type CalculationState = 'stored' | 'stale' | 'queued' | 'calculating' | 'current' | 'unsupported' | 'cancelled' | 'failed';
@@ -893,7 +893,7 @@ export type ConnectionInvalidation = {
 };
 
 // @internal
-export type ConnectionNotice = 'waiting' | 'stale' | 'calculating' | 'receiving' | 'unconfirmed' | 'visible' | 'current' | 'incomplete' | 'limited' | 'error' | 'cancelled' | 'failed' | 'limitReached' | 'offline' | 'unauthorized' | 'retry';
+export type ConnectionNotice = 'waiting' | 'stale' | 'calculating' | 'receiving' | 'unconfirmed' | 'visible' | 'current' | 'incomplete' | 'limited' | 'textConversion' | 'error' | 'cancelled' | 'failed' | 'limitReached' | 'offline' | 'unauthorized' | 'retry';
 
 // @public
 export type ConnectionOp = {
@@ -1572,6 +1572,7 @@ export interface HelloMessage {
     readonly kind: 'hello';
     // (undocumented)
     readonly lastRequestId: number;
+    readonly textConversion?: true;
 }
 
 // @public

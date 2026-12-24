@@ -25,7 +25,9 @@ describe('opt-in', () => {
     expect(h.sent).toEqual([]);
     expect(h.c.status().phase).toBe('idle');
     h.c.connect();
-    expect(h.sent).toEqual([{ kind: 'hello', generation: null, lastRequestId: 0 }]);
+    expect(h.sent).toEqual([
+      { kind: 'hello', textConversion: true, generation: null, lastRequestId: 0 },
+    ]);
   });
 
   test('the first open binds the generation and revision, then the view and queued input go', () => {
@@ -143,7 +145,12 @@ describe('reconnect', () => {
     h.scheduler.advance(RECEIPT_WAIT_MS * 10);
     expect(h.of('command').length).toBe(1);
     h.c.channelUp();
-    expect(h.sent.at(-1)).toEqual({ kind: 'hello', generation: GEN, lastRequestId: 0 });
+    expect(h.sent.at(-1)).toEqual({
+      kind: 'hello',
+      textConversion: true,
+      generation: GEN,
+      lastRequestId: 0,
+    });
     h.c.receive(opened(6, 1, [{ requestId: 1, baseRevision: 5 }]));
     expect(h.c.status()).toMatchObject({ phase: 'online', revision: 6, pending: 0 });
     expect(h.of('command').length).toBe(1);
@@ -180,7 +187,12 @@ describe('reconnect', () => {
     expect(h.c.unconfirmed().map((i) => i.reason)).toEqual(['request-expired']);
     expect(h.of('command').length).toBe(1);
     h.c.resync();
-    expect(h.sent.at(-1)).toEqual({ kind: 'hello', generation: GEN, lastRequestId: 4 });
+    expect(h.sent.at(-1)).toEqual({
+      kind: 'hello',
+      textConversion: true,
+      generation: GEN,
+      lastRequestId: 4,
+    });
   });
 
   test('another generation keeps every old input for correction and replays none', () => {

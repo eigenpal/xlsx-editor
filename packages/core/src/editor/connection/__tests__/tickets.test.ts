@@ -301,7 +301,12 @@ describe('cancellation', () => {
     h.c.receive(refuse('store-refused'));
     // Another copy of request 1 waits for its reply: the next input does not take the id yet.
     expect(h.of('command').length).toBe(2);
-    expect(h.sent.at(-1)).toEqual({ kind: 'hello', generation: GEN, lastRequestId: 0 });
+    expect(h.sent.at(-1)).toEqual({
+      kind: 'hello',
+      textConversion: true,
+      generation: GEN,
+      lastRequestId: 0,
+    });
     h.c.receive(refuse('store-refused'));
     expect(h.c.unconfirmed().map((i) => i.inputId)).toEqual([1]);
     h.c.receive(opened(5, 0));

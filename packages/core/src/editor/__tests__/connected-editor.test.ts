@@ -350,7 +350,12 @@ describe('receipt and editor events', () => {
 describe('connect', () => {
   test('nothing is sent before connect; connect sends one hello and binds the mirror', async () => {
     const h = await connected();
-    expect(h.sent[0]).toEqual({ kind: 'hello', generation: null, lastRequestId: 0 });
+    expect(h.sent[0]).toEqual({
+      kind: 'hello',
+      textConversion: true,
+      generation: null,
+      lastRequestId: 0,
+    });
     expect(h.conn.state()).toMatchObject({ mirror: 'in-step', mirrorRevision: 1, ended: null });
     expect(h.conn.state().connection.phase).toBe('online');
   });

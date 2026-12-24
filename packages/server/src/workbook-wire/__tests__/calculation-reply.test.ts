@@ -180,18 +180,24 @@ describe('calculation reply', () => {
     }
   });
 
-  test('a work limit needs a formula with an unsupported result', () => {
-    const diagnostic = 'work-limit' as const;
-    expect(encodeCalculationReply(success({ diagnostic }))).toBeNull();
-    expect(
-      encodeCalculationReply(success({ counts: counts({ missing: 1 }), diagnostic }))
-    ).toBeNull();
-    const value = success({ counts: counts({ unsupported: 1 }), diagnostic });
-    const bytes = encoded(value);
-    expect(decodeCalculationReply(bytes)).toEqual(value);
-    // Positions are part of the wire: a new diagnostic never moves an older one.
-    expect(bytes[7]).toBe(7);
-  });
+  for (const [diagnostic, position] of [
+    ['work-limit', 7],
+    ['text-conversion', 8],
+  ] as const)
+    test(diagnostic + ' needs a formula with an unsupported result', () => {
+      expect(encodeCalculationReply(success({ diagnostic }))).toBeNull();
+      expect(
+        encodeCalculationReply(success({ counts: counts({ missing: 1 }), diagnostic }))
+      ).toBeNull();
+      const value = success({ counts: counts({ unsupported: 1 }), diagnostic });
+      const bytes = encoded(value);
+      expect(decodeCalculationReply(bytes)).toEqual(value);
+      // Positions are part of the wire: a new diagnostic never moves an older one.
+      expect(bytes[7]).toBe(position);
+      const complete = encoded(success());
+      complete[7] = position;
+      expect(decodeCalculationReply(complete)).toBeNull();
+    });
 
   test('the encoder refuses values out of range or not its own', () => {
     const bad: unknown[] = [

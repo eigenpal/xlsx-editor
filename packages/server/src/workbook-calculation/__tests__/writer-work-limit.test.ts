@@ -118,3 +118,14 @@ test('ranges that start on one row share their reads and stay inside the limit',
     book.dispose();
   }
 }, 60_000);
+
+test('a work limit takes priority over a conversion from text', () => {
+  // COUNTIF (ECMA-376 Part 1, 18.17.7.55). The decimal separator needs a locale.
+  const book = open(windows, 'COUNTIF(Inputs!B1:B9,">1.2")');
+  try {
+    expect(book.run().diagnostic).toBe('work-limit');
+    expect(book.read('B1')).toMatchObject({ reason: 'text-conversion' });
+  } finally {
+    book.dispose();
+  }
+}, 60_000);

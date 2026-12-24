@@ -139,6 +139,18 @@ for (const where of ['cell', 'bar'] as const)
       flushEditor(m.editor);
       return { ...m, field };
     }
+    test('announces the cell count with the proposed range', async () => {
+      const m = await begin('=COUNT(');
+      const take = show(m);
+      for (let i = 0; i < 3; i++) {
+        await new Promise<void>((done) => win(take).requestAnimationFrame(() => done()));
+      }
+      const status = take.closest('.xlsx-formula-menu')?.querySelector('[role="status"]');
+      for (const message of [status?.textContent, take.getAttribute('aria-label')]) {
+        expect(message).toContain('2 numbers above');
+        expect(message).toContain('B2:B3');
+      }
+    });
     test('only previews the cells until Tab, then offers one undo and keeps Enter for the commit', async () => {
       const m = await begin('=SU');
       const rev = revision(m);

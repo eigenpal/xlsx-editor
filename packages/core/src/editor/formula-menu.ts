@@ -828,7 +828,7 @@ export class FormulaMenu {
         side: this.#side,
       });
     let at = placed();
-    // With too little space, the example goes first, and then the description.
+    // Hide fixed examples first. Keep the count when the help offers actual cells.
     for (const short of ['example', 'all']) {
       if (!this.#help.tall || own.height <= at.maxHeight) break;
       if (short === 'all' && this.#list && at.maxHeight >= MIN_STACK_HEIGHT * scale.y) break;

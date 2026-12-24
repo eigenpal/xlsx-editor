@@ -484,10 +484,7 @@ export class FormulaDraft {
     return true;
   }
 
-  /**
-   * The browser counted the clicks of a press that the draft took. A repeated press on a grid that
-   * moved takes the cell of the first one (`pick-press.ts`).
-   */
+  /** After a grid move, a repeated press keeps the first target (`pick-press.ts`). */
   #counted(press: PointerEvent, count: number): void {
     const { picks } = this.#surface!.pointer;
     const field = this.#field();
@@ -606,10 +603,7 @@ export class FormulaDraft {
     this.#edits.host.schedule();
   }
 
-  /**
-   * One step of a drag with no pointer event. After a scroll of the user it takes the cell under the
-   * pointer, and does not scroll. With no cell to go to, it asks for no paint.
-   */
+  /** After a manual scroll, pick under the pointer without scrolling or repainting at rest. */
   #repeat(): void {
     this.#steps.stop();
     this.sync();
@@ -772,7 +766,7 @@ export class FormulaDraft {
 
   /** Take only the offer at the current caret. Ignore a held Tab after taking a choice. */
   #rangeTab(field: HTMLTextAreaElement, repeat: boolean): boolean {
-    if (repeat) return this.#usedTab;
+    if (repeat) return this.#usedTab || this.#menu.columnOffered;
     if (field !== this.#field() || !this.#menu.takeNearby()) return false;
     this.#usedTab = true;
     return true;
@@ -781,9 +775,14 @@ export class FormulaDraft {
   /** End a repeated pick or take back the range of an unfinished call before canceling the edit. */
   #escapePick(field: HTMLTextAreaElement, e: KeyboardEvent, at: number | null): boolean {
     if (e.key !== 'Escape') return false;
-    if (!this.#repeats.stop(field)) {
-      if (e.repeat || at !== null || this.#edits.visiting) return false;
-      if (!this.#history.canRetract(field, this.#live)) return false;
+    if (!this.#menu.dismissColumn(e.repeat) && !this.#repeats.stop(field)) {
+      if (
+        e.repeat ||
+        at !== null ||
+        this.#edits.visiting ||
+        !this.#history.canRetract(field, this.#live)
+      )
+        return false;
       if (!completeParentheses(field.value.slice(1)) || !this.#stepHistory(field, 'undo'))
         return false;
       // Undo can show the argument hint again. The next Escape must cancel the restored draft.

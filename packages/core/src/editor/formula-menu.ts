@@ -58,8 +58,10 @@ interface FormulaChoice {
   readonly advice?: string;
 }
 
-/** A correction that the user can take or hide (`formula-closing-offer.ts`), in shown words. */
+/** A correction or a formula from the rows above, in shown words. */
 interface FormulaOffer {
+  /** Take the formula with Tab. Corrections use the modified Enter key. */
+  readonly tab?: true;
   /** The accessible name of the card. */
   readonly label: string;
   readonly action: string;
@@ -72,6 +74,12 @@ interface FormulaOffer {
   readonly announced: string;
   take(): void;
   dismiss(): void;
+}
+
+interface OfferCard {
+  readonly element: HTMLElement;
+  readonly key: string;
+  offer: FormulaOffer;
 }
 
 /** The most rows that the list shows. The caller puts the best choices first. @internal */
@@ -146,7 +154,9 @@ export class FormulaMenu {
   /** The user asked for the words of this hint even on a short grid. */
   #expandedHint = false;
   /** The card of an offer, and what it shows. */
-  #card: { readonly element: HTMLElement; readonly key: string; offer: FormulaOffer } | null = null;
+  // The correction buttons and the suggestions on the panel act on their own offers.
+  #card: OfferCard | null = null;
+  #column: OfferCard | null = null;
   /** What the status tells: `#argument`, or a change of the help. */
   #announced = '';
   /** The active argument with its note, or no text with a list. */
@@ -223,9 +233,20 @@ export class FormulaMenu {
     this.#place();
   }
 
-  /** Whether the card of an offer shows, and its field is in view. */
+  /** Whether a correction shows, and its field is in view. */
   get offering(): boolean {
     return this.#open !== null && this.#card !== null && !this.#away;
+  }
+
+  get columnOffered(): boolean {
+    return !!this.#column && !this.#away;
+  }
+
+  /** The first Escape dismisses only the formula from the rows above. */
+  dismissColumn(repeat: boolean): boolean {
+    if (!this.#column || this.#away) return false;
+    if (!repeat) this.#column.offer.dismiss();
+    return true;
   }
 
   /** Arrows wrap. Page keys stop at each end and keep one row of context. */
@@ -290,11 +311,33 @@ export class FormulaMenu {
     this.#previewChanged?.();
   }
 
-  /** The proposed input range is optional. Tab only takes an offer that the user can see. */
+  /** The panel handles both suggestions. Only the current button or Tab can take one. */
   takeNearby(event?: Event): boolean {
+    const card = this.#column;
+    if (card) {
+      const button = card.element.querySelector<HTMLElement>('.xlsx-formula-menu-take');
+      if (event) {
+        const target = event.composedPath()[0] ?? event.target;
+        if (!isElementNode(target) || !card.element.contains(target)) return false;
+        if (card.element.querySelector('.xlsx-formula-menu-hide')?.contains(target)) {
+          card.offer.dismiss();
+          return true;
+        }
+        if (!button?.contains(target)) return false;
+      }
+      if (!button || !this.#visible(button)) return false;
+      card.offer.take();
+      return true;
+    }
     const button = this.#help.range(event);
     const offer = this.#help.given?.nearby;
-    if (!button || !offer || !this.#open || this.#away) return false;
+    if (!button || !offer || !this.#visible(button)) return false;
+    offer.take();
+    return true;
+  }
+
+  #visible(button: HTMLElement): boolean {
+    if (!this.#open || this.#away || !button.isConnected) return false;
     const box = button.getBoundingClientRect();
     const room = shared(this.#open.panel.getBoundingClientRect(), visibleArea(button));
     if (
@@ -306,7 +349,6 @@ export class FormulaMenu {
       box.right > room.right
     )
       return false;
-    offer.take();
     return true;
   }
 
@@ -638,8 +680,9 @@ export class FormulaMenu {
 
   #showCard(open: OpenMenu, offer: FormulaOffer): void {
     const { action, end, added, keys, hide, label } = offer;
-    const key = JSON.stringify([action, end, added, keys, hide, label]);
-    if (this.#card?.key === key) this.#card.offer = offer;
+    const key = JSON.stringify([action, end, added, keys, hide, label, offer.tab]);
+    const shown = this.#column ?? this.#card;
+    if (shown?.key === key) shown.offer = offer;
     else {
       this.#dropCard(open);
       const doc = open.panel.ownerDocument;
@@ -657,13 +700,13 @@ export class FormulaMenu {
         return el;
       };
       const formula = part('span', 'offer-formula', end, part('strong', 'argument', added));
-      // Formula text reads from left to right in every chrome. The action says it in words.
+      // A correction says the change in words. A new formula also needs the exact references.
       formula.dir = 'ltr';
-      formula.setAttribute('aria-hidden', 'true');
+      if (!offer.tab) formula.setAttribute('aria-hidden', 'true');
       const words = part('span', 'offer-action', action);
       const take = button('take', words, ' ', formula, ' ', part('kbd', 'keys', keys));
       take.id = `${this.#id}-take`;
-      take.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter');
+      take.setAttribute('aria-keyshortcuts', offer.tab ? 'Tab' : 'Control+Enter Meta+Enter');
       const close = button('hide', closeIcon(doc));
       close.setAttribute('aria-label', hide);
       close.setAttribute('aria-keyshortcuts', 'Escape');
@@ -672,10 +715,13 @@ export class FormulaMenu {
       element.setAttribute('role', 'group');
       element.setAttribute('aria-label', label);
       open.panel.prepend(element);
-      this.#card = { element, key, offer };
-      // The buttons go with their card, and so do these listeners.
-      take.addEventListener('click', () => this.#card?.offer.take());
-      close.addEventListener('click', () => this.#card?.offer.dismiss());
+      if (offer.tab) this.#column = { element, key, offer };
+      else {
+        this.#card = { element, key, offer };
+        // The buttons go with their card, and so do these listeners.
+        take.addEventListener('click', () => this.#card?.offer.take());
+        close.addEventListener('click', () => this.#card?.offer.dismiss());
+      }
       this.#announced = offer.announced;
     }
     // A framework can write the descriptions of an invalid field after this call: see `#soon`.
@@ -684,9 +730,10 @@ export class FormulaMenu {
   }
 
   #dropCard(open: OpenMenu): void {
-    if (!this.#card) return;
-    this.#card.element.remove();
-    this.#card = null;
+    const shown = this.#column ?? this.#card;
+    if (!shown) return;
+    shown.element.remove();
+    this.#column = this.#card = null;
     this.#announced = '';
     open.status.textContent = '';
     describeField(open.typed, `${this.#id}-take`, false);
@@ -724,7 +771,7 @@ export class FormulaMenu {
       open.frame = 0;
       if (this.#open !== open) return;
       this.#place();
-      if (this.#card) describeField(open.typed, `${this.#id}-take`, true);
+      if (this.#card || this.#column) describeField(open.typed, `${this.#id}-take`, true);
       if (open.status.textContent !== this.#announced) open.status.textContent = this.#announced;
     });
   }
@@ -777,7 +824,7 @@ export class FormulaMenu {
     panel.dir = rtl ? 'rtl' : 'ltr';
     const position = input.classList.contains('xlsx-cell-editor')
       ? 'cell'
-      : this.#list || this.#card
+      : this.#list || this.#card || this.#column
         ? 'bar'
         : 'bar-hint';
     // The help of the bar is one low line, so it fits in the field, except with its words.

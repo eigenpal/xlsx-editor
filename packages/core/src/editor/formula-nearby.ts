@@ -136,29 +136,15 @@ export class NearbyInputs {
     if (
       draft.end !== draft.start ||
       !/^=(?:SUM|AVERAGE|MIN|MAX|COUNT)\(\)?$/i.test(draft.text) ||
-      draft.end !== draft.text.indexOf('(') + 1 ||
-      edits.draft !== draft.text ||
-      edits.visiting ||
-      edits.composing ||
-      edits.refusal ||
-      edits.route?.waiting()
+      draft.end !== draft.text.indexOf('(') + 1
     ) {
       this.clear();
       return null;
     }
-    const target = edits.target;
-    const at = edits.cell;
-    if (!target || !at) return null;
-    const { pkg, sheet, selection } = target;
-    const { start, end } = selection.range;
-    if (
-      isMultiRange(selection) ||
-      start.row !== at.row ||
-      end.row !== at.row ||
-      start.col !== at.col ||
-      end.col !== at.col
-    )
-      return null;
+    const point = emptyOfferTarget(edits, draft);
+    if (!point) return null;
+    const { target, at } = point;
+    const { pkg, sheet } = target;
     const locale = edits.host.locale();
     const last = this.#last;
     if (
@@ -174,4 +160,30 @@ export class NearbyInputs {
     this.#last = { pkg, sheet, at, locale, range };
     return range;
   }
+}
+
+/** Both suggestions need one cell and an uninterrupted edit on the same sheet. */
+export function emptyOfferTarget(edits: CellEditing, draft: Draft) {
+  if (
+    edits.draft !== draft.text ||
+    edits.visiting ||
+    edits.composing ||
+    edits.refusal ||
+    edits.route?.waiting()
+  )
+    return null;
+  const target = edits.target;
+  const at = edits.cell;
+  if (!target || !at) return null;
+  const { selection } = target;
+  const { start, end } = selection.range;
+  if (
+    isMultiRange(selection) ||
+    start.row !== at.row ||
+    end.row !== at.row ||
+    start.col !== at.col ||
+    end.col !== at.col
+  )
+    return null;
+  return { target, at };
 }

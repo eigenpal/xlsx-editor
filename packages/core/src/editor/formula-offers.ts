@@ -5,6 +5,7 @@
 import type { CellEditing } from './cell-editing.ts';
 import { OfferedChoices, showChoices } from './formula-choices.ts';
 import { ClosingOffer, type ClosedDraft } from './formula-closing-offer.ts';
+import { ColumnPattern } from './formula-column.ts';
 import type { FormulaCue } from './formula-cue.ts';
 import type { Draft } from './formula-draft-history.ts';
 import type { FormulaMenu } from './formula-menu.ts';
@@ -27,6 +28,7 @@ export class FormulaOffers extends OfferedChoices {
   readonly #actions: Actions;
   readonly #menu: FormulaMenu;
   readonly #nearby = new NearbyInputs();
+  readonly #column = new ColumnPattern();
 
   constructor(edits: CellEditing, menu: FormulaMenu, cue: FormulaCue, actions: Actions) {
     super();
@@ -39,6 +41,7 @@ export class FormulaOffers extends OfferedChoices {
   reset(): void {
     this.#menu.clear();
     this.#nearby.clear();
+    this.#column.clear();
     super.clear(this.#edits.editing);
   }
 
@@ -54,6 +57,37 @@ export class FormulaOffers extends OfferedChoices {
     const rows = this.follow(draft, dragging, this.#edits);
     if (!field || !at || !draft || this.dismissed) return this.#menu.clear();
     if (!rows.length && !dragging && this.closing.show(field, at, surface)) return;
+    const column = !rows.length && !dragging && this.#column.forDraft(this.#edits, draft);
+    if (column) {
+      const { t } = this.#edits.host;
+      const action = t('formulaBar.help.column');
+      this.#menu.offer(
+        at,
+        {
+          tab: true,
+          label: action,
+          action,
+          end: '=',
+          added: column.slice(1),
+          keys: t('formulaBar.help.insert'),
+          hide: t('formulaBar.help.dismissColumn'),
+          announced: t('formulaBar.help.columnOffer', { formula: column }),
+          take: () => {
+            if (actions.field() !== field || actions.dragging()) return;
+            const now = actions.read(field);
+            if (!now || this.#column.forDraft(this.#edits, now) !== column) return;
+            this.accept({ text: column, caret: column.length });
+          },
+          dismiss: () => {
+            this.#column.dismiss();
+            this.#menu.clear();
+          },
+        },
+        surface?.els.scroller,
+        field
+      );
+      return;
+    }
     const range = !rows.length && !dragging && this.#nearby.forDraft(this.#edits, draft);
     showChoices(this.#menu, field, draft, rows, this.#edits.host.t, {
       at,

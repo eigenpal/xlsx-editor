@@ -65,6 +65,8 @@ export const CUTS = {
     'keepRange',
     // Escape does not put back the repeated references.
     'stopRepeats',
+    // Escape cannot hide the suggested formula.
+    'dismissColumn',
   ],
   'formula-keys': [
     // A worksheet key leaves the current sheet in place.
@@ -155,9 +157,10 @@ const SOURCES: Readonly<Record<string, readonly Patch[]>> = {
       'if (this.#escapePick(field, e, at))',
       "if (!cut('escapePick') && this.#escapePick(field, e, at))",
     ],
+    ['!this.#repeats.stop(field)', "(cut('stopRepeats') || !this.#repeats.stop(field))"],
     [
-      'if (!this.#repeats.stop(field)) {',
-      "if (cut('stopRepeats') || !this.#repeats.stop(field)) {",
+      '!this.#menu.dismissColumn(e.repeat)',
+      "(cut('dismissColumn') || !this.#menu.dismissColumn(e.repeat))",
     ],
     [
       '!this.#history.canRetract(field, this.#live)',

@@ -59,6 +59,12 @@ Press Escape again to cancel the edit. This also works after the editor refuses 
 An incomplete function name, such as `=su`, stays in the field when you leave the cell or save. With the list closed by Escape, the arrow keys keep the keyboard there too. So do Shift+Tab and Shift+Enter. The field is marked invalid. Its description and an announcement give the reason.
 
 For example, choose `SUM`, type `C2:C6)` and press Enter. Select the cell again to see `=SUM(C2:C6)` in the formula bar.
+If B2 and B3 contain `=A2*$A$1` and `=A3*$A$1`, type `=` in B4.
+With numbers in A1 through A4, you can see the suggestion `=A4*$A$1`.
+Press Tab or select the suggestion to insert it. Check the references before you press Enter.
+Undo removes the inserted text in one step. Escape hides an open suggestion.
+You can also ignore the suggestion and type or point to a cell.
+
 In an empty cell below a column of amounts, type `=SUM(`, `=AVERAGE(`, `=MIN(`, `=MAX(` or `=COUNT(`.
 Use a cell with a number format or the General format.
 If the help shows a range, check the dashed outline and the number of cells.

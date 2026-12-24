@@ -183,7 +183,7 @@ export const DRAFT_SUBJECTS: readonly DraftSubject[] = [
   keyGuard(
     'escape-guards',
     `${DRAFT}.#escapePick:unresolved-key-binding:1`,
-    'fede2a1761dc5a226324a661e7f636a0524e0041123d8b5fb60613750fa6f966'
+    'f2f8cbd9cc8e737bdc61db36c1e156175597eb2d92e084da9858c458ca714594'
   ),
   // An open formula can change the viewed sheet, select repeats, or change the arrow key action.
   keyGuard(
@@ -202,6 +202,14 @@ export const DRAFT_SUBJECTS: readonly DraftSubject[] = [
   reader(
     'range-lines',
     'packages/core/src/editor/formula-nearby.ts#nearbyNumbers:editor.hiddenLines'
+  ),
+  reader(
+    'column-index',
+    'packages/core/src/editor/formula-column.ts#formulaBelow:store.sheetIndex'
+  ),
+  reader(
+    'column-lines',
+    'packages/core/src/editor/formula-column.ts#formulaBelow:editor.hiddenLines'
   ),
   // The one call that adds each listener of the marks, and the one of the list.
   dynamic('text-follow', `${INK}.#listen:unresolved-event-binding:1`),

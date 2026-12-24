@@ -58,6 +58,7 @@ import {
   type Stop,
   type Unsupported,
 } from '../../formula/formula-values';
+import { lowerBound } from '../criteria/shared-ranges';
 import type { RunCounter } from '../engine-limits';
 import type { ArrayValue, Reference, StackValue } from '../evaluate';
 import {
@@ -543,7 +544,8 @@ function approximateIndex(
   across: boolean,
   descending: boolean,
   context: FunctionContext,
-  check?: NumberCheck
+  check?: NumberCheck,
+  collect?: (key: number, row: number) => void
 ): number | Stop {
   const counter = context.counter;
   if (lookup.kind === 'boolean') return unsupported('unsorted-lookup');
@@ -592,6 +594,7 @@ function approximateIndex(
       if (stop) return false;
       if (descending ? side >= 0 : side <= 0) found = at;
     }
+    if (value.kind === 'number') collect?.(value.value, at);
     previous = value;
     last = at;
     return true;
@@ -617,6 +620,62 @@ export function topRowIndex(
   return approximate
     ? approximateIndex(lookup, table, true, false, context, check)
     : exactIndex(lookup, table, true, context, check);
+}
+
+interface ColumnKeys {
+  readonly keys: readonly number[];
+  readonly rows: ReadonlyMap<number, number>;
+  readonly first: number;
+}
+
+// VLOOKUP in x:f (CT_CellFormula, ECMA-376 Part 1, 18.3.1.40 and 18.17.7.343)
+// needs the whole ordered column. Keep only a complete, strictly increasing sequence
+// of numbers for this pass. A later formula still depends on every key, including
+// the empty cells at either end. Read its result cell separately, even on a hit.
+function verticalIndex(
+  lookup: OperandValue,
+  table: Table,
+  context: FunctionContext
+): number | Stop {
+  const { counter, shared } = context;
+  const reader = context.references?.areas;
+  if (
+    lookup.kind !== 'number' ||
+    table.kind !== 'reference' ||
+    !reader ||
+    !shared ||
+    table.ref.sheet.length > 128
+  ) {
+    return approximateIndex(lookup, table, false, false, context);
+  }
+  const { sheet, areas } = table.ref;
+  const area = areas[0]!;
+  const { top, left, bottom } = area;
+  const id = `VLOOKUP ${top},${left},${bottom},${sheet}`;
+  shared.begin();
+  const known = shared.result(id) as ColumnKeys | undefined;
+  if (known) {
+    counter.step();
+    let row = known.rows.get(lookup.value);
+    if (row === undefined) {
+      const index = lowerBound(known.keys, lookup.value, counter);
+      row = index === 0 ? -1 : known.first + index - 1;
+    }
+    reader.observe(sheet, { ...area, right: left });
+    return row;
+  }
+  // readKeys charges one step per existing cell. Never size an index from the rectangle.
+  const keys: number[] = [];
+  const rows = new Map<number, number>();
+  const at = approximateIndex(lookup, table, false, false, context, undefined, (key, row) => {
+    keys.push(key);
+    rows.set(key, row);
+  });
+  if (typeof at === 'number' && keys.length) {
+    shared.keep(id, { first: rows.get(keys[0]!)!, keys, rows });
+    shared.retain(keys.length * 3);
+  }
+  return at;
 }
 
 /**
@@ -645,7 +704,7 @@ const VLOOKUP_CALL = eager(
     const approximate = flag === undefined ? true : toLogical(flag as OperandValue);
     if (typeof approximate !== 'boolean') return approximate;
     const at = approximate
-      ? approximateIndex(lookup as OperandValue, table, false, false, context)
+      ? verticalIndex(lookup as OperandValue, table, context)
       : exactIndex(lookup as OperandValue, table, false, context);
     if (typeof at !== 'number') return at;
     return at < 0 ? errorValue('#N/A') : valueAt(table, at, c - 1, context);

@@ -308,3 +308,37 @@ describe('template limits and refusals', () => {
     expect(templates.work()).toMatchObject({ entries: 512, evictions: 2, parses: 514, hits: 1 });
   });
 });
+
+test('a large series of lookup calls keeps every key and source position', () => {
+  const t = new FormulaTemplates();
+  const first = t.read('VLOOKUP(1,A:B,2)', 0, 2);
+  for (let i = 1; i <= 1000; i++) {
+    const text = `VLOOKUP(${i},A:B,2)`;
+    expect(t.read(text, i, 2)).toEqual(fresh(text));
+  }
+  expect(t.work()).toMatchObject({ entries: 1, parses: 1, hits: 1000 });
+  expect(first).toEqual(fresh('VLOOKUP(1,A:B,2)'));
+});
+
+test('keep signs, digits, array items and numerical errors distinct when binding a call', () => {
+  const t = new FormulaTemplates();
+  for (const text of [
+    'SUM(A1,-0,1,2)',
+    'SUM(A1,-3,123456789012345,0004)',
+    'SUM(A1,-4,3,1)',
+    'SUM(A1,-2,1E400,2)',
+    'SUM(A1,-3,1E5,6)',
+    'SUM(A1,-3,0.75,8)',
+    'SUM(A1,-3,10000000000000001,2)',
+    'SUM(A1,-3,10000000000000002,2)',
+    'SUM(A1,{1,2;3,4},56)',
+    'SUM(A1,{1,2;3,5},78)',
+    'SUM(A1,{1,2;3,4},56)',
+    'SUM(A1,1,"22",IF(A1,34,5))',
+    'SUM(A1,123,"22",IF(A1,0,67))',
+  ]) {
+    const parsed = fresh(text);
+    expect(parsed).not.toBeNull();
+    expect(t.read(text, 0, 1)).toEqual(parsed);
+  }
+});

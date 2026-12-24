@@ -156,6 +156,11 @@ const STRUCTURAL = new Set([
   'CELL',
 ]);
 
+// The graph retains these lists for the lifetime of the revision. Most scalar
+// formulas use a single input, no defined names and no ranges across worksheets.
+// Keep short lists compact without sharing any mutable formula state.
+const NO_USES: readonly never[] = Object.freeze([]);
+
 export function bindings(inputs: FormulaInputs, templates: FormulaTemplates, budget: GraphBudget) {
   const { source } = inputs;
   let names: NameUse[] = [];
@@ -225,7 +230,9 @@ export function bindings(inputs: FormulaInputs, templates: FormulaTemplates, bud
       type,
       tree,
       ...bound,
-      names,
+      inputs: bound.inputs.length === 1 ? [bound.inputs[0]!] : bound.inputs,
+      spans: bound.spans.length ? bound.spans : NO_USES,
+      names: names.length ? names : NO_USES,
       master,
       volatile,
       today,

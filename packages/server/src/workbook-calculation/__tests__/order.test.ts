@@ -59,6 +59,30 @@ function graph(sheets: MemorySheet[], budget = new GraphBudget()) {
 }
 
 describe('connected formula order', () => {
+  test('an input can precede one formula, many readers and one self reference', () => {
+    const g = graph([
+      {
+        name: 'Hours',
+        cells: {
+          A1: 6,
+          A2: 4,
+          B1: { f: 'A1*2' },
+          B2: { f: 'A2*2' },
+          C1: { f: 'B1+B1' },
+          C2: { f: 'B1+B2' },
+          D1: { f: 'C1+D1' },
+        },
+      },
+    ]);
+    const self = ['Hours!D1'];
+    const first = ['Hours!B1', 'Hours!C1', self];
+    const all = [...first, 'Hours!B2', 'Hours!C2'];
+    expect(g.steps()).toEqual(all);
+    expect(g.steps({ targets: [g.id('Hours!D1')] })).toEqual(first);
+    expect(g.steps({ targets: [g.id('Hours!C2')] })).toEqual(['Hours!B1', 'Hours!B2', 'Hours!C2']);
+    expect(g.steps({ full: true })).toEqual(all);
+  });
+
   test('an empty graph and an empty scope do no work', () => {
     const empty = graph([{ name: 'S', cells: { A1: 2 } }]);
     expect(empty.steps()).toEqual([]);

@@ -58,7 +58,7 @@ interface Component {
 
 interface Vertex {
   readonly id: number;
-  readonly inputs: Set<number>;
+  readonly inputs: ReadonlySet<number>;
   rank: number;
   low: number;
   group?: Component;
@@ -130,6 +130,16 @@ function* components(nodes: Map<number, Vertex>, ready: Ready): Generator<void, 
       const parent = path[path.length - 1]?.node;
       if (parent) parent.low = Math.min(parent.low, node.low);
       if (node.rank !== node.low) continue;
+      // A single member needs no ordering comparisons. Keep the two work steps
+      // for removing that member and recording it, including a self-reference.
+      if (open[open.length - 1] === node) {
+        yield;
+        open.pop();
+        node.group = { members: [node.id], pending: 0, readers: [] };
+        groups.push(node.group);
+        yield;
+        continue;
+      }
       const group: Component = { members: [], pending: 0, readers: [] };
       groups.push(group);
       for (;;) {
@@ -235,15 +245,18 @@ function* plan(
 
   // Set iteration appends newly discovered inputs. A range can intersect
   // many formulas, and overlapping references can name the same input.
+  // With ordinary input cells as the only precedents, there is no formula edge.
+  // Share the empty set within this plan. Keep a distinct set for each reader.
+  const noEdges: ReadonlySet<number> = new Set();
   const nodes = new Map<number, Vertex>();
   for (const id of required) {
     yield;
-    const inputs = new Set<number>();
+    let inputs: Set<number> | undefined;
     const include = (input: number) => {
       budget.step();
-      if (!inputs.has(input) && requireInput(input)) {
+      if (!inputs?.has(input) && requireInput(input)) {
         budget.charge('graph-references', 1);
-        inputs.add(input);
+        (inputs ??= new Set()).add(input);
       }
     };
     const reads = discover?.(id);
@@ -253,7 +266,7 @@ function* plan(
         for (const area of input.areas) index.inArea(input.sheet, area, budget, include);
       }
     } else index.prerequisites(id, budget, include);
-    nodes.set(id, { id, inputs, rank: -1, low: -1 });
+    nodes.set(id, { id, inputs: inputs ?? noEdges, rank: -1, low: -1 });
   }
   // A possible read of a refused call is no input here. It can name a volatile formula that the
   // call never reads.

@@ -16,6 +16,7 @@ import { snapshotCellSource } from '../../workbook-source/sheet-reader';
 import { GraphBudget } from '../budget';
 import type { CalculationScope } from '../request/types';
 import { validateCalculationRequest } from '../request/validate';
+import type { WriterRegion } from '../writer-functions';
 import { WriterCalculation } from '../writer';
 
 export { c, row };
@@ -23,8 +24,9 @@ export { errorValue as error } from '../../formula/formula-values';
 
 const sentinel = 987654;
 export const f = (address: string, formula: string) => c(address, sentinel, { f: formula });
-export const manual = (sheets: readonly FixtureSheet[]) =>
+export const manual = (sheets: readonly FixtureSheet[], date1904 = false) =>
   buildXlsx({
+    date1904,
     calcPr: 'calcMode="manual" fullCalcOnLoad="1" calcCompleted="0"',
     sheets,
   });
@@ -43,15 +45,19 @@ export function expected(value: Expected): CalculatedValue {
   return value;
 }
 
-export function session(bytes: Uint8Array) {
+export function session(
+  bytes: Uint8Array,
+  region?: WriterRegion,
+  sessionTime = Date.UTC(2025, 0, 1)
+) {
   const writer = writerOf(bytes);
   const ledger = ledgerOf(writer);
-  const calculation = new WriterCalculation(writer, ledger);
+  const calculation = new WriterCalculation(writer, ledger, region);
   let sequence = 0;
   function run(
     scope: CalculationScope = { kind: 'workbook' },
     budget = new GraphBudget(),
-    utcMillis = Date.UTC(2025, 0, 1)
+    utcMillis = sessionTime
   ) {
     const checked = validateCalculationRequest({
       revision: writer.revision,
@@ -151,16 +157,22 @@ function records(): FixtureSheet[] {
   ];
 }
 
-export const workbook = (formula: string, data: readonly FixtureSheet[] = records()) =>
-  manual([...data, { name: 'Result', rows: row(1, [f('A1', formula)]) }]);
+export const workbook = (
+  formula: string,
+  data: readonly FixtureSheet[] = records(),
+  date1904 = false
+) => manual([...data, { name: 'Result', rows: row(1, [f('A1', formula)]) }], date1904);
 
 export function check(
   formula: string,
   value: Expected,
   data?: readonly FixtureSheet[],
-  tolerance = 0
+  tolerance = 0,
+  region?: WriterRegion,
+  date1904 = false,
+  utcMillis?: number
 ) {
-  const book = session(workbook(formula, data));
+  const book = session(workbook(formula, data, date1904), region, utcMillis);
   const target = expected(value);
   expect(book.stored()).toMatchObject({
     kind: 'formula',
@@ -177,7 +189,7 @@ export function check(
   const saved = book.save();
   expect(saved).toMatchObject({ incomplete: false, caches: 'current' });
   expect(saved.written).toBeGreaterThan(0);
-  const reopened = session(saved.bytes);
+  const reopened = session(saved.bytes, region, utcMillis);
   expect(reopened.ledger.published()).toBeNull();
   expect(reopened.stored()).toMatchObject({ kind: 'formula', text: formula, stored: answer });
   expect(reopened.live().calc).toEqual({ fullCalcOnLoad: false, calcCompleted: true });
@@ -190,14 +202,16 @@ export function check(
 export function refuse(
   formula: string,
   reason: Unsupported['reason'],
-  data?: readonly FixtureSheet[]
+  data?: readonly FixtureSheet[],
+  region?: WriterRegion,
+  date1904 = false
 ) {
-  const book = session(workbook(formula, data));
+  const book = session(workbook(formula, data, date1904), region);
   expect(book.run().result.complete).toBe(false);
   expect(book.read()).toMatchObject({ kind: 'unsupported', reason });
   const saved = book.save();
   expect(saved.incomplete).toBe(true);
-  const reopened = session(saved.bytes);
+  const reopened = session(saved.bytes, region);
   expect(reopened.live().calc).toEqual({ fullCalcOnLoad: true, calcCompleted: false });
   expect(reopened.stored()).toMatchObject({
     kind: 'formula',

@@ -10,7 +10,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // formula as its result identity. Saving preserves its own x:f element
 // (CT_CellFormula, 18.3.1.40).
 import { CapReached } from '../formula-engine/engine-limits';
-import { WRITER_FUNCTIONS } from './writer-functions';
+import { writerProfiles, type WriterRegion } from './writer-functions';
 import type { WorkbookWriter, WriterView } from '../workbook-writer/writer';
 import type { WriterChange } from '../workbook-writer/types';
 import type { ResultLedger } from '../workbook-results/ledger';
@@ -105,7 +105,9 @@ const MAX_CHANGES = 256;
 const MAX_INPUTS = 4096;
 
 export class WriterCalculation {
-  readonly #engine = new ConnectedCalculation(WRITER_FUNCTIONS);
+  readonly #profiles: ReturnType<typeof writerProfiles>;
+  #engine?: ConnectedCalculation;
+  #date1904?: boolean;
   #changes: WriterChange[] = [];
   #cost = 0;
   #reset = false;
@@ -116,8 +118,12 @@ export class WriterCalculation {
 
   constructor(
     private readonly writer: WorkbookWriter,
-    private readonly ledger: ResultLedger
+    private readonly ledger: ResultLedger,
+    region?: WriterRegion
   ) {
+    // Capture the convention once. Later changes to host settings must not change
+    // the meaning of already published values in this writer.
+    this.#profiles = writerProfiles(region);
     this.#stop = writer.subscribe((change) => {
       const view = writer.view();
       if (view) this.ledger.observe(view);
@@ -172,6 +178,18 @@ export class WriterCalculation {
     const props = runProperties(view.snapshot, utcMillis);
     if (!props.ok) return props;
     if (!this.ledger.observe(view).ok) return refuse('revision-mismatch');
+    // A new x:workbookPr date1904 changes the interpretation of every date
+    // (CT_WorkbookPr, 18.2.28). Never reuse values from the other calendar.
+    if (!this.#engine || props.date1904 !== this.#date1904) {
+      if (this.#engine) {
+        this.#reset = true;
+        this.#changes = [];
+        this.#cost = 0;
+        this.#last = undefined;
+      }
+      this.#date1904 = props.date1904;
+      this.#engine = new ConnectedCalculation(this.#profiles[props.date1904 ? '1904' : '1900']);
+    }
     const frame = this.#engine.current;
     const last = this.#last;
     if (

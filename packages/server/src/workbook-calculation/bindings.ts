@@ -242,8 +242,9 @@ export function bindings(inputs: FormulaInputs, templates: FormulaTemplates, bud
       available,
       type,
       tree,
-      dynamicRanges: bound.dynamicRanges,
-      anywhere: bound.anywhere,
+      // Compact the lists without dropping other reference data for this x:f
+      // (CT_CellFormula, ECMA-376 Part 1, 18.3.1.40).
+      ...bound,
       inputs: bound.inputs.length === 1 ? [bound.inputs[0]!] : bound.inputs,
       spans: bound.spans.length ? bound.spans : NO_USES,
       names: names.length ? names : NO_USES,

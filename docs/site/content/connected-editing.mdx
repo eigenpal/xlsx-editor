@@ -380,6 +380,13 @@ A pair with only one number stays unresolved in functions such as `CORREL`. A pa
 
 `MMULT`, `MINVERSE` and `TRANSPOSE` stay unresolved when they are the whole formula in one cell. Pass the matrix to `INDEX` or `SUM`. For example, `=INDEX(MMULT(A2:B3,A4:B5),1,1)` returns the first value of the product.
 
+`SUM(MMULT(A2:A513,B1:SS1))` totals 512 quantities at 512 prices.
+For large products of two ranges, the server can calculate just the total or one item.
+Use positive row and column numbers in `INDEX`, such as `INDEX(MMULT(A2:A513,B1:SS1),512,512)`.
+This calculation checks both ranges and needs whole numbers that give exact sums and products.
+For example, use prices in cents and divide the result by 100.
+The usual calculation limits still apply.
+
 Every cell of a matrix must hold a number. `MINVERSE` stays unresolved for a matrix that has no inverse. `MDETERM` returns `#VALUE!` when the rows and columns differ in number.
 
 A blank cell in the input to `TRANSPOSE` leaves the result unresolved. Check the source data before you calculate sample statistics.
@@ -407,6 +414,7 @@ Show enough decimal places when you compare two rates. For example, a nominal an
 
 - For the payment type use `0` for the end of a period or `1` for the start. Other values stay unresolved.
 - `IRR` and `XIRR` need cash flows that change sign exactly once. Other cash flows stay unresolved.
+- For two periods, `IRR` can calculate the return directly. For example, `=IRR({-100,10,110})` gives 10%.
 - `VDB` can stay unresolved when it must switch to straight-line depreciation. Use `TRUE` as the last argument to prevent the switch. Partial periods stay unresolved.
 
 For `NPV`, a blank or text cell in a reference does not count as a period. Enter zero to keep the period. For `XIRR` and `XNPV`, give one numeric date for each amount. The first date must be the earliest. A blank, a whole column or unequal counts leave the formula unresolved. Use a positive rate for `XNPV`.

@@ -51,7 +51,7 @@ import {
   type Stop,
   type Unsupported,
 } from '../../../formula/formula-values';
-import { coefficient, ratio } from '../reductions/binary';
+import { coefficient, deviation, ratio } from '../reductions/binary';
 import { DiscountedSum, reinvestedReturn } from './discount';
 import { dayOfSerial, type Calendar } from '../calendar/serial';
 import { Product } from '../reductions/lists';
@@ -258,7 +258,39 @@ export function irr(args: readonly FunctionArg[], context: FunctionContext): Out
     const rate = ratio(-a - coefficient(values[first + 1]!), a);
     return rate > -1 && Number.isFinite(rate) ? numberResult(rate) : open('no-convergence');
   }
+  if (n - first === 3 && values[first + 2] !== 0) {
+    const rate = twoPeriodRate(values[first]!, values[first + 1]!, values[first + 2]!);
+    if (rate !== undefined) return numberResult(rate);
+  }
   return searched(amounts, [values], context);
+}
+
+// With one change of sign, the first and last payments have opposite signs.
+// Multiply the discounted sum by the square of growth g (18.17.7.173).
+// The equation a*g² + b*g - c = 0 has one positive root, with a,c > 0.
+// The first list pass already counts the three amounts. No search is needed.
+function twoPeriodRate(first: number, middle: number, last: number): number | undefined {
+  const a = coefficient(Math.abs(first));
+  const b = coefficient(first < 0 ? -middle : middle);
+  const c = coefficient(Math.abs(last));
+  const balance = c - a - b;
+  if (balance === 0n) return 0;
+  const root = deviation(b * b + 4n * a * c, 1n);
+  // Leave a root outside the normal range to the scaled logarithmic search.
+  if (!Number.isFinite(root) || root < 2 ** -1022) return undefined;
+  const d = coefficient(root);
+  let rate: number;
+  if (a + 2n * b >= 4n * c) {
+    // For g <= 1/2 form the positive growth factor before subtracting one.
+    const growth = b >= 0n ? ratio(2n * c, d + b) : ratio(d - b, 2n * a);
+    rate = growth - 1;
+  } else {
+    // Solve for g - 1 directly. Retain even a one-unit difference between
+    // the payments, and never subtract nearly equal rounded terms.
+    const slope = 2n * a + b;
+    rate = slope >= 0n ? ratio(2n * balance, d + slope) : ratio(d - slope, 2n * a);
+  }
+  return rate > -1 && Number.isFinite(rate) ? rate : undefined;
 }
 
 /** The largest estimate of IRR that needs no iteration of its own: 100 percent for a period. */

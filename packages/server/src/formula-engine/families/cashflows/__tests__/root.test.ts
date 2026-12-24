@@ -158,6 +158,30 @@ describe('IRR against exact sums', () => {
     }
   });
 
+  test('a two-period return keeps a tiny gain or loss when growth rounds to one', () => {
+    const principal = 2 ** 54;
+    for (const sign of [-1, 1]) {
+      const cells = column([-principal, sign, principal]);
+      expect(num('IRR(K1:K3)', cells)).toBe(sign * 2 ** -55);
+    }
+  });
+
+  test('large losses and gains work in both payment directions and after leading zeros', () => {
+    for (const [start, middle, last, rate] of [
+      [-8, -2, 1, -0.75],
+      [-16, 2, 0.5, -0.75],
+      [-4, 0, 1, -0.5],
+      [-(2 ** 100), 0, 1, 2 ** -50 - 1],
+      [-1, 3, 4, 3],
+      [-1, -1, 12, 2],
+    ] as const) {
+      for (const direction of [-1, 1]) {
+        const cells = column([0, direction * start, direction * middle, direction * last]);
+        expect(num('IRR(K1:K4)', cells)).toBe(rate);
+      }
+    }
+  });
+
   test('a guess that the committed cases reject still has to settle', () => {
     // From guess 2 the first step leaves the domain (`cashflows-record.test.ts`).
     expect(cf('IRR({-100,110},2)')).toBe('function-not-calculated IRR (IRR no-convergence)');

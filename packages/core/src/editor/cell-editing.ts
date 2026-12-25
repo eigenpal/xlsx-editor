@@ -1,10 +1,7 @@
-// Editing, formatting and history commands. Each transaction gives one revision and undo step.
-// Redo and save commit an open edit first. A refusal stops the command with the same reason.
+// Each edit gives one revision and undo step. Redo and save commit the open edit first.
+// A refusal stops the command. The grid announces it. A new selection or sheet clears it.
 // Undo cancels changed text. Closing the surface commits the edit or keeps the refusal visible.
-// The grid announces each refusal. The snapshot lets controls display it without a second
-// announcement. A new selection or a different sheet clears the refusal.
-// View mode refuses commands before reading the workbook. Clear and format act on all selected
-// ranges in one undo step (selection-ranges.ts). Others refuse them with `multiple-ranges`.
+// View mode refuses commands before reading the workbook. Only clear and format act on all ranges.
 
 import type { GridPoint } from '../contracts/index.ts';
 import {
@@ -23,7 +20,6 @@ import {
   type StructuralOpName,
   type WorkbookOp,
 } from '../store/index.ts';
-import type { NumberLocale } from '../cascade/index.ts';
 import { protectionChecks } from '../store/store/sheet-protection.ts';
 import {
   mergeOps,
@@ -60,13 +56,14 @@ import { hiddenMergeRefusal, structureSelectionRefusal } from './hidden-refusals
 import { accessRefusal, contentRefusal } from './open-refusal.ts';
 import { editorDecimalStep } from './decimal-selection.ts';
 import { noteEntries, transactEntries } from './text-entries.ts';
+import { validationRefusal, type PastedCells } from './entry-validation.ts';
 import { shortCall } from './formula-arguments.ts';
 import { withFormulaCorrection } from './formula-correction.ts';
 import { refuseVisiting } from './formula-binding.ts';
 import { unfinishedName } from './formula-unfinished.ts';
 
 export type { CellFont, EditingHost, EditRoute, EditTarget, RunHistory } from './editing-host.ts';
-import type { EditingHost, EditRoute, EditTarget, RunHistory } from './editing-host.ts';
+import type { EditingHost, EditRoute, EditTarget, OpenEdit, RunHistory } from './editing-host.ts';
 
 export { inGrid, REANNOUNCE, type RefusedBy } from './editing-checks.ts';
 import { stepPaste } from './paste-below-table.ts';
@@ -74,14 +71,6 @@ import { inGrid, namedRefusal, ONCE, type RefusedBy } from './editing-checks.ts'
 
 export { editingOf, registerEditing, relabelEditor } from './editing-registry.ts';
 import { commitHeld, focusCellAfterRefusal, focusGridAfter } from './editing-registry.ts';
-
-/** An open edit: the part name of its sheet, its cell, and the number locale that it opened with. */
-type OpenEdit = {
-  readonly part: string;
-  readonly cell: GridPoint;
-  readonly locale: NumberLocale;
-  readonly revision: number;
-};
 
 export class CellEditing {
   #editor: CellEditor | null = null;
@@ -598,7 +587,8 @@ export class CellEditing {
     ops: readonly WorkbookOp[],
     history?: RunHistory,
     command?: EditRefusal['command'],
-    check?: (target: EditTarget) => EditRefusal | null
+    check?: (target: EditTarget) => EditRefusal | null,
+    pasted?: PastedCells
   ): EditResult {
     if (this.#host.viewing()) return this.#refuse({ code: 'view-mode' });
     const open = this.commitOpenEdit();
@@ -614,7 +604,7 @@ export class CellEditing {
       const refusal = check(target);
       if (refusal) return this.#refuse(refusal);
     }
-    return this.#transact(target, ops, command, true, history);
+    return this.#transact(target, ops, command, true, history, undefined, pasted);
   }
 
   /** Say `words` in the language of the editor, in place of the words of the active cell. */
@@ -884,9 +874,8 @@ export class CellEditing {
 
   /**
    * Commit the ops of `command` (none for a cell edit), which a `locked` refusal names. With
-   * `selected`, the history entry keeps the selection of the command as the selection before
-   * it and after it, so undo and redo select it again. A move of the active cell after a
-   * commit is not part of the command.
+   * `selected`, the history entry keeps the selection before and after it, for undo and redo. A
+   * later move of the active cell is not part of it. A value that a rule excludes refuses all ops.
    */
   #transact(
     target: EditTarget,
@@ -894,17 +883,19 @@ export class CellEditing {
     command: EditRefusal['command'],
     selected = true,
     history?: RunHistory,
-    applied?: () => void
+    applied?: () => void,
+    pasted?: PastedCells
   ): EditResult {
+    const invalid = validationRefusal(target, ops, this.#host.locale(), this.route, pasted);
+    if (invalid) return this.#refuse(invalid, command);
     const selection = historySelection(target.entry.name, target.selection, target.focus);
     const after = history ? history.after(selection) : selection;
     // The ops name cells by reference at the target's revision: a later revision refuses them.
     const options: TransactOptions = {
       label: ops[0]!.op,
       baseRevision: target.revision,
-      // No cell command changes the selection: a value, a format, a clear, and an insert or a
-      // delete of rows or columns all keep it, so the selection after equals the one before.
-      // A sheet op gives its own (`RunHistory`), and a paste names its target sheet.
+      // No cell command changes the selection, an insert or a delete of rows or columns included,
+      // so the one after equals the one before. A sheet op and a paste give their own sheet.
       sheet: history?.sheet ?? target.entry.name,
       ...(selected ? { selectionBefore: selection } : {}),
       ...(selected && after ? { selectionAfter: after } : {}),

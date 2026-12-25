@@ -217,6 +217,7 @@ test('safety prerequisites survive plan edits without tying optional features to
     ['host-checks', ['formula-entry']],
     ['arrays', ['records']],
     ['connected', ['jobs', 'grants']],
+    ['validation-stop', ['metadata']],
     ['entry', ['grants']],
     ['server-checks', ['report-sources', 'data-model']],
     ['comparison', ['arrays', 'modes']],
@@ -227,6 +228,7 @@ test('safety prerequisites survive plan edits without tying optional features to
   }
   for (const [step, unnecessary] of [
     ['registry', ['entry', 'automation', 'formula-entry']],
+    ['validation-stop', ['records', 'entry']],
     ['contract', ['chart-model', 'report-model', 'analysis', 'audit', 'collaboration']],
     ['engine', ['worker', 'contract', 'response']],
     ['standalone', ['worker', 'contract', 'feedback']],

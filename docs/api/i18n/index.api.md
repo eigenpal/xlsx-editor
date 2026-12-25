@@ -548,6 +548,93 @@ const enJson: {
             "hidden-delete": string;
             "hidden-merge": string;
             "hidden-entry": string;
+            "data-validation": string;
+        };
+        validationRefused: {
+            message: string;
+            blank: string;
+            list: string;
+            listDates: string;
+            messageDates: string;
+            tooMany: string;
+            whole: {
+                between: string;
+                notBetween: string;
+                equal: string;
+                notEqual: string;
+                lessThan: string;
+                lessThanOrEqual: string;
+                greaterThan: string;
+                greaterThanOrEqual: string;
+            };
+            decimal: {
+                between: string;
+                notBetween: string;
+                equal: string;
+                notEqual: string;
+                lessThan: string;
+                lessThanOrEqual: string;
+                greaterThan: string;
+                greaterThanOrEqual: string;
+            };
+        };
+        validationPasteRefused: {
+            message: string;
+            blank: string;
+            list: string;
+            listDates: string;
+            messageDates: string;
+            listSource: string;
+            messageSource: string;
+            listCopied: string;
+            messageCopied: string;
+            whole: {
+                between: string;
+                notBetween: string;
+                equal: string;
+                notEqual: string;
+                lessThan: string;
+                lessThanOrEqual: string;
+                greaterThan: string;
+                greaterThanOrEqual: string;
+            };
+            decimal: {
+                between: string;
+                notBetween: string;
+                equal: string;
+                notEqual: string;
+                lessThan: string;
+                lessThanOrEqual: string;
+                greaterThan: string;
+                greaterThanOrEqual: string;
+            };
+        };
+        validationSaveRefused: {
+            message: string;
+            blank: string;
+            list: string;
+            listDates: string;
+            messageDates: string;
+            whole: {
+                between: string;
+                notBetween: string;
+                equal: string;
+                notEqual: string;
+                lessThan: string;
+                lessThanOrEqual: string;
+                greaterThan: string;
+                greaterThanOrEqual: string;
+            };
+            decimal: {
+                between: string;
+                notBetween: string;
+                equal: string;
+                notEqual: string;
+                lessThan: string;
+                lessThanOrEqual: string;
+                greaterThan: string;
+                greaterThanOrEqual: string;
+            };
         };
         refusedUnnamed: {
             "shared-formula": string;
@@ -717,6 +804,7 @@ const enJson: {
             "table-overlap": string;
         };
         saveRefused: {
+            "data-validation": string;
             "table-unverified": string;
             "table-header": string;
             loading: string;

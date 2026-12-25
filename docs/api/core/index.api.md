@@ -1071,7 +1071,7 @@ export interface DocumentChange {
 }
 
 // @public
-export const EDIT_REFUSAL_CODES: readonly ['unknown-sheet', 'bad-reference', 'bad-value', 'text-too-long', 'bad-size', 'merge-one-cell', 'merge-overlap', 'merge-drops-values', 'bad-position', 'invalid-sheet', 'shared-formula', 'unreadable-formula', 'formula-syntax', 'r1c1-formula', 'unsupported-function', 'unknown-formula-reference', 'invalid-character', 'unsupported-package', 'cell-alternate-content', 'bad-format', 'unreadable-number-format', 'range-too-large', 'clear-too-large', 'decimals-too-large', 'decimals-unchanged', 'style-limit', 'invalid-part', 'locked', 'structure-blocked', 'sheet-range-blocked', 'grid-full', 'stale-revision', 'history-limit', 'save-failed', 'open-failed', 'sheet-name-invalid', 'sheet-name-too-long', 'sheet-name-taken', 'sheet-name-ambiguous', 'last-sheet', 'nothing-to-undo', 'nothing-to-redo', 'not-editable', 'whole-sheet', 'multiple-ranges', 'too-many-ranges', 'merged-range', 'paste-html', 'clipboard-read', 'clipboard-write', 'copy-too-large', 'copy-conditional-limit', 'copy-array-formula', 'copy-unreadable-formula', 'copy-wrapped-formula', 'paste-unreadable-formula', 'paste-name-scope', 'cut-wrapped-value', 'cut-expired', 'copy-expired', 'paste-reference-outside', 'too-many-rows', 'resize-anchor', 'view-mode', 'composing', 'edit-pending', 'edit-dropped', 'formula-reference', 'unfinished-name', 'loading', 'go-to-reference', 'go-to-name', 'go-to-sheet', 'table-name-invalid', 'table-name-taken', 'table-headers-invalid', 'table-header', 'table-overlap', 'table-range-invalid', 'table-unknown', 'table-unverified', 'table-reference', 'table-destructive', 'unsupported-op', 'hidden-cells', 'hidden-ranges', 'hidden-delete', 'hidden-merge', 'hidden-entry'];
+export const EDIT_REFUSAL_CODES: readonly ['unknown-sheet', 'bad-reference', 'bad-value', 'text-too-long', 'bad-size', 'merge-one-cell', 'merge-overlap', 'merge-drops-values', 'bad-position', 'invalid-sheet', 'shared-formula', 'unreadable-formula', 'formula-syntax', 'r1c1-formula', 'unsupported-function', 'unknown-formula-reference', 'invalid-character', 'unsupported-package', 'cell-alternate-content', 'bad-format', 'unreadable-number-format', 'range-too-large', 'clear-too-large', 'decimals-too-large', 'decimals-unchanged', 'style-limit', 'invalid-part', 'locked', 'structure-blocked', 'sheet-range-blocked', 'grid-full', 'stale-revision', 'history-limit', 'save-failed', 'open-failed', 'sheet-name-invalid', 'sheet-name-too-long', 'sheet-name-taken', 'sheet-name-ambiguous', 'last-sheet', 'nothing-to-undo', 'nothing-to-redo', 'not-editable', 'whole-sheet', 'multiple-ranges', 'too-many-ranges', 'merged-range', 'paste-html', 'clipboard-read', 'clipboard-write', 'copy-too-large', 'copy-conditional-limit', 'copy-array-formula', 'copy-unreadable-formula', 'copy-wrapped-formula', 'paste-unreadable-formula', 'paste-name-scope', 'cut-wrapped-value', 'cut-expired', 'copy-expired', 'paste-reference-outside', 'too-many-rows', 'resize-anchor', 'view-mode', 'composing', 'edit-pending', 'edit-dropped', 'formula-reference', 'unfinished-name', 'loading', 'go-to-reference', 'go-to-name', 'go-to-sheet', 'table-name-invalid', 'table-name-taken', 'table-headers-invalid', 'table-header', 'table-overlap', 'table-range-invalid', 'table-unknown', 'table-unverified', 'table-reference', 'table-destructive', 'unsupported-op', 'hidden-cells', 'hidden-ranges', 'hidden-delete', 'hidden-merge', 'hidden-entry', 'data-validation'];
 
 // @public
 export type EditMove = 'down' | 'up' | 'right' | 'left';
@@ -1333,6 +1333,7 @@ export interface EditRefusal {
     readonly reason?: ChromeDisabledReason;
     readonly subject?: string;
     readonly suggestedFunction?: string;
+    readonly validation?: ValidationReason;
 }
 
 // @public
@@ -2585,7 +2586,7 @@ export function sameNumberLocale(a: NumberLocale | undefined, b: NumberLocale | 
 export function sameSlice<T extends object>(a: T, b: T): boolean;
 
 // @public
-export const SAVE_REFUSAL_CODES: readonly ["loading", "not-editable", "composing", "edit-pending", "view-mode", "unknown-sheet", "bad-reference", "bad-value", "text-too-long", "invalid-sheet", "shared-formula", "unreadable-formula", "formula-syntax", "r1c1-formula", "unsupported-function", "unknown-formula-reference", "unfinished-name", "invalid-character", "unsupported-package", "cell-alternate-content", "style-limit", "invalid-part", "locked", "stale-revision", "history-limit", "save-failed", "table-header", "table-unverified"];
+export const SAVE_REFUSAL_CODES: readonly ["loading", "not-editable", "composing", "edit-pending", "view-mode", "unknown-sheet", "bad-reference", "bad-value", "text-too-long", "invalid-sheet", "shared-formula", "unreadable-formula", "formula-syntax", "r1c1-formula", "unsupported-function", "unknown-formula-reference", "unfinished-name", "invalid-character", "unsupported-package", "cell-alternate-content", "style-limit", "invalid-part", "locked", "stale-revision", "history-limit", "save-failed", "table-header", "table-unverified", "data-validation"];
 
 // @public
 export interface SavedWorkbook {
@@ -3188,6 +3189,18 @@ export function trapTabWithin(panel: HTMLElement, event: KeyboardEvent): boolean
 
 // @internal
 export function trimToolbarGroup<G extends ToolbarFitGroup>(group: G, part: 'bar' | 'panel'): G;
+
+// @public
+export type ValidationOperator = 'between' | 'notBetween' | 'equal' | 'notEqual' | 'lessThan' | 'lessThanOrEqual' | 'greaterThan' | 'greaterThanOrEqual';
+
+// @public
+export interface ValidationReason {
+    readonly key: ValidationReasonKey;
+    readonly params?: Readonly<Record<string, string>>;
+}
+
+// @public
+export type ValidationReasonKey = `editing.validationRefused.${'tooMany' | 'message' | 'blank' | 'list'}` | `editing.validationRefused.${'listDates' | 'messageDates'}` | `editing.validationRefused.${'whole' | 'decimal'}.${ValidationOperator}` | `editing.validationPasteRefused.${'message' | 'blank' | 'list'}` | `editing.validationPasteRefused.${'listDates' | 'messageDates'}` | `editing.validationPasteRefused.${'listSource' | 'messageSource'}` | `editing.validationPasteRefused.${'listCopied' | 'messageCopied'}` | `editing.validationPasteRefused.${'whole' | 'decimal'}.${ValidationOperator}`;
 
 // @public
 export interface ViewMessage {

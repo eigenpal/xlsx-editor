@@ -62,7 +62,9 @@ export function goodPass(id: CaseId, edits: PassEdits = {}): PassRecord {
   const samples = BENCH_WORKLOADS.map((w, i): OpSample => {
     const counts = expectedCounts(w, 'caps');
     const op = span(edits.span?.(i, 'op') ?? SPANS[id]);
-    const win = span(edits.span?.(i, 'win') ?? SPANS[id]);
+    const win = span(
+      edits.span?.(i, 'win') ?? (id === 'normal' ? [400_000, 4, 0] : [400_000, 16, 15])
+    );
     const s: OpSample = {
       workload: w.id,
       cap: w.cap,
@@ -75,7 +77,7 @@ export function goodPass(id: CaseId, edits: PassEdits = {}): PassRecord {
       workerMicros: WALLS[id] - 10_000,
       ...op,
       verified: true,
-      window: { repeats: 2, wallMicros: WALLS[id], ...win, confirmed: true },
+      window: { repeats: 2, wallMicros: 2 * WALLS[id], ...win, confirmed: true },
     };
     return edits.sample ? edits.sample(s, i) : s;
   });

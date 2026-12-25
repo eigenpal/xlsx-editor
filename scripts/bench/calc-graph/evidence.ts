@@ -9,7 +9,8 @@
 // operation and the worker group `cpu.stat` before and after it; the memory peak; the supervisor
 // close report; the worker meter totals of the executor; and the cleanup. Each workload also has
 // a slowdown window: `repeats` timed operations between two `cpu.stat` readings. The repeats
-// derive from the CPU of the normal timed operation (`windowRepeats`), and both passes use them.
+// start with the CPU of the normal timed operation. A short normal window can grow once.
+// Both passes use the final repeat count, and every repeat contributes to the ratio.
 // The evidence lists the passes in `CASE_IDS` order, and its saved verdicts must equal the
 // verdicts that this module computes again. This module checks those records and derives three
 // verdicts:
@@ -33,7 +34,7 @@ import { BENCH_PROFILE, PROFILE_ID, canonicalJson, profileSha256 } from './profi
 import { BENCH_WORKLOADS } from './workload-table';
 import type { Workload, WorkloadSize } from './workload-types';
 
-export const EVIDENCE_SCHEMA = 'calc-graph-evidence/1';
+export const EVIDENCE_SCHEMA = 'calc-graph-evidence/2';
 export const MAX_PASS_SAMPLES = 16;
 
 /**
@@ -44,13 +45,13 @@ export const MAX_PASS_SAMPLES = 16;
 export const CLOCK_MARGIN_MICROS = 1;
 
 /**
- * The repeats of a slowdown window, from the CPU of one timed operation of the normal pass: the
- * fewest repeats that reach `windowUsageMicros`, from 1 to `maxRepeats`.
+ * Estimate the repeats from the CPU time of one operation, then from all repeats so far.
+ * Keep the work already measured. The initial estimate and the extension share one cap.
  */
-export function windowRepeats(usageMicros: number): number {
-  if (!Number.isSafeInteger(usageMicros) || usageMicros <= 0) return 1;
-  const n = Math.ceil(BENCH_PROFILE.windowUsageMicros / usageMicros);
-  return Math.min(BENCH_PROFILE.maxRepeats, Math.max(1, n));
+export function windowRepeats(usageMicros: number, measured = 1): number {
+  if (!Number.isSafeInteger(usageMicros) || usageMicros <= 0) return measured;
+  const n = Math.ceil((BENCH_PROFILE.windowUsageMicros * measured) / usageMicros);
+  return Math.min(BENCH_PROFILE.maxRepeats, Math.max(measured, n));
 }
 
 /**
@@ -101,6 +102,8 @@ export interface ReportedWork extends WorkCounts {
 /** A slowdown window: `repeats` timed operations between two outside `cpu.stat` readings. */
 export interface WindowSample {
   readonly repeats: number;
+  /** Only an extended normal window has this reading, taken after its initial repeats. */
+  readonly atEstimate?: CpuStat;
   /** The sum of the supervisor wall times of the repeats. */
   readonly wallMicros: number;
   readonly before: CpuStat | null;
@@ -269,7 +272,8 @@ const deltaValid = (d: Delta): boolean =>
 function readingsGrow(samples: readonly OpSample[]): boolean {
   const seq: CpuStat[] = [];
   for (const s of samples)
-    for (const r of [s.before, s.after, s.window?.before, s.window?.after]) if (r) seq.push(r);
+    for (const r of [s.before, s.after, s.window?.before, s.window?.atEstimate, s.window?.after])
+      if (r) seq.push(r);
   return seq.every((r, i) => i === 0 || grows(seq[i - 1]!, r));
 }
 
@@ -403,18 +407,22 @@ export function checkPass(pass: PassRecord, options: PassOptions): Gap[] {
       gap('work-unbound', field);
     if (!validMeasurement(s.wallMicros, s.workerMicros)) gap('wall-invalid', field);
     cpuGaps(s, field, quota, gap);
-    // The normal pass derives the window repeats from its own timed operation.
+    // Reconstruct both counts. A short window cannot skip its extension, and the second
+    // pass cannot choose a different count. Check the quota on each side of the reading.
     const used = delta(s);
-    if (
-      id === 'normal' &&
-      s.window !== null &&
-      used !== null &&
-      deltaValid(used) &&
-      used.usage > 0 &&
-      s.window.repeats !== windowRepeats(used.usage)
-    )
-      gap('repeats-mismatch', field);
     const win = s.window;
+    if (win?.atEstimate) {
+      if (id !== 'normal') gap('repeats-mismatch', field);
+      cpuGaps({ before: win.before, after: win.atEstimate }, field, quota, gap);
+      cpuGaps({ before: win.atEstimate, after: win.after }, field, quota, gap);
+    }
+    if (id === 'normal' && win && used && deltaValid(used) && used.usage > 0) {
+      const first = windowRepeats(used.usage);
+      const span = delta({ before: win.before, after: win.atEstimate ?? win.after });
+      const count = span ? windowRepeats(span.usage, first) : first;
+      if (win.repeats !== count || count > first !== (win.atEstimate !== undefined))
+        gap('repeats-mismatch', field);
+    }
     if (
       win === null ||
       !win.confirmed ||
@@ -714,8 +722,11 @@ function shapePass(raw: unknown, id: CaseId): PassRecord {
     const repeats = int(own(w, 'repeats'));
     const wall = int(own(w, 'wallMicros'));
     if (w === null || repeats === null || wall === null) return null;
+    const atEstimate = stat(own(w, 'atEstimate'));
+    if (own(w, 'atEstimate') !== undefined && !atEstimate) return null;
     return {
       repeats,
+      ...(atEstimate ? { atEstimate } : {}),
       wallMicros: wall,
       before: stat(own(w, 'before')),
       after: stat(own(w, 'after')),

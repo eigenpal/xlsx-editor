@@ -250,6 +250,41 @@ describe('verdicts', () => {
     expect(codes(check.gaps)).toContain('window-invalid');
   });
 
+  test('bind the extra repeats to the CPU reading at the original estimate', () => {
+    // The first operation predicts two repeats. They take 160 ms together, so five are due.
+    const normal = goodPass('normal', {
+      sample: (s) => {
+        const w = s.window!;
+        const b = w.before!;
+        const atEstimate = { ...b, usageMicros: b.usageMicros + 160_000, periods: b.periods + 2 };
+        return { ...s, window: { ...w, atEstimate, repeats: 5 } };
+      },
+    });
+    const slow = goodPass('slowdown-4x', {
+      sample: (s) => ({ ...s, window: { ...s.window!, repeats: 5 } }),
+    });
+    const raw = goodEvidence(normal, slow);
+    expect(checkBenchEvidence(raw, PINS).accepted).toBe(true);
+    const probe = (atEstimate: unknown) => {
+      const samples = normal.samples.map((s) => ({ ...s, window: { ...s.window!, atEstimate } }));
+      return codes(
+        checkBenchEvidence({ ...raw, passes: [{ ...normal, samples }, slow] }, PINS).gaps
+      );
+    };
+    expect(probe(undefined)).toContain('repeats-mismatch');
+    expect(probe({})).toContain('window-invalid');
+    expect(probe(stat(0, 0, 0))).toContain('counter-regression');
+    expect(probe(stat(310_000, 2, 0))).toContain('quota-exceeded');
+    expect(probe(stat(350_000, 4, 0))).toContain('repeats-mismatch');
+  });
+
+  test('a short first window cannot silently omit the remaining measurements', () => {
+    const short = goodPass('normal', {
+      span: (_, p) => (p === 'win' ? [160_000, 2, 0] : undefined),
+    });
+    expect(checkPass(short, { live: true })).toEqual(each('repeats-mismatch', 'normal'));
+  });
+
   test('derive the window repeats from the normal timed operation', () => {
     const repeats = (n: number) => (s: OpSample) => ({
       ...s,
@@ -331,8 +366,8 @@ describe('verdicts', () => {
     const slowWall = (wallMicros: number) =>
       goodPass('slowdown-4x', { sample: (s) => ({ ...s, window: { ...s.window!, wallMicros } }) });
     const normal = goodPass('normal');
-    expect(slowdownRatios(normal, slowWall(600_000)).gaps).toEqual([]);
-    expect(slowdownRatios(normal, slowWall(599_999)).gaps).toEqual(
+    expect(slowdownRatios(normal, slowWall(1_200_000)).gaps).toEqual([]);
+    expect(slowdownRatios(normal, slowWall(1_199_999)).gaps).toEqual(
       each('ratio-low', 'slowdown-4x')
     );
     const unthrottled = goodPass('slowdown-4x', {

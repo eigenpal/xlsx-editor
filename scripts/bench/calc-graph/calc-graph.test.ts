@@ -98,6 +98,7 @@ describe('the profile and the kind entry', () => {
     );
     expect(BENCH_PROFILE.maxRepeats).toBe(80);
     expect(BENCH_PROFILE.windowUsageMicros).toBe(400_000);
+    expect(BENCH_PROFILE.windowSizing).toBe('extend-once');
     expect(profileSha256()).toMatch(/^[0-9a-f]{64}$/);
     expect(profileSha256({ ...BENCH_PROFILE, minSlowdownRatio: 2 })).not.toBe(profileSha256());
   });
@@ -642,7 +643,10 @@ async function fakePass(o: FakeOptions = {}) {
       async cpu() {
         log.push('cpu');
         cpuCalls++;
-        return o.cpu ? o.cpu(cpuCalls) : stat(cpuCalls * 50_000, cpuCalls, 0);
+        if (o.cpu) return o.cpu(cpuCalls);
+        // With five readings per workload, the last span covers eight operations.
+        const units = cpuCalls + 7 * Math.floor(cpuCalls / 5);
+        return stat(units * 50_000, units, 0);
       },
       async memoryEvents() {
         log.push('events');
@@ -732,6 +736,61 @@ describe('one pass', () => {
     expect(s.window).toMatchObject({ repeats: 8, wallMicros: 8000, confirmed: true });
     // prepare, measure and confirm two records each, verify six, and two for each repeat.
     expect(pass.records).toBe(2 + 2 + 6 + 8 * 2 + 2);
+  });
+
+  test('keeps every repeat when a faster window needs more work than the first operation predicted', async () => {
+    const table = DOUBLE_WORKLOADS.slice(0, 1);
+    // The first operation takes 20 ms of CPU. Its 20 repeats take only 120 ms.
+    const readings = [0, 0, 20_000, 20_000, 140_000, 422_000];
+    const { pass, submits } = await fakePass({
+      table,
+      cpu: (n) => stat(readings[n - 1]!, n, 0),
+    });
+    expect(pass.stopped).toBeNull();
+    const s = pass.samples[0]!;
+    expect(s.wallMicros).toBe(1000);
+    expect(s.window).toMatchObject({
+      repeats: 67,
+      wallMicros: 67_000,
+      atEstimate: stat(140_000, 5, 0),
+      confirmed: true,
+    });
+    expect(submits).toHaveLength(67 + 4);
+    const slow = await fakePass({
+      table,
+      id: 'slowdown-4x',
+      repeats: new Map([[s.workload, s.window!.repeats]]),
+    });
+    expect(slow.pass.stopped).toBeNull();
+    expect(slow.submits).toEqual(submits);
+    expect(slow.pass.samples[0]!.window).not.toHaveProperty('atEstimate');
+  });
+
+  test('caps the extra work and refuses a missing final CPU reading', async () => {
+    const table = DOUBLE_WORKLOADS.slice(0, 1);
+    const { pass, submits } = await fakePass({
+      table,
+      cpu: (n) => (n === 6 ? null : stat(n * 50_000, n, 0)),
+    });
+    expect(pass.stopped?.op).toBe('window-cpu');
+    expect(submits.filter((op) => op === 'measure:0')).toHaveLength(1 + 64);
+    expect(submits).not.toContain('confirm:0');
+    const capped = await fakePass({
+      table,
+      cpu: (n) => stat([0, 0, 50_000, 50_000, 50_001, 300_000][n - 1]!, n, 0),
+    });
+    expect(capped.pass.stopped).toBeNull();
+    expect(capped.pass.samples[0]!.window?.repeats).toBe(BENCH_PROFILE.maxRepeats);
+  });
+
+  test('a slow pass cannot invent or exceed the normal repeat count', async () => {
+    const table = DOUBLE_WORKLOADS.slice(0, 1);
+    for (const n of [undefined, 0, 1.5, BENCH_PROFILE.maxRepeats + 1]) {
+      const repeats = n === undefined ? new Map<string, number>() : new Map([[table[0]!.id, n]]);
+      const { pass, submits } = await fakePass({ id: 'slowdown-4x', table, repeats });
+      expect(pass.stopped?.op).toBe('window-repeats');
+      expect(submits).toEqual(['prepare:0', 'measure:0', 'verify:0']);
+    }
   });
 
   test('reuses the window repeats of the normal pass', async () => {

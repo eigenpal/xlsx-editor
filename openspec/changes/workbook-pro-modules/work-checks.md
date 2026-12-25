@@ -39,6 +39,7 @@ For every new route, read, cache or job, include its work check with the impleme
 | preview | drawing.visible | Compare visible geometry, label layout, clipped regions and visited anchors at fixed zoom. | Lay out an unchanged distant drawing on every scroll. |
 | display | grid.format | Count affected styles, text measurements, wrapped rows and paint regions. | Keep old measurements after a font change. |
 | metadata | range.move | Count moved references, untouched ranges, validation passes and refused writes. | Miss a note in a shifted row. |
+| validation-stop | validation.stop | Count rule checks for a two-row paste. Verify that refusal leaves the cells and undo history unchanged. | Write the first row before refusing the second row. |
 | records | table.filter | Count existing rows visited, summary builds and invalidated readers after one edit. | Rescan the full range from a paint callback. |
 | table-tests | table.restore | Compare filtered membership, manual hiding, note identity and undo after save and reopen. | Reveal an uncertain hidden record when clearing a filter. |
 | navigation | grid.jump | Count preceding blocks visited, endpoint lookups, visible rows and selection notifications. | Traverse all preceding rows on a warm jump. |

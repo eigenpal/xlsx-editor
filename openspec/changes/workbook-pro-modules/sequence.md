@@ -37,6 +37,7 @@ Read the [implementation guide](execution.md) before starting. Use the first ava
 | preview | workbook-diagrams | 2.1 2.2 2.3 | chart-read | Check each drawing family without licensed imports |
 | display | workbook-everyday-editing | 3.1 3.2 3.3 | files preview report-read | Match styles, print geometry, placeholders and notes |
 | metadata | workbook-table-editing | 4.1 | tables-read chart-read report-read | Verify every supported movement and its refusal cases |
+| validation-stop | workbook-table-editing | 2.5 2.6 | metadata | Check stop alerts before applying a typed value or a paste |
 | records | workbook-table-editing | 2.1 2.2 2.3 2.4 | metadata | Keep records, validation, formulas and filters together |
 | table-tests | workbook-table-editing | 4.2 4.3 3.1 3.2 | records indexes | Preserve uncertain hiding and reject stale keys |
 | navigation | workbook-everyday-editing | 1.3 1.4 | files metadata | Keep focus, pane geometry and safe reference movement |

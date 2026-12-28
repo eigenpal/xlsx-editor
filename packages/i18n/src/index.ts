@@ -47,6 +47,7 @@
 // JSON files. Edit the JSON, not this block.
 
 import enJson from '../en.json';
+import zhCNJson from '../zh-CN.json';
 
 /**
  * Full locale string set, auto-derived from `en.json` (the source of truth).
@@ -66,10 +67,13 @@ export type LocaleStrings = typeof enJson;
  * @public
  */
 // prettier-ignore
-export type LocaleCode = 'en';
+export type LocaleCode = 'en' | 'zh-CN';
 
 /** English (`en`) — the source of truth, 100% covered. @public */
 export const en: LocaleStrings = enJson;
+
+/** Simplified Chinese (`zh-CN`). Community-maintained; null leaves fall back to English. @public */
+export const zhCN: PartialLocaleStrings = zhCNJson;
 
 /**
  * Every shipped locale, keyed by BCP-47 tag. Use for runtime locale
@@ -87,6 +91,7 @@ export const en: LocaleStrings = enJson;
  */
 export const locales: Record<LocaleCode, PartialLocaleStrings> = {
   en,
+  'zh-CN': zhCN,
 };
 // ─── GENERATED END ───
 

@@ -43,6 +43,8 @@ export {
   type EditRefusalCode,
   type EditResult,
 } from './cell-input.ts';
+export type { ValidationOperator } from '../cascade/data-validation.ts';
+export { type ValidationReason, type ValidationReasonKey } from './entry-validation.ts';
 export {
   CLIPBOARD_TYPE,
   type ClipboardContent,

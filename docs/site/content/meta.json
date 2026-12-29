@@ -29,6 +29,7 @@
     "workbook-limits",
     "file-handling",
     "connected-editing",
-    "table-editing"
+    "table-editing",
+    "data-validation"
   ]
 }

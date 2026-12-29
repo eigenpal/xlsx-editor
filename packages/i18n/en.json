@@ -506,7 +506,94 @@
       "hidden-ranges": "The command did not run: hidden rows or columns split the selection, and the command cannot change its parts together. Select fewer rows or columns, then try again.",
       "hidden-delete": "Nothing was deleted: the selection has hidden rows or columns, and a delete would remove them too. Select rows or columns with no hidden ones between them, then try again.",
       "hidden-merge": "The cells were not merged: the hidden cell {subject} holds a value that the merge would remove. Select a range without that cell, then try again.",
-      "hidden-entry": "Nothing was entered: the active cell {subject} is in a hidden row or column. Select a cell that shows in the grid, then try again."
+      "hidden-entry": "Nothing was entered: the active cell {subject} is in a hidden row or column. Select a cell that shows in the grid, then try again.",
+      "data-validation": "The edit was not applied: a data validation rule of the sheet does not accept a value."
+    },
+    "validationRefused": {
+      "message": "The edit was not applied: {subject} does not accept this value. Message in the workbook: “{message}” To cancel an open cell edit, press Escape.",
+      "blank": "The edit was not applied: {subject} cannot be empty. To cancel an open cell edit, press Escape.",
+      "list": "The edit was not applied: {subject} accepts only a value of this list: {items}. To cancel an open cell edit, press Escape.",
+      "listDates": "The edit was not applied: {subject} accepts only a value of this list. If a date has a form in parentheses, enter that form: {items}. To cancel an open cell edit, press Escape.",
+      "messageDates": "The edit was not applied: {subject} does not accept this value. Message in the workbook: “{message}” If a list date has a form in parentheses, enter that form: {items}. To cancel an open cell edit, press Escape.",
+      "tooMany": "The edit was not applied: the sheet has too many data validation rules to check it. Paste fewer cells.",
+      "whole": {
+        "between": "The edit was not applied: {subject} accepts only a whole number from {a} to {b}. To cancel an open cell edit, press Escape.",
+        "notBetween": "The edit was not applied: {subject} accepts only a whole number of at most {a} or of at least {b}. To cancel an open cell edit, press Escape.",
+        "equal": "The edit was not applied: {subject} accepts only the whole number {a}. To cancel an open cell edit, press Escape.",
+        "notEqual": "The edit was not applied: {subject} accepts only a whole number other than {a}. To cancel an open cell edit, press Escape.",
+        "lessThan": "The edit was not applied: {subject} accepts only a whole number less than {a}. To cancel an open cell edit, press Escape.",
+        "lessThanOrEqual": "The edit was not applied: {subject} accepts only a whole number of at most {a}. To cancel an open cell edit, press Escape.",
+        "greaterThan": "The edit was not applied: {subject} accepts only a whole number greater than {a}. To cancel an open cell edit, press Escape.",
+        "greaterThanOrEqual": "The edit was not applied: {subject} accepts only a whole number of at least {a}. To cancel an open cell edit, press Escape."
+      },
+      "decimal": {
+        "between": "The edit was not applied: {subject} accepts only a number from {a} to {b}. To cancel an open cell edit, press Escape.",
+        "notBetween": "The edit was not applied: {subject} accepts only a number of at most {a} or of at least {b}. To cancel an open cell edit, press Escape.",
+        "equal": "The edit was not applied: {subject} accepts only the number {a}. To cancel an open cell edit, press Escape.",
+        "notEqual": "The edit was not applied: {subject} accepts only a number other than {a}. To cancel an open cell edit, press Escape.",
+        "lessThan": "The edit was not applied: {subject} accepts only a number less than {a}. To cancel an open cell edit, press Escape.",
+        "lessThanOrEqual": "The edit was not applied: {subject} accepts only a number of at most {a}. To cancel an open cell edit, press Escape.",
+        "greaterThan": "The edit was not applied: {subject} accepts only a number greater than {a}. To cancel an open cell edit, press Escape.",
+        "greaterThanOrEqual": "The edit was not applied: {subject} accepts only a number of at least {a}. To cancel an open cell edit, press Escape."
+      }
+    },
+    "validationPasteRefused": {
+      "message": "The cells were not pasted: {subject} does not accept this value. Message in the workbook: “{message}”",
+      "blank": "The cells were not pasted: {subject} cannot be empty.",
+      "list": "The cells were not pasted: {subject} accepts only a value of this list: {items}.",
+      "listDates": "The cells were not pasted: {subject} accepts only a value of this list. If a date has a form in parentheses, enter that form: {items}.",
+      "messageDates": "The cells were not pasted: {subject} does not accept this value. Message in the workbook: “{message}” If a list date has a form in parentheses, enter that form: {items}.",
+      "listSource": "The cells were not pasted: {subject} accepts only a value of this list: {items}. The source cell {source} reads these dates in another way: {sourceItems}. If a date has a form in parentheses, enter the form of the cell where you type. Then copy or cut {source} again if you corrected it.",
+      "messageSource": "The cells were not pasted: {subject} does not accept this value. Message in the workbook: “{message}” List for {subject}: {items}. The source cell {source} reads these dates in another way: {sourceItems}. If a date has a form in parentheses, enter the form of the cell where you type. Then copy or cut {source} again if you corrected it.",
+      "listCopied": "The cells were not pasted: {subject} accepts only a value of this list. The copy reads some list dates in another way. Type the date in {subject}. If a date has a form in parentheses, enter that form: {items}.",
+      "messageCopied": "The cells were not pasted: {subject} does not accept this value. Message in the workbook: “{message}” The copy reads some list dates in another way. Type the date in {subject}. If a date has a form in parentheses, enter that form: {items}.",
+      "whole": {
+        "between": "The cells were not pasted: {subject} accepts only a whole number from {a} to {b}.",
+        "notBetween": "The cells were not pasted: {subject} accepts only a whole number of at most {a} or of at least {b}.",
+        "equal": "The cells were not pasted: {subject} accepts only the whole number {a}.",
+        "notEqual": "The cells were not pasted: {subject} accepts only a whole number other than {a}.",
+        "lessThan": "The cells were not pasted: {subject} accepts only a whole number less than {a}.",
+        "lessThanOrEqual": "The cells were not pasted: {subject} accepts only a whole number of at most {a}.",
+        "greaterThan": "The cells were not pasted: {subject} accepts only a whole number greater than {a}.",
+        "greaterThanOrEqual": "The cells were not pasted: {subject} accepts only a whole number of at least {a}."
+      },
+      "decimal": {
+        "between": "The cells were not pasted: {subject} accepts only a number from {a} to {b}.",
+        "notBetween": "The cells were not pasted: {subject} accepts only a number of at most {a} or of at least {b}.",
+        "equal": "The cells were not pasted: {subject} accepts only the number {a}.",
+        "notEqual": "The cells were not pasted: {subject} accepts only a number other than {a}.",
+        "lessThan": "The cells were not pasted: {subject} accepts only a number less than {a}.",
+        "lessThanOrEqual": "The cells were not pasted: {subject} accepts only a number of at most {a}.",
+        "greaterThan": "The cells were not pasted: {subject} accepts only a number greater than {a}.",
+        "greaterThanOrEqual": "The cells were not pasted: {subject} accepts only a number of at least {a}."
+      }
+    },
+    "validationSaveRefused": {
+      "message": "The workbook was not saved: {subject} does not accept the value of the cell edit. Message in the workbook: “{message}” Correct the value, or press Escape to cancel the edit, then save.",
+      "blank": "The workbook was not saved: {subject} cannot be empty. Correct the value, or press Escape to cancel the edit, then save.",
+      "list": "The workbook was not saved: {subject} accepts only a value of this list: {items}. Correct the value, or press Escape to cancel the edit, then save.",
+      "listDates": "The workbook was not saved: {subject} accepts only a value of this list. If a date has a form in parentheses, enter that form: {items}. Correct the value, or press Escape to cancel the edit, then save.",
+      "messageDates": "The workbook was not saved: {subject} does not accept the value of the cell edit. Message in the workbook: “{message}” If a list date has a form in parentheses, enter that form: {items}. Correct the value, or press Escape to cancel the edit, then save.",
+      "whole": {
+        "between": "The workbook was not saved: {subject} accepts only a whole number from {a} to {b}. Correct the value, or press Escape to cancel the edit, then save.",
+        "notBetween": "The workbook was not saved: {subject} accepts only a whole number of at most {a} or of at least {b}. Correct the value, or press Escape to cancel the edit, then save.",
+        "equal": "The workbook was not saved: {subject} accepts only the whole number {a}. Correct the value, or press Escape to cancel the edit, then save.",
+        "notEqual": "The workbook was not saved: {subject} accepts only a whole number other than {a}. Correct the value, or press Escape to cancel the edit, then save.",
+        "lessThan": "The workbook was not saved: {subject} accepts only a whole number less than {a}. Correct the value, or press Escape to cancel the edit, then save.",
+        "lessThanOrEqual": "The workbook was not saved: {subject} accepts only a whole number of at most {a}. Correct the value, or press Escape to cancel the edit, then save.",
+        "greaterThan": "The workbook was not saved: {subject} accepts only a whole number greater than {a}. Correct the value, or press Escape to cancel the edit, then save.",
+        "greaterThanOrEqual": "The workbook was not saved: {subject} accepts only a whole number of at least {a}. Correct the value, or press Escape to cancel the edit, then save."
+      },
+      "decimal": {
+        "between": "The workbook was not saved: {subject} accepts only a number from {a} to {b}. Correct the value, or press Escape to cancel the edit, then save.",
+        "notBetween": "The workbook was not saved: {subject} accepts only a number of at most {a} or of at least {b}. Correct the value, or press Escape to cancel the edit, then save.",
+        "equal": "The workbook was not saved: {subject} accepts only the number {a}. Correct the value, or press Escape to cancel the edit, then save.",
+        "notEqual": "The workbook was not saved: {subject} accepts only a number other than {a}. Correct the value, or press Escape to cancel the edit, then save.",
+        "lessThan": "The workbook was not saved: {subject} accepts only a number less than {a}. Correct the value, or press Escape to cancel the edit, then save.",
+        "lessThanOrEqual": "The workbook was not saved: {subject} accepts only a number of at most {a}. Correct the value, or press Escape to cancel the edit, then save.",
+        "greaterThan": "The workbook was not saved: {subject} accepts only a number greater than {a}. Correct the value, or press Escape to cancel the edit, then save.",
+        "greaterThanOrEqual": "The workbook was not saved: {subject} accepts only a number of at least {a}. Correct the value, or press Escape to cancel the edit, then save."
+      }
     },
     "refusedUnnamed": {
       "shared-formula": "The edit was not applied: it would change a formula range that the editor cannot rewrite or remove. Edit another cell.",
@@ -676,6 +763,7 @@
       "table-overlap": "The filter was not changed: a table uses the same rows, or a merged or formula range is in the column. Check {subject}."
     },
     "saveRefused": {
+      "data-validation": "The workbook was not saved: a data validation rule does not accept the value of the cell edit. Correct the value, or press Escape to cancel the edit, then save.",
       "table-unverified": "The workbook was not saved: the editor cannot verify the table content. Press Escape to cancel the edit.",
       "table-header": "The workbook was not saved: you cannot edit a table header directly. Press Escape to cancel the edit.",
       "loading": "The workbook was not saved: a workbook is loading.",

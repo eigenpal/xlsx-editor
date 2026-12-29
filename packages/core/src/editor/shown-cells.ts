@@ -614,6 +614,16 @@ function formattedIn(sheet: SheetIndex, parts: readonly ShownRange[]): GridPoint
   return [...plain.values()];
 }
 
+/** The ops of `clearManyOps` that empty a cell. An empty entry writes the same op (`emptiesCell`). */
+const clearing = new WeakSet<WorkbookOp>();
+
+/**
+ * Whether a clear made `op` to empty one cell. A typed or pasted empty entry has the same op name
+ * and value, so only the op itself tells the two apart, as in the paste of a cut, which has both. A
+ * copy of the op is an entry again.
+ */
+export const emptiesCell = (op: WorkbookOp): boolean => clearing.has(op);
+
 /**
  * The ops that clear many pieces, one op for each cell that the clear changes. The store applies a
  * run of them in one pass. A shared formula master needs a pass of its own, which keeps the
@@ -663,8 +673,16 @@ export function clearManyOps(
   const plain = kind === 'contents' ? [] : formattedIn(sheet, parts);
   if (!plain) return TOO_MANY;
   const ops: WorkbookOp[] = [];
-  for (const ref of values)
-    ops.push({ op: 'setCellValue', sheet: entry.name, ref, value: { type: 'empty' } });
+  for (const ref of values) {
+    const op: WorkbookOp = {
+      op: 'setCellValue',
+      sheet: entry.name,
+      ref,
+      value: { type: 'empty' },
+    };
+    clearing.add(op);
+    ops.push(op);
+  }
   for (const ref of masters) ops.push(...clearOps(entry.name, ref, 'contents'));
   for (const at of plain)
     ops.push({ op: 'setCellFormatIndex', sheet: entry.name, ref: formatCellRef(at), index: 0 });

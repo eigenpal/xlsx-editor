@@ -172,16 +172,33 @@ export const TABLE_FEATURES: readonly SupportFeature[] = [
     },
   },
   {
+    id: 'editing.data-validation',
+    name: 'Data validation of entered values',
+    category: 'editing',
+    status: 'partial',
+    notes:
+      'The editor refuses a typed or pasted value that breaks a rule with a stop alert. One bad value refuses the whole paste. The rule must be a list of quoted text, or a whole or decimal comparison with number constants. The message shows the error text of the rule, or what the rule accepts. A list text matches without its case. A date in a list reads in the day and month order of the number format code of the cell. For a copied cell, that is the format that it brings. When the code states no order for the form of that date, it reads in the US English order and in the order of the locale. A date that can be only one day, such as 15/09/2026, is that day. The message shows a form with the year first for each date when a list date can be two days. It does so too when the cell saves a list date as text. When the source cell of a paste reads list dates in another way, the message names that cell and shows those dates as it reads them. The editor compares the full list, and the dates that differ come first. If the source cell may have moved, the message describes only the target cell. The same applies when only the copy keeps the old date format. Text that reads as a number in the locale is checked as that number. A value that the cell already stores is not checked. `allowBlank` decides an empty entry, and a clear always applies, also the clear of the source of a cut. A rule with a reference, a name or a formula is not checked. Nor is a date, time, text length or custom rule, a rule with a warning or information alert, or a rule in an extension. A formula, an ISO 8601 date cell and an automation write are not checked either. The grid shows no list and no input message.',
+    docsLink: '/docs/data-validation',
+    evidence: {
+      tests: [
+        `${CORE}/cascade/__tests__/data-validation.test.ts`,
+        `${CORE}/editor/__tests__/entry-validation.test.ts`,
+        `${CORE}/editor/__tests__/entry-validation-dates.test.ts`,
+      ],
+    },
+  },
+  {
     id: 'save.data-validation',
     name: 'Data validation',
     category: 'save',
     status: 'unsupported',
     notes:
-      'A save keeps the rules (`x:dataValidations`). The editor does not check an entered value against a rule. Structural edits of a sheet with a rule are refused.',
+      'A save keeps the rules (`x:dataValidations`), also those that the editor does not check. The editor cannot add, change or remove a rule. Structural edits of a sheet with a rule are refused.',
     evidence: {
       tests: [
         `${CORE}/store/__tests__/structure-refusals.test.ts`,
         `${CORE}/store/__tests__/preserved-content.test.ts`,
+        `${CORE}/editor/__tests__/entry-validation.test.ts`,
       ],
     },
   },

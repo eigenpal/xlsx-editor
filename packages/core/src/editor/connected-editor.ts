@@ -324,6 +324,15 @@ class ConnectedSession implements EditRoute, EditorConnection {
 
   // ---- The route of the editing commands ---------------------------------------------------
 
+  unsent(store: WorkbookDocumentStore, ops: readonly WorkbookOp[]): EditResult | null {
+    if (!this.#current() || store !== this.#store) return null;
+    if (this.#mirror === 'diverged') return this.#refuse('mirror-diverged');
+    // Only cell values go to the writer; a command with any other op is refused whole.
+    if (ops.length === 0 || !ops.every(isValueEdit)) return this.#refuse('connected-unsupported');
+    if (ops.length > this.maxOps) return this.#refuse('command-too-large');
+    return null;
+  }
+
   edit(
     target: EditTarget,
     ops: readonly WorkbookOp[],
@@ -331,16 +340,17 @@ class ConnectedSession implements EditRoute, EditorConnection {
     applied?: () => void
   ): EditResult | null {
     if (!this.#current() || target.store !== this.#store) return null;
-    if (this.#mirror === 'diverged') return this.#refuse('mirror-diverged');
-    // Only cell values go to the writer; a command with any other op is refused whole.
-    if (ops.length === 0 || !ops.every(isValueEdit)) return this.#refuse('connected-unsupported');
+    const unsent = this.unsent(target.store, ops);
+    if (unsent) return unsent;
     const command: ConnectionCommand = {
       kind: 'edit',
-      ops: ops.map((o): ConnectionOp =>
-        o.op === 'clearValues'
-          ? { op: o.op, sheet: o.sheet, ref: o.ref }
-          : { op: o.op, sheet: o.sheet, ref: o.ref, value: o.value }
-      ),
+      ops: ops
+        .filter(isValueEdit)
+        .map((o): ConnectionOp =>
+          o.op === 'clearValues'
+            ? { op: o.op, sheet: o.sheet, ref: o.ref }
+            : { op: o.op, sheet: o.sheet, ref: o.ref, value: o.value }
+        ),
       selectionBefore: options.selectionBefore ?? null,
       selectionAfter: options.selectionAfter ?? null,
     };

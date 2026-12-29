@@ -20,6 +20,14 @@ import type { CellChanges } from './connected-cells.ts';
 import type { ConnectedCellResults } from './connected-editor.ts';
 import type { WaitingWrites } from './shown-cells.ts';
 
+/** An open edit: the part name of its sheet, its cell, and the number locale that it opened with. */
+export interface OpenEdit {
+  readonly part: string;
+  readonly cell: GridPoint;
+  readonly locale: NumberLocale;
+  readonly revision: number;
+}
+
 /** The workbook and the shown sheet that an edit applies to. */
 export interface EditTarget {
   readonly store: WorkbookDocumentStore;
@@ -146,6 +154,11 @@ export interface EditRoute {
     options: TransactOptions,
     applied?: () => void
   ): EditResult | null;
+  /**
+   * The refusal of ops that `edit` cannot send for `store`, by their kinds and their count
+   * (`maxOps`), or null. It sends nothing. Only `edit` finds a full queue or too many bytes.
+   */
+  unsent?(store: WorkbookDocumentStore, ops: readonly WorkbookOp[]): EditResult | null;
   /** Send an undo or a redo, or refuse it. */
   step(target: EditTarget, step: 'undo' | 'redo'): EditResult | null;
   /**

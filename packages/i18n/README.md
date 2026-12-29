@@ -85,7 +85,7 @@ To add a locale, follow these steps:
 
 ### Refusal messages
 
-Each refusal message is one key that holds the whole message. The editor shows the text of the key as it is, with its placeholders filled in. It never joins keys or cuts translated text. Translate each message as one unit. The editor picks the key from six families:
+Each refusal message is one key that holds the whole message. The editor shows the text of the key as it is, with its placeholders filled in. It never joins keys or cuts translated text. Translate each message as one unit. The editor picks the key from nine families:
 
 - `editing.refused.<code>` is the message of a refused command that no other family covers, one for each refusal code.
 - `editing.lockedRefused.<key>` is the message of a `locked` refusal of a format, clear, cut, paste, resize, structure, merge, or sheet command. The editor picks the key from the protection rule (`lock`), then from the command:
@@ -98,6 +98,9 @@ Each refusal message is one key that holds the whole message. The editor shows t
 - `editing.notWorksheetRefused.named` and `editing.notWorksheetRefused.unnamed` are the message of a `structure-blocked` refusal whose `about` kind is `not-worksheet`. That is a move or a delete of a sheet that is not a worksheet.
 - `editing.wrappedFormulaRefused.named` and `editing.wrappedFormulaRefused.unnamed` are the message of a `structure-blocked` or `sheet-range-blocked` refusal whose `about` kind is `wrapped-formula`. That is a row, column, or sheet edit that can change a formula that a cell keeps inside `mc:AlternateContent`.
 - `editing.saveRefused.<code>` is the message of a refused save, one for each code that a save can return. `editing.saveRefused.other` is the message of a save that another code refused.
+- `editing.validationRefused.<key>` is the message of a `data-validation` refusal: `message` when the rule has its own text, `blank` for an empty value, `list` for a list, and `whole.<operator>` or `decimal.<operator>` for a comparison. `listDates` and `messageDates` stand in for `list` and `message` when a list date can be two days, or when the cell saves its text as text. In them, `{items}` has the year-first form to enter in parentheses after such a date. `tooMany` is the message of a paste that needs too many checks. `{message}` and `{items}` are text of the workbook. `{a}` and `{b}` are numbers.
+- `editing.validationPasteRefused.<key>` is the message of a paste that such a refusal stopped. It has the same keys and placeholders, without `tooMany`. `listSource` and `messageSource` stand in for `listDates` and `messageDates` when the source cell reads list dates in another way: `{items}` is the list for an entry in the cell, `{source}` is the source cell, and `{sourceItems}` has only the dates that it reads in another way. `listCopied` and `messageCopied` stand in for them when the editor cannot name a source cell, for example after an insert of rows: `{items}` is the list for an entry in the cell.
+- `editing.validationSaveRefused.<key>` is the message of a save that such a refusal of the open cell edit stopped. It has the same keys and placeholders, without `tooMany`.
 - `editing.refusedUnnamed.<code>` is the message of a refused command that names nothing, for a code whose message has `{subject}`. It holds no placeholder.
 - `editing.saveRefusedUnnamed.<code>` is the message of such a refused save. It holds no placeholder.
 

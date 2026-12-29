@@ -7,7 +7,17 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // including resized targets for AVERAGEIF and SUMIF (ECMA-376 Part 1, 18.17.7.20 and
 // 18.17.7.307). Keep optional extensions out of this set until each has writer evidence.
 import { criteriaFunctions } from '../formula-engine/criteria/conditional';
+import { entries as additional } from '../formula-engine/families/additional-math';
+import { entries as engineering } from '../formula-engine/families/engineering';
 import { entries as arithmetic } from '../formula-engine/families/arithmetic';
+import { entries as calendarFunctions } from '../formula-engine/families/calendar';
+import { entries as dateExtensions, profileOf } from '../formula-engine/families/extra-dates';
+import { entries as text, type TextLocale } from '../formula-engine/families/text';
+import { entries as strings, type ArrayTextProfile } from '../formula-engine/families/extra-text';
+import { entries as money } from '../formula-engine/families/thai-currency';
+import { entries as database } from '../formula-engine/families/database';
+import { listEntries } from '../formula-engine/families/reductions/lists';
+import { positionEntries } from '../formula-engine/families/reductions/positions';
 import { entries as horizontal } from '../formula-engine/families/horizontal';
 import { entries as information } from '../formula-engine/families/information';
 import { entries as references } from '../formula-engine/families/references';
@@ -20,19 +30,64 @@ const deterministic = new Map(arithmetic());
 deterministic.delete('RAND');
 deterministic.delete('RANDBETWEEN');
 const criteria = criteriaFunctions({ readsBeyondReference: true });
-const entries: ReadonlyMap<string, FunctionEntry> = new Map([
-  ...deterministic,
-  ...horizontal(),
-  ...information(),
-  ...references(),
-  ['AVERAGEIF', criteria.get('AVERAGEIF')!],
-  ['AVERAGEIFS', criteria.get('AVERAGEIFS')!],
-  ['COUNTIF', criteria.get('COUNTIF')!],
-  ['COUNTIFS', criteria.get('COUNTIFS')!],
-  ['SUMIF', criteria.get('SUMIF')!],
-  ['SUMIFS', criteria.get('SUMIFS')!],
-]);
-export const WRITER_FUNCTIONS: ReadonlyMap<string, FunctionEntry> = withAllowances(
-  entries,
-  Object.values(expensive).flat()
-);
+// Decimal text inside a complex number needs an explicit convention.
+// ECMA-376 Part 1, 18.17.5.3 defines numeric tokens, not regional settings.
+export interface WriterRegion {
+  readonly decimal?: '.' | ',';
+  readonly locale?: TextLocale;
+  readonly arrayText?: ArrayTextProfile;
+}
+
+// Match x:workbookPr (CT_WorkbookPr, ECMA-376 Part 1, 18.2.28) and
+// the base dates for Transitional workbooks in Part 4, 15.3.4.
+// Both date parsing and TEXT use the same validated workbook setting.
+function writerFunctions(
+  region: WriterRegion,
+  date1904: boolean
+): ReadonlyMap<string, FunctionEntry> {
+  const dateSystem = date1904 ? '1904' : '1900';
+  const calendar = { dateSystem, conformance: 'transitional' } as const;
+  const extra = dateExtensions({ calendar, profile: profileOf(['DAYS', 'ISOWEEKNUM']) });
+  const locale = region.locale ? { locale: region.locale } : {};
+  if (region.locale && region.decimal && region.decimal !== region.locale.decimal)
+    throw new TypeError('Inconsistent decimal separator');
+  const entries: ReadonlyMap<string, FunctionEntry> = new Map([
+    ...calendarFunctions({ calendar }),
+    ['DAYS', extra.get('DAYS')!],
+    ['ISOWEEKNUM', extra.get('ISOWEEKNUM')!],
+    ...text({ dateSystem, ...locale }),
+    ...strings({ ...locale, ...(region.arrayText ? { arrayText: region.arrayText } : {}) }),
+    ...money(),
+    ...additional(),
+    ...engineering({
+      extensions: true,
+      decimalCoefficients: (region.locale?.decimal ?? region.decimal) === '.',
+    }),
+    ...deterministic,
+    ...database(),
+    ...listEntries(),
+    ...positionEntries(),
+    ...horizontal(),
+    ...information(),
+    ...references(),
+    ['AVERAGEIF', criteria.get('AVERAGEIF')!],
+    ['AVERAGEIFS', criteria.get('AVERAGEIFS')!],
+    ['COUNTIF', criteria.get('COUNTIF')!],
+    ['COUNTIFS', criteria.get('COUNTIFS')!],
+    ['SUMIF', criteria.get('SUMIF')!],
+    ['SUMIFS', criteria.get('SUMIFS')!],
+  ]);
+  return withAllowances(entries, Object.values(expensive).flat());
+}
+
+// Capture bounded copies of the region once per writer. The default maps
+// contain no host settings. Never consult the server's regional defaults.
+function profiles(region: WriterRegion) {
+  return { '1900': writerFunctions(region, false), '1904': writerFunctions(region, true) };
+}
+const defaults = profiles({});
+export const WRITER_FUNCTIONS = defaults['1900'];
+
+export function writerProfiles(region?: WriterRegion) {
+  return region ? profiles(region) : defaults;
+}

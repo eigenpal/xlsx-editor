@@ -129,6 +129,20 @@ const SELECTIVE = new Set([
   // rectangle, including absent cells (18.17.7.20 and 18.17.7.307).
   'AVERAGEIF',
   'SUMIF',
+  // Only the labels, the field and the condition columns of a database are read
+  // (18.17.7.77). A formula in another column can read the result of the call.
+  'DAVERAGE',
+  'DCOUNT',
+  'DCOUNTA',
+  'DGET',
+  'DMAX',
+  'DMIN',
+  'DPRODUCT',
+  'DSTDEV',
+  'DSTDEVP',
+  'DSUM',
+  'DVAR',
+  'DVARP',
 ]);
 const VOLATILE = new Set([
   'NOW',

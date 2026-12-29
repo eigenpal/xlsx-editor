@@ -66,11 +66,11 @@ export function runProperties(snapshot: WorkbookSnapshot, utcMillis: number) {
     utcMillis < (date1904 ? Date.parse('0001-01-01T00:00:00Z') : Date.UTC(1900, 0, 1)) ||
     utcMillis >= Date.UTC(10000, 0, 1)
   )
-    return { ok: true, iterate, now: undefined } as const;
+    return { ok: true, iterate, date1904, now: undefined } as const;
   const epoch = date1904
     ? Date.UTC(1904, 0, 1)
     : utcMillis < Date.UTC(1900, 2, 1)
       ? Date.UTC(1899, 11, 31)
       : Date.UTC(1899, 11, 30);
-  return { ok: true, iterate, now: (utcMillis - epoch) / 86_400_000 } as const;
+  return { ok: true, iterate, date1904, now: (utcMillis - epoch) / 86_400_000 } as const;
 }

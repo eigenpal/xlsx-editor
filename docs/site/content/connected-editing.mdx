@@ -132,6 +132,20 @@ A session calculates only the functions in this table. Some arguments leave a fo
 | Powers and logarithms | `EXP`, `LN`, `LOG`, `LOG10`, `POWER`, `SERIESSUM`, `SQRT`, `SQRTPI` |
 | Trigonometry | `ACOS`, `ACOSH`, `ASIN`, `ASINH`, `ATAN`, `ATAN2`, `ATANH`, `COS`, `COSH`, `DEGREES`, `PI`, `RADIANS`, `SIN`, `SINH`, `TAN`, `TANH` |
 | Sign and Roman numerals | `ROMAN`, `SIGN` |
+| Products and squares | `PERCENTOF`, `PRODUCT`, `SUMPRODUCT`, `SUMSQ`, `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2` |
+| Records in a range | `DAVERAGE`, `DCOUNT`, `DCOUNTA`, `DGET`, `DMAX`, `DMIN`, `DPRODUCT`, `DSTDEV`, `DSTDEVP`, `DSUM`, `DVAR`, `DVARP` |
+| Units and number systems | `ARABIC`, `BASE`, `BIN2DEC`, `BIN2HEX`, `BIN2OCT`, `CONVERT`, `DEC2BIN`, `DEC2HEX`, `DEC2OCT`, `DECIMAL`, `HEX2BIN`, `HEX2DEC`, `HEX2OCT`, `OCT2BIN`, `OCT2DEC`, `OCT2HEX` |
+| Bits and thresholds | `BITAND`, `BITLSHIFT`, `BITOR`, `BITRSHIFT`, `BITXOR`, `DELTA`, `GESTEP` |
+| Complex numbers | `COMPLEX`, `IMABS`, `IMAGINARY`, `IMARGUMENT`, `IMCONJUGATE`, `IMCOS`, `IMCOSH`, `IMCOT`, `IMCSC`, `IMCSCH`, `IMDIV`, `IMEXP`, `IMLN`, `IMLOG10`, `IMLOG2`, `IMPOWER`, `IMPRODUCT`, `IMREAL`, `IMSEC`, `IMSECH`, `IMSIN`, `IMSINH`, `IMSQRT`, `IMSUB`, `IMSUM`, `IMTAN` |
+| Bessel and error functions | `BESSELI`, `BESSELJ`, `BESSELK`, `BESSELY`, `ERF`, `ERF.PRECISE`, `ERFC`, `ERFC.PRECISE` |
+| Reciprocal trigonometry | `ACOT`, `ACOTH`, `COT`, `COTH`, `CSC`, `CSCH`, `SEC`, `SECH` |
+| More rounding and combinations | `CEILING.MATH`, `CEILING.PRECISE`, `COMBINA`, `FLOOR.MATH`, `FLOOR.PRECISE` |
+| Dates and working days | `DATE`, `DATEDIF`, `DATEVALUE`, `DAY`, `DAYS`, `DAYS360`, `EDATE`, `EOMONTH`, `ISOWEEKNUM`, `MONTH`, `NETWORKDAYS`, `NETWORKDAYS.INTL`, `WEEKDAY`, `WEEKNUM`, `WORKDAY`, `WORKDAY.INTL`, `YEAR`, `YEARFRAC` |
+| Times | `HOUR`, `MINUTE`, `SECOND`, `TIME`, `TIMEVALUE` |
+| Text search and replacement | `EXACT`, `FIND`, `FINDB`, `REPLACE`, `REPLACEB`, `SEARCH`, `SEARCHB`, `SUBSTITUTE` |
+| Text parts and joins | `CONCAT`, `LEFTB`, `LENB`, `MIDB`, `REPT`, `RIGHTB`, `TEXTAFTER`, `TEXTBEFORE`, `TEXTJOIN`, `TEXTSPLIT` |
+| Characters and letter case | `ASC`, `CHAR`, `CLEAN`, `CODE`, `JIS`, `PROPER`, `UNICHAR`, `UNICODE` |
+| Numbers and text | `BAHTTEXT`, `FIXED`, `NUMBERVALUE`, `T`, `TEXT`, `USDOLLAR`, `VALUE`, `VALUETOTEXT` |
 
 Other functions, such as `MAXIFS`, `MINIFS`, `RAND`, `RANDBETWEEN` and `XLOOKUP`, stay unresolved.
 
@@ -216,6 +230,86 @@ Other functions use the stored number without this check, so they can return a r
 - `INDEX`, `LEFT`, `MID`, `OFFSET`, `RIGHT` and `VLOOKUP` truncate the stored number of a position or a length. `INDEX(A1:A9,(0.7+0.1)*10)` returns row 7, not row 8.
 
 A subtraction can leave a small number instead of `0`. For example, `0.1+0.2-0.3` is not `0`, and `"<>0"` counts it. Use `ROUND` on the subtraction before you compare it with `0`.
+
+### Check which functions you can enter
+
+A session can calculate more functions than the editor accepts in a new formula. The grid and formula bar accept only the predefined functions of ECMA-376 Part 1, 18.17.7. They refuse other functions, such as `BITAND`, `CEILING.MATH` and `PERCENTOF`. If the opened workbook already holds such a formula, a session can calculate it.
+
+### Convert units and numbers
+
+| Formula | Result |
+| --- | --- |
+| `=CONVERT(1,"mi","km")` | `1.609344` |
+| `=CONVERT(68,"F","C")` | `20` |
+| `=DEC2HEX(255)` | `FF` |
+| `=BASE(10,2)` | `1010` |
+| `=BITAND(12,10)` | `8` |
+| `=IMSUM("1+2i","3+4i")` | `4+6i` |
+
+Check these limits before you rely on a conversion.
+
+- `CONVERT` returns `#N/A` for an unknown unit, or for two units of different kinds. The units `BTU`, `cal`, `gal`, `hp` and `tsp` leave the formula unresolved.
+- `BASE` and `DECIMAL` stay unresolved when the converted number contains letters. For hexadecimal numbers use `DEC2HEX` and `HEX2DEC`.
+- Bit functions accept whole numbers from 0 to 2^48 - 1. A negative shift stays unresolved.
+- Complex numbers need whole coefficients in the arguments and in the result. For example, `=COMPLEX(3.5,4)` stays unresolved.
+- `CEILING.MATH` and `FLOOR.MATH` stay unresolved when you supply a mode or a significance of zero.
+
+### Total selected records
+
+Put field names in the first row of the records. Put the same field names above the conditions. In this example, `A1:C4` holds the records and `E1:F2` holds the conditions.
+
+| | A | B | C | D | E | F |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Item | Amount | Units | | Item | Amount |
+| 2 | Tea | 12 | 2 | | Tea | >10 |
+| 3 | Milk | 20 | 3 | | | |
+| 4 | Tea | 30 | 4 | | | |
+
+`=DSUM(A1:C4,"Amount",E1:F2)` returns `42`. Conditions in one row must all match. `=DGET(A1:C4,"Units",E1:F2)` returns `#NUM!` because two records match. A text condition that contains a digit stays unresolved.
+
+`=SUMPRODUCT(B2:B4,C2:C4)` multiplies each pair and returns `204`. Give every range the same size. A comparison or arithmetic between ranges inside `SUMPRODUCT` stays unresolved. Put the comparison in a helper column with `IF`, or use `SUMIFS`.
+
+### Calculate with dates
+
+In this table, `DAYS` works only in an existing formula. For a new formula, subtract the start date from the end date.
+
+A date result is a serial number. Apply a date format to the cell to display it as a date.
+
+| Formula | Result |
+| --- | --- |
+| `=EOMONTH(DATE(2024,1,15),0)` | `45322`, the serial number of January 31, 2024 |
+| `=DAYS(DATE(2024,2,15),DATE(2024,1,15))` | `31` |
+| `=NETWORKDAYS(DATE(2024,1,15),DATE(2024,2,15))` | `24` |
+| `=TEXT(DATE(2024,1,15),"yyyy-mm-dd")` | `2024-01-15` |
+
+Write a date in text as year, month and day, such as `"2024-01-15"`. Use two digits for the hour, such as `"09:30"`. Separate the date and the time with `T`, as in `"2024-01-15T09:30"`. Other forms, such as `"1/15/2024"` and `"10:30 PM"`, stay unresolved. Use `DATE` or `TIME` to avoid text. In the 1900 date system, functions that read a date leave serial numbers from 2 to 60 unresolved. For date formats, `TEXT` also leaves 0 and 1 unresolved. A blank date can give `#NUM!`. To leave the result empty, use `=IF(ISBLANK(A1),"",YEAR(A1))`.
+
+Use numeric dates for holidays. A holiday in a text cell stays unresolved. Other cases that can stay unresolved include these calculations.
+
+- `DATEDIF` with `"MD"` or `"YM"` when the end day precedes the start day of the month
+- `YEARFRAC` with basis 1 for a period of one year or less
+- A week number when the week belongs to a different year in the ISO calendar
+
+### Convert and join text
+
+A session can calculate `NUMBERVALUE`, `CONCAT`, `TEXTJOIN` and `TEXTSPLIT` in existing formulas. The editor refuses new formulas with these functions. To join text in a new formula, use `CONCATENATE`.
+
+| Formula | Result |
+| --- | --- |
+| `=NUMBERVALUE("1.234,5",",",".")` | `1234.5` |
+| `=FIXED(1234.567)` | `1,234.57` |
+| `=TEXT(7,"000")` | `007` |
+| `=TEXTJOIN("-",TRUE,"A","B")` | `A-B` |
+| `=INDEX(TEXTSPLIT("a,b,c",","),1,2)` | `b` |
+
+A session has no setting for regional conventions. These limits follow from that.
+
+- `DOLLAR` and `ARRAYTOTEXT` stay unresolved.
+- `TEXT` stays unresolved for a format with a decimal point, a thousands separator, a month name or `AM/PM`. Use `FIXED` for decimal places. For text with the `@` format, use the original text directly.
+- `VALUE` accepts text such as `"12"`. Text with a decimal point, a currency symbol or a percent sign stays unresolved. For decimal text, `NUMBERVALUE` needs both separators.
+- `CONCAT` and `TEXTJOIN` stay unresolved for decimal numbers and logical values. Convert a decimal number with `FIXED` first.
+
+`SEARCH`, `PROPER`, `LENB` and `FINDB` stay unresolved for text outside ASCII. `FIND` accepts that text and distinguishes letter case. `TEXTSPLIT` can return several values, so pass its result to a function such as `INDEX`.
 
 ## Try a local session
 

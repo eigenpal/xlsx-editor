@@ -19,3 +19,19 @@ export const CONDITIONAL_CALLS: readonly string[] = [
   'SUMIF',
   'SUMIFS',
 ];
+
+/** Totals over the matching records of a list, such as ECMA-376 Part 1, 18.17.7.77. */
+export const RECORD_CALLS: readonly string[] = [
+  'DAVERAGE',
+  'DCOUNT',
+  'DCOUNTA',
+  'DGET',
+  'DMAX',
+  'DMIN',
+  'DPRODUCT',
+  'DSTDEV',
+  'DSTDEVP',
+  'DSUM',
+  'DVAR',
+  'DVARP',
+];

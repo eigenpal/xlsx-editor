@@ -187,6 +187,15 @@ interface OpenedElement {
   readonly keepText: boolean;
 }
 
+// Keep the lists in document order, with the same node ids in both readers. A small
+// x:row (CT_Row, ECMA-376 Part 1, 18.3.1.73) often holds two x:c (CT_Cell, 18.3.1.4).
+// Their x:f (CT_CellFormula, 18.3.1.40) and x:v (ST_Xstring, 18.3.1.96) usually have
+// just one child. Release the extra slots that a growing list can keep for each one.
+function finishedChildren(nodes: Node[]): readonly Node[] {
+  // Even an empty list keeps its own identity for the history charge.
+  return nodes.length >= 1 && nodes.length <= 4 ? nodes.slice() : nodes;
+}
+
 function build(
   node: XmlElementNode,
   scope: ReadonlyMap<string, string>,
@@ -199,7 +208,7 @@ function build(
     if (child.type === 'text') pushText(children, child.value, opened.keepText, counter);
     else children.push(build(child, opened.scope, opened.childContext, counter));
   }
-  return { ...opened.head, children };
+  return { ...opened.head, children: finishedChildren(children) };
 }
 
 /** Whether the subtree of `node` is large, so that its build needs steps of its own. */
@@ -234,7 +243,7 @@ function* buildSteps(
     built += 1;
     if (built % WIDE_ELEMENT_CHILDREN === 0) yield;
   }
-  return { ...opened.head, children };
+  return { ...opened.head, children: finishedChildren(children) };
 }
 
 /** Adds a text node, unless it is white space where text is not significant. */

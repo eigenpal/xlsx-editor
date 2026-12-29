@@ -490,6 +490,7 @@ export class Editor implements XlsxEditorInstance {
     if (!o || o.store !== store) return;
     this.live.storeChanging(() => this.selectionText(true, o));
     o.replacements.follow(o.pkg, store, change);
+    o.cautions.follow(store, change);
     carryTables(o.pkg, store.package, change.parts);
     const index = workbookIndex(store.package);
     if (!index) return;
@@ -518,9 +519,9 @@ export class Editor implements XlsxEditorInstance {
     const view = this.view();
     const entry = o?.index.sheets[this.active];
     if (!o || !view || !entry || this.state.status !== 'ready') return null;
-    const [{ store, pkg, index }, { selection, focus }] = [o, view];
+    const [{ store, pkg, index, cautions }, { selection, focus }] = [o, view];
     const revision = store.revision;
-    return { store, pkg, index, sheet: this.active, entry, selection, focus, revision };
+    return { store, pkg, index, cautions, sheet: this.active, entry, selection, focus, revision };
   }
 
   enterValue(text: string, at?: GridPoint): EditResult {

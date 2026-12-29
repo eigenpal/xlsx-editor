@@ -20,6 +20,7 @@ import { cellPoint, substituteFonts } from '../clipboard/rig.ts';
 import { coreChecks, draftBook, MANY_ROWS, type DraftCheck, type Fault } from './cases.ts';
 import { watchListeners } from './listeners.ts';
 import { createMeter } from './meter.ts';
+import { OPEN_CALL, TWO_PLACES } from './offer-cases.ts';
 
 const D2 = { row: 1, col: 3 };
 const DRAFT = 'formula-draft';
@@ -38,15 +39,17 @@ async function createRig(check: DraftCheck, fault: Fault | null, rows?: number, 
   const tracker = trackSubscriptions(editor);
   const { subscribe } = editor;
   let attaching = false;
+  // A fault of a DOM listener leaves the subscription alone, so the check meets its own listener.
+  const own = check.watched.type === 'subscribe' ? fault : null;
   // The faults stand before the tracker, so its counts are the ones of the editor.
   Object.defineProperty(editor, 'subscribe', {
     configurable: true,
     writable: true,
     value: (run: () => void) => {
       if (!attaching) return subscribe.call(editor, run);
-      if (fault === 'deaf') return () => {};
+      if (own === 'deaf') return () => {};
       const off = subscribe.call(editor, run);
-      return fault === 'keep' ? () => {} : off;
+      return own === 'keep' ? () => {} : off;
     },
   });
   const attach = () => {
@@ -236,7 +239,91 @@ function watchFacts(r: Rig): () => string[] {
   };
 }
 
+const offers = (r: Rig) => r.count('.xlsx-formula-menu-offer');
+
+/** Type a formula in the cell editor of D2, and press Enter, which refuses it. */
+function refuse(r: Rig, text: string): void {
+  r.typeInCell(text);
+  if (r.key('Enter') !== text) throw new Error('no refused formula');
+}
+
+/** Press Escape in the refused `text`. */
+function escaped(r: Rig, text: string) {
+  refuse(r, text);
+  const before = offers(r);
+  r.meter.start();
+  const draft = r.key('Escape');
+  const cost = r.meter.read();
+  const counts = [before, offers(r)];
+  return { draft, offers: counts, live: r.listeners.live(), cost, writes: cost.writes };
+}
+
+/** Click `button`, or nothing when there is no offer. */
+function clicked(r: Rig, button = r.find(`.xlsx-formula-menu-${r.arg}`), before = offers(r)) {
+  const heard = r.listeners.heard();
+  r.meter.start();
+  const click = new r.window.MouseEvent('click', { bubbles: true, cancelable: true });
+  r.meter.around(() => void button?.dispatchEvent(click));
+  flushEditor(r.editor);
+  const cost = r.meter.read();
+  return {
+    draft: r.editor.snapshot().editText,
+    offers: [before, offers(r)],
+    added: r.listeners.live(),
+    heard: r.listeners.heard() - heard,
+    cost,
+    writes: cost.writes,
+  };
+}
+
+/** The parts of an observation that the check does not name go. */
+const only = <T extends object>(seen: T, ...keys: (keyof T)[]) =>
+  Object.fromEntries(keys.map((key) => [key, seen[key]]));
+
+const OFFER_BODIES: Readonly<Record<string, Body>> = {
+  'offer-listen.active': (r) => only(escaped(r, OPEN_CALL), 'draft', 'offers', 'live', 'cost'),
+  'offer-listen.inactive': (r) =>
+    only(
+      escaped(r, r.fault === 'swap' ? OPEN_CALL : TWO_PLACES),
+      'draft',
+      'offers',
+      'live',
+      'writes'
+    ),
+  'offer-listen.reopened'(r) {
+    r.editor.detach();
+    r.attach();
+    return only(escaped(r, OPEN_CALL), 'draft', 'offers', 'live');
+  },
+  'offer-listen.disposed'(r) {
+    refuse(r, OPEN_CALL);
+    return closed(r, r.bar, 'keydown');
+  },
+  'offer-click.active'(r) {
+    refuse(r, OPEN_CALL);
+    return only(clicked(r), 'draft', 'offers', 'added', 'heard', 'cost');
+  },
+  'offer-click.inactive'(r) {
+    refuse(r, r.fault === 'swap' ? OPEN_CALL : TWO_PLACES);
+    return only(clicked(r), 'draft', 'offers', 'added', 'heard', 'writes');
+  },
+  'offer-click.reopened'(r) {
+    refuse(r, OPEN_CALL);
+    r.key('Escape');
+    if (offers(r) !== 0 || r.key('Enter') !== OPEN_CALL) throw new Error('no second refusal');
+    return only(clicked(r), 'draft', 'offers', 'added', 'heard', 'writes');
+  },
+  'offer-click.disposed'(r) {
+    refuse(r, OPEN_CALL);
+    const button = r.find(`.xlsx-formula-menu-${r.arg}`);
+    const before = offers(r);
+    if (r.fault !== 'swap') r.close();
+    return only(clicked(r, button, before), 'draft', 'offers', 'heard', 'writes');
+  },
+};
+
 const BODIES: Readonly<Record<string, Body>> = {
+  ...OFFER_BODIES,
   'edge-facts.active'(r) {
     r.typeInCell('=SUM(');
     const read = watchFacts(r);

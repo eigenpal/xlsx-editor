@@ -61,6 +61,25 @@ export function fieldHistoryKey(keys: FieldKeys, typing: boolean): 'undo' | 'red
   return typing ? null : historyShortcutOf(keys);
 }
 
+/**
+ * What a keydown asks of an open formula, or null. `switch`: Control+E, the other key of F2
+ * (`pickKeyOf`), for a keyboard whose function keys have another use. `repeats`: Shift+F2 or
+ * Control+Shift+E, to change the repeated references together (`formula-repeats.ts`). Outside an open
+ * formula, a key with Control is not one of the editor: the browser and the page keep it. Control+E
+ * with Alt can be a typed character. Alt with Page Up or Page Down picks a worksheet as in the grid.
+ */
+export function formulaKeyOf(e: FieldKeys): 'switch' | 'repeats' | 1 | -1 | null {
+  if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+    if (e.key === 'PageDown') return 1;
+    if (e.key === 'PageUp') return -1;
+  }
+  if (e.altKey || e.metaKey) return null;
+  if (e.key === 'F2') return e.shiftKey && !e.ctrlKey ? 'repeats' : null;
+  // Also with Caps Lock.
+  if (!e.ctrlKey || (e.key !== 'e' && e.key !== 'E')) return null;
+  return e.shiftKey ? 'repeats' : 'switch';
+}
+
 /** The refusals of the name box (`selectReference`), which refuse the typed reference. */
 const GO_TO_CODES: ReadonlySet<EditRefusalCode> = new Set([
   'go-to-reference',

@@ -350,6 +350,7 @@ class ConnectedSession implements EditRoute, EditorConnection {
         if (this.#edits.target?.selection === target.selection) applied();
       });
     carryEntries(ops, command.ops);
+    target.cautions.carry(ops, command.ops);
     return this.#submit(command);
   }
 

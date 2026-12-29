@@ -122,6 +122,45 @@ for (const where of ['bar', 'cell'] as const)
       expect(m.editor.snapshot().activeCell?.content).toBe('1');
     });
 
+    test('Alt and a page key pick cells across the tabs and leave the original selection intact', async () => {
+      const m = await open(where, '=SUM(', {
+        sheets: [SHEET, { ...OTHER, state: 'hidden' }, QUOTED],
+      });
+      const before = revision(m);
+      const page = (k: string) => {
+        expect(key(m.field, k, { altKey: true }).defaultPrevented).toBe(true);
+        flushEditor(m.editor);
+        expect(m.doc.activeElement).toBe(m.field);
+      };
+      page('PageDown');
+      expect([place(m), draft(m), caret(m.field)]).toEqual([[2, 0], '=SUM(', [5, 5]]);
+      key(m.field, 'ArrowRight');
+      key(m.field, 'ArrowDown', { shiftKey: true });
+      expect(draft(m)).toBe("=SUM('Bob''s costs'!B1:B2");
+      type(m.field, ',');
+      page('PageUp');
+      expect([place(m), revision(m)]).toEqual([[0, 0], before]);
+      key(m.field, 'ArrowLeft');
+      expect(draft(m)).toBe("=SUM('Bob''s costs'!B1:B2,C1");
+      type(m.field, ')');
+      expect(m.editor.commitEdit('down').ok).toBe(true);
+      expect(content(m, 'D1')).toBe("=SUM('Bob''s costs'!B1:B2,C1)");
+    });
+
+    test('a page key never commits a complete formula or takes a browser shortcut', async () => {
+      const m = await open(where, '=B2*5', { sheets });
+      const before = revision(m);
+      for (const init of [
+        { altKey: true },
+        { ctrlKey: true },
+        { metaKey: true },
+        { altKey: true, shiftKey: true },
+      ]) {
+        expect(key(m.field, 'PageDown', init).defaultPrevented).toBe(false);
+        expect([place(m), draft(m), revision(m)]).toEqual([[0, 0], '=B2*5', before]);
+      }
+    });
+
     test('the tab of the first sheet goes back with the edit open', async () => {
       const m = await open(where, '=SUM(', { sheets });
       const before = revision(m);

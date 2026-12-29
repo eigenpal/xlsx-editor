@@ -101,6 +101,7 @@ export function editorSnapshot(
     ...history,
     formulaReplacement:
       o && entry && !loading ? o.replacements.notice(entry.partName, undoes) : null,
+    formulaCaution: o && entry && !loading ? o.cautions.notice(o.store, entry.partName) : null,
     revision: o?.store.revision ?? 0,
     ...(o ? workbookState(o.pkg, o.index) : NO_WORKBOOK_STATE),
     pasteBelowTable: loading ? null : pasteBelowTable(edits, o?.store, entry?.partName),

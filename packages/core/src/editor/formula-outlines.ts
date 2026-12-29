@@ -15,11 +15,17 @@
 // scroll size and no focus. The canvas of the workbook has no part of it. The colors are in
 // `editor.css`: the class of each color also serves the text of the reference in the formula.
 //
+// The outlines of a stored formula (`formula-inspection.ts`) are quiet: a thinner line and a lighter
+// tint, in a layer under the selection. So the selected range and the dashes of a pending copy stay
+// complete over them.
+// The edge of a reference that the pointer can drag (`formula-edge.ts`) has a thick bar on its line.
+//
 // The bottom line lies mostly below the range. A cell with no vertical alignment puts its text at
 // the bottom (`CT_CellAlignment/@vertical`, 18.8.1), so a line inside the last row covers the
 // digits. The top line stays inside: above the range, it covers the digits of the row before.
 
 import type { GridRange } from '../contracts/index.ts';
+import { showEdgeCursor, type FormulaEdge } from './formula-edge.ts';
 import type { PaintedGrid } from './grid-resize.ts';
 import type { VisibleArea } from './host-frame.ts';
 import { rangeOutline, rangeRects } from './view-map.ts';
@@ -30,8 +36,13 @@ const MAX_OUTLINES = 64;
 /** The width of the line of an outline, and of the reference at the caret, in CSS pixels. */
 const LINE = 2;
 const ACTIVE_LINE = 3;
+/** The same two widths for a stored formula. */
+const QUIET_LINE = 1;
+const QUIET_ACTIVE_LINE = 2;
 /** The part of the bottom line that stays inside the range, so an editor below hides not all. */
 const BOTTOM_INSIDE = 1;
+/** The width of the bar on an edge that a drag moves, in CSS pixels. */
+const EDGE_BAR = 4;
 
 /** One reference of the formula: its cells on the shown sheet, its color, and its text span. */
 interface OutlinedReference {
@@ -97,26 +108,58 @@ function addParts(
   }
 }
 
+/** Add the bar on each side of `reference` that `edge` moves. */
+function addBars(
+  out: Part[],
+  { map, box }: PaintedGrid,
+  { range, color }: OutlinedReference,
+  edge: FormulaEdge
+): void {
+  const className = `xlsx-formula-edge xlsx-formula-color-${color}`;
+  const row = edge.row && (edge.row === 'end' ? 'bottom' : 'top');
+  const col = edge.col && (edge.col === 'end' ? 'right' : 'left');
+  for (const { side, x, y, length } of rangeOutline(map, range)) {
+    if (side !== row && side !== col) continue;
+    const [left, top, long] = [x * box.scale, y * box.scale, length * box.scale];
+    const half = EDGE_BAR / 2;
+    const style =
+      side === row
+        ? placeStyle(left, top - half, long, EDGE_BAR)
+        : placeStyle(left - half, top, EDGE_BAR, long);
+    out.push({ className, style });
+  }
+}
+
 /** The outlines of the references of one open formula on the painted grid. */
 export class FormulaOutlines {
   #layer: HTMLElement | null = null;
   #layerStyle = '';
   /** What each child of the layer shows, in order. */
   #parts: readonly Part[] = [];
+  readonly #quiet: boolean;
+
+  /** `quiet`: the outlines of a stored formula, under the selection. */
+  constructor(quiet = false) {
+    this.#quiet = quiet;
+  }
 
   /**
    * Show the outlines of `references` on `grid`, the last paint, and remove the previous ones. The
    * reference at index `active` holds the caret: its line is thicker and over the others. `hover`
-   * is the range under the pointer, over them all. Call it after each paint, scroll, and zoom.
+   * is the range under the pointer, over them all. `edge` is the edge of a reference that the
+   * pointer holds or can take. Call it after each paint, scroll, and zoom.
    * Elements that show the same thing as before stay untouched, so a pointer move is cheap.
    */
   show(
     grid: PaintedGrid,
     references: readonly OutlinedReference[],
     hover: GridRange | null,
-    active: number | null
+    active: number | null,
+    edge: FormulaEdge | null = null
   ): void {
+    showEdgeCursor(grid.stage, edge);
     const parts: Part[] = [];
+    const line = this.#quiet ? QUIET_LINE : LINE;
     const caret = active === null ? undefined : references[active];
     // One outline for each range: the tints of a repeated reference would add up. The reference at
     // the caret always has one, also past the limit.
@@ -130,14 +173,16 @@ export class FormulaOutlines {
     for (let i = 0; i < others; i += 1) {
       const { range, color } = references[i]!;
       if (isNew(range))
-        addParts(parts, grid, range, `xlsx-formula-outline xlsx-formula-color-${color}`, LINE);
+        addParts(parts, grid, range, `xlsx-formula-outline xlsx-formula-color-${color}`, line);
     }
     if (caret) {
       const className = `xlsx-formula-outline xlsx-formula-outline--active xlsx-formula-color-${caret.color}`;
-      addParts(parts, grid, caret.range, className, ACTIVE_LINE);
+      addParts(parts, grid, caret.range, className, this.#quiet ? QUIET_ACTIVE_LINE : ACTIVE_LINE);
     }
     if (hover)
       addParts(parts, grid, hover, 'xlsx-formula-outline xlsx-formula-outline--hover', LINE);
+    const held = edge && references[edge.index];
+    if (held) addBars(parts, grid, held, edge);
     if (parts.length === 0) this.clear();
     else this.#draw(grid, parts);
   }
@@ -157,6 +202,8 @@ export class FormulaOutlines {
 
   /** Remove every outline: the edit closed, or no workbook is shown. */
   clear(): void {
+    const stage = this.#layer?.parentElement;
+    if (stage) showEdgeCursor(stage, null);
     this.#layer?.remove();
     this.#layer = null;
     this.#layerStyle = '';
@@ -170,11 +217,12 @@ export class FormulaOutlines {
     let layer = this.#layer;
     if (!layer) {
       layer = doc.createElement('div');
-      layer.className = 'xlsx-formula-outlines';
+      layer.className = `xlsx-formula-outlines${this.#quiet ? ' xlsx-formula-outlines--stored' : ''}`;
       layer.setAttribute('aria-hidden', 'true');
       const overlay = [...stage.children].find((el) => el.classList.contains('xlsx-overlay'));
-      if (overlay) overlay.after(layer);
-      else stage.append(layer);
+      if (!overlay) stage.append(layer);
+      else if (this.#quiet) overlay.before(layer);
+      else overlay.after(layer);
       this.#layer = layer;
     }
     const { headWidth, headHeight } = box;

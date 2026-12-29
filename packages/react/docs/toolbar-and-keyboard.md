@@ -468,17 +468,23 @@ To leave a field that keeps a key, press Tab.
 | Up arrow or Down arrow in the formula suggestion list | Highlight the previous or next suggestion. Keep the caret in the formula |
 | Tab with a formula suggestion highlighted | Insert the highlighted function, worksheet or defined name. Keep the formula open |
 | Enter with a formula suggestion highlighted | Insert the suggestion. If the highlighted name or function call is already complete, commit the formula |
+| F1 with formula suggestions or an argument hint visible | Hide the description, the example, and the argument help, or show them again. Elsewhere, the browser keeps the key |
 | F4 on a cell reference | Cycle through relative, absolute and mixed references |
 | An arrow key where a formula that you type needs a value | Pick the next cell in that direction. The next arrow key moves the picked reference |
 | An arrow key after an operator, a comma, or `(` that you type in a stored formula | Pick the next cell in that direction. Elsewhere in a stored formula, move the caret |
 | Shift and an arrow key after a pick | Extend or shrink the picked range |
 | Control or Command and an arrow key after a pick | Move the picked reference to the edge of the data. With Shift, extend the range to it |
 | F2 while you type a formula | Switch the arrow keys between the caret and the cells |
+| Control and E in an open formula | Do the same as F2. Elsewhere, the browser keeps the key |
 | F2 with a reference selected in a formula, then an arrow key | Replace the reference with a picked cell, also in a stored formula that the formula bar shows |
+| Shift and F2 with a whole reference selected in a formula, or Control and Shift and E in an open formula | Change all matching references in the formula together with the next pick or F4 |
+| Escape while matching references change together | Put back the formula from before the first pick. Keep the edit open |
 | Control (or Command if your keyboard has it) and a press or a drag on cells, in a formula | Add the cells as one more argument of a function such as `SUM`. Keep the earlier references |
 | Escape with formula suggestions visible | Close the list. Press Escape again to cancel the edit |
 | Enter or Tab with the list closed, or Shift with either key, in the formula bar | Commit the edit and move, as in the cell editor. With no open edit, move the active cell |
 | Alt and Enter, in the formula bar | Add a line break |
+| Control and Down, or Control and Up, in the formula bar | Show more lines of the text, or one line. After a pick in a formula, move the picked reference to the edge of the data |
+| Down, Up, Home, End, Enter or Space, on the **Formula bar height** control | Set how many lines the formula bar shows |
 | Escape in the formula bar with the list closed | Cancel the edit and return the keyboard to the grid |
 | Enter, in the name box | Select the typed reference, and return the keyboard to the grid |
 | Escape, in the name box | Drop the typed reference, and return the keyboard to the grid |

@@ -14,6 +14,7 @@ import {
   type WorkbookIndex,
   type XlsxPackage,
 } from '../store/index.ts';
+import { cellContentHidden } from '../store/store/sheet-protection.ts';
 import { cellFormat, cellValue, formatCodeOf, type NumberLocale } from '../cascade/index.ts';
 import { readCellEntry } from './cell-input.ts';
 import { numberEditText } from './typed-forms.ts';
@@ -28,6 +29,9 @@ import { numberEditText } from './typed-forms.ts';
  * 24-hour time, or a percent. A text that would read back as another type shows a leading `'`. In a
  * cell with the Text format, only a text that starts with `'`, or with `=` and is not a lone `=`,
  * takes it. The `_xHHHH_` escapes of formula text read as their characters.
+ *
+ * This is the stored content, also of a cell that hides it. Use it to compare and to write, and
+ * `shownContent` for each text that the user gets.
  */
 export function cellContent(
   pkg: XlsxPackage,
@@ -79,4 +83,38 @@ export function cellContent(
       // A date, a time, or a percent shows in a form that reads back (`numberEditText`).
       return numberEditText(v.value, code, locale, index.date1904);
   }
+}
+
+/** The content of a cell that the user can read. */
+export interface ShownContent {
+  /** The text of `cellContent`, or empty when the content is hidden. */
+  readonly text: string;
+  /** Whether the cell has content that its protected sheet hides. */
+  readonly hidden: boolean;
+}
+
+/**
+ * `cellContent` as the formula bar, the cell editor, and the live region give it: with no text for
+ * a cell whose protected sheet hides its content (`cellContentHidden`, `CT_CellProtection/@hidden`,
+ * ECMA-376 Part 1, 18.8.33). An empty cell hides nothing.
+ */
+export function shownContent(
+  pkg: XlsxPackage,
+  index: WorkbookIndex,
+  partName: string | undefined,
+  at: GridPoint,
+  locale: NumberLocale
+): ShownContent {
+  const text = cellContent(pkg, index, partName, at, locale);
+  const part = text === '' ? undefined : xmlPartOf(pkg, partName);
+  const hidden = part !== undefined && cellContentHidden(pkg, index, part, at.row, at.col);
+  return { text: hidden ? '' : text, hidden };
+}
+
+/** Whether the cell of an open edit has content that its protected sheet hides. */
+export function hidesContent(
+  { pkg, index }: { readonly pkg: XlsxPackage; readonly index: WorkbookIndex },
+  edit: { readonly part: string; readonly cell: GridPoint; readonly locale: NumberLocale }
+): boolean {
+  return shownContent(pkg, index, edit.part, edit.cell, edit.locale).hidden;
 }

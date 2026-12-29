@@ -7,6 +7,8 @@
 //   that reads values and one batch that writes a value, and gives both responses.
 // - `store/sheet-protection.ts#protectionChecks`: a check asks the checker whether a value edit
 //   of one cell is refused.
+// - `store/sheet-protection.ts#cellContentHidden`: a check asks whether a protected worksheet
+//   hides the content of one cell (`x:protection/@hidden`, 18.8.33).
 // - `editor-api/src/runtime/server.ts#createServer`: a check opens a runtime over the bytes,
 //   loads values and writes a value in one run. The run is synchronous: `context.sync()` sends
 //   its batch at the call, and an async function with no `await` settles at once, so
@@ -26,7 +28,11 @@ import { buildXlsx, c, row, type FixtureWorkbook } from '../../fixtures/builder.
 import type { XlsxPackage } from '../../../packages/core/src/store/package/package.ts';
 import { WorkbookDocumentStore } from '../../../packages/core/src/store/store/document-store.ts';
 import type { WorkbookOp } from '../../../packages/core/src/store/store/ops.ts';
-import { protectionChecks } from '../../../packages/core/src/store/store/sheet-protection.ts';
+import {
+  cellContentHidden,
+  protectionChecks,
+} from '../../../packages/core/src/store/store/sheet-protection.ts';
+import { workbookIndex } from '../../../packages/core/src/store/workbook/workbook-index.ts';
 import { createStoreAutomationHost } from '../../../packages/core/src/automation/host.ts';
 import type {
   AutomationBatchResponse,
@@ -34,7 +40,7 @@ import type {
 } from '../../../packages/core/src/automation/index.ts';
 import { createServer } from '../../../packages/editor-api/src/runtime/server.ts';
 import type { XlsxEditorServerRuntime } from '../../../packages/editor-api/src/runtime/runtime.ts';
-import { consumerId, sheet, type StoreCase } from './kit.ts';
+import { consumerId, sheet, sheetXml, type StoreCase } from './kit.ts';
 
 const host = (symbol: string, reader: string, n = 1) =>
   consumerId('automation/host.ts', symbol, `store.${reader}`, n);
@@ -55,6 +61,11 @@ const protection = (reader: string) =>
 const PROTECT_BOOK = protection('workbookIndex');
 const PROTECT_SHEET = protection('sheetIndex');
 const PROTECT_STYLES = protection('styleLists');
+
+const hiddenRead = (reader: string) =>
+  consumerId('store/store/sheet-protection.ts', 'cellContentHidden', `store.${reader}`, 1);
+const HIDDEN_SHEET = hiddenRead('sheetIndex');
+const HIDDEN_STYLES = hiddenRead('styleLists');
 
 const server = (reader: string) =>
   `consumer:packages/editor-api/src/runtime/server.ts#createServer:store.${reader}:1`;
@@ -81,6 +92,8 @@ export const AUTOMATION_CONSUMERS: Readonly<Record<string, readonly string[]>> =
   [PROTECT_BOOK]: ['protectionChecks', 'protectionSheetResolves'],
   [PROTECT_SHEET]: ['protectionChecks', 'protectionProtectionReads', 'sheetIndexBuilds'],
   [PROTECT_STYLES]: ['protectionChecks', 'protectionFormatReads'],
+  [HIDDEN_SHEET]: ['cellContentHidden', 'protectionProtectionReads', 'sheetIndexBuilds'],
+  [HIDDEN_STYLES]: ['cellContentHidden', 'protectionFormatReads'],
   [SERVER_BOOK]: ['createServer', 'run'],
   [SERVER_SHEET]: ['run', 'hostValues'],
   [SERVER_STYLES]: ['run', 'hostLocks'],
@@ -118,6 +131,27 @@ const dataBook = (guarded: boolean): FixtureWorkbook => ({
 });
 const GUARDED = dataBook(true);
 const OPEN = dataBook(false);
+
+/**
+ * A protected worksheet whose A1 has format 1, which hides its content, A2 format 0, which does
+ * not, and A3 format 2, which takes the hidden state of its cell style 1.
+ */
+const HIDING_XF = UNLOCKED_XF.replace('locked="0"', 'hidden="1"');
+const HIDING: FixtureWorkbook = {
+  sheets: [
+    {
+      ...sheet(
+        'Data',
+        row(1, [c('A1', 1, { s: 1 })]) + row(2, [c('A2', 2)]) + row(3, [c('A3', 3, { s: 2 })])
+      ),
+      beforeMerges: '<sheetProtection sheet="1"/>',
+    },
+  ],
+  styles: {
+    cellXfs: [HIDING_XF, STYLE_XF],
+    cellStyleXfs: [UNLOCKED_STYLE.replace('locked="0"', 'hidden="1"')],
+  },
+};
 
 /** One response, without the revision: the values or the refusal of the first failed result. */
 function responseOf(r: AutomationBatchResponse): unknown {
@@ -183,6 +217,14 @@ const protectionRun =
     return call('protectionCheck', check)(pkg!, op);
   };
 
+/** Asks whether the worksheet hides the content of the cell of column A in a 0-based row. */
+const hiddenRun =
+  (at: number): StoreCase['run'] =>
+  ([pkg], call) =>
+    call('cellContentHidden', (p: XlsxPackage, r: number, col: number) =>
+      cellContentHidden(p, workbookIndex(p)!, sheetXml(p), r, col)
+    )(pkg!, at, 0);
+
 /** The settled value of a promise that settles at once, or a throw. */
 function settled<T>(promise: Promise<T>): T {
   // Handled here, so a refusal that the caller reads is no unhandled rejection.
@@ -240,6 +282,7 @@ const HOST_IDS = [
 /** The host sites that a write to an unprotected worksheet reaches: no lock is read. */
 const OPEN_HOST_IDS = [HOST_BOOK, HOST_SHEET, PLAN_READ, PLAN_WRITE, READ_SHEET, WRITE_SHEET];
 const PROTECT_IDS = [PROTECT_BOOK, PROTECT_SHEET, PROTECT_STYLES];
+const HIDDEN_IDS = [HIDDEN_SHEET, HIDDEN_STYLES];
 const SERVER_IDS = [SERVER_BOOK, SERVER_SHEET, SERVER_STYLES];
 
 /**
@@ -319,6 +362,36 @@ export const AUTOMATION_CASES: readonly StoreCase[] = [
       work: { protectionSheetResolves: 1, protectionFormatReads: 1, protectionStyleReads: 1 },
     },
     run: protectionRun('C1'),
+  },
+  {
+    check: 'store.hidden-content.hidden',
+    ids: HIDDEN_IDS,
+    books: [HIDING],
+    expected: {
+      result: true,
+      work: { protectionProtectionReads: 1, protectionFormatReads: 1, protectionStyleReads: 0 },
+    },
+    run: hiddenRun(0),
+  },
+  {
+    check: 'store.hidden-content.shown',
+    ids: HIDDEN_IDS,
+    books: [HIDING],
+    expected: {
+      result: false,
+      work: { protectionProtectionReads: 1, protectionFormatReads: 1 },
+    },
+    run: hiddenRun(1),
+  },
+  {
+    check: 'store.hidden-content.style-hidden',
+    ids: HIDDEN_IDS,
+    books: [HIDING],
+    expected: {
+      result: true,
+      work: { protectionProtectionReads: 1, protectionFormatReads: 1, protectionStyleReads: 1 },
+    },
+    run: hiddenRun(2),
   },
   {
     check: 'editor-api.server.unlocked',

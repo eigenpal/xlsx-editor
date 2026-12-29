@@ -8,11 +8,13 @@
 // Keys: Enter commits and moves down (Shift+Enter up), Tab commits and moves right (Shift+Tab
 // left), Escape cancels, Alt+Enter adds a line break. An edit that started by typing commits and
 // moves on an arrow key; an edit that started with F2 moves the caret, and F2 switches between
-// the two. In a formula that waits for a reference, the arrow key of a typed edit picks a cell first,
-// and that of an F2 edit does so after a typed operator (`formula-arrows.ts`). In an open list of
-// functions and names, Left and Right move the caret, and no arrow key commits before the text changes
-// (`keepCaret`). After a commit refused the text of a formula, an arrow key that picks no cell also
-// moves the caret until the text changes. While an input method composes, no key commits or cancels.
+// the two, as Control+E does in a formula. In a formula that waits for a reference, the arrow key of
+// a typed edit picks a cell first, and that of an F2 edit does so after a typed operator
+// (`formula-arrows.ts`). In an open list of functions and names, Left and Right move the caret, and
+// no arrow key commits before the text changes (`keepCaret`). After a commit refused the text of a
+// formula, an arrow key that picks no cell also moves the caret until the text changes. A correction
+// inside the text keeps the caret through the change, as with F2. While an
+// input method composes, no key commits or cancels.
 // The history keys (`historyShortcutOf`) belong to the input's own undo: they never reach the store
 // history, and never cancel or close the edit. A first character that the editor sets has no undo step.
 //
@@ -32,6 +34,7 @@
 
 import type { GridRange } from '../contracts/index.ts';
 import { focusCutMessage } from './chrome-focus.ts';
+import { formulaKeyOf } from './field-keys.ts';
 import { historyShortcutOf } from './history-shortcut.ts';
 import { afterCommand } from './command-boundary.ts';
 import { showCaretLine } from './formula-field.ts';
@@ -165,6 +168,8 @@ export interface EditorBox {
   /** The size from the start of the cell to the end of the window: the limit of the field. */
   readonly maxWidth: number;
   readonly maxHeight: number;
+  /** Frozen rows or columns leave no room for this cell, even after a scroll. */
+  readonly covered: boolean;
   /** Whether a scroll of the grid can raise each limit (`fieldRoom`). */
   readonly moreX: boolean;
   readonly moreY: boolean;
@@ -195,6 +200,7 @@ export function editorBox(
     maxWidth: room.width * box.scale,
     // A row can be lower than its field: one line always shows whole, as a low row needs.
     maxHeight: Math.max(room.height * box.scale, fontSize * FIELD_LINE + FIELD_EDGE_PX),
+    covered: room.covered,
     moreX: room.moreX,
     moreY: room.moreY,
   };
@@ -219,6 +225,7 @@ export class CellEditor implements EditField {
   #composing = false;
   #open = false;
   #offscreen = false;
+  #covered = false;
   /** The box of the last placement of the open edit in the window. */
   #box: EditorBox | undefined;
   #grown = { x: false, y: false };
@@ -319,6 +326,12 @@ export class CellEditor implements EditField {
     this.#caretIn = this.input.value;
   }
 
+  /** An in-place correction can take several keystrokes, such as putting quotes around a value. */
+  correctText(): void {
+    this.#mode = 'edit';
+    this.#caretIn = null;
+  }
+
   get value(): string {
     return this.input.value;
   }
@@ -338,6 +351,11 @@ export class CellEditor implements EditField {
   /** Whether the edited cell is out of the window, so the editor is not seen. */
   get offscreen(): boolean {
     return this.#offscreen;
+  }
+
+  /** A frozen pane keeps the open cell outside the window at every scroll position. */
+  get covered(): boolean {
+    return this.#covered;
   }
 
   /** An input method composes in the editor: the composed text belongs to it. */
@@ -398,6 +416,7 @@ export class CellEditor implements EditField {
     s.fontFamily = box.fontFamily;
     const back = this.#offscreen;
     this.#offscreen = !visible;
+    this.#covered = !visible && box.covered;
     this.input.toggleAttribute('data-offscreen', !visible);
     this.#grown = { x: false, y: false };
     if (!visible) return;
@@ -418,6 +437,7 @@ export class CellEditor implements EditField {
   /** Another sheet shows: the editor keeps the keyboard and its text, and its next place is new. */
   unseen(): void {
     this.#offscreen = true;
+    this.#covered = false;
     this.#grown = { x: false, y: false };
     this.input.toggleAttribute('data-offscreen', true);
   }
@@ -477,6 +497,7 @@ export class CellEditor implements EditField {
     this.#open = false;
     this.#composing = false;
     this.#offscreen = false;
+    this.#covered = false;
     this.#caretIn = null;
     this.input.removeAttribute('data-offscreen');
     this.input.value = '';
@@ -542,16 +563,24 @@ export class CellEditor implements EditField {
         this.#hooks.cancel();
         return;
       case 'F2':
-        e.preventDefault();
-        this.#mode = this.mode === 'enter' ? 'edit' : 'enter';
-        this.#caretIn = null;
+        this.#switchMode(e);
         return;
     }
+    // Control+E is F2 in a formula only. In other text it stays a key of the browser.
+    const asks = formulaKeyOf(e);
+    if (asks === 'switch' && this.input.value.startsWith('=')) return this.#switchMode(e);
     const arrow = this.#arrowCommit(e);
     if (arrow) {
       e.preventDefault();
       this.#hooks.commit(this.input.value, arrow);
     }
+  }
+
+  /** The arrow keys commit, or move the caret: the other one of the two. */
+  #switchMode(e: KeyboardEvent): void {
+    e.preventDefault();
+    this.#mode = this.mode === 'enter' ? 'edit' : 'enter';
+    this.#caretIn = null;
   }
 
   /** The move of an arrow key that commits (an edit that started by typing), or null. */

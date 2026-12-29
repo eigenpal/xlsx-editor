@@ -277,6 +277,10 @@ describe('the content field', () => {
     for (const field of [content, cellEditor])
       for (const [text, advice] of [
         ['=SUMM(A1:B1)', 'Did you mean SUM?'],
+        ['=AVERGE(A1:B1)', 'Did you mean AVERAGE?'],
+        ['=add(A1:B1)', 'Did you mean SUM?'],
+        // The workbook has a name `Total`.
+        ['=total(A1:B1)', 'Use a predefined function.'],
         ['=SUM(A1;B1)', 'Use a comma, such as SUM(A1,B1).'],
       ] as const) {
         act(() => void viewer.beginEdit());
@@ -702,5 +706,55 @@ describe('the name box', () => {
     typeIn(nameBox, 'C3');
     fireEvent.keyDown(nameBox, { key: 'Enter', keyCode: 229 });
     expect(viewer.snapshot().selectionRef).toBe('A1');
+  });
+});
+
+describe('the height of the content field', () => {
+  const parts = (view: { container: Element }) => {
+    const control = view.container.querySelector<HTMLElement>('.xlsx-formula-height')!;
+    return { control, box: control.parentElement! };
+  };
+
+  test('Control with Down and Up change it, and keep the edit and its selection', async () => {
+    const { view, viewer, content } = await open();
+    const { control, box } = parts(view);
+    expect(control.getAttribute('role')).toBe('separator');
+    expect(control.getAttribute('aria-controls')).toBe(content.id);
+    expect(control.getAttribute('aria-valuetext')).toBe('1 line');
+    act(() => content.focus());
+    typeIn(content, '=SUM(1,2)');
+    content.setSelectionRange(5, 8);
+    expect(fireEvent.keyDown(content, { key: 'ArrowDown', ctrlKey: true })).toBe(false);
+    expect(control.getAttribute('aria-valuetext')).toBe('5 lines');
+    expect(box.hasAttribute('data-tall')).toBe(true);
+    // A render of the adapter leaves the height that the engine wrote.
+    typeIn(content, '=SUM(1,23)');
+    expect(box.hasAttribute('data-tall')).toBe(true);
+    content.setSelectionRange(5, 8);
+    expect(fireEvent.keyDown(content, { key: 'ArrowUp', ctrlKey: true })).toBe(false);
+    expect(control.getAttribute('aria-valuenow')).toBe('1');
+    expect(box.hasAttribute('data-tall')).toBe(false);
+    expect(viewer.snapshot().editText).toBe('=SUM(1,23)');
+    expect([content.selectionStart, content.selectionEnd]).toEqual([5, 8]);
+    expect(document.activeElement).toBe(content);
+  });
+
+  test('an input method that composes keeps the keys', async () => {
+    const { view, content } = await open();
+    act(() => content.focus());
+    fireEvent.compositionStart(content);
+    fireEvent.keyDown(content, { key: 'ArrowDown', ctrlKey: true, isComposing: true });
+    expect(parts(view).control.getAttribute('aria-valuenow')).toBe('1');
+  });
+
+  test('a view-only workbook has it too, and a press on its mark does not move the focus', async () => {
+    const { view } = await open('view');
+    const { control } = parts(view);
+    const mark = control.firstElementChild!;
+    const before = document.activeElement;
+    expect(fireEvent.mouseDown(mark)).toBe(false);
+    fireEvent.click(control, { detail: 0 });
+    expect(control.getAttribute('aria-valuenow')).toBe('5');
+    expect(document.activeElement).toBe(before);
   });
 });

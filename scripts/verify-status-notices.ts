@@ -81,6 +81,16 @@ const CASES: Record<string, { slice: Partial<Slice>; full: string; shown: readon
     full: 'pasteBelowTable',
     shown: ['connection', 'pasteBelowTable', 'formulaReplaced', 'textEntry', 'conditionalHidden'],
   },
+  'an unknown name in a formula, calculation needed': {
+    slice: {
+      ...PASTED,
+      pasteBelowTable: null,
+      formulaCaution: { ref: 'D25', name: 'Kitchen', kind: 'text', others: 1 },
+      connectionNotice: 'stale',
+    },
+    full: 'formulaCaution',
+    shown: ['connection', 'formulaCaution', 'conditionalHidden'],
+  },
   'offline after both': {
     slice: { ...PASTED, ...REPLACED, replacedCanUndo: false, connectionNotice: 'offline' },
     full: 'connection',

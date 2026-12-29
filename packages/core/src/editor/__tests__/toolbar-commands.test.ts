@@ -129,6 +129,7 @@ const readySnapshot = (): EditorSnapshot => ({
   clearValuesRefusal: null,
   protection: null,
   activeCellLocked: false,
+  activeCellContentHidden: false,
   selectionContentLocked: false,
   selectionContentBlocked: null,
   selectionFormulaRangeBlocked: null,

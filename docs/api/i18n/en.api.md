@@ -25,6 +25,7 @@ const enJson: {
         exitHint: string;
         activeCell: string;
         activeCellEmpty: string;
+        contentHidden: string;
         selectedRange: string;
         selectedRow: string;
         selectedRows: string;
@@ -92,8 +93,10 @@ const enJson: {
         nameBox: string;
         nameBoxHint: string;
         content: string;
+        contentHidden: string;
         editedCell: string;
         suggestions: string;
+        correction: string;
         sheetChoice: string;
         localChoice: string;
         workbookChoice: string;
@@ -198,6 +201,936 @@ const enJson: {
             effectiveRate: string;
             periodsPerYear: string;
         };
+        help: {
+            choose: string;
+            insert: string;
+            close: string;
+            hide: string;
+            show: string;
+            hidden: string;
+            shown: string;
+            noDescription: string;
+            sheet: string;
+            name: string;
+            argument: {
+                numberOrRange: string;
+                valueOrRange: string;
+                range: string;
+                condition: string;
+                sumRange: string;
+                averageRange: string;
+                functionNumber: string;
+                number: string;
+                digits: string;
+                noCommas: string;
+                multiple: string;
+                divisor: string;
+                power: string;
+                test: string;
+                ifTrue: string;
+                ifFalse: string;
+                ifError: string;
+                valueToFind: string;
+                rangeToSearch: string;
+                matchType: string;
+                columnNumber: string;
+                rowNumber: string;
+                areaNumber: string;
+                approximateMatch: string;
+                rowsToMove: string;
+                columnsToMove: string;
+                height: string;
+                width: string;
+                cellOrRange: string;
+                referenceAsText: string;
+                a1Style: string;
+                year: string;
+                month: string;
+                hour: string;
+                minute: string;
+                second: string;
+                date: string;
+                time: string;
+                dateAsText: string;
+                startDate: string;
+                endDate: string;
+                numberOfMonths: string;
+                numberOfWorkingDays: string;
+                holidays: string;
+                unit: string;
+                dayCountBasis: string;
+                europeanMethod: string;
+                text: string;
+                format: string;
+                numberOfCharacters: string;
+                startPosition: string;
+                oldText: string;
+                newText: string;
+                occurrence: string;
+                textToFind: string;
+                textToSearch: string;
+                firstText: string;
+                secondText: string;
+                ratePerPeriod: string;
+                annualRate: string;
+                numberOfPeriods: string;
+                period: string;
+                paymentPerPeriod: string;
+                presentValue: string;
+                futureValue: string;
+                paymentTiming: string;
+                estimatedRate: string;
+                cashFlows: string;
+                dates: string;
+                financeRate: string;
+                reinvestmentRate: string;
+                cost: string;
+                salvageValue: string;
+                usefulLife: string;
+                monthsInFirstYear: string;
+                declineFactor: string;
+                nominalRate: string;
+                effectiveRate: string;
+                value: string;
+                characterCode: string;
+                fromUnit: string;
+                toUnit: string;
+                base: string;
+                percentile: string;
+                quartile: string;
+                lowestNumber: string;
+                highestNumber: string;
+                numberOfTimes: string;
+                timeAsText: string;
+                periodsPerYear: string;
+            };
+            functions: {
+                SUM: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                SUMIF: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        range: string;
+                        sumRange: string;
+                    };
+                };
+                SUMIFS: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        sumRange: string;
+                        range: string;
+                    };
+                };
+                SUBTOTAL: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                AVERAGE: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                AVERAGEIF: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        range: string;
+                    };
+                };
+                AVERAGEIFS: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        range: string;
+                    };
+                };
+                ROUND: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                ROUNDUP: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                ROUNDDOWN: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                IF: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                IFERROR: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        value: string;
+                    };
+                };
+                COUNT: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                COUNTA: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                COUNTIF: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                COUNTIFS: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                COUNTBLANK: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                MIN: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                MAX: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                MEDIAN: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                MODE: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                QUARTILE: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                PERCENTILE: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                STDEV: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                STDEVP: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                VAR: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                VARP: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                AND: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                OR: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                NOT: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                VLOOKUP: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        table: string;
+                        columnNumber: string;
+                    };
+                };
+                HLOOKUP: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        table: string;
+                        rowNumber: string;
+                        approximateMatch: string;
+                    };
+                };
+                INDEX: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        range: string;
+                    };
+                };
+                MATCH: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                CHOOSE: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        position: string;
+                        value: string;
+                    };
+                };
+                DATE: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        day: string;
+                    };
+                };
+                TODAY: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                NOW: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                EDATE: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                EOMONTH: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        numberOfMonths: string;
+                    };
+                };
+                NETWORKDAYS: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                WORKDAY: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                DATEDIF: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        endDate: string;
+                    };
+                };
+                YEARFRAC: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                DAYS360: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                WEEKDAY: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        weekStartCode: string;
+                    };
+                };
+                WEEKNUM: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        weekStartCode: string;
+                    };
+                };
+                DATEVALUE: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                YEAR: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                MONTH: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                DAY: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                TIME: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                TIMEVALUE: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                HOUR: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                MINUTE: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                SECOND: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                TEXT: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        value: string;
+                    };
+                };
+                SUMPRODUCT: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        range: string;
+                    };
+                };
+                PRODUCT: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                QUOTIENT: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        number: string;
+                    };
+                };
+                MOD: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        number: string;
+                    };
+                };
+                POWER: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                SQRT: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        number: string;
+                    };
+                };
+                SUMSQ: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                EXP: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        power: string;
+                    };
+                };
+                LN: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        number: string;
+                    };
+                };
+                LOG: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        number: string;
+                        base: string;
+                    };
+                };
+                LOG10: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        number: string;
+                    };
+                };
+                PI: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                ABS: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                SIGN: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                INT: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                TRUNC: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        digits: string;
+                    };
+                };
+                CEILING: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                FLOOR: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                MROUND: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                EVEN: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                ODD: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                CONVERT: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                RAND: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                RANDBETWEEN: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                LARGE: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        position: string;
+                    };
+                };
+                SMALL: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        position: string;
+                    };
+                };
+                RANK: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        number: string;
+                        range: string;
+                        order: string;
+                    };
+                };
+                PMT: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                PV: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                FV: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                NPV: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        ratePerPeriod: string;
+                    };
+                };
+                IRR: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        cashFlows: string;
+                    };
+                };
+                IPMT: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                PPMT: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                NPER: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                RATE: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                XNPV: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                XIRR: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        cashFlows: string;
+                    };
+                };
+                MIRR: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        cashFlows: string;
+                    };
+                };
+                SLN: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                SYD: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                DB: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                DDB: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                EFFECT: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                NOMINAL: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                LEFT: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                RIGHT: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                MID: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                LEN: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                TRIM: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                CONCATENATE: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                SUBSTITUTE: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                REPLACE: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                FIND: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                SEARCH: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        textToFind: string;
+                    };
+                };
+                UPPER: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                LOWER: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                PROPER: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                VALUE: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        text: string;
+                    };
+                };
+                FIXED: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        decimalPlaces: string;
+                    };
+                };
+                EXACT: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                REPT: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        text: string;
+                    };
+                };
+                CLEAN: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                CHAR: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                CODE: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        text: string;
+                    };
+                };
+                ISBLANK: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        value: string;
+                    };
+                };
+                ISNUMBER: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        value: string;
+                    };
+                };
+                ISTEXT: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        value: string;
+                    };
+                };
+                ISERROR: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        value: string;
+                    };
+                };
+                ISNA: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        value: string;
+                    };
+                };
+                ISERR: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        value: string;
+                    };
+                };
+                NA: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                OFFSET: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                INDIRECT: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                ROW: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        cellOrRange: string;
+                    };
+                };
+                ROWS: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                COLUMN: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        cellOrRange: string;
+                    };
+                };
+                COLUMNS: {
+                    about: string;
+                    example: string;
+                    use: string;
+                };
+                TRANSPOSE: {
+                    about: string;
+                    example: string;
+                    use: string;
+                    argument: {
+                        range: string;
+                    };
+                };
+            };
+        };
         contentHint: string;
         arrowsHint: string;
         arrows: {
@@ -215,7 +1148,33 @@ const enJson: {
             caret: string;
             commit: string;
         };
+        closing: {
+            label: string;
+            add: string;
+            quote: string;
+            hide: string;
+            offered: string;
+            added: string;
+        };
+        repeatsHint: string;
+        repeats: {
+            active: string;
+            activeShort: string;
+            stop: string;
+            started: string;
+            stopped: string;
+            written: string;
+            choose: string;
+            chooseShort: string;
+            none: string;
+            noneShort: string;
+            many: string;
+            manyShort: string;
+        };
         lines: string;
+        height: string;
+        heightHint: string;
+        heightLines: string;
         shortened: string;
         shortenedEdit: string;
     };
@@ -330,6 +1289,16 @@ const enJson: {
             one: string;
             many: string;
             undo: string;
+            short: string;
+        };
+        formulaCaution: {
+            self: string;
+            selfBrief: string;
+            text: string;
+            multiply: string;
+            join: string;
+            name: string;
+            more: string;
             short: string;
         };
         textEntry: {
@@ -478,6 +1447,8 @@ const enJson: {
             "too-many-ranges": string;
             "merged-range": string;
             "paste-html": string;
+            "paste-formula-fill": string;
+            "paste-fill-too-long": string;
             "clipboard-read": string;
             "clipboard-write": string;
             "copy-too-large": string;
@@ -622,6 +1593,7 @@ const enJson: {
             character: string;
             replaceCharacter: string;
             hiddenCharacter: string;
+            criterion: string;
             functionName: string;
             argument: string;
             argumentAndParenthesis: string;
@@ -633,6 +1605,7 @@ const enJson: {
             saveCharacter: string;
             saveReplaceCharacter: string;
             saveHiddenCharacter: string;
+            saveCriterion: string;
             saveFunctionName: string;
             saveArgument: string;
             saveArgumentAndParenthesis: string;

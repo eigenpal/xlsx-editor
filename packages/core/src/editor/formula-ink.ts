@@ -133,29 +133,34 @@ interface OpenInk {
 
 const px = (v: number): string => `${Math.round(v * 1000) / 1000}px`;
 
+/** The references with a stronger mark, by index: one, more, or none. */
+export type StrongMarks = number | readonly number[] | null;
+
 /** The marks of `references`, in text order. One with a bad or overlapping span has none. */
 function marksOf(
   references: readonly InkReference[],
-  active: number | null,
+  active: StrongMarks,
   length: number
 ): readonly Mark[] {
   const marks: Mark[] = [];
   const count = references.length;
   // The references are in text order, so an active one past the limit comes after the others.
-  const past = active !== null && active >= MAX_MARKS && active < count;
+  const strongs = new Set(typeof active === 'number' ? [active] : active);
+  const last = Math.max(-1, ...strongs);
+  const past = last >= MAX_MARKS && last < count;
   const shown = Math.min(count, past ? MAX_MARKS - 1 : MAX_MARKS);
   let from = 0;
   const add = (index: number): void => {
     const { start, end, color } = references[index]!;
     if (![start, end, color].every(Number.isInteger)) return;
     if (start < from || end <= start || end > length || color < 0 || color >= COLORS) return;
-    const strong = index === active ? ' xlsx-formula-ink-mark--active' : '';
+    const strong = strongs.has(index) ? ' xlsx-formula-ink-mark--active' : '';
     const className = `xlsx-formula-ink-mark${strong} xlsx-formula-color-${color}`;
     marks.push({ index, start, end, className });
     from = end;
   };
   for (let i = 0; i < shown; i += 1) add(i);
-  if (past) add(active);
+  if (past) add(last);
   return marks;
 }
 
@@ -226,7 +231,7 @@ export class FormulaInk {
   /**
    * Mark `references` in the text that `input` holds now, and the parentheses at its caret, and
    * remove the previous marks. Give the references in text order, with offsets in `input.value`.
-   * The reference at index `active` gets a stronger mark. Call it after each change of the text,
+   * Each reference at an index of `active` gets a stronger mark. Call it after each change of the text,
    * the references, or the caret. A call with the same content does no work: the marks follow a
    * scroll, a new size, a new place, and a new text style by themselves. With nothing to mark, it
    * is `clear()`. `typed` is the field with the keyboard, when `input` only shows the same text: its
@@ -235,7 +240,7 @@ export class FormulaInk {
   show(
     input: HTMLTextAreaElement,
     references: readonly InkReference[],
-    active: number | null,
+    active: StrongMarks,
     typed: HTMLTextAreaElement = input
   ): void {
     const text = input.value;

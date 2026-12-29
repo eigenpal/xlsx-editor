@@ -120,6 +120,12 @@ function wordAt(text: string, caret: number): { readonly from: number; readonly 
   return { from, to };
 }
 
+/** The word around `caret` of `text`, or an empty string. @internal */
+export function wordAround(text: string, caret: number): string {
+  const { from, to } = wordAt(text, caret);
+  return text.slice(from, to);
+}
+
 /** Whether the word around `caret` is the whole `name`, in any case (18.17.2.5). @internal */
 export function isWholeName(text: string, caret: number, name: string): boolean {
   const { from, to } = wordAt(text, caret);
@@ -284,12 +290,24 @@ function listNames(source: FormulaNameSource): Pick<Lists, 'names' | 'reserved'>
  * Whether the workbook holds a table or a defined name `name`, in any case (18.17.2.5): also a hidden
  * name, a constant, a name of another sheet, and a name that only some readers see. @internal
  */
-export function isWorkbookName({ pkg, index }: FormulaNameSource, name: string): boolean {
+export function isWorkbookName(source: FormulaNameSource, name: string): boolean {
+  return workbookNames(source)(name);
+}
+
+/** `isWorkbookName` for many names: it reads the wrapped names of the workbook once. @internal */
+export function workbookNames({ pkg, index }: FormulaNameSource): (name: string) => boolean {
   const { tables, names } = formulaScope(pkg);
-  const key = name.toUpperCase();
-  if (tables.has(key) || names.has(key)) return true;
-  const { wrapped } = definedNames(xmlPartOf(pkg, index.mainPart)?.root);
-  return wrapped.some((el) => keyOf(attr(el, 'name') ?? '') === keyOf(name));
+  let wrapped: ReadonlySet<string> | undefined;
+  return (name) => {
+    const key = name.toUpperCase();
+    if (tables.has(key) || names.has(key)) return true;
+    wrapped ??= new Set(
+      definedNames(xmlPartOf(pkg, index.mainPart)?.root).wrapped.map((el) =>
+        keyOf(attr(el, 'name') ?? '')
+      )
+    );
+    return wrapped.has(keyOf(name));
+  };
 }
 
 // ------------------------------------------------------------------ the choices

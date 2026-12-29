@@ -228,6 +228,49 @@ The editor SHALL paste a copied range at the active cell with its values, formul
 - **WHEN** the user pastes a range and then undoes once
 - **THEN** every target cell has its value and cell format from before the paste
 
+### Requirement: Fill of a selection from one cell
+
+The editor SHALL paste one copied cell, or one plain-text value, to each shown cell of a selection of more than one cell, as one transaction and one undo step. A copied formula SHALL move by the offset of each target cell. The editor SHALL NOT write a hidden cell. A pending cut of one cell SHALL move only that cell.
+
+#### Scenario: A formula with mixed references
+
+- **WHEN** `D20` holds `=$C20*(1+D$19)`, and the user copies it, selects `D20:F23`, and pastes
+- **THEN** `F23` holds `=$C23*(1+F$19)`, all 12 cells hold a formula, `D20:F23` stays selected, and one undo restores the cells
+
+#### Scenario: A hidden row in the selection
+
+- **WHEN** row 22 is hidden and the user fills `D20:F23` from `D20`
+- **THEN** the cells of row 22 do not change, and the live region says that hidden cells did not change
+
+#### Scenario: The source in the selection
+
+- **WHEN** the selection holds the copied cell, and that cell did not change after the copy
+- **THEN** the paste does not write that cell, so it keeps its rich text, its error, or its result
+
+#### Scenario: A pending cut of one cell
+
+- **WHEN** the user cuts `D20`, selects `E25:F26`, and pastes
+- **THEN** only `E25` takes the cell, and `D20` is empty
+
+### Requirement: Refusal of a fill as a whole
+
+The editor SHALL refuse the whole paste when one target cell of a fill cannot take it. It SHALL refuse more than 16,384 shown cells with `range-too-large`, a merged range with `merged-range`, and moved formulas of more than 4,194,304 characters in total with `paste-fill-too-long`. It SHALL refuse formula text from elsewhere with `paste-formula-fill` when more than one selected cell shows.
+
+#### Scenario: One cell that cannot take the formula
+
+- **WHEN** a moved reference of one target cell would leave the sheet, or one target cell is locked
+- **THEN** the editor refuses the paste, and no cell changes
+
+#### Scenario: Formula text from elsewhere
+
+- **WHEN** the clipboard holds only the plain text `=C20*2` and the user pastes it over `E30:F31`
+- **THEN** the editor refuses the paste with `paste-formula-fill`, and no cell changes
+
+#### Scenario: A whole column
+
+- **WHEN** the user pastes one copied cell over a whole column
+- **THEN** the editor refuses the paste with `range-too-large`, and no cell changes
+
 ### Requirement: Copy expiry at a change of a sheet or a cell format
 
 The editor SHALL refuse the paste with `copy-expired` when a copied cell format changed after the copy, or when a sheet that a copied formula names was renamed, moved, or deleted after the copy. A copy with a name that the source sheet scopes SHALL expire at a rename or a delete of the source sheet only for a paste on another sheet. The editor SHALL refuse every later paste of an expired copy with the same code.

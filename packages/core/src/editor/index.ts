@@ -97,6 +97,7 @@ export {
 export { MAX_ZOOM, MIN_ZOOM } from './zoom-steps.ts';
 export type { PasteBelowTable } from './paste-below-table.ts';
 export type { PivotNotice } from './pivot-feedback.ts';
+export type { FormulaCaution } from './formula-caution.ts';
 export type { FormulaReplacement } from './formula-replacement.ts';
 /** @internal */
 export type { TextEntryNotice } from './text-entries.ts';
@@ -306,6 +307,12 @@ export {
   type FieldHistoryKey,
 } from './formula-field.ts';
 export { bindFormulaField, commitForRename } from './formula-binding.ts';
+export {
+  bindFormulaHeight,
+  describeFormulaHeight,
+  stepFormulaHeight,
+  type FormulaHeightKey,
+} from './formula-height.ts';
 export {
   focusPopupItem,
   groupsThatFit,

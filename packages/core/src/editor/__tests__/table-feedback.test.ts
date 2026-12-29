@@ -242,6 +242,10 @@ describe('the place of the filter notice in the status strip', () => {
     const before: [StatusNotice['id'], Partial<Slice>][] = [
       ['pasteBelowTable', { pasteBelowTable: { table: 'Items', range: 'A1:C7', count: 1 } }],
       ['formulaReplaced', { replacedCount: 1, replacedRef: 'C2', replacedColumn: 'Qty' }],
+      [
+        'formulaCaution',
+        { formulaCaution: { ref: 'D8', name: 'Kitchen', kind: 'text', others: 0 } },
+      ],
       ['stale', { stale: true }],
       ['pivot', { pivotKind: 'stored', pivotName: 'Sales', pivotSheet: 'Report', pivotCount: 1 }],
     ];

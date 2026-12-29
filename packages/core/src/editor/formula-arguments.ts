@@ -17,11 +17,12 @@
 // It reads the tokens of the store: a string, a quoted name, a group and an array-constant are never
 // calls. Nothing here changes the draft or evaluates it.
 
+import { checkFormulaGrammar } from '../store/formula/grammar.ts';
 import { tokenizeFormula, type FormulaToken } from '../store/formula/tokenizer.ts';
 import type { CellEditing } from './cell-editing.ts';
 import type { EditRefusal } from './cell-input.ts';
 import { isWorkbookName, type FormulaNameSource } from './formula-names.ts';
-import { neededArgument, type MissingArgument } from './formula-suggest.ts';
+import { neededArgument, takesCriterion, type MissingArgument } from './formula-suggest.ts';
 
 /** The calls of `tokens` that miss an argument, in the order of their closing parentheses. */
 function shortCalls(tokens: readonly FormulaToken[]): MissingArgument[] {
@@ -100,4 +101,42 @@ export function shortCall(edits: CellEditing, text: string, opened: string): Edi
   const read = tokenizeFormula(text.slice(1));
   const missing = read.ok ? missingArgumentOf(read.tokens, target, opened) : null;
   return missing && { code: 'formula-syntax', missingArgument: missing };
+}
+
+/** The comparison operators that start a criterion (18.17.7.55), and the wildcard `*`. */
+const CRITERION_STARTS: ReadonlySet<string> = new Set(['=', '<>', '<', '>', '<=', '>=', '*']);
+
+/**
+ * The draft offset of the first grammar problem if it needs double quotes, such as `>0` in
+ * `COUNTIF(D5:D24,>0)`. A criterion with an operator is text (18.17.7.55 COUNTIF, 18.17.7.307
+ * SUMIF), and text is a string-constant (18.17.2.1).
+ */
+export function unquotedCriterionAt(draft: string): { offset: number; name: string } | null {
+  if (!draft.startsWith('=')) return null;
+  const read = tokenizeFormula(draft.slice(1));
+  if (!read.ok) return null;
+  const { tokens } = read;
+  const problem = checkFormulaGrammar(tokens);
+  if (problem?.problem !== 'missing-operand') return null;
+  const open: { readonly name: string | null; place: number }[] = [];
+  let before: FormulaToken | undefined;
+  for (const token of tokens) {
+    if (token.kind === 'space') continue;
+    if (token.start === problem.at) {
+      const call = open.at(-1);
+      return before?.kind === 'separator' &&
+        token.kind === 'operator' &&
+        CRITERION_STARTS.has(token.text) &&
+        !!call?.name &&
+        takesCriterion(call.name, call.place)
+        ? { offset: token.start + 1, name: call.name }
+        : null;
+    }
+    if (token.kind === 'open' || token.kind === 'arrayOpen')
+      open.push({ name: before?.kind === 'function' ? before.text : null, place: 0 });
+    else if (token.kind === 'close' || token.kind === 'arrayClose') open.pop();
+    else if (token.kind === 'separator' && open.length > 0) open.at(-1)!.place += 1;
+    before = token;
+  }
+  return null;
 }

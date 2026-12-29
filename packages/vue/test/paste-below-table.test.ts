@@ -94,16 +94,17 @@ test('a second batch fills the live notice with words that differ, so they are a
   expect(notices(view.container)[0]!.full.trim()).toBe(BELOW);
 });
 
-test('a paste with a number that stays text fills both live notices, also after a redo', async () => {
+test('a paste below the table shows all three warnings in order, also after a redo', async () => {
   const { view, viewer } = await open(buildXlsx(fruitWorkbook()));
   const texts = async () => {
     await nextTick();
     return notices(view.container)
-      .slice(0, 3)
-      .map((n) => n.full.trim());
+      .map((n) => n.full.trim())
+      .filter(Boolean);
   };
-  // No formula was replaced, so the notice between the two has no text.
-  const both = [BELOW, '', expect.stringContaining('B4 holds text, not a number')];
+  // The paste warnings come first. The formula result warning follows them.
+  const stale = expect.stringContaining('Formula results can be out of date');
+  const warnings = [BELOW, expect.stringContaining('B4 holds text, not a number'), stale];
   // What the screen shows beside the notice of the table.
   const short = () =>
     [...view.container.querySelectorAll('.xlsx-notice[data-short] .xlsx-notice-brief')].map(
@@ -111,12 +112,12 @@ test('a paste with a number that stays text fills both live notices, also after 
     )[0];
   viewer.select({ row: 3, col: 0 });
   viewer.paste({ text: 'Plums\t1,2\nFigs\t2,5' });
-  expect(await texts()).toEqual(both);
+  expect(await texts()).toEqual(warnings);
   expect(short()).toBe('B4 holds text, not a number. 1 other cell needs a check.');
   viewer.undo();
-  expect(await texts()).toEqual(['', '', '']);
+  expect(await texts()).toEqual([stale]);
   viewer.redo();
-  expect(await texts()).toEqual(both);
+  expect(await texts()).toEqual(warnings);
 });
 
 test('a connected paste fills the notice with its receipt, and a refused one never does', async () => {

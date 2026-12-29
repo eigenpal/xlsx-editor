@@ -168,12 +168,36 @@ const MORE = '…';
 /** Hebrew, Arabic and the other scripts that read from right to left in the first plane. */
 const RIGHT_TO_LEFT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
 
+/** The parameter name of `raw`, with no option marks, and in a list with no number. */
+function parameterOf(raw: string, repeats: boolean): string {
+  const written = raw.startsWith('[') ? raw.slice(1, -1) : raw;
+  return repeats ? written.replace(/-\d+$/, '') : written;
+}
+
+const labelKey = (name: string, parameter: string): Label | undefined =>
+  OWN_LABELS.get(`${name} ${parameter}`) ?? LABELS.get(parameter);
+
+/**
+ * The key in `formulaBar.argument` of the argument `active` of a hint from `formula-suggest.ts`, or
+ * undefined past the last argument and for a parameter with no phrase. @internal
+ */
+export function argumentLabel(
+  name: string,
+  args: readonly string[],
+  active: number
+): string | undefined {
+  const raw = args[active];
+  if (raw === undefined || raw === MORE) return undefined;
+  const written = parameterOf(raw, false);
+  // `REPLACE` has `string-1` and `string-2`, which are two parameters and not a list.
+  return labelKey(name, written) ?? labelKey(name, parameterOf(raw, true));
+}
+
 /** The argument `raw` of `name` in the user's words. `group` is its number in a numbered list. */
 function labelOf(name: string, raw: string, repeats: boolean, group: number, t: EditorTranslate) {
   const optional = raw.startsWith('[');
-  const written = optional ? raw.slice(1, -1) : raw;
-  const parameter = repeats ? written.replace(/-\d+$/, '') : written;
-  const label = OWN_LABELS.get(`${name} ${parameter}`) ?? LABELS.get(parameter);
+  const parameter = parameterOf(raw, repeats);
+  const label = labelKey(name, parameter);
   // A parameter that has no phrase yet keeps its name in the standard.
   if (!label) return raw;
   const numbered = group > 0 ? NUMBERED.get(label) : undefined;
@@ -263,13 +287,18 @@ export function missingArgumentLabels(
   };
 }
 
-/** A row of the list: a function with its signature, or a name with where it applies. @internal */
+/**
+ * A row of the list: a function with its signature, or a name with where it applies. `advice` says
+ * that the typed name is another one, and how to take the row. @internal
+ */
 export function formulaChoiceLabel(
   choice: FormulaSuggestion | FormulaNameChoice,
   t: EditorTranslate
-): { readonly name: string; readonly signature: string } {
-  if (!('kind' in choice))
-    return { name: choice.name, signature: formulaSignatureLabel(choice, t) };
+): { readonly name: string; readonly signature: string; readonly advice?: string } {
+  if (!('kind' in choice)) {
+    const row = { name: choice.name, signature: formulaSignatureLabel(choice, t) };
+    return choice.correction ? { ...row, advice: t('formulaBar.correction') } : row;
+  }
   const label =
     choice.kind === 'sheet'
       ? 'formulaBar.sheetChoice'

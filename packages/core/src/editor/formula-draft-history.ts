@@ -48,6 +48,14 @@ export interface Draft {
    * can replace a reference to another sheet (`PickOwner.keep`).
    */
   readonly anySheet?: boolean;
+  /** The other references that the next pick or F4 changes too (`formula-repeats.ts`). */
+  readonly also?: readonly TextSpan[];
+}
+
+/** A part of a draft, in UTF-16 code units. The end is exclusive. */
+export interface TextSpan {
+  readonly start: number;
+  readonly end: number;
 }
 
 /** `base` for a pick that writes over its whole reference. */
@@ -72,6 +80,8 @@ export interface LiveReference {
   /** The cell that an arrow key reached last (`formula-arrows.ts`). A press gives none. */
   readonly focus?: GridPoint;
   readonly sheet: string | undefined;
+  /** The other references of `text` that the pick wrote (`Draft.also` of `base`). */
+  readonly also?: readonly TextSpan[];
 }
 
 /** The live reference `live` while `draft` is as the last pick left it, or null. */
@@ -116,6 +126,8 @@ export interface PickedDrag {
   readonly live: LiveReference | null;
   /** The reference that the drag wrote last. */
   last: LiveReference | null;
+  /** The drag resizes a reference (`formula-edge.ts`). The next press does not replace it. */
+  readonly edge?: object;
   /** The browser's undo list holds the drag as one entry, or not at all (`wrote` false). */
   native: boolean;
   wrote: boolean;
@@ -130,6 +142,8 @@ export interface WrittenEdit {
   /** The draft and its live reference after the edit. */
   readonly after: Draft;
   readonly afterLive: LiveReference | null;
+  /** A pointer released a range in this edit. */
+  readonly draggedRange?: boolean;
   /** The browser's undo list holds the edit as its last entry. */
   native: boolean;
 }
@@ -426,10 +440,36 @@ export class FormulaDraftHistory {
   }
 
   /** The drag ended with its text: it is one step, unless it changed nothing. */
-  keep(edit: object | null, drag: PickedDrag): void {
+  keep(edit: object | null, drag: PickedDrag, draggedRange = false): void {
     const { field, before, live, last, native } = drag;
     if (!last || last.text === before.text) return this.drop(drag, native);
-    this.wrote(edit, { field, before, live, after: caretOf(last), afterLive: last, native });
+    const afterLive = drag.edge ? null : last;
+    this.wrote(edit, {
+      field,
+      before,
+      live,
+      after: caretOf(last),
+      afterLive,
+      native,
+      draggedRange,
+    });
+  }
+
+  /** Only a range that just ended in this field. Never reach an earlier edit or a typed character. */
+  canRetract(field: HTMLTextAreaElement, live: LiveReference | null): boolean {
+    const step = this.#steps[this.#at - 1];
+    return !!(
+      live &&
+      !this.#above &&
+      step?.draggedRange &&
+      step.field === field &&
+      step.afterLive === live &&
+      liveAt(live, {
+        text: field.value,
+        start: field.selectionStart,
+        end: field.selectionEnd,
+      })
+    );
   }
 
   /**

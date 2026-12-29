@@ -30,7 +30,8 @@
 //
 // A copy, a cut, and a paste act on the shown cells (`shown-cells.ts`). A copy keeps the shown rows
 // and columns of its range next to each other. A cut clears those cells alone. A paste writes its
-// rows and columns to the shown lines from the active cell on, so it never writes a hidden cell.
+// rows and columns to the shown lines from the active cell on, so it never writes a hidden cell. One
+// copied cell fills the shown cells of a larger selection (`paste-place.ts`).
 //
 // The source range of a pending copy or cut shows a dashed outline over the grid. The outline is
 // never part of the workbook, and `#markAt` is its only state, apart from the snapshot: the end
@@ -64,9 +65,7 @@ import {
   MAX_ROWS,
   type CellInput,
   type Element,
-  type SheetIndex,
   type FormulaWriteProblem,
-  type HistorySelection,
   type WorkbookDocumentStore,
   type WorkbookOp,
   type XlsxPackage,
@@ -86,33 +85,28 @@ import {
 import { formulaSymbolAt } from '../store/formula/name-characters.ts';
 import { formulaScope } from '../store/formula/references.ts';
 import { protectionChecks } from '../store/store/sheet-protection.ts';
-import {
-  editingOf,
-  type CellEditing,
-  type EditTarget,
-  type RefusedBy,
-  type RunHistory,
-} from './cell-editing.ts';
+import { editingOf, type CellEditing, type EditTarget, type RefusedBy } from './cell-editing.ts';
 import { refusalOf, type EditRefusal, type EditResult } from './cell-input.ts';
 import { isMultiRange, type Merges } from './selection.ts';
 import { cellContent, selectionRef, typedInput } from './editor-model.ts';
-import { boxOfRange, rangeRef } from './selection-ranges.ts';
+import { rangeRef } from './selection-ranges.ts';
 import { clearOps } from '../automation/index.ts';
 import { holdsWrappedValueOnly } from '../store/store/clear-range.ts';
-import {
-  anyShown,
-  clearRangesOps,
-  runsOfList,
-  shownArrayIn,
-  shownCount,
-  shownLines,
-  type ShownRange,
-} from './shown-cells.ts';
+import { clearRangesOps, shownArrayIn, shownCount, shownLines } from './shown-cells.ts';
 import { noteEntries, type WrittenEntry } from './text-entries.ts';
 import { copiedDateText } from './typed-forms.ts';
 import { formatsFit, pastedFormatOps, type FormattedCell } from './entry-ops.ts';
 import type { ConditionalCut } from './conditional-cut.ts';
-import { carryPaste, notePaste, pastedBlock, type PastedBlock } from './paste-below-table.ts';
+import { notePaste, pastedBlock, type PastedBlock } from './paste-below-table.ts';
+import {
+  fillPlace,
+  MAX_FILL_FORMULA_TEXT,
+  meetsMerge,
+  pastedHistory,
+  product,
+  severalCells,
+  type Place,
+} from './paste-place.ts';
 import { copyDeps, depsHold, sameNode, usesLocalName, type CopyDeps } from './clipboard-deps.ts';
 
 /** The private clipboard type of a copy: it holds only the token of the copy. @public */
@@ -170,6 +164,8 @@ interface Snapshot {
   readonly cols: readonly number[];
   /** Row by row, over `rows` and `cols`. */
   readonly cells: readonly CopiedCell[];
+  /** The source element of a copy of one cell: a fill over an unchanged source keeps it. */
+  readonly only: Element | undefined;
   /** What the copy depends on (`clipboard-deps.ts`). */
   readonly deps: CopyDeps;
   /**
@@ -296,15 +292,6 @@ function inputOf(value: CellValue): CellInput {
     case 'empty':
       return { type: 'empty' };
   }
-}
-
-/** Whether the shown cells of a range meet a merged range. A merge in hidden lines alone does not. */
-function meetsMerge(merges: Merges, sheet: SheetIndex, { start, end }: GridRange): boolean {
-  return merges.some(
-    (m) =>
-      anyShown(sheet, 'col', Math.max(m.firstCol, start.col), Math.min(m.lastCol, end.col)) &&
-      anyShown(sheet, 'row', Math.max(m.firstRow, start.row), Math.min(m.lastRow, end.row))
-  );
 }
 
 /** The refusal code of a copied formula that a paste cannot write. */
@@ -604,6 +591,7 @@ export class WorkbookClipboard {
       rows,
       cols,
       cells,
+      only: cells.length === 1 ? sheet.cells.get(cellKey(rows[0]!, cols[0]!))?.el : undefined,
       deps,
       references:
         formulas.length > 0
@@ -717,14 +705,22 @@ export class WorkbookClipboard {
   /**
    * The rows and columns that a paste of `rows` by `cols` cells writes: the shown lines from the
    * active cell on, or from the first shown cell of the selection after it. Else why the paste is
-   * refused. `grid-full` names the target range, clipped to the grid.
+   * refused. `grid-full` names the target range, clipped to the grid. One cell fills the shown
+   * cells of a larger selection, unless it `moves` as a cut (`fillPlace`).
    */
-  #place(target: EditTarget, rows: number, cols: number): Place | { refusal: EditRefusal } {
+  #place(
+    target: EditTarget,
+    rows: number,
+    cols: number,
+    moves = false
+  ): Place | { refusal: EditRefusal } {
     const { active, range } = target.selection;
     if (rows * cols > MAX_FORMAT_NEW_CELLS) return { refusal: { code: 'range-too-large' } };
     const part = xmlPartOf(target.pkg, target.entry.partName);
     if (!part) return { refusal: { code: 'not-editable' } };
     const sheet = sheetIndex(part);
+    if (rows * cols === 1 && !moves && severalCells(range))
+      return fillPlace(sheet, range, this.#host.merges());
     const row = shownLines(sheet, 'row', active.row, range.end.row, 1)?.[0];
     const col = shownLines(sheet, 'col', active.col, range.end.col, 1)?.[0];
     if (row === undefined || col === undefined) return { refusal: { code: 'hidden-cells' } };
@@ -738,7 +734,7 @@ export class WorkbookClipboard {
       return { refusal: { code: 'grid-full', subject, about } };
     }
     if (meetsMerge(this.#host.merges(), sheet, at)) return { refusal: { code: 'merged-range' } };
-    return { range: at, rows: rowsAt, cols: colsAt };
+    return { range: at, rows: rowsAt, cols: colsAt, sheet, fill: false, skipped: false };
   }
 
   #pasteInternal(target: EditTarget, snap: Snapshot): EditResult {
@@ -749,7 +745,7 @@ export class WorkbookClipboard {
       return edits.refuse(
         this.#expire(snap, { code: 'copy-expired', subject: sourceSubject(snap) })
       );
-    const place = this.#place(target, snap.rows.length, snap.cols.length);
+    const place = this.#place(target, snap.rows.length, snap.cols.length, snap.cutAt !== null);
     if ('refusal' in place) return edits.refuse(place.refusal);
     const sheet = target.entry.name;
     const ops: WorkbookOp[] = [];
@@ -782,14 +778,36 @@ export class WorkbookClipboard {
       : new Set<string>();
     const prefix = home ? sheetPrefixText([home.name]) : '';
     const formats: WorkbookOp[] = [];
-    for (let i = 0; i < snap.cells.length; i += 1) {
-      const cell = snap.cells[i]!;
-      const r = Math.floor(i / snap.cols.length);
-      const c = i % snap.cols.length;
+    // A fill over a source that did not change after the copy leaves that cell alone: its rich
+    // text, error, or formula result stays. Its protection is still checked.
+    const { only } = snap;
+    const keepsSource =
+      place.fill &&
+      !otherSheet &&
+      only !== undefined &&
+      sameNode(only, place.sheet.cells.get(cellKey(snap.rows[0]!, snap.cols[0]!))?.el);
+    const width = place.cols.length;
+    const first = snap.cells[0]!.input;
+    if (
+      place.fill &&
+      first.type === 'formula' &&
+      first.text.length * place.rows.length * width > MAX_FILL_FORMULA_TEXT
+    )
+      return edits.refuse({ code: 'paste-fill-too-long' });
+    for (let i = 0; i < place.rows.length * width; i += 1) {
+      const r = Math.floor(i / width);
+      const c = i % width;
+      // Each cell of a fill comes from the one copied cell.
+      const cell = snap.cells[place.fill ? 0 : i]!;
       const at = { row: place.rows[r]!, col: place.cols[c]! };
-      const from = { row: snap.rows[r]!, col: snap.cols[c]! };
+      const from = { row: snap.rows[place.fill ? 0 : r]!, col: snap.cols[place.fill ? 0 : c]! };
       const ref = formatCellRef(at);
       let value = cell.input;
+      if (keepsSource && at.row === from.row && at.col === from.col) {
+        const locked = protectionChecks()(target.pkg, { op: 'setCellValue', sheet, ref, value });
+        if (locked) return edits.refuse({ ...refusalOf(locked), command: 'paste' });
+        continue;
+      }
       // A copied formula moves by the offset of its own cell: hidden lines can part the copy and
       // the paste at different places. A cut moves the cell, so its formula keeps its
       // references (design D2: references to cut cells do not move); on another sheet, each
@@ -836,7 +854,7 @@ export class WorkbookClipboard {
     const before = cellsIn(target.pkg, snap.partName, shared);
     // A connected session refuses this lane, so the paste is in the store when it succeeds.
     const given = (r: number, c: number) =>
-      snap.cells[r * snap.cols.length + c]!.input.type !== 'empty';
+      snap.cells[place.fill ? 0 : r * snap.cols.length + c]!.input.type !== 'empty';
     const block = pastedBlock(target, place, given);
     // A paste of a cut uses the cut, so a repaint during the run does not see an expired cut.
     const cutAt = snap.cutAt;
@@ -871,17 +889,30 @@ export class WorkbookClipboard {
     if ('refusal' in place) return edits.refuse(place.refusal);
     const { pkg, index, entry } = target;
     const sheet = entry.name;
+    // Formula text names no source cell, so nothing tells how its references move in each cell.
+    if (place.fill) {
+      const read = typedInput(
+        pkg,
+        index,
+        entry.partName,
+        place.range.start,
+        rows[0]![0]!,
+        this.#host.locale()
+      );
+      if (read.value.type === 'formula') return edits.refuse({ code: 'paste-formula-fill' });
+    }
     const ops: WorkbookOp[] = [];
     // The cells that take the number format of their typed form: their format ops follow the
     // value ops, one for each rectangle of one format (`pastedFormatOps`).
     const formatted: FormattedCell[] = [];
     const written: WrittenEntry[] = [];
     const changes = edits.route?.changes?.(target);
-    for (let r = 0; r < rows.length; r += 1) {
-      const line = rows[r]!;
-      for (let c = 0; c < line.length; c += 1) {
+    for (let r = 0; r < place.rows.length; r += 1) {
+      const line = rows[place.fill ? 0 : r]!;
+      const width = place.fill ? place.cols.length : line.length;
+      for (let c = 0; c < width; c += 1) {
         const cell = { row: place.rows[r]!, col: place.cols[c]! };
-        const typed = line[c]!;
+        const typed = line[place.fill ? 0 : c]!;
         // Text that matches the content writes nothing, as the cell editor does, so the cell keeps
         // its rich text, its error, or its formula result. A cell that a waiting command can
         // change takes the text (`connected-cells.ts`).
@@ -898,7 +929,9 @@ export class WorkbookClipboard {
     if (formatsFit(pkg, formats, formatted.length, (o) => target.store.dryRun(o)))
       for (const op of formats) ops.push(op);
     // A row can have fewer cells than the widest row: the rest of its cells get no text.
-    const block = pastedBlock(target, place, (r, c) => !!rows[r]![c]);
+    const block = pastedBlock(target, place, (r, c) =>
+      place.fill ? !!rows[0]![0] : !!rows[r]![c]
+    );
     // A connected session notes the paste itself, when it applies the receipt. A paste with no op,
     // of the text that the cells hold already, changes nothing: it is in the workbook now.
     const waits = edits.route !== null && ops.length > 0;
@@ -913,56 +946,19 @@ export class WorkbookClipboard {
 
   /**
    * Select a pasted range, after a note of the data that the paste leaves below a table
-   * (`paste-below-table.ts`): `noted` is null for a paste that is not in the workbook yet.
+   * (`paste-below-table.ts`): `noted` is null for a paste that is not in the workbook yet. A fill
+   * that left out hidden cells of the selection says so, as a clear does.
    */
-  #selectPasted({ range }: Place, noted: { readonly block: PastedBlock | null } | null): void {
+  #selectPasted(
+    { range, skipped }: Place,
+    noted: { readonly block: PastedBlock | null } | null
+  ): void {
     const store = this.#host.target()?.store;
     if (noted && store) notePaste(this.#host.edits, store, noted.block);
     this.#host.select(range.start, range.end);
+    if (skipped) this.#host.announce(this.#host.t('grid.hiddenKept'));
   }
 }
-
-/** The cells that a paste writes: its rows and columns, and the range from the first to the last. */
-interface Place {
-  readonly range: GridRange;
-  readonly rows: readonly number[];
-  readonly cols: readonly number[];
-}
-
-/**
- * The history of a paste: a redo selects the pasted range, as the paste does, and an undo
- * selects the selection before the paste. The selection after carries `block` to a connected
- * session, which applies the paste later.
- */
-function pastedHistory(
-  sheet: string,
-  range: GridRange,
-  block: PastedBlock | null = null
-): RunHistory {
-  const { start, end } = range;
-  return {
-    sheet,
-    after: () => {
-      const box = boxOfRange(range);
-      const after: HistorySelection = {
-        sheet,
-        range: box,
-        active: start,
-        anchor: start,
-        focus: end,
-      };
-      carryPaste(after, block);
-      return after;
-    },
-  };
-}
-
-/** The cells of `rows` and `cols`, both ascending, as one part of a sheet. */
-const product = (rows: readonly number[], cols: readonly number[]): ShownRange => ({
-  rows: runsOfList(rows),
-  cols: runsOfList(cols),
-  anchors: [],
-});
 
 /** The cell elements at `rows` and `cols` of the sheet part `partName`, row by row, or undefined. */
 function cellsIn(

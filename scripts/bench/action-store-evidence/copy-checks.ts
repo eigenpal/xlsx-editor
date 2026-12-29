@@ -7,6 +7,7 @@ import type { GridPoint } from '../../../packages/core/src/contracts/index.ts';
 import { CellEditing, type EditingHost } from '../../../packages/core/src/editor/cell-editing.ts';
 import { WorkbookClipboard } from '../../../packages/core/src/editor/clipboard.ts';
 import { ConditionalCut } from '../../../packages/core/src/editor/conditional-cut.ts';
+import { FormulaCautions } from '../../../packages/core/src/editor/formula-caution.ts';
 import { selectCell } from '../../../packages/core/src/editor/selection.ts';
 import { attr, child, children, textOf } from '../../../packages/core/src/store/package/query.ts';
 import { WorkbookDocumentStore } from '../../../packages/core/src/store/store/document-store.ts';
@@ -27,12 +28,14 @@ export const COPY_CONSUMERS: Readonly<Record<string, readonly string[]>> = {
 
 const noop = () => {};
 export function clipboardOf(store: WorkbookDocumentStore) {
+  const cautions = new FormulaCautions();
   let active = { row: 0, col: 0 };
   const host: EditingHost = {
     target() {
       const pkg = store.package;
       const index = workbookIndex(pkg)!;
       return {
+        cautions,
         store,
         pkg,
         index,

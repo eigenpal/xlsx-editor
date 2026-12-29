@@ -1,0 +1,200 @@
+// The help in the popup of an open formula (`formula-menu.ts`): what the active function does, an
+// example, what to write in the argument at the caret, and the keys. `formula-help.ts` gives the
+// words, and the popup gives the place.
+//
+// STABLE ROWS: the help of every row of the list takes its room from the start, in one grid cell,
+// and only the help of the active row shows. So the popup keeps its size, and no row moves, while
+// the user steps through the list.
+//
+// QUIET: while the user picks cells, only the note of the argument stays, with no key and no
+// button, so the popup covers few cells and takes no press. The user can hide the help with F1 or
+// with the button, and the same key shows it again. The popup keeps that choice for the life of the
+// editor.
+//
+// All words reach the page as text only, never as HTML.
+
+import type { FormulaHelp } from './formula-help.ts';
+
+/** The words of the keys and of the change that F1 makes. */
+export interface FormulaHelpWords {
+  readonly choose: string;
+  readonly insert: string;
+  readonly close: string;
+  readonly hide: string;
+  readonly show: string;
+  readonly hidden: string;
+  readonly shown: string;
+}
+
+/** The help that the caller of the popup has. */
+export interface FormulaMenuHelp {
+  /** The help of a row of the list, or of the signature. The popup asks only when it shows it. */
+  readonly of: (index: number) => FormulaHelp;
+  /** Whether Tab keeps the row `index` as typed, so it inserts nothing. */
+  readonly whole: (index: number) => boolean;
+  /** Whether the last key or press picked cells. */
+  readonly picking: boolean;
+  readonly words: FormulaHelpWords;
+}
+
+/** A formula that can go on to the next line after each comma, not inside an argument. */
+const breakable = (doc: Document, text: string): (string | HTMLElement)[] =>
+  text.split(/(?<=,)/).flatMap((part, i) => (i > 0 ? [doc.createElement('wbr'), part] : [part]));
+
+/** The part of the popup below the list or the signature. @internal */
+export class FormulaHelpPane {
+  /** The choice of the user. */
+  hidden = false;
+  readonly #id: string;
+  #given: FormulaMenuHelp | null = null;
+  #body: HTMLElement | null = null;
+  #details: HTMLElement[] = [];
+  #foot: HTMLElement | null = null;
+  #position: HTMLElement | null = null;
+  #insert: HTMLElement | null = null;
+  #toggle: HTMLElement | null = null;
+  #key = '';
+
+  constructor(id: string) {
+    this.#id = id;
+  }
+
+  get given(): FormulaMenuHelp | null {
+    return this.#given;
+  }
+
+  /** Whether the help of a signature takes more than the line of the signature. */
+  get tall(): boolean {
+    return !!this.#given && !this.hidden && !this.#given.picking;
+  }
+
+  /**
+   * Show the help of `rows` rows before `end`, or with `rows` null the help of the signature.
+   * Returns the note of the argument, or no text. The elements stay while the words are the same.
+   */
+  show(end: HTMLElement, given: FormulaMenuHelp | undefined, rows: number | null): string {
+    this.#given = given ?? null;
+    if (!given) {
+      this.clear();
+      return '';
+    }
+    const { words, picking } = given;
+    const help = this.hidden ? [] : Array.from({ length: rows ?? 1 }, (_, i) => given.of(i));
+    const key = JSON.stringify([rows === null, picking, this.hidden, words, help]);
+    if (key !== this.#key || this.#foot?.nextSibling !== end) {
+      this.clear();
+      this.#given = given;
+      this.#key = key;
+      this.#build(end, words, help, rows !== null, picking);
+    }
+    return help[0]?.note ?? '';
+  }
+
+  #build(
+    end: HTMLElement,
+    words: FormulaHelpWords,
+    help: readonly FormulaHelp[],
+    list: boolean,
+    picking: boolean
+  ): void {
+    const doc = end.ownerDocument;
+    const make = (tag: string, name: string, text = ''): HTMLElement => {
+      const node = doc.createElement(tag);
+      node.className = `xlsx-formula-help${name}`;
+      node.textContent = text;
+      return node;
+    };
+    const body = make('div', '');
+    this.#details = help.map(({ about, example, use, note }, i) => {
+      const detail = make('div', '-detail');
+      detail.id = `${this.#id}-help-${i}`;
+      if (note) detail.append(make('div', '-note', note));
+      if (picking && !list) return detail;
+      detail.append(make('div', '-about', about));
+      if (!example) return detail;
+      const line = make('div', '-example');
+      const code = make('code', '-formula');
+      // Formula text reads from left to right in every chrome.
+      code.dir = 'ltr';
+      const [before, active, after] = example;
+      code.append(...breakable(doc, before));
+      if (active) code.append(make('strong', '-argument', active), ...breakable(doc, after));
+      line.append(code);
+      if (use) line.append(' ', make('span', '-use', use));
+      detail.append(line);
+      return detail;
+    });
+    body.append(...this.#details);
+    // The status tells the note, and the active row names its detail.
+    if (!list) body.setAttribute('aria-hidden', 'true');
+    body.hidden = !this.#details.some((detail) => detail.hasChildNodes());
+    const foot = make('div', '-keys');
+    if (list) {
+      this.#position = make('span', '-position');
+      this.#position.dir = 'ltr';
+      // Each option already tells a screen reader its position and list size.
+      this.#position.setAttribute('aria-hidden', 'true');
+      foot.append(this.#position);
+    }
+    if (list && !this.hidden) {
+      this.#insert = make('span', '-key', words.insert);
+      foot.append(
+        make('span', '-key', words.choose),
+        this.#insert,
+        make('span', '-key', words.close)
+      );
+    }
+    const toggle = make('button', '-toggle', this.hidden ? words.show : words.hide);
+    toggle.setAttribute('type', 'button');
+    // The keyboard stays in the text area, where F1 does the same.
+    toggle.tabIndex = -1;
+    toggle.setAttribute('aria-keyshortcuts', 'F1');
+    foot.append(toggle);
+    foot.hidden = picking && !list;
+    this.#body = body;
+    this.#foot = foot;
+    this.#toggle = toggle;
+    end.before(body, foot);
+    if (!list) this.#details[0]?.toggleAttribute('data-active', true);
+  }
+
+  /** Show the help of the active row `index`, which `row` then names as its description. */
+  activate(rows: readonly HTMLElement[], index: number): void {
+    rows.forEach((row, i) => {
+      const detail = this.#details[i];
+      // Preview the first spelling suggestion until the user chooses a row.
+      detail?.toggleAttribute('data-active', i === Math.max(0, index));
+      if (detail && i === index) row.setAttribute('aria-describedby', detail.id);
+      else row.removeAttribute('aria-describedby');
+    });
+    if (this.#position) {
+      const text = rows.length > 1 ? `${index < 0 ? '–' : index + 1} / ${rows.length}` : '';
+      if (this.#position.textContent !== text) this.#position.textContent = text;
+      this.#position.hidden = text === '';
+    }
+    // The room of the key stays, so the next keys do not move.
+    this.#insert?.toggleAttribute('data-off', index < 0 || !!this.#given?.whole(index));
+  }
+
+  /** The signature can stand alone until the user requests the help or the window grows. */
+  showToggle(brief: boolean): void {
+    if (!this.#toggle || !this.#given) return;
+    const { words } = this.#given;
+    const label = brief || this.hidden ? words.show : words.hide;
+    if (this.#toggle.textContent !== label) this.#toggle.textContent = label;
+  }
+
+  /** Whether an event is on the button that hides and shows the help. */
+  toggles(event: Event): boolean {
+    return !!this.#toggle && event.composedPath().includes(this.#toggle);
+  }
+
+  clear(): void {
+    this.#body?.remove();
+    this.#foot?.remove();
+    this.#body = this.#foot = this.#insert = this.#toggle = this.#position = null;
+    this.#details = [];
+    this.#given = null;
+    this.#key = '';
+  }
+}

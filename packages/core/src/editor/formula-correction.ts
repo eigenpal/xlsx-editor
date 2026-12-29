@@ -1,14 +1,15 @@
 // The advice on a formula that the store refused when a user committed it. It adds to the refusal
 // what `refusalText` shows. No DOM, no write, and no change to the draft.
 
-import { MAX_FORMULA_DEPTH, MAX_FORMULA_LENGTH, tokenizeFormula } from '../store/index.ts';
+import { MAX_FORMULA_LENGTH, tokenizeFormula } from '../store/index.ts';
+import { closedFormula } from './formula-closing.ts';
 import { readFormulaInput } from '../store/formula/format.ts';
 import { formulaSymbolAt } from '../store/formula/name-characters.ts';
-import { PREDEFINED_FUNCTIONS } from '../store/formula/predefined-functions.generated.ts';
 import { formulaScope } from '../store/formula/references.ts';
 import type { FormulaToken } from '../store/formula/tokenizer.ts';
 import type { EditRefusal } from './cell-input.ts';
-import { missingArgumentOf } from './formula-arguments.ts';
+import { missingArgumentOf, unquotedCriterionAt } from './formula-arguments.ts';
+import { functionCorrections } from './formula-corrections.ts';
 import { isWorkbookName, type FormulaNameSource } from './formula-names.ts';
 
 /**
@@ -54,8 +55,6 @@ function wrongCharacter(
   return { position, character, ...(replacement === undefined ? {} : { replacement }) };
 }
 
-const CLOSING_MARKS = ')'.repeat(MAX_FORMULA_DEPTH + 1);
-
 // ECMA-376 Part 1, 18.3.1.40 (x:f, CT_CellFormula), 18.17.2 (syntax), 18.17.2.1
 // (constants) and 18.17.2.4 (functions). The scanner can identify an open string even
 // inside a function. Its closing quote can precede a comma or a closing parenthesis.
@@ -68,6 +67,11 @@ export function withFormulaCorrection(refusal: EditRefusal, edit: FormulaDraft):
     const name = suggestedFunction(text, refusal.subject ?? '', target);
     return name === null ? refusal : { ...refusal, suggestedFunction: name };
   }
+  if (refusal.code === 'formula-syntax') {
+    return unquotedCriterionAt(draft) !== null
+      ? { ...refusal, formulaCorrection: 'quote-criterion' }
+      : refusal;
+  }
   if (refusal.code !== 'unreadable-formula') return refusal;
   // First: a missing parenthesis or quote can be the effect of such a character.
   const wrong = target && wrongCharacter(text, target);
@@ -76,18 +80,13 @@ export function withFormulaCorrection(refusal: EditRefusal, edit: FormulaDraft):
   if (result.ok) return refusal;
   if (result.problem === 'unbalanced') {
     if (result.at === text.length) {
-      // The first surplus mark tells how many pairs are open. A brace cannot close
-      // here. Do not suggest parentheses when an array constant is incomplete.
-      const trial = text + CLOSING_MARKS.slice(0, MAX_FORMULA_LENGTH - text.length);
-      const checked = tokenizeFormula(trial);
-      const end = checked.ok ? trial.length : checked.problem === 'unbalanced' ? checked.at : 0;
-      const closed = end > text.length ? tokenizeFormula(trial.slice(0, end)) : null;
-      if (closed?.ok) {
+      const closed = closedFormula(text);
+      if (closed) {
         // More parentheses are not all that a call such as `ROUND(F20` needs (18.17.7.278).
         const missing = target && missingArgumentOf(closed.tokens, target, edit.opened);
         return {
           ...refusal,
-          formulaCorrection: end === text.length + 1 ? 'close-parenthesis' : 'close-parentheses',
+          formulaCorrection: closed.count === 1 ? 'close-parenthesis' : 'close-parentheses',
           ...(missing ? { missingArgument: missing } : {}),
         };
       }
@@ -163,23 +162,15 @@ function needsCommas(text: string, target: FormulaNameSource): boolean {
 }
 
 /**
- * The one predefined function (ECMA-376 Part 1, 18.17.7) whose name is `called` with one letter
- * typed twice, such as `SUM` for `SUMM`, or null. No other difference counts: `IFS`, `DAYS` and
- * `SORT` are functions that the catalog does not have, not errors for `IF`, `DAY` and `SQRT`. A name
- * that the workbook holds can stand for a formula (18.17.2.5), so it gets no suggestion.
+ * The one predefined function (ECMA-376 Part 1, 18.17.7) that the name `called` can stand for, such
+ * as `SUM` for `SUMM`, or null. The list of an open formula offers it by the same rule
+ * (`formula-corrections.ts`). A name that the workbook holds can stand for a formula (18.17.2.5), so
+ * it gets no suggestion.
  */
 function suggestedFunction(text: string, called: string, target: FormulaNameSource): string | null {
-  // No name of the catalog has 32 characters. Only ASCII letters match without regard to case.
-  if (!/^[A-Za-z][A-Za-z0-9.]{1,31}$/.test(called) || isWorkbookName(target, called)) return null;
+  const [name, other] = functionCorrections(called);
+  if (name === undefined || other !== undefined || isWorkbookName(target, called)) return null;
   const key = called.toUpperCase();
-  const names = new Set<string>();
-  for (let i = 1; i < key.length; i += 1) {
-    const name = key.slice(0, i) + key.slice(i + 1);
-    if (/[A-Z]/.test(key[i]!) && key[i] === key[i - 1] && PREDEFINED_FUNCTIONS.has(name))
-      names.add(name);
-  }
-  const [name] = names;
-  if (name === undefined || names.size > 1) return null;
   const accepted = acceptedAfter(text, text, target, ({ kind }, typed) =>
     kind === 'function' && typed.toUpperCase() === key ? name : typed
   );

@@ -9,6 +9,7 @@ import type { DraftCheck, Fault } from './cases.ts';
 import { createMeter } from './meter.ts';
 import type { Mounted } from './mount.ts';
 import { LETTER, LINE, type Page } from './page.ts';
+import { REPEAT_BODIES } from './repeat-bodies.ts';
 
 /** Two frames, and the tasks between them: an adapter renders, and the grid paints. */
 export async function settle(): Promise<void> {
@@ -79,6 +80,8 @@ export function createRig(m: Mounted, page: Page, check: DraftCheck, fault: Faul
       options: rows().length,
       chosen: name(rows().find((row) => row.getAttribute('aria-selected') === 'true')),
     }),
+    /** Whether the open popup shows the help of the active function. */
+    help: () => all('.xlsx-formula-help:not([hidden])').length > 0,
     /** Select a cell, give the bar the keyboard, and select a part of its text. */
     async stored(ref: string, start: number, end: number) {
       if (!e.select(cellOf(ref))) throw new Error('no cell');
@@ -276,6 +279,15 @@ async function dismiss(r: Rig, field: HTMLTextAreaElement) {
   return { ...awaySeen(r), lists, texts, writes: cost().writes };
 }
 
+function scrollMarks(r: Rig) {
+  const at = () => r.all('.xlsx-formula-ink-text')[0]?.style.transform ?? null;
+  const moved = [at()];
+  r.bar().scrollLeft = 30;
+  (r.check.arg === 'resize' ? window : r.bar()).dispatchEvent(new Event(r.check.arg));
+  moved.push(at());
+  return moved;
+}
+
 /** Give the watched list or marks up, and count what still listens. */
 async function closeEdit(r: Rig): Promise<number> {
   r.e.cancelEdit();
@@ -306,6 +318,7 @@ const showCaret = async (r: Rig, focus = true) => {
 };
 
 export const BODIES: Readonly<Record<string, Body>> = {
+  ...REPEAT_BODIES,
   async 'press.stored'(r) {
     await r.stored('D1', 5, 10);
     const cost = r.meter();
@@ -461,13 +474,18 @@ export const BODIES: Readonly<Record<string, Body>> = {
     return { over: [...over, r.strong()] };
   },
   async 'text.scroll'(r) {
-    await r.stored('D5', 8, 8);
-    const at = () => r.all('.xlsx-formula-ink-text')[0]?.style.transform ?? null;
-    const moved = [at()];
-    r.bar().scrollLeft = 30;
-    (r.check.arg === 'resize' ? window : r.bar()).dispatchEvent(new Event(r.check.arg));
-    moved.push(at());
+    await r.typed('D2', '=B1+C3*2');
+    const moved = scrollMarks(r);
     return { moved, live: [r.page.live(), await closeEdit(r)] };
+  },
+  async 'text.stored'(r) {
+    await r.stored('D5', 8, 8);
+    const moved = scrollMarks(r);
+    // The selected formula still shows its marks after the blur. A number needs none.
+    const live = [r.page.live(), await closeEdit(r)];
+    if (!r.e.select(cellOf('B1'))) throw new Error('no number');
+    await settle();
+    return { moved, live: [...live, r.page.live()] };
   },
   async 'row.click'(r) {
     const row = await openRow(r, 1);
@@ -551,9 +569,13 @@ export const BODIES: Readonly<Record<string, Body>> = {
     await r.typed('D2', '=su');
     const cost = r.meter();
     let sent: object = {};
-    for (const key of r.check.arg.split(','))
+    // Page Up returns to the initial choice. Also prove the choice changed before that key.
+    let previous: string | null = null;
+    for (const key of r.check.arg.split(',')) {
+      previous = r.list().chosen;
       sent = await r.key(key.replace('*', ''), { repeat: key.endsWith('*') });
-    return { ...r.seen(), ...r.list(), ...sent, cost: cost() };
+    }
+    return { ...r.seen(), ...r.list(), previous, ...sent, cost: cost() };
   },
   async 'dismiss.bar'(r) {
     await r.typed('D2', '=su');
@@ -606,6 +628,17 @@ export const BODIES: Readonly<Record<string, Body>> = {
       texts.push(r.bar().value);
     }
     return { ...sent, texts, cost: cost() };
+  },
+  async 'key.help'(r) {
+    await r.typed('D2', '=su');
+    const cost = r.meter();
+    const help = [r.help()];
+    let sent: object = {};
+    for (let i = 0; i < 2; i += 1) {
+      sent = await r.key('F1');
+      help.push(r.help());
+    }
+    return { ...r.seen(), ...r.list(), ...sent, help, cost: cost() };
   },
   async 'key.pick'(r) {
     await r.typed('D2', '=SUM(');
@@ -734,6 +767,16 @@ export const BODIES: Readonly<Record<string, Body>> = {
     if (r.fault !== 'swap') await r.type(r.bar(), 'B2');
     sent.push(...(await r.keys(['F4'])));
     return { sent, writes: cost().writes };
+  },
+  async 'draft.help'(r) {
+    await r.typed('D2', r.fault === 'swap' ? '=1' : r.check.arg);
+    const cost = r.meter();
+    const help = [r.help()];
+    const sent = await r.keys(['F1']);
+    help.push(r.help());
+    sent.push(...(await r.keys(['F1'])));
+    help.push(r.help());
+    return { sent, help, writes: cost().writes };
   },
   async 'draft.unseen'(r) {
     await r.typedInCell('D60', r.check.arg);

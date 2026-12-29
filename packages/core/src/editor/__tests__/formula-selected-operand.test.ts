@@ -195,6 +195,9 @@ test('an open edit keeps a selected string and a part of a name', async () => {
     '=IF(B2,|TRUE|,1)',
     '=SUM(|Rev|enue)',
     '=SUM(B2,1|00|)',
+    '=SUM(|B1:B|3)',
+    '=SUM($|B|$2)',
+    '=SUM(B2:|B|4)',
   ]) {
     const m = await storedIn('cell', marked);
     hover(m, 'B5');
@@ -252,6 +255,9 @@ test('selectedOperand reads one name or number, and leaves the rest of the text'
   expect(at("='My data'!|Rate|+1")).toEqual({ base: null });
   for (const marked of [
     '=|B2|',
+    '=SUM(|B2|:B4)',
+    '=SUM(B2:|B4|)',
+    '=SUM(|B2:B4|)',
     '=|SUM|(1)',
     '=|1+2|',
     '=SUM|(1)|',

@@ -30,8 +30,10 @@ import {
 import {
   MAX_GO_TO_LENGTH,
   bindFormulaField,
+  bindFormulaHeight,
   composesKey,
   contentFieldText,
+  describeFormulaHeight,
   editMoveOf,
   formulaSlice,
   insertFieldText,
@@ -43,11 +45,13 @@ import {
   sameSlice,
   showCaretLine,
   stepFieldHistory,
+  stepFormulaHeight,
   type EditorSnapshot,
   type XlsxEditorInstance,
   type ChromePartTranslate,
 } from '@xlsx-editor.dev/core/editor';
 import { useEditorState, useTranslation, useXlsxEditor } from './context.ts';
+import { ExpandIcon } from './icons.tsx';
 import { usePartTranslation } from './locale.ts';
 
 const formulaBarProps = {
@@ -85,6 +89,8 @@ export const FormulaBar = defineComponent({
     const reasonId = useId();
     const shortenedId = useId();
     const editedId = useId();
+    const fieldId = useId();
+    let height: HTMLElement | null = null;
     // The refusal at the last run: a refusal that came before the edit opened, such as a
     // refused sheet rename, does not refuse the text of the edit. It starts empty, so a field
     // that mounts during a refused edit is marked invalid.
@@ -107,6 +113,7 @@ export const FormulaBar = defineComponent({
       caret = null;
       if (at !== null) field?.setSelectionRange(at, at);
       showCaretLine(field);
+      describeFormulaHeight(height, (count) => t('formulaBar.heightLines', { count }));
     };
     onMounted(afterRender);
     onUpdated(afterRender);
@@ -136,11 +143,18 @@ export const FormulaBar = defineComponent({
         doc.addEventListener('selectionchange', onSelectionChange);
       }
     };
+    const bindHeight = (el: unknown): void => {
+      const next = el as HTMLElement | null;
+      if (next === height) return;
+      bindFormulaHeight(editor.value, height, next);
+      height = next;
+    };
     watch(
       editor,
       (now, was) => {
         bindFormulaField(was, field, null);
         bindFormulaField(now, null, field);
+        bindFormulaHeight(now, height, height);
       },
       { flush: 'sync' }
     );
@@ -171,7 +185,7 @@ export const FormulaBar = defineComponent({
       const onKeydown = (e: KeyboardEvent): void => {
         const ed = editor.value;
         if (!ed || composesKey(e, composing)) return;
-        if (stepFieldHistory(e, ed, editing)) return;
+        if (stepFieldHistory(e, ed, editing) || stepFormulaHeight(e, height)) return;
         const el = e.currentTarget as HTMLTextAreaElement;
         const move = editMoveOf(e);
         if (move) {
@@ -202,6 +216,8 @@ export const FormulaBar = defineComponent({
         editedSheet === null
           ? null
           : t('formulaBar.editedCell', { ref: s.ref ?? '', sheet: editedSheet });
+      // A blank field with no words looks like an empty cell (`activeCellContentHidden`).
+      const hidden = s.hidden && text === '' ? t('formulaBar.contentHidden') : undefined;
       const hints = `${edited === null ? '' : `${editedId} `}${hintId}`;
       const showLine = (e: Event): void => showCaretLine(e.currentTarget as HTMLTextAreaElement);
       return (
@@ -222,6 +238,7 @@ export const FormulaBar = defineComponent({
               // right-to-left chrome, and a text keeps the direction of its script.
               dir="auto"
               ref={bindField}
+              id={fieldId}
               class="xlsx-cell-content"
               name="xlsx-cell-content"
               rows={1}
@@ -230,6 +247,7 @@ export const FormulaBar = defineComponent({
               autocomplete="off"
               autocapitalize="off"
               aria-label={t('formulaBar.content')}
+              placeholder={hidden}
               aria-describedby={
                 shortened
                   ? shortenedId
@@ -284,9 +302,24 @@ export const FormulaBar = defineComponent({
                 {t('formulaBar.lines', { count: lines })}
               </span>
             ) : null}
+            {/* The engine gives it its keys, its drag, and its value (`formula-height.ts`). */}
+            <div
+              ref={bindHeight}
+              class="xlsx-formula-height"
+              role="separator"
+              aria-orientation="horizontal"
+              aria-controls={fieldId}
+              aria-label={t('formulaBar.height')}
+              title={t('formulaBar.heightHint')}
+              tabindex={0}
+            >
+              <span class="xlsx-formula-height-mark">
+                <ExpandIcon />
+              </span>
+            </div>
           </div>
           <span id={hintId} hidden>
-            {`${t('formulaBar.contentHint')} ${t('formulaBar.arrowsHint')}`}
+            {`${hidden === undefined ? '' : `${hidden}. `}${t('formulaBar.contentHint')} ${t('formulaBar.arrowsHint')} ${t('formulaBar.repeatsHint')}`}
           </span>
           <span id={reasonId} hidden>
             {reason}

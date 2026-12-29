@@ -21,6 +21,7 @@
 
 import { PREDEFINED_FUNCTIONS } from '../store/formula/predefined-functions.generated.ts';
 import { isA1Cell, MAX_FORMULA_DEPTH, MAX_FORMULA_LENGTH } from '../store/formula/tokenizer.ts';
+import { functionCorrections } from './formula-corrections.ts';
 
 /** One function that can complete the name at the caret. @internal */
 export interface FormulaSuggestion {
@@ -30,13 +31,18 @@ export interface FormulaSuggestion {
   readonly signature: string;
   /** The whole draft after the choice, with its `=` and the `(` of the call. */
   readonly text: string;
-  /** The caret after the choice: the offset in `text` just after the `(`. */
+  /** The caret after the `(`, or after `()` for a function that takes no arguments. */
   readonly caret: number;
   /**
    * The draft has this whole name and its `(` already, so the choice changes no more than the case
    * of the name, and a caller can commit the formula with no choice. Such a row is always first.
    */
   readonly complete?: true;
+  /**
+   * The draft has another name, which this function only can stand for (`formulaCorrections`). No key
+   * takes such a row before the user moves to it.
+   */
+  readonly correction?: true;
 }
 
 /** The call around the caret. @internal */
@@ -62,7 +68,11 @@ export interface MissingArgument {
   readonly signature: string;
 }
 
-const MAX_SUGGESTIONS = 8;
+// Cap expansion of the draft even when a later catalogue adds more functions. The test in
+// formula-suggest.test.ts checks that each initial still fits. ECMA-376 Part 1, 18.17.2.4
+// defines function names. It does not specify the number or order of the choices.
+/** Maximum number of function choices from the fixed list. @internal */
+export const MAX_SUGGESTIONS = 24;
 
 /** The most arguments a hint writes out or a press adds: the count that 18.17.2.4 gives as guidance. */
 export const MAX_ARGUMENTS = 255;
@@ -444,8 +454,22 @@ function functionKey(word: string): string {
   return /^[A-Za-z][A-Za-z0-9.]*$/.test(word) ? word.toUpperCase() : '';
 }
 
+// ECMA-376 Part 1, 18.17.2.4. The syntax of a function such as TODAY (18.17.7.326)
+// has no argument-list. Supply both parentheses for it. Always keep existing arguments.
+function choiceFor(text: string, from: number, to: number, name: string): FormulaSuggestion {
+  const after = text.slice(to);
+  const empty = SIGNATURES.get(name) === '';
+  const tail = after.startsWith('(') ? after : (empty ? '()' : '(') + after;
+  return {
+    name,
+    signature: signatureOf(name),
+    text: text.slice(0, from) + name + tail,
+    caret: from + name.length + (empty && tail.startsWith('()') ? 2 : 1),
+  };
+}
+
 /**
- * The functions that can complete the name at the caret of the draft `text`, at most eight, with an
+ * The functions that can complete the name at the caret of the draft `text`, with an
  * exact match first and then the most common. `start` and `end` are the selection of the field.
  *
  * None for a selection that is not a caret, and where the caret is not after the first letters of a
@@ -483,17 +507,38 @@ export function formulaSuggestions(
   if (SIGNATURES.has(typed)) names.unshift(typed);
   const out: FormulaSuggestion[] = [];
   for (const name of names.slice(0, MAX_SUGGESTIONS)) {
-    const next = `${text.slice(0, from)}${name}${called ? '' : '('}${text.slice(to)}`;
-    if (next.length - 1 > MAX_FORMULA_LENGTH) continue;
-    const choice = {
-      name,
-      signature: signatureOf(name),
-      text: next,
-      caret: from + name.length + 1,
-    };
+    const choice = choiceFor(text, from, to, name);
+    if (choice.text.length - 1 > MAX_FORMULA_LENGTH) continue;
     out.push(complete && name === typed ? { ...choice, complete } : choice);
   }
   return complete && out.length === 1 ? [] : out;
+}
+
+/**
+ * The functions that the name around the caret can stand for when no function starts with it, such
+ * as `AVERAGE` for `=AVERGE` and `SUM` for `=total`. `start` and `end` are the selection.
+ *
+ * None in each place where `formulaSuggestions` gives none. None too while more letters can finish
+ * the name of a function: `=TREN` is no error yet. The caller finds out whether the workbook holds
+ * the name, which then needs no correction (18.17.2.5). A choice replaces the name and no other
+ * text, and it uses a `(` that follows the name. @internal
+ */
+export function formulaCorrections(
+  text: string,
+  start: number,
+  end: number
+): readonly FormulaSuggestion[] {
+  const from = start === end ? (placeAt(text, start)?.word ?? -1) : -1;
+  if (from < 0) return [];
+  const to = wordEnd(text, from);
+  const typed = functionKey(text.slice(from, to));
+  const after = text.slice(to);
+  const called = after.startsWith('(');
+  if (typed === '' || (!called && (/^(?:[:![]|\s+\()/.test(after) || isA1Cell(typed)))) return [];
+  return functionCorrections(typed, !called)
+    .filter((name) => SIGNATURES.has(name))
+    .map((name) => ({ ...choiceFor(text, from, to, name), correction: true as const }))
+    .filter((choice) => choice.text.length - 1 <= MAX_FORMULA_LENGTH);
 }
 
 /**
@@ -537,6 +582,59 @@ export function neededArgument(name: string, places: number): MissingArgument | 
   const argument = row === undefined ? undefined : parameters(row, 0)[places];
   if (argument === undefined || argument.startsWith('[') || argument === '…') return null;
   return { function: key, argument, signature: signatureOf(key) };
+}
+
+/** The parameters above that take text, without the number of a repeated one. */
+const TEXT_PARAMETERS: ReadonlySet<string> = new Set([
+  'selection-criteria',
+  'value-if-true',
+  'value-if-false',
+  'value-if-error',
+  'lookup-value',
+  'string',
+  'old-string',
+  'new-string',
+  'date-time-string',
+  'format',
+  'unit',
+  'from-unit',
+  'to-unit',
+]);
+
+/**
+ * Whether the argument at `place`, from 0, of a call to `name` can be text by the "Syntax" section
+ * of the function. False for a function that is not in the list. @internal
+ */
+export function takesText(name: string, place: number): boolean {
+  const key = functionKey(name);
+  if (key === 'CONCATENATE' || (key === 'CHOOSE' && place > 0)) return true;
+  return TEXT_PARAMETERS.has(parameterAt(key, place));
+}
+
+/** Whether the argument at `place`, from 0, of a call to `name` is a criterion. @internal */
+export const takesCriterion = (name: string, place: number): boolean =>
+  parameterAt(functionKey(name), place) === 'selection-criteria';
+
+/** The parameter at `place` of a row above, without its brackets and its number, or ''. */
+function parameterAt(key: string, place: number): string {
+  const row = SIGNATURES.get(key);
+  if (row === undefined || place >= MAX_ARGUMENTS) return '';
+  return (parameters(row, place)[place] ?? '').replace(/^\[|\]$/g, '').replace(/-?\d+$/, '');
+}
+
+/**
+ * Whether a call to `name` can have exactly `places` arguments, also empty ones. A repeated group
+ * must be complete: `COUNTIFS` takes pairs. Null for a function that is not in the list. @internal
+ */
+export function takesArguments(name: string, places: number): boolean | null {
+  const row = SIGNATURES.get(functionKey(name));
+  if (row === undefined) return null;
+  const names = row === '' ? [] : row.split(',');
+  const single = names.filter((name) => !name.endsWith('#'));
+  const group = names.length - single.length;
+  const least = single.filter((name) => !name.startsWith('[')).length + group;
+  if (places < least) return false;
+  return group === 0 ? places <= single.length : (places - single.length) % group === 0;
 }
 
 /**

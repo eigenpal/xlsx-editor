@@ -7,6 +7,7 @@ import { FormulaDraft } from './formula-draft.ts';
 import type { HistoryKind } from './formula-draft-history.ts';
 import type { EditorTranslate, EditResult } from './cell-input.ts';
 import type { EditorSnapshot } from './editor-model.ts';
+import type { GridKeyHost } from './grid-keys.ts';
 import {
   blankArgumentAt,
   completeFormula,
@@ -139,6 +140,29 @@ export function commitForSheetEdit(edits: CellEditing): EditResult {
 export function commitForRename(editor: object): EditResult {
   const edits = editingOf(editor);
   return edits ? commitForSheetEdit(edits) : { ok: true };
+}
+
+/**
+ * Alt with Page Down or Page Up follows the tabs. Check the next visible worksheet first:
+ * the key must never commit a draft where a reference (ECMA-376 Part 1, 18.17.2.3) cannot go.
+ * Neither x:selection/@activeCell (CT_Selection, 18.3.1.78) moves. See the other sheet tests.
+ */
+export function pickNextSheet(
+  editor: Pick<GridKeyHost, 'cycleSheet'> & { snapshot(): EditorSnapshot },
+  direction: 1 | -1
+): boolean {
+  const edits = editingOf(editor);
+  if (!edits?.editing) return false;
+  const { activeSheet, sheets, status } = editor.snapshot();
+  if (status !== 'ready') return false;
+  for (let i = 1; i < sheets.length; i += 1) {
+    const next = sheets[(activeSheet + direction * i + sheets.length) % sheets.length]!;
+    if (!next.visible || !next.worksheet) continue;
+    if (!keepsForSheet(edits, next.index, false)) return false;
+    editor.cycleSheet(direction);
+    return true;
+  }
+  return false;
 }
 
 /** What the live region says when another sheet shows for the references of an open formula. */

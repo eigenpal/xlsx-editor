@@ -13,6 +13,7 @@ import {
   type ToolbarHost,
 } from './toolbar-commands.ts';
 import { pasteBelowTableText } from './paste-below-table.ts';
+import { formulaCautionText } from './formula-caution.ts';
 import { formulaReplacementText } from './formula-replacement.ts';
 import { pivotNoticeText } from './pivot-feedback.ts';
 import { totalText } from './selection-totals.ts';
@@ -43,6 +44,8 @@ export const statusSlice = (s: EditorSnapshot) => ({
   connectionNotice: s.connectionNotice,
   // One object for each paste, so it changes only with the notice.
   pasteBelowTable: s.pasteBelowTable,
+  // One object for each committed formula.
+  formulaCaution: s.formulaCaution,
   // One object until the next change or entry.
   textEntry: s.textEntry,
   // The fields of the pivot table notice, so an equal notice in a new object changes nothing.
@@ -159,6 +162,8 @@ export const formulaSlice = (s: EditorSnapshot) => ({
       : s.selectionRef,
   editedSheet: showsOtherSheet(s) ? (s.sheets[s.editSheet!]?.name ?? null) : null,
   text: s.editText ?? s.activeCell?.content ?? '',
+  // The edited cell of an open formula that shows another sheet is not the active cell.
+  hidden: s.activeCellContentHidden && !showsOtherSheet(s),
   editing: s.editing,
   view: s.mode === 'view',
   refusal: s.refusal,
@@ -385,6 +390,7 @@ export interface StatusNotice {
     | 'connection'
     | 'pasteBelowTable'
     | 'formulaReplaced'
+    | 'formulaCaution'
     | 'textEntry'
     | 'stale'
     | 'pivot'
@@ -523,6 +529,7 @@ export function statusView(
             t
           )
         : null;
+    const caution = snap.formulaCaution ? formulaCautionText(snap.formulaCaution, t) : null;
     const entry = snap.textEntry ? textEntryNoticeText(snap.textEntry, t, snap.numberLocale) : null;
     const filter =
       snap.filterTables > 0 ||
@@ -548,11 +555,12 @@ export function statusView(
     const staleNotice = staleText(snap.resultsWithheld);
     const shown = [
       refusal !== null,
-      // The results of the last command come before the states of the sheet. The paste and the
-      // replaced formula are first: their notices end at the next change, and the notice of the
-      // text then shows in full.
+      // The results of the last command come before the states of the sheet. The paste, the
+      // replaced formula and the unknown name are first: their notices end at the next change, and
+      // the notice of the text then shows in full.
       pasted !== null,
       replaced !== null,
+      caution !== null,
       entry !== null,
       stale || !!connection,
       pivot !== null,
@@ -582,16 +590,23 @@ export function statusView(
         brief: replaced?.brief ?? '',
       },
       {
+        id: 'formulaCaution',
+        on: caution !== null,
+        short: before(3) || recovery,
+        text: caution?.text ?? '',
+        brief: caution?.brief ?? '',
+      },
+      {
         id: 'textEntry',
         on: entry !== null,
-        short: before(3) || recovery,
+        short: before(4) || recovery,
         text: entry?.text ?? '',
         brief: entry?.brief ?? '',
       },
       {
         id: 'stale',
         on: stale,
-        short: before(4) || !!connection,
+        short: before(5) || !!connection,
         pinned: stale,
         text: t(staleNotice.text),
         brief: t(staleNotice.brief),
@@ -599,42 +614,42 @@ export function statusView(
       {
         id: 'pivot',
         on: pivot !== null,
-        short: before(5),
+        short: before(6),
         text: pivot?.text ?? '',
         brief: pivot?.brief ?? '',
       },
       {
         id: 'filter',
         on: filter !== null,
-        short: before(6),
+        short: before(7),
         text: filter?.text ?? '',
         brief: filter?.brief ?? '',
       },
       {
         id: 'protected',
         on: snap.protected,
-        short: before(7),
+        short: before(8),
         text: t('status.protected'),
         brief: t('status.protectedShort'),
       },
       {
         id: 'conditionalHidden',
         on: snap.conditionalHidden,
-        short: before(8),
+        short: before(9),
         text: t('status.conditionalHidden'),
         brief: t('status.conditionalHiddenShort'),
       },
       {
         id: 'pastLimit',
         on: pastLimit,
-        short: before(9),
+        short: before(10),
         text: pastLimitText(snap.partsPastLimit, t),
         brief: t('status.pastLimit.short'),
       },
       {
         id: 'viewWaits',
         on: modeWaits,
-        short: before(10),
+        short: before(11),
         text: t('status.viewWaits'),
         brief: t('status.viewWaitsShort'),
       },
@@ -644,7 +659,7 @@ export function statusView(
       notices.unshift({
         id: 'connection',
         on: !!connection,
-        short: before(4) && !recovery,
+        short: before(5) && !recovery,
         pinned: warns(connection),
         text: connection ? t(`status.connection.${connection}.text`) : '',
         brief: connection ? t(`status.connection.${connection}.short`) : '',

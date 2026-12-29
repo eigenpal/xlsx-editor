@@ -493,8 +493,9 @@ describe('the cell editor', () => {
     expect(snap.refusal?.formulaCorrection).toBe('close-parenthesis');
     expect(live.textContent).toBe('editing.formulaCorrection.parenthesis');
     expect(input.getAttribute('aria-invalid')).toBe('true');
-    const reason = input.getAttribute('aria-describedby')!;
-    expect(input.ownerDocument.getElementById(reason)?.textContent).toBe(live.textContent);
+    // The reason first, then the offer to correct it (`formula-closing-offer.ts`).
+    const [reason] = input.getAttribute('aria-describedby')!.split(' ');
+    expect(input.ownerDocument.getElementById(reason!)?.textContent).toBe(live.textContent);
     expect(snap.canUndo).toBe(false);
     expect(content(viewer)).toBe('1');
     input.value = '=SUM(A1)';

@@ -596,10 +596,14 @@ async function verifyFormulaPresses(page: Page): Promise<void> {
     { col: 0, row: 10 },
     { col: 1, row: 10 },
   ];
-  for (const width of [1280, 390])
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 800],
+    [360, 520],
+  ] as const)
     for (const field of ['cell editor', 'formula bar'] as const) {
-      const when = `at ${width} px, in the ${field}`;
-      await page.setViewportSize({ width, height: 800 });
+      const when = `at ${width} by ${height} px, in the ${field}`;
+      await page.setViewportSize({ width, height });
       /** Opens B3 of a new workbook with `text`, with no edit left from the step before. */
       const open = async (text: string) => {
         await page.keyboard.press('Escape');
@@ -647,6 +651,11 @@ async function verifyFormulaPresses(page: Page): Promise<void> {
       await paint(page);
       await page.mouse.up();
       await drafted('=SUM(A10:B10', 'a drag to the side');
+      // Escape removes the range and its hint. The next press in open cancels the edit.
+      await page.keyboard.press('Escape');
+      await paint(page);
+      await drafted('=SUM(', 'Escape after a drag');
+      if (await hint.isVisible()) throw new Error(`${when}, Escape restored the hint after a drag`);
       await refused('=SUM(');
       await doubleClick(page, b10);
       await drafted('=SUM(B10', 'a double-click');
@@ -656,6 +665,12 @@ async function verifyFormulaPresses(page: Page): Promise<void> {
       await page.mouse.click(b5.x, b5.y);
       await page.keyboard.up('Alt');
       await paint(page);
+      const target = await middleOf(page, b10);
+      const covered = await page.evaluate(
+        ({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.xlsx-formula-menu'),
+        target
+      );
+      if (covered) throw new Error(`${when}, the argument hint covers the next payment`);
       await page.keyboard.down('ControlOrMeta');
       await doubleClick(page, b10);
       await page.keyboard.up('ControlOrMeta');
@@ -700,6 +715,18 @@ async function verifyTaps(page: Page): Promise<void> {
       await holds(page, refOf(cell), `${text}9`, when);
       await holds(page, 'B3', '55', when);
     }
+  // Keep the touch target of the hint and the payment row separate on a short screen.
+  await page.setViewportSize({ width: 360, height: 520 });
+  await openLedger(page);
+  await draft(page, 'B3', '=SUM(B2');
+  const target = await middleOf(page, { col: 1, row: 10 });
+  await page.touchscreen.tap(target.x, target.y);
+  await paint(page);
+  if ((await editorText(page)) !== '=SUM(B10')
+    throw new Error('a tap below the cell did not pick the payment with the hint open');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 390, height: 800 });
   await openLedger(page);
   // No reference can go after a number in a call, so each tap asks for a commit.
   await draft(page, 'B3', '=ROUND(101');

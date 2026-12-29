@@ -146,6 +146,19 @@ for (const where of ['cell', 'bar'] as const)
       expect([active(m), revision(m), m.doc.activeElement]).toEqual([D1, before, m.field]);
     });
 
+    test('a press keeps a partial reference selected until the whole range is ready', async () => {
+      const m = await open(where, '=SUM(B1:B3)');
+      m.field.setSelectionRange(5, 9);
+      sweep(m, 'C5');
+      expect(m.now()).toEqual(['=SUM(B1:B3)', 5, 9]);
+      expect(m.editor.snapshot().refusal?.code).toBe('formula-reference');
+      m.field.setSelectionRange(5, 10);
+      sweep(m, 'C5');
+      expect(m.now()[0]).toBe('=SUM(C5)');
+      m.undo();
+      expect(m.now()).toEqual(['=SUM(B1:B3)', 5, 10]);
+    });
+
     test('dragging one selected end follows the pointer and leaves the other end intact', async () => {
       const m = await open(where, '=SUM($B1:B$6)');
       m.field.setSelectionRange(5, 8);

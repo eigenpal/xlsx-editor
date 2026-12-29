@@ -16,6 +16,7 @@ import { CommandBoundary, editorCommand, guardCommands } from '../command-bounda
 import { flushEditor } from './flush-editor.ts';
 import { gridClipboardHandled } from '../clipboard-events.ts';
 import { CellEditing, type EditingHost } from '../cell-editing.ts';
+import { FormulaCautions } from '../formula-caution.ts';
 import type { FontSource } from '../../layout/index.ts';
 import { EN_US } from '../../cascade/index.ts';
 import { readXlsx, WorkbookDocumentStore, workbookIndex } from '../../store/index.ts';
@@ -475,12 +476,14 @@ describe('an open edit commits only to its own sheet', () => {
     if (!read.ok) throw new Error('read');
     const index = workbookIndex(read.pkg)!;
     const store = new WorkbookDocumentStore(read.pkg);
+    const cautions = new FormulaCautions();
     let shown = 0;
     const cell = { row: 0, col: 0 };
     const host: EditingHost = {
       viewing: () => false,
       loading: () => false,
       target: () => ({
+        cautions,
         store,
         pkg: read.pkg,
         index,

@@ -117,6 +117,23 @@ async function noticeMatches(
 }
 
 describe('a save with no file save picker', () => {
+  test('a new workbook at the same revision starts its own download', async () => {
+    const files = recordDownloads();
+    downloads = files;
+    const demo = await mountDemo({ picker: false });
+    click(demo.headerSave);
+    await waitFor(() => expect(files.all.map((file) => file.name)).toEqual([NAME]), {
+      timeout: WAIT_MS,
+    });
+    demo.pickFixture('basic-values');
+    await demo.showsSheet('Values');
+    click(demo.headerSave);
+    await waitFor(
+      () => expect(files.all.map((file) => file.name)).toEqual([NAME, 'basic-values-edited.xlsx']),
+      { timeout: WAIT_MS }
+    );
+  });
+
   test('starts enabled, and each save and each repeat of a save starts one download', async () => {
     downloads = recordDownloads();
     const demo = await mountDemo({ picker: false });

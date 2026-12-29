@@ -69,25 +69,38 @@ export const downloadNotice = (name: string, unsaved: boolean): string => {
   return unsaved ? `${started} This page still asks before you leave.` : started;
 };
 
-/** How long after a started download a new save of the same revision is a repeat. */
+type DownloadKey = {
+  readonly load: number;
+  readonly revision: number;
+  readonly name: string;
+};
+
+/** The time in which a second press can repeat a download. */
 export const SAVE_REPEAT_MS = 1000;
 
 /**
- * A guard for a save with no picker, where each save starts a download at once. It drops a save
- * while another save runs, and a save of the same revision within `SAVE_REPEAT_MS` of a started
- * download, as a double click gives. `save` returns whether a download started. Only a started
- * download starts the time: a failed save never blocks a retry, and a dropped save never extends
- * the time. A held key does not come here, because the page drops its repeated key events.
+ * Ignore a second press while a save runs or just after the same download starts.
+ * Each open restarts the revisions. A rename changes the file name without a cell edit.
+ * Only a started download sets the time, so a failed save permits an immediate retry.
  */
 export function saveRepeatGuard(now: () => number = () => performance.now()) {
-  let started: { readonly at: number; readonly revision: number } | null = null;
+  let started: (DownloadKey & { readonly at: number }) | null = null;
   let running = false;
-  return async (revision: number, save: () => Promise<boolean>): Promise<void> => {
+  return async (
+    { load, revision, name }: DownloadKey,
+    save: () => Promise<boolean>
+  ): Promise<void> => {
     if (running) return;
-    if (started?.revision === revision && now() - started.at < SAVE_REPEAT_MS) return;
+    if (
+      started?.load === load &&
+      started.revision === revision &&
+      started.name === name &&
+      now() - started.at < SAVE_REPEAT_MS
+    )
+      return;
     running = true;
     try {
-      if (await save()) started = { at: now(), revision };
+      if (await save()) started = { at: now(), load, revision, name };
     } finally {
       running = false;
     }

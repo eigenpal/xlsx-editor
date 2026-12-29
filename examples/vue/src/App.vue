@@ -15,7 +15,7 @@
 //
 // It leaves out these parts of the React demo: the file save picker (Save always downloads),
 // the status of a long save, the F6 stop in the top bar, the refusal of keys during an open,
-// the phone zoom of each sheet, and the notices after a save.
+// and the phone zoom of each sheet.
 import {
   computed,
   onBeforeUnmount,
@@ -132,6 +132,7 @@ function startRename() {
 /** Keeps the file kind of the editor. */
 function onChange(s: EditorSnapshot) {
   kind.value = fileKindOf(s);
+  session.onChange(s);
 }
 
 function pick(event: Event) {
@@ -282,9 +283,26 @@ void session.openSample(async () => {
             </div>
             <XlsxEditorContextMenu />
           </div>
-          <div v-if="state.error" class="demo-message demo-message--error">
-            <span class="demo-message__text" role="alert">{{ state.error }}</span>
+          <div
+            :class="
+              state.error
+                ? 'demo-message demo-message--error'
+                : state.notice
+                  ? 'demo-message demo-message--notice'
+                  : 'demo-sr-only'
+            "
+          >
+            <span
+              class="demo-message__status"
+              :class="{ 'demo-message__text': state.notice }"
+              role="status"
+              >{{ state.notice }}</span
+            >
+            <span v-if="state.error" class="demo-message__text" role="alert">{{
+              state.error
+            }}</span>
             <button
+              v-if="state.error || state.notice"
               type="button"
               class="demo-icon-btn demo-close"
               aria-label="Close the message"

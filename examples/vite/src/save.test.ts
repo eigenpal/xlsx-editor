@@ -137,12 +137,14 @@ describe('the save of the demo', () => {
   });
 
   describe('saveRepeatGuard', () => {
+    const key = { load: 1, revision: 4, name: 'Budget.xlsx' };
+
     /** A guard on a clock that the test moves, with a count of the saves that started. */
     function guarded(result: () => boolean = () => true) {
       const state = { clock: 0, saves: 0 };
       const guard = saveRepeatGuard(() => state.clock);
-      const press = (revision = 4) =>
-        guard(revision, async () => {
+      const press = (revision = key.revision, load = key.load, name = key.name) =>
+        guard({ load, revision, name }, async () => {
           state.saves += 1;
           return result();
         });
@@ -175,14 +177,37 @@ describe('the save of the demo', () => {
       expect(state.saves).toBe(2);
     });
 
+    test('a new open can use the same revision and name, even in the same instant', async () => {
+      const { state, press } = guarded();
+      await press();
+      await press(4, 2);
+      await press(4, 2);
+      expect(state.saves).toBe(2);
+    });
+
+    test('the revision of one workbook cannot overlap the next load number', async () => {
+      const { state, press } = guarded();
+      await press(1_000_000_000, 1);
+      await press(0, 2);
+      expect(state.saves).toBe(2);
+    });
+
+    test('a new output name starts one download at the same revision', async () => {
+      const { state, press } = guarded();
+      await press();
+      await press(4, 1, 'April.xlsx');
+      await press(4, 1, 'April.xlsx');
+      expect(state.saves).toBe(2);
+    });
+
     test('a press while a save runs starts no save', async () => {
       const { state, guard } = guarded();
       let finish: (started: boolean) => void = () => {};
-      const first = guard(4, () => {
+      const first = guard(key, () => {
         state.saves += 1;
         return new Promise<boolean>((resolve) => (finish = resolve));
       });
-      await guard(4, async () => {
+      await guard(key, async () => {
         state.saves += 1;
         return true;
       });
@@ -210,12 +235,12 @@ describe('the save of the demo', () => {
 
     test('a save that throws never blocks a retry', async () => {
       const { state, guard } = guarded();
-      const failing = guard(4, async () => {
+      const failing = guard(key, async () => {
         state.saves += 1;
         throw new Error('the save failed');
       });
       await expect(failing).rejects.toThrow('the save failed');
-      await guard(4, async () => {
+      await guard(key, async () => {
         state.saves += 1;
         return true;
       });

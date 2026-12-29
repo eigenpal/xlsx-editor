@@ -95,6 +95,7 @@ test('compare the exact IDs after each edit with an independent scan', () => {
       if (at.sheet !== a.sheet || at.row < area.top || at.row > area.bottom) continue;
       if (at.col >= area.left && at.col <= area.right) expected.push(value);
     }
+    expect(points.has(a.sheet, area, step)).toBe(expected.length > 0);
     expect(query(points, a.sheet, area).ids).toEqual(expected.sort(ascending));
   }
 });
@@ -146,6 +147,9 @@ test('charge every result before delivery and stop on the first refused step', (
   points.set({ sheet: 'S', row: 1, col: 0 }, 1, step);
   const full = query(points, 'S', whole);
   expect(full).toEqual({ ids: [0, 1], work: 4 });
+  let probes = 0;
+  expect(points.has('S', whole, () => probes++)).toBe(true);
+  expect(probes).toBe(3);
   const seen: number[] = [];
   let work = 0;
   const limit = () => {

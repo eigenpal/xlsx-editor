@@ -12,12 +12,8 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // set, so ABS (18.17.7.1) and ROUND (18.17.7.278) keep their entries of `functions/math.ts`. The
 // map grants no status in the function register: each name needs its own evidence records.
 //
-// Only the names with a subclause are here. The extension names of the register row group have no
-// subclause and no committed evidence yet, so they stay outside the map: a call of one gives
-// `function-not-calculated`.
-//
-// Options: `sample` gives RAND and RANDBETWEEN a number in [0, 1) for the cell of the call
-// (`random.ts`). Without it those calls are refused; every other entry needs no option.
+// A connected run supplies independent draws for RAND and RANDBETWEEN.
+// An isolated host may supply a sample per cell via the sample option.
 import type { FunctionEntry } from '../../functions/table';
 import { INTEGERS } from './integers';
 import { randomEntries, type RandomOptions } from './random';

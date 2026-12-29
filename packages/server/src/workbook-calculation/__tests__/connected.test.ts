@@ -437,6 +437,22 @@ describe('connected evaluation across engine passes', () => {
     expect(stopped(() => form.setup())).toBe('run-steps');
     expect(form.read('A1')).toBeUndefined();
   }, 30000);
+  test('large writer jobs divide the work before evaluation and keep explicit request limits', () => {
+    const form = many('1+2+3+4+5+6+7+8+9');
+    const scope = { balancePasses: true };
+    const limits = { maxRunSteps: MAX_RUN_STEPS };
+    expect(stopped(() => form.setup({ ...scope, limits }))).toBe('run-steps');
+    expect(form.read('A1')).toBeUndefined();
+    const result = form.setup(scope);
+    expect(result.steps).toBe((MAX_FORMULA_CELLS + 1) * 18);
+    expect(result.results.size).toBe(MAX_FORMULA_CELLS + 1);
+    expect(result.results.get(form.frame.index.at(at('A12501'))!)).toEqual(n(45));
+  }, 30000);
+  test('a heavy formula cannot spend the budget of the next writer pass', () => {
+    const form = many('1' + '+1'.repeat(66));
+    expect(stopped(() => form.setup({ balancePasses: true }))).toBe('run-steps');
+    expect(form.read('A1')).toBeUndefined();
+  }, 30000);
   test('text results share one request limit across passes', () => {
     const form = many('"a"');
     expect(stopped(() => form.setup({ limits: { maxTextCodeUnits: MAX_FORMULA_CELLS } }))).toBe(

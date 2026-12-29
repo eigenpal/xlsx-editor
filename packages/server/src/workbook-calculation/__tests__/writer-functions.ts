@@ -57,7 +57,8 @@ export function session(
   function run(
     scope: CalculationScope = { kind: 'workbook' },
     budget = new GraphBudget(),
-    utcMillis = sessionTime
+    utcMillis = sessionTime,
+    seed?: number
   ) {
     const checked = validateCalculationRequest({
       revision: writer.revision,
@@ -66,7 +67,7 @@ export function session(
       scope,
     });
     if (!checked.ok) throw Error(checked.code);
-    const result = finish(calculation.run(checked.request, budget, utcMillis));
+    const result = finish(calculation.run(checked.request, budget, utcMillis, seed));
     if (!result.ok) throw Error(result.code);
     expect(result.result.snapshot).toBe(live());
     expect(ledger.published()).toBe(result.result);

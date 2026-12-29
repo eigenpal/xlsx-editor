@@ -14,6 +14,7 @@ import { buildXlsx, c, row } from '../../../../../scripts/fixtures/builder.ts';
 import { replayBody } from '../../supervisor/replay-body';
 import { encodeViewQuery } from '../../workbook/protocol';
 import { decodeViewPage } from '../../workbook/view-page';
+import { manual, f } from '../../workbook-calculation/__tests__/writer-functions';
 import { validateCalculationRequest } from '../../workbook-calculation/request/validate';
 import { encodeCalculationCommand } from '../../workbook-wire/calculate';
 import { decodeCalculationReply } from '../../workbook-wire/calculation-reply';
@@ -131,6 +132,50 @@ async function save(s: Supervisor, incomplete = false) {
   });
   return all.subarray(SAVE_HEADER_BYTES);
 }
+test('only an explicit worker run samples values, and save reuses the last draws', async () => {
+  const s = await open(
+    manual([
+      {
+        name: 'Result',
+        rows: row(2, [
+          f('B2', 'RAND()'),
+          f('C2', 'RANDBETWEEN(-3,3)'),
+          f('D2', 'SUM(_xlfn.RANDARRAY(3,4,0,1,TRUE))'),
+        ]),
+      },
+    ])
+  );
+  async function samples(source: Supervisor, generation: number) {
+    const view = await page(source, generation);
+    if (!view?.ok) throw Error('page');
+    return [1, 2, 3].map((col) => {
+      const cell = view.cells.find((cell) => cell.row === 1 && cell.col === col);
+      if (cell?.value.kind !== 'number') throw Error('missing value');
+      expect(cell.origin).toBe(generation ? 'proven' : 'stored');
+      return cell.value.value;
+    });
+  }
+  expect(await samples(s, 0)).toEqual([987654, 987654, 987654]);
+  for (const generation of [1, 2]) {
+    expect(await calculate(s)).toMatchObject({
+      ok: true,
+      resultSequence: generation,
+      counts: { current: 3, evaluations: 3 },
+    });
+    const values = await samples(s, generation);
+    expect(values[0]).toBeGreaterThanOrEqual(0);
+    expect(values[0]).toBeLessThan(1);
+    expect(Number.isInteger(values[1])).toBe(true);
+    expect(Math.abs(values[1]!)).toBeLessThanOrEqual(3);
+    expect(Number.isInteger(values[2])).toBe(true);
+    expect(values[2]).toBeGreaterThanOrEqual(0);
+    expect(values[2]).toBeLessThanOrEqual(12);
+    const copy = await open(await save(s));
+    expect(await samples(copy, 0)).toEqual(values);
+    expect(await samples(s, generation)).toEqual(values);
+  }
+});
+
 test('a manual edit publishes two new totals, retains one, and saves the published generation', async () => {
   const s = await open();
   await totals(s, 0, 2, [10, 21, 31]);

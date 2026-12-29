@@ -29,7 +29,7 @@ export const TRANSITIONAL_1900: Calendar = { dateSystem: '1900', conformance: 't
 export const STRICT_1904: Calendar = { dateSystem: '1904', conformance: 'strict' };
 
 /** Each function, accepted with its stated signature. */
-export const ALL = profileOf(['DAYS', 'ISOWEEKNUM']);
+export const ALL = profileOf(['DAYS', 'ISOWEEKNUM', 'PDURATION', 'RRI']);
 
 /**
  * The grid: Z1 is empty, Z2 TRUE, Z3 the text "2", Z4 the text "x", Z5 `#N/A`; Y1:Y3 are 1, 2

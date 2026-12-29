@@ -35,3 +35,105 @@ export const RECORD_CALLS: readonly string[] = [
   'DVAR',
   'DVARP',
 ];
+
+/** Sample statistics and fitted lines, such as ECMA-376 Part 1, 18.17.7.299 and 18.17.7.195. */
+export const SAMPLE_CALLS: readonly string[] = [
+  'AVEDEV',
+  'CORREL',
+  'COVAR',
+  'COVARIANCE.P',
+  'COVARIANCE.S',
+  'DEVSQ',
+  'FORECAST',
+  'FORECAST.LINEAR',
+  'FREQUENCY',
+  'GEOMEAN',
+  'GROWTH',
+  'HARMEAN',
+  'INTERCEPT',
+  'KURT',
+  'LINEST',
+  'LOGEST',
+  'PEARSON',
+  'PROB',
+  'RSQ',
+  'SKEW',
+  'SKEW.P',
+  'SLOPE',
+  'STDEV',
+  'STDEV.P',
+  'STDEV.S',
+  'STDEVA',
+  'STDEVP',
+  'STDEVPA',
+  'STEYX',
+  'TREND',
+  'TRIMMEAN',
+  'VAR',
+  'VAR.P',
+  'VAR.S',
+  'VARA',
+  'VARP',
+  'VARPA',
+];
+
+/** ECMA-376 Part 1, 18.17.7.207, 18.17.7.215, 18.17.7.217 and 18.17.7.327. */
+export const MATRIX_CALLS: readonly string[] = ['MDETERM', 'MINVERSE', 'MMULT', 'TRANSPOSE'];
+
+/**
+ * Lists of payments and coupons, ECMA-376 Part 1, 18.17.7.130, 18.17.7.173, 18.17.7.216,
+ * 18.17.7.236, 18.17.7.349, 18.17.7.350, 18.17.7.101, 18.17.7.208, 18.17.7.241 to 18.17.7.244,
+ * 18.17.7.257 and 18.17.7.353.
+ */
+export const PAYMENT_CALLS: readonly string[] = [
+  'DURATION',
+  'FVSCHEDULE',
+  'IRR',
+  'MDURATION',
+  'MIRR',
+  'NPV',
+  'ODDFPRICE',
+  'ODDFYIELD',
+  'ODDLPRICE',
+  'ODDLYIELD',
+  'PRICE',
+  'XIRR',
+  'XNPV',
+  'YIELD',
+];
+
+/** Ordered samples and sample tests. Each keeps, sorts or compares the whole sample. */
+export const ORDERED_CALLS: readonly string[] = [
+  'CHISQ.TEST',
+  'CHITEST',
+  'F.TEST',
+  'FTEST',
+  'LARGE',
+  'MEDIAN',
+  'MODE',
+  'MODE.MULT',
+  'MODE.SNGL',
+  'PERCENTILE',
+  'PERCENTILE.EXC',
+  'PERCENTILE.INC',
+  'PERCENTRANK',
+  'PERCENTRANK.EXC',
+  'PERCENTRANK.INC',
+  'QUARTILE',
+  'QUARTILE.EXC',
+  'QUARTILE.INC',
+  'RANK',
+  'RANK.AVG',
+  'RANK.EQ',
+  'SMALL',
+  'T.TEST',
+  'TTEST',
+  'Z.TEST',
+  'ZTEST',
+];
+
+/** Extensions that sort or group a whole array. */
+export const ARRAY_CALLS: readonly string[] = ['SORT', 'SORTBY', 'UNIQUE'];
+
+/** Extensions of the conditional totals. */
+export const EXTREME_CALLS: readonly string[] = ['MAXIFS', 'MINIFS'];

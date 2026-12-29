@@ -397,6 +397,16 @@ export function* effects(
       }
     }
     if (!(yield* advanceSheetReader(old, current, ordinal, touched, budget.step))) return null;
+    // A filter key can sit outside the range of a SUBTOTAL. An edit can
+    // change which hidden rows have a proven cause. Recheck only readers of
+    // affected rows, including those on other sheets. ECMA-376 Part 1,
+    // x:autoFilter (CT_AutoFilter, 18.3.1.2) and x:tableParts (CT_TableParts,
+    // 18.3.1.95). A filter operation itself still rebuilds the graph above.
+    const filters =
+      touched.size > 0 &&
+      !index.members('visibility', budget).next().done &&
+      (markupCandidates(next.root, 'autoFilter').length > 0 ||
+        markupCandidates(next.root, 'tableParts').length > 0);
     const checkedRows = new Set<number>();
     positions += touched.size;
     if (positions > MAX_CHANGED_POSITIONS) return null;
@@ -410,8 +420,9 @@ export function* effects(
         const was = previous.rows.get(row);
         const now = next.rows.get(row);
         if (
-          was !== now &&
-          (attr(was, 'hidden') !== attr(now, 'hidden') || attr(was, 'ht') !== attr(now, 'ht'))
+          filters ||
+          (was !== now &&
+            (attr(was, 'hidden') !== attr(now, 'hidden') || attr(was, 'ht') !== attr(now, 'ht')))
         ) {
           if (displayedPrecision) return null;
           delta.visibility.push(rowArea(sheet.sheet, row));

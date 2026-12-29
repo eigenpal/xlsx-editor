@@ -9,12 +9,12 @@ import { expect, test } from 'bun:test';
 import { GraphBudget } from '../budget';
 import { c, error, expected, f, manual, refuse, row, session, workbook } from './writer-functions';
 
-test('unsupported extension calls preserve the imported result and mark the copy incomplete', () => {
+test('unsupported extension modes preserve the imported result and mark the copy incomplete', () => {
   for (const formula of [
-    'MAXIFS(Inputs!B2:B7,Inputs!B2:B7,">0")',
-    'MINIFS(Inputs!B2:B7,Inputs!B2:B7,">0")',
-    'XLOOKUP(0,Inputs!B2:B7,Inputs!C2:C7)',
-    'XMATCH(0,Inputs!B2:B7)',
+    'MAXIFS(Inputs!B2:B7,Inputs!B2:B4,">0")',
+    'MINIFS(Inputs!B2:B7,Inputs!B2:B4,">0")',
+    'XLOOKUP(0,Inputs!B2:B7,Inputs!C2:C7,0,0,7)',
+    'XMATCH(0,Inputs!B2:B7,0,-5)',
   ]) {
     refuse(formula, 'function-not-calculated');
   }
@@ -190,4 +190,61 @@ test('a work limit or cancellation leaves no partial result in the writer', () =
     expect(book.run().result.complete).toBe(true);
     book.dispose();
   }
+});
+
+// The search keys in B2:B7 stay sorted. The selector lives on a different sheet.
+// An inactive result or fallback must neither trigger work nor keep the old dependency.
+for (const formula of [
+  '_xlfn.XLOOKUP(Rates!C1,Inputs!B2:B7,Inputs!C2:C7,Inputs!C2,0,2)',
+  '_xlfn.IFNA(_xlfn.XLOOKUP(Rates!C1,Inputs!B2:B7,Inputs!C2:C7),Inputs!C2)',
+  '_xlfn.IFS(Rates!C1=0,Inputs!C3,Rates!C1=6,Inputs!C6,TRUE,Inputs!C2)',
+  '_xlfn.SWITCH(Rates!C1,0,Inputs!C3,6,Inputs!C6,Inputs!C2)',
+]) {
+  test(formula + ' replaces its selected cells after the key changes', () => {
+    const book = session(workbook(formula));
+    book.run();
+    expect(book.read()).toEqual(expected(7));
+    book.edit('C6', { type: 'number', value: 31 });
+    expect(book.run().counts.evaluations).toBe(0);
+    book.edit('C1', { type: 'number', value: 6 }, 'Rates');
+    book.run();
+    expect(book.read()).toEqual(expected(31));
+    book.edit('C3', { type: 'number', value: 99 });
+    expect(book.run().counts.evaluations).toBe(0);
+    book.edit('C2', { type: 'number', value: 17 });
+    expect(book.run().counts.evaluations).toBe(0);
+    book.edit('C1', { type: 'number', value: 44 }, 'Rates');
+    book.run();
+    expect(book.read()).toEqual(expected(17));
+    savedResult(book, formula, 17);
+    book.dispose();
+  });
+}
+
+test('a literal selection replaces its reads without another ordering pass', () => {
+  const formula = 'SUM(_xlfn.TAKE(Inputs!C2:C7,2))';
+  const book = session(workbook(formula));
+  expect(book.run().counts).toMatchObject({ evaluations: 1, passes: 1 });
+  expect(book.read()).toEqual(expected(12));
+  book.edit('C7', { type: 'number', value: 89 });
+  expect(book.run().counts.evaluations).toBe(0);
+  book.edit('C2', { type: 'number', value: 9 });
+  expect(book.run().counts).toMatchObject({ evaluations: 1, passes: 1 });
+  expect(book.read()).toEqual(expected(16));
+  savedResult(book, formula, 16);
+  book.dispose();
+});
+
+test('selecting a formula still schedules its prerequisites and detects self references', () => {
+  const book = session(workbook('IF(Rates!C1,Result!A1,Inputs!C2)'));
+  book.run();
+  expect(book.read()).toEqual(expected(5));
+  book.edit('C1', { type: 'number', value: 1 }, 'Rates');
+  const cycle = book.run();
+  expect(cycle.counts.passes).toBeGreaterThan(1);
+  expect(cycle.result.complete).toBe(false);
+  book.undo();
+  expect(book.run().result.complete).toBe(true);
+  expect(book.read()).toEqual(expected(5));
+  book.dispose();
 });

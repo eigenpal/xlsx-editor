@@ -193,6 +193,8 @@ export function evaluateCell(
   read: InputRead,
   connected?: {
     readonly functions: ReadonlyMap<string, FunctionEntry>;
+    readonly samples?: ((site: number, offset: number) => number) | undefined;
+    readonly rowFacts?: import('./functions/table').FunctionContext['rowFacts'];
     readonly observe?: ((input: FormulaInput) => void) | undefined;
     readonly pending?: (input: CellRef) => boolean;
     /** One store for each pass, never for two: a later pass can change a formula input. */
@@ -230,6 +232,8 @@ export function evaluateCell(
     col,
     counter,
     references: reader,
+    rowFacts: connected?.rowFacts,
+    samples: connected?.samples,
     ...(connected ? { functions: connected.functions } : { dynamicRanges: formula.dynamicRanges }),
     ...(now === undefined ? {} : { now }),
     ...(connected?.shared ? { shared: connected.shared } : {}),

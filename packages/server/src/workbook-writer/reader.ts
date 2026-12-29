@@ -25,6 +25,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 import type { ResultGeneration } from '../workbook-results/types';
 import type { ReadableWorkbook, ReaderFacts } from '../workbook/handlers';
 import { NO_GENERATION } from '../workbook/protocol';
+import { statedCalcMode } from '../workbook-source/calc-mode';
 import { proofMismatch, type ProofLayer } from '../workbook-source/proven-source';
 import {
   READ_MAX_BYTES,
@@ -73,6 +74,8 @@ export function readableRevision(
     sheets: snapshot?.sheets.length ?? 0,
     workbookStale: snapshot?.calc.fullCalcOnLoad ?? true,
     staleSheets: snapshot ? snapshot.sheets.reduce((n, s) => n + Number(s.stale), 0) : 0,
+    // The mode that a calculation request of this revision must name (`request/plan.ts`).
+    calcMode: snapshot ? statedCalcMode(snapshot) : null,
     formulaCells: null,
     evaluations: 0,
   });

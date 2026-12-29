@@ -355,6 +355,7 @@ describe('confirmJournalWrite', () => {
         formulaCells: null,
         workbookStale: false,
         staleSheets: 0,
+        calcMode: 'auto',
         evaluations: 0,
         work: {
           compressedBytes: 2974,

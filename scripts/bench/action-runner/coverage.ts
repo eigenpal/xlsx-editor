@@ -96,7 +96,15 @@ export async function inspectReads(root: string, options: Options) {
       await import('../action-owners/workbook-read/session-checks.ts');
     const { runChecks: workbookWrite } = await import('../action-owners/workbook-write/index.ts');
     const { runChecks: workbookSave } = await import('../action-owners/workbook-save/index.ts');
-    for (const run of [isolation, supervisor, workbookRead, workbookWrite, workbookSave]) {
+    const { runChecks: afterEdit } = await import('../action-owners/after-edit/index.ts');
+    for (const run of [
+      isolation,
+      supervisor,
+      workbookRead,
+      workbookWrite,
+      workbookSave,
+      afterEdit,
+    ]) {
       const checked = await run(head, true);
       evidence.push(...checked.records);
       errors.push(...checked.errors);

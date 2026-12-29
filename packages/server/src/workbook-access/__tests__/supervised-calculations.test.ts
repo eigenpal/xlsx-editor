@@ -28,6 +28,7 @@ const summary = (revision: number): OpenSummary => ({
   formulaCells: null,
   workbookStale: false,
   staleSheets: 0,
+  calcMode: 'manual',
   evaluations: 0,
 });
 

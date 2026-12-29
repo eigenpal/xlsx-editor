@@ -257,7 +257,6 @@ export async function session(
         revision,
         summary,
         grant: () => token,
-        mode: 'manual',
         sheets: ['Items'],
         sourceSha256: digest,
         edits: {

@@ -8,6 +8,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * x:c (18.3.1.4, CT_Cell) is the last result of x:f (18.3.1.40, CT_CellFormula).
  * Reading that result gives no proof of its inputs. This path has no calculation layer.
  */
+import { statedCalcMode } from '../workbook-source/calc-mode';
 import {
   MIN_PAGE_BYTES,
   READ_MAX_BYTES,
@@ -30,13 +31,14 @@ export const snapshotReader: WorkbookReader = {
     if (opened.counts.inflation !== 'complete') return { ok: false, refusal: 'unreadable-package' };
     const { snapshot } = opened;
     if (snapshot.sheets.length > MAX_SHEETS) return { ok: false, refusal: 'limit' };
-    // Report the stored flags of x:calcPr and x:sheetCalcPr (CT_CalcPr, 18.2.2 and
+    // Report the stored flags and mode of x:calcPr and x:sheetCalcPr (CT_CalcPr, 18.2.2 and
     // CT_SheetCalcPr, 18.3.1.79). Do not enumerate cells to count formulas on open.
     const facts = Object.freeze({
       work: opened.counts,
       sheets: snapshot.sheets.length,
       workbookStale: snapshot.calc.fullCalcOnLoad,
       staleSheets: snapshot.sheets.reduce((n, sheet) => n + Number(sheet.stale), 0),
+      calcMode: statedCalcMode(snapshot),
       formulaCells: null,
       evaluations: 0,
     });

@@ -304,6 +304,7 @@ const liar =
       formulaCells: null,
       workbookStale: false,
       staleSheets: 0,
+      calcMode: 'auto' as const,
       evaluations: 0 as const,
       work: { compressedBytes, ...WORK },
     };

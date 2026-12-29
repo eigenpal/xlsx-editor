@@ -1,7 +1,8 @@
 // The host issues a document grant and binds one session to a synthetic
 // workbook. It never accepts a path or an upload from the browser. The
-// worksheet order and manual mode follow the pinned x:sheet (CT_Sheet,
-// ECMA-376 Part 1, 18.2.19) and x:calcPr (CT_CalcPr, 18.2.2).
+// worksheet order follows the pinned x:sheet (CT_Sheet, ECMA-376 Part 1,
+// 18.2.19). The calculation mode comes from x:calcPr (CT_CalcPr, 18.2.2)
+// through the summary of the open.
 import { createHostAuthority } from '../../packages/server/src/authority/authority';
 import { attachWorkbookEdits } from '../../packages/server/src/workbook-access/supervised-edits';
 import type { WorkbookSupervisor } from '../../packages/server/src/supervisor/supervisor';
@@ -83,7 +84,6 @@ export async function connectItems(
         revision,
         summary,
         sheets: ['Items'],
-        mode: 'manual',
         grant: () => (active ? token : null),
         sourceSha256: CONNECTED_INPUT.sha256,
       },

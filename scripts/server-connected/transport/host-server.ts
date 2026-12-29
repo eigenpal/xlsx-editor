@@ -42,7 +42,6 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { Socket } from 'node:net';
 import type { WorkbookEdits } from '../../../packages/server/src/workbook-access/supervised-edits';
 import type { ReadSessionHandle } from '../../../packages/server/src/workbook-access/types';
-import type { CalcMode } from '../../../packages/server/src/workbook-calculation/request/types';
 import {
   bindWorkbookConnection,
   type WorkbookConnection,
@@ -81,11 +80,14 @@ export interface ConnectedHostSession {
   readonly handle: ReadSessionHandle;
   /** The revision of the open. */
   readonly revision: number;
+  /**
+   * The checked summary of the open. Its `calcMode` (`x:calcPr/@calcMode`, `ST_CalcMode`,
+   * 18.18.4) is the mode that each calculation request names. A summary without one supported
+   * mode is refused before the server listens.
+   */
   readonly summary: OpenSummary;
   /** The worksheet names in `x:sheet` order (`CT_Sheet`, ECMA-376 Part 1, 18.2.19). */
   readonly sheets: readonly string[];
-  /** `x:calcPr/@calcMode` of the workbook (`ST_CalcMode`, 18.18.4). */
-  readonly mode: CalcMode;
   /** The real grant of the session owner, asked at each call. Never sent to the browser. */
   readonly grant: () => string | null;
   /** The SHA-256 digest of the bytes that the session was opened from. */
@@ -339,10 +341,11 @@ export async function serveConnectedHost(
   };
 }
 
-/** The pristine bytes, their digest and the origin, checked before any socket opens. */
+/** The pristine bytes, their digest, the mode and the origin, checked before any socket opens. */
 function checkOptions(o: Omit<ConnectedServerOptions, 'port'>): {
   pristine: Uint8Array;
   digest: string;
+  mode: NonNullable<OpenSummary['calcMode']>;
   origin: string;
 } {
   if (!(o.pristine instanceof Uint8Array) || o.pristine.byteLength < 1)
@@ -351,11 +354,13 @@ function checkOptions(o: Omit<ConnectedServerOptions, 'port'>): {
   const digest = sha256(pristine);
   if (!isDigest(o.host.sourceSha256) || o.host.sourceSha256 !== digest)
     throw new TypeError('connected digest');
+  const mode = o.host.summary.calcMode;
+  if (!mode) throw new TypeError('connected calculation mode');
   try {
     const u = new URL(o.allowedOrigin);
     if ((u.protocol !== 'http:' && u.protocol !== 'https:') || u.origin !== o.allowedOrigin)
       throw new Error('origin');
-    return { pristine, digest, origin: u.origin };
+    return { pristine, digest, mode, origin: u.origin };
   } catch {
     throw new TypeError('connected origin');
   }
@@ -369,7 +374,7 @@ export function createConnectedHost(o: ConnectedHostOptions): ConnectedHost {
     setTimeout: (run, ms) => setTimeout(run, ms),
     clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
   };
-  const { pristine, digest, origin } = checkOptions(o);
+  const { pristine, digest, mode, origin } = checkOptions(o);
   const expectedHost = o.authority;
   if (!/^127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(expectedHost)) throw new TypeError('connected host');
 
@@ -418,7 +423,7 @@ export function createConnectedHost(o: ConnectedHostOptions): ConnectedHost {
     revision: host.revision,
     summary: host.summary,
     sheets: host.sheets,
-    mode: host.mode,
+    mode,
     grant: host.grant,
     send: (m) => enqueue(editor, m),
     disconnect: () => closeChannel(editor, 'disconnect'),

@@ -89,6 +89,7 @@ const SUMMARY: OpenReply = Object.freeze({
   formulaCells: 3,
   workbookStale: false,
   staleSheets: 0,
+  calcMode: 'autoNoTable',
   evaluations: 0,
   work: Object.freeze({
     compressedBytes: 3439,

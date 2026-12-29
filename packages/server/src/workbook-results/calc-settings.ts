@@ -17,6 +17,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // type, `calcOnSave` reads as true, the default, so a plain save never writes stale results on
 // its own; `calcMode` reads as null.
 import { attr, xmlPartOf } from '@xlsx-editor.dev/core/store';
+import { oneCalcMode, type CalcMode } from '../workbook-source/calc-mode';
 import {
   markupCandidates,
   snapshotState,
@@ -24,7 +25,7 @@ import {
   type WorkbookSnapshot,
 } from '../workbook-source/snapshot';
 
-export type CalcMode = 'manual' | 'auto' | 'autoNoTable';
+export type { CalcMode };
 
 export interface CalcSettings {
   /** True unless every visible `x:calcPr` says `calcOnSave="0"` or `"false"`. */
@@ -35,27 +36,18 @@ export interface CalcSettings {
   readonly conflicting: boolean;
 }
 
-const MODES: ReadonlySet<string> = new Set(['manual', 'auto', 'autoNoTable']);
-
 /** The settings of a snapshot that `workbook-source` made, or undefined for any other object. */
 export function calcSettings(snapshot: WorkbookSnapshot): CalcSettings | undefined {
   const state = snapshotState(snapshot);
   if (!state) return undefined;
   const calcs = markupCandidates(xmlPartOf(state.pkg, state.book.mainPart)?.root, 'calcPr');
   const saves = new Set<boolean | 'bad'>();
-  const modes = new Set<string>();
   for (const c of calcs) {
     const save = attr(c, 'calcOnSave');
     saves.add(save === undefined ? true : (xsdBoolean(save) ?? 'bad'));
-    // `ST_CalcMode` is an `xsd:string` enumeration: whitespace is kept, so no trim.
-    modes.add(attr(c, 'calcMode') ?? 'auto');
   }
-  if (calcs.length === 0) {
-    saves.add(true);
-    modes.add('auto');
-  }
-  const mode = modes.size === 1 ? [...modes][0]! : undefined;
-  const calcMode = mode !== undefined && MODES.has(mode) ? (mode as CalcMode) : null;
+  if (calcs.length === 0) saves.add(true);
+  const calcMode = oneCalcMode(calcs);
   const calcOnSave = !(saves.size === 1 && saves.has(false));
   const conflicting = saves.size > 1 || saves.has('bad') || calcMode === null;
   return Object.freeze({ calcOnSave, calcMode, conflicting });

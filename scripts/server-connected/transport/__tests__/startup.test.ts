@@ -44,7 +44,9 @@ function fakeServer(address: { port: number } | null = { port: 55555 }) {
   return { seen, make };
 }
 
-function options(o: { sheets?: number; limits?: ConnectedServerOptions['limits'] } = {}) {
+function options(
+  o: { sheets?: number; calcMode?: unknown; limits?: ConnectedServerOptions['limits'] } = {}
+) {
   const access = new FakeAccess();
   const edits = {
     read: access.read.bind(access),
@@ -57,9 +59,11 @@ function options(o: { sheets?: number; limits?: ConnectedServerOptions['limits']
       edits,
       handle: HANDLE as unknown as ConnectedHostSession['handle'],
       revision: 1,
-      summary: { sheets: o.sheets ?? 1 } as unknown as ConnectedHostSession['summary'],
+      summary: {
+        sheets: o.sheets ?? 1,
+        calcMode: o.calcMode === undefined ? 'manual' : o.calcMode,
+      } as unknown as ConnectedHostSession['summary'],
       sheets: ['Items'],
-      mode: 'manual',
       grant: () => TOKEN,
       sourceSha256: DIGEST,
     },
@@ -88,6 +92,19 @@ describe('the start of the loopback host', () => {
   test('a summary that the bridge refuses after listen closes the server', async () => {
     const s = fakeServer();
     expect(await reason(serveConnectedHost(options({ sheets: 2 }), s.make))).not.toBe('started');
+    expect(s.seen).toMatchObject({ listens: 1, closes: 1 });
+  });
+
+  test('a summary without one supported calculation mode opens nothing', async () => {
+    const s = fakeServer();
+    expect(await reason(serveConnectedHost(options({ calcMode: null }), s.make))).toBe(
+      'connected calculation mode'
+    );
+    expect(s.seen).toMatchObject({ listens: 0, closes: 0 });
+    // A mode that no decoder gives reaches the bridge, which refuses it.
+    expect(await reason(serveConnectedHost(options({ calcMode: 'automatic' }), s.make))).toBe(
+      'connection mode'
+    );
     expect(s.seen).toMatchObject({ listens: 1, closes: 1 });
   });
 

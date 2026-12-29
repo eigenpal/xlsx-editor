@@ -54,7 +54,6 @@ const TRANSIENT = new Set([
   'busy',
   'document-busy',
   'capacity',
-  'write-capacity',
   'cancelled',
   'backend-failed',
   'cpu-limit',
@@ -69,6 +68,9 @@ const TRANSIENT = new Set([
   'retry-rate',
   'ledger-full',
 ]);
+
+/** Writer refusals that settle nothing about an earlier copy of the same request. */
+export const UNSETTLED: ReadonlySet<string> = new Set(['busy', 'closed', 'digest-failed']);
 
 /** The denial that an access failure means, or `null` when the grant still stands. */
 export function deniedOf(failure: string): 'unauthorized' | 'revoked' | 'expired' | null {
@@ -88,6 +90,8 @@ export function commandRefusalOf(failure: string): BridgeRefusalCode {
   if (TRANSIENT.has(failure)) return 'busy';
   if (failure === 'invalid-request') return 'malformed';
   if (failure === 'limit-exceeded') return 'too-large';
+  // The record does not fit in the journal. The same request gets the same refusal again.
+  if (failure === 'write-capacity') return 'write-capacity';
   return 'closed';
 }
 

@@ -271,6 +271,7 @@ describe('room for one more durable command', () => {
         expect(await host.write(command, generation)).toEqual({
           ok: false,
           reason: 'write-capacity',
+          revision: 1,
         });
         expect(host.store.syncs).toBe(syncs);
         await host.advance(100);

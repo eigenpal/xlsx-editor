@@ -365,6 +365,39 @@ describe('a connected edit', () => {
     expect(notice(viewer).first.sentences).toEqual([sentences![0]!]);
   });
 
+  test('a refused edit shows in full first, and the confirmed replacement stays beside it', async () => {
+    const { viewer, land, refuse } = await session();
+    viewer.enterValue('3', at(3, TOTAL));
+    land();
+    viewer.enterValue('7', at(5, TOTAL));
+    refuse();
+    const shown = () =>
+      strip(viewer)
+        .filter((n) => n.on)
+        .map((n) => [n.id, n.short]);
+    expect(shown()).toEqual([
+      ['refused', false],
+      ['connection', true],
+      ['formulaReplaced', true],
+      ['filter', true],
+    ]);
+    expect(strip(viewer)[0]!.text).toContain('D5 on the sheet Items');
+    // Only the confirmed value replaced a formula, and Undo still restores it.
+    expect(replaced(viewer)).toEqual(D3);
+    expect(viewer.undo().ok).toBe(true);
+    land();
+    expect(replaced(viewer)).toBeNull();
+    expect(shown()[0]).toEqual(['refused', false]);
+    viewer.enterValue('7', at(5, TOTAL));
+    land();
+    expect(replaced(viewer)).toEqual({ ...D3, ref: 'D5' });
+    expect(shown()).toEqual([
+      ['connection', true],
+      ['formulaReplaced', false],
+      ['filter', true],
+    ]);
+  });
+
   const OFFLINE = 'The editor is offline. Review unconfirmed edits when it reconnects.';
   const content = (v: XlsxEditorInstance) => {
     v.select(at(3, TOTAL));
@@ -389,7 +422,7 @@ describe('a connected edit', () => {
     connection.receive(opened(2, 1, [{ requestId: 1, baseRevision: 1 }]));
     expect(replaced(viewer)).toEqual(D3);
     expect(notice(viewer).first).toMatchObject({ on: true, short: false });
-    expect(strip(viewer)[0]).toMatchObject({ id: 'connection', on: false, text: '' });
+    expect(strip(viewer).find((n) => n.id === 'connection')).toMatchObject({ on: false, text: '' });
     expect(viewer.undo().ok).toBe(true);
     connection.receive(receipt(2, 2));
     expect(content(viewer)).toStartWith('=');

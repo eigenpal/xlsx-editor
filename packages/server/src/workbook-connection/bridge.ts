@@ -32,8 +32,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  *   typed message; a lost grant is a `denied` message, after which the bridge sends nothing more.
  * - Watches. Only with `options.watches`: a separate endpoint for authorized audit clients, fed
  *   with every change that the bridge learns (`watches/attach.ts`). Without it, nothing changes.
- * - Diagnostics. `counters()` holds counts of fixed names only: no text, value, name, token or
- *   identifier of a file, a cell or a session.
+ * - Diagnostics. `counters()` holds counts of fixed names only, never content or identifiers.
  *
  * The writer token of a result generation stays in the bridge and in the facade query: it never
  * reaches the client.
@@ -57,6 +56,7 @@ import {
   commandRefusalOf,
   deniedOf,
   isTransient,
+  UNSETTLED,
   viewRefusalOf,
   writerRefusalOf,
 } from './codes';
@@ -107,10 +107,7 @@ interface Step {
   readonly run: Task;
 }
 
-/** The invalidation of the whole workbook. */
 const ALL: BridgeInvalidation = Object.freeze({ scope: 'workbook' });
-/** Writer refusals that settle nothing about an earlier copy of the same request. */
-const UNSETTLED = new Set(['busy', 'closed', 'digest-failed']);
 
 class Bridge implements ConnectionBridge {
   readonly #o: ConnectionBridgeOptions;
@@ -466,8 +463,7 @@ class Bridge implements ConnectionBridge {
     try {
       result = await this.#o.access.write(this.#handle, token, bytes);
     } catch {
-      // The facade cannot say whether the edit is durable: no definite answer exists.
-      result = { ok: false, failure: 'uncertain' };
+      result = { ok: false, failure: 'uncertain' }; // No definite answer exists.
     }
     if (this.#state !== 'open') return;
     if (!result.ok) {
@@ -478,7 +474,12 @@ class Bridge implements ConnectionBridge {
       }
       const denied = deniedOf(result.failure);
       if (denied) return this.#deny(denied);
-      if (this.#uncertain?.requestId === requestId && !reply) return;
+      if (result.failure === 'write-capacity') {
+        // The writer found no receipt, so a later hello must not send it again.
+        if (this.#uncertain?.requestId === requestId) this.#uncertain = null;
+        this.#learn(0, undefined); // Its worker held the result. A newer report is still queued.
+        this.#resumeParked();
+      }
       if (reply) this.#refuse(requestId, commandRefusalOf(result.failure));
       return;
     }
@@ -508,7 +509,6 @@ class Bridge implements ConnectionBridge {
     const duplicate = answer!.kind === 'duplicate';
     this.#c[duplicate ? 'duplicates' : 'receipts'] += 1;
     this.#record(receipt);
-    const accepted = receipt.outcome === 'accepted';
     if (receipt.revision > this.#revision) this.#moveTo(receipt.revision, false);
     if (reply)
       this.#send({
@@ -519,7 +519,7 @@ class Bridge implements ConnectionBridge {
         // A write gives counts only: the whole workbook is invalid, in constant space (design
         // section 2, step 3).
         invalidation:
-          accepted || duplicate ? { scope: 'workbook' } : { scope: 'ranges', ranges: [] },
+          receipt.outcome === 'accepted' || duplicate ? ALL : { scope: 'ranges', ranges: [] },
       });
     this.#resumeParked();
   }

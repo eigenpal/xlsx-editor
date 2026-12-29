@@ -226,6 +226,17 @@ export class JournalStorage {
     return this.bound && !this.#sealed && !this.#replayOnly;
   }
 
+  /**
+   * @internal Whether `launch` can still read the durable revision for a save. A writable journal
+   * carries the fence of its launch. A replay-only journal has no room for a fence: it keeps the
+   * token of an older launch, and it accepts no write that could move the revision.
+   */
+  readableBy(launch: number): boolean {
+    const { closed, writerToken } = this.#inner.state;
+    if (closed || !this.bound) return false;
+    return this.#replayOnly ? writerToken < launch : !this.#sealed && writerToken === launch;
+  }
+
   /** @internal Counts a write that runs, so a rebind cannot swap the lease under it. */
   async track<T>(run: () => Promise<T>): Promise<T> {
     this.#ops++;

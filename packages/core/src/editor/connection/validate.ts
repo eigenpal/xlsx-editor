@@ -58,6 +58,7 @@ const REFUSAL_CODES: readonly ConnectionRefusalCode[] = [
   'busy',
   'closed',
   'store-refused',
+  'write-capacity',
   'forbidden',
 ];
 const CELL_STATES = ['stored', 'stale', 'current', 'error'] as const;

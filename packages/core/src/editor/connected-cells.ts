@@ -19,7 +19,8 @@
 // A cell in an array or data table range (`x:f/@t`, `ST_CellFormulaType`, 18.18.6, with its `x:f/@ref`)
 // never takes an equal text. The store refuses each value and each clear that meets such a range, in
 // the editor and at the writer, so no waiting command can change the cell, and an equal text there
-// would refuse the whole paste.
+// would refuse the whole paste. A locked cell is left out for the same reason, by the session
+// (`ConnectedSession.changes`).
 //
 // Limit: a cell that the user changed and restored, both still waiting, takes an equal text as
 // plain content, although the restore can land. A lost entry would be worse than lost runs.

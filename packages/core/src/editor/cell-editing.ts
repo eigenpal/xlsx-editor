@@ -1,10 +1,7 @@
-// Editing, formatting and history commands. Each transaction gives one revision and undo step.
-// Redo and save commit an open edit first. A refusal stops the command with the same reason.
+// Each edit gives one revision and undo step. Redo and save commit the open edit first.
+// A refusal stops the command. The grid announces it. A new selection or sheet clears it.
 // Undo cancels changed text. Closing the surface commits the edit or keeps the refusal visible.
-// The grid announces each refusal. The snapshot lets controls display it without a second
-// announcement. A new selection or a different sheet clears the refusal.
-// View mode refuses commands before reading the workbook. Clear and format act on all selected
-// ranges in one undo step (selection-ranges.ts). Others refuse them with `multiple-ranges`.
+// View mode refuses commands before reading the workbook. Only clear and format act on all ranges.
 
 import type { GridPoint } from '../contracts/index.ts';
 import {
@@ -23,7 +20,6 @@ import {
   type StructuralOpName,
   type WorkbookOp,
 } from '../store/index.ts';
-import type { NumberLocale } from '../cascade/index.ts';
 import { protectionChecks } from '../store/store/sheet-protection.ts';
 import {
   mergeOps,
@@ -54,7 +50,7 @@ import {
   type EditorTranslate,
 } from './cell-input.ts';
 import { cellContent, resolvedFormatAt } from './editor-model.ts';
-import { selectionClearOps, selectionFormatOps } from './selection-ranges.ts';
+import { noticedInSelection, selectionClearOps, selectionFormatOps } from './selection-ranges.ts';
 import { cellEntryOps } from './cell-entry.ts';
 import { hiddenMergeRefusal, structureSelectionRefusal } from './hidden-refusals.ts';
 import { accessRefusal, contentRefusal } from './open-refusal.ts';
@@ -66,7 +62,7 @@ import { refuseVisiting } from './formula-binding.ts';
 import { unfinishedName } from './formula-unfinished.ts';
 
 export type { CellFont, EditingHost, EditRoute, EditTarget, RunHistory } from './editing-host.ts';
-import type { EditingHost, EditRoute, EditTarget, RunHistory } from './editing-host.ts';
+import type { EditingHost, EditRoute, EditTarget, OpenEdit, RunHistory } from './editing-host.ts';
 
 export { inGrid, REANNOUNCE, type RefusedBy } from './editing-checks.ts';
 import { stepPaste } from './paste-below-table.ts';
@@ -74,14 +70,6 @@ import { inGrid, namedRefusal, ONCE, type RefusedBy } from './editing-checks.ts'
 
 export { editingOf, registerEditing, relabelEditor } from './editing-registry.ts';
 import { commitHeld, focusCellAfterRefusal, focusGridAfter } from './editing-registry.ts';
-
-/** An open edit: the part name of its sheet, its cell, and the number locale that it opened with. */
-type OpenEdit = {
-  readonly part: string;
-  readonly cell: GridPoint;
-  readonly locale: NumberLocale;
-  readonly revision: number;
-};
 
 export class CellEditing {
   #editor: CellEditor | null = null;
@@ -427,10 +415,13 @@ export class CellEditing {
     const { pkg, index } = target;
     const part = target.entry.partName;
     const current = cellContent(pkg, index, part, cell, locale);
+    const ref = formatCellRef(cell);
     // A queued edit or history step can still change this cell (`connected-cells.ts`). A user who
     // enters the confirmed value again may be restoring it after that step.
-    if (text === current && !this.route?.changes?.(target)?.(cell.row, cell.col))
+    if (text === current && !this.route?.changes?.(target)?.(cell.row, cell.col)) {
+      this.route?.keepsValues?.(target.entry.name, [ref]);
       return this.#settle(undefined, { ok: true, revision: target.store.revision });
+    }
     const { entry, ops } = cellEntryOps(target, cell, text, locale, command === 'commit');
     // A value written to another cell than the active one keeps no selection in the history.
     const own =
@@ -457,6 +448,9 @@ export class CellEditing {
     const r = selectionClearOps(target, kind, this.route);
     if ('refusal' in r) return this.#refuse(r.refusal);
     const command = kind === 'all' ? 'clearAll' : 'clear';
+    const noticed = kind === 'contents' ? noticedInSelection(target, this.route) : [];
+    if (noticed.length > 0 && r.ops.length > 0) this.route?.alsoClears?.(r.ops, noticed);
+    else if (noticed.length > 0) this.route?.keepsValues?.(target.entry.name, noticed);
     if (r.ops.length === 0) return this.#settle(command, { ok: true, revision: target.revision });
     const kept = () => this.#host.confirm?.(this.#host.t('grid.hiddenKept'));
     return this.#transact(target, r.ops, command, true, undefined, r.skipped ? kept : undefined);

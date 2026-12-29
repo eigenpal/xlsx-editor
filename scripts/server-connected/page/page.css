@@ -123,6 +123,11 @@ body.demo-root {
 .session .demo-btn--quiet:disabled:hover {
   background: none;
 }
+/* This button can have the focus, so its focus ring keeps the full contrast. */
+.session button[aria-disabled='true'] {
+  color: color-mix(in srgb, var(--doc-text) 55%, transparent);
+  cursor: default;
+}
 .session .results {
   padding-block: 8px;
   gap: 8px;

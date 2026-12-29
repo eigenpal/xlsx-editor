@@ -657,19 +657,54 @@ test('a failed save waits for the slot to clear after writer loss during sync', 
   await s.stop([h], 1);
 });
 
-test('the replay-only journal reports storage capacity and keeps reads and receipts', async () => {
+test('a full journal keeps reads, receipts and saves, and a save still needs its grant', async () => {
   const s = start({ idleBytes: 3805 });
   const h = await s.open();
   await s.edit(h, 1, 31);
   const first = await s.host.settle(s.access.save(h, s.tokenA, s.saveInput(2)));
   if (!first.ok) throw new Error(first.failure);
-  expect(await s.readAll(first.value)).toBeInstanceOf(Uint8Array);
+  const before = await s.readAll(first.value);
+  expect(before).toBeInstanceOf(Uint8Array);
   s.host.exec.workers[0]!.crash();
   await s.host.advance(100);
+  const refused = await s.host.settle(
+    s.access.write(
+      h,
+      s.tokenA,
+      editCommand({
+        generation: h.generation,
+        requestId: 2,
+        baseRevision: 2,
+        cells: [['B2', 99]],
+      })
+    )
+  );
+  expect(refused).toMatchObject({ ok: false, failure: 'write-capacity' });
+  // No copy leaves without the delivery grant of this document, or at another revision.
+  const reader = s.f.grant(s.f.a, { operations: ['workbook.read', 'workbook.edit'] });
+  for (const [token, revision] of [
+    [reader, 2],
+    [s.tokenB, 2],
+    [s.tokenA, 1],
+  ] as const)
+    expect((await s.host.settle(s.access.save(h, token, s.saveInput(revision)))).ok).toBe(false);
+  expect(s.slots()).toMatchObject({ granted: 1, released: 1 });
   const current = await s.host.settle(s.access.save(h, s.tokenA, s.saveInput(2)));
-  expect(current).toMatchObject({ ok: false, failure: 'save-capacity' });
+  if (!current.ok) throw new Error(current.failure);
+  expect(await s.readAll(current.value)).toEqual(before);
+  // An idle period does not change what the session can save.
+  await s.host.advance(62_000);
+  const later = await s.host.settle(s.access.save(h, s.tokenA, s.saveInput(2)));
+  if (!later.ok) throw new Error(later.failure);
+  expect(await s.readAll(later.value)).toEqual(before);
   await s.edit(h, 1, 31);
   expect(await s.read(h, 2)).toEqual({ A1: 1, B2: 31 });
+  // A revocation during the delivery stops the copy of a full session too.
+  const stopped = await s.host.settle(s.access.save(h, s.tokenA, s.saveInput(2)));
+  if (!stopped.ok) throw new Error(stopped.failure);
+  s.f.authority.revokeGrant(s.tokenA);
+  expect(await s.readAll(stopped.value)).toMatchObject({ failure: 'revoked' });
+  await s.host.advance(50);
   await s.stop([h], 1);
 });
 

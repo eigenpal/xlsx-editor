@@ -22,7 +22,7 @@
 // The host decodes and authorizes every message. Nothing is sent before `connectEditor`, and
 // nothing is fetched or calculated without a call of the host or the user.
 
-import { parseCellRef, xmlPartOf } from '../store/index.ts';
+import { formatCellRef, parseCellRef, xmlPartOf } from '../store/index.ts';
 import { coversFormulas, confirmedInput } from './connected-values.ts';
 import { connectedText } from './connected-display.ts';
 import type { NumberLocale } from '../cascade/index.ts';
@@ -39,9 +39,12 @@ import { editorHostElement, hostTimers } from './host-realm.ts';
 import { ConnectionController } from './connection/controller.ts';
 import { MAX_COMMAND_OPS, MAX_UNCONFIRMED_INPUTS } from './connection/inputs.ts';
 import { noteCarriedPaste } from './paste-below-table.ts';
+import { confirmedCells } from './confirmed-cells.ts';
 import { ConnectedCells, type CellChanges } from './connected-cells.ts';
+import { OutcomeBook, type EditOutcomes } from './connected-outcomes.ts';
 import { projectHistory, type ProjectedHistory } from './connected-history.ts';
 import { historyDepth } from '../store/store/history-depth.ts';
+import { protectionChecks } from '../store/store/sheet-protection.ts';
 import { carryEntries, noteUnchanged, transactEntries } from './text-entries.ts';
 import { ViewportFollower, type VisiblePanes } from './connection/viewport.ts';
 import { MAX_VIEW_CELLS } from './connection/views.ts';
@@ -250,6 +253,10 @@ const SUBMIT_CODES = new Map<string, EditorConnectionCode>([
 const isValueEdit = (op: WorkbookOp): op is Extract<WorkbookOp, { op: ConnectionOp['op'] }> =>
   op.op === 'setCellValue' || op.op === 'clearValues';
 
+/** `refs` as the ops that name them, for the notice of the edits without a confirmed value. */
+const namedCells = (sheet: string, refs: readonly string[]) =>
+  refs.map((ref) => ({ op: 'setCellValue' as const, sheet, ref }));
+
 const isCount = (n: unknown, max: number): n is number =>
   typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= max;
 
@@ -263,6 +270,8 @@ class ConnectedSession implements EditRoute, EditorConnection {
   readonly #listeners = new Set<() => void>();
   /** What each waiting command says once the mirror holds it. */
   readonly #applied = new WeakMap<ConnectionCommand, () => void>();
+  /** The cells that a clear empties without an op (`alsoClears`), by its ops, then its command. */
+  readonly #alsoCleared = new WeakMap<object, readonly string[]>();
   readonly maxOps = MAX_COMMAND_OPS;
   #unconfirmed: ConnectedUnconfirmed[] = [];
   #mirror: MirrorState = 'unbound';
@@ -273,6 +282,8 @@ class ConnectedSession implements EditRoute, EditorConnection {
   #refusal: EditorConnectionCode | null = null;
   #ended: EditorConnectionCode | null = null;
   #saving = false;
+  /** The kept inputs whose cells have no later confirmed value: the status strip names them. */
+  readonly #outcomes = new OutcomeBook();
   #notifyPending = false;
   readonly #viewport?: ViewportFollower;
   #results: {
@@ -350,6 +361,8 @@ class ConnectedSession implements EditRoute, EditorConnection {
         if (this.#edits.target?.selection === target.selection) applied();
       });
     carryEntries(ops, command.ops);
+    const also = this.#alsoCleared.get(ops);
+    if (also) this.#alsoCleared.set(command, also);
     return this.#submit(command);
   }
 
@@ -411,6 +424,14 @@ class ConnectedSession implements EditRoute, EditorConnection {
     return { cells, steps };
   }
 
+  noticed(sheet: string): readonly GridPoint[] {
+    return this.#current() ? this.#outcomes.cells(sheet) : [];
+  }
+
+  alsoClears(ops: readonly WorkbookOp[], refs: readonly string[]): void {
+    this.#alsoCleared.set(ops, refs);
+  }
+
   takesStepNow(): boolean {
     if (!this.#current() || this.#mirror !== 'in-step') return false;
     const { phase, pending } = this.#controller.status();
@@ -421,7 +442,20 @@ class ConnectedSession implements EditRoute, EditorConnection {
     if (!this.waiting() || target.store !== this.#store) return null;
     const waiting = this.#controller.pending().map(({ command }) => command);
     const { name, partName } = target.entry;
-    return this.#cells.changes(waiting, name, xmlPartOf(target.pkg, partName));
+    const changed = this.#cells.changes(waiting, name, xmlPartOf(target.pkg, partName));
+    if (!changed) return null;
+    // The store refuses each edit that would change a locked cell (`x:protection/@locked`,
+    // `CT_CellProtection`, ECMA-376 Part 1, 18.8.33), and no connected edit unlocks one.
+    const refusal = protectionChecks();
+    const value = { type: 'empty' } as const;
+    return (row, col) =>
+      changed(row, col) &&
+      !refusal(target.pkg, {
+        op: 'setCellValue',
+        sheet: name,
+        ref: formatCellRef({ row, col }),
+        value,
+      });
   }
 
   useStoredValues(): boolean {
@@ -466,6 +500,33 @@ class ConnectedSession implements EditRoute, EditorConnection {
         return result.complete ? 'current' : 'visible';
       }
     }
+  }
+
+  /** A waiting edit, a receipt for other cells or a calculation never hides an outcome. */
+  outcomes(): EditOutcomes {
+    // An equal value is confirmed only in a copy that is the revision of the writer.
+    const { phase, revision } = this.#controller.status();
+    if (
+      this.#outcomes.unsettled &&
+      phase === 'online' &&
+      this.#mirror === 'in-step' &&
+      revision === this.#mirrorRevision &&
+      this.#store.revision === this.#localRevision
+    )
+      this.#outcomes.settle(confirmedCells(this.#store.package));
+    return this.#outcomes.outcomes();
+  }
+
+  /** The user chose the confirmed values over refused ones: these cells need no other receipt. */
+  keepsValues(sheet: string, refs: readonly string[]): void {
+    // Without a connection, the writer can still hold another value.
+    const online = this.#controller.status().phase === 'online';
+    if (this.#ended || this.#mirror !== 'in-step' || !online) return;
+    const before = this.outcomes();
+    this.#outcomes.confirm(Infinity, { kind: 'edit', ops: namedCells(sheet, refs) });
+    // Nothing else changed: the editor publishes for this alone.
+    const { refused, unknown } = this.outcomes();
+    if (refused !== before.refused || unknown !== before.unknown) this.#changed();
   }
 
   results(): ConnectedCellResults | null {
@@ -647,6 +708,7 @@ class ConnectedSession implements EditRoute, EditorConnection {
     if (this.#ended) return false;
     const kept = this.#unconfirmed.length;
     this.#unconfirmed = this.#unconfirmed.filter((u) => u.inputId !== inputId);
+    this.#outcomes.remove(inputId);
     const left = this.#controller.cancel(inputId);
     if (kept !== this.#unconfirmed.length) this.#changed();
     return left || kept !== this.#unconfirmed.length;
@@ -785,6 +847,8 @@ class ConnectedSession implements EditRoute, EditorConnection {
       return;
     }
     if (s.outcome === 'no-op') {
+      // The cells hold the values of this input already.
+      this.#confirmed(s.inputId, command);
       if (command.kind === 'edit') noteUnchanged(this.#edits, this.#store, command.ops);
       return;
     }
@@ -799,6 +863,7 @@ class ConnectedSession implements EditRoute, EditorConnection {
       this.#localRevision = this.#store.revision;
       this.#mirrorRevision = s.revision;
       this.#cells.applied(command, historyDepth(this.#store));
+      this.#confirmed(s.inputId, command);
       // The pasted cells are in the mirror only now. A refused or cancelled paste never gets here.
       if (command.kind === 'edit')
         noteCarriedPaste(this.#edits, this.#store, command.selectionAfter);
@@ -806,6 +871,14 @@ class ConnectedSession implements EditRoute, EditorConnection {
       this.#applying = false;
     }
     this.#applied.get(command)?.();
+  }
+
+  /** The writer confirmed `command`, also for the empty cells that a clear sent no op for. */
+  #confirmed(inputId: number, command: ConnectionCommand): void {
+    this.#outcomes.confirm(inputId, command);
+    const refs = this.#alsoCleared.get(command);
+    if (!refs || command.kind !== 'edit') return;
+    this.#outcomes.confirm(inputId, { kind: 'edit', ops: namedCells(command.ops[0]!.sheet, refs) });
   }
 
   /**
@@ -832,7 +905,9 @@ class ConnectedSession implements EditRoute, EditorConnection {
 
   #keep(inputId: number, command: ConnectionCommand, reason: string): void {
     this.#unconfirmed.push({ inputId, command, reason });
-    if (this.#unconfirmed.length > MAX_UNCONFIRMED_INPUTS) this.#unconfirmed.shift();
+    this.#outcomes.keep(inputId, command, reason, confirmedCells(this.#store.package));
+    if (this.#unconfirmed.length > MAX_UNCONFIRMED_INPUTS)
+      this.#outcomes.remove(this.#unconfirmed.shift()!.inputId);
   }
 
   #changed(): void {

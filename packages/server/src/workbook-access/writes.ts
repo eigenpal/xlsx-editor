@@ -24,6 +24,8 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * After a commit check passes, the facade cannot tell whether the edit is durable until it
  * delivers an answer. Every other end is then `uncertain`, and the session refuses reads with
  * `uncertain` until a later write delivers an answer with a revision that the worker vouches for.
+ * A `write-capacity` refusal also settles it, but only when the worker found no receipt of the
+ * command at the revision that the facade delivered last.
  * The host retries the same command bytes: a committed command comes back as a duplicate. The
  * facade never delivers an answer, and never replays a receipt, without the full set of checks.
  *
@@ -209,7 +211,18 @@ export function createWritePath<State extends WriteSession, Summary, Answer>(
       }
       const stop = stopped as UploadRefusal | null;
       if (stop !== null) return unsettled(stop.failure, stop.stage);
-      if (!result.ok) return unsettled(result.failure, 'execution');
+      if (!result.ok) {
+        if (!committed && result.failure === 'write-capacity') {
+          // The worker found no receipt at the revision that the host knows, and this call reached
+          // no commit. So an earlier uncertain write changed nothing.
+          if (result.revision === state.revision) state.uncertain = false;
+          // Without that proof an earlier write can be durable. Then the refusal is not definite:
+          // the host keeps the bytes until a delivered answer names the revision.
+          else if (state.uncertain || result.revision !== undefined)
+            return uncertain(state, 'execution');
+        }
+        return unsettled(result.failure, 'execution');
+      }
       // A revision behind the last delivered one is not the session that the host edits.
       if (
         result.epoch !== state.epoch ||

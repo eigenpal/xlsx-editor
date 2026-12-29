@@ -160,7 +160,7 @@ export class WriterStorage {
       return this.#refuse();
     // A recovery uses the active bytes in place. If no command can fit, spending
     // the last bytes on a fence for each failed launch can strand the only copy.
-    // Grant no writer on that lease. Replay and existing receipts remain available.
+    // Grant no writer on that lease. Replay, existing receipts and saves remain available.
     if (!storage.replayOnly && !(context.mode === 'recover' && storage.keepForReplay())) {
       const fenced = await storage.journal.fence(context.launch);
       if (fenced.kind !== 'durable') return this.#refuse();

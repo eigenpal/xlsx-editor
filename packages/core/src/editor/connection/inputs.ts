@@ -72,6 +72,9 @@ const UNKNOWN_OUTCOME: ReadonlySet<string> = new Set([
   'generation-changed',
 ]);
 
+/** Whether the writer can have applied an input that left with `reason`. */
+export const mightHaveApplied = (reason: string): boolean => UNKNOWN_OUTCOME.has(reason);
+
 /** The revisions of a receipt: the base of the command and the revision after it. */
 export interface Revisions {
   readonly baseRevision: number | null;

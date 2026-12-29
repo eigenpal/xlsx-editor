@@ -406,6 +406,104 @@ const pick = (v: XlsxEditorInstance, ...ranges: string[]) =>
 const clearEnabled = (v: XlsxEditorInstance) =>
   toolbarCommandState(v.snapshot(), 'clear.contents').enabled;
 
+describe('the notice of a refused entry in an empty cell between hidden rows', () => {
+  /** The first cell and the count of the refused cells, or null with no notice. */
+  const notice = (v: XlsxEditorInstance) => {
+    const refused = v.snapshot().editOutcomes?.refused;
+    return refused ? [refused.first?.ref, refused.cells] : null;
+  };
+  const refused = async (bytes: Uint8Array, ...refs: string[]) => {
+    const e = await connect(bytes);
+    for (const ref of refs) {
+      e.type(ref, '7');
+      e.refuse();
+    }
+    expect(notice(e.viewer)).toEqual([refs[0], refs.length]);
+    return e;
+  };
+
+  for (const parts of [32, 33, 40]) {
+    const all = `A1:A${2 * parts - 1}`;
+
+    test(`ends with the receipt of a clear of ${parts} parts, never before`, async () => {
+      const e = await refused(
+        striped(parts, (r) => r === 5),
+        'A5'
+      );
+      const before = heldBy(e.viewer);
+      expect(e.clear(all)).toEqual({ ok: true });
+      // The clear names no empty cell past 32 parts.
+      if (parts > 32) {
+        expect(e.writes()).toHaveLength(parts - 1);
+        expect(e.writes()).not.toContain('A5');
+      }
+      expect(notice(e.viewer)).toEqual(['A5', 1]);
+      e.refuse();
+      expect(heldBy(e.viewer)).toEqual(before);
+      // The refused clear counts the cells that still hold a value.
+      expect(notice(e.viewer)).toEqual(['A5', parts]);
+      e.clear(all);
+      expect(e.land()).toEqual(hiddenRows(parts));
+      expect(notice(e.viewer)).toBeNull();
+      expect(e.viewer.undo()).toEqual({ ok: true });
+      expect(e.land()).toEqual(before);
+      expect(e.viewer.redo()).toEqual({ ok: true });
+      expect(e.land()).toEqual(hiddenRows(parts));
+      expect(notice(e.viewer)).toBeNull();
+    });
+  }
+
+  test('stays for a hidden cell, a cell beside the selection, and another sheet', async () => {
+    const e = await refused(guarded(40), 'A5', 'A6', 'B5', 'A79');
+    e.viewer.setActiveSheet(1);
+    e.type('A5', '7');
+    e.refuse();
+    e.viewer.setActiveSheet(0);
+    expect(e.clear('A1:A77')).toEqual({ ok: true });
+    e.land();
+    // A6 is hidden, and B5, A79, and A5 of the other sheet are outside the clear.
+    expect(notice(e.viewer)).toEqual(['A6', 4]);
+  });
+
+  test('stays for a newer refused entry in the same cell', async () => {
+    const e = await refused(
+      striped(40, (r) => r === 5),
+      'A5'
+    );
+    e.clear('A1:A79');
+    e.type('A5', '8');
+    e.answer();
+    expect(notice(e.viewer)).toBeNull();
+    e.refuse();
+    expect(notice(e.viewer)).toEqual(['A5', 1]);
+  });
+
+  test('ends with a clear of empty cells, which sends nothing, only while connected', async () => {
+    const e = await refused(
+      striped(40, (r) => r % 2 === 1),
+      'A5',
+      'B5'
+    );
+    e.connection.channelDown();
+    expect(e.clear('A1:A79')).toEqual({ ok: true });
+    expect(notice(e.viewer)).toEqual(['A5', 2]);
+    e.connection.channelUp();
+    e.connection.receive(opened(1));
+    expect(e.clear('A1:A79')).toEqual({ ok: true });
+    expect(e.waits()).toBe(0);
+    expect(notice(e.viewer)).toEqual(['B5', 1]);
+  });
+
+  for (const parts of [4, 33])
+    test(`ends for a locked empty cell in ${parts} parts, which the clear leaves out`, async () => {
+      const e = await refused(guarded(parts, { gaps: [5] }), 'A5');
+      expect(e.clear(`A1:A${2 * parts - 1}`)).toEqual({ ok: true });
+      expect(e.writes()).not.toContain('A5');
+      expect(e.land()).toEqual(hiddenRows(parts));
+      expect(notice(e.viewer)).toBeNull();
+    });
+});
+
 describe('a protected sheet with a locked empty cell between the values', () => {
   for (const parts of [4, 32, 33]) {
     const all = `A1:A${2 * parts - 1}`;

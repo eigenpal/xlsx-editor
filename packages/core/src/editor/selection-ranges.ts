@@ -34,6 +34,7 @@ import {
   clearValuesRefusalOf,
   formatPartsRanges,
   shownOf,
+  shownPlace,
   type ClearSession,
   type ShownOps,
 } from './shown-cells.ts';
@@ -461,6 +462,29 @@ export function selectionClearOps(
   if ('refusal' in r) return r;
   const refusal = clearLockRefusal(target, shown, kind, r.ops, session);
   return refusal ? { refusal } : r;
+}
+
+/**
+ * The shown cells of the selection that a notice of the session counts. A clear empties them all,
+ * but its ops can leave out an empty cell (`clearManyOps`). Nothing is read without a notice.
+ */
+export function noticedInSelection(
+  { pkg, entry, selection }: RangeTarget,
+  session: ClearSession | null
+): string[] {
+  const noticed = session?.noticed?.(entry.name) ?? [];
+  if (noticed.length === 0) return [];
+  const place = shownPlace(xmlPartOf(pkg, entry.partName));
+  const boxes = selectionRanges(selection).map(boxOfRange);
+  return noticed
+    .filter(
+      (at) =>
+        boxes.some(
+          ([top, left, bottom, right]) =>
+            at.row >= top && at.row <= bottom && at.col >= left && at.col <= right
+        ) && place?.(at, { start: at, end: at })
+    )
+    .map(formatCellRef);
 }
 
 /**

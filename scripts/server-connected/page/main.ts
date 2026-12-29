@@ -5,7 +5,8 @@ import {
   connectEditor,
   connectedResultsOf,
 } from '../../../packages/core/src/editor/connected-editor';
-import { recovery, savedNotice } from './recovery';
+import { awaitsAnswer, endQuestion, recovery, savedNotice } from './recovery';
+import { keepFocus } from './keep-focus';
 import { retained } from './retained';
 import { followTotal } from './follow-total';
 import { quantityGuide, savedCopy, showTotal } from './result';
@@ -37,6 +38,8 @@ async function start(editor: XlsxEditorInstance) {
   await editor.load(bytes);
   const staged: { copy?: { revision: number; blob: Blob; name: string; message: string } } = {};
   let ended = false;
+  /** The page waits for an answer about its edits: a stopped write can hold a retry or a reconnect. */
+  let recovering = false;
   const binding = connectEditor(editor, {
     transport,
     followViewport: true,
@@ -56,32 +59,40 @@ async function start(editor: XlsxEditorInstance) {
   if (!binding.ok) throw Error(binding.code);
   const session = binding.connection;
   const showKept = retained((id) => session.cancel(id));
+  const panel = document.querySelector<HTMLElement>('#kept')!;
+  const focus = keepFocus(root, panel, () => editor.focus());
   const followed = followTotal(transport, render);
   function render() {
-    if (ended) return;
+    if (!ended) focus.during(update);
+  }
+  function update() {
     const view = session.state();
     const status = view.connection;
     const pending = view.pending.length;
     const problem = recovery(view, transport.status());
+    const online = !problem && status.phase === 'online' && view.mirror === 'in-step';
+    recovering = awaitsAnswer(recovering, !!problem, online, pending);
+    // The editor accepts edits offline. In every other wait its draft can only be copied.
+    root.inert = !!problem || (!online && status.phase !== 'offline');
     const snapshot = editor.snapshot();
     showKept(
       view,
-      !!problem,
-      problem && (snapshot.composing || snapshot.editChanged) ? snapshot.editText : null
+      recovering,
+      root.inert && recovering && (snapshot.composing || snapshot.editChanged)
+        ? snapshot.editText
+        : null
     );
     const retryWatch = !problem && transport.watchState() === 'down';
     retry.hidden = !problem?.retry && !retryWatch;
     retry.textContent = retryWatch ? 'Retry total' : 'Retry';
-    const online = !problem && status.phase === 'online' && view.mirror === 'in-step';
     const idle =
       online &&
       !pending &&
       !view.saving &&
       status.calculation !== 'queued' &&
       status.calculation !== 'calculating';
-    root.inert = !!problem || (!online && status.phase !== 'offline');
     calculate.disabled = save.disabled = !idle;
-    end.disabled = !problem && (pending > 0 || view.saving);
+    end.disabled = online && (pending > 0 || view.saving);
     phase.textContent = pending && online ? `Sending ${pending}` : label(status.phase);
     phase.dataset.state = status.phase;
     revision.textContent = status.revision < 1 ? '' : `Revision ${status.revision}`;
@@ -99,6 +110,8 @@ async function start(editor: XlsxEditorInstance) {
     if (instruction && guide.textContent !== instruction) guide.textContent = instruction;
     if (problem) say(problem.reason);
     else if (status.phase === 'offline') say('Waiting for the server. Keep this page open.');
+    else if (recovering)
+      say('Checking the edits with the server. If it does not answer, you can end the session.');
     else if (answer.incomplete)
       say('Calculation is incomplete. A saved copy can contain old results.');
     // The grid displays and announces local command refusals until dismissal.
@@ -108,12 +121,14 @@ async function start(editor: XlsxEditorInstance) {
     else if (pending) say('Waiting for confirmation…');
     else if (online && status.calculation === 'stale')
       say('Select Calculate to update formula results.');
+    else if (view.unconfirmed.some((u) => u.reason === 'write-capacity'))
+      say('The server refused an edit. Review it below. Your confirmed edits did not change.');
     else if (answer.tag === 'Error')
       say('The total has a formula error. Check the formula and its inputs.');
     else if (answer.tag === 'Current')
       say(
         view.unconfirmed.length
-          ? 'The total uses confirmed edits only. Review the unconfirmed edits below.'
+          ? 'The total uses confirmed edits only. Review the edits below.'
           : 'The server confirmed this result. You can save a copy.'
       );
     else if (answer.tag === 'Entered' || answer.tag === 'Empty')
@@ -189,6 +204,7 @@ async function start(editor: XlsxEditorInstance) {
     unsubscribe();
     stopTransport();
     followed.dispose();
+    focus.dispose();
     retry.hidden = true;
     showKept(null);
     session.disconnect();
@@ -206,22 +222,14 @@ async function start(editor: XlsxEditorInstance) {
   end.onclick = () => {
     const snapshot = editor.snapshot();
     const view = session.state();
-    const problem = recovery(view, transport.status());
-    if (!problem && (snapshot.composing || snapshot.editChanged))
+    const draft = snapshot.composing || snapshot.editChanged;
+    // An inert editor cannot finish or cancel the draft: the question below covers it.
+    if (!root.inert && draft)
       return say('Finish or cancel the cell edit before you end the session.');
-    if (!problem && (view.saving || view.pending.length))
+    if (view.connection.phase === 'online' && !recovering && (view.saving || view.pending.length))
       return say('Wait for the server to confirm the change.');
-    if (
-      (view.unconfirmed.length ||
-        view.pending.length ||
-        view.saving ||
-        snapshot.composing ||
-        snapshot.editChanged) &&
-      !confirm(
-        'End the session and discard local drafts and unconfirmed edits? The server might have applied a pending edit.'
-      )
-    )
-      return;
+    const question = endQuestion(view, draft);
+    if (question && !confirm(question)) return;
     leave();
   };
   window.addEventListener('pagehide', leave, { once: true });

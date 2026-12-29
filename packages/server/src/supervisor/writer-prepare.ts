@@ -15,9 +15,15 @@ import type { CommandSink, SubmitResult, SupervisorCommand } from './supervisor-
 import type { WriteRequest, WriteResult } from './writer-types';
 import { gateAllows } from './wiring';
 
+/** A preparation never checks the journal, so it never refuses its room. */
+type PrepareFailure = Exclude<
+  Extract<WriteResult, { ok: false }>,
+  { readonly reason: 'write-capacity' }
+>;
+
 export type Preparation =
   | { readonly ok: true; readonly reply: WriteReply }
-  | (Extract<WriteResult, { ok: false }> & { readonly started: boolean });
+  | (PrepareFailure & { readonly started: boolean });
 
 export interface PreparePort {
   submit(
@@ -31,7 +37,7 @@ export interface PreparePort {
 type Answer = Parameters<NonNullable<CommandSink['reply']>>[0];
 type End = Parameters<CommandSink['ended']>[0];
 
-function failure(end: End): Extract<WriteResult, { ok: false }>['reason'] {
+function failure(end: End): PrepareFailure['reason'] {
   if (end.cancelReason === 'cpu-budget' || end.cancelReason === 'elapsed-budget')
     return end.cancelReason;
   if (end.cause === 'memory-limit' || end.cause === 'cpu-limit') return end.cause;

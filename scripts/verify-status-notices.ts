@@ -38,6 +38,16 @@ const REPLACED: Partial<Slice> = {
 /** Text that looks like a number, in one paste with data below a table, and its longest form. */
 const TEXT = { ref: 'B4', kind: 'number', others: 2, atLeast: false, again: false } as const;
 const LONG_TEXT = { ...TEXT, ref: 'XFD1048576', others: 999, atLeast: true };
+/** A refused paste: its text is the longest one that the outcome of an edit gives. */
+const REFUSED_PASTE: Partial<Slice> = {
+  refusedEdits: {
+    cells: 24,
+    first: { sheet: 'Waste log for the north region', ref: 'A4' },
+    steps: 1,
+    advice: 'fewer',
+    repeated: false,
+  },
+};
 const FILTERED: Partial<Slice> = { filterTable: 'WasteLog', filterTables: 1 };
 /** Each case, with the notices that show, in order, and the one that shows its full text. */
 const CASES: Record<string, { slice: Partial<Slice>; full: string; shown: readonly string[] }> = {
@@ -100,6 +110,26 @@ const CASES: Record<string, { slice: Partial<Slice>; full: string; shown: readon
     slice: { ...PASTED, ...REPLACED, ...FILTERED, connectionNotice: 'stale' },
     full: 'pasteBelowTable',
     shown: ['connection', 'pasteBelowTable', 'formulaReplaced', 'filter', 'conditionalHidden'],
+  },
+  'refused edits': {
+    slice: { ...PASTED, ...REFUSED_PASTE },
+    full: 'refused',
+    shown: ['refused', 'pasteBelowTable', 'conditionalHidden'],
+  },
+  'refused edits, a replaced formula and pasted data below the table': {
+    slice: { ...PASTED, ...REFUSED_PASTE, ...REPLACED, connectionNotice: 'waiting' },
+    full: 'refused',
+    shown: ['refused', 'connection', 'pasteBelowTable', 'formulaReplaced', 'conditionalHidden'],
+  },
+  'refused edits, text that is not a number and pasted data below the table': {
+    slice: { ...PASTED, ...REFUSED_PASTE, textEntry: TEXT, connectionNotice: 'waiting' },
+    full: 'refused',
+    shown: ['refused', 'connection', 'pasteBelowTable', 'textEntry', 'conditionalHidden'],
+  },
+  'refused edits and must reconnect': {
+    slice: { ...PASTED, ...REFUSED_PASTE, pasteBelowTable: null, connectionNotice: 'retry' },
+    full: 'connection',
+    shown: ['refused', 'connection', 'conditionalHidden'],
   },
 };
 

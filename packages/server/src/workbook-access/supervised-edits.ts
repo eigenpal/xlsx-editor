@@ -222,9 +222,10 @@ export function attachWorkbookEdits(
       result = await send();
       if (!result.ok && result.reason === 'not-resident') return { ok: false, failure: 'worker' };
     }
-    return result.ok
-      ? outcome(key, result, commitChecked)
-      : { ok: false, failure: writeFailure(result) };
+    if (result.ok) return outcome(key, result, commitChecked);
+    if (result.reason === 'write-capacity')
+      return { ok: false, failure: 'write-capacity', revision: result.revision };
+    return { ok: false, failure: writeFailure(result) };
   }
 
   async function save(

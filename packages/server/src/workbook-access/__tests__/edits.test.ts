@@ -434,6 +434,44 @@ describe('write', () => {
     }
   });
 
+  test('only a refusal for room at the known revision settles an uncertain write', async () => {
+    const s = editSetup();
+    const handle = await s.opened();
+    s.backend.commits = false;
+    s.backend.writeReply = () => ({ ok: false, failure: 'uncertain' });
+    failed(await s.access.write(handle, s.token, command(1)), 'uncertain');
+    // No revision, a later or an earlier one, a value that is not a count, or another failure
+    // proves nothing about the uncertain write.
+    for (const reply of [
+      { ok: false, failure: 'write-capacity' },
+      { ok: false, failure: 'write-capacity', revision: 8 },
+      { ok: false, failure: 'write-capacity', revision: 6 },
+      { ok: false, failure: 'write-capacity', revision: '7' },
+      { ok: false, failure: 'busy', revision: 7 },
+      { ok: false, failure: 'worker', revision: 7 },
+    ]) {
+      s.backend.writeReply = () => reply;
+      // Without the proof a refusal for room is not definite: the host must keep the bytes.
+      const expected = { busy: 'busy', worker: 'backend-failed' }[reply.failure] ?? 'uncertain';
+      failed(await s.access.write(handle, s.token, command(1)), expected as never, 'execution');
+      failed(await s.access.read(handle, s.token, { row: 1 }), 'uncertain');
+    }
+    // A refusal after a passing commit check is itself uncertain.
+    s.backend.commits = true;
+    s.backend.writeReply = () => ({ ok: false, failure: 'write-capacity', revision: 7 });
+    failed(await s.access.write(handle, s.token, command(1)), 'uncertain');
+    failed(await s.access.read(handle, s.token, { row: 1 }), 'uncertain');
+    s.backend.commits = false;
+    failed(await s.access.write(handle, s.token, command(1)), 'write-capacity');
+    ok(await s.access.read(handle, s.token, { row: 1 }));
+    expect(s.backend.parsedRevisions).toEqual([7]);
+    // A durable revision that the host does not know makes a settled session uncertain.
+    s.backend.writeReply = () => ({ ok: false, failure: 'write-capacity', revision: 8 });
+    failed(await s.access.write(handle, s.token, command(2)), 'uncertain', 'execution');
+    failed(await s.access.read(handle, s.token, { row: 1 }), 'uncertain');
+    s.expectSettled();
+  });
+
   test('a revision that the worker does not vouch for keeps the session state', async () => {
     const s = editSetup();
     const handle = await s.opened();

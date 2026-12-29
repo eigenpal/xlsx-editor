@@ -876,6 +876,7 @@ export class WorkbookClipboard {
     // value ops, one for each rectangle of one format (`pastedFormatOps`).
     const formatted: FormattedCell[] = [];
     const written: WrittenEntry[] = [];
+    const held: string[] = [];
     const changes = edits.route?.changes?.(target);
     for (let r = 0; r < rows.length; r += 1) {
       const line = rows[r]!;
@@ -884,9 +885,12 @@ export class WorkbookClipboard {
         const typed = line[c]!;
         // Text that matches the content writes nothing, as the cell editor does, so the cell keeps
         // its rich text, its error, or its formula result. A cell that a waiting command can
-        // change takes the text (`connected-cells.ts`).
-        const held = cellContent(pkg, index, entry.partName, cell, this.#host.locale());
-        if (typed === held && !changes?.(cell.row, cell.col)) continue;
+        // change takes the text (`connected-cells.ts`): this paste comes after it.
+        const same = typed === cellContent(pkg, index, entry.partName, cell, this.#host.locale());
+        if (same && !changes?.(cell.row, cell.col)) {
+          held.push(formatCellRef(cell));
+          continue;
+        }
         const read = typedInput(pkg, index, entry.partName, cell, typed, this.#host.locale());
         ops.push({ op: 'setCellValue', sheet, ref: formatCellRef(cell), value: read.value });
         if (read.numberFormat) formatted.push({ at: cell, numberFormat: read.numberFormat });
@@ -907,7 +911,10 @@ export class WorkbookClipboard {
       ops.length > 0
         ? edits.run(ops, pastedHistory(sheet, place.range, block), 'paste')
         : ({ ok: true } as const);
-    if (r.ok) this.#selectPasted(place, waits ? null : { block });
+    if (!r.ok) return r;
+    // A refused paste settles nothing: the user did not get the rest of it.
+    if (held.length > 0) edits.route?.keepsValues?.(sheet, held);
+    this.#selectPasted(place, waits ? null : { block });
     return r;
   }
 

@@ -208,6 +208,151 @@ describe('the real client and the bridge', () => {
     expect(w.h.access.records.size).toBe(1);
   });
 
+  test('a write without room is refused once, and a smaller edit then applies', async () => {
+    const w = await online();
+    w.h.access.writeScript = [{ ok: false, failure: 'write-capacity' }];
+    w.client.submit(edit(4));
+    await w.flush();
+    w.scheduler.advance(RECEIPT_WAIT_MS * 64);
+    await w.flush();
+    expect(w.h.access.writes.length).toBe(1);
+    expect(w.client.status()).toMatchObject({ phase: 'online', revision: 1, view: 'current' });
+    expect(w.client.unconfirmed()).toMatchObject([{ reason: 'write-capacity' }]);
+    expect(textAt(w, 1, 1)?.text).toBe('2');
+    w.client.submit(edit(6, 'C2'));
+    await w.flush();
+    expect(w.settled.map((s) => s.outcome)).toEqual(['kept', 'confirmed']);
+    expect([w.h.access.revision, w.h.access.records.size]).toEqual([2, 1]);
+  });
+
+  test('a hello never applies an uncertain write that the writer then refused for its size', async () => {
+    const w = await online();
+    w.h.access.writeScript = ['uncertain', { ok: false, failure: 'write-capacity' }];
+    w.client.submit(edit(4));
+    await w.flush();
+    expect(w.client.unconfirmed()).toEqual([]);
+    expect(w.client.status().pending).toBe(1);
+    w.scheduler.advance(RECEIPT_WAIT_MS);
+    await w.flush();
+    // The refusal follows two sends, so the client says hello before it is online again.
+    expect(w.client.status()).toMatchObject({ phase: 'online', pending: 0, revision: 1 });
+    expect(w.client.unconfirmed()).toMatchObject([{ reason: 'write-capacity' }]);
+    w.down();
+    w.up();
+    await w.flush();
+    expect(w.h.access.writes.length).toBe(2);
+    expect(w.h.access.records.size).toBe(0);
+  });
+
+  /** A calculated result at the open revision, from the first writer. */
+  async function calculated(): Promise<World> {
+    const w: World = await online({
+      calculate: async ({ revision }) => {
+        const at = w.h.access.served.get(revision) ?? { generation: 1, writerToken: 7 };
+        w.h.access.served.set(revision, at);
+        return { ok: true, revision, ...at };
+      },
+    });
+    w.client.calculate();
+    await w.flush();
+    expect(w.client.status()).toMatchObject({ calculation: 'current', view: 'current' });
+    return w;
+  }
+  const capacity = { ok: false, failure: 'write-capacity' } as const;
+
+  test('a write without room retires the results of its writer, and only those', async () => {
+    const w = await calculated();
+    // The refusal ended the writer that held the result.
+    w.h.access.served.delete(1);
+    w.h.access.writeScript = [capacity, capacity];
+    w.client.submit(edit(4));
+    await w.flush();
+    expect(w.client.status()).toMatchObject({ calculation: 'stale', view: 'current', revision: 1 });
+    expect(w.client.unconfirmed()).toMatchObject([{ reason: 'write-capacity' }]);
+    // A second refusal has nothing to retire: no new run and no new view.
+    const { runs, views } = w.h.bridge.counters();
+    w.client.submit(edit(6));
+    await w.flush();
+    expect(w.h.bridge.counters()).toMatchObject({ runs, views, faults: 0, viewRefusals: 0 });
+    expect(w.client.status().calculation).toBe('stale');
+    // A late report of the ended writer does not return. A result of the next writer does.
+    w.h.bridge.observe({ revision: 1, generation: 1, writerToken: 7 });
+    await w.flush();
+    expect(w.client.status().calculation).toBe('stale');
+    w.h.access.served.set(1, { generation: 1, writerToken: 8 });
+    w.h.bridge.observe({ revision: 1, generation: 1, writerToken: 8 });
+    await w.flush();
+    expect(w.client.status()).toMatchObject({ calculation: 'current', view: 'current' });
+    w.h.bridge.observe({ revision: 1, generation: 1, writerToken: 7 });
+    await w.flush();
+    expect(w.client.status()).toMatchObject({ calculation: 'current', view: 'current' });
+    clean(w);
+  });
+
+  test('a result that the next writer published during the refused write stays current', async () => {
+    const w = await calculated();
+    w.h.access.writeScript = [capacity];
+    w.client.submit(edit(4));
+    // The report arrives while the write is on its way, so it waits behind the refusal.
+    for (let i = 0; i < 64 && w.h.access.writes.length === 0; i++) await null;
+    expect(w.h.access.writes).toHaveLength(1);
+    w.h.access.served.set(1, { generation: 1, writerToken: 8 });
+    w.h.bridge.observe({ revision: 1, generation: 1, writerToken: 8 });
+    await w.flush();
+    expect(w.client.unconfirmed()).toMatchObject([{ reason: 'write-capacity' }]);
+    expect(w.client.status()).toMatchObject({ calculation: 'current', view: 'current' });
+    expect(w.h.bridge.counters()).toMatchObject({ faults: 0, viewRefusals: 0 });
+  });
+
+  test('a refusal that a hello finds after a lost reply also retires the results', async () => {
+    const w = await calculated();
+    w.h.access.writeScript = ['uncertain', capacity, capacity];
+    w.h.access.served.delete(1);
+    w.client.submit(edit(4));
+    await w.flush();
+    expect(w.client.status().pending).toBe(1);
+    w.down();
+    w.up();
+    const from = w.delivered.length;
+    await w.flush();
+    const opened = w.delivered.slice(from).map((t) => JSON.parse(t));
+    expect(opened.find((m) => m.kind === 'opened')).toMatchObject({ calculation: 'stale' });
+    // The hello settles the write with its exact bytes, then the client asks once more.
+    expect(w.client.status()).toMatchObject({
+      phase: 'online',
+      revision: 1,
+      pending: 0,
+      calculation: 'stale',
+      view: 'current',
+    });
+    expect(w.client.unconfirmed()).toMatchObject([{ reason: 'write-capacity' }]);
+    expect(w.h.access.records.size).toBe(0);
+  });
+
+  test('a duplicate receipt and a refusal that keeps the writer leave the results current', async () => {
+    const w = await online({
+      calculate: async ({ revision }) => {
+        w.h.access.served.set(revision, { generation: 1, writerToken: 7 });
+        return { ok: true, revision, generation: 1, writerToken: 7 };
+      },
+    });
+    w.client.submit(edit(4));
+    await w.flush();
+    w.client.calculate();
+    await w.flush();
+    const { runs } = w.h.bridge.counters();
+    // Another copy of the settled request reaches the writer after the calculation.
+    w.h.bridge.receive(w.commands()[0]);
+    await w.flush();
+    expect(w.h.bridge.counters()).toMatchObject({ duplicates: 1, runs });
+    // A busy facade ran nothing.
+    w.h.access.writeScript = [{ ok: false, failure: 'busy' }];
+    w.client.submit(edit(6));
+    await w.flush();
+    expect(w.h.bridge.counters()).toMatchObject({ refusals: 1, runs });
+    expect(w.client.status()).toMatchObject({ revision: 2, calculation: 'current' });
+  });
+
   test('a closed session keeps the input unsettled; a resync sends it again and it applies once', async () => {
     const w = await online();
     w.h.access.writeScript = [{ ok: false, failure: 'session-closed' }];

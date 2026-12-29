@@ -122,6 +122,10 @@ export async function inspectReads(root: string, options: Options) {
     const replacementChecks = replacement(head, browser);
     evidence.push(...replacementChecks.records);
     errors.push(...replacementChecks.errors);
+    const { runChecks: confirmedCells } = await import('../action-owners/confirmed-cells/index.ts');
+    const confirmedCellChecks = confirmedCells(head, browser);
+    evidence.push(...confirmedCellChecks.records);
+    errors.push(...confirmedCellChecks.errors);
     const { runChecks: tableOps } = await import('../action-owners/table-ops/index.ts');
     const tableOpChecks = await tableOps(head, browser);
     evidence.push(...tableOpChecks.records);

@@ -96,6 +96,7 @@ export {
 } from './editor-model.ts';
 export { MAX_ZOOM, MIN_ZOOM } from './zoom-steps.ts';
 export type { PasteBelowTable } from './paste-below-table.ts';
+export type { EditOutcome, EditOutcomes } from './connected-outcomes.ts';
 export type { PivotNotice } from './pivot-feedback.ts';
 export type { FormulaReplacement } from './formula-replacement.ts';
 /** @internal */

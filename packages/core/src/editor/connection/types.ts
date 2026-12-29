@@ -73,7 +73,12 @@ export type CalculationState =
   | 'cancelled'
   | 'failed';
 
-/** A refusal code of a command: the writer's fixed catalog, and the session's own codes. */
+/**
+ * A refusal code of a command: the writer's fixed catalog, and the session's own codes.
+ * `write-capacity`: the writer has no room to record this command, and it applied nothing. An edit
+ * with fewer cells can fit. When a change of one cell, an undo or a redo gets this code, the
+ * session is full: save a copy and start a new session.
+ */
 export type ConnectionRefusalCode =
   | 'malformed'
   | 'too-large'
@@ -89,6 +94,7 @@ export type ConnectionRefusalCode =
   | 'busy'
   | 'closed'
   | 'store-refused'
+  | 'write-capacity'
   | 'forbidden';
 
 /**

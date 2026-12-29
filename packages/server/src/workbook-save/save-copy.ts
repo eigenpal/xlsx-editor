@@ -141,7 +141,7 @@ export function saveWorkbookCopy(
     return { ok: false, stage: 'size', code: 'bad-limit' };
   // A closed ledger offers no action: closure comes before the decision.
   if (ledger.status().state === 'closed') return { ok: false, stage: 'pin', code: 'closed' };
-  const facts = ledger.saveFacts();
+  const facts = ledger.saveFacts(request.calculated);
   const decision = decideSave(facts, request);
   if (decision.action !== 'save') return { ok: false, stage: 'decision', decision };
 
@@ -188,7 +188,7 @@ export function saveWorkbookCopy(
     if (verified !== 'ok') return { ok: false, stage: 'pin', code: verified };
     // A run can end while the save runs, for example in the callback of the image: the decision
     // of the facts now must still be this save, or the bytes do not return.
-    const now = decideSave(ledger.saveFacts(), request);
+    const now = decideSave(ledger.saveFacts(request.calculated), request);
     if (!sameDecision(now, decision)) return { ok: false, stage: 'decision', decision: now };
     return { ok: true, bytes, revision: pin.revision, ...fields };
   };

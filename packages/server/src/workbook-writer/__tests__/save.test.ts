@@ -51,6 +51,7 @@ function saveContext(
     maxOutputBytes: 1024 * 1024,
     kind: 'plain',
     unattended: false,
+    calculated: false,
     ...cmd,
   };
   const body = options.body ?? encodeSaveCommand(full);
@@ -457,6 +458,7 @@ describe('save limits and faults', () => {
       maxOutputBytes: 1024,
       kind: 'plain',
       unattended: false,
+      calculated: false,
     }) as Uint8Array;
     const short = good.subarray(0, SAVE_COMMAND_BYTES - 1);
     const long = new Uint8Array(SAVE_COMMAND_BYTES + 1);

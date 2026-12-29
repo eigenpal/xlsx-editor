@@ -4,7 +4,12 @@ import { flushEditor } from './flush-editor';
 import { noResultSignsOf, staleMarksOf } from './stale-marks';
 import { englishText } from '../english';
 import { mountConnected } from './connected-mount';
-import { connectEditor, type ClientMessage, type XlsxEditorInstance } from '../index';
+import {
+  connectEditor,
+  type ClientMessage,
+  type EditorConnectionOptions,
+  type XlsxEditorInstance,
+} from '../index';
 import type { CalculationState, ConnectionNotice } from '../connection/types';
 import { statusSlice, statusView } from '../chrome-status';
 import { GEN, ManualScheduler, opened, page, receipt } from '../connection/__tests__/harness';
@@ -17,12 +22,13 @@ afterEach(() => {
   for (const editor of editors.splice(0)) editor.destroy();
 });
 
-async function session(bytes = book) {
+async function session(bytes = book, save?: EditorConnectionOptions['save']) {
   const { viewer, scroller, win } = await mountConnected(editors, bytes);
   const sent: ClientMessage[] = [];
   const result = connectEditor(viewer, {
     transport: { send: (message) => sent.push(message) },
     scheduler: new ManualScheduler(),
+    ...(save ? { save } : {}),
   });
   if (!result.ok) throw Error(result.code);
   const { connection: conn } = result;
@@ -51,7 +57,7 @@ async function session(bytes = book) {
     expect(first.text).toBe('local:status.connection.' + code + '.text');
     expect(first.brief).toBe('local:status.connection.' + code + '.short');
   };
-  return { viewer, conn, run, notice, viewId, scroller, win };
+  return { viewer, conn, sent, run, notice, viewId, scroller, win };
 }
 
 test('the translated notice follows the edit, receipt, calculation and matching result page', async () => {
@@ -111,6 +117,79 @@ test('a later run can be cancelled or fail and a partial page cannot prove the w
   conn.receive({ kind: 'denied', code: 'revoked' });
   notice('unauthorized', 'error');
 });
+
+test('a save that needs a calculation stops showing the results as current', async () => {
+  const h = await session(book, async () => 'calculation-required');
+  const { conn, run, notice, viewId } = h;
+  const count = (kind: ClientMessage['kind']) => h.sent.filter((m) => m.kind === kind).length;
+  run('current');
+  conn.receive(page(viewId(), 1, 1, 0, true, [{ row: 0, col: 1, state: 'current', text: '10' }]));
+  notice('current', 'success');
+  const views = count('view');
+  const required = { ok: true, outcome: 'calculation-required', revision: 1 } as const;
+  expect(await conn.save()).toEqual(required);
+  notice('stale');
+  // One new view reads what the writer holds now. Nothing calculates on its own.
+  expect(count('view')).toBe(views + 1);
+  expect(count('calculate')).toBe(0);
+  expect(await conn.save()).toEqual(required);
+  expect(count('view')).toBe(views + 1);
+});
+
+test('a slow save refusal does not withdraw a result that arrived after the request', async () => {
+  let answer!: (outcome: 'calculation-required') => void;
+  const h = await session(book, () => new Promise((resolve) => (answer = resolve)));
+  const { conn, run, notice, viewId } = h;
+  const values = [{ row: 0, col: 1, state: 'current' as const, text: '10' }];
+  run('current', 1);
+  conn.receive(page(viewId(), 1, 1, 0, true, values));
+  const saving = conn.save();
+  run('current', 2);
+  conn.receive(page(viewId(), 1, 2, 0, true, values));
+  notice('current', 'success');
+  const before = viewId();
+  answer('calculation-required');
+  expect(await saving).toMatchObject({ ok: true, outcome: 'calculation-required' });
+  expect(conn.state().connection.calculation).toBe('current');
+  // A new view asks the writer what it holds now, before the sheet shows as current again.
+  expect(viewId()).toBe(before + 1);
+  notice('receiving', 'info');
+  conn.receive(page(viewId(), 1, 2, 0, true, values));
+  notice('current', 'success');
+});
+
+for (const input of ['a draft', 'a refused input'])
+  test(`a save that needs a calculation withdraws the results behind ${input}`, async () => {
+    let answer!: (outcome: 'calculation-required') => void;
+    const h = await session(book, () => new Promise((resolve) => (answer = resolve)));
+    const { viewer, conn, run, notice, viewId } = h;
+    run('current');
+    conn.receive(page(viewId(), 1, 1, 0, true, [{ row: 0, col: 1, state: 'current', text: '10' }]));
+    notice('current', 'success');
+    const saving = conn.save();
+    viewer.select({ row: 5, col: 2 });
+    if (input === 'a draft') viewer.beginEdit('7');
+    else viewer.enterValue('7', { row: 5, col: 2 });
+    answer('calculation-required');
+    expect(await saving).toEqual({ ok: false, code: 'not-current', revision: 1 });
+    // The input stays, and its end does not bring the lost results back at the same revision.
+    if (input === 'a draft') {
+      expect(viewer.snapshot().editText).toBe('7');
+      viewer.cancelEdit();
+    } else {
+      expect(conn.state().pending).toHaveLength(1);
+      conn.receive({
+        kind: 'refused',
+        generation: GEN,
+        requestId: 1,
+        code: 'too-large',
+        revision: 1,
+      });
+    }
+    expect(conn.state().connection).toMatchObject({ revision: 1, calculation: 'stale' });
+    notice('stale');
+    expect(h.sent.filter((m) => m.kind === 'calculate')).toHaveLength(0);
+  });
 
 test('an edit awaiting a reply cannot mask authorization loss or a request to resync', async () => {
   const { conn, viewer, notice } = await session();

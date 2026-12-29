@@ -9,8 +9,8 @@ Production use requires a commercial agreement: licensing@eigenpal.com
  * I/O, no clock, no state, nothing that reads or writes a workbook.
  *
  * - **Save command** (`SAVE_COMMAND_BYTES`, the job channel body of command `save`): the pinned
- *   revision, the 16-byte open generation, the writer lease token, the output bound and the save
- *   kind.
+ *   revision, the 16-byte open generation, the writer lease token, the output bound, the save kind
+ *   and whether the host confirmed a result of the revision.
  * - **Save header** (`SAVE_HEADER_BYTES`, fixed): the first bytes of every `ok` reply of command
  *   `save`. A saved header is followed by exactly `bytes` bytes of the file; a refused header by
  *   nothing. It carries counts, fixed codes, the SHA-256 of the file and at most
@@ -138,14 +138,15 @@ function zeroFrom(bytes: Uint8Array, from: number, to: number): boolean {
 /** The command fields, each read once and checked, or null. */
 function checkedCommand(v: SaveCommand) {
   if (typeof v !== 'object' || v === null) return null;
-  const { revision, generation, writerToken, maxOutputBytes, kind, unattended } = v;
+  const { revision, generation, writerToken, maxOutputBytes, kind, unattended, calculated } = v;
   const id = hexBytes(generation, GENERATION_BYTES);
   const k = codeOf(KINDS, kind);
   if (!isInt(revision, 1, U32_MAX) || id === null || k === 0 || typeof unattended !== 'boolean')
     return null;
+  if (typeof calculated !== 'boolean') return null;
   if (!isInt(writerToken, 1, Number.MAX_SAFE_INTEGER)) return null;
   if (!isInt(maxOutputBytes, 1, SAVE_MAX_FILE_BYTES)) return null;
-  return { revision, id, writerToken, maxOutputBytes, k, unattended };
+  return { revision, id, writerToken, maxOutputBytes, k, unattended, calculated };
 }
 
 /** The body of command `save`, or null for a value outside its rules. */
@@ -158,6 +159,7 @@ export function encodeSaveCommand(v: SaveCommand): Uint8Array | null {
   out[4] = VERSION;
   out[5] = c.k;
   out[6] = c.unattended ? 1 : 0;
+  out[7] = c.calculated ? 1 : 0;
   view.setUint32(8, c.revision);
   writeU53(view, 16, c.writerToken);
   writeU53(view, 24, c.maxOutputBytes);
@@ -170,8 +172,8 @@ export function decodeSaveCommand(b: Uint8Array): SaveCommand | null {
   if (!(b instanceof Uint8Array) || b.byteLength !== SAVE_COMMAND_BYTES) return null;
   const bytes = Uint8Array.from(b);
   const view = new DataView(bytes.buffer);
-  if (view.getUint32(0) !== MAGIC_COMMAND || bytes[4] !== VERSION || bytes[7] !== 0) return null;
-  if (bytes[6]! > 1 || view.getUint32(12) !== 0) return null;
+  if (view.getUint32(0) !== MAGIC_COMMAND || bytes[4] !== VERSION) return null;
+  if (bytes[6]! > 1 || bytes[7]! > 1 || view.getUint32(12) !== 0) return null;
   const value: SaveCommand = {
     revision: view.getUint32(8),
     generation: hexText(bytes, 32, GENERATION_BYTES),
@@ -179,6 +181,7 @@ export function decodeSaveCommand(b: Uint8Array): SaveCommand | null {
     maxOutputBytes: readU53(view, 24),
     kind: KINDS[bytes[5]! - 1]!,
     unattended: bytes[6] === 1,
+    calculated: bytes[7] === 1,
   };
   return checkedCommand(value) === null ? null : Object.freeze(value);
 }

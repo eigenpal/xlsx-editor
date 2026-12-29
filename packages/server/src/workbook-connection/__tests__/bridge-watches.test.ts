@@ -196,6 +196,22 @@ describe('deliveries', () => {
     expect(w.access.reads.at(-1)).toMatchObject({ generation: 0 });
     expect(w.access.reads.at(-1)).not.toHaveProperty('writerToken');
   });
+
+  test('a late loss report keeps the watch: a new run delivers the same result again', async () => {
+    const w = world({ calculate: publish });
+    await watched(w, ['totals', TOTALS]);
+    w.access.served.set(1, { generation: 1, writerToken: 77 });
+    await w.editor(calculate(1));
+    const from = w.client.log.length;
+    // The writer still holds the result: the report belongs to an earlier one.
+    w.bridge.observe({ revision: 1, generation: 0 });
+    await w.flush();
+    expect(w.kinds(from)).toEqual(['watch-stale']);
+    await w.editor(calculate(1));
+    expect(w.kinds(from)).toEqual(['watch-stale', 'watch-page']);
+    expect(w.access.reads.at(-1)).toMatchObject({ generation: 1, writerToken: 77 });
+    expect(w.sent.at(-1)).toMatchObject({ kind: 'calculation', state: 'current' });
+  });
 });
 
 describe('what a watch read reveals', () => {

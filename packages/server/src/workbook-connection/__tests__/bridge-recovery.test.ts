@@ -181,6 +181,77 @@ describe('result order', () => {
     await h.send(hello());
     expect(h.of('opened')[0]?.calculation).toBe('stale');
   });
+
+  /** A current result, then a loss report that names no result: the host can send it late. */
+  async function reported() {
+    const r = runs();
+    const h = setup({ calculate: r.port });
+    await h.send(calculate(1));
+    r.ends[0]!(ok(5, 10));
+    await h.bridge.settled();
+    h.bridge.observe({ revision: 1, generation: 0 });
+    await h.bridge.settled();
+    await h.send(hello());
+    expect(h.of('opened').at(-1)?.calculation).toBe('stale');
+    return { h, r };
+  }
+
+  test('after a late loss report, one new run restores the result that the writer holds', async () => {
+    const { h, r } = await reported();
+    // An observation or a read does not restore it: each can be older than the report.
+    h.bridge.observe({ revision: 1, generation: 5, writerToken: 10 });
+    h.access.served.set(1, { generation: 5, writerToken: 10 });
+    await h.send(view(1, 1));
+    expect(h.of('view-refused')).toHaveLength(1);
+    h.clear();
+    await h.send(calculate(1));
+    r.ends[1]!(ok(5, 10));
+    await h.bridge.settled();
+    expect(states(h).map(([, state]) => state)).toEqual(['queued', 'current']);
+    await h.send(view(2, 1));
+    expect(h.access.reads.at(-1)).toMatchObject({ generation: 5, writerToken: 10 });
+    expect(h.of('page')).toHaveLength(1);
+  });
+
+  test('a run that a second loss report overtakes does not restore the result', async () => {
+    const { h, r } = await reported();
+    await h.send(calculate(1));
+    h.bridge.observe({ revision: 1, generation: 0 });
+    await h.bridge.settled();
+    r.ends[1]!(ok(5, 10));
+    await h.bridge.settled();
+    expect(states(h).at(-1)?.[1]).toBe('stale');
+    // The next run started after the last report.
+    await h.send(calculate(1));
+    r.ends[2]!(ok(5, 10));
+    await h.bridge.settled();
+    expect(states(h).at(-1)?.[1]).toBe('current');
+  });
+
+  test('a new run does not restore a result older than the lost one', async () => {
+    const { h, r } = await reported();
+    for (const [run, older] of [ok(4, 10), ok(9, 9)].entries()) {
+      await h.send(calculate(1));
+      r.ends[run + 1]!(older);
+      await h.bridge.settled();
+      expect(states(h).at(-1)?.[1]).toBe('stale');
+    }
+  });
+
+  test('a run of an earlier revision restores nothing', async () => {
+    const { h, r } = await reported();
+    await h.send(calculate(1));
+    await h.send(edit(1, 1));
+    h.clear();
+    r.ends[1]!(ok(5, 10));
+    await h.bridge.settled();
+    // A late report of the earlier revision does not touch the later one either.
+    h.bridge.observe({ revision: 1, generation: 0 });
+    await h.bridge.settled();
+    expect(h.sent).toEqual([]);
+    await h.send(view(1, 2));
+    expect(h.access.reads.at(-1)).toMatchObject({ revision: 2, generation: 0 });
+  });
 });
 
 describe('an ended channel', () => {

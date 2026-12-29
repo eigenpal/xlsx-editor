@@ -209,11 +209,13 @@ export type WatchHostMessage =
  * A published result that the host saw: a generation for a revision, with its writer token.
  * Generation 0 says that the result of the revision is gone, such as after a replacement worker:
  * stored values again. Results are ordered as the calculation facade orders them: by writer
- * token, then generation. An older result is late, and a result that is gone never returns.
+ * token, then generation. An older result is late. A result that is gone returns only as `restored`.
  */
 export interface WatchResult {
   /** Retire at most this publication when a delayed loss reaches the other reader. */
   readonly lost?: { readonly generation: number; readonly writerToken: number };
+  /** A run that started after the last loss report names the lost publication again. */
+  readonly restored?: boolean;
   /** The run visible to the editor. A failed calculation can leave a gap between runs. */
   readonly runId?: number;
   readonly revision: number;

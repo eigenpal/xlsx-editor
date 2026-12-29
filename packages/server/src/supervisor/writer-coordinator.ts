@@ -39,6 +39,8 @@ export interface WriterPort extends PreparePort, SaveServices, CalculationPort {
   busy(session: number): boolean;
   closing(session: number): boolean;
   resident(session: number): Resident | undefined;
+  /** Records a published result of `revision`, also for the next workers of the session. */
+  sawResult(session: number, revision: number): void;
   retire(resident: Resident): void;
   /** A planned stop of a sound worker that holds a prepared edit that will not be committed. */
   discard(resident: Resident): void;

@@ -92,7 +92,12 @@ class FakeResponse extends EventEmitter {
 type Save = ConnectedHostSession['edits']['save'];
 
 function start(
-  options: { limits?: Partial<LoopbackLimits>; save?: Save; grant?: () => string | null } = {}
+  options: {
+    limits?: Partial<LoopbackLimits>;
+    save?: Save;
+    calculate?: ConnectedHostSession['edits']['calculate'];
+    grant?: () => string | null;
+  } = {}
 ) {
   const timers = new ManualScheduler();
   const access = new FakeAccess();
@@ -100,7 +105,7 @@ function start(
   const edits = {
     read: access.read.bind(access),
     write: access.write.bind(access),
-    calculate: async () => ({ ok: false, failure: 'unsupported' }),
+    calculate: options.calculate ?? (async () => ({ ok: false, failure: 'unsupported' })),
     save: options.save ?? (async () => ({ ok: false, failure: 'busy', stage: 'admission' })),
   } as unknown as ConnectedHostSession['edits'];
   const host: ConnectedHost = createConnectedHost({
@@ -417,6 +422,41 @@ describe('the loopback host in memory', () => {
     const r = await h.request('POST', '/save', { revision: 2, kind: 'plain' }, { pressure: true });
     await h.host.close();
     expect([d.seen.signal?.aborted, r.destroyed, d.seen.released]).toEqual([true, true, 1]);
+  });
+
+  test('a save that needs a calculation tells the client that its result is gone', async () => {
+    const h = start({
+      calculate: (async () => ({
+        ok: true,
+        value: {
+          revision: 1,
+          generation: HANDLE.generation,
+          resultSequence: 1,
+          writerToken: 7,
+          diagnostic: null,
+        },
+      })) as unknown as ConnectedHostSession['edits']['calculate'],
+      save: (async () => ({
+        ok: false,
+        failure: 'calculation-required',
+        stage: 'execution',
+      })) as unknown as Save,
+    });
+    await h.attach();
+    const ch = await h.channel();
+    const { generation } = HANDLE;
+    const send = (seq: number, message: object) =>
+      h.request('POST', `/send?channel=${ch}&seq=${seq}`, message);
+    await send(1, hello());
+    await send(2, { kind: 'calculate', generation, revision: 1, scope: { kind: 'workbook' } });
+    const before = await h.request('GET', `/receive?channel=${ch}&after=0`);
+    const old = before.json().messages as { seq: number; message: Record<string, unknown> }[];
+    expect(old.at(-1)?.message).toMatchObject({ kind: 'calculation', state: 'current' });
+    expect((await h.request('POST', '/save', { revision: 1, kind: 'plain' })).status).toBe(409);
+    const after = await h.request('GET', `/receive?channel=${ch}&after=${old.at(-1)!.seq}`);
+    const next = after.json().messages as { message: Record<string, unknown> }[];
+    expect(next.map((m) => m.message)).toMatchObject([{ kind: 'invalidated', revision: 1 }]);
+    await h.host.close();
   });
 
   test('a save refusal passes its code and offers; no grant gives 403', async () => {

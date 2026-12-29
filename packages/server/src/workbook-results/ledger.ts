@@ -146,7 +146,8 @@ export interface ResultLedger {
   /** The state of a formula cell for the committed revision. */
   cell(sheet: SheetId, row: number, col: number): CellResultState;
   status(): LedgerStatus;
-  saveFacts(): SaveFacts;
+  /** `calculated`: the host confirmed a result of the committed revision, in any worker. */
+  saveFacts(calculated?: boolean): SaveFacts;
   /** The pin of a save copy of the committed revision, or null when closed or with no snapshot. */
   savePin(): SavePin | null;
   /**
@@ -675,15 +676,19 @@ function makeLedger(
         last,
       });
     },
-    saveFacts() {
+    saveFacts(calculated = false) {
       const current = !closed && isCurrent(published) ? published : null;
       const unchanged = committed.revision === baseline;
+      const missing = current === null && (calculated || !unchanged) && hasFormulas();
+      const pending = missing && !unchanged;
+      const lost = missing && calculated;
       return Object.freeze({
         open: !closed,
         revision: committed.revision,
         unchanged,
         current,
-        pending: !unchanged && current === null && hasFormulas(),
+        pending,
+        lost,
         activity: activity(),
         lastEnd: lastEnd(),
         settings: committed.snapshot ? (calcSettings(committed.snapshot) ?? null) : null,

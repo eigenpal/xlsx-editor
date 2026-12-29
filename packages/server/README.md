@@ -115,8 +115,10 @@ The internal service uses a dedicated supervisor with `sessionFormat: 'editable'
 Call `save(handle, token, input)` on the editable session. Grant `workbook.read` and `output.deliver` on the same document. Set `revision` to the last confirmed revision. Set a positive `maxOutputBytes` within the supervisor limit. Keep the abort signal active until delivery ends.
 
 - A `plain` save can return an unchanged file. If an edit needs calculation, check the offers on the refusal.
+- Results live in the worker. An idle eviction or a restart drops them and keeps the edits. If a calculation of the revision was delivered, the save then returns `calculation-required`, also with no edit. Calculate the workbook again, then save. A calculation of one sheet lets the save complete with `incomplete: true`, without the earlier results of the other sheets.
+- Report `calculation-required` to the session's connection bridge with `bridge.observe({ revision, generation: 0 })`. Watches and a reconnected editor then see the loss. Report it before you reply to the client and before any other `await`. The report names no result, so a late one also withdraws a newer result. One new calculation restores that result.
 - Use `stale-save` only when a person accepts the old results. Set `unattended` to `true` for background work. This excludes the stale option.
-- Grant `workbook.calculate` for `calculate-and-save`. A required calculation can return `calculation-unavailable`. The current worker uses supplied results in tests. It cannot run the evaluator for a save.
+- Grant `workbook.calculate` for `calculate-and-save`. A required calculation can return `calculation-unavailable`. The current worker uses supplied results in tests. It cannot run the evaluator for a save. The same refusal follows a loss of results or a partial calculation, so do not report it to the bridge as a loss. Calculate the workbook, then request a `plain` save.
 
 Check the copy status for incomplete results. Read `chunks` once. Accept the file only after the iteration completes. Discard partial bytes on any error. Call `release()` if you do not read the file. Saving leaves the session and its history in place.
 

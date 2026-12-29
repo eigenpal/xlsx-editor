@@ -196,6 +196,25 @@ The server SHALL treat an implicit calculation on save as automatic work. A plai
 - **THEN** the server retains the edits and leaves the published file unchanged
 - **AND** an explicit stale save preserves available caches and records incomplete calculation
 
+#### Scenario: Confirmed results lost before a save
+
+- **WHEN** the host confirmed results for a revision and the worker that held them stops before the save
+- **THEN** a plain save starts no run and returns a calculation-required status, also for an unedited revision
+- **AND** the client stops showing the earlier results as current
+- **AND** a new explicit calculation of the same revision allows the save
+
+#### Scenario: Loss report after a newer calculation
+
+- **WHEN** a report of lost results arrives after a newer calculation of the same revision
+- **THEN** the client shows no result as current until a new calculation completes
+- **AND** a calculation that started before the report does not restore the withdrawn result
+- **AND** one calculation that starts after the report shows the results as current
+
+#### Scenario: Unedited workbook without a calculation
+
+- **WHEN** a worker stops and the session has no edit and no calculated result
+- **THEN** a plain save returns the unchanged file without a calculation
+
 #### Scenario: Unsupported function on save
 
 - **WHEN** calculation completes with an unsupported formula

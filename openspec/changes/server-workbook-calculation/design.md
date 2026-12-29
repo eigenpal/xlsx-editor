@@ -105,6 +105,12 @@ After qualification, request a bounded run before save when true and work remain
 
 A timeout, cancellation or worker loss aborts the required save. Retain edits and offer an explicit stale save after recovery. With `calcOnSave="0"`, save without starting a run.
 
+Results live in one worker and are not durable. An idle eviction or a worker loss drops them. Keep only the last revision with a delivered result, outside the worker. When a save finds no result for that revision, treat the results as lost. Return a calculation-required status with the same offers, also for an unedited revision and with `calcOnSave="0"`. Never return an unchanged copy in this case. Never calculate during restoration. The client then stops showing the earlier results as current.
+
+A loss report identifies only the revision. It can arrive after a newer run for the same revision. The bridge then withdraws the result. An observation or a read of the same result does not restore it, because each can be older than the report. Only a run that started after the last report restores it. A run that was in flight at the report does not. A slow save reply in the client does not withdraw a result that arrived after the request. The client reads that result again.
+
+A calculation of one sheet after a loss publishes a partial result. A save then records incomplete calculation. Only a workbook calculation gives the results of every sheet again.
+
 Create a disposable store over the pinned immutable package. Share unchanged parts. Use `WorkbookDocumentStore.transact` there with a new internal typed operation for cache values and calculation flags.
 
 Validate identity, type, output ownership and touched parts. Keep this operation outside the client operation union. Distinguish derived cache writes from input and formula changes.

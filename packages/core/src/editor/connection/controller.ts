@@ -120,6 +120,7 @@ export class ConnectionController {
   #calculation: CalculationState = 'stored';
   #calculationReason: CalculationReason | null = null;
   #latestRun = 0;
+  #results = 0;
   #nextView = 1;
   #wanted: { sheet: string; range: ConnectionRange } | null = null;
   #published: PublishedView | null = null;
@@ -330,6 +331,23 @@ export class ConnectionController {
     return sent ? { ok: true } : { ok: false, code: 'offline' };
   }
 
+  /** How many results the host has published here. It orders a late reply against them. */
+  get results(): number {
+    return this.#results;
+  }
+
+  /**
+   * The writer held no result of the confirmed revision when `seen` results were published here,
+   * so that result is not current. A later one can be: it stays. In both cases a new view gives
+   * what the writer holds now.
+   */
+  withdrawResults(seen: number): void {
+    if (this.#phase !== 'online' || this.#calculation !== 'current') return;
+    if (seen === this.#results) this.#setCalculation('stale');
+    this.#requestView();
+    this.#notify();
+  }
+
   // ---- Reads ----------------------------------------------------------------------------------
 
   status(): ConnectionStatus {
@@ -419,7 +437,10 @@ export class ConnectionController {
         this.#setCalculation(m.state, m.reason ?? null);
         this.#trace.note('calculation', { revision: m.revision, run: m.runId });
         // A new result: the shown view is stale until its pages arrive.
-        if (m.state === 'current') this.#requestView();
+        if (m.state === 'current') {
+          this.#results += 1;
+          this.#requestView();
+        }
         return;
       case 'page':
         return this.#arrive(m);

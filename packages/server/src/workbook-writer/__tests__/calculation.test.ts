@@ -115,6 +115,7 @@ async function save(s: Supervisor) {
     maxOutputBytes: 1024 * 1024,
     kind: 'after-calculation',
     unattended: false,
+    calculated: false,
   });
   const raw = await s.worker!.save(context(s.revision, bytes!, 2 * 1024 * 1024));
   if (!raw.ok) throw Error(raw.reason);

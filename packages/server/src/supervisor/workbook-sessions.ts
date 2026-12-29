@@ -264,6 +264,12 @@ export class WorkbookSessions {
   readonly #writers: WriterStorage | undefined;
   /** Verified upload digests only. Never key a retry on a randomly generated journal header. */
   readonly #inputs = new Map<number, string>();
+  /**
+   * The last revision of each session with a published result that left its worker. One number per
+   * known session, never a value. It outlives an idle eviction and a worker loss: the results do
+   * not, and a save of that revision must not pass for an unchanged round trip.
+   */
+  readonly #results = new Map<number, number>();
   readonly maxInputBytes: number;
   readonly viewReplyBytes: number;
 
@@ -726,7 +732,16 @@ export class WorkbookSessions {
   /** A closed session and an unsuccessful first open keep no journal lease. */
   release(session: number): void {
     this.#inputs.delete(session);
+    this.#results.delete(session);
     this.#writers?.forget(session);
+  }
+
+  sawResult(session: number, revision: number): void {
+    this.#results.set(session, revision);
+  }
+
+  hasResult(session: number, revision: number): boolean {
+    return this.#results.get(session) === revision;
   }
 
   /** Checks a view command and builds its body. */
@@ -786,6 +801,8 @@ export class WorkbookSessions {
     entry.page = page;
     this.#d.telemetry.add('views');
     if (page.ok) this.#d.telemetry.add('viewCells', page.cells.length);
+    // A page of a result whose calculation reply was lost still shows it to the host.
+    if (page.ok && page.generation > 0) this.sawResult(entry.session, page.revision);
     return result;
   }
 }

@@ -8,7 +8,7 @@
 import { createHash } from 'node:crypto';
 import { BENCH_WORKLOADS } from './workload-table';
 
-export const PROFILE_ID = 'calc-graph/design-d6/1';
+export const PROFILE_ID = 'calc-graph/design-d6/2';
 
 export const BENCH_PROFILE = Object.freeze({
   /** The `MAX_*` constants of design D6, as `engine-limits.ts` sets them. */
@@ -51,6 +51,8 @@ export const BENCH_PROFILE = Object.freeze({
   judgeUsageMicros: 100_000,
   /** The CPU that a slowdown window aims at: the repeats of one timed operation that reach it. */
   windowUsageMicros: 400_000,
+  /** Use the CPU of the first repeats once to extend a short normal window. */
+  windowSizing: 'extend-once',
   /** The most timed operations of one slowdown window. */
   maxRepeats: 80,
   /** The least wall-time ratio of the slowdown pass to the normal pass, per workload. */

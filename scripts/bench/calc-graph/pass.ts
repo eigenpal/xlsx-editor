@@ -8,7 +8,8 @@
 // 2. calibration: a fresh `cpu.stat`, the timed `measure`, `cpu.stat` again;
 // 3. `verify`: the work check of the timed result itself, with its four bound counts;
 // 4. slowdown window: `cpu.stat`, `repeats` timed `measure` operations, `cpu.stat`, then
-//    `confirm` that the last result has the bound summary.
+//    `confirm` that the last result has the bound summary. Extend the normal window once
+//    if its initial repeats used less CPU than the target. Keep every timed operation.
 // Every operation must end with exactly its start and complete meter records, in time order, and
 // only `verify` adds its four work records between them. A dropped, failed or extra record
 // stops the pass. The worker group must stay the same group throughout. The pass stops at the
@@ -28,6 +29,7 @@ import {
   windowRepeats,
 } from './evidence';
 import { type BenchOp, benchRevision } from './payload';
+import { BENCH_PROFILE } from './profile';
 import type { Workload, WorkloadSize } from './workload-types';
 
 /** One worker meter record of an operation: kind, gate time and value. */
@@ -135,9 +137,8 @@ export function recordsBound(op: BenchOp, records: readonly MeterRecord[]): bool
 }
 
 /**
- * Run one pass. `repeats` gives the window repeats of each workload from the normal pass, so the
- * slowdown pass repeats the same work; without an entry, the pass derives it from its own
- * calibration operation.
+ * The normal pass sets the final count from the CPU readings. The slowdown pass requires
+ * that count for each workload and repeats the same work.
  */
 export async function runPass(
   id: CaseId,
@@ -215,8 +216,14 @@ export async function runPass(
       stop(w.id, verified.problem);
       break;
     }
-    const n = repeats.get(w.id) ?? windowRepeats(after.usageMicros - before.usageMicros);
-    const window = await runWindow(deps, run, rev('measure'), rev('confirm'), n);
+    const n =
+      id === 'normal' ? windowRepeats(after.usageMicros - before.usageMicros) : repeats.get(w.id);
+    if (n === undefined || !Number.isSafeInteger(n) || n < 1 || n > BENCH_PROFILE.maxRepeats) {
+      samples.push(sample);
+      stop(w.id, 'window-repeats');
+      break;
+    }
+    const window = await runWindow(deps, run, rev('measure'), rev('confirm'), n, id === 'normal');
     samples.push({ ...sample, window: window.sample });
     if (window.stopped) {
       stop(w.id, window.stopped);
@@ -251,17 +258,28 @@ async function runWindow(
   run: Run,
   measure: number,
   confirm: number,
-  repeats: number
+  estimate: number,
+  normal: boolean
 ): Promise<{ sample: WindowSample | null; stopped: string | null }> {
   const before = await deps.cpu();
   if (before === null) return { sample: null, stopped: 'window-cpu' };
   let wall = 0;
-  for (let i = 0; i < repeats; i++) {
-    const r = await run('measure', measure);
-    if (!r.bound) return { sample: null, stopped: `window-${r.problem}` };
-    wall += r.wallMicros;
-  }
-  const after = await deps.cpu();
+  let repeats = 0;
+  let target = estimate;
+  let atEstimate: CpuStat | undefined;
+  let after: CpuStat | null;
+  do {
+    while (repeats < target) {
+      const r = await run('measure', measure);
+      if (!r.bound) return { sample: null, stopped: `window-${r.problem}` };
+      wall += r.wallMicros;
+      repeats++;
+    }
+    after = await deps.cpu();
+    if (!normal || !after || atEstimate) break;
+    target = windowRepeats(after.usageMicros - before.usageMicros, repeats);
+    if (target > repeats) atEstimate = after;
+  } while (target > repeats);
   // No confirm operation without the closing reading of the window.
   if (after === null)
     return {
@@ -271,6 +289,7 @@ async function runWindow(
   const confirmed = await run('confirm', confirm);
   const sample: WindowSample = {
     repeats,
+    ...(atEstimate ? { atEstimate } : {}),
     wallMicros: wall,
     before,
     after,

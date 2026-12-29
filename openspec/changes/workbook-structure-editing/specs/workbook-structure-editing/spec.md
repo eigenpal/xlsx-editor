@@ -790,11 +790,11 @@ A sheet SHALL open with a cell that shows as its active cell when `x:selection/@
 #### Scenario: The cost of the search
 
 - **WHEN** a sheet opens with a hidden active cell
-- **THEN** the search passes each stored hidden row at most once for each direction and range, and never each row that a range names
+- **THEN** the search reads each stored hidden row at most once, and never each row that a range names
 
 ### Requirement: Entry in a hidden active cell
 
-A typed entry in an active cell in a hidden row or column SHALL be refused with `hidden-entry` before an edit opens. A selection or a write from code SHALL keep the cell that it names.
+A typed entry in an active cell in a hidden row or column, or under a merged range that does not start at that cell, SHALL be refused with `hidden-entry` before an edit opens. A selection or a write from code SHALL keep the cell that it names. A range that the user types in the name box SHALL make its first cell that shows active, and SHALL keep the typed corner as the anchor.
 
 #### Scenario: A sheet that shows no cell
 
@@ -810,6 +810,136 @@ A typed entry in an active cell in a hidden row or column SHALL be refused with 
 
 - **WHEN** row 1 is hidden, and the user presses a column heading or Mod+A, and types
 - **THEN** the entry goes to the first cell of the selection that shows
+
+#### Scenario: Whole rows over a merged title with a hidden first column
+
+- **WHEN** columns A and B are hidden, `B1:D1` is a merged range, and the user selects `1:1`, `1:2`, or the whole sheet, and types
+- **THEN** `B1` is active and takes the entry (`x:mergeCells`, ECMA-376 Part 1, 18.3.1.55), and the selection stays
+
+#### Scenario: Whole columns over a merged title with a hidden first row
+
+- **WHEN** rows 1 and 2 are hidden, `A2:A4` is a merged range, and the user selects `A:A` and types
+- **THEN** `A2` is active and takes the entry, and the selection stays
+
+#### Scenario: Whole rows that cut a merged range
+
+- **WHEN** column A is hidden, `B1:D2` is a merged range, and the user selects `2:2` and types
+- **THEN** `E2` is active and takes the entry, because `B1` is outside row 2
+
+#### Scenario: The shown row of a merged title
+
+- **WHEN** row 1 is hidden, `A1:D2` is a merged range, and the user presses the heading of row 2 and types
+- **THEN** `E2` takes the entry, and no value goes into `A2` under the title
+
+#### Scenario: Whole rows that show only a merged title from another row
+
+- **WHEN** row 1 and every column after D are hidden, `A1:D2` is a merged range, and the user selects row 2 and types in the grid, uses an input method, or types in the formula bar
+- **THEN** the editor refuses the entry with `hidden-entry`, and the values, the undo history, and the revision do not change (`x:mergeCells`, ECMA-376 Part 1, 18.3.1.55)
+- **AND** a press on the title selects `A1`, which takes an entry
+
+#### Scenario: A typed range whose first cell is hidden
+
+- **WHEN** rows 6 to 8 are hidden, and the user types `A6:C10` in the name box, then `1` and Enter
+- **THEN** `A9` holds 1, `A10` is active, and the selection stays `A6:C10`
+
+### Requirement: Enter and Tab after a refused entry
+
+After an entry that is refused with `hidden-entry`, Enter, Shift+Enter, Tab, and Shift+Tab SHALL keep the active cell, the selection, and the refusal, in the grid and in the formula bar, and SHALL announce the refusal again. They SHALL move again after a key that only moves, a press, a reference, or a dismissal of the refusal. Escape SHALL keep the refusal, and the next Tab SHALL then leave the grid.
+
+#### Scenario: Two values after a press on a heading
+
+- **WHEN** row 1 and every column after D are hidden, `A1:D2` is a merged range (`x:mergeCells`, ECMA-376 Part 1, 18.3.1.55), `A3` holds 31, and the user presses the heading of row 2 and types `7`, Enter, `8`, Enter
+- **THEN** the editor refuses both entries, row 2 stays selected with the refusal, and `A3` holds 31
+
+#### Scenario: The user goes on
+
+- **WHEN** an entry in row 2 was refused, and the user presses the down arrow, and then types `9` and Enter
+- **THEN** `A3` holds 9
+
+#### Scenario: Enter after Escape
+
+- **WHEN** an entry in the hidden cell `A3` and then Enter were refused, and the user presses Escape and then Enter in the grid
+- **THEN** `A3` stays active, and the live region says the refusal again, because Escape put other words there
+
+#### Scenario: Enter in a hidden row with no refused entry
+
+- **WHEN** rows 2 to 5 are hidden, and the user types `A3` in the name box and then presses Enter two times
+- **THEN** the first Enter selects `A3`, and the second Enter makes `A6` active
+
+### Requirement: Whole rows and columns in a list of references
+
+A list of references in the name box SHALL select each whole row or column that it names (`A1-row` and `A1-column`, ECMA-376 Part 1, 18.17.2.3.1), as one such reference alone does, and SHALL NOT add the rows or columns that a merged range reaches.
+
+#### Scenario: A row under a merged title
+
+- **WHEN** row 1 and every column after D are hidden, `A1:D2` is a merged range, and the user types `4:4 2:2` in the name box and then types a value
+- **THEN** rows 4 and 2 are selected, and the entry is refused with `hidden-entry`
+
+### Requirement: Keys past hidden rows and columns
+
+A key that moves the active cell SHALL NOT leave it on a hidden cell while a cell shows in its direction, however many rows or columns are hidden (`x:row/@hidden` and `x:col/@hidden`, ECMA-376 Part 1, 18.3.1.73 and 18.3.1.13). When no row or column shows in its direction, the active cell SHALL stay. Shift with a move key SHALL keep a hidden corner of the range that it extends.
+
+#### Scenario: Arrows across a long hidden run
+
+- **WHEN** rows 2 to 5000 are hidden, and the user presses the down arrow in `A1`, and then the up arrow
+- **THEN** `A5001` is active, and then `A1`
+
+#### Scenario: Shift with an arrow after a reference to a whole row
+
+- **WHEN** the user types `2:2` in the name box and presses Shift and the down arrow
+- **THEN** rows 2 and 3 are selected, and the columns do not scroll
+
+#### Scenario: The cost of a move
+
+- **WHEN** a key passes a run of hidden rows
+- **THEN** the search reads each stored row of the run at most once, and after an edit reads again only the rows near the edit
+
+### Requirement: Moves from a merged range with hidden lines
+
+A merged range that shows SHALL count as one cell, also when its top-left cell is in a hidden row or column (`x:mergeCells`, ECMA-376 Part 1, 18.3.1.55). A move from it SHALL go to the nearest row and column that show.
+
+#### Scenario: Enter from a merged title
+
+- **WHEN** columns A and B are hidden, `B1:D1` is a merged range, and the user edits it and presses Enter
+- **THEN** `C2` is active, and a typed entry goes there
+
+### Requirement: Enter after Tab in a record with a merged range
+
+In the grid and formula bar, Tab and Shift+Tab SHALL follow the same record row across a merged range. The top-left cell holds the entry (`x:mergeCells`, `CT_MergeCells`, ECMA-376 Part 1, 18.3.1.55). After a Tab move, Enter SHALL select the starting column in the next visible row below the record. If none exists, Enter SHALL keep the active cell and the record row.
+
+#### Scenario: A record that ends on a tall merged range
+
+- **WHEN** `C2:C3` is a merged range, and the user types `1`, Tab, `2`, Tab, `3`, Enter, `4`, Enter from `A2`
+- **THEN** `A2` holds 1, `B2` holds 2, `C2` holds 3, and `A3` holds 4
+
+#### Scenario: A record in the lower row of a merged range
+
+- **WHEN** `C2:C3` is a merged range, and the user types `1`, Tab, `2`, Tab, `3`, Enter, `4`, Enter from `A3`
+- **THEN** `A3` holds 1, `B3` holds 2, `C2` holds 3, and `A4` holds 4
+
+#### Scenario: A record that goes on past a merged range
+
+- **WHEN** `C2:C3` is a merged range, and the user types `1`, Tab, `2`, Tab, `3`, Tab, `4`, Enter from `A3`
+- **THEN** `D3` holds 4, `D2` stays empty, and `A4` is active
+
+#### Scenario: A record in the last row
+
+- **WHEN** the user types `1`, Tab, `2`, Tab, `3`, Enter from `A1048576`
+- **THEN** `C1048576` stays active, and `A1048576` holds 1
+
+### Requirement: Enter and Tab inside a selection with hidden cells
+
+Enter and Tab inside a selection SHALL go through each cell of it that shows, and keep the selection. When the selection shows no other cell, they SHALL move as from one cell.
+
+#### Scenario: Two entries across a long hidden run
+
+- **WHEN** rows 2 to 5000 are hidden, and the user selects `B:B` and types `1`, Enter, `2`, Enter
+- **THEN** `B1` holds 1, `B5001` holds 2, and the selection stays
+
+#### Scenario: A selection that shows one cell
+
+- **WHEN** rows 2 to 5 are hidden, and the user selects `A1:A5` and types `1`, Enter, `2`, Enter
+- **THEN** `A1` holds 1, and `A6` holds 2
 
 ### Requirement: Sheet tab moves
 

@@ -12,7 +12,9 @@
 // and B1 (ECMA-376 Part 1, 18.3.1.4, `CT_Cell`, in 18.3.1.73, `CT_Row`). `second` differs only in
 // A1, `pair` has two worksheets (Part 1, 18.2.19, `CT_Sheet`), and `broken` is no package at all,
 // for a failed open. `frozen` freezes row 1 and column A (Part 1, 18.3.1.66, `CT_Pane`), and holds
-// content in A1:B1 and A2:C2, for the grid keys. `redefined` also defines number format id 10, whose built-in code is
+// content in A1:B1 and A2:C2, for the grid keys. `gated` hides row 2 (Part 1, 18.3.1.73, `@hidden`)
+// and column B (Part 1, 18.3.1.13, `CT_Col`), and protects the sheet (Part 1, 18.3.1.85,
+// `CT_SheetProtection`), so every cell is locked, for Enter, Tab and the selection. `redefined` also defines number format id 10, whose built-in code is
 // `0.00%` (Part 1, 18.8.30, `numFmt`, `CT_NumFmt`, in 18.8.31, `numFmts`), with another code. A
 // pick of Percent then writes the code, not the id: the run sees the read of the workbook's
 // number formats in the cell format that it writes.
@@ -50,6 +52,21 @@ export const BOOKS = {
           rows: CELLS + row(2, [c('A2', 3), c('B2', 4), c('C2', 5)]),
           viewChildren:
             '<pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/>',
+        },
+      ],
+    }),
+  gated: () =>
+    buildXlsx({
+      sheets: [
+        {
+          name: 'S',
+          cols: '<cols><col min="2" max="2" width="10" hidden="1" customWidth="1"/></cols>',
+          rows:
+            row(1, [c('A1', 1), c('B1', 2), c('C1', 3), c('D1', 4)]) +
+            row(2, [c('A2', 5), c('C2', 6)], 'hidden="1"') +
+            row(3, [c('A3', 7), c('C3', 8), c('D3', 9)]) +
+            row(4, [c('A4', 10), c('C4', 11), c('D4', 12)]),
+          beforeMerges: '<sheetProtection sheet="1"/>',
         },
       ],
     }),

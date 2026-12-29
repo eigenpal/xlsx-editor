@@ -63,7 +63,7 @@ import { DecimalSum } from './decimal-sum.ts';
 import { isMultiRange } from './selection.ts';
 import { isSingleSelection } from './decimal-selection.ts';
 import { unionCover } from './selection-ranges.ts';
-import { hiddenLines, type HiddenLines } from './sheet-facts.ts';
+import { hiddenLines, type SheetHiddenLines } from './sheet-facts.ts';
 // Defined as `true` in the package build, so each work probe below is dead code there
 // (`work-probe.ts`).
 declare const __XLSX_SHIPPING__: true | undefined;
@@ -140,7 +140,7 @@ class Budget {
 function shownCells(
   sheet: SheetIndex,
   bands: ReturnType<typeof unionCover>['bands'],
-  hidden: HiddenLines,
+  hidden: SheetHiddenLines['own'],
   budget: Budget
 ): CellEntry[] | null {
   const tree = indexTree(sheet)?.tree;
@@ -208,7 +208,7 @@ function shownCells(
 function withMerges(
   sheet: SheetIndex,
   cover: ReturnType<typeof unionCover>,
-  hidden: HiddenLines,
+  hidden: SheetHiddenLines['own'],
   cells: CellEntry[],
   budget: Budget
 ): CellEntry[] | null {

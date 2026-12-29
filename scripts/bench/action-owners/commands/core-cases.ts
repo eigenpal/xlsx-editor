@@ -7,7 +7,8 @@
 // listener of the cell editor, which now counts each change for the delayed command stamp
 // (`CellEditor.constructor`), the store change of the editor (`Editor.onStoreChange`), and the
 // destroy of the instance, whose listeners hear the last edit before the workbook goes. One case
-// presses End, which reads the cells with content (`Editor.facts`).
+// presses End, which reads the cells with content (`Editor.facts`). `selection-cases.ts` holds the cases
+// of a dismissed refusal and of the selection members.
 //
 // The listener of a case is a plain `subscribe` listener of the editor: the contract holds for
 // every listener, so these cases need no other part of the editor. Each case runs a real editor
@@ -32,6 +33,7 @@ import {
   type CoreCase,
   type Mounted,
 } from './core-rig.ts';
+import { DISMISS_CASES, SELECT_CASES } from './selection-cases.ts';
 
 const A1 = { row: 0, col: 0 };
 const shows = (s: EditorSnapshot, text: string) =>
@@ -821,4 +823,6 @@ export const CORE_CASES: readonly CoreCase[] = [
   ...EDITOR_CASES,
   ...DESTROY_CASES,
   ...KEY_CASES,
+  ...DISMISS_CASES,
+  ...SELECT_CASES,
 ];

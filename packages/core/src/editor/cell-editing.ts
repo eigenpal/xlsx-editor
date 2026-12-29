@@ -1,10 +1,7 @@
-// Editing, formatting and history commands. Each transaction gives one revision and undo step.
-// Redo and save commit an open edit first. A refusal stops the command with the same reason.
+// Each edit gives one revision and undo step. Redo and save commit the open edit first.
+// A refusal stops the command. The grid announces it. A new selection or sheet clears it.
 // Undo cancels changed text. Closing the surface commits the edit or keeps the refusal visible.
-// The grid announces each refusal. The snapshot lets controls display it without a second
-// announcement. A new selection or a different sheet clears the refusal.
-// View mode refuses commands before reading the workbook. Clear and format act on all selected
-// ranges in one undo step (selection-ranges.ts). Others refuse them with `multiple-ranges`.
+// View mode refuses commands before reading the workbook. Only clear and format act on all ranges.
 
 import type { GridPoint } from '../contracts/index.ts';
 import {
@@ -23,7 +20,6 @@ import {
   type StructuralOpName,
   type WorkbookOp,
 } from '../store/index.ts';
-import type { NumberLocale } from '../cascade/index.ts';
 import { protectionChecks } from '../store/store/sheet-protection.ts';
 import {
   mergeOps,
@@ -66,7 +62,7 @@ import { refuseVisiting } from './formula-binding.ts';
 import { unfinishedName } from './formula-unfinished.ts';
 
 export type { CellFont, EditingHost, EditRoute, EditTarget, RunHistory } from './editing-host.ts';
-import type { EditingHost, EditRoute, EditTarget, RunHistory } from './editing-host.ts';
+import type { EditingHost, EditRoute, EditTarget, OpenEdit, RunHistory } from './editing-host.ts';
 
 export { inGrid, REANNOUNCE, type RefusedBy } from './editing-checks.ts';
 import { stepPaste } from './paste-below-table.ts';
@@ -74,14 +70,7 @@ import { inGrid, namedRefusal, ONCE, type RefusedBy } from './editing-checks.ts'
 
 export { editingOf, registerEditing, relabelEditor } from './editing-registry.ts';
 import { commitHeld, focusCellAfterRefusal, focusGridAfter } from './editing-registry.ts';
-
-/** An open edit: the part name of its sheet, its cell, and the number locale that it opened with. */
-type OpenEdit = {
-  readonly part: string;
-  readonly cell: GridPoint;
-  readonly locale: NumberLocale;
-  readonly revision: number;
-};
+import { heldEntry } from './held-entry.ts';
 
 export class CellEditing {
   #editor: CellEditor | null = null;
@@ -94,6 +83,8 @@ export class CellEditing {
   /** The cell's content when the editor opened. */
   #openedWith = '';
   #refusal: EditRefusal | null = null;
+  /** The refused entry that keeps Enter and Tab in the cell (`held-entry.ts`), or null. */
+  #held: EditRefusal | null = null;
   /** What `#refusal` stopped (`RefusedBy`), or undefined for another edit. */
   #refusedBy: RefusedBy | undefined = undefined;
   #dropped = false;
@@ -163,6 +154,10 @@ export class CellEditing {
 
   get refusal(): EditRefusal | null {
     return this.#refusal;
+  }
+
+  get held(): EditRefusal | null {
+    return this.#held;
   }
 
   /** What `refusal` stopped (`RefusedBy`): `commit` for the commit of the open edit. */
@@ -313,8 +308,7 @@ export class CellEditing {
   /** Close the editor without a commit, and forget the refusal: a new workbook opened. */
   reset(): void {
     this.#close();
-    this.#refusal = null;
-    this.#dropped = false;
+    this.clearRefusal();
   }
 
   /**
@@ -330,15 +324,19 @@ export class CellEditing {
     this.#refusal = this.#dropped ? this.#dropRefusal : null;
   }
 
-  /** A save wrote `bytes`: forget an older refusal, which no longer applies. */
+  /** A save wrote `bytes`: forget an older refusal, but not a refused entry, which no save enters. */
   saved<T>(bytes: T): T {
-    // A save is the next command, so the drop is no longer shown. `#dropped` is true only while
-    // `#refusal` is set, so a save with no refusal has nothing to clear or publish.
-    this.#dropped = false;
-    if (!this.#refusal) return bytes;
-    this.#refusal = null;
-    this.#host.publish();
+    if (this.#refusal !== this.#held) this.dismiss();
+    this.#refusedBy = undefined; // The next key announces the refused entry again.
     return bytes;
+  }
+
+  /** Forget the refusal that shows. Under the refusal of a save, a refused entry shows again. */
+  dismiss(): void {
+    const held = this.#refusal === this.#held ? null : this.#held;
+    this.clearRefusal();
+    this.#refusal = this.#held = held;
+    this.#host.publish();
   }
 
   /**
@@ -381,7 +379,7 @@ export class CellEditing {
   /** Forget the refusal: the selection or the sheet changed. The caller publishes. */
   clearRefusal(): void {
     this.#editor?.clearReason();
-    this.#refusal = null;
+    this.#refusal = this.#held = null;
     this.#dropped = false;
   }
 
@@ -391,8 +389,7 @@ export class CellEditing {
    */
   succeeded(): void {
     if (!this.#refusal) return;
-    this.#refusal = null;
-    this.#dropped = false;
+    this.clearRefusal();
     this.#host.publish();
   }
 
@@ -636,8 +633,8 @@ export class CellEditing {
   }
 
   /** Refuse a command before it reaches the store, through the refusal channel. */
-  refuse(refusal: EditRefusal, by?: RefusedBy): EditResult {
-    return this.#refuse(refusal, by);
+  refuse(refusal: EditRefusal, by?: RefusedBy, holds?: boolean): EditResult {
+    return this.#refuse(refusal, by, holds);
   }
 
   /**
@@ -734,13 +731,20 @@ export class CellEditing {
     // A sheet without a part can never commit: refuse before the editor opens.
     if (!this.#editor || !target?.entry.partName) return refuse({ code: 'not-editable' });
     if (this.#editing) return { ok: true };
+    // A check of the formula cue must not change the refusal or hold a key.
+    const refuseEntry = (reason: EditRefusal): EditResult => {
+      if (action === 'check') return { ok: false, refusal: reason };
+      // Only typed text holds Enter and Tab. F2 also holds them on a hidden cell.
+      const typed = text !== undefined || reason.code === 'hidden-entry';
+      return this.#refuse(reason, 'open', typed || this.#held !== null);
+    };
     const denied = accessRefusal(target);
-    if (denied) return refuse(denied, 'open');
+    if (denied) return refuseEntry(denied);
     const cell = target.selection.active;
     const part = xmlPartOf(target.pkg, target.entry.partName);
     const stored = part && sheetIndex(part).cells.get(cellKey(cell.row, cell.col))?.el;
     const kept = part && contentRefusal(target, part, stored);
-    if (kept) return refuse(kept, 'open');
+    if (kept) return refuseEntry(kept);
     if (action === 'check') return { ok: true };
     const locale = this.#host.locale();
     this.#editing = { part: target.entry.partName, cell, locale, revision: target.revision };
@@ -753,7 +757,7 @@ export class CellEditing {
     this.#editor.open(text ?? current, mode, focus);
     // An earlier refusal is not a refusal of this edit, so it clears, as a new selection clears
     // it. A dropped edit stays announced until the next command.
-    if (!this.#dropped) this.#refusal = null;
+    if (!this.#dropped) this.clearRefusal();
     this.#host.publish();
     this.#host.render();
     return { ok: true };
@@ -792,9 +796,9 @@ export class CellEditing {
   /**
    * Commit the open edit, then move the active cell one step in the direction `edit`, inside a
    * multi-cell selection, as Enter and Tab do in the cell editor. With no open edit, only move
-   * it. The grid takes the keyboard when the commit applies; a refused commit keeps the edit
-   * open with its text. A value that is not an `EditMove` throws a `TypeError` before anything
-   * changes.
+   * it, unless an entry was refused there (`heldEntry`). The grid takes the keyboard when the
+   * commit applies; a refused commit keeps the edit open with its text. A value that is not an
+   * `EditMove` throws a `TypeError` before anything changes.
    */
   commitMoving(edit: EditMove): EditResult {
     const move = editMoveStep(edit);
@@ -804,6 +808,8 @@ export class CellEditing {
     }
     const target = this.#host.target();
     if (!target) return this.#refuse({ code: 'not-editable' });
+    const held = heldEntry(this);
+    if (held) return held;
     // The move says the next cell first, so the focus that enters the grid says nothing more.
     this.#host.moveFrom(target.selection.active, move, true);
     focusGridAfter(this, () => this.#host.surface()?.grid);
@@ -816,8 +822,7 @@ export class CellEditing {
     this.#close();
     // The refusal clears, and so does its announcement, so the live region holds no stale text.
     if (this.#refusal) this.#host.silence();
-    this.#refusal = null;
-    this.#dropped = false;
+    this.clearRefusal();
     focusGridAfter(this, () => this.#host.surface()?.grid);
     this.#host.publish();
     this.#host.schedule();
@@ -950,45 +955,38 @@ export class CellEditing {
   /** One transaction as an edit result: a refusal is kept, shown, and announced. */
   #settle(command: EditRefusal['command'], r: TransactResult): EditResult {
     if (!r.ok) return this.#refuse(namedRefusal(refusalOf(r.rejection), command), command);
-    if (this.#refusal) {
-      this.#refusal = null;
-      this.#dropped = false;
-      this.#host.publish();
-    }
+    this.succeeded();
     return { ok: true };
   }
 
-  #refuse(given: EditRefusal, by?: RefusedBy): EditResult {
+  /** `holds`: the refused entry keeps Enter and Tab in the cell (`heldEntry`). */
+  #refuse(given: EditRefusal, by?: RefusedBy, holds = given.code === 'hidden-entry'): EditResult {
     // An object with no name in the file is named by a generic label.
     const refused =
       given.code === 'resize-anchor' && given.subject === undefined
         ? { ...given, subject: this.#host.t('editing.anchoredObject') }
         : given;
-    // While a workbook loads, every command is refused with `loading`, whatever stopped it; a
-    // save keeps `command`. The edit that the load dropped keeps `edit-dropped`.
-    // A refused command after the load settled is the next command: the drop is no longer
-    // shown. While a load runs, the drop stays shown with the `loading` refusal.
+    // Keep a dropped edit until the first command after loading. Preserve the command on save.
     if (!this.#host.loading() && refused.code !== 'edit-dropped') this.#dropped = false;
-    // A new object for each refused command, also for a shared constant refusal, so the
-    // `rejection` event (one for each refusal object) reports each one.
+    // Each refusal needs a new object for its own `rejection` event.
     const refusal: EditRefusal =
       this.#host.loading() && refused.code !== 'edit-dropped'
         ? { code: 'loading', ...(refused.command ? { command: refused.command } : {}) }
         : { ...(by === 'commit' ? withFormulaCorrection(refused, this) : refused) };
-    // A refusal that each key repeats alike (`ONCE`) is announced once, not again for each
-    // key, until a selection or another refusal replaces it. Another message is another
-    // refusal: a `locked` refusal by another rule, or with another subject, is announced. So
-    // is a refusal of another command, or of a key after a command (`by`).
+    // Suppress only an identical repeat from the same command while its message is still live.
+    // A different cell, another command or a changed live region needs a new announcement.
     const text = refusalText(refusal, this.#host.t, this.#host.locale());
     const repeat =
       ONCE.has(refusal.code) &&
       this.#refusal !== null &&
       this.#refusedBy === by &&
       this.#refusal.code === refusal.code &&
-      refusalText(this.#refusal, this.#host.t, this.#host.locale()) === text;
+      refusalText(this.#refusal, this.#host.t, this.#host.locale()) === text &&
+      this.#host.holds(text);
     // Repeated presses during a load change nothing that shows, so they take no time from it.
     if (repeat && refusal.code === 'loading') return { ok: false, refusal };
     this.#refusal = refusal;
+    if (refusal.command !== 'save') this.#held = holds ? refusal : null;
     this.#refusedBy = by;
     this.#editor?.describeRefusal(text);
     if (!repeat) this.#host.say(text);

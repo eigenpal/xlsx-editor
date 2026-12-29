@@ -28,7 +28,8 @@ export function accessRefusal(target: EditTarget): EditRefusal | null {
     ref: formatCellRef(target.selection.active),
     value: { type: 'empty' },
   });
-  return locked && refusalOf(locked);
+  // The active cell can be outside the window. Name it in the refusal.
+  return locked && { ...refusalOf(locked), subject: formatCellRef(target.selection.active) };
 }
 
 /** The refusal of the content of the active cell, or null. `stored` is its `x:c` in `part`. */

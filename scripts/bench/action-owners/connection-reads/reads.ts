@@ -91,6 +91,7 @@ function begin(target: EditTarget, stage: HTMLElement) {
     t: (key) => key,
     surface: () => null,
     say: () => {},
+    holds: () => true,
     silence: () => {},
     merges: () => [],
     cellFont: unexpected,

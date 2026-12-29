@@ -106,6 +106,8 @@ export type Step =
       readonly text?: string;
     }
   | { readonly k: 'sheet'; readonly index: number }
+  /** Select the ranges that `ref` names, as the name box does. */
+  | { readonly k: 'refer'; readonly ref: string }
   | { readonly k: 'refusal' }
   | { readonly k: 'outside' }
   | { readonly k: 'composing' }
@@ -345,6 +347,10 @@ export function installRoutes(mount: RouteMount): void {
           if (!editor) return 'no-editor';
           out = String(editor.setActiveSheet(step.index));
           editor.focus();
+          break;
+        case 'refer':
+          if (!editor) return 'no-editor';
+          out = String(editor.selectReference(step.ref).ok);
           break;
         case 'reload':
           if (!editor) return 'no-editor';

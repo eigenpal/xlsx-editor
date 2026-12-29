@@ -10,9 +10,9 @@
 import type { GridPoint, GridRange, GridSelection } from '../contracts/index.ts';
 import { MAX_COLS, MAX_ROWS, type HistorySelection, type RangeBox } from '../store/index.ts';
 import type { CellRange } from '../layout/index.ts';
-import type { HiddenLines } from './sheet-facts.ts';
+import { nearestShown, shownFrom, type HiddenLines, type LineAxis } from './sheet-facts.ts';
 import type { ShownPlace } from './shown-cells.ts';
-import { isWholeSheet, selectionBand, selectionRanges } from '../automation/structure-commands.ts';
+import { selectionRanges } from '../automation/structure-commands.ts';
 
 /**
  * The most ranges that one selection holds: a press past it adds no range, an open reads no
@@ -23,7 +23,9 @@ import { isWholeSheet, selectionBand, selectionRanges } from '../automation/stru
  */
 export const MAX_SELECTION_RANGES = 64;
 
-const samePoint = (a: GridPoint, b: GridPoint): boolean => a.row === b.row && a.col === b.col;
+/** Whether two points are the same cell. */
+export const samePoint = (a: GridPoint, b: GridPoint): boolean =>
+  a.row === b.row && a.col === b.col;
 
 /** Whether two points are the same cell. */
 export const sameCell = (a: GridPoint, b: GridPoint): boolean => a.row === b.row && a.col === b.col;
@@ -255,7 +257,12 @@ export function selectBand(
   return { sheetIndex, active: clampPoint(active), anchor: clampPoint(active), range };
 }
 
-/** The next cell from `p` in a direction, stepping over a merged range and hidden lines. */
+/**
+ * The next cell from `p` in one direction, past a merged range and past each hidden line, however
+ * many there are. `p` itself when no line shows before the edge of the sheet. The lines before the
+ * first line that can show (a frozen band) are the edge of the sheet, and a step forward from one
+ * of them goes to that first line at once.
+ */
 export function step(
   p: GridPoint,
   dRow: number,
@@ -264,29 +271,39 @@ export function step(
   hidden: HiddenLines
 ): GridPoint {
   const m = mergeAt(merges, p);
-  let row = p.row;
-  let col = p.col;
-  if (dRow > 0 && m) row = m.lastRow;
-  if (dCol > 0 && m) col = m.lastCol;
-  if (dRow < 0 && m) row = m.firstRow;
-  if (dCol < 0 && m) col = m.firstCol;
-  // A hidden row or column is skipped; the search is bounded. The lines before the first line
-  // that can show (a frozen band) are the edge of the sheet, and a step forward from one of them
-  // goes to that first line at once.
-  const minRow = hidden.firstRow ?? 0;
-  const minCol = hidden.firstCol ?? 0;
-  if (dRow > 0) row = Math.max(row, minRow - 1);
-  if (dCol > 0) col = Math.max(col, minCol - 1);
-  for (let i = 0; i < 4096; i += 1) {
-    const next = clampPoint({ row: row + dRow, col: col + dCol });
-    if (next.row === row && next.col === col) return clampPoint(p);
-    if ((dRow < 0 && next.row < minRow) || (dCol < 0 && next.col < minCol)) return clampPoint(p);
-    row = next.row;
-    col = next.col;
-    if ((dRow === 0 || !hidden.row(row)) && (dCol === 0 || !hidden.col(col))) break;
-  }
+  const row = nextLine(hidden, 'row', dRow, dRow > 0 ? m?.lastRow : m?.firstRow, p.row);
+  const col = nextLine(hidden, 'col', dCol, dCol > 0 ? m?.lastCol : m?.firstCol, p.col);
+  if (row === undefined || col === undefined) return clampPoint(p);
   // A step forward from a cell before the band also leaves the lines before it on the other axis.
   return dRow > 0 || dCol > 0 ? shownCell({ row, col }, hidden) : { row, col };
+}
+
+/** The line after `edge` (else `at`) in the direction `d`, or `at` when `d` is 0. */
+function nextLine(
+  hidden: HiddenLines,
+  axis: LineAxis,
+  d: number,
+  edge: number | undefined,
+  at: number
+): number | undefined {
+  if (d === 0) return at;
+  return shownFrom(hidden, axis, (edge ?? at) + d, d > 0 ? 1 : -1);
+}
+
+/**
+ * The cell that a key makes active when it goes from `from` to `to`: `to`, or the nearest shown row
+ * and column when the row or column of `to` is hidden (`nearestShown`). A key along one axis keeps
+ * the line of the other one, which can be hidden: the active cell of a merged range that shows is
+ * its top-left cell, also in a hidden row or column (`x:mergeCells`, `CT_MergeCells`, ECMA-376 Part
+ * 1, 18.3.1.55). So from a title over B:D with column B hidden, Enter goes to column C. A key that
+ * goes nowhere keeps the cell.
+ */
+export function landing(from: GridPoint, to: GridPoint, hidden: HiddenLines): GridPoint {
+  if (samePoint(from, to)) return to;
+  return {
+    row: nearestShown(hidden, 'row', to.row) ?? to.row,
+    col: nearestShown(hidden, 'col', to.col) ?? to.col,
+  };
 }
 
 /** The first lines that can show: the lines before a frozen band do not. */
@@ -295,38 +312,6 @@ type ShownStart = Pick<HiddenLines, 'firstRow' | 'firstCol'>;
 /** `p`, moved down and right to the first row and column that can show. */
 export function shownCell(p: GridPoint, shown: ShownStart): GridPoint {
   return { row: Math.max(p.row, shown.firstRow ?? 0), col: Math.max(p.col, shown.firstCol ?? 0) };
-}
-
-/**
- * A selection whose active cell lies before a frozen band, such as a selection of whole columns
- * or of the whole sheet, takes the first cell of its range that can show as its active cell. The
- * anchor and the focus (`focus`, or the active cell when it is undefined) move with it when they
- * were at the active cell. A selection stays as it is when its range holds no such cell, or when
- * a merged range covers that cell and does not start at it: only the first cell of a merged range
- * takes a value (quick reference, `x:mergeCell`).
- *
- * With `place`, the active cell of whole rows, whole columns, or the whole sheet also leaves a hidden
- * row or column in the same way: a heading press names no cell. Any other selection keeps the cell
- * that the caller named, and a typed entry in a hidden one is refused (`entryRefusal`).
- */
-export function shownSelection(
-  selection: GridSelection,
-  focus: GridPoint | undefined,
-  shown: ShownStart,
-  merges: Merges = [],
-  place?: ShownPlace
-): { selection: GridSelection; focus: GridPoint } {
-  const s = selection;
-  const afterBand = shownCell(s.active, shown);
-  const wide = place && (selectionBand(s) !== null || isWholeSheet(s));
-  const active = (wide && place(afterBand, s.range)) || afterBand;
-  const m = mergeAt(merges, active);
-  const covered = m !== undefined && (m.firstRow !== active.row || m.firstCol !== active.col);
-  if (samePoint(active, s.active) || covered || !inRange(s.range, active))
-    return { selection, focus: focus ?? s.active };
-  focus ??= s.active;
-  const at = (p: GridPoint) => (samePoint(p, s.active) ? active : p);
-  return { selection: { ...s, active, anchor: at(s.anchor) }, focus: at(focus) };
 }
 
 /** Whether a point lies in a range. */

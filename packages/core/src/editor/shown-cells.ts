@@ -58,21 +58,18 @@ import { cellsInBox } from '../store/store/cells-in-box.ts';
 import { clearsValue } from '../store/store/clear-range.ts';
 import { sheetLocks, type SheetLocks } from '../store/store/sheet-protection.ts';
 import { rangeMasterBlocker } from '../store/workbook/cell-formula.ts';
-import {
-  isValued,
-  lowerBoundInt,
-  recordAfter,
-  recordBefore,
-  type CellEntry,
-} from '../store/workbook/row-trie.ts';
-import {
-  cellRowsBetween,
-  indexTree,
-  rowRecordOf,
-  rowsBetween,
-} from '../store/workbook/sheet-index.ts';
+import { isValued, lowerBoundInt, type CellEntry } from '../store/workbook/row-trie.ts';
+import { cellRowsBetween, rowsBetween } from '../store/workbook/sheet-index.ts';
 import { refusalOf, type EditRefusal } from './cell-input.ts';
-import { hiddenLines, shownColumns, type LineRun, type SheetHiddenLines } from './sheet-facts.ts';
+import {
+  hiddenLines,
+  nearestShown,
+  runFrom,
+  shownColumns,
+  shownFrom,
+  type LineAxis,
+  type LineRun,
+} from './sheet-facts.ts';
 
 /** The most pieces that become one range op each: every such op rebuilds the rows of the sheet. */
 export const MAX_RANGE_PIECES = 32;
@@ -80,7 +77,7 @@ export const MAX_RANGE_PIECES = 32;
 /** Shown rows or columns next to each other, 0-based and inclusive. */
 type Run = LineRun;
 
-type Axis = 'row' | 'col';
+type Axis = LineAxis;
 
 const WHOLE_SHEET: GridRange = {
   start: { row: 0, col: 0 },
@@ -104,18 +101,6 @@ function* rowBreaks(sheet: SheetIndex, first: number, last: number): Generator<n
     yield (from = row + 1);
   }
   if (from <= last) yield last + 1;
-}
-
-/** The index of the first run of an ascending list that ends at `v` or after it. */
-function runFrom(runs: readonly Run[], v: number): number {
-  let lo = 0;
-  let hi = runs.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (runs[mid]!.last < v) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
 }
 
 /** Whether a run of an ascending list has a line of `[first, last]`. */
@@ -153,89 +138,21 @@ export function* shownRuns(
   if (open !== undefined) yield { first: open, last };
 }
 
-/** For each sheet index, hidden rows and a later row with only hidden rows between them. */
-const passed = new WeakMap<SheetIndex, Map<number, number>>();
-
-/**
- * Whether a line of `[first, last]` shows. A search of the rows keeps the end of each hidden run
- * that it passed, so many searches over the same rows, one for each merged range of a file, read
- * each row about once.
- */
+/** Whether a line of `[first, last]` shows. A frozen band hides no line here (`own`). */
 export function anyShown(sheet: SheetIndex, axis: Axis, first: number, last: number): boolean {
-  if (axis === 'col') return runsMeet(shownColumns(sheet), first, last);
-  const hidden = hiddenLines(sheet).own.row;
-  const tree = indexTree(sheet);
-  if (!tree) return !shownRuns(sheet, 'row', first, last).next().done;
-  let ends = passed.get(sheet);
-  if (!ends) passed.set(sheet, (ends = new Map()));
-  const seen: number[] = [];
-  let row = first;
-  while (row <= last && hidden(row)) {
-    seen.push(row);
-    // Rows with no `x:row` are alike, so one step passes them all.
-    row =
-      ends.get(row) ??
-      (rowRecordOf(sheet, row) ? row + 1 : (recordAfter(tree.tree, row)?.row ?? MAX_ROWS));
-  }
-  for (const at of seen) ends.set(at, row);
-  return row <= last;
-}
-
-/**
- * The shown line of `[first, last]` that is nearest to `at` in one direction: the first one from `at`
- * on, else the last one before it, or undefined when none shows. Each step of the search passes one
- * stored row, or all the rows that no `x:row` states between two of them, which are alike. So its
- * cost is the hidden rows that the file stores, never the rows that the range names.
- */
-function nearestLine(
-  sheet: SheetIndex,
-  { own }: SheetHiddenLines,
-  axis: Axis,
-  at: number,
-  first: number,
-  last: number,
-  work?: { steps: number }
-): number | undefined {
-  if (axis === 'col') {
-    const runs = shownColumns(sheet);
-    const i = runFrom(runs, Math.max(at, first));
-    const [next, prev] = [runs[i], runs[i - 1]];
-    if (next && next.first <= last) return Math.max(at, first, next.first);
-    // With no shown column from `at` on, the run before ends before `at`.
-    return prev && prev.last >= first ? Math.min(prev.last, last) : undefined;
-  }
-  const hidden = own.row;
-  const tree = indexTree(sheet)?.tree;
-  let row = Math.max(at, first);
-  while (row <= last && hidden(row)) {
-    if (work) work.steps += 1;
-    row = rowRecordOf(sheet, row) ? row + 1 : (recordAfter(tree, row)?.row ?? MAX_ROWS);
-  }
-  if (row <= last) return row;
-  row = Math.min(at - 1, last);
-  while (row >= first && hidden(row)) {
-    if (work) work.steps += 1;
-    row = rowRecordOf(sheet, row) ? row - 1 : (recordBefore(tree, row)?.row ?? -1);
-  }
-  return row >= first ? row : undefined;
+  return shownFrom(hiddenLines(sheet), axis, first, 1, first, last) !== undefined;
 }
 
 /**
  * The cell that takes the place of `at` as the active cell, inside `within` (the whole sheet by
- * default): `at` itself when it shows, else the nearest shown row and column (`nearestLine`). The
+ * default): `at` itself when it shows, else the nearest shown row and column (`nearestShown`). The
  * lines before a frozen band do not show, so none of them is taken. Undefined when no row or no
  * column of `within` shows.
  */
 export type ShownPlace = (at: GridPoint, within?: GridRange) => GridPoint | undefined;
 
-/**
- * The `ShownPlace` of a worksheet part. The part is read only when a place is asked for. `work`
- * counts the steps past hidden rows.
- */
-export function shownPlace(
-  part: XmlPart | undefined,
-  work?: { steps: number }
-): ShownPlace | undefined {
+/** The `ShownPlace` of a worksheet part. The part is read only when a place is asked for. */
+export function shownPlace(part: XmlPart | undefined): ShownPlace | undefined {
   if (!part) return undefined;
   return (at, within = WHOLE_SHEET) => {
     const sheet = sheetIndex(part);
@@ -244,10 +161,10 @@ export function shownPlace(
     const { firstRow = 0, firstCol = 0 } = lines;
     const { start, end } = within;
     const top = Math.max(start.row, firstRow);
-    const row = nearestLine(sheet, lines, 'row', at.row, top, end.row, work);
+    const row = nearestShown(lines, 'row', at.row, 1, top, end.row);
     if (row === undefined) return undefined;
     const left = Math.max(start.col, firstCol);
-    const col = nearestLine(sheet, lines, 'col', at.col, left, end.col);
+    const col = nearestShown(lines, 'col', at.col, 1, left, end.col);
     return col === undefined ? undefined : { row, col };
   };
 }

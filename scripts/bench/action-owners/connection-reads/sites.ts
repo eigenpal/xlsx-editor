@@ -4,6 +4,7 @@ const sheet = 'store.sheetIndex';
 export const SITES = {
   announce: ['editor/cell-announcement', 'cellAnnouncement', sheet],
   begin: ['editor/cell-editing', 'CellEditing.begin', sheet],
+  held: ['editor/held-entry', 'heldEntry', sheet],
   listen: ['editor/connected-editor', 'ConnectedSession.constructor', 'editor.subscribe'],
   text: ['editor/connected-display', 'connectedText', sheet],
   input: ['editor/connected-values', 'confirmedInput', sheet],

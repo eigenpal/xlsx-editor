@@ -408,6 +408,7 @@ describe('a double press, a closed surface, and a sheet without a part', () => {
       t: (k) => k,
       surface: () => null,
       say: () => {},
+      holds: () => true,
       silence: () => {},
       merges: () => [],
       cellFont: () => ({ family: 'sans-serif', sizePt: 11 }),

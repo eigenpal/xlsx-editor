@@ -26,6 +26,7 @@ import {
   setSize,
   type RowSet,
 } from '../store/workbook/column-sets.ts';
+import { nextShownRow, type RowRule } from './hidden-rows.ts';
 import { countWork } from '../store/work-probe.ts';
 // Defined as `true` in the package build, so each work probe below is dead code there
 // (`work-probe.ts`).
@@ -149,10 +150,20 @@ function factsOfCells(sheet: SheetIndex): SheetFacts {
   };
 }
 
+/** An axis of the grid. */
+export type LineAxis = 'row' | 'col';
+
 /** The rows and columns that take no space: `@hidden`, or a size of 0. */
 export interface HiddenLines {
   row(i: number): boolean;
   col(i: number): boolean;
+  /**
+   * The first row or column from `i` on (inside the grid) in the direction `dir` that its own
+   * record does not hide: `i` itself when it shows. Undefined when none shows to the edge of the
+   * grid. A line before a frozen band is not hidden here: `shownFrom` stops at the band. The cost
+   * never depends on the lines that it passes: a hidden run is passed in one step.
+   */
+  next(axis: LineAxis, i: number, dir: 1 | -1): number | undefined;
   /**
    * The first row and column that can show; every line before it is hidden (the lines before a
    * frozen band). A search stops there, so its cost does not depend on the place of the band.
@@ -216,26 +227,47 @@ export function shownColumns({ root }: SheetIndex): readonly LineRun[] {
   return (columns.shown ??= visibleRuns(columns.axis));
 }
 
+/** The index of the first run of an ascending list that ends at `v` or after it. */
+export function runFrom(runs: readonly LineRun[], v: number): number {
+  let lo = 0;
+  let hi = runs.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (runs[mid]!.last < v) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** The first line from `i` on in the direction `dir` that a run of an ascending list holds. */
+function nextInRuns(runs: readonly LineRun[], i: number, dir: 1 | -1): number | undefined {
+  const at = runFrom(runs, i);
+  const run = runs[at];
+  if (run && run.first <= i) return i;
+  return dir > 0 ? run?.first : runs[at - 1]?.last;
+}
+
 /**
- * Whether row `i` of an index that `sheetIndex` made has a size of 0, by the rule of
+ * The rule of an index that `sheetIndex` made for a row of size 0, by the rule of
  * `sheetGeometry` at the nominal metrics: `@hidden`, a `@ht` (`CT_Row`, ECMA-376 Part 1,
  * 18.3.1.73) that snaps to 0, or, for a row without either, a custom default row height
  * (`x:sheetFormatPr/@defaultRowHeight` with `@customHeight`, 18.3.1.81) that snaps to 0.
  */
-function zeroRows(sheet: SheetIndex): (i: number) => boolean {
+function zeroRows(sheet: SheetIndex): RowRule {
   const ptPerPx = 72 / NOMINAL.pixelsPerInch;
   const snap = (pt: number) => Math.floor((pt / ptPerPx) * NOMINAL.rowScale + 1e-9) * ptPerPx;
   const formatPr = child(sheet.root, 'x:sheetFormatPr');
   const customDefault = flag(formatPr, 'customHeight')
     ? numberAttr(formatPr, 'defaultRowHeight', 0, 409)
     : undefined;
-  const defaultZero = snap(customDefault ?? NOMINAL.defaultRowHeight) === 0;
-  return (i) => {
-    const el = rowRecordOf(sheet, i)?.el;
-    if (!el) return defaultZero;
-    if (flag(el, 'hidden')) return true;
-    const ht = numberAttr(el, 'ht', 0, 409);
-    return ht !== undefined ? snap(ht) === 0 : defaultZero;
+  const byDefault = snap(customDefault ?? NOMINAL.defaultRowHeight) === 0;
+  return {
+    byDefault,
+    hides(el) {
+      if (flag(el, 'hidden')) return true;
+      const ht = numberAttr(el, 'ht', 0, 409);
+      return ht !== undefined ? snap(ht) === 0 : byDefault;
+    },
   };
 }
 
@@ -261,13 +293,23 @@ export function hiddenLines(sheet: SheetIndex): SheetHiddenLines {
   const hit = hiddenCache.get(sheet);
   if (hit) return hit;
   let own: SheetHiddenLines['own'];
-  if (indexTree(sheet)) {
+  let nextRow: (i: number, dir: 1 | -1) => number | undefined;
+  const index = indexTree(sheet);
+  if (index) {
     const { axis } = nominalColumns(sheet.root);
-    own = { row: zeroRows(sheet), col: (i) => axis.sizeOf(i) === 0 };
+    const rule = zeroRows(sheet);
+    const row = (i: number) => {
+      const el = rowRecordOf(sheet, i)?.el;
+      return el ? rule.hides(el) : rule.byDefault;
+    };
+    own = { row, col: (i) => axis.sizeOf(i) === 0 };
+    nextRow = (i, dir) => nextShownRow(index.tree, rule, i, dir);
   } else {
     if (typeof __XLSX_SHIPPING__ === 'undefined') countWork('hiddenLinesRows', sheet.rows.size);
     const g = sheetGeometry(sheet, NOMINAL);
     own = { row: (i) => g.rows.sizeOf(i) === 0, col: (i) => g.columns.sizeOf(i) === 0 };
+    const runs = visibleRuns(g.rows);
+    nextRow = (i, dir) => nextInRuns(runs, i, dir);
   }
   let band: FrozenPanes | undefined;
   const first = () => {
@@ -278,6 +320,8 @@ export function hiddenLines(sheet: SheetIndex): SheetHiddenLines {
   const lines: SheetHiddenLines = {
     row: (i) => i < first().firstRow || own.row(i),
     col: (i) => i < first().firstCol || own.col(i),
+    next: (axis, i, dir) =>
+      axis === 'row' ? nextRow(i, dir) : nextInRuns(shownColumns(sheet), i, dir),
     get firstRow() {
       return first().firstRow;
     },
@@ -308,10 +352,50 @@ function lowerBound(list: Int32Array, v: number): number {
   return lo;
 }
 
-/** The bound on a search past hidden lines, as for the other keyboard moves. */
-const SEARCH = 4096;
 /** No hidden rows or columns. */
-export const NONE_HIDDEN: HiddenLines = { row: () => false, col: () => false };
+export const NONE_HIDDEN: HiddenLines = {
+  row: () => false,
+  col: () => false,
+  next: (_axis, i) => i,
+};
+
+/**
+ * The first line of `[min, max]` from `i` on in the direction `dir` that shows, or undefined when
+ * none does. The limits are the whole axis by default, from the first line that can show: the lines
+ * before a frozen band take no part.
+ */
+export function shownFrom(
+  lines: HiddenLines,
+  axis: LineAxis,
+  i: number,
+  dir: 1 | -1,
+  min = (axis === 'row' ? lines.firstRow : lines.firstCol) ?? 0,
+  max = (axis === 'row' ? MAX_ROWS : MAX_COLS) - 1
+): number | undefined {
+  const at = dir > 0 ? Math.max(i, min) : Math.min(i, max);
+  if (at < min || at > max) return undefined;
+  const found = lines.next(axis, at, dir);
+  return found === undefined || found < min || found > max ? undefined : found;
+}
+
+/**
+ * The line of `[min, max]` (as for `shownFrom`) that takes the place of line `i`: `i` itself when
+ * it shows, else the first one that shows in the direction `dir`, else the first one back.
+ * Undefined when none shows.
+ */
+export function nearestShown(
+  lines: HiddenLines,
+  axis: LineAxis,
+  i: number,
+  dir: 1 | -1 = 1,
+  min?: number,
+  max?: number
+): number | undefined {
+  return (
+    shownFrom(lines, axis, i, dir, min, max) ??
+    shownFrom(lines, axis, i, dir > 0 ? -1 : 1, min, max)
+  );
+}
 
 /** The hidden lines of the worksheet part `partName` of `pkg`, or none without such a part. */
 export function hiddenLinesOf(
@@ -326,8 +410,8 @@ export function hiddenLinesOf(
  * The data edge from `at` in one direction, as a jump with the control key: the end of the run
  * of cells with values that `at` is in, or the start of the next run, or the sheet edge. A
  * hidden row or column (`hidden`) is not part of the run and takes no
- * selection: the run goes on past it, and the jump never stops on it. Each search past hidden
- * lines is bounded.
+ * selection: the run goes on past it, and the jump never stops on it while another line shows. Each
+ * search past hidden lines passes a run of them in one step (`HiddenLines.next`).
  */
 export function dataEdge(
   facts: SheetFacts,
@@ -337,8 +421,8 @@ export function dataEdge(
   lines: HiddenLines = NONE_HIDDEN
 ): GridPoint {
   const vertical = dRow !== 0;
+  const axis = vertical ? 'row' : 'col';
   const hidden = vertical ? lines.row : lines.col;
-  const min = (vertical ? lines.firstRow : lines.firstCol) ?? 0;
   const valued = vertical ? facts.column(at.col) : facts.row(at.row);
   const pos = vertical ? at.row : at.col;
   const max = (vertical ? MAX_ROWS : MAX_COLS) - 1;
@@ -346,37 +430,29 @@ export function dataEdge(
   const set = (v: number): GridPoint =>
     vertical ? { row: v, col: at.col } : { row: at.row, col: v };
   /** The first shown line from `v` on in `d`, inside the sheet, or undefined. */
-  const shown = (v: number, d: 1 | -1): number | undefined => {
-    // From before the first line that can show, a search forward starts at that line.
-    if (d > 0) v = Math.max(v, min);
-    for (let k = 0; k < SEARCH; k += 1, v += d) {
-      if (v < min || v > max) return undefined;
-      if (!hidden(v)) return v;
-    }
-    return undefined;
-  };
-  // The line: the valued cells that are not hidden.
-  const has = (v: number): boolean => !hidden(v) && valued.has(v);
+  const shown = (v: number, d: 1 | -1) =>
+    // The row of most steps shows: its own record tells that, with no search of the row tree.
+    v >= 0 && v <= max && !hidden(v) ? v : shownFrom(lines, axis, v, d);
   /** The first position of the line from `v` on in `d`, or undefined. */
   const seek = (v: number, d: 1 | -1): number | undefined => {
-    let x = d > 0 ? valued.next(v) : valued.prev(v);
-    // Each step passes one hidden valued cell, so the cells of the line bound the search.
-    for (let k = 0; x !== undefined && k < valued.size; k += 1) {
-      if (!hidden(x)) return x;
-      x = d > 0 ? valued.next(x + 1) : valued.prev(x - 1);
+    // Each step passes one hidden run that holds a valued cell.
+    for (let from: number | undefined = v; from !== undefined;) {
+      const x = d > 0 ? valued.next(from) : valued.prev(from);
+      if (x === undefined || !hidden(x)) return x;
+      from = shown(x, d);
     }
     return undefined;
   };
-  const edge = () => set(shown(dir > 0 ? max : min, dir > 0 ? -1 : 1) ?? pos);
+  const edge = () => set(shown(dir > 0 ? max : 0, dir > 0 ? -1 : 1) ?? pos);
   const next = shown(pos + dir, dir as 1 | -1);
   if (next === undefined) return set(pos);
   if (valued.size === 0) return edge();
-  if (has(pos) && has(next)) {
+  if (!hidden(pos) && valued.has(pos) && valued.has(next)) {
     // Walk to the end of the run: values on consecutive shown lines.
     let cur = next;
     for (let k = 0; k < valued.size; k += 1) {
       const after = shown(cur + dir, dir as 1 | -1);
-      if (after === undefined || !has(after)) break;
+      if (after === undefined || !valued.has(after)) break;
       cur = after;
     }
     return set(cur);

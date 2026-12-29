@@ -4,10 +4,11 @@
 // `CT_MergeCells`, ECMA-376 Part 1, 18.3.1.55). Both would remove hidden content with no sign in
 // the grid. An insert removes nothing, so it runs. A typed entry is here too: it replaces the content of
 // the active cell, which the user does not see when its row or column is hidden (`x:row/@hidden`,
-// `CT_Row`, 18.3.1.73, and `x:col/@hidden`, `CT_Col`, 18.3.1.13).
+// `CT_Row`, 18.3.1.73, and `x:col/@hidden`, `CT_Col`, 18.3.1.13), or when a merged range covers it.
 
 import { isWholeSheet, structureOp } from '../automation/index.ts';
 import { formatCellRef, sheetIndex, xmlPartOf, type StructuralOpName } from '../store/index.ts';
+import { mergeAt, mergedRanges } from '../layout/panes.ts';
 import type { EditRefusal } from './cell-input.ts';
 import type { EditTarget } from './editing-host.ts';
 import { isMultiRange } from './selection.ts';
@@ -51,6 +52,10 @@ export function hiddenMergeRefusal({
  * a cell active when the sheet shows none, and so can a selection by reference, an undo, a delete of
  * the row before it, or an edit that hides its row. A cell before a frozen band counts as shown, as
  * for a clear: it is only out of the window.
+ *
+ * A cell that a merged range covers does not show either: the content of the range is "always stored
+ * in the top left cell" (`x:mergeCells`, `CT_MergeCells`, ECMA-376 Part 1, 18.3.1.55). Whole rows or
+ * columns leave such a cell active when they show no cell that can take an entry (`shownSelection`).
  */
 export function entryRefusal({
   pkg,
@@ -58,6 +63,10 @@ export function entryRefusal({
   selection: { active },
 }: Pick<EditTarget, 'pkg' | 'entry' | 'selection'>): EditRefusal | null {
   const part = xmlPartOf(pkg, entry.partName);
-  if (!part || cellShown(sheetIndex(part), active.row, active.col)) return null;
+  if (!part) return null;
+  const sheet = sheetIndex(part);
+  const m = mergeAt(mergedRanges(sheet.root), active.row, active.col);
+  const covered = m !== undefined && (m.firstRow !== active.row || m.firstCol !== active.col);
+  if (!covered && cellShown(sheet, active.row, active.col)) return null;
   return { code: 'hidden-entry', subject: formatCellRef(active) };
 }

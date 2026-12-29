@@ -13,8 +13,8 @@
 // (`x:definedName/@localSheetId`, `CT_DefinedName`, sml.xsd) wins over a workbook name, as a
 // formula on that sheet reads it.
 
-import type { GridPoint, GridSelection } from '../contracts/index.ts';
-import { MAX_SELECTION_RANGES, selectBand } from './selection.ts';
+import type { GridPoint } from '../contracts/index.ts';
+import { MAX_SELECTION_RANGES } from './selection.ts';
 import {
   MAX_COLS,
   MAX_ROWS,
@@ -35,7 +35,7 @@ import type { EditRefusal, EditResult } from './cell-input.ts';
 import type { CellEditing } from './cell-editing.ts';
 import { commitForSheet } from './formula-binding.ts';
 import type { EditorSheet } from './editor-model.ts';
-import type { SelectionRangeInput } from './editor-instance.ts';
+import type { RangeInput } from './selection-ranges.ts';
 
 /** Where a name box reference goes: the sheet position, and the corners of the range. */
 export interface GoToTarget {
@@ -162,6 +162,18 @@ function targetOf(
 }
 
 /**
+ * The range that a target selects, alone or in a list. The moving corner of whole rows is in the
+ * first column, and that of whole columns in the first row, so a key that extends the band never
+ * scrolls to the far edge of the sheet.
+ */
+function rangeInput({ anchor, focus, band }: GoToTarget): RangeInput {
+  if (!band) return { anchor, focus };
+  const corner =
+    band === 'columns' ? { row: anchor.row, col: focus.col } : { row: focus.row, col: anchor.col };
+  return { anchor, focus: corner, band };
+}
+
+/**
  * Select the range that `text` names (`selectReference`), on the workbook that `shown` holds,
  * or refuse it through the refusal channel of `edits`: with `not-editable` when no workbook is
  * ready (`loading` while one loads, as `edits` maps it). A sheet change or a selection that
@@ -178,9 +190,7 @@ export function goTo(
   } | null,
   editor: {
     setActiveSheet(index: number, opens: boolean): boolean;
-    selectRanges(ranges: readonly SelectionRangeInput[], reveal?: GridPoint): boolean;
-    select(anchor: GridPoint, focus: GridPoint, reveal: GridPoint): boolean;
-    setSelection(selection: GridSelection, focus: GridPoint, reveal?: GridPoint): void;
+    selectRanges(ranges: readonly RangeInput[], reveal: 'active'): boolean;
   }
 ): EditResult {
   if (!shown) return edits.refuse({ code: 'not-editable' });
@@ -207,32 +217,21 @@ export function goTo(
     if (targets.length === tokens.length) {
       const committed = edits.commitOpenEdit();
       if (!committed.ok) return committed;
-      // The view scrolls to the active cell, the first corner of the last range.
-      const ranges = targets.map((t) => ({ anchor: t.anchor, focus: t.focus }));
-      if (editor.selectRanges(ranges, targets[targets.length - 1]!.anchor)) return { ok: true };
+      // The view scrolls to the active cell, the first cell of the last range that shows.
+      if (editor.selectRanges(targets.map(rangeInput), 'active')) return { ok: true };
       return edits.refuse({ code: 'go-to-reference' });
     }
   }
   const to = readGoTo(text, shown.pkg, shown.index, shown.sheets, shown.active);
   if ('code' in to) return edits.refuse(to);
-  // The view scrolls to the active cell, the top-left cell of the range, not to its far corner.
   if (edits.editing && to.sheet !== shown.active) {
     const committed = commitForSheet(edits);
     if (!committed.ok) return committed;
   }
   // The user goes to cells, so no selected text in the formula bar opens an edit.
   const shows = editor.setActiveSheet(to.sheet, false);
-  if (shows && to.band) {
-    // Whole columns or rows select the band, as a heading press does. The open edit, which
-    // `setActiveSheet` committed on another sheet, commits here on the same sheet.
-    const committed = edits.commitOpenEdit();
-    if (!committed.ok) return committed;
-    const [from, last] =
-      to.band === 'columns' ? [to.anchor.col, to.focus.col] : [to.anchor.row, to.focus.row];
-    editor.setSelection(selectBand(to.sheet, to.band, from, last), to.focus, to.anchor);
-    return { ok: true };
-  }
-  if (shows && editor.select(to.anchor, to.focus, to.anchor)) return { ok: true };
+  // The view scrolls to the active cell, the first cell of the range that shows, not to its end.
+  if (shows && editor.selectRanges([rangeInput(to)], 'active')) return { ok: true };
   return edits.refusal
     ? { ok: false, refusal: edits.refusal }
     : edits.refuse({ code: 'not-editable' });

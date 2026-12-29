@@ -11,6 +11,7 @@ import {
   axisIsExact,
   axisKeepsSizes,
   axisWithSizes,
+  nextVisible,
   type AxisChange,
   type AxisSegment,
 } from '../axis.ts';
@@ -495,5 +496,60 @@ describe('an axis changed by axisWithSizes', () => {
       [{ index: 1, size: Number.NaN }],
     ])
       expect(() => axisWithSizes(axis, changes)).toThrow();
+  });
+});
+
+describe('the next index that shows', () => {
+  /** The answer of a walk over every index. */
+  const walked = (axis: AxisIndex, i: number): number | undefined => {
+    for (let k = i; k < axis.count; k += 1) if (axis.sizeOf(k) > 0) return k;
+    return undefined;
+  };
+
+  test('is the answer of a walk, on a new axis and after hides and shows', () => {
+    const count = 400;
+    for (const seed of [11, 12, 13, 14]) {
+      const next = random(seed);
+      for (const kind of ['whole', 'pixels', 'inexact'] as const)
+        for (const d of [0, 15, 14.4]) {
+          let axis = new AxisIndex(count, d, randomSegments(next, count, 90, kind));
+          for (let step = 0; step < 4; step += 1) {
+            for (let i = 0; i <= count; i += 1)
+              expect([seed, kind, d, step, i, nextVisible(axis, i)]).toEqual([
+                seed,
+                kind,
+                d,
+                step,
+                i,
+                walked(axis, i),
+              ]);
+            // A long run hides, then some of its rows show again.
+            const from = Math.floor(next() * 200);
+            const changes = Array.from({ length: 150 }, (_, k) => ({
+              index: from + k,
+              size: next() < 0.04 ? undefined : 0,
+            }));
+            axis = axisWithSizes(axis, changes);
+          }
+        }
+    }
+  });
+
+  test('passes a run that an edit hid in many blocks in one search', () => {
+    // 200,000 rows of two heights are 6,250 blocks. Hidden by an edit, each block keeps its own
+    // hidden segment, so a walk from block to block would take 6,250 steps for each call.
+    const n = 200_000;
+    const heights = Array.from({ length: n }, (_, i) => ({
+      first: i,
+      last: i,
+      size: 15 + (i & 1),
+    }));
+    const hidden = axisWithSizes(
+      new AxisIndex(1_048_576, 17, heights),
+      heights.map((h) => ({ index: h.first, size: 0 }))
+    );
+    let sum = 0;
+    for (let k = 0; k < 500_000; k += 1) sum += nextVisible(hidden, 1)! + hidden.indexAt(0);
+    expect(sum).toBe(500_000 * 2 * n);
   });
 });

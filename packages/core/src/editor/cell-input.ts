@@ -283,7 +283,8 @@ export interface EditRefusal {
    * What the refusal names, as the file or the typed text names it: an element and its part, a
    * part, a cell (`Data!B5`), a range (`B2:C3`), a sheet name, the function that
    * `unsupported-function` refuses, or the typed name that `unfinished-name` refuses. A merge names
-   * a cell or a range of the shown sheet, with no sheet name.
+   * a cell or a range of the shown sheet, with no sheet name. The same rule applies to text that a
+   * locked or hidden cell refuses.
    * When the refusal has no `about`, `refusalText` shows it where the message has `{subject}`,
    * with bidirectional controls removed and cut to 64 characters; else `about` stands in its
    * place and this is for logs. A message whose refusal names nothing has a subject-free text. A
@@ -638,9 +639,10 @@ function formulaCellKey(command: EditRefusal['command']): string {
 
 /**
  * The catalog key of a `locked` refusal, by its protection rule, then by its command: a
- * format lock never shows the message of a locked cell.
+ * format lock never shows the message of a locked cell. A cell edit names its cell, unless the
+ * refusal has no subject (`unnamed`).
  */
-function lockedKey(refusal: EditRefusal): string {
+function lockedKey(refusal: EditRefusal, unnamed: boolean): string {
   const { command } = refusal;
   switch (refusal.lock) {
     case 'structure':
@@ -673,7 +675,9 @@ function lockedKey(refusal: EditRefusal): string {
               ? 'editing.lockedRefused.structure'
               : command === 'format'
                 ? 'editing.lockedRefused.format'
-                : 'editing.refused.locked';
+                : unnamed
+                  ? 'editing.refusedUnnamed.locked'
+                  : 'editing.refused.locked';
   }
 }
 
@@ -812,8 +816,7 @@ export function refusalText(
     if (!SAVE_CODES.has(code)) return t('editing.saveRefused.other');
     return unnamed ? t(`editing.saveRefusedUnnamed.${code}`) : t(`editing.saveRefused.${code}`, p);
   }
-  if (code === 'locked' && (command !== undefined || refusal.lock !== undefined))
-    return t(lockedKey(refusal));
+  if (code === 'locked') return t(lockedKey(refusal, subject === undefined), p);
   // A refused sort or filter of a list names what stopped it, and that nothing changed.
   if ((command === 'sort' || command === 'filter') && TABLE_REFUSALS.has(code)) {
     const { kind } = refusal.about ?? {};

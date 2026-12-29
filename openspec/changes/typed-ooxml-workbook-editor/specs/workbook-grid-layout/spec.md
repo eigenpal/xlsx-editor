@@ -32,6 +32,12 @@ The layout lane SHALL lay out merged ranges as one cell rectangle, give hidden r
 - **WHEN** column `C` has `hidden="1"`
 - **THEN** column `C` has zero width, and column `D` starts where column `C` starts
 
+#### Scenario: A long run of hidden rows
+
+- **WHEN** rows 2 to 5000 have `hidden="1"` and the viewport starts at row 1
+- **THEN** row 5001 starts where row 1 ends, and the rows after it fill the viewport
+- **AND** the limit of rows and columns in a pane counts only the ones that show, and the work does not grow with the run
+
 #### Scenario: Frozen rows
 
 - **WHEN** a sheet has a frozen pane with `ySplit="2"` and the viewport scrolls down 50 rows

@@ -97,6 +97,7 @@ let axisOf: (
 let blocksOf: (axis: AxisIndex) => readonly Block[];
 let exactOf: (axis: AxisIndex) => boolean;
 let segmentSizeOf: (axis: AxisIndex, i: number) => number | undefined;
+let nextVisibleOf: (axis: AxisIndex, i: number) => number | undefined;
 
 export class AxisIndex {
   /** The number of indexes on the axis: 1048576 rows or 16384 columns. */
@@ -183,6 +184,37 @@ export class AxisIndex {
     return true;
   }
 
+  /**
+   * Finds the last segment that starts at or before `offset`, into `#b` and `#j`. False when there
+   * is none. The starts ascend, so the block is the last one whose first segment does.
+   */
+  #locateOffset(offset: number): boolean {
+    let lo = 0;
+    let hi = this.#blocks.length - 1;
+    let b = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (this.#startOf(mid, 0) <= offset) {
+        b = mid;
+        lo = mid + 1;
+      } else hi = mid - 1;
+    }
+    if (b < 0) return false;
+    lo = 0;
+    hi = this.#blocks[b]!.segs.length - 1;
+    let j = 0;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (this.#startOf(b, mid) <= offset) {
+        j = mid;
+        lo = mid + 1;
+      } else hi = mid - 1;
+    }
+    this.#b = b;
+    this.#j = j;
+    return true;
+  }
+
   /** The offset of the first index of segment `j` of block `b`. */
   #startOf(b: number, j: number): number {
     return this.#starts[b]! + this.#blocks[b]!.local[j]!;
@@ -215,34 +247,12 @@ export class AxisIndex {
    */
   indexAt(offset: number): number {
     if (offset <= 0) return this.firstVisibleFrom(0);
-    // Find the segment boundary at or before the offset, then step within the run. The starts
-    // ascend, so the block is the last one whose first segment starts at or before the offset.
-    let lo = 0;
-    let hi = this.#blocks.length - 1;
-    let b = -1;
-    while (lo <= hi) {
-      const mid = (lo + hi) >> 1;
-      if (this.#startOf(mid, 0) <= offset) {
-        b = mid;
-        lo = mid + 1;
-      } else hi = mid - 1;
-    }
+    // Find the segment boundary at or before the offset, then step within the run.
     let base = 0;
     let baseOffset = 0;
-    if (b >= 0) {
-      const segs = this.#blocks[b]!.segs;
-      lo = 0;
-      hi = segs.length - 1;
-      let j = 0;
-      while (lo <= hi) {
-        const mid = (lo + hi) >> 1;
-        if (this.#startOf(b, mid) <= offset) {
-          j = mid;
-          lo = mid + 1;
-        } else hi = mid - 1;
-      }
-      const s = segs[j]!;
-      const start = this.#startOf(b, j);
+    if (this.#locateOffset(offset)) {
+      const s = this.#blocks[this.#b]!.segs[this.#j]!;
+      const start = this.#startOf(this.#b, this.#j);
       const end = start + (s.last - s.first + 1) * s.size;
       if (offset < end && s.size > 0)
         return Math.min(s.first + Math.floor((offset - start) / s.size), s.last);
@@ -256,6 +266,7 @@ export class AxisIndex {
 
   /** The first index at or after `i` with a size above 0, or `i` when there is none. */
   private firstVisibleFrom(i: number): number {
+    if (this.defaultSize > 0) return nextVisibleOf(this, i) ?? i;
     let at = i;
     for (;;) {
       const s = this.#locate(at) ? this.#blocks[this.#b]!.segs[this.#j]! : undefined;
@@ -279,7 +290,26 @@ export class AxisIndex {
       const s = axis.#blocks[axis.#b]!.segs[axis.#j]!;
       return i <= s.last ? s.size : undefined;
     };
+    nextVisibleOf = (axis, i) => {
+      if (i >= axis.count) return undefined;
+      if (axis.sizeOf(i) > 0) return i;
+      // Every index of size 0 from `i` on starts at the offset of `i`, and so does the first
+      // index above 0. So the last segment that starts there is that index, or ends the run.
+      if (!axis.#locateOffset(axis.offsetOf(i))) return undefined;
+      const s = axis.#blocks[axis.#b]!.segs[axis.#j]!;
+      if (s.size > 0) return s.first > i ? s.first : undefined;
+      return axis.defaultSize > 0 && s.last + 1 < axis.count ? s.last + 1 : undefined;
+    };
   }
+}
+
+/**
+ * The first index at or after `i` with a size above 0, or undefined when there is none. Hidden
+ * segments that an edit left side by side in many blocks are passed in one search of the offsets,
+ * so the cost does not grow with the hidden run. @internal Not on any entry.
+ */
+export function nextVisible(axis: AxisIndex, i: number): number | undefined {
+  return nextVisibleOf(axis, i);
 }
 
 /**

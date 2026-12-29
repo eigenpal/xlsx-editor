@@ -467,7 +467,7 @@ class ConnectedSession implements EditRoute, EditorConnection {
       case 'unsupported':
         return 'incomplete';
       case 'failed':
-        return 'failed';
+        return status.calculationReason === 'limits' ? 'limitReached' : 'failed';
       case 'current': {
         if (status.view === 'failed') return 'incomplete';
         if (status.view === 'none') return 'unconfirmed';
@@ -475,7 +475,8 @@ class ConnectedSession implements EditRoute, EditorConnection {
         if (!result?.current) return 'receiving';
         if (result.sheet !== sheet) return 'unconfirmed';
         if (this.#results?.formulaError) return 'error';
-        if (result.unresolved) return 'incomplete';
+        if (result.unresolved)
+          return status.calculationReason === 'limits' ? 'limited' : 'incomplete';
         return result.complete ? 'current' : 'visible';
       }
     }

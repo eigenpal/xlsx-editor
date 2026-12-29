@@ -8,8 +8,9 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // not from the formula engine or the x:v cache (ST_Xstring, 18.3.1.96).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { readZip, writeZip } from '@eigenpal/ooxml-core';
+import { buildXlsx, c, row } from '../../../../../scripts/fixtures/builder.ts';
 import { replayBody } from '../../supervisor/replay-body';
 import { encodeViewQuery } from '../../workbook/protocol';
 import { decodeViewPage } from '../../workbook/view-page';
@@ -107,7 +108,7 @@ async function totals(
       value: { kind: 'number', value },
     });
 }
-async function save(s: Supervisor) {
+async function save(s: Supervisor, incomplete = false) {
   const bytes = encodeSaveCommand({
     revision: s.revision,
     generation: GEN_HEX,
@@ -126,6 +127,7 @@ async function save(s: Supervisor) {
   expect(decodeSaveHeader(all.subarray(0, SAVE_HEADER_BYTES))).toMatchObject({
     ok: true,
     revision: s.revision,
+    incomplete,
   });
   return all.subarray(SAVE_HEADER_BYTES);
 }
@@ -265,4 +267,63 @@ test('wrong revision, lease, mode and generation cannot replace the last publica
     counts: { evaluations: 3 },
   });
   s.worker!.close();
+});
+// TODAY (ECMA-376 Part 1, 18.17.7.326). The clock moves to the next date each time that it is read,
+// so a second read in one request, or a result of an earlier request, gives a different value.
+test('one request reads the clock once, and withdraws the results of an earlier date', async () => {
+  const today = (ref: string, text: string) => c(ref, 9, { f: text });
+  const s = await open(
+    buildXlsx({
+      calcPr: 'calcMode="manual"',
+      sheets: [
+        {
+          name: 'Items',
+          rows:
+            row(2, [c('B2', 2), today('D2', 'TODAY()+B2')]) +
+            row(3, [today('D3', 'Dates!A1+B2')]) +
+            row(4, [today('D4', 'B2*5')]),
+        },
+        { name: 'Dates', rows: row(1, [today('A1', 'TODAY()')]) },
+      ],
+    })
+  );
+  let day = 45_657;
+  const clock = spyOn(Date, 'now').mockImplementation(() => (++day - 25_569) * 86_400_000);
+  const column = async (generation: number) => {
+    const p = await page(s, generation);
+    if (!p?.ok) throw Error('page');
+    return p.cells
+      .filter(({ col }) => col === 3)
+      .map(({ origin, stale, value }) => [
+        origin,
+        stale,
+        value?.kind === 'number' ? value.value : value,
+      ]);
+  };
+  try {
+    expect(await calculate(s)).toMatchObject({ ok: true, counts: { current: 4 } });
+    expect(clock).toHaveBeenCalledTimes(1);
+    expect(await column(1)).toEqual([
+      ['proven', false, 45_660],
+      ['proven', false, 45_660],
+      ['proven', false, 10],
+    ]);
+    await save(s);
+    clock.mockClear();
+    const scope = { kind: 'cell', sheet: 0, row: 1, col: 3 };
+    expect(await calculate(s, { scope })).toMatchObject({
+      ok: true,
+      diagnostic: 'excluded-by-mode',
+      counts: { current: 2, missing: 2, held: 2, evaluations: 1 },
+    });
+    expect(clock).toHaveBeenCalledTimes(1);
+    const cells = await column(2);
+    expect(cells[0]).toEqual(['proven', false, 45_661]);
+    expect(cells[1]!.slice(0, 2)).toEqual(['stored', true]);
+    expect(cells[2]).toEqual(['proven', false, 10]);
+    await save(s, true);
+  } finally {
+    clock.mockRestore();
+    s.worker!.close();
+  }
 });

@@ -8,6 +8,7 @@ import { formatCellRef, parseCellRef, type WorkbookOp } from '@xlsx-editor.dev/c
 import { buildXlsx, c, row } from '../../../../../scripts/fixtures/builder.ts';
 import { capture, open } from '../../workbook-source/__tests__/fixtures';
 import { FUNCTIONS } from '../../formula-engine/functions';
+import { CapReached, MAX_FORMULA_CELLS, MAX_RUN_STEPS } from '../../formula-engine/engine-limits';
 import { GraphBudget } from '../budget';
 import { ConnectedCalculation } from '../connected';
 import type { Released } from '../committed-ops';
@@ -401,4 +402,48 @@ describe('connected evaluation', () => {
     expect(finish(s.engine.commit(three, new GraphBudget(), () => false))).toBe(false);
     expect(s.read('C1')).toBeUndefined();
   });
+});
+
+describe('connected evaluation across engine passes', () => {
+  function many(text: string) {
+    const rows: string[] = [];
+    for (let i = 1; i <= MAX_FORMULA_CELLS + 1; i++) rows.push(row(i, [f('A' + i, text)]));
+    return book(rows.join(''));
+  }
+  function stopped(job: () => unknown) {
+    try {
+      job();
+    } catch (error) {
+      if (error instanceof CapReached) return error.cap;
+      throw error;
+    }
+    throw Error('expected a budget refusal');
+  }
+  test('the next distinct formula starts a new pass without extending a request limit', () => {
+    const form = many('1+2+3+4+5+6+7+8');
+    expect(stopped(() => form.setup({ limits: { maxRunSteps: MAX_RUN_STEPS } }))).toBe('run-steps');
+    expect(form.read('A1')).toBeUndefined();
+    const result = form.setup();
+    expect(result.steps).toBe(MAX_RUN_STEPS + 16);
+    expect(result.results.size).toBe(MAX_FORMULA_CELLS + 1);
+    expect(result.results.get(form.frame.index.at(at('A12501'))!)).toEqual(n(36));
+    expect(() => form.setup({}, new GraphBudget({ formulas: MAX_FORMULA_CELLS }))).toThrow(
+      'formulas'
+    );
+    expect(form.read('A1')).toBeUndefined();
+  }, 30000);
+  test('a long first pass cannot borrow the next pass budget', () => {
+    const form = many('1+2+3+4+5+6+7+8+9');
+    expect(stopped(() => form.setup())).toBe('run-steps');
+    expect(form.read('A1')).toBeUndefined();
+  }, 30000);
+  test('text results share one request limit across passes', () => {
+    const form = many('"a"');
+    expect(stopped(() => form.setup({ limits: { maxTextCodeUnits: MAX_FORMULA_CELLS } }))).toBe(
+      'text-code-units'
+    );
+    expect(form.read('A1')).toBeUndefined();
+    const result = form.setup({ limits: { maxTextCodeUnits: MAX_FORMULA_CELLS + 1 } });
+    expect(result.textUnits).toBe(MAX_FORMULA_CELLS + 1);
+  }, 30000);
 });

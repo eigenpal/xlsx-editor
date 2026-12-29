@@ -8,7 +8,7 @@ import {
 import { recovery, savedNotice } from './recovery';
 import { retained } from './retained';
 import { followTotal } from './follow-total';
-import { quantityGuide, savedCopy, showTotal } from './result';
+import { label, priorityNotice, quantityGuide, savedCopy, showTotal } from './result';
 import { BASE } from '../cases';
 import { createLoopbackTransport, downloadSaved } from '../transport/browser-transport';
 const root = document.querySelector<HTMLElement>('#editor')!;
@@ -26,9 +26,6 @@ const transport = createLoopbackTransport({ base: BASE, watches: true });
 const manual = 'The server calculates only when you select Calculate.';
 function say(text: string) {
   message.textContent = text;
-}
-function label(text: string) {
-  return text.charAt(0).toUpperCase() + text.slice(1).replaceAll('-', ' ');
 }
 
 async function start(editor: XlsxEditorInstance) {
@@ -86,8 +83,9 @@ async function start(editor: XlsxEditorInstance) {
     phase.dataset.state = status.phase;
     revision.textContent = status.revision < 1 ? '' : `Revision ${status.revision}`;
     const results = connectedResultsOf(editor);
-    const visible = showTotal(online, pending, status.calculation, results);
+    const visible = showTotal(online, pending, status.calculation, results, status.viewRefusal);
     const answer = followed.answer(status.generation, results, visible);
+    const notice = priorityNotice(pending, status, answer.incomplete);
     total.dataset.source = answer === visible ? 'view' : 'watch';
     state.textContent = answer.tag;
     state.dataset.state = answer.tag.toLowerCase();
@@ -99,13 +97,10 @@ async function start(editor: XlsxEditorInstance) {
     if (instruction && guide.textContent !== instruction) guide.textContent = instruction;
     if (problem) say(problem.reason);
     else if (status.phase === 'offline') say('Waiting for the server. Keep this page open.');
-    else if (answer.incomplete)
-      say('Calculation is incomplete. A saved copy can contain old results.');
     // The grid displays and announces local command refusals until dismissal.
     // The session keeps the last refusal even after the selection changes.
-    else if (status.viewRefusal) say(label(status.viewRefusal));
+    else if (notice) say(notice);
     else if (status.calculationReason) say(label(status.calculationReason));
-    else if (pending) say('Waiting for confirmation…');
     else if (online && status.calculation === 'stale')
       say('Select Calculate to update formula results.');
     else if (answer.tag === 'Error')

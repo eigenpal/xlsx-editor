@@ -11693,7 +11693,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-writer/writer.ts#makeWriter:editor.subscribe:1"
       },
-      "fingerprint": "752d29a0efd423d447e0bf3941f8d595a1cae8568a7bd6cba3597d0dfe6101ab",
+      "fingerprint": "010e0d59fe0b9eb660ff94fc8db733cddecc284093b38c228949b425b38477f1",
       "check": "workbook-write.writer.subscribe.active.accepted",
       "adapter": "server",
       "state": "active",
@@ -11706,7 +11706,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-writer/writer.ts#makeWriter:editor.subscribe:1"
       },
-      "fingerprint": "752d29a0efd423d447e0bf3941f8d595a1cae8568a7bd6cba3597d0dfe6101ab",
+      "fingerprint": "010e0d59fe0b9eb660ff94fc8db733cddecc284093b38c228949b425b38477f1",
       "check": "workbook-write.writer.subscribe.inactive.no-op",
       "adapter": "server",
       "state": "inactive",
@@ -11719,7 +11719,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-writer/writer.ts#makeWriter:editor.subscribe:1"
       },
-      "fingerprint": "752d29a0efd423d447e0bf3941f8d595a1cae8568a7bd6cba3597d0dfe6101ab",
+      "fingerprint": "010e0d59fe0b9eb660ff94fc8db733cddecc284093b38c228949b425b38477f1",
       "check": "workbook-write.writer.subscribe.reopened.checkpoint",
       "adapter": "server",
       "state": "reopened",
@@ -11732,7 +11732,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-writer/writer.ts#makeWriter:editor.subscribe:1"
       },
-      "fingerprint": "752d29a0efd423d447e0bf3941f8d595a1cae8568a7bd6cba3597d0dfe6101ab",
+      "fingerprint": "010e0d59fe0b9eb660ff94fc8db733cddecc284093b38c228949b425b38477f1",
       "check": "workbook-write.writer.subscribe.disposed.abandoned",
       "adapter": "server",
       "state": "disposed",
@@ -11745,7 +11745,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-writer/writer.ts#makeWriter:editor.subscribe:1"
       },
-      "fingerprint": "752d29a0efd423d447e0bf3941f8d595a1cae8568a7bd6cba3597d0dfe6101ab",
+      "fingerprint": "010e0d59fe0b9eb660ff94fc8db733cddecc284093b38c228949b425b38477f1",
       "check": "workbook-write.writer.subscribe.active.stale-revision",
       "adapter": "server",
       "state": "active",
@@ -11758,7 +11758,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-writer/writer.ts#makeWriter:editor.subscribe:1"
       },
-      "fingerprint": "752d29a0efd423d447e0bf3941f8d595a1cae8568a7bd6cba3597d0dfe6101ab",
+      "fingerprint": "010e0d59fe0b9eb660ff94fc8db733cddecc284093b38c228949b425b38477f1",
       "check": "workbook-write.writer.subscribe.active.commit-guards",
       "adapter": "server",
       "state": "active",
@@ -11771,7 +11771,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-writer/writer.ts#makeWriter:store.workbookIndex:1"
       },
-      "fingerprint": "46c8bb135b40db5e2ab2eb6d4fbfc591fa7c6a43584f8582e03a13aa9c088114",
+      "fingerprint": "b483a2971d782323ce10691872b97082fea8ab5985272a5db56df9a54ac4bd3d",
       "check": "workbook-write.writer.snapshot.active.accepted",
       "adapter": "server",
       "state": "active",
@@ -11784,7 +11784,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-writer/writer.ts#makeWriter:store.workbookIndex:1"
       },
-      "fingerprint": "46c8bb135b40db5e2ab2eb6d4fbfc591fa7c6a43584f8582e03a13aa9c088114",
+      "fingerprint": "b483a2971d782323ce10691872b97082fea8ab5985272a5db56df9a54ac4bd3d",
       "check": "workbook-write.writer.snapshot.active.no-op",
       "adapter": "server",
       "state": "active",
@@ -20403,7 +20403,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-calculation/writer.ts#WriterCalculation.constructor:editor.subscribe:1"
       },
-      "fingerprint": "0521fb9d029ad61c3054f0355f6a9bb0365b5b1110b7151ce9f4a7fafb1f709a",
+      "fingerprint": "e4c1b43b3ea69d4ebc8e753f3544db2b32774f748ccad96bed73a1c9edcf56c0",
       "check": "workbook-write.calculation.active.change",
       "adapter": "server",
       "state": "active",
@@ -20416,7 +20416,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-calculation/writer.ts#WriterCalculation.constructor:editor.subscribe:1"
       },
-      "fingerprint": "0521fb9d029ad61c3054f0355f6a9bb0365b5b1110b7151ce9f4a7fafb1f709a",
+      "fingerprint": "e4c1b43b3ea69d4ebc8e753f3544db2b32774f748ccad96bed73a1c9edcf56c0",
       "check": "workbook-write.calculation.inactive.noop",
       "adapter": "server",
       "state": "inactive",
@@ -20429,7 +20429,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-calculation/writer.ts#WriterCalculation.constructor:editor.subscribe:1"
       },
-      "fingerprint": "0521fb9d029ad61c3054f0355f6a9bb0365b5b1110b7151ce9f4a7fafb1f709a",
+      "fingerprint": "e4c1b43b3ea69d4ebc8e753f3544db2b32774f748ccad96bed73a1c9edcf56c0",
       "check": "workbook-write.calculation.reopened.resume",
       "adapter": "server",
       "state": "reopened",
@@ -20442,7 +20442,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-calculation/writer.ts#WriterCalculation.constructor:editor.subscribe:1"
       },
-      "fingerprint": "0521fb9d029ad61c3054f0355f6a9bb0365b5b1110b7151ce9f4a7fafb1f709a",
+      "fingerprint": "e4c1b43b3ea69d4ebc8e753f3544db2b32774f748ccad96bed73a1c9edcf56c0",
       "check": "workbook-write.calculation.disposed.detached",
       "adapter": "server",
       "state": "disposed",
@@ -20455,7 +20455,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-calculation/writer.ts#WriterCalculation.constructor:editor.subscribe:1"
       },
-      "fingerprint": "0521fb9d029ad61c3054f0355f6a9bb0365b5b1110b7151ce9f4a7fafb1f709a",
+      "fingerprint": "e4c1b43b3ea69d4ebc8e753f3544db2b32774f748ccad96bed73a1c9edcf56c0",
       "check": "workbook-write.calculation.active.cancel",
       "adapter": "server",
       "state": "active",
@@ -26565,7 +26565,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-connection/binding/binding.ts#bindWorkbookConnection:adapter.addEventListener:1"
       },
-      "fingerprint": "eeaf5da498f06568bfbebe366fc0508db956cc09e4ec727f4fe1d9eb74cf87d0",
+      "fingerprint": "b02bc0055c31d3824452716b6644eb99ecad72b97cf2c8d70b44f9c21c1920b1",
       "check": "connection-lifecycle.server.listener.release.active",
       "adapter": "server",
       "state": "active",
@@ -26578,7 +26578,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-connection/binding/binding.ts#bindWorkbookConnection:adapter.addEventListener:1"
       },
-      "fingerprint": "eeaf5da498f06568bfbebe366fc0508db956cc09e4ec727f4fe1d9eb74cf87d0",
+      "fingerprint": "b02bc0055c31d3824452716b6644eb99ecad72b97cf2c8d70b44f9c21c1920b1",
       "check": "connection-lifecycle.server.listener.release.inactive",
       "adapter": "server",
       "state": "inactive",
@@ -26591,7 +26591,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-connection/binding/binding.ts#bindWorkbookConnection:adapter.addEventListener:1"
       },
-      "fingerprint": "eeaf5da498f06568bfbebe366fc0508db956cc09e4ec727f4fe1d9eb74cf87d0",
+      "fingerprint": "b02bc0055c31d3824452716b6644eb99ecad72b97cf2c8d70b44f9c21c1920b1",
       "check": "connection-lifecycle.server.listener.release.reopened",
       "adapter": "server",
       "state": "reopened",
@@ -26617,7 +26617,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-connection/binding/binding.ts#bindWorkbookConnection:adapter.addEventListener:1"
       },
-      "fingerprint": "eeaf5da498f06568bfbebe366fc0508db956cc09e4ec727f4fe1d9eb74cf87d0",
+      "fingerprint": "b02bc0055c31d3824452716b6644eb99ecad72b97cf2c8d70b44f9c21c1920b1",
       "check": "connection-lifecycle.server.listener.release.disposed",
       "adapter": "server",
       "state": "disposed",
@@ -26643,7 +26643,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-connection/binding/binding.ts#bindWorkbookConnection:adapter.addEventListener:1"
       },
-      "fingerprint": "eeaf5da498f06568bfbebe366fc0508db956cc09e4ec727f4fe1d9eb74cf87d0",
+      "fingerprint": "b02bc0055c31d3824452716b6644eb99ecad72b97cf2c8d70b44f9c21c1920b1",
       "check": "connection-lifecycle.server.listener.revision.reopened",
       "adapter": "server",
       "state": "reopened",
@@ -26656,7 +26656,7 @@
         "kind": "consumer",
         "id": "consumer:packages/server/src/workbook-connection/binding/binding.ts#bindWorkbookConnection:adapter.addEventListener:1"
       },
-      "fingerprint": "eeaf5da498f06568bfbebe366fc0508db956cc09e4ec727f4fe1d9eb74cf87d0",
+      "fingerprint": "b02bc0055c31d3824452716b6644eb99ecad72b97cf2c8d70b44f9c21c1920b1",
       "check": "connection-lifecycle.server.listener.recycled.reopened",
       "adapter": "server",
       "state": "reopened",
@@ -26812,7 +26812,7 @@
         "kind": "route",
         "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
       },
-      "fingerprint": "3105aad08ef4bbd3914031d0e554163b7aedf25503eb3f0a2d580bee90508aa3",
+      "fingerprint": "6acee9caa73554e947332ff8c672bedb30c843f0e3b34dfdfd08b1d01889d4d2",
       "check": "connection-lifecycle.react.controller.release.active",
       "adapter": "react",
       "state": "active",
@@ -26851,7 +26851,7 @@
         "kind": "route",
         "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
       },
-      "fingerprint": "3105aad08ef4bbd3914031d0e554163b7aedf25503eb3f0a2d580bee90508aa3",
+      "fingerprint": "6acee9caa73554e947332ff8c672bedb30c843f0e3b34dfdfd08b1d01889d4d2",
       "check": "connection-lifecycle.react.controller.release.disposed",
       "adapter": "react",
       "state": "disposed",
@@ -26916,7 +26916,7 @@
         "kind": "route",
         "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
       },
-      "fingerprint": "3105aad08ef4bbd3914031d0e554163b7aedf25503eb3f0a2d580bee90508aa3",
+      "fingerprint": "6acee9caa73554e947332ff8c672bedb30c843f0e3b34dfdfd08b1d01889d4d2",
       "check": "connection-lifecycle.react.controller.receipt-baseline.disposed",
       "adapter": "react",
       "state": "disposed",
@@ -26929,7 +26929,7 @@
         "kind": "route",
         "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
       },
-      "fingerprint": "3105aad08ef4bbd3914031d0e554163b7aedf25503eb3f0a2d580bee90508aa3",
+      "fingerprint": "6acee9caa73554e947332ff8c672bedb30c843f0e3b34dfdfd08b1d01889d4d2",
       "check": "connection-lifecycle.react.controller.receipt-late.disposed",
       "adapter": "react",
       "state": "disposed",
@@ -26942,7 +26942,7 @@
         "kind": "route",
         "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
       },
-      "fingerprint": "3105aad08ef4bbd3914031d0e554163b7aedf25503eb3f0a2d580bee90508aa3",
+      "fingerprint": "6acee9caa73554e947332ff8c672bedb30c843f0e3b34dfdfd08b1d01889d4d2",
       "check": "connection-lifecycle.react.controller.busy-baseline.disposed",
       "adapter": "react",
       "state": "disposed",
@@ -26955,7 +26955,7 @@
         "kind": "route",
         "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
       },
-      "fingerprint": "3105aad08ef4bbd3914031d0e554163b7aedf25503eb3f0a2d580bee90508aa3",
+      "fingerprint": "6acee9caa73554e947332ff8c672bedb30c843f0e3b34dfdfd08b1d01889d4d2",
       "check": "connection-lifecycle.react.controller.busy-late.disposed",
       "adapter": "react",
       "state": "disposed",
@@ -26981,7 +26981,7 @@
         "kind": "route",
         "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
       },
-      "fingerprint": "3105aad08ef4bbd3914031d0e554163b7aedf25503eb3f0a2d580bee90508aa3",
+      "fingerprint": "6acee9caa73554e947332ff8c672bedb30c843f0e3b34dfdfd08b1d01889d4d2",
       "check": "connection-lifecycle.vue.controller.release.active",
       "adapter": "vue",
       "state": "active",
@@ -27020,7 +27020,7 @@
         "kind": "route",
         "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
       },
-      "fingerprint": "3105aad08ef4bbd3914031d0e554163b7aedf25503eb3f0a2d580bee90508aa3",
+      "fingerprint": "6acee9caa73554e947332ff8c672bedb30c843f0e3b34dfdfd08b1d01889d4d2",
       "check": "connection-lifecycle.vue.controller.release.disposed",
       "adapter": "vue",
       "state": "disposed",
@@ -27085,7 +27085,7 @@
         "kind": "route",
         "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
       },
-      "fingerprint": "3105aad08ef4bbd3914031d0e554163b7aedf25503eb3f0a2d580bee90508aa3",
+      "fingerprint": "6acee9caa73554e947332ff8c672bedb30c843f0e3b34dfdfd08b1d01889d4d2",
       "check": "connection-lifecycle.vue.controller.receipt-baseline.disposed",
       "adapter": "vue",
       "state": "disposed",
@@ -27098,7 +27098,7 @@
         "kind": "route",
         "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
       },
-      "fingerprint": "3105aad08ef4bbd3914031d0e554163b7aedf25503eb3f0a2d580bee90508aa3",
+      "fingerprint": "6acee9caa73554e947332ff8c672bedb30c843f0e3b34dfdfd08b1d01889d4d2",
       "check": "connection-lifecycle.vue.controller.receipt-late.disposed",
       "adapter": "vue",
       "state": "disposed",
@@ -27111,7 +27111,7 @@
         "kind": "route",
         "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
       },
-      "fingerprint": "3105aad08ef4bbd3914031d0e554163b7aedf25503eb3f0a2d580bee90508aa3",
+      "fingerprint": "6acee9caa73554e947332ff8c672bedb30c843f0e3b34dfdfd08b1d01889d4d2",
       "check": "connection-lifecycle.vue.controller.busy-baseline.disposed",
       "adapter": "vue",
       "state": "disposed",
@@ -27124,7 +27124,7 @@
         "kind": "route",
         "id": "lifecycle:core/ConnectionController:dispose>ConnectionController.dispose"
       },
-      "fingerprint": "3105aad08ef4bbd3914031d0e554163b7aedf25503eb3f0a2d580bee90508aa3",
+      "fingerprint": "6acee9caa73554e947332ff8c672bedb30c843f0e3b34dfdfd08b1d01889d4d2",
       "check": "connection-lifecycle.vue.controller.busy-late.disposed",
       "adapter": "vue",
       "state": "disposed",

@@ -58,6 +58,7 @@ import {
   commandRefusalOf,
   deniedOf,
   isTransient,
+  partialReasonOf,
   viewRefusalOf,
   writerRefusalOf,
 } from './codes';
@@ -70,6 +71,7 @@ import {
   type BridgeReceipt,
   type BridgeRefusalCode,
   type CalculateMessage,
+  type CalculationReason,
   type CommandMessage,
   type HelloMessage,
   type PageAckMessage,
@@ -133,6 +135,8 @@ class Bridge implements ConnectionBridge {
   /** The last write whose outcome the facade could not tell, with its exact bytes. */
   #uncertain: { requestId: number; baseRevision: number; bytes: Uint8Array } | null = null;
   #calculation: BridgeCalculationState = 'stored';
+  /** The reason that belongs to `#calculation`, so a client that connects again gets it too. */
+  #reason: CalculationReason | undefined;
   #result: Result | null = null;
   /** The newest result seen at the revision, also after it is gone: an older one never returns. */
   #newest: Result | null = null;
@@ -420,6 +424,7 @@ class Bridge implements ConnectionBridge {
       oldestRequestId: this.#receipts[0]?.requestId ?? 0,
       receipts: Object.freeze(this.#receipts.slice()),
       calculation: this.#calculation,
+      ...(this.#reason === undefined ? {} : { calculationReason: this.#reason }),
     });
   }
 
@@ -539,6 +544,7 @@ class Bridge implements ConnectionBridge {
     this.#result = null;
     this.#newest = null;
     this.#calculation = 'stale';
+    this.#reason = undefined;
     this.#running?.abort.abort();
     this.#pendingCalculation = null;
     if (this.#view && this.#view.revision < revision) this.#dropView();
@@ -552,13 +558,14 @@ class Bridge implements ConnectionBridge {
   }
 
   /** A result generation of the current revision, seen on a read or reported by the host. */
-  #learn(generation: number, writerToken: number | undefined): void {
+  #learn(generation: number, writerToken: number | undefined, reason?: CalculationReason): void {
     if (generation === 0) {
       this.#losses += 1;
       if (this.#result === null) return;
       const lost = this.#result;
       this.#result = null;
       this.#calculation = 'stale';
+      this.#reason = undefined;
       // Losing a result starts a new delivery of stored cells on both channels.
       // Retire the view so no old page can complete during that delivery.
       this.#dropView();
@@ -569,19 +576,18 @@ class Bridge implements ConnectionBridge {
       return this.#invalidated();
     }
     if (!isToken(writerToken)) return;
-    if (isSameResult(this.#result, generation, writerToken)) return;
+    if (isSameResult(this.#result, generation, writerToken)) {
+      // A read can reveal the result before its calculation returns. That read has no reason.
+      if (reason !== undefined && reason !== this.#reason)
+        this.#runState(this.#lastRun, 'current', reason);
+      return;
+    }
     if (!this.#isNewer(generation, writerToken)) return this.#late();
     this.#result = this.#newest = Object.freeze({ generation, writerToken });
     this.#calculation = 'current';
     const run = this.#announce(this.#result);
     this.#hub?.result({ revision: this.#revision, generation, writerToken, runId: run });
-    this.#send({
-      kind: 'calculation',
-      generation: this.#generation,
-      revision: this.#revision,
-      runId: run,
-      state: 'current',
-    });
+    this.#runState(run, 'current', reason);
   }
 
   /** Whether a result is newer than every result seen at the revision. */
@@ -628,20 +634,17 @@ class Bridge implements ConnectionBridge {
       const sheet = sheetOrdinal(this.#o, m.scope.sheet);
       if (this.#state !== 'open') return;
       if (sheet === null) {
-        this.#calculation = 'failed';
         return this.#runState(this.#announce(), 'failed', 'unavailable');
       }
       scope = { kind: 'sheet', sheet };
     }
     const run = this.#announce();
     if (!port) {
-      this.#calculation = 'unsupported';
       return this.#runState(run, 'unsupported');
     }
     const revision = this.#revision;
     const abort = new AbortController();
     this.#running = { run, revision, losses: this.#losses, abort };
-    this.#calculation = 'queued';
     this.#runState(run, 'queued');
     // Sending the queued state can synchronously close or revoke the session.
     if (this.#state !== 'open' || abort.signal.aborted) return;
@@ -660,7 +663,6 @@ class Bridge implements ConnectionBridge {
             abort.signal.aborted
           )
             return;
-          this.#calculation = 'calculating';
           this.#runState(run, 'calculating');
         },
         epoch
@@ -688,6 +690,7 @@ class Bridge implements ConnectionBridge {
     const denial = result?.ok === false && result.code && deniedOf(result.code);
     if (denial) return this.#deny(denial);
     const current = revision === this.#revision;
+    const partial = result?.ok === true ? partialReasonOf(result.code) : undefined;
     if (
       result?.ok === true &&
       current &&
@@ -707,16 +710,15 @@ class Bridge implements ConnectionBridge {
           // A repeated calculation can publish the same cells under a new run.
           const runId = this.#runs.advanced(run) ? this.#announce(this.#result) : run;
           this.#hub?.result({ revision, ...this.#result, runId, restored });
-          this.#runState(runId, 'current');
+          this.#runState(runId, 'current', partial);
         } else {
           // The result is older than one that is gone, or it was lost during the run.
           this.#late();
-          this.#calculation = 'stale';
           this.#runState(run, 'stale');
         }
       } else {
         // A later run id was announced meanwhile: the client drops this one, so announce anew.
-        this.#learn(generation, writerToken);
+        this.#learn(generation, writerToken, partial);
       }
     } else if (current && run === this.#lastRun) {
       const state =
@@ -724,7 +726,6 @@ class Bridge implements ConnectionBridge {
         (['unsupported', 'cancelled', 'failed', 'stale'] as const).includes(result.state)
           ? result.state
           : 'failed';
-      this.#calculation = state;
       this.#runState(
         run,
         state,
@@ -738,11 +739,9 @@ class Bridge implements ConnectionBridge {
     if (next && next.revision === this.#revision) this.#startCalculation(next);
   }
 
-  #runState(
-    run: number,
-    state: BridgeCalculationState,
-    reason?: ReturnType<typeof calculationReasonOf>
-  ): void {
+  #runState(run: number, state: BridgeCalculationState, reason?: CalculationReason): void {
+    this.#calculation = state;
+    this.#reason = reason;
     this.#send({
       kind: 'calculation',
       generation: this.#generation,

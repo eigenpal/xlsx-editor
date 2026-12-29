@@ -19,7 +19,7 @@ import type {
   InputSettlement,
 } from '../../../../core/src/editor/connection/types.ts';
 import type { ViewCell } from '../../workbook/protocol';
-import type { BridgeCalculate } from '../ports';
+import type { BridgeCalculate, BridgeCalculationResult } from '../ports';
 import { AREA, GEN, ManualScheduler, setup, TOKEN, type Setup } from './harness';
 
 const edit = (value: number, ref = 'B2'): ConnectionCommand => ({
@@ -246,6 +246,68 @@ describe('the real client and the bridge', () => {
     w.client.calculate();
     await w.flush();
     expect(w.client.status()).toMatchObject({ calculation: 'failed', calculationReason: 'busy' });
+  });
+
+  test('a partial result keeps its reason after a new channel', async () => {
+    let served: Setup['access'] | null = null;
+    const w = await online({
+      calculate: async (request) => {
+        served!.served.set(request.revision, { generation: 1, writerToken: 7 });
+        const { revision } = request;
+        return { ok: true, revision, generation: 1, writerToken: 7, code: 'work-limit' };
+      },
+    });
+    served = w.h.access;
+    w.client.calculate();
+    await w.flush();
+    const limited = { calculation: 'current', calculationReason: 'limits', view: 'current' };
+    expect(w.client.status()).toMatchObject(limited);
+    w.down();
+    w.up();
+    await w.flush();
+    expect(w.client.status()).toMatchObject(limited);
+    clean(w);
+  });
+
+  test('a partial result that is lost, also during a run, returns only with a new run', async () => {
+    const ends: ((result: BridgeCalculationResult) => void)[] = [];
+    const w = await online({ calculate: () => new Promise((resolve) => ends.push(resolve)) });
+    const result = { generation: 1, writerToken: 7 };
+    const partial = { ok: true, revision: 1, ...result, code: 'work-limit' } as const;
+    const calculate = async () => {
+      expect(w.client.calculate()).toEqual({ ok: true });
+      await w.flush();
+    };
+    const end = async () => {
+      w.h.access.served.set(1, result);
+      ends.shift()!(partial);
+      await w.flush();
+    };
+    const lose = async () => {
+      w.h.access.served.delete(1);
+      w.h.bridge.observe({ revision: 1, generation: 0 });
+      await w.flush();
+    };
+    const current = { calculation: 'current', calculationReason: 'limits', view: 'current' };
+    const stale = { calculation: 'stale', calculationReason: null };
+    await calculate();
+    await end();
+    expect(w.client.status()).toMatchObject(current);
+    await lose();
+    expect(w.client.status()).toMatchObject(stale);
+    // A new run restores the result with its reason.
+    await calculate();
+    await end();
+    expect(w.client.status()).toMatchObject(current);
+    // A run that the loss overtakes restores nothing.
+    await calculate();
+    await lose();
+    await end();
+    expect(w.client.status()).toMatchObject(stale);
+    await calculate();
+    await end();
+    expect(w.client.status()).toMatchObject(current);
+    clean(w);
   });
 
   test('a stored error value keeps its state, and stored pages carry the latest run', async () => {

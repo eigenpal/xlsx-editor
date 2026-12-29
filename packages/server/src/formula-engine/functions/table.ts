@@ -51,6 +51,8 @@ export interface FunctionContext {
   readonly kind: ParameterKind;
   /** The now of the run, a serial date-time (18.17.4.1), when the caller gives one. */
   readonly now?: number;
+  /** The scans that the conditional calls of one pass share. Absent when a call stands alone. */
+  readonly shared?: import('../criteria/shared-ranges').SharedRanges;
 }
 
 /**

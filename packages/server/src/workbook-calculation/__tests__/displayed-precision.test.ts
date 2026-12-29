@@ -54,6 +54,42 @@ describe('the calculation of a workbook', () => {
     expect(again.run()).toMatchObject({ ok: true, counts: { current: 3 } });
     expect(again.value(3)).toMatchObject(current(40.04));
   });
+  test('the same conditional sum rounds separately for each destination', () => {
+    // Use displayed inputs for COUNTIF and SUMIF (ECMA-376 Part 1, 18.17.7.55 and
+    // 18.17.7.307). Each x:f (CT_CellFormula, 18.3.1.40) saves its own rounded
+    // result in x:v (ST_Xstring, 18.3.1.96) when fullPrecision is false.
+    const sum = 'SUMIF(A1:B1,">10")';
+    const rows = row(1, [
+      money('A1', 10.005),
+      money('B1', 10.005),
+      money('C1', 111, sum),
+      c('D1', 222, { s: 2, f: sum }),
+      money('E1', 333, 'C1+D1'),
+      money('F1', 444, 'COUNTIF(A1:B1,">10")'),
+      money('G1', 555, 'SUMIF(C1:D1,">20")'),
+    ]);
+    const b = book(workbook(rows, ['0.00', '0']));
+    const columns = [2, 3, 4, 5, 6];
+    function check(first: number, expected: number[]) {
+      expect(b.run()).toMatchObject({ ok: true, counts: { current: 5 } });
+      expect(columns.map(b.value)).toMatchObject(expected.map(current));
+      const saved = saveWorkbookCopy(b.writer, b.ledger, { kind: 'plain', unattended: false });
+      if (!saved.ok) throw Error('no saved copy');
+      expect(saved).toMatchObject({ caches: 'current', incomplete: false });
+      expect(stored(saved.bytes, 6)).toEqual([first, 10.005, ...expected]);
+      const again = book(saved.bytes);
+      expect(again.ledger.published()).toBeNull();
+      expect(again.run()).toMatchObject({ ok: true, counts: { current: 5 } });
+      expect(columns.map(again.value)).toMatchObject(expected.map(current));
+    }
+    // Only the amount in C1 exceeds 20. D1 rounds the same sum to a whole number.
+    const original = [20.02, 20, 40.02, 2, 20.02];
+    check(10.005, original);
+    b.set('A1', 10.004);
+    check(10.004, [10.01, 10, 20.01, 1, 0]);
+    undo(b.writer);
+    check(10.005, original);
+  });
   test('the default and an explicit true use the stored inputs', () => {
     for (const precision of ['', '1', 'true', ' 1 ']) {
       const b = book(workbook(amounts, [CURRENCY], precision));

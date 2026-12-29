@@ -57,7 +57,13 @@ import { calcSettings } from './calc-settings';
 import { checkedResult } from './checked-results';
 import { finishScan } from '../workbook-source/steps';
 import { ordered } from './order';
-import { generationSteps, inGrid, otherSheetsMayHoldFormulas } from './generation';
+import {
+  generationSteps,
+  updatedGeneration,
+  inGrid,
+  otherSheetsMayHoldFormulas,
+} from './generation';
+import { allowRefresh, refreshFor } from './refresh';
 import { unseenFormulaSheets } from './unseen-formulas';
 import type { SaveFacts } from './save-policy';
 import { cacheable, type SavePin } from './save-plan';
@@ -234,6 +240,10 @@ function makeLedger(
   let staging = false;
   /** The last proven value of each formula cell, by sheet, then cell key. */
   let prior = new Map<SheetId, Map<number, Prior>>();
+  let priorUnits = 0;
+  // An incremental publication proves every retained value at the same
+  // sequence. Delay recording that age until a full merge needs it.
+  let priorSequence = 0;
   let memo: {
     snapshot: WorkbookSnapshot;
     text: (s: SheetId, r: number, c: number) => string | null;
@@ -343,6 +353,7 @@ function makeLedger(
           put(sheet, key, Object.freeze({ formula, value, sequence, units: charge }));
         }
       }
+    const cacheableCount = count;
     const older: { sheet: SheetId; key: number; entry: Prior }[] = [];
     for (const [sheet, cells] of prior)
       for (const [key, entry] of cells) {
@@ -350,7 +361,11 @@ function makeLedger(
         if (next.get(sheet)?.has(key)) continue;
         const { row, col } = keyAddress(key);
         if (formulaOf(snapshot, sheet, row, col) === entry.formula)
-          older.push({ sheet, key, entry });
+          older.push({
+            sheet,
+            key,
+            entry: priorSequence ? { ...entry, sequence: priorSequence } : entry,
+          });
       }
     const byAge = yield* ordered(
       older,
@@ -362,7 +377,53 @@ function makeLedger(
       if (units + entry.units > limits.maxTextUnits) continue;
       put(sheet, key, entry);
     }
-    return next;
+    return {
+      units,
+      complete: cacheableCount === run.count && count === cacheableCount,
+      apply: () => {
+        prior = next;
+        priorSequence = 0;
+      },
+    };
+  }
+
+  // The predecessor contains exactly the cacheable current values. Check
+  // the total text charge after replacements, then change only private
+  // retained entries at commit. No earlier publication reads this map.
+  function* updatePrior(run: Run, sequence: number) {
+    let units = priorUnits;
+    const writes: { cells: Map<number, Prior>; key: number; entry: Prior }[] = [];
+    for (const [sheet, staged] of run.staged) {
+      const cells = prior.get(sheet);
+      if (!cells) return;
+      for (const [key, outcome] of staged) {
+        yield;
+        const old = cells.get(key);
+        if (
+          !old ||
+          old.formula !== run.formulas.get(sheet)?.get(key) ||
+          outcome.kind !== 'current' ||
+          !cacheable(outcome.value)
+        )
+          return;
+        const value = outcome.value;
+        const charge = value.kind === 'string' ? value.text.length : 0;
+        units += charge - old.units;
+        writes.push({
+          cells,
+          key,
+          entry: Object.freeze({ formula: old.formula, value, sequence, units: charge }),
+        });
+      }
+    }
+    return {
+      units,
+      complete: true,
+      apply: () => {
+        for (const { cells, key, entry } of writes) cells.set(key, entry);
+        priorSequence = sequence;
+      },
+    };
   }
 
   /**
@@ -477,13 +538,24 @@ function makeLedger(
     const count = run.count;
     const changed = () =>
       guard(ticket) ?? (staging || count !== run.count ? refuse('busy') : undefined);
-    const built = yield* generationSteps(
-      ticket.identity,
-      nextSequence,
-      ticket.snapshot,
-      run.staged,
-      limits.maxScan
-    );
+    const update = refreshFor(ticket);
+    if (update && (update.previous !== published || update.count !== count))
+      return reject('proof-refused');
+    const built = update
+      ? yield* updatedGeneration(
+          ticket.identity,
+          nextSequence,
+          ticket.snapshot,
+          update.previous,
+          run.staged
+        )
+      : yield* generationSteps(
+          ticket.identity,
+          nextSequence,
+          ticket.snapshot,
+          run.staged,
+          limits.maxScan
+        );
     const stale = changed();
     if (stale) return stale;
     if (!built.ok) return reject(built.code);
@@ -492,9 +564,13 @@ function makeLedger(
     const { current, missing, unsupported } = built.generation.counts;
     if (!Number.isSafeInteger(maxFormulas) || current + missing + unsupported > maxFormulas)
       return reject('too-many-results');
-    const retained = yield* mergePrior(run, ticket.snapshot, built.generation.sequence);
+    const retained = update
+      ? yield* updatePrior(run, built.generation.sequence)
+      : yield* mergePrior(run, ticket.snapshot, built.generation.sequence);
     const latest = changed();
     if (latest) return latest;
+    if (!retained) return reject('proof-refused');
+    if (retained.units > limits.maxTextUnits) return reject('too-many-results');
     return {
       ok: true,
       commit: () => {
@@ -504,7 +580,9 @@ function makeLedger(
         c.scanned += built.scanned;
         c.published += 1;
         // The swap: one assignment each, after every check.
-        prior = retained;
+        retained.apply();
+        priorUnits = retained.units;
+        if (retained.complete) allowRefresh(built.generation);
         published = built.generation;
         finish('published');
         return { ok: true as const, generation: built.generation };

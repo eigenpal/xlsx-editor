@@ -53,7 +53,9 @@ function graph(sheets: MemorySheet[], budget = new GraphBudget()) {
       return address(members[0]!);
     });
   }
-  return { source, index, dirty, id, steps };
+  const plan = (request: OrderRequest) =>
+    finish(schedule({ index, dirty }, request, new GraphBudget()));
+  return { source, index, dirty, id, steps, plan };
 }
 
 describe('connected formula order', () => {
@@ -182,6 +184,30 @@ describe('connected formula order', () => {
     expect(g.steps({ targets: [g.id('Main!B1')], verified })).toEqual(due);
     expect(g.steps({ verified })).toEqual([...due, 'Main!C1']);
     expect(g.dirty.size).toBe(0);
+  });
+
+  test('a retry leaves a proven cycle and its readers alone', () => {
+    const g = graph([
+      {
+        name: 'S',
+        cells: {
+          A1: { f: '1+1' },
+          B1: { f: 'A1+C1' },
+          C1: { f: 'B1' },
+          D1: { f: 'C1+1' },
+          E1: { f: 'A1+D1' },
+          F1: { f: 'NOW()+G1' },
+          G1: { f: 'F1' },
+        },
+      },
+    ]);
+    g.dirty.clear();
+    const cycles = new Set(['S!B1', 'S!C1', 'S!F1', 'S!G1'].map(g.id));
+    const circular = (id: number) => cycles.has(id);
+    const request = { retry: [g.id('S!A1')], verified: (id: number) => id !== g.id('S!A1') };
+    // B1 reads A1, but a first value of A1 cannot end its cycle. The time can end the other one.
+    expect(g.steps({ ...request, circular })).toEqual(['S!A1', 'S!E1', ['S!F1', 'S!G1']]);
+    expect(g.steps(request)).toEqual(['S!A1', ['S!B1', 'S!C1'], 'S!D1', 'S!E1', ['S!F1', 'S!G1']]);
   });
 
   test('work limits and cancellation leave every identity pending', () => {
@@ -323,3 +349,36 @@ test('100,000 sparse pairs admit a cold order. Each warm query visits one indepe
   }
   expect(g.source.calls.formulas).toBe(1);
 }, 30_000);
+
+test('a retried formula lasts when no volatile formula is a known input', () => {
+  // D1 reads a volatile formula, B1 is one, and E1 has only a possible read of one.
+  const g = graph([
+    {
+      name: 'S',
+      cells: {
+        A1: { f: '1+1' },
+        B1: { f: 'NOW()' },
+        C1: { f: 'A1+1' },
+        D1: { f: 'B1+1' },
+        E1: { f: 'SUM(A1:B1)' },
+      },
+    },
+  ]);
+  const area = (left: number, right: number) => [{ top: 0, left, bottom: 0, right }];
+  const reads = [
+    { sheet: 'S', areas: area(0, 0), start: 0 },
+    { sheet: 'S', areas: area(0, 1), start: 0, possible: true as const },
+  ];
+  finish(g.index.replaceReads(new Map([[g.id('S!E1'), reads]]), new GraphBudget()));
+  g.dirty.clear();
+  const lasting = (...keys: string[]) => {
+    const retry = keys.map(g.id);
+    const set = g.plan({ retry, verified: (id) => !retry.includes(id) }).lasting;
+    return keys.filter((key) => set.has(g.id(key)));
+  };
+  expect(lasting('S!B1', 'S!C1', 'S!D1', 'S!E1')).toEqual(['S!C1', 'S!E1']);
+  expect(lasting('S!B1', 'S!D1')).toEqual([]);
+  const at = { sheet: 'S', row: 0, col: 1 };
+  const follows = (key: string) => g.index.follows(g.id(key), at, new GraphBudget());
+  expect(['S!D1', 'S!E1'].map(follows)).toEqual([true, false]);
+});

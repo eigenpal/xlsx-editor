@@ -1,5 +1,10 @@
 import type { ConnectedCellResults } from '../../../packages/core/src/editor/connected-editor';
-import type { CalculationState } from '../../../packages/core/src/editor/connection/types';
+import type {
+  CalculationReason,
+  CalculationState,
+  ConnectionStatus,
+  ViewRefusalCode,
+} from '../../../packages/core/src/editor/connection/types';
 import type { CopyCalculation } from '../transport/protocol';
 
 // The number format of the total applies here, as in the grid (CT_NumFmt,
@@ -18,7 +23,8 @@ export function showTotal(
   online: boolean,
   pending: number,
   calculation: CalculationState,
-  results: ConnectedCellResults | null
+  results: ConnectedCellResults | null,
+  refused: ViewRefusalCode | null = null
 ) {
   const hidden = (tag: string) => ({ tag, text: '—', incomplete: false });
   if (!online) return hidden('Unavailable');
@@ -37,6 +43,12 @@ export function showTotal(
   const cell = results?.cell('Items', 3, 3);
   if (calculation === 'stored' && results?.state === 'stored' && cell?.state === 'stored')
     return { tag: 'Stored', text: totalText(results, cell), incomplete: false };
+  // No page follows a refused view. A run that waits or gave no result keeps its own state.
+  if (
+    refused &&
+    (calculation === 'current' ? !results?.current : calculation === 'stored' && !results)
+  )
+    return hidden('Unavailable');
   if (calculation !== 'current')
     return hidden(
       calculation === 'stored' && cell?.state === 'stale'
@@ -89,6 +101,62 @@ export function quantityGuide(
     default:
       return '';
   }
+}
+
+/** What a user can do about a work limit, or null for another reason. */
+export function limitText(calculation: CalculationState, reason: CalculationReason | null) {
+  if (reason !== 'limits') return null;
+  return calculation === 'current'
+    ? 'Some formulas need too much work. Calculate again. If results are still missing, use smaller ranges. A saved copy can contain old results.'
+    : 'Calculation reached a server limit. Try again, or use smaller ranges.';
+}
+
+export function label(text: string) {
+  return text.charAt(0).toUpperCase() + text.slice(1).replaceAll('-', ' ');
+}
+
+/** Why the server sends no results for the requested range, and a next step that can help. */
+function refusalText(code: ViewRefusalCode, calculation: CalculationState) {
+  switch (code) {
+    // The range follows the viewport, so the user cannot select a smaller one.
+    case 'too-large':
+      return 'The requested range is too large to show results.';
+    case 'forbidden':
+      return 'You do not have access to results for the requested range.';
+    case 'unknown-sheet':
+      return 'The server cannot find the worksheet of the requested range.';
+    case 'closed':
+      return 'The server stopped sending results for the requested range.';
+    // The session requests this range again after the next run. Calculate is off during a run.
+    case 'unavailable':
+      return calculation === 'queued' || calculation === 'calculating'
+        ? 'Results for the requested range are unavailable.'
+        : 'Results for the requested range are unavailable. Calculate again to request them.';
+  }
+}
+
+/** The message that comes before the state of the total, or null. */
+export function priorityNotice(
+  pending: number,
+  status: Pick<ConnectionStatus, 'calculation' | 'calculationReason' | 'viewRefusal'>,
+  incomplete: boolean
+) {
+  // An edit that waits disables Calculate, so its message comes before the advice to calculate.
+  if (pending) return 'Waiting for confirmation…';
+  // A refused view sends no results, so another calculation alone might not show them.
+  // The session clears the refusal when it requests a view again.
+  if (status.viewRefusal) {
+    const text = refusalText(status.viewRefusal, status.calculation);
+    // The user can still save a partial run. Its usual advice to calculate again is left out,
+    // because a new run shows results only for the refusal that already says so.
+    return status.calculation === 'current' && status.calculationReason === 'limits'
+      ? `${text} Some formulas need too much work. A saved copy can contain old results.`
+      : text;
+  }
+  return (
+    limitText(status.calculation, status.calculationReason) ??
+    (incomplete ? 'Calculation is incomplete. A saved copy can contain old results.' : null)
+  );
 }
 
 export function savedCopy(calculation: CopyCalculation) {

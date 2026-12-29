@@ -10,7 +10,7 @@ import {
   type EditorConnectionOptions,
   type XlsxEditorInstance,
 } from '../index';
-import type { CalculationState, ConnectionNotice } from '../connection/types';
+import type { CalculationReason, CalculationState, ConnectionNotice } from '../connection/types';
 import { statusSlice, statusView } from '../chrome-status';
 import { GEN, ManualScheduler, opened, page, receipt } from '../connection/__tests__/harness';
 
@@ -34,8 +34,15 @@ async function session(bytes = book, save?: EditorConnectionOptions['save']) {
   const { connection: conn } = result;
   conn.receive(opened(1));
   conn.setView('Items', { top: 0, left: 0, bottom: 3, right: 3 });
-  const run = (state: CalculationState, runId = 1, revision = 1) =>
-    conn.receive({ kind: 'calculation', generation: GEN, revision, runId, state });
+  const run = (state: CalculationState, runId = 1, revision = 1, reason?: CalculationReason) =>
+    conn.receive({
+      kind: 'calculation',
+      generation: GEN,
+      revision,
+      runId,
+      state,
+      ...(reason ? { reason } : {}),
+    });
   const viewId = () => sent.filter((m) => m.kind === 'view').at(-1)!.viewId;
   const notice = (code: ConnectionNotice | undefined, tone?: 'error' | 'info' | 'success') => {
     const snap = viewer.snapshot();
@@ -158,6 +165,40 @@ test('a slow save refusal does not withdraw a result that arrived after the requ
   notice('current', 'success');
 });
 
+for (const order of ['before', 'after'] as const)
+  test(`a limit reason ${order} the save refusal does not show lost results as current`, async () => {
+    let answer!: (outcome: 'calculation-required') => void;
+    const h = await session(book, () => new Promise((resolve) => (answer = resolve)));
+    const { conn, run, notice, viewId } = h;
+    const values = [{ row: 0, col: 1, state: 'current' as const, text: '10' }];
+    run('current');
+    conn.receive(page(viewId(), 1, 1, 0, true, values));
+    notice('current', 'success');
+    const saving = conn.save();
+    // The same run can report its work limit after its result.
+    if (order === 'before') {
+      run('current', 1, 1, 'limits');
+      conn.receive(page(viewId(), 1, 1, 0, true, values));
+      notice('current', 'success');
+    }
+    const old = viewId();
+    answer('calculation-required');
+    expect(await saving).toMatchObject({ ok: true, outcome: 'calculation-required' });
+    if (order === 'after') run('current', 1, 1, 'limits');
+    // A page that was read before the refusal proves nothing about the results now.
+    expect(viewId()).toBeGreaterThan(old);
+    notice('receiving', 'info');
+    conn.receive(page(old, 1, 1, 0, true, values));
+    notice('receiving', 'info');
+    conn.receive({
+      kind: 'invalidated',
+      generation: GEN,
+      revision: 1,
+      invalidation: { scope: 'workbook' },
+    });
+    notice('stale');
+  });
+
 for (const input of ['a draft', 'a refused input'])
   test(`a save that needs a calculation withdraws the results behind ${input}`, async () => {
     let answer!: (outcome: 'calculation-required') => void;
@@ -190,6 +231,33 @@ for (const input of ['a draft', 'a refused input'])
     notice('stale');
     expect(h.sent.filter((m) => m.kind === 'calculate')).toHaveLength(0);
   });
+
+test('a work limit has its own notice only while a result is missing for that reason', async () => {
+  const { viewer, conn, run, notice, viewId } = await session();
+  const missing = [{ row: 0, col: 1, state: 'stale' as const, text: '' }];
+  const known = [
+    { row: 0, col: 1, state: 'current' as const, valueKind: 'number' as const, text: '10' },
+  ];
+  run('current', 1, 1, 'limits');
+  notice('receiving', 'info');
+  conn.receive(page(viewId(), 1, 1, 0, true, missing));
+  notice('limited');
+  // The formula over the limit is outside this sheet: the visible results are current.
+  run('current', 2, 1, 'limits');
+  conn.receive(page(viewId(), 1, 2, 0, true, known));
+  notice('current', 'success');
+  run('current', 3);
+  conn.receive(page(viewId(), 1, 3, 0, true, missing));
+  notice('incomplete');
+  run('failed', 4, 1, 'limits');
+  notice('limitReached', 'error');
+  run('failed', 5, 1, 'busy');
+  notice('failed', 'error');
+  viewer.enterValue('4', { row: 0, col: 0 });
+  notice('waiting', 'info');
+  conn.receive(receipt(1, 1));
+  notice('stale');
+});
 
 test('an edit awaiting a reply cannot mask authorization loss or a request to resync', async () => {
   const { conn, viewer, notice } = await session();

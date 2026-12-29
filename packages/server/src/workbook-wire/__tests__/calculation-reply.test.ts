@@ -172,9 +172,25 @@ describe('calculation reply', () => {
       const value =
         diagnostic === 'incomplete-snapshot'
           ? success({ diagnostic })
-          : success({ counts: counts({ missing: 1, participants: 2 }), diagnostic });
+          : success({
+              counts: counts({ missing: 1, participants: 2, unsupported: 1 }),
+              diagnostic,
+            });
       expect(decodeCalculationReply(encoded(value))).toEqual(value);
     }
+  });
+
+  test('a work limit needs a formula with an unsupported result', () => {
+    const diagnostic = 'work-limit' as const;
+    expect(encodeCalculationReply(success({ diagnostic }))).toBeNull();
+    expect(
+      encodeCalculationReply(success({ counts: counts({ missing: 1 }), diagnostic }))
+    ).toBeNull();
+    const value = success({ counts: counts({ unsupported: 1 }), diagnostic });
+    const bytes = encoded(value);
+    expect(decodeCalculationReply(bytes)).toEqual(value);
+    // Positions are part of the wire: a new diagnostic never moves an older one.
+    expect(bytes[7]).toBe(7);
   });
 
   test('the encoder refuses values out of range or not its own', () => {

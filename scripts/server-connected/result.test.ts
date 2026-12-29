@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { ConnectedCellResults } from '../../packages/core/src/editor/connected-editor';
 import type { ConnectionCell } from '../../packages/core/src/editor/connection/types';
-import { quantityGuide, savedCopy, showTotal } from './page/result';
+import { limitText, quantityGuide, savedCopy, showTotal } from './page/result';
 import { followTotal } from './page/follow-total';
 
 function view(
@@ -257,4 +257,11 @@ test('the guide waits for a total formula after replacement, clearing and undo',
     expect(quantityGuide(true, 0, showTotal(true, 0, 'current', results))).toBe('');
   }
   expect(quantityGuide(true, 0, showTotal(true, 0, 'current', restored))).toContain('B2');
+});
+
+test('a work limit names a next step, and other reasons keep their own message', () => {
+  expect(limitText('current', 'limits')).toMatch(/Calculate again\. .* use smaller ranges/);
+  expect(limitText('failed', 'limits')).toContain('server limit');
+  for (const reason of ['busy', 'forbidden', 'unavailable', null] as const)
+    expect(limitText('failed', reason)).toBeNull();
 });

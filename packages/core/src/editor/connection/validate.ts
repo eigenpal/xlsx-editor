@@ -188,7 +188,19 @@ export function hostMessage(v: unknown): HostMessage | null {
         receipts.push(read);
       }
       if (receipts.length > 0 && receipts.at(-1)!.requestId !== lastRequestId) return null;
-      return { kind, generation, revision, lastRequestId, oldestRequestId, receipts, calculation };
+      const calculationReason = own(v, 'calculationReason');
+      const read = {
+        kind,
+        generation,
+        revision,
+        lastRequestId,
+        oldestRequestId,
+        receipts,
+        calculation,
+      } as const;
+      if (calculationReason === undefined) return read;
+      if (!oneOf(CALCULATION_REASONS, calculationReason)) return null;
+      return { ...read, calculationReason };
     }
     case 'receipt': {
       const read = receipt(own(v, 'receipt'));

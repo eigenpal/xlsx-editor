@@ -155,6 +155,7 @@ The closed reason list is in `packages/server/src/formula-engine/reasons.ts`:
 | `unknown-input` | An `unknown` input, or a formula cell that is not reached and has no stored `x:v` | The cell |
 | `no-clock` | `TODAY` or `NOW` with no `now` | None |
 | `unreadable-formula` | Text that the tokenizer or the parser cannot read | None |
+| `work-limit` | A call that needs more steps than a [connected calculation](../server-workbook-calculation/design.md) can give it. A run of this engine alone stops with `limit` instead | The function name |
 
 A subject from the file is cut to 64 code units.
 

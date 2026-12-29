@@ -348,7 +348,9 @@ describe('save header', () => {
     expect(variant((b) => (b[17] = 3))).toBeNull(); // Unknown flag.
     expect(variant((b) => view(b).setUint16(20, 257))).toBeNull(); // Count past the slots.
     expect(variant((b) => view(b).setUint16(20, 2))).toBeNull(); // A filled slot past the count.
-    expect(variant((b) => (b[128 + 12] = 11))).toBeNull(); // Unknown reason.
+    // The next code, and no code, are unknown reasons.
+    expect(variant((b) => (b[128 + 12] = UNSUPPORTED_REASONS.length + 1))).toBeNull();
+    expect(variant((b) => (b[128 + 12] = 0))).toBeNull();
     expect(variant((b) => (b[128 + 13] = 1))).toBeNull(); // Reserved byte of a slot.
     expect(variant((b) => (b[SAVE_HEADER_BYTES - 1] = 1))).toBeNull(); // Unused slot.
     expect(variant((b) => view(b).setUint32(48, 0x20_0000))).toBeNull(); // U53 high word.

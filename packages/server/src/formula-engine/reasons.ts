@@ -12,7 +12,7 @@ Production use requires a commercial agreement: licensing@eigenpal.com
 // The error values that the engine does calculate are those of ECMA-376 Part 1, 18.17.3, and are
 // values, not reasons.
 
-/** Each unsupported reason, in the order of the table of design D7. */
+/** Each unsupported reason, in the order of the table of design D7. Append only: a copy lists it by position. */
 export const UNSUPPORTED_REASONS = [
   /** A function outside the first set, other than `INDIRECT` and `OFFSET`. Subject: its name. */
   'function-not-calculated',
@@ -34,6 +34,8 @@ export const UNSUPPORTED_REASONS = [
   'no-clock',
   /** Text that the tokenizer or the parser cannot read. No subject. */
   'unreadable-formula',
+  /** A call that needs more work than the run can give it. Subject: the function name. */
+  'work-limit',
 ] as const;
 
 /** One unsupported reason of design D7. */
@@ -75,6 +77,7 @@ export const REASON_SUBJECTS: ReadonlyMap<
   ['unknown-input', 'cell'],
   ['no-clock', 'none'],
   ['unreadable-formula', 'none'],
+  ['work-limit', 'function'],
 ]);
 
 /**

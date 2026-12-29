@@ -29,6 +29,7 @@ describe('the unsupported reasons', () => {
       'unknown-input',
       'no-clock',
       'unreadable-formula',
+      'work-limit',
     ]);
   });
 
@@ -55,6 +56,7 @@ describe('the unsupported reasons', () => {
       'input-not-calculated',
       'outside-subset',
       'unknown-input',
+      'work-limit',
     ]);
   });
 

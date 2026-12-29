@@ -249,7 +249,8 @@ export function bindWorkbookConnection(options: WorkbookConnectionOptions): Work
         case 'calculation-unavailable':
           return refused('unsupported', failure);
         default:
-          return refused('failed', failure);
+          // A stopped run has its own code: the user can reduce its work.
+          return refused('failed', result.calculation === 'work-limit' ? 'work-limit' : failure);
       }
     }
   };
@@ -270,7 +271,13 @@ export function bindWorkbookConnection(options: WorkbookConnectionOptions): Work
       counts.unpublished += 1;
       return refused('unsupported', 'calculation-unavailable');
     }
-    return { ok: true, revision, generation: value.resultSequence, writerToken };
+    const publication = {
+      ok: true,
+      revision,
+      generation: value.resultSequence,
+      writerToken,
+    } as const;
+    return value.diagnostic === 'work-limit' ? { ...publication, code: 'work-limit' } : publication;
   }
 
   const bridge = createConnectionBridge({

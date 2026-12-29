@@ -478,6 +478,16 @@ function compareText(a: string, b: string, counter: RunCounter): number {
 }
 
 /**
+ * What stops a search at two numbers that the caller does not order, or undefined to compare them
+ * as doubles. VLOOKUP and MATCH have no such check (design D3, `double-arithmetic`).
+ */
+export type NumberCheck = (a: number, b: number) => Stop | undefined;
+
+/** The stop of a check for two values, when both are numbers. */
+const checked = (check: NumberCheck | undefined, a: OperandValue, b: OperandValue) =>
+  check && a.kind === 'number' && b.kind === 'number' ? check(a.value, b.value) : undefined;
+
+/**
  * The index of the first key that equals `lookup`, -1 for none, or the value that stops. Each
  * code unit of the lookup text and of a text key counts as read before the check of its
  * characters. Two plain texts of different lengths are not equal, with no more read.
@@ -486,7 +496,8 @@ function exactIndex(
   lookup: OperandValue,
   table: Table,
   across: boolean,
-  context: FunctionContext
+  context: FunctionContext,
+  check?: NumberCheck
 ): number | Stop {
   const counter = context.counter;
   const key = lookup.kind === 'empty' ? { kind: 'string' as const, text: '' } : lookup;
@@ -512,6 +523,8 @@ function exactIndex(
         : value.text.length === key.text.length && compareText(value.text, key.text, counter) === 0;
       if (!equal) return true;
     } else if (value.kind === 'number' || value.kind === 'boolean') {
+      stop = checked(check, value, key);
+      if (stop) return false;
       if (value.value !== (key as typeof value).value) return true;
     } else return true;
     found = index;
@@ -529,7 +542,8 @@ function approximateIndex(
   table: Table,
   across: boolean,
   descending: boolean,
-  context: FunctionContext
+  context: FunctionContext,
+  check?: NumberCheck
 ): number | Stop {
   const counter = context.counter;
   if (lookup.kind === 'boolean') return unsupported('unsorted-lookup');
@@ -560,6 +574,8 @@ function approximateIndex(
         return false;
       }
     }
+    stop = previous && checked(check, previous, value);
+    if (stop) return false;
     const order = (a: OperandValue, b: OperandValue) =>
       a.kind === 'string' && b.kind === 'string'
         ? compareText(a.text, b.text, counter)
@@ -571,6 +587,9 @@ function approximateIndex(
     const probe = lookup.kind === 'empty' ? { kind: 'string' as const, text: '' } : lookup;
     if (probe.kind === value.kind) {
       const side = order(value, probe);
+      // A key at or below the lookup value stays there in both readings.
+      if (descending ? side < 0 : side > 0) stop = checked(check, value, probe);
+      if (stop) return false;
       if (descending ? side >= 0 : side <= 0) found = at;
     }
     previous = value;
@@ -578,6 +597,26 @@ function approximateIndex(
     return true;
   });
   return input ?? stop ?? found;
+}
+
+/**
+ * The index of the column whose key in the top row of `source` meets `lookup`, -1 for none, or the
+ * value that stops: the leftmost equal key, or the last key at or below `lookup` when
+ * `approximate`. HLOOKUP searches with it. The search reads only the top row. The caller refuses a
+ * reference of several areas first.
+ */
+export function topRowIndex(
+  lookup: OperandValue,
+  source: StackValue,
+  approximate: boolean,
+  context: FunctionContext,
+  check: NumberCheck
+): number | Stop {
+  const table = tableOf(source);
+  if (!table) return notCalculated('HLOOKUP');
+  return approximate
+    ? approximateIndex(lookup, table, true, false, context, check)
+    : exactIndex(lookup, table, true, context, check);
 }
 
 /**

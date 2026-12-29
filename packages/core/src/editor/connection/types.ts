@@ -193,6 +193,8 @@ export interface OpenedMessage {
   readonly oldestRequestId: number;
   readonly receipts: readonly ConnectionReceipt[];
   readonly calculation: CalculationState;
+  /** The reason of that state, as the last calculation message carried it. */
+  readonly calculationReason?: CalculationReason;
 }
 
 /** A durable receipt. `duplicate` marks the reply to a retry of a recorded request. */
@@ -221,7 +223,10 @@ export interface InvalidatedMessage {
   readonly invalidation: ConnectionInvalidation;
 }
 
-/** Why a run gave no result: a fixed code of the host, never a text. */
+/**
+ * Why a run gave no result: a fixed code of the host, never a text. With the state `current`,
+ * `limits` says that some formulas need more work than the run can give them.
+ */
 export type CalculationReason = 'forbidden' | 'busy' | 'limits' | 'unavailable';
 
 /** The state of a calculation run of a revision. */
@@ -231,7 +236,10 @@ export interface CalculationMessage {
   readonly revision: number;
   readonly runId: number;
   readonly state: CalculationState;
-  /** Why a `failed`, `cancelled` or `unsupported` run gave no result, when the host says. */
+  /**
+   * Why a `failed`, `cancelled` or `unsupported` run gave no result, when the host says. A
+   * `current` run can have `limits`: it published only the results that fit its work limit.
+   */
   readonly reason?: CalculationReason;
 }
 
@@ -370,9 +378,11 @@ export type ConnectionNotice =
   | 'visible'
   | 'current'
   | 'incomplete'
+  | 'limited'
   | 'error'
   | 'cancelled'
   | 'failed'
+  | 'limitReached'
   | 'offline'
   | 'unauthorized'
   | 'retry';
@@ -392,7 +402,7 @@ export interface ConnectionStatus {
   /** Pages that wait for a slow reader, not yet acknowledged: at most four. */
   readonly heldPages: number;
   readonly calculation: CalculationState;
-  /** Why the last run of the confirmed revision gave no result, or null. */
+  /** Why the last run of the confirmed revision gave no result or only a part, or null. */
   readonly calculationReason: CalculationReason | null;
   readonly view: ViewState;
   /** Why the host refused the view, while the view is `failed` by that refusal; else null. */

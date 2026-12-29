@@ -17,7 +17,19 @@ import { FormulaTemplates } from './templates';
 import { TableReaders } from './request/tables';
 
 type Visitor = (id: number) => void;
-type Trait = 'anywhere' | 'volatile' | 'visibility' | 'format' | 'structure' | 'dataTable';
+/** `today` and `now` are the volatile formulas that read the clock of a run. */
+export type ClockTrait = 'today' | 'now';
+type Trait =
+  ClockTrait | 'anywhere' | 'volatile' | 'visibility' | 'format' | 'structure' | 'dataTable';
+const TRAITS = [
+  'volatile',
+  'today',
+  'now',
+  'visibility',
+  'format',
+  'structure',
+  'anywhere',
+] as const;
 
 const single = (ref: CellRef): CellArea => ({
   top: ref.row,
@@ -98,10 +110,32 @@ export class DependencyIndex {
     this.#positions.visit(sheet, area, budget.step, accept);
   }
 
-  /** Only actual formula points in a reference are ordering dependencies. */
+  /**
+   * Only actual formula points in a reference are ordering dependencies. A possible read of a
+   * refused call is none. It could close a cycle that no evaluation of the formulas has.
+   */
   prerequisites(id: number, budget: GraphBudget, accept: Visitor) {
-    for (const input of this.formula(id).inputs)
+    for (const input of this.formula(id).inputs) {
+      if (input.possible) continue;
       for (const area of input.areas) this.inArea(input.sheet, area, budget, accept);
+    }
+  }
+
+  /** Whether a reader has more than a possible read of this cell. */
+  follows(id: number, { sheet, row, col }: CellRef, budget: GraphBudget): boolean {
+    const { inputs } = this.formula(id);
+    // The possible reads are always the last ones. Most formulas have none.
+    if (!inputs[inputs.length - 1]?.possible) return true;
+    for (const input of inputs) {
+      budget.step();
+      if (input.possible) return false;
+      if (input.sheet !== sheet) continue;
+      for (const { top, left, bottom, right } of input.areas) {
+        budget.step();
+        if (top <= row && row <= bottom && left <= col && col <= right) return true;
+      }
+    }
+    return false;
   }
 
   /** Static readers and possible dynamic targets. Visit 'anywhere' once per batch. */
@@ -234,7 +268,7 @@ export class DependencyIndex {
       users.change(key, id, add);
       if (users.empty) this.#names.delete(scope);
     }
-    for (const kind of ['volatile', 'visibility', 'format', 'structure', 'anywhere'] as const) {
+    for (const kind of TRAITS) {
       if (f[kind]) this.#traits.change(kind, id, add);
     }
     if (f.type === 'dataTable') this.#traits.change('dataTable', id, add);

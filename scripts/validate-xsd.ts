@@ -442,9 +442,9 @@ function validateFixtures(): boolean {
 /** An element name as xmllint quotes it, `{namespace}local`, and an attribute name. */
 const ELEMENT = String.raw`'\{([^{}'\s]*)\}([A-Za-z_][\w.-]*)'`;
 const NAME = String.raw`[A-Za-z_][\w.:-]*`;
-/** The start of a validity message: the prefix of xmllint, then the element and the attribute. */
+// The validator can omit the element name from its prefix. Keep only declared names below.
 const HEAD = new RegExp(
-  String.raw`^(?:element ${NAME}: Schemas validity error : )?(Element ${ELEMENT}(?:, attribute '(${NAME})')?: )`
+  String.raw`^(?:(?:element ${NAME}: )?Schemas validity error : )?(Element ${ELEMENT}(?:, attribute '(${NAME})')?: )`
 );
 /** A type name of the schemas, with its namespace when xmllint gives one. */
 const TYPE = String.raw`(?:\{[^{}'\s]*\})?${NAME}`;

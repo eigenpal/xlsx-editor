@@ -28,6 +28,9 @@ bun run test
 
 `bun install` also installs the pre-commit hook.
 
+Run `bun run demo:calculate` to [test server calculation](scripts/server-sample/README.md) without containers.
+Use the [connected example](scripts/server-connected/README.md) to edit a workbook with an isolated worker.
+
 ## Architecture overview
 
 The engine design reads a workbook into one canonical tree per part, edits it only through typed ops, and lays out and paints the grid from that tree. For the pipeline and its rules, see "Architecture: one pipeline" in [Agent instructions](AGENTS.md).

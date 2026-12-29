@@ -1,5 +1,8 @@
 # Connected workbook example
 
+To calculate a fixed sample without containers, run `bun run demo:calculate`.
+See [Try server calculation](../server-sample/README.md) for the steps and limits.
+
 This example starts a temporary server and one client on the loopback interface. The writer and calculation worker use the EigenPal Pro License. The example only opens the synthetic Items workbook. It does not accept uploads. It builds the workbook in memory and checks its digest before it starts a session.
 
 Use a clean checkout with every change committed. Install the pinned workspace dependencies and build the packages. The [host checks](../server-isolation/live-probe.ts) require delegated cgroup v2 controllers, a user service manager and a rootless container runtime. Use the runtime version specified by the host checks. Supply the approved system call profile, its expected digest and the expected worker profile digest from the operator. Keep the profiles and approval records outside the browser.

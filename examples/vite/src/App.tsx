@@ -40,6 +40,7 @@ import { SAMPLE } from './sample.ts';
 import { SAMPLE_URL } from './workbooks.ts';
 import { RENAME_ROW_LABEL, titleOf } from './workbook-names.ts';
 import { WorkbookName } from './WorkbookName.tsx';
+import { Workbench } from './Workbench.tsx';
 import {
   keptSaveHolds,
   saveFile,
@@ -760,25 +761,5 @@ export function App() {
         </main>
       </XlsxEditor.Viewport>
     </XlsxEditor.Root>
-  );
-}
-
-/**
- * The formula bar, the grid, the status messages, the footer with the sheet tabs and the zoom, and
- * the grid context menu, in one card.
- */
-function Workbench() {
-  return (
-    <div className="demo-canvas">
-      <XlsxEditor.FormulaBar />
-      <XlsxEditor.Content />
-      <XlsxEditor.StatusMessage />
-      <div className="xlsx-footer">
-        <XlsxEditor.SheetTabs />
-        <XlsxEditor.SelectionTotals />
-        <XlsxEditor.ZoomControl />
-      </div>
-      <XlsxEditor.ContextMenu />
-    </div>
   );
 }

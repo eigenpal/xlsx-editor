@@ -1,10 +1,10 @@
-// The field that holds the keyboard of the open cell edit. One edit shows in two fields: the cell
-// editor in the grid, and the content field of the formula bar or a field of the host. Each field
-// keeps its own caret and selection, and `XlsxEditorInstance.focus()` always takes the cell editor,
-// whose caret is at the end of a text that the other field typed. A menu or a toolbar popup that
-// closes must give the keyboard back to the field that had it, so the next key goes to the caret
-// that the user set. This module keeps that field for each editor. A focus that enters the grid
-// clears it (`surface-render.ts`), so a field never takes the keyboard of a later edit in the cell.
+// The cell editor and the formula bar show the same edit. Each field keeps its own caret and selection.
+// `XlsxEditorInstance.focus()` keeps a focused formula bar. While picking a reference on another
+// sheet, it can also return to the last formula bar used for the edit (`FormulaDraft.openBar`).
+// Otherwise it focuses the cell editor during an edit, or the grid when no edit is open.
+// A menu or toolbar popup takes focus away from the field, which can also belong to the host.
+// Remember that field so the next key goes to the same caret when the popup closes.
+// Focus entering the grid clears the remembered field (`surface-render.ts`).
 // ECMA-376 defines the formula that a commit stores (Part 1, 18.3.1.40, `x:f`, CT_CellFormula), and
 // it says nothing about the focus or the caret of an editor.
 

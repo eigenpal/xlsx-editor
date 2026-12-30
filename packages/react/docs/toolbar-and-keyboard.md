@@ -413,7 +413,9 @@ When a press elsewhere in the editor closes a list, a menu, or the **More** pane
 
 Escape or **Cancel** can leave the focus on a toolbar button or a menu button after its list, menu, or dialog closes. The next pointer press on the toolbar moves the focus to the grid, also a press on a disabled control. A press on a menu does the same when the focus is on a toolbar button. A key, such as Enter on **Bold**, keeps the focus on the control. If the focus is in a field or on a control of your own in the toolbar, it stays there. To move it, call `focus()` on the editor.
 
-If a cell edit is open, these presses move the focus to the field that held the edit last: the cell editor or the formula bar. The field keeps its caret and its selection. The same is true for a choice that leaves the edit open, such as a zoom, or a format when the editor cannot store the edit. `focus()` on the editor always moves the focus to the cell editor. For a field of your own, see [Editing cells](editing-cells.md).
+During a cell edit, these presses return focus to the field you last used. The cell editor or formula bar keeps its caret and text selection. This also applies when you change the zoom or choose a format and the edit stays open. For a field of your own, see [Editing cells](editing-cells.md).
+
+If the formula bar has focus during an edit, `focus()` keeps the caret and text selection there. When you pick a reference on another worksheet, `focus()` can also return to the formula bar. This happens if neither field has focus and you last used the formula bar. Otherwise, `focus()` moves to the cell editor during an edit. With no open edit, it moves to the grid.
 
 A disabled control keeps the keyboard, and a press on it runs nothing. A menu button, such as **Insert and delete** or **Clear**, is disabled with the reason of its first item when every item of its menu is disabled. A control of your own that cannot take the focus, such as a hidden input or a disabled control, is not a stop. If a control of your own moves the focus on when it gets the focus, for example to a field of its own or to a popup, the focus stays where the control moved it.
 

@@ -34,6 +34,7 @@ import {
   contentFieldText,
   editMoveOf,
   formulaSlice,
+  holdEditField,
   insertFieldText,
   keepGridFocus,
   pressFieldBox,
@@ -266,7 +267,10 @@ export const FormulaBar = defineComponent({
               onKeydown={onKeydown}
               onKeyup={showLine}
               onMouseup={showLine}
-              onFocus={showLine}
+              onFocus={(e: FocusEvent) => {
+                holdEditField(editor.value, e.currentTarget as HTMLTextAreaElement);
+                showLine(e);
+              }}
               onSelect={showLine}
             />
             {/* The engine fills it: what the arrow keys do in an open formula (`formula-cue.ts`). */}

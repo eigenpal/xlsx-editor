@@ -5,10 +5,13 @@
 // where focus in the pages does; the editor's own modals carry `data-xlsx-dialog` or
 // `data-xlsx-modal` instead of `data-docx-dialog` or `data-docx-modal`; and the comments say
 // "grid" for "pages", "keyboard" for "caret" in the focus rule, and the one line of the
-// instance-container comment is rewrapped. Three intended differences in the logic. A press in a
+// instance-container comment is rewrapped. Five intended differences in the logic. A press in a
 // modal dialog of this editor does not close the popup under it, because the dialog gives the
 // keyboard back to the popup when it closes. A dialog that holds the popup itself is not above
-// it, so a press, a focus move, or an Escape beside the popup closes it. And an Escape from
+// it, so a press, a focus move, or an Escape beside the popup closes it. A press that closes a
+// popup with the focus in it moves the focus first (`releaseKeyboard`, and `releasePopupFocus`
+// for a press on the popup's own trigger). The return of the keyboard to the field of an open
+// cell edit (`edit-field.ts`) closes no popup, as focus in the grid does not. And an Escape from
 // outside the editor that closes the popup also calls `preventDefault` (not `stopPropagation`).
 // One Escape closes one layer, and the open popup is the top layer. A host that closes its own
 // layer on Escape, such as a side panel that holds the editor, checks `defaultPrevented` and
@@ -41,8 +44,10 @@
 // OUTSIDE PRESS: the painted grid cancel `pointerdown`, and a cancelled `pointerdown`
 // suppresses the compatibility `mousedown`. A `mousedown` listener therefore never hears a
 // press on the grid. A press in a dialog above the popup is not outside. See
-// `listenForOutsidePress`.
+// `listenForOutsidePress`. Nor is a press on the popup's own trigger: its click closes the popup,
+// and the adapter calls `releasePopupFocus` first.
 
+import { editTakesFocus } from './edit-field.ts';
 import { hostDocumentOf, isDomNode, isElementNode } from './host-realm.ts';
 
 /** How {@link listenForPopupEscape} decides and acts. @internal */
@@ -156,10 +161,11 @@ export interface PopupFocusLeaveOptions {
 /**
  * Close an open popup when focus moves outside it, for example to the find field after
  * Ctrl+F or to a host input. Two moves keep the popup open: focus that lands in the painted
- * grid, because a toolbar click leaves the keyboard there while the popup is open, and focus
- * that enters one of this editor's modal dialogs, because the popup may have opened it and
- * the dialog returns focus to its opener when it closes. A host's own modal dialog closes
- * the popup like any other control. Returns the disposer.
+ * grid, or that the chrome gives back to an open cell edit (`edit-field.ts`), because a toolbar
+ * click leaves the keyboard there while the popup is open, and focus that enters one of this
+ * editor's modal dialogs, because the popup may have opened it and the dialog returns focus to
+ * its opener when it closes. A host's own modal dialog closes the popup like any other control.
+ * Returns the disposer.
  *
  * @internal
  */
@@ -167,7 +173,7 @@ export function listenForPopupFocusLeave(options: PopupFocusLeaveOptions): () =>
   const owner = options.popup.ownerDocument;
   const onFocusIn = (event: FocusEvent): void => {
     const origin = event.composedPath()[0] ?? event.target;
-    if (!isDomNode(origin) || options.contains(origin)) return;
+    if (editTakesFocus() || !isDomNode(origin) || options.contains(origin)) return;
     const element = isElementNode(origin) ? origin : origin.parentElement;
     // Focus that falls to <body> moves to no control, for example while a dialog unmounts.
     if (element === null || element === owner.body || element === owner.documentElement) return;
@@ -186,6 +192,66 @@ export interface OutsidePressOptions {
   readonly contains?: (node: Node) => boolean;
   /** Close the popup. */
   readonly close: (event: PointerEvent) => void;
+  /**
+   * Give the keyboard to the grid of the popup's editor. It runs before `close`, when the popup
+   * holds the focus and the press is in the same editor. The adapters pass `focusOpenEdit`, so an
+   * open cell edit takes the keyboard in the field that held it.
+   */
+  readonly focusGrid?: () => void;
+}
+
+/** The nearest editor instance on `path`, also from inside a shadow root of the host. */
+function pressedInstance(path: readonly (EventTarget | null)[]): Element | null {
+  for (const node of path)
+    if (isElementNode(node) && node.matches('.xlsx-editor') && node.querySelector('.xlsx-surface'))
+      return node;
+  return null;
+}
+
+/**
+ * Move the focus out of `popup`, which a press on `path` closes. A press on the chrome moves no
+ * focus (`guardToolbarMousedown`), so the focus would fall to the page with the closed popup, and
+ * the next key would be lost. The grid takes it. When the press stays in the panel that holds
+ * the popup, the popup's trigger takes it, and the panel stays open. A pressed field or a
+ * focusable control of the host still takes the focus after this, on its `mousedown`. A press on
+ * the host page or in another editor moves nothing here.
+ */
+function releaseKeyboard(
+  popup: Element,
+  contains: (node: Node) => boolean,
+  path: readonly (EventTarget | null)[],
+  focusGrid: () => void
+): void {
+  const active = (popup.getRootNode() as Document | ShadowRoot).activeElement;
+  if (!active || !contains(active)) return;
+  const panel = popup.parentElement?.closest('[data-popup]');
+  if (panel && path.includes(panel)) {
+    popup.querySelector<HTMLElement>('[aria-haspopup]')?.focus({ preventScroll: true });
+    return;
+  }
+  // A control outside the editor container still handles its own presses.
+  const chrome = popup.closest('.xlsx-toolbar, .xlsx-menubar');
+  const instance = pressedInstance(path);
+  if ((chrome && path.includes(chrome)) || (instance && instance === editorInstanceScope(popup)))
+    focusGrid();
+}
+
+/**
+ * Move the focus out of the popup of `root`, before a click on its own trigger closes it. The
+ * press on the trigger moves no focus, so the focus of an item would fall to the page with the
+ * closed popup, and the next key would be lost. The grid takes it. In a panel that stays open, the
+ * trigger takes it, as in `releaseKeyboard`. Focus outside the popup, such as in the grid or on
+ * the trigger, stays where it is. `root` holds the trigger and the popup (`[data-popup]`).
+ *
+ * Shared adapter glue, not for hosts.
+ *
+ * @internal
+ */
+export function releasePopupFocus(root: HTMLElement | null, focusGrid: () => void): void {
+  const active = (root?.getRootNode() as Document | ShadowRoot | undefined)?.activeElement;
+  if (!root || !active || !root.querySelector('[data-popup]')?.contains(active)) return;
+  if (!root.parentElement?.closest('[data-popup]')) focusGrid();
+  else root.querySelector<HTMLElement>('[aria-haspopup]')?.focus({ preventScroll: true });
 }
 
 /**
@@ -197,7 +263,8 @@ export interface OutsidePressOptions {
  * belongs to the popup, so a popup in a shadow root, or one that holds a shadow root,
  * recognises its own presses. A press in one of this editor's modal dialogs, or on its backdrop,
  * keeps the popup open: the popup may have opened the dialog, and a cancel gives the keyboard
- * back to a control of the popup.
+ * back to a control of the popup. With `focusGrid`, a press in the same editor that closes a
+ * popup with the focus in it gives the keyboard to the grid (`releaseKeyboard`).
  *
  * Shared adapter glue, not for hosts.
  *
@@ -213,6 +280,8 @@ export function listenForOutsidePress(options: OutsidePressOptions): () => void 
     if (nodes.some((node) => isDomNode(node) && contains(node))) return;
     const origin = nodes[0] ?? null;
     if (popup && isDomNode(origin) && inEditorModalDialog(origin, popup)) return;
+    if (options.focusGrid && isElementNode(popup))
+      releaseKeyboard(popup, contains, nodes, options.focusGrid);
     options.close(event);
   };
   doc.addEventListener('pointerdown', onPointerDown, true);

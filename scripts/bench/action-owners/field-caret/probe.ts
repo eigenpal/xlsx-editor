@@ -21,6 +21,7 @@ import {
   RIGHT_TO_LEFT_CELL,
   TWO_LINES,
   TWO_LINES_CELL,
+  TYPED,
   caretBook,
   fieldCaretChecks,
   perFault,
@@ -298,8 +299,120 @@ const CLEANUP: Readonly<Record<string, Body>> = {
   },
 };
 
-const BODIES = { press: PRESS, release: RELEASE, cleanup: CLEANUP };
-const EVENT = { press: 'mousedown', release: 'mouseup', cleanup: 'selectionchange' };
+/** Send `key` to the element with the focus. Returns its text field when the browser acts on it. */
+function keydown(key: string, shiftKey = false): HTMLTextAreaElement | null {
+  const el = document.activeElement!;
+  const init = { key, shiftKey, bubbles: true, cancelable: true, composed: true };
+  if (!el.dispatchEvent(new KeyboardEvent('keydown', init))) return null;
+  return el.matches('textarea') ? (el as HTMLTextAreaElement) : null;
+}
+
+/** Type a key as a browser does: `keydown`, the text at the caret, and `input`. Read the edit. */
+async function typeNext({ e }: Ctx) {
+  const el = keydown(TYPED);
+  if (el) {
+    el.setRangeText(TYPED, el.selectionStart, el.selectionEnd, 'end');
+    el.dispatchEvent(new InputEvent('input', { bubbles: true }));
+  }
+  await settle();
+  const { editing, editText } = e.snapshot();
+  const [first = '', second = ''] = (editText ?? '').split('\n');
+  return { editing, lines: [first.length, second.length] };
+}
+
+/** Change the selection of the page, and read the field at once: a later event shows a line too. */
+function change(ctx: Ctx, field: HTMLTextAreaElement) {
+  const listening = ctx.page.listening();
+  const heard = ctx.page.selectionChange();
+  return { listening, heard, top: field.scrollTop };
+}
+
+/** Arrow down in `field`, with the keyboard and line 1 in view. Its scroll stays at line 1. */
+function arrowDown(ctx: Ctx, field: HTMLTextAreaElement) {
+  if (keydown('ArrowDown') !== field) throw new Error('no caret move');
+  const second = field.value.indexOf('\n') + 1;
+  field.setSelectionRange(second, second);
+  field.scrollTop = 0;
+  return change(ctx, field);
+}
+
+/** Unmount and mount the bar. The document has another field then. */
+async function replaceBar(ctx: Ctx, old: HTMLTextAreaElement) {
+  old.scrollTop = BETWEEN;
+  await ctx.m.show(false);
+  await ctx.m.show(true);
+  if (ctx.field() === old || old.isConnected) throw new Error('no new field');
+  return ctx.field();
+}
+
+/** Unmount the bar, give the keyboard to the editor as a host does, and type. */
+async function withoutBar(ctx: Ctx, field: HTMLTextAreaElement) {
+  field.setSelectionRange(3, 3);
+  field.scrollTop = BETWEEN;
+  await ctx.m.show(false);
+  if (field.isConnected) return undefined;
+  const seen = change(ctx, field);
+  ctx.e.focus();
+  return { ...seen, ...(await typeNext(ctx)) };
+}
+
+const LISTENER: Readonly<Record<string, Body>> = {
+  'arrow-key': async (ctx) => {
+    const field = await start(ctx, TWO_LINES_CELL, 'field', [0, 0], [0, 0]);
+    return { ...arrowDown(ctx, field), ...(await typeNext(ctx)) };
+  },
+  'extend-up': async (ctx) => {
+    const field = await start(ctx, TWO_LINES_CELL, 'field', [3, 3], [LINE, 0]);
+    if (keydown('ArrowUp', true) !== field) throw new Error('no caret move');
+    field.setSelectionRange(0, 3, 'backward');
+    field.scrollTop = LINE;
+    return { ...change(ctx, field), ...(await typeNext(ctx)) };
+  },
+  'grid-key': async (ctx) => {
+    const holder = ctx.fault === 'swap' ? 'field' : 'grid';
+    const field = await start(ctx, TWO_LINES_CELL, holder, [3, 3], [BETWEEN, 0]);
+    return { ...change(ctx, field), ...(await typeNext(ctx)) };
+  },
+  'host-key': async (ctx) => {
+    const holder = ctx.fault === 'swap' ? 'field' : 'grid';
+    const field = await start(ctx, TWO_LINES_CELL, holder, [3, 3], [BETWEEN, 0]);
+    const note = document.body.appendChild(document.createElement('textarea'));
+    if (ctx.fault !== 'swap') note.focus();
+    const seen = change(ctx, field);
+    return { ...seen, ...(await typeNext(ctx)), host: note.value.length };
+  },
+  'new-field': async (ctx) => {
+    const old = await start(ctx, TWO_LINES_CELL, 'field', [3, 3], [0, 0]);
+    await replaceBar(ctx, old);
+    const field = await start(ctx, TWO_LINES_CELL, 'field', [0, 0], [0, 0]);
+    const seen = arrowDown(ctx, field);
+    return { ...seen, old: old.scrollTop, ...(await typeNext(ctx)) };
+  },
+  'same-edit': async (ctx) => {
+    const old = await start(ctx, TWO_LINES_CELL, 'field', [0, 0], [0, 0]);
+    await typeNext(ctx);
+    const field = await replaceBar(ctx, old);
+    field.focus();
+    field.setSelectionRange(0, 0);
+    const seen = arrowDown(ctx, field);
+    return { ...seen, old: old.scrollTop, ...(await typeNext(ctx)) };
+  },
+  'open-edit': async (ctx) => {
+    const field = await start(ctx, TWO_LINES_CELL, 'field', [27, 27], [0, 0]);
+    await typeNext(ctx);
+    return withoutBar(ctx, field);
+  },
+  'no-edit': async (ctx) =>
+    withoutBar(ctx, await start(ctx, TWO_LINES_CELL, 'field', [3, 3], [0, 0])),
+};
+
+const BODIES = { press: PRESS, release: RELEASE, cleanup: CLEANUP, listener: LISTENER };
+const EVENT = {
+  press: 'mousedown',
+  release: 'mouseup',
+  cleanup: 'selectionchange',
+  listener: 'selectionchange',
+};
 /** The checks that run in a shadow root. */
 const SHADOW = new Set(['shadow-extend', 'shadow-backward', 'again']);
 

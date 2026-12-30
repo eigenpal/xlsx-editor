@@ -1,14 +1,14 @@
-// Executed evidence for the caret line of the formula bar's content field (`pressFieldBox` and
-// `showCaretLine` in `packages/core/src/editor/formula-field.ts`): the press beside the text in
-// the React and the Vue host, and the release in the text and the listener cleanup in the Vue
-// host. Every subject is an adapter route, so `runChecks` runs the probes only with `browser`;
-// without it, it checks the subject list alone and gives no record. Each host runs in a bounded
-// child process with its own DOM (`probe.ts`) and a model of the field's layout (`page.ts`).
+// The checks press the box beside the formula text in both adapters. They also verify
+// pointer release, the document listener and its removal when the adapter handles them.
+// All subjects belong to adapters. The checks run the probes only with `browser`.
+// With it, each host runs in a bounded child process.
+// Without it, the checks inspect only the subject list. The child processes use their
+// own DOM (`probe.ts`) and a model of the field layout (`page.ts`).
 //
 // It fails closed:
 // - A subject that the inventory lacks, or holds with another source, adapters or states, gets
 //   no record.
-// - A record proves a route only when its observation equals the expected one, which `cases.ts`
+// - A record proves a subject only when its observation equals the expected one, which `cases.ts`
 //   fixes before the run. A missing observation is the outcome `missing`.
 // - Each fixed check gives a record. No check is left out.
 // - Each harness fault must change the outcome of the checks that name it. A fault run with no
@@ -69,8 +69,8 @@ export function bindRuns(
 }
 
 /**
- * Run the field caret checks against the source of `head`. Only with `browser`: the React and the
- * Vue host each run in a child process. Without it, only the subject list is checked.
+ * Check the field caret against the given source. With `browser`, each adapter runs
+ * in its own child process. Without it, check only the subject list.
  */
 export async function runChecks(
   head: Inventory,

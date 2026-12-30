@@ -64,8 +64,9 @@
 // - On pages of their own, in both demos and in both directions, a slow pointer
 //   crosses from a menu row to its submenu, a press after hover and a tap keep the submenu open,
 //   and the keyboard stays in the menu, or goes back to the open cell edit, when the pointer
-//   leaves (`verify-demo-submenus.ts`). At each window width, two presses or taps on Edit > Clear
-//   change no cell.
+//   leaves (`verify-demo-submenus.ts`). A press on the empty space of the top bar leaves the
+//   keyboard in the cell edit, the formula bar, and the grid. At each window width, two presses or
+//   taps on Edit > Clear change no cell.
 // - On a new page with no file save picker, the header's Save downloads one file whose bytes
 //   hold the edit and every sheet. A phone-wide bar shows Save and names each control, the page
 //   does not scroll sideways, and the text of a notice and of an error starts at the padding of

@@ -5,11 +5,14 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import {
+  focusOpenEdit,
   focusPopupItem,
   listenForToolbarPopupKeys,
   placePopup,
   popupTriggerAction,
+  releasePopupFocus,
 } from '@xlsx-editor.dev/core/editor';
+import { useXlsxEditor } from '../context.ts';
 import { useDropdownClose } from './useDropdownClose.ts';
 
 /** How a popup behaves. */
@@ -33,6 +36,7 @@ export function usePopup(selector: string, options: PopupOptions = {}) {
   const root = useRef<HTMLDivElement>(null);
   const focusOnOpen = useRef(false);
   const id = useId();
+  const editor = useXlsxEditor();
   useDropdownClose(open, setOpen, root, closed, nested);
   // Placement: a popup that would run past the editor's right edge opens from its trigger's
   // end, and is then held inside the editor's left edge. A popup that would run past the
@@ -62,7 +66,12 @@ export function usePopup(selector: string, options: PopupOptions = {}) {
     focusOnOpen.current = true;
     setOpen(true);
   };
-  return { open, setOpen, root, id, openWithKeyboard, focusIn };
+  /** The click on the trigger: open the popup, or close it and keep the keyboard of its items. */
+  const toggle = () => {
+    if (open) releasePopupFocus(root.current, () => focusOpenEdit(editor));
+    setOpen(!open);
+  };
+  return { open, setOpen, root, id, toggle, openWithKeyboard, focusIn };
 }
 
 /** The state of one popup, as `usePopup` returns it. */

@@ -222,7 +222,7 @@ function Trigger({
       {...attributes}
       title={title}
       onClick={() => {
-        if (s.isEnabled) popup.setOpen(!popup.open);
+        if (s.isEnabled) popup.toggle();
       }}
       {...popupTriggerKeys(popup, s.isEnabled)}
     >
@@ -674,7 +674,7 @@ export function ColorPalette({
         aria-label={t('colorPicker.colorOptions', { label: s.label })}
         {...caretAttributes}
         onClick={() => {
-          if (s.isEnabled) popup.setOpen(!popup.open);
+          if (s.isEnabled) popup.toggle();
         }}
         onKeyDown={(e) => {
           const action = popupTriggerAction(e.key, popup.open);
@@ -853,7 +853,7 @@ export function GroupMenu({ group }: { readonly group: ChromeGroup }) {
         {...(reason ? { 'aria-describedby': reasonId } : {})}
         onMouseDown={guardToolbarMousedown}
         onClick={() => {
-          if (rows.isEnabled) popup.setOpen(!popup.open);
+          if (rows.isEnabled) popup.toggle();
         }}
         {...popupTriggerKeys(popup, rows.isEnabled)}
       >

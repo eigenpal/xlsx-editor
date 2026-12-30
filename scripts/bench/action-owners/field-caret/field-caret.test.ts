@@ -1,4 +1,4 @@
-// The field caret checks: both hosts run, each of the four formula bar routes gets verified
+// The field caret checks: both hosts run, each of the five formula bar subjects gets verified
 // records in each of its states, and drift, a missing observation, a fault that changes nothing,
 // and a bad probe output each fail.
 
@@ -66,10 +66,10 @@ describe('runChecks', () => {
     expect(await runChecks(head(), false)).toEqual({ records: [], errors: [] });
   });
 
-  test('verifies each route in each of its states', () => {
+  test('verifies each subject in each of its states', () => {
     const { records, errors } = full;
     expect(errors).toEqual([]);
-    expect(records).toHaveLength(32);
+    expect(records).toHaveLength(40);
     expect(parseEvidence({ schema: 1, records }).ok).toBe(true);
     const subjects = subjectsOf(head());
     const report = compareCoverage({ head: head(), evidence: records, now: '2026-12-22' });
@@ -170,6 +170,43 @@ describe('bindRuns', () => {
     ]);
     expect(bind({}, changed).records.some((r) => r.subject.id === gone)).toBe(false);
   });
+});
+
+test('a change to the document listener needs its checks', () => {
+  const { id } = FIELD_CARET_SUBJECTS.find((s) => s.part === 'listener')!;
+  // The base holds another text of the bar, as before a change to it.
+  const consumers = head().consumers.map((c) =>
+    c.id === id ? { ...c, fingerprint: '0'.repeat(64) } : c
+  );
+  const found = (evidence: readonly OutcomeEvidence[]) =>
+    compareCoverage({
+      head: head(),
+      base: { ...head(), consumers },
+      evidence,
+      now: '2026-01-01',
+    }).findings.filter((f) => f.subject === id);
+  const { records } = bind();
+  const unverified = { code: 'changed-unverified', severity: 'fail', subject: id } as const;
+  expect(found(records)).toEqual([]);
+  // The checks of its cleanup, or of three of its four states, do not cover it.
+  expect(found(records.filter((r) => r.subject.id !== id))).toEqual([unverified]);
+  for (const state of ['active', 'inactive', 'reopened', 'disposed'])
+    expect(found(records.filter((r) => r.subject.id !== id || r.state !== state))).toEqual([
+      unverified,
+    ]);
+  // A listener that stays after the bar goes fails its check.
+  const check = 'field-caret.vue.listener.disposed.open-edit';
+  const run = passing('vue');
+  run.observed[check] = { listening: 1, heard: 1, top: 7, editing: true, lines: [2, 26] };
+  const leaked = bind({ vue: run });
+  expect(leaked.errors).toEqual(['field-caret: unverified ' + check]);
+  expect(found(leaked.records)).toEqual([
+    { code: 'failed-outcome', severity: 'fail', subject: id, detail: check },
+  ]);
+  // A site that the inventory lost gets no record.
+  const gone = { ...head(), consumers: head().consumers.filter((c) => c.id !== id) };
+  expect(bind({}, gone).errors).toEqual(['field-caret: missing subject vue-listener']);
+  expect(bind({}, gone).records.some((r) => r.subject.id === id)).toBe(false);
 });
 
 describe('readProbe', () => {

@@ -46,6 +46,7 @@ import { downloadBlob } from '../../vite/src/download.ts';
 import { chromeLocale } from '../../vite/src/chrome-locale.ts';
 import { OPEN_ACCEPT, fileKindOf, type FileKind } from '../../vite/src/file-kinds.ts';
 import { initialTheme, rememberTheme, type Theme } from '../../vite/src/theme.ts';
+import { keepEditorFocus } from '../../vite/src/top-bar-press.ts';
 import {
   NAME_FIELD_LABEL,
   RENAME_ROW_LABEL,
@@ -182,7 +183,7 @@ void session.openSample(async () => {
     <!-- The page has its own landmarks, such as the top bar's banner, so the viewport renders
          no region of its own. -->
     <XlsxEditorViewport class="demo-root" :label="false">
-      <header class="demo-topbar">
+      <header class="demo-topbar" @mousedown="keepEditorFocus">
         <BrandLogo />
         <AdapterSwitcher v-if="SHOW_ADAPTER_SWITCHER" current="vue" :theme="theme" />
         <span class="demo-topbar__divider" />

@@ -51,13 +51,16 @@ export const TOOLBAR_FEATURES: readonly SupportFeature[] = [
     category: 'viewer',
     status: 'supported',
     notes:
-      'Groups leave the bar in priority order, one whole group at a time. Before that, the font family and number format fields move to the overflow panel, and come back when they fit. A host group without a `priority` leaves first. A `pinned` group stays at every width. `overflowContent` sets what a group or a slot shows in the overflow panel. Applying a format closes the panel and returns focus to the active cell. A command row keeps the panel open. When the keyboard opens the number format dialog, Cancel returns focus to the list. If a resize removes the list, focus returns to the active cell.',
+      'Groups leave the bar in priority order, one whole group at a time. Before that, the font family and number format fields move to the overflow panel, and come back when they fit. A host group without a `priority` leaves first. A `pinned` group stays at every width. `overflowContent` sets what a group or a slot shows in the overflow panel. Applying a format closes the panel and returns focus to the active cell. A command row keeps the panel open. When the keyboard opens the number format dialog, Cancel returns focus to the list. If a resize removes the list, focus returns to the active cell. Press another toolbar control or the same popup button again to close the popup. If the popup had focus, the active cell gets focus. A second press on the button of a list in the panel keeps the panel open and moves focus to that button. After Escape or Cancel leaves focus on a toolbar or menu button, the next pointer press on the toolbar moves focus to the active cell. If the edit stays open, focus and the caret return to the same field. If the command commits the edit, typing starts a new edit.',
     docsLink: '/docs/customization/toolbar',
     evidence: {
       tests: [
         `${CORE}/editor/__tests__/toolbar-arrange.test.ts`,
         `packages/react/src/__tests__/toolbar-customize.test.tsx`,
         `packages/vue/test/toolbar-customize.test.ts`,
+        `${CORE}/editor/__tests__/chrome-focus.test.ts`,
+        `packages/react/src/__tests__/edit-caret-return.test.tsx`,
+        `packages/vue/test/edit-caret-return.test.ts`,
         `packages/react/src/__tests__/toolbar-panel-return.test.tsx`,
         `packages/vue/test/toolbar-panel-return.test.ts`,
       ],

@@ -45,6 +45,7 @@ import {
   contentFieldText,
   editMoveOf,
   formulaSlice,
+  holdEditField,
   insertFieldText,
   keepGridFocus,
   pressFieldBox,
@@ -230,6 +231,7 @@ function FormulaBarPart() {
           onBlur={(e) => endComposition(e.currentTarget.value)}
           onKeyDown={onKeyDown}
           onSelect={(e) => showCaretLine(e.currentTarget)}
+          onFocus={(e) => holdEditField(editor, e.currentTarget)}
         />
         {/* The engine fills it: what the arrow keys do in an open formula (`formula-cue.ts`). */}
         <span className="xlsx-cell-content-keys" />

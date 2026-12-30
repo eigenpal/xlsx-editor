@@ -294,6 +294,12 @@ Apply a font, color, or number format in **More** to close the panel. The next k
 
 Open the number format dialog with the keyboard. **Cancel** or Escape returns focus to the list and keeps **More** open. If a resize removes the list, focus returns to the active cell. **Apply** always returns focus to the active cell.
 
+If the focus is in **More**, a list, or a menu, a press on another toolbar control closes it and moves focus to the active cell. For example, press **Bold** and type to edit the cell. A second press on the button that opened it does the same. For a list or color picker inside **More**, the second press keeps **More** open and moves focus to the button. A press on a field, on your page, or in another editor does not return focus to the cell.
+
+Escape or **Cancel** can leave the focus on a toolbar button or a menu button after the list, menu, or dialog closes. The next pointer press on the toolbar moves the focus to the active cell. For example, cancel the number format dialog, press **Bold**, and type to edit the cell. If the focus is in a field or on a control of your own in the toolbar, it stays there. To move it, call `focus()` on the editor.
+
+If the edit stays open, focus returns to the cell or formula bar where you typed. The caret and any selected text stay in place. A command such as **Bold** can commit the edit. In that case, typing starts a new edit in the active cell.
+
 <FrameworkTabs>
 <Framework value="react">
 

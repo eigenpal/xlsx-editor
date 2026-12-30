@@ -1,9 +1,9 @@
-// The focus rules of the editor chrome that do not depend on a framework: chrome `mousedown`
-// keeps the keyboard on the grid (AGENTS.md "Conventions", focus stealing), a toolbar press
-// commits an open sheet rename first (`rename-commit.ts`), and F6 and Shift+F6 move the keyboard
-// among the editor's regions. Moved from the React adapter (`chrome.tsx`, `toolbar/parts.tsx`,
-// and `landmarks.ts`), so the React and Vue chrome act the same. Each function reads a
-// structural event, which a DOM event and a React synthetic event both satisfy. Adapter
+// A press on a toolbar returns focus from a button to the grid. It also commits an open
+// sheet rename first (`rename-commit.ts`). F6 and Shift+F6 move the keyboard
+// among the editor's regions. The adapters give the keyboard to the grid with `focusOpenEdit`
+// (`edit-field.ts`), so the field of an open cell edit keeps it at its caret. Moved from
+// the original adapter (`chrome.tsx`, `toolbar/parts.tsx`, and `landmarks.ts`). Each function reads a
+// structural event, which native and synthetic events both satisfy. Adapter
 // support, not a stable API.
 //
 // F6 and Shift+F6 visit, in this order: the menu bar (its tab stop), the toolbar, the formula
@@ -14,6 +14,7 @@
 // as F6 in the cell editor does. A refused commit keeps the keyboard in the bar, except that F6
 // goes to the button when the reason is cut, and the edit stays open.
 
+import { editorInstanceScope } from './popup-escape.ts';
 import { blockNextClick, commitFocusedRename, renameFocused } from './rename-commit.ts';
 import type { XlsxEditorInstance } from './xlsx-editor.ts';
 
@@ -56,6 +57,45 @@ export function guardToolbarMousedown(e: ChromePress): void {
   const disabled = !!pressed && from.contains(pressed);
   const renaming = renameFocused(from);
   if (!commitFocusedRename(from) || (renaming && disabled)) blockNextClick(from);
+}
+
+/**
+ * The packaged buttons that hold the keyboard in a bar: a slot, a list, a color caret, a group
+ * menu, "More", and a menu of the menu bar. A control of the host is none of them.
+ */
+const BAR_BUTTONS =
+  '.xlsx-toolbar-button[data-slot], .xlsx-toolbar-select, .xlsx-toolbar-colorsplit-caret, ' +
+  '.xlsx-toolbar-button[data-group-menu], .xlsx-toolbar-more > .xlsx-toolbar-button, ' +
+  '.xlsx-menu-trigger';
+
+/**
+ * Give the keyboard to the grid when a press on a bar finds it on a packaged button of the bars
+ * of the same editor. A keyboard close of a list, a menu, or a dialog leaves it there, and the
+ * press moves no focus, so the next typed key would be lost. The focus stays in an open popup,
+ * which has its own rules (`popup-escape.ts`), and between two menus of the menu bar
+ * (`followPressedTrigger`). It also stays in a field, a control of the host, or another editor.
+ */
+function releaseBarButton(from: HTMLElement, target: Element, focusGrid: () => void): void {
+  const active = (from.getRootNode() as Document | ShadowRoot).activeElement;
+  // A press in a host popup outside the bar can still reach the handler of its component tree.
+  if (!active?.matches(BAR_BUTTONS) || !from.contains(target)) return;
+  if (active.closest('[data-popup]') || target.closest('[data-popup]')) return;
+  if (active.closest('[role="menubar"]')?.contains(target)) return;
+  if (!from.contains(active)) {
+    const instance = editorInstanceScope(from);
+    if (!instance || editorInstanceScope(active) !== instance) return;
+  }
+  focusGrid();
+}
+
+/**
+ * The press guard of the root of a bar: `guardToolbarMousedown`, and then a packaged button of the
+ * bars gives the keyboard to the grid (`releaseBarButton`). @internal
+ */
+export function guardBarMousedown(e: ChromePress, focusGrid: () => void): void {
+  guardToolbarMousedown(e);
+  if (!isField(e.target))
+    releaseBarButton(e.currentTarget as HTMLElement, e.target as Element, focusGrid);
 }
 
 /** The part of a key event that the region keys read. @internal */

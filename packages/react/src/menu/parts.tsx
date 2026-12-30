@@ -61,7 +61,7 @@ import {
   menuTypeahead,
   submenuRowSlots,
   focusMenuPanelEdge,
-  followPressedTrigger,
+  focusOpenEdit,
   menuPanelRows,
   menuRowLabels,
   type ChromeMenuEntry,
@@ -81,7 +81,10 @@ export const MORE_MENU_ID = MENU_MORE_ID;
 /** What the menu bar gives its menus. */
 export interface MenuBarState {
   readonly openMenu: string | null;
-  /** Open a menu (null closes every menu). `edge` moves the keyboard to its first or last row. */
+  /**
+   * Open a menu (null closes every menu). `edge` moves the keyboard to its first or last row.
+   * Without it, a pointer asks: the keyboard of the bar follows it (`followPressedTrigger`).
+   */
   readonly open: (id: string | null, edge?: 'first' | 'last') => void;
   /** The pending keyboard move into the panel that opens next. */
   readonly focusRequest: MutableRefObject<{ id: string; edge: 'first' | 'last' } | null>;
@@ -329,11 +332,11 @@ function SlotRow({ slotId, labelKey, label, shortcut, className }: XlsxEditorMen
         // grid after its command.
         bar?.closeAll(menuRowKeepsFocus(slotId) ? 'origin' : 'none');
         if (opensDialog(slotId)) {
-          if (!opener?.open(null)) editor?.focus();
+          if (!opener?.open(null)) focusOpenEdit(editor);
           return;
         }
         s.execute();
-        if (!menuRowKeepsFocus(slotId)) editor?.focus();
+        if (!menuRowKeepsFocus(slotId)) focusOpenEdit(editor);
       }}
     />
   );
@@ -835,10 +838,7 @@ export function BarMenu(props: {
         {...(props.iconOnly ? { 'aria-label': props.text, title: props.text } : {})}
         {...(open ? { 'data-open': '' } : {})}
         onMouseDown={guardToolbarMousedown}
-        onClick={(e) => {
-          followPressedTrigger(e.currentTarget);
-          bar?.open(open ? null : id);
-        }}
+        onClick={() => bar?.open(open ? null : id)}
         onMouseEnter={() => {
           if (bar && bar.openMenu !== null && bar.openMenu !== id) bar.open(id);
         }}

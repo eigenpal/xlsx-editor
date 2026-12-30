@@ -12,6 +12,7 @@
 
 import { computed, defineComponent, onMounted, shallowRef, useId, watch, type PropType } from 'vue';
 import {
+  focusOpenEdit,
   numberFormatDialogApplyStep,
   numberFormatDialogCurrent,
   numberFormatDialogStart,
@@ -170,7 +171,7 @@ const NumberFormatDialog = defineComponent({
             if (back?.isConnected) back.focus({ preventScroll: true });
             else {
               props.onGridFocus?.();
-              editor.value?.focus();
+              focusOpenEdit(editor.value);
             }
           }}
           onKeyDown={(event: KeyboardEvent) => {

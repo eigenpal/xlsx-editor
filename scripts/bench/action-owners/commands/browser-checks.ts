@@ -2,7 +2,8 @@
 // (`route-cases.ts`) in a real mounted React and Vue editor, in a headless browser, with the real
 // keyboard and pointer. The setup follows the route checks (`scripts/bench/action-routes/run.ts`
 // and `server.ts`): a Vite page server over the workspace sources on loopback, one browser under
-// a watchdog, and a new browser context for each case, so no state crosses cases. Differences:
+// a watchdog, and a new browser context for each case, so no state crosses cases. The two adapters
+// run side by side in that browser (`lanes.ts`), each with its cases in order. Differences:
 // the page folder of these checks, the read counters of the command module (`instrument.ts`), and
 // a dedicated port for each adapter, which the run checks is free before it starts a server. A
 // busy port stops the run with an error: the run never takes another port.
@@ -29,6 +30,7 @@ import { SLOT_CASES } from './slot-cases.ts';
 import { BOOKS, type CaseSpec, type Observation } from './evidence.ts';
 import { commandReads, sourceErrors } from './instrument.ts';
 import { subjectsOf, type PageAdapter } from './subjects.ts';
+import { runLanes } from './lanes.ts';
 import type { CommandsPage, ReadFault, Step } from './page/probe.ts';
 import type {
   RouteChrome,
@@ -195,17 +197,23 @@ function call<P, K extends keyof P & string>(
 /** A new context and page that reach only the loopback page server. */
 async function openPage(browser: Browser, url: string, api: '__commands' | '__routes') {
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
-  const page = await context.newPage();
-  const errors = { count: 0 };
-  page.on('pageerror', () => void (errors.count += 1));
-  // Only the loopback page server answers: no request leaves the host.
-  await page.route(
-    (u) => !(u.hostname === '127.0.0.1' || u.protocol === 'data:'),
-    (route) => route.abort()
-  );
-  await timed(page.goto(url));
-  await timed(page.waitForFunction((name) => name in window, api));
-  return { context, page, errors };
+  try {
+    const page = await context.newPage();
+    const errors = { count: 0 };
+    page.on('pageerror', () => void (errors.count += 1));
+    // Only the loopback page server answers: no request leaves the host.
+    await page.route(
+      (u) => !(u.hostname === '127.0.0.1' || u.protocol === 'data:'),
+      (route) => route.abort()
+    );
+    await timed(page.goto(url));
+    await timed(page.waitForFunction((name) => name in window, api));
+    return { context, page, errors };
+  } catch (error) {
+    // The caller gets no context to close: a page that did not open must not run on.
+    await context.close().catch(() => undefined);
+    throw error;
+  }
 }
 
 /** Run one case in a new context. Null when it could not run to its read. */
@@ -371,9 +379,45 @@ export async function runRouteCase(
 
 export type CommandRun = { spec: CaseSpec; seen: Observation | null };
 
+/** What one adapter runs: the site cases with their read fault, then the route cases. */
+export interface CaseList {
+  readonly cases: readonly CommandCase[];
+  readonly fault: ReadFault;
+  readonly routes: readonly RouteCase[];
+}
+
 /**
- * Run every site case and route case in both adapters, each adapter with its own page server on
- * its own port. `fault` stubs one read in every site page: only the fault tests pass one.
+ * Run the cases of one adapter in order, one context at a time, from its page server at `url`.
+ * Each run goes to `runs` when it ends. After the watchdog tripped, a case observes nothing.
+ */
+export async function runAdapterCases(
+  browser: Browser,
+  url: string,
+  adapter: PageAdapter,
+  { cases, fault, routes }: CaseList,
+  tripped: () => string | null,
+  runs: CommandRun[]
+): Promise<void> {
+  for (const c of cases) {
+    const specs = caseSpecs(c, adapter);
+    if (specs.length === 0) continue;
+    const seen = tripped()
+      ? null
+      : await runCommandCase(browser, `${url}${adapter}.html`, c, fault);
+    for (const spec of specs) runs.push({ spec, seen });
+  }
+  for (const c of routes) {
+    if (!c.subjects[adapter]) continue;
+    const seen = tripped() ? null : await runRouteCase(browser, `${url}routes-${adapter}.html`, c);
+    runs.push({ spec: routeSpec(c, adapter), seen });
+  }
+}
+
+/**
+ * Run every site case and route case in both adapters side by side, each adapter with its own
+ * page server on its own port. The runs are in the order of `adapters`, then of the cases,
+ * whichever adapter ends first. The browser closes after both adapters ended. `fault` stubs one
+ * read in every site page: only the fault tests pass one.
  */
 export async function runCommandCases(
   cases: readonly CommandCase[] = COMMAND_CASES,
@@ -381,12 +425,13 @@ export async function runCommandCases(
   fault: ReadFault = 'none',
   routes: readonly RouteCase[] = ROUTE_CASES
 ): Promise<{ runs: CommandRun[]; errors: string[] }> {
-  const runs: CommandRun[] = [];
   const errors = sourceErrors();
-  if (errors.length > 0) return { runs, errors };
+  if (errors.length > 0) return { runs: [], errors };
   for (const adapter of adapters)
     if (!(await portFree(PORTS[adapter]))) errors.push(`commands: port-busy-${adapter}`);
-  if (errors.length > 0) return { runs, errors };
+  if (errors.length > 0) return { runs: [], errors };
+  // The runs of each entry of `adapters`. An adapter that fails keeps the runs before the failure.
+  const runs = adapters.map((): CommandRun[] => []);
   let pid: number | undefined;
   let server: Awaited<ReturnType<typeof chromium.launchServer>> | undefined;
   let browser: Browser | undefined;
@@ -399,28 +444,16 @@ export async function runCommandCases(
           .catch(() => chromium.launchServer({ headless: true }));
         pid = server.process().pid;
         if (pid !== undefined) Object.assign(watch, watchBrowser(pid, BROWSER_MS));
-        browser = await chromium.connect(server.wsEndpoint());
-        for (const adapter of adapters) {
+        const shared = (browser = await chromium.connect(server.wsEndpoint()));
+        await runLanes(adapters, async (adapter, index) => {
           const page = await startServer(adapter);
           try {
-            for (const c of cases) {
-              const specs = caseSpecs(c, adapter);
-              if (specs.length === 0) continue;
-              const seen = watch.tripped()
-                ? null
-                : await runCommandCase(browser, `${page.url}${adapter}.html`, c, fault);
-              for (const spec of specs) runs.push({ spec, seen });
-            }
-            for (const c of routes) {
-              if (!c.subjects[adapter]) continue;
-              const url = `${page.url}routes-${adapter}.html`;
-              const seen = watch.tripped() ? null : await runRouteCase(browser, url, c);
-              runs.push({ spec: routeSpec(c, adapter), seen });
-            }
+            const list = { cases, fault, routes };
+            await runAdapterCases(shared, page.url, adapter, list, watch.tripped, runs[index]!);
           } finally {
             await page.server.close();
           }
-        }
+        });
       },
       () => [
         () => watch.stop(),
@@ -437,5 +470,5 @@ export async function runCommandCases(
     errors.push('commands: browser-unavailable');
   }
   if (watch.tripped()) errors.push('commands: browser-watchdog');
-  return { runs, errors };
+  return { runs: runs.flat(), errors };
 }

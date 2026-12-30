@@ -366,6 +366,35 @@ describe.skipIf(!BROWSER)('the browser checks', () => {
     expect(new Set(out.records.map((r) => r.subject.id)).size).toBe(68);
   }, 600_000);
 
+  test('an adapter beside the other observes what it observes alone', async () => {
+    const { ROUTE_CASES, runCommandCases } = await import('./browser-checks.ts');
+    // What two pages of one browser could share: the keyboard, the browser's clipboard (the copy
+    // key), the stub of the page's clipboard, the file chooser, the input method and the counters.
+    const names = [
+      'paste.menubar.keeps-focus',
+      'paste.menubar.stale-copy-escape',
+      'cut.toolbar.paste-while-write-runs',
+      'file.open.menubar.opens-picked',
+      'cell-editor.composition-start',
+    ];
+    const routes = ROUTE_CASES.filter((c) => names.includes(c.name));
+    expect(routes).toHaveLength(names.length);
+    const cases = [named('menu.save-key.saves'), named('hook.percent-redefined')];
+    const react = await runCommandCases(cases, ['react'], 'none', routes);
+    const vue = await runCommandCases(cases, ['vue'], 'none', routes);
+    // The adapter that is named twice runs again after its first turn, on the same port.
+    const both = await runCommandCases(cases, ['vue', 'react', 'vue'], 'none', routes);
+    for (const { runs, errors } of [react, vue, both]) {
+      expect(errors).toEqual([]);
+      for (const r of runs) expect(outcomeOf(r.spec, r.seen)).toBe(r.spec.expected);
+    }
+    expect(both.runs).toEqual([...vue.runs, ...react.runs, ...vue.runs]);
+    const opened = both.runs.filter((r) =>
+      r.spec.check.endsWith('.file.open.menubar.opens-picked')
+    );
+    expect(opened.map((r) => r.seen?.focusInGrid)).toEqual([true, true, true]);
+  }, 300_000);
+
   test('a stub of either read fails the check of that read', async () => {
     const { runCommandCases } = await import('./browser-checks.ts');
     // The workbook's number formats read as none: the pick writes the built-in id.

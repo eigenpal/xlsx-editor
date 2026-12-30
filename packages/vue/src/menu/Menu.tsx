@@ -30,7 +30,9 @@ import {
   arrangeMenuBar,
   enterMenuPanel,
   focusMenuPanelEdge,
-  guardToolbarMousedown,
+  focusOpenEdit,
+  followPressedTrigger,
+  guardBarMousedown,
   hostWindowOf,
   isApplePlatform,
   isElementNode,
@@ -203,6 +205,10 @@ const XlsxEditorMenuRoot = defineComponent({
         // The menu shows already, so no render follows: its row takes the focus now.
         if (id && edge && id === openMenu.value)
           return focusMenuPanelEdge(menuPanelOf(triggerOf(id)), edge);
+        // A press or a hover on a trigger: the keyboard leaves the panel that goes.
+        const pressed = edge ? null : triggerOf(id ?? openMenu.value ?? '');
+        if (pressed)
+          followPressedTrigger(pressed, id ? undefined : () => focusOpenEdit(editor.value));
         if (id && openMenu.value === null)
           openedInBar = !!el && el.contains(el.ownerDocument.activeElement);
         focusRequest.current = id && edge ? { id, edge } : null;
@@ -229,7 +235,7 @@ const XlsxEditorMenuRoot = defineComponent({
         if (focus === 'trigger' && from?.isConnected) from.focus();
         else if ((focus === 'trigger' || (focus === 'origin' && openedInBar)) && was)
           triggerOf(was)?.focus();
-        else if (focus === 'grid') editor.value?.focus();
+        else if (focus === 'grid') focusOpenEdit(editor.value);
       },
       triggerOf,
     };
@@ -273,7 +279,12 @@ const XlsxEditorMenuRoot = defineComponent({
         };
         const stops = [
           listenForPointerPopupKeys({ popup: el, contains, enter }),
-          listenForOutsidePress({ popup: el, contains, close }),
+          listenForOutsidePress({
+            popup: el,
+            contains,
+            close,
+            focusGrid: () => focusOpenEdit(editor.value),
+          }),
           listenForPopupEscape({
             popup: el,
             contains,
@@ -391,7 +402,9 @@ const XlsxEditorMenuRoot = defineComponent({
                 ref={row}
                 class={['xlsx-menubar', props.className, attrs.class]}
                 {...(props.overflow ? { 'data-overflow': '' } : {})}
-                onMousedown={guardToolbarMousedown}
+                onMousedown={(e: MouseEvent) =>
+                  guardBarMousedown(e, () => focusOpenEdit(editor.value))
+                }
               >
                 <div
                   ref={bar}

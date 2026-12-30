@@ -5,7 +5,12 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { subjectsOf, type Inventory } from '../../action-inventory/index.ts';
+import {
+  compareCoverage,
+  subjectsOf,
+  verify,
+  type Inventory,
+} from '../../action-inventory/index.ts';
 import { bindRows, type SubmenuRow } from '../submenu/index.ts';
 import { readProbe } from '../submenu/run.ts';
 import { HOSTS } from '../submenu/subjects.ts';
@@ -35,6 +40,11 @@ describe('runChecks', () => {
     const { records, errors } = await runChecks(head, false);
     expect(errors).toEqual([]);
     expect(records.map((r) => r.check)).toEqual(coreChecks().map((k) => k.check));
+    for (const s of FOCUS_SUBJECTS.filter((k) => k.runtime === 'core'))
+      expect(verify(subjectsOf(head).get(s.id)!, records)).toMatchObject({
+        state: 'verified',
+        missing: [],
+      });
   });
 
   test('verifies each subject in each of its states and adapters', async () => {
@@ -113,6 +123,61 @@ describe('bindRows', () => {
       HOSTS.map((h) => `toolbar-focus: changed kind, adapters or states ${h}.outside`)
     );
   });
+});
+
+test('a change to the cleanup of an open menu needs its checks', () => {
+  for (const host of HOSTS) {
+    const { id } = subjectOf(host, 'menubar')!;
+    // The base holds another text of the cleanup, as before a change to it.
+    const routes = head.routes.map((r) =>
+      r.id === id ? { ...r, fingerprint: '0'.repeat(64) } : r
+    );
+    const found = (rows: SubmenuRow[]) =>
+      compareCoverage({
+        head,
+        base: { ...head, routes },
+        evidence: bind(rows).records,
+        now: '2026-01-01',
+      }).findings.filter((f) => f.subject === id);
+    const own = (r: SubmenuRow) => r.check.runtime === host && r.check.subject === 'menubar';
+    const unverified = { code: 'changed-unverified', severity: 'fail', subject: id } as const;
+    expect(found(passing())).toEqual([]);
+    expect(found(passing().filter((r) => !own(r)))).toEqual([unverified]);
+    // The checks of the open menu alone do not cover the cleanup.
+    const open = passing().filter((r) => !own(r) || r.check.state === 'active');
+    expect(found(open)).toEqual([unverified]);
+    // A listener that stays after the close fails its check.
+    const check = `toolbar-focus.${host}.menubar.disposed.stops`;
+    const views = ['closed grid', 'closed menu-trigger', 'closed grid'];
+    const leak = { live: { press: 1, focus: 1, key: 2 }, views, edits: 2 };
+    const leaked = passing().map((r) => (r.check.check === check ? { ...r, actual: leak } : r));
+    expect(found(leaked)).toEqual([
+      { code: 'failed-outcome', severity: 'fail', subject: id, detail: check },
+    ]);
+  }
+});
+
+test('a change to a core subject needs its own checks', () => {
+  for (const key of ['focusLeave', 'editText']) {
+    const { id } = subjectOf('core', key)!;
+    // The base holds another text of the source, as before a change to it.
+    const old = <T extends { id: string }>(all: readonly T[]) =>
+      all.map((r) => (r.id === id ? { ...r, fingerprint: '0'.repeat(64) } : r));
+    const base = { ...head, routes: old(head.routes), consumers: old(head.consumers) };
+    const found = (rows: SubmenuRow[]) =>
+      compareCoverage({ head, base, evidence: bind(rows).records, now: '2026-01-01' })
+        .findings.filter((f) => f.subject === id)
+        .map((f) => [f.code, f.detail]);
+    const own = (r: SubmenuRow) => r.check.runtime === 'core' && r.check.subject === key;
+    expect(found(passing())).toEqual([]);
+    expect(found(passing().filter((r) => !own(r)))).toEqual([['changed-unverified', undefined]]);
+    for (const { check } of passing().filter(own)) {
+      const wrong = passing().map((r) =>
+        r.check.check === check.check ? { ...r, actual: 'changed' } : r
+      );
+      expect(found(wrong)).toEqual([['failed-outcome', check.check]]);
+    }
+  }
 });
 
 test('a source that a fault does not match fails', () => {

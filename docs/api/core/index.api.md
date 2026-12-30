@@ -1426,13 +1426,16 @@ export interface FocusMoveKey {
 }
 
 // @internal
+export function focusOpenEdit(editor: Pick<XlsxEditorInstance, 'snapshot' | 'focus'> | null | undefined): void;
+
+// @internal
 export function focusPopupItem(root: HTMLElement | null, selector: string): void;
 
 // @internal
 export function followModeProp(editor: Pick<XlsxEditorInstance, 'subscribe' | 'snapshot' | 'setMode'>, onWaits: (waits: boolean) => void): ModeProp;
 
 // @internal
-export function followPressedTrigger(trigger: HTMLElement): void;
+export function followPressedTrigger(trigger: HTMLElement, focusGrid?: () => void): void;
 
 // @public
 export const FONT_FAMILY_CHOICES: readonly string[];
@@ -1584,6 +1587,9 @@ export function gridSetupProblem(input: GridSetupFacts, part?: string, styleshee
 export function groupsThatFit(widths: readonly number[], width: number, gap?: number): number;
 
 // @internal
+export function guardBarMousedown(e: ChromePress, focusGrid: () => void): void;
+
+// @internal
 export function guardToolbarMousedown(e: ChromePress): void;
 
 // @internal
@@ -1639,6 +1645,9 @@ export interface HistoryShortcutKeys {
 
 // @public
 export function historyShortcutOf(event: HistoryShortcutKeys): 'undo' | 'redo' | null;
+
+// @internal
+export function holdEditField(editor: object | null | undefined, field: HTMLElement): void;
 
 // @public
 export function hostDocumentOf(node: Node | null | undefined): Document;
@@ -2230,6 +2239,7 @@ export function openTableDialog(editor: XlsxEditorInstance): TableDialog | null;
 export interface OutsidePressOptions {
     readonly close: (event: PointerEvent) => void;
     readonly contains?: (node: Node) => boolean;
+    readonly focusGrid?: () => void;
     readonly popup: Node | null | undefined;
 }
 
@@ -2521,6 +2531,9 @@ export interface RegionKey {
 
 // @internal
 export function relabelEditor(editor: object): boolean;
+
+// @internal
+export function releasePopupFocus(root: HTMLElement | null, focusGrid: () => void): void;
 
 // @public
 export interface ReleaseViewMessage {

@@ -4,7 +4,12 @@
 // a font, a color or a number format that the user applies in the "More" panel closes the panel,
 // and the next key edits the active cell. A command keeps the panel open. Escape closes the list
 // first, then the panel. A cancel of the number format dialog that the keyboard opened gives the
-// focus back to the list and keeps the panel, and an Apply always goes to the active cell.
+// focus back to the list and keeps the panel, and an Apply always goes to the active cell. A press
+// on the toolbar that closes a menu with the focus in it gives the focus to the grid. After the
+// close, the menu takes no press, no key and no focus move. A second press on the button of a popup
+// that holds the focus does the same. The button of a list in the panel takes the focus itself.
+// A keyboard close leaves the focus on the button of a list, a menu or a dialog. The next press on
+// a bar gives it to the grid. A press or a hover on another menu of the menu bar moves it there.
 //
 // In view mode, a part that writes the workbook is disabled. Its popup is closed, so two checks
 // cover a press inside a popup: the mode changes while the popup is open and the popup goes
@@ -15,9 +20,10 @@
 // builder: the same bytes on every run. The active cell is A2, which is empty, unless a check
 // names another.
 //
-// A view is `<open layers> <focus>`: the layers `more`, `list`, `colors`, `menu` and `dialog`, or
-// `closed`, and the focus on `grid`, `editor` for the open cell edit, `code` for the field of the
-// dialog, `hex`, `option`, a slot, `more-button`, or `other`.
+// A view is `<open layers> <focus>`: the layers `more`, `list`, `colors`, `menu`, `menubar` for an
+// open menu of the menu bar, and `dialog`, or `closed`, and the focus on `grid`, `editor` for the
+// open cell edit, `code` for the field of the dialog, `hex`, `option`, a slot, `more-button`,
+// `menu-trigger`, or `other`.
 
 import type { SubjectState } from '../../action-inventory/index.ts';
 import { buildXlsx, c, row } from '../../../fixtures/builder.ts';
@@ -28,8 +34,9 @@ import type { Fault } from './faults.ts';
 /**
  * `panel`: a bar with no room, so every group is in the "More" panel. `bar`: every group is in the
  * bar. `dialogButton`: as `bar`, with no number format list, so a button opens the dialog.
+ * `menubar`: as `bar`, with the menu bar above it.
  */
-export type Layout = 'panel' | 'bar' | 'dialogButton';
+export type Layout = 'panel' | 'bar' | 'dialogButton' | 'menubar';
 
 /** The key that a user types after a choice. */
 export const TYPED = '7';
@@ -117,7 +124,176 @@ const inView = (part: string): Row[] => {
   ];
 };
 
+/** A second press on the button of a popup that holds the focus, and a press in view mode. */
+const button = (layout: Layout, part: string): Row[] => [
+  {
+    state: 'editable',
+    layout,
+    body: 'trigger.closes',
+    arg: part,
+    expected: { ...DONE, inside: true, edits: 0 },
+    faults: ['triggerKeepsFocus'],
+  },
+  {
+    state: 'read-only',
+    layout,
+    body: 'trigger.refused',
+    arg: part,
+    expected: { ...REFUSED, at: 'closed grid' },
+    faults: ['anyState'],
+  },
+];
+
 const CHECKS: Readonly<Record<string, readonly Row[]>> = {
+  moreButton: [
+    button('panel', 'more')[0]!,
+    {
+      // The panel opens in view mode too, and no key edits a cell.
+      state: 'read-only',
+      layout: 'panel',
+      body: 'trigger.view',
+      arg: 'more',
+      expected: { inside: true, at: 'closed grid', edits: 0, next: null },
+      faults: ['triggerKeepsFocus'],
+    },
+  ],
+  listButton: [
+    ...button('bar', 'list'),
+    {
+      state: 'editable',
+      layout: 'panel',
+      body: 'trigger.nested',
+      expected: { views: ['more+list option', 'more number.format', 'closed grid'], edits: 0 },
+      faults: ['triggerKeepsFocus'],
+    },
+  ],
+  colorButton: button('bar', 'colors'),
+  menuButton: button('bar', 'menu'),
+  // A press on a bar with the focus on one of its buttons, which a keyboard close left there.
+  toolbarPress: [
+    {
+      state: 'editable',
+      layout: 'bar',
+      body: 'bar.list',
+      expected: {
+        views: ['list option', 'closed number.format', 'closed grid'],
+        active: true,
+        edits: 1,
+        next: typedIn('A2'),
+      },
+      faults: ['barKeepsFocus'],
+    },
+    {
+      state: 'editable',
+      layout: 'dialogButton',
+      body: 'bar.dialog',
+      expected: {
+        views: ['dialog code', 'closed number.custom', 'closed grid'],
+        active: true,
+        edits: 1,
+        next: typedIn('A2'),
+      },
+      faults: ['barKeepsFocus'],
+    },
+    {
+      // In the "More" panel, which stays open, the focus stays too.
+      state: 'editable',
+      layout: 'panel',
+      body: 'bar.panel',
+      expected: { views: ['more number.format', 'more number.format'], edits: 1 },
+      faults: ['barTakesPopup'],
+    },
+    {
+      state: 'read-only',
+      layout: 'bar',
+      body: 'bar.view',
+      expected: {
+        views: ['closed number.format', 'closed grid'],
+        zoomed: true,
+        edits: 0,
+        next: null,
+      },
+      faults: ['barKeepsFocus'],
+    },
+  ],
+  menubarPress: [
+    {
+      // From the toolbar, a press opens the menu and a second press closes it.
+      state: 'editable',
+      layout: 'menubar',
+      body: 'menupress.opens',
+      expected: {
+        views: ['closed number.format', 'menubar grid', 'closed grid'],
+        edits: 0,
+        next: typedIn('A2'),
+      },
+      faults: ['barKeepsFocus'],
+    },
+    {
+      state: 'read-only',
+      layout: 'menubar',
+      body: 'menupress.view',
+      expected: {
+        views: ['closed number.format', 'menubar grid', 'closed grid'],
+        edits: 0,
+        next: null,
+      },
+      faults: ['barKeepsFocus'],
+    },
+  ],
+  menubarButton: [
+    {
+      state: 'editable',
+      layout: 'menubar',
+      body: 'menubutton.closes',
+      expected: {
+        views: ['menubar history.undo', 'closed grid'],
+        edits: 0,
+        next: typedIn('A2'),
+      },
+      faults: ['menuButtonKeepsFocus'],
+    },
+    {
+      // The focus is on another menu of the bar, and no menu is open.
+      state: 'editable',
+      layout: 'menubar',
+      body: 'menubutton.follows',
+      expected: {
+        views: ['closed other', 'menubar menu-trigger', 'closed grid'],
+        edits: 0,
+        next: typedIn('A2'),
+      },
+      faults: ['menuButtonKeepsFocus', 'noFollow'],
+    },
+    {
+      state: 'read-only',
+      layout: 'menubar',
+      body: 'menubutton.view',
+      expected: { views: ['menubar history.undo', 'closed grid'], edits: 0, next: null },
+      faults: ['menuButtonKeepsFocus'],
+    },
+  ],
+  menubarHover: [
+    {
+      // The mouse goes over another menu. The panel with the focus goes, and its keys work on.
+      state: 'editable',
+      layout: 'menubar',
+      body: 'menuhover.keys',
+      expected: {
+        views: ['menubar menu-trigger', 'menubar history.undo', 'closed grid'],
+        edits: 0,
+        next: typedIn('A2'),
+      },
+      faults: ['noFollow'],
+    },
+    {
+      state: 'read-only',
+      layout: 'menubar',
+      body: 'menuhover.view',
+      expected: { views: ['menubar menu-trigger', 'closed grid'], edits: 0, next: null },
+      faults: ['noFollow'],
+    },
+  ],
   button: [
     {
       state: 'editable',
@@ -409,6 +585,70 @@ const CHECKS: Readonly<Record<string, readonly Row[]>> = {
       faults: ['keepListeners'],
     },
   ],
+  // The live listeners of an open menu of the menu bar on the document, the same four as a popup.
+  menubar: [
+    {
+      // The keyboard is in the open menu. A press on Bold closes it and runs, and the next key
+      // edits the active cell.
+      state: 'active',
+      layout: 'menubar',
+      body: 'menubar.press',
+      expected: {
+        live: { press: 1, focus: 1, key: 2 },
+        views: ['menubar history.undo', 'closed grid'],
+        active: true,
+        edits: 1,
+        next: typedIn('A2'),
+      },
+      faults: ['earlyStop', 'menuKeepsFocus', 'noOutside'],
+    },
+    {
+      // Right arrow goes to the next menu: one cleanup, and one set of listeners again.
+      state: 'active',
+      layout: 'menubar',
+      body: 'menubar.next',
+      expected: {
+        live: [
+          { press: 1, focus: 1, key: 2 },
+          { press: 1, focus: 1, key: 2 },
+        ],
+        views: ['menubar history.undo', 'menubar view.zoomIn'],
+      },
+      faults: ['earlyStop', 'keepListeners', 'keepLast'],
+    },
+    {
+      // The close leaves no listener. A press on Bold then takes the focus from the menu button.
+      state: 'disposed',
+      layout: 'menubar',
+      body: 'menubar.stops',
+      expected: {
+        live: { press: 0, focus: 0, key: 0 },
+        views: ['closed grid', 'closed menu-trigger', 'closed grid'],
+        edits: 2,
+      },
+      faults: ['keepListeners', 'keepLast', 'barKeepsFocus'],
+    },
+    {
+      // With the menu closed, Escape belongs to the cell edit of the next key.
+      state: 'disposed',
+      layout: 'menubar',
+      body: 'menubar.escape',
+      expected: { next: typedIn('A2'), at: 'closed grid', draft: null, edits: 1 },
+      faults: ['keepListeners', 'menuKeepsFocus'],
+    },
+    {
+      state: 'disposed',
+      layout: 'menubar',
+      body: 'menubar.unmounted',
+      expected: {
+        open: { press: 1, focus: 1, key: 2 },
+        live: { press: 0, focus: 0, key: 0 },
+        status: 'ready',
+        next: typedIn('A3'),
+      },
+      faults: ['earlyStop', 'keepListeners', 'keepLast'],
+    },
+  ],
   frame: [
     {
       state: 'active',
@@ -510,10 +750,20 @@ export const hostChecks = (host: Host): FocusCheck[] =>
   );
 
 /**
- * The faults of the core checks. `deaf`: the document hears no press. `bubble`: the listener waits
- * for the press to come up. `keepListener`: a stop removes nothing.
+ * The faults of the checks of `setEditText`:
+ * - `forgetsField`: the field that typed the text is not kept.
+ * - `keepsAnyField`: the focused control is kept, with another text in it too.
+ * - `keepsRefused`: the field of a refused text is kept.
+ * - `gridSilent`: the grid does not hear that it took the keyboard, so the field stays kept.
  */
-export type CoreFault = 'deaf' | 'bubble' | 'keepListener';
+export type TextFault = 'forgetsField' | 'keepsAnyField' | 'keepsRefused' | 'gridSilent';
+
+/**
+ * The faults of the core checks. `deaf`: the document hears no press or focus move. `bubble`: the
+ * listener waits for the event to come up. `keepListener`: a stop removes nothing. `plainReturn`:
+ * the chrome gives the keyboard to the field of the edit as any focus move.
+ */
+export type CoreFault = 'deaf' | 'bubble' | 'keepListener' | 'plainReturn' | TextFault;
 
 type CoreRow = Omit<SubmenuCheck<CoreFault>, 'check' | 'runtime' | 'subject'>;
 
@@ -554,13 +804,134 @@ const LISTENER: readonly CoreRow[] = [
   },
 ];
 
-export const coreChecks = (): SubmenuCheck<CoreFault>[] =>
-  LISTENER.map((r) => ({
+/** The checks of the listener of `listenForPopupFocusLeave`, as the ones of a press. */
+const FOCUS_LEAVE: readonly CoreRow[] = [
+  {
+    // To an item, to the grid, to a field, and to a field in a box that stops its events.
+    state: 'active',
+    body: 'leave.moves',
+    expected: { closes: [0, 0, 1, 2], live: 1 },
+    faults: ['deaf', 'bubble'],
+  },
+  {
+    // The chrome gives the keyboard back to the field of the open edit, and the popup stays. The
+    // user then goes to another field and to the field of the edit.
+    state: 'active',
+    body: 'leave.returns',
+    expected: { closes: [0, 1, 2], returned: true },
+    faults: ['deaf', 'plainReturn'],
+  },
+  {
+    // Into a dialog of the editor, the dialog that holds the popup, and a host's own.
+    state: 'active',
+    body: 'leave.dialogs',
+    expected: { closes: [0, 1, 2], live: 1 },
+    faults: ['deaf'],
+  },
+  {
+    // A focus move in another document, and then one in the document of the popup.
+    state: 'inactive',
+    body: 'leave.elsewhere',
+    expected: { closes: [0, 1] },
+    faults: ['deaf'],
+  },
+  {
+    state: 'reopened',
+    body: 'leave.again',
+    expected: { closes: [1, 2], live: [1, 0, 1] },
+    faults: ['deaf', 'keepListener'],
+  },
+  {
+    state: 'disposed',
+    body: 'leave.stopped',
+    expected: { closes: [1, 1], live: [1, 0] },
+    faults: ['deaf', 'keepListener'],
+  },
+];
+
+/**
+ * The checks of `setEditText`: a text sets the open cell edit, a press on the toolbar closes a menu
+ * that holds the focus, and the next key edits the text of the edit. `at` is the field that has the
+ * keyboard then: `field`, the field of the host that typed, `cell`, the cell editor, or `other`.
+ */
+const EDIT_TEXT: readonly CoreRow[] = [
+  {
+    // The field types a formula. The caret of the user is after its first number.
+    state: 'editable',
+    body: 'text.formula',
+    expected: {
+      set: ['ok', 'ok'],
+      closes: 1,
+      at: 'field',
+      text: '=17+2',
+      stored: { A2: '=17+2' },
+    },
+    faults: ['forgetsField'],
+  },
+  {
+    // Code sets a payment while the user is in a note of the host. The note takes no key.
+    state: 'editable',
+    body: 'text.payment',
+    expected: {
+      set: ['ok'],
+      closes: 1,
+      at: 'cell',
+      text: '125',
+      other: 'note',
+      stored: { A2: '125' },
+    },
+    faults: ['keepsAnyField'],
+  },
+  {
+    // The field types A2, and the user goes on in the grid with A3.
+    state: 'editable',
+    body: 'text.later',
+    expected: {
+      set: ['ok'],
+      closes: 1,
+      at: 'cell',
+      text: '85',
+      field: '12',
+      stored: { A2: '12', A3: '85' },
+    },
+    faults: ['gridSilent'],
+  },
+  {
+    // With no workbook, the field types nothing. Then code sets a payment in a new workbook.
+    state: 'editable',
+    body: 'text.refused',
+    expected: {
+      set: ['not-editable', 'ok'],
+      closes: 1,
+      at: 'cell',
+      text: '125',
+      field: '12',
+      stored: { A2: '125' },
+    },
+    faults: ['keepsRefused'],
+  },
+];
+
+const coreCheck =
+  (subject: string) =>
+  (r: CoreRow): SubmenuCheck<CoreFault> => ({
+    ...r,
+    expected: ordered(r.expected),
+    check: idOf('core', subject, r.state, r.body),
+    runtime: 'core',
+    subject,
+  });
+
+export const coreChecks = (): SubmenuCheck<CoreFault>[] => [
+  ...LISTENER.map((r) => ({
     ...r,
     check: `toolbar-focus.core.listener.${r.state}.${r.body}`,
     runtime: 'core' as const,
     subject: 'listener',
-  }));
+  })),
+  ...FOCUS_LEAVE.map(coreCheck('focusLeave')),
+  ...EDIT_TEXT.map(coreCheck('editText')),
+];
 
 /** Every check, for the tests. */
 export const allChecks = (): SubmenuCheck<string>[] => [
